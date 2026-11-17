@@ -35,7 +35,11 @@ Les tests sur appareil vérifient le stockage SQLCipher et un parcours Compose d
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-Le workflow GitHub Actions compile, teste, analyse le code et conserve un APK de test dans ses artefacts. Son lancement manuel permet aussi d'activer les tests sur émulateur.
+Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit sur `main`**, y compris les commits de merge. Il publie ensuite un APK de test installable et son empreinte SHA-256 dans un artefact dédié `carnet-sante-debug-<numéro>`, conservé 30 jours.
+
+Téléchargement : **GitHub → Actions → Android checks and APK → exécution réussie → Artifacts → carnet-sante-debug-…**. Le résumé de l'exécution propose aussi un lien direct. Extraire `app-debug.apk` de l'archive ZIP pour l'installer. Les pull requests vers `main` exécutent les vérifications ; l'APK téléchargeable est publié sur `main`.
+
+Le lancement manuel permet aussi d'activer les tests sur émulateur. L'APK CI est signé avec une clé debug, distincte de la clé de distribution : il est destiné aux essais et ne constitue pas une mise à jour de l'APK release local.
 
 ## Signature de distribution
 

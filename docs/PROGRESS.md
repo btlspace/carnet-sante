@@ -23,3 +23,5 @@
 - User explicitly authorized push to empty private repository btlspace/carnet-sante, default branch main. No additional publication approval is required.
 - Full local verification completed: 32 JVM tests, zero lint errors, debug instrumented APK compilation, optimized signed release build, signature verification.
 - Initial push completed on main. CI exposed obsolete default SDK package `tools` in setup-android; replaced with explicit platform-tools/platform 36/build-tools 35.0.0 and the locally verified command-line tools version.
+- Remote verification: build/test/lint workflow 44139280140 passed; device job 134235702227 ran three Android 35 instrumentation tests successfully.
+- User requested automatic APK generation on every new commit/merge to main. Workflow now publishes a dedicated installable debug APK artifact plus SHA-256, a summary download link and 30-day retention; distribution signing material remains private outside GitHub.

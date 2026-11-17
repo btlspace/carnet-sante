@@ -10,13 +10,15 @@
 - Compilation release optimisée, APK signé en RSA-4096 et vérifié avec `apksigner` (signature APK v2).
 - Revue indépendante du code ; correction des quatre problèmes confirmés de séparation patient, changement de type publié et préservation des ressources/pièces jointes FHIR.
 
-## Tests instrumentés fournis
+## Tests instrumentés exécutés
 
 - Persistance SQLCipher, absence du nom en clair dans le fichier de base et suppression isolée d'un profil.
 - Nettoyage du PDF temporaire lorsque sa consultation est annulée.
 - Saisie Compose d'un poids, produisant une donnée clinique exploitable.
 
-Leur compilation ne vaut pas exécution. Le workflow GitHub Actions permet de les exécuter sur un émulateur Android 35 (`workflow_dispatch`, `device_tests=true`). Les résultats d'exécution sont publiés dans les artefacts du workflow.
+Les **trois tests ont réussi sur émulateur Android 35** dans le [job device de GitHub Actions](https://github.com/btlspace/carnet-sante/actions/runs/44138834866/job/134235702227). Le workflow permet de les relancer avec `workflow_dispatch`, `device_tests=true`.
+
+Les tests JVM, Lint et la compilation ont également réussi dans [le workflow corrigé](https://github.com/btlspace/carnet-sante/actions/runs/44139280140). Le premier job build avait échoué sur l'ancien paquet SDK `tools` ; la configuration a été corrigée avec des paquets SDK explicites.
 
 ## Validation restant nécessaire sur téléphone
 
