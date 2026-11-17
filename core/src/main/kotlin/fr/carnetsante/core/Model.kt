@@ -1,0 +1,91 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+import java.time.*
+import java.util.UUID
+
+val json = Json { ignoreUnknownKeys = false; encodeDefaults = true }
+fun newId(): String = UUID.randomUUID().toString()
+
+@Serializable enum class Category(val label: String) {
+    MEASURE("Mesures"), LAB("Biologie"), TREATMENT("Traitements"), PRESCRIPTION("Ordonnances"),
+    ALLERGY("Allergies"), VACCINE("Vaccinations"), CONDITION("Antécédents"), CONSULTATION("Consultations"),
+    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), OTHER("Autres ressources")
+}
+@Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }
+@Serializable data class Profile(val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown")
+@Serializable data class Entry(
+    val id: String = newId(), val profileId: String, val category: Category, val title: String,
+    val date: String = "", val notes: String = "", val practitioner: String = "",
+    val source: Source = Source.MANUAL, val sourceKey: String = "", val sourceLabel: String = "",
+    val resource: JsonObject, val attachmentIds: List<String> = emptyList(),
+    val active: Boolean = true, val version: Long = 1, val healthType: String = "",
+    val publishedId: String = "", val publishedVersion: Long = 0
+)
+@Serializable data class Document(val id: String = newId(), val profileId: String, val name: String, val sha256: String, val size: Long)
+@Serializable data class Dossier(val id: String = newId(), val profileId: String, val title: String, val notes: String = "")
+@Serializable data class Link(val dossierId: String, val entryId: String)
+@Serializable data class SyncConfig(
+    val profileId: String = "", val readTypes: Set<String> = emptySet(), val writeTypes: Set<String> = emptySet(),
+    val tokens: Map<String, String> = emptyMap(), val lastSync: String = "", val readHistory: Boolean = false,
+    val historyStart: String = "", val aggregates: Map<String, Double> = emptyMap()
+)
+@Serializable data class PendingDelete(val profileId: String, val type: String, val clientId: String)
+@Serializable data class Snapshot(
+    val version: Int = 1, val profiles: List<Profile> = emptyList(), val entries: List<Entry> = emptyList(),
+    val documents: List<Document> = emptyList(), val dossiers: List<Dossier> = emptyList(),
+    val links: List<Link> = emptyList(), val sync: SyncConfig = SyncConfig(),
+    val pendingDeletes: List<PendingDelete> = emptyList()
+)
+data class Selection(val profileId: String, val category: Category? = null, val from: String = "", val to: String = "", val dossierId: String? = null, val source: Source? = null, val query: String = "", val includeInactive: Boolean = false)
+
+fun Snapshot.validate(): Snapshot {
+    require(version == 1) { "Version de sauvegarde non prise en charge." }
+    fun unique(values: List<String>) = require(values.size == values.toSet().size && values.all { it.matches(Regex("[A-Za-z0-9.-]{1,64}")) }) { "Identifiants invalides ou dupliqués." }
+    unique(profiles.map { it.id }); unique(entries.map { it.id }); unique(documents.map { it.id }); unique(dossiers.map { it.id })
+    val patients = profiles.map { it.id }.toSet()
+    require(profiles.all { it.name.isNotBlank() }) { "Le nom du profil est obligatoire." }
+    require(entries.all { it.profileId in patients } && documents.all { it.profileId in patients } && dossiers.all { it.profileId in patients }) { "Profil introuvable." }
+    val docs = documents.associateBy { it.id }; val records = entries.associateBy { it.id }; val folders = dossiers.associateBy { it.id }
+    require(entries.all { e -> e.attachmentIds.all { docs[it]?.profileId == e.profileId } }) { "Pièce jointe d'un autre profil." }
+    require(links.distinct().size == links.size && links.all { records[it.entryId] != null && folders[it.dossierId]?.profileId == records[it.entryId]?.profileId }) { "Lien entre profils interdit." }
+    require(sync.profileId.isEmpty() || sync.profileId in patients)
+    return this
+}
+fun Snapshot.select(s: Selection): List<Entry> {
+    val linked = s.dossierId?.let { id -> links.filter { it.dossierId == id }.map { it.entryId }.toSet() }
+    return entries.filter { e ->
+        e.profileId == s.profileId && (s.includeInactive || e.active) && (s.category == null || e.category == s.category) &&
+            (s.source == null || s.source == e.source) && (linked == null || e.id in linked) &&
+            (s.from.isEmpty() || e.date.take(10) >= s.from) && (s.to.isEmpty() || e.date.take(10) <= s.to) &&
+            (s.query.isBlank() || "${e.title} ${e.notes} ${e.practitioner} ${e.sourceLabel}".contains(s.query, ignoreCase = true))
+    }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+}
+fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (links + Link(dossierId, entryId)).distinct()).validate()
+fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot {
+    val e = entries.single { it.id == id }
+    val pending = if (deletePublished && e.source == Source.MANUAL && e.publishedVersion > 0 && e.profileId == sync.profileId) pendingDeletes + PendingDelete(e.profileId, e.healthType, e.id) else pendingDeletes
+    val remaining = entries.filterNot { it.id == id }
+    val used = remaining.flatMap { it.attachmentIds }.toSet()
+    return copy(entries = remaining, links = links.filterNot { it.entryId == id }, documents = documents.filter { it.id in used }, pendingDeletes = pending).validate()
+}
+fun Snapshot.deleteProfile(id: String): Snapshot = copy(
+    profiles = profiles.filterNot { it.id == id }, entries = entries.filterNot { it.profileId == id }, documents = documents.filterNot { it.profileId == id },
+    dossiers = dossiers.filterNot { it.profileId == id }, links = links.filter { l -> entries.any { it.id == l.entryId && it.profileId != id } },
+    sync = if (sync.profileId == id) SyncConfig() else sync, pendingDeletes = pendingDeletes.filterNot { it.profileId == id }
+).validate()
+fun validDate(value: String): Boolean = runCatching {
+    when (value.length) { 4 -> Year.parse(value); 7 -> YearMonth.parse(value); 10 -> LocalDate.parse(value); else -> OffsetDateTime.parse(value) }
+}.isSuccess
+fun JsonObject.text(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+fun JsonObject.obj(key: String): JsonObject = this[key] as? JsonObject ?: buildJsonObject { }
+fun JsonObject.array(key: String): JsonArray = this[key] as? JsonArray ?: JsonArray(emptyList())
+fun coding(system: String, code: String, display: String = ""): JsonObject = buildJsonObject {
+    putJsonArray("coding") { add(buildJsonObject { put("system", system); put("code", code); if (display.isNotEmpty()) put("display", display) }) }
+    if (display.isNotEmpty()) put("text", display)
+}
+
+/** Future local OCR/LLM boundary. Consumers must explicitly accept each proposal. */
+data class ExtractionProposal(val documentId: String, val page: Int, val quotedText: String, val resource: JsonObject)
+interface LocalDocumentExtractor { suspend fun extract(pdf: ByteArray): List<ExtractionProposal> }

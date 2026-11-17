@@ -1,0 +1,29 @@
+# Validation sur appareil
+
+Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés réussis sans exécution sur appareil.
+
+## Matrice
+- Android 12/13 avec application Health Connect installée puis absente.
+- Android 14+ avec Health Connect système ; permissions historiques disponibles puis refusées.
+- Verrouillage système par code et biométrie forte ; rotation, écran éteint, arrière-plan, mort du processus.
+
+## Scénarios d'acceptation
+1. Créer Alice puis Lou, ajouter une tension à Alice et un vaccin à Lou ; aucun filtre/export/dossier ne mélange les profils.
+2. Créer « Genou droit », ajouter consultation, ordonnance PDF, IRM PDF et résultat ; associer un résultat à deux dossiers sans duplication.
+3. Exporter JSON FHIR et ZIP, réimporter deux fois ; vérifier absence de doublons et choix explicite pour valeurs modifiées.
+4. Importer un Bundle multipatient et des références croisées ; affectation explicite et rejet des liens interpatients.
+5. Tester PDF vide, tronqué, protégé par mot de passe, limite de taille ; conserver un coffre utilisable après erreur.
+6. Sauvegarder, restaurer dans une installation neuve ; mauvais mot de passe, archive tronquée, appareil sans biométrie, clé invalidée.
+7. Mettre le carnet en arrière-plan avec un PDF ouvert ; écran masqué et nouveau déverrouillage obligatoire. Vérifier fichiers/cache privés, absence de contenu médical dans logcat.
+8. Associer HC à Alice, afficher Lou, synchroniser : les données restent à Alice. Refuser certains types, révoquer l'accès, réessayer une écriture interrompue.
+9. Modifier/supprimer une mesure publiée ; respecter propriété des enregistrements et confirmation pour suppression HC. Expirer un jeton, reprendre sans doublons.
+10. Comparer pas/sommeil aux agrégats HC avec deux applications sources superposées ; vérifier période autorisée et fuseaux.
+11. Après restauration, reconfirmer HC ; aucune republication globale spontanée.
+12. TalkBack, police 200 %, thème sombre, petit écran, mode avion ; vérifier parcours complet et messages d'erreur.
+
+## Commandes
+`./gradlew :app:connectedDebugAndroidTest`
+
+`adb install -r app/build/outputs/apk/debug/app-debug.apk`
+
+Distribution familiale : valider les autorisations HC sur chaque appareil. Pour une publication Play ultérieure, compléter les déclarations de types de données et de confidentialité avant distribution.

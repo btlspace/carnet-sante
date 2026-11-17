@@ -1,0 +1,226 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.json.*
+import java.util.Base64
+
+data class ImportPatient(val key: String, val name: String, val birthDate: String = "", val gender: String = "unknown")
+data class ImportResource(val key: String, val resource: JsonObject, val patient: String)
+data class ImportPreview(val patients: List<ImportPatient>, val resources: List<ImportResource>, val warnings: List<String>, val binaries: Map<String, ByteArray>)
+class ImportConflict(val titles: List<String>) : IllegalArgumentException("Des ressources existent avec un contenu différent : ${titles.take(3).joinToString()}")
+
+object Fhir {
+    const val MAX_JSON = 64 * 1024 * 1024
+    private val shared = setOf("Medication", "Practitioner", "PractitionerRole", "Organization", "Device", "Location", "Substance")
+    private val known = shared + setOf("Patient", "Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "Binary", "List", "Provenance")
+    fun references(element: JsonElement): List<String> = when (element) {
+        is JsonObject -> element.entries.flatMap { (k, v) -> if (k == "reference" && v is JsonPrimitive) listOf(v.content) else references(v) }
+        is JsonArray -> element.flatMap { references(it) }
+        else -> emptyList()
+    }
+    fun preview(raw: String): ImportPreview {
+        require(raw.toByteArray().size <= MAX_JSON) { "Fichier FHIR trop volumineux (64 Mio maximum)." }
+        val root = json.parseToJsonElement(raw) as? JsonObject ?: error("Une ressource FHIR JSON est attendue.")
+        require(root.text("fhirVersion").let { it.isEmpty() || it == "4.0.1" }) { "Seul FHIR R4 (4.0.1) est pris en charge." }
+        val source = if (root.text("resourceType") == "Bundle") {
+            require(root.text("type").isNotEmpty()) { "Le type du Bundle est obligatoire." }
+            root.array("entry").map { node -> val e = node.jsonObject; e.text("fullUrl") to e.obj("resource") }
+        } else listOf("" to root)
+        require(source.size <= 20000) { "Trop de ressources dans un seul fichier." }
+        val resources = linkedMapOf<String, JsonObject>(); val aliases = mutableMapOf<String, String>()
+        source.forEachIndexed { index, (url, resource) ->
+            val type = resource.text("resourceType")
+            require(type.matches(Regex("[A-Z][A-Za-z]+"))) { "resourceType absent ou invalide." }
+            val key = if (resource.text("id").isNotEmpty()) "$type/${resource.text("id")}" else url.ifEmpty { "urn:uuid:${Crypto.sha256(resource.toString().toByteArray()).take(32)}" }
+            require(key !in resources) { "Identifiant FHIR dupliqué à l'entrée ${index + 1}." }
+            resources[key] = resource
+            aliases[key] = key
+            if (url.isNotEmpty()) { require(url !in aliases || aliases[url] == key); aliases[url] = key }
+        }
+        fun resolve(ref: String): String = aliases[ref] ?: ref
+        val owners = resources.keys.associateWith { mutableSetOf<String>() }.toMutableMap()
+        val patients = linkedMapOf<String, ImportPatient>()
+        resources.forEach { (key, r) -> if (r.text("resourceType") == "Patient") {
+            owners.getValue(key).add(key)
+            val name = r.array("name").firstOrNull()?.jsonObject
+            patients[key] = ImportPatient(key, name?.text("text")?.ifBlank { null } ?: listOf(name?.array("given")?.joinToString(" ") { it.jsonPrimitive.content }.orEmpty(), name?.text("family").orEmpty()).filter { it.isNotBlank() }.joinToString(" ").ifBlank { key }, r.text("birthDate"), r.text("gender").ifEmpty { "unknown" })
+        } }
+        resources.forEach { (key, r) ->
+            references(r).map(::resolve).filter { it.startsWith("Patient/") || resources[it]?.text("resourceType") == "Patient" }.forEach {
+                owners.getValue(key).add(it)
+                patients.putIfAbsent(it, ImportPatient(it, it))
+            }
+        }
+        // Resolve ownership through clinical references without spreading ownership through shared terminology/provider resources.
+        repeat(20) {
+            resources.forEach { (key, r) ->
+                if (r.text("resourceType") !in shared && r.text("resourceType") != "Patient") {
+                    references(r).map(::resolve).forEach { ref ->
+                        if (resources[ref]?.text("resourceType") !in shared) owners[key]!!.addAll(owners[ref].orEmpty())
+                    }
+                }
+            }
+        }
+        require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 }) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
+        if (patients.isEmpty()) patients["unassigned"] = ImportPatient("unassigned", "Patient à associer")
+        val warnings = mutableListOf<String>()
+        val binaries = mutableMapOf<String, ByteArray>()
+        resources.filterValues { it.text("resourceType") == "Binary" }.forEach { (key, r) ->
+            if (r.text("contentType") == "application/pdf" && r.text("data").isNotEmpty()) {
+                val bytes = Base64.getDecoder().decode(r.text("data")); checkPdf(bytes); binaries[key] = bytes
+                aliases.filterValues { it == key }.keys.forEach { binaries[it] = bytes }
+            }
+        }
+        val processed = resources.map { (key, original) ->
+            var r = original
+            if (r.text("resourceType") !in known) warnings += "${r.text("resourceType")} : conservé sans interprétation."
+            if (r.text("resourceType") == "DocumentReference") {
+                val content = r.array("content").mapIndexed { index, c ->
+                    val item = c.jsonObject; val attachment = item.obj("attachment")
+                    val data = attachment.text("data")
+                    if (data.isNotEmpty() && attachment.text("contentType") == "application/pdf") {
+                        val bytes = Base64.getDecoder().decode(data); checkPdf(bytes)
+                        val binaryKey = "$key/attachment-$index"; binaries[binaryKey] = bytes
+                        JsonObject(item + ("attachment" to JsonObject((attachment - "data") + ("url" to JsonPrimitive(binaryKey)))))
+                    } else {
+                        if (attachment.text("url").isNotEmpty() && attachment.text("url") !in binaries) warnings += "Pièce jointe externe ou indisponible : aucun téléchargement automatique."
+                        item
+                    }
+                }
+                r = JsonObject(r + ("content" to JsonArray(content)))
+            }
+            val patient = owners.getValue(key).singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
+            require(patient.isNotEmpty() || r.text("resourceType") in shared || r.text("resourceType") == "Binary") { "Patient indéterminé pour $key dans ce dossier multipatient." }
+            ImportResource(key, rewrite(r) { aliases[it] ?: it }, patient)
+        }
+        return ImportPreview(patients.values.toList(), processed, warnings.distinct(), binaries)
+    }
+    fun apply(state: Snapshot, preview: ImportPreview, mapping: Map<String, String>, replaceConflicts: Boolean = false): Snapshot {
+        require(preview.patients.all { mapping[it.key] in state.profiles.map { p -> p.id } }) { "Associez chaque patient à un profil." }
+        require(mapping.values.distinct().size == mapping.values.size) { "Deux patients ne peuvent pas être fusionnés dans un même profil lors de cet import." }
+        val entries = state.entries.toMutableList(); val documents = state.documents.toMutableList(); val dossiers = state.dossiers.toMutableList(); val links = state.links.toMutableList()
+        val conflicts = mutableListOf<String>()
+        preview.resources.filterNot { it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in preview.binaries) }.forEach { item ->
+            val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
+            targets.forEach { profile ->
+                val prior = entries.find { it.profileId == profile && it.source == Source.FHIR && it.sourceKey == item.key }
+                if (prior != null && prior.resource != item.resource && !replaceConflicts) conflicts += title(item.resource)
+                if (prior == null || (replaceConflicts && prior.resource != item.resource)) {
+                    val attachmentIds = item.resource.array("content").mapNotNull { c ->
+                        val a = c.jsonObject.obj("attachment"); val bytes = preview.binaries[a.text("url")] ?: return@mapNotNull null
+                        val hash = Crypto.sha256(bytes)
+                        val existing = documents.find { it.profileId == profile && it.sha256 == hash }
+                        val doc = existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }
+                        doc.id
+                    }
+                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1)
+                    entries.removeAll { it.id == entry.id }; entries += entry
+                }
+            }
+        }
+        if (conflicts.isNotEmpty()) throw ImportConflict(conflicts)
+        preview.resources.filter { it.resource.text("resourceType") == "List" }.forEach { item ->
+            val profile = mapping.getValue(item.patient)
+            val folderId = java.util.UUID.nameUUIDFromBytes("$profile/${item.key}".toByteArray()).toString()
+            val folder = Dossier(folderId, profile, item.resource.text("title").ifBlank { "Dossier importé" }, item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") })
+            val prior = dossiers.find { it.id == folderId }
+            if (prior != null && prior != folder && !replaceConflicts) throw ImportConflict(listOf(folder.title))
+            dossiers.removeAll { it.id == folderId }; dossiers += folder
+            if (replaceConflicts) links.removeAll { it.dossierId == folderId }
+            item.resource.array("entry").forEach { ref ->
+                val key = ref.jsonObject.obj("item").text("reference")
+                entries.find { it.profileId == profile && it.sourceKey == key }?.let { links += Link(folderId, it.id) }
+            }
+        }
+        return state.copy(entries = entries, documents = documents, dossiers = dossiers, links = links.distinct()).validate()
+    }
+    fun export(state: Snapshot, selection: Selection, pdfs: Map<String, ByteArray> = emptyMap()): JsonObject {
+        state.validate()
+        val profile = state.profiles.single { it.id == selection.profileId }
+        val own = state.entries.filter { it.profileId == profile.id }
+        val aliases = mutableMapOf<String, Entry>()
+        own.forEach { e ->
+            if (e.sourceKey.isNotEmpty()) aliases[e.sourceKey] = e
+            val type = e.resource.text("resourceType"); aliases["$type/${e.id}"] = e
+            if (e.resource.text("id").isNotEmpty()) aliases.putIfAbsent("$type/${e.resource.text("id")}", e)
+        }
+        val selected = state.select(selection).toMutableList()
+        var index = 0
+        while (index < selected.size) {
+            references(selected[index++].resource).mapNotNull { aliases[it] }.forEach { dependency -> if (selected.none { it.id == dependency.id }) selected += dependency }
+        }
+        val output = mutableListOf<JsonObject>()
+        output += buildJsonObject {
+            put("resourceType", "Patient"); put("id", profile.id); put("active", true)
+            putJsonArray("name") { add(buildJsonObject { put("text", profile.name) }) }
+            if (profile.birthDate.isNotEmpty()) put("birthDate", profile.birthDate)
+            put("gender", profile.gender)
+        }
+        val usedDocuments = selected.flatMap { it.attachmentIds }.toSet()
+        selected.forEach { e ->
+            var r = rewrite(e.resource) { ref ->
+                when {
+                    ref.startsWith("Patient/") -> "Patient/${profile.id}"
+                    aliases[ref] != null -> aliases.getValue(ref).let { "${it.resource.text("resourceType")}/${it.id}" }
+                    else -> ref
+                }
+            }
+            r = JsonObject(r + ("id" to JsonPrimitive(e.id)))
+            val type = r.text("resourceType")
+            val patientField = if (type in setOf("AllergyIntolerance", "Immunization")) "patient" else "subject"
+            if (type !in shared && type !in setOf("Binary", "Provenance")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
+            if (type == "DocumentReference" && e.attachmentIds.isNotEmpty()) {
+                r = JsonObject(r + ("content" to buildJsonArray { e.attachmentIds.forEach { id ->
+                    val doc = state.documents.single { it.id == id }
+                    add(buildJsonObject { putJsonObject("attachment") {
+                        put("contentType", "application/pdf"); put("url", "Binary/$id"); put("title", doc.name); put("size", doc.size)
+                    } })
+                } }))
+            }
+            output += r
+            output += buildJsonObject {
+                put("resourceType", "Provenance"); put("id", "source-${e.id}")
+                putJsonArray("target") { add(buildJsonObject { put("reference", "$type/${e.id}") }) }
+                put("recorded", java.time.Instant.now().toString())
+                putJsonArray("agent") { add(buildJsonObject { putJsonObject("who") { put("display", e.sourceLabel.ifBlank { e.source.label }) } }) }
+            }
+        }
+        usedDocuments.forEach { id ->
+            val bytes = pdfs[id] ?: throw IllegalArgumentException("PDF manquant pour l'export : $id")
+            output += buildJsonObject { put("resourceType", "Binary"); put("id", id); put("contentType", "application/pdf"); put("data", Base64.getEncoder().encodeToString(bytes)) }
+        }
+        val selectedIds = selected.map { it.id }.toSet()
+        state.dossiers.filter { it.profileId == profile.id && (selection.dossierId == null || selection.dossierId == it.id) }.forEach { folder ->
+            val linked = state.links.filter { it.dossierId == folder.id && it.entryId in selectedIds }
+            if (linked.isNotEmpty()) output += buildJsonObject {
+                put("resourceType", "List"); put("id", folder.id); put("status", "current"); put("mode", "working"); put("title", folder.title)
+                putJsonObject("subject") { put("reference", "Patient/${profile.id}") }
+                if (folder.notes.isNotEmpty()) putJsonArray("note") { add(buildJsonObject { put("text", folder.notes) }) }
+                putJsonArray("entry") { linked.forEach { l -> val e = selected.single { it.id == l.entryId }; add(buildJsonObject { putJsonObject("item") { put("reference", "${e.resource.text("resourceType")}/${e.id}") } }) } }
+            }
+        }
+        return buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") { output.forEach { r -> add(buildJsonObject { put("fullUrl", "https://carnet.invalid/fhir/${r.text("resourceType")}/${r.text("id")}"); put("resource", r) }) } }
+        }
+    }
+    fun rewrite(element: JsonObject, resolve: (String) -> String): JsonObject {
+        fun walk(node: JsonElement): JsonElement = when (node) {
+            is JsonObject -> JsonObject(node.mapValues { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive) JsonPrimitive(resolve(v.content)) else walk(v) })
+            is JsonArray -> JsonArray(node.map(::walk)); else -> node
+        }
+        return walk(element).jsonObject
+    }
+    fun title(r: JsonObject): String = r.text("description").ifBlank { r.obj("code").text("text") }.ifBlank { r.obj("medicationCodeableConcept").text("text") }.ifBlank { r.obj("vaccineCode").text("text") }.ifBlank { r.obj("code").array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() }.ifBlank { r.text("resourceType") }
+    fun date(r: JsonObject): String = listOf("effectiveDateTime", "onsetDateTime", "occurrenceDateTime", "performedDateTime", "authoredOn", "date", "issued").firstNotNullOfOrNull { r.text(it).ifBlank { null } } ?: r.obj("period").text("start").ifBlank { r.obj("effectivePeriod").text("start") }
+    fun category(r: JsonObject): Category = when (r.text("resourceType")) {
+        "Observation" -> if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
+        "MedicationStatement" -> Category.TREATMENT; "MedicationRequest" -> Category.PRESCRIPTION
+        "Condition" -> Category.CONDITION; "AllergyIntolerance" -> Category.ALLERGY; "Immunization" -> Category.VACCINE
+        "Encounter" -> Category.CONSULTATION; "Procedure", "DiagnosticReport" -> Category.EXAM; "DocumentReference" -> Category.DOCUMENT
+        else -> Category.OTHER
+    }
+}
+
+fun checkPdf(bytes: ByteArray) {
+    require(bytes.size in 5..(25 * 1024 * 1024) && bytes.take(5).toByteArray().decodeToString() == "%PDF-") { "Un PDF valide de 25 Mio maximum est attendu." }
+}

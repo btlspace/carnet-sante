@@ -1,0 +1,79 @@
+package fr.carnetsante.storage
+
+import android.content.Context
+import fr.carnetsante.core.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.FileOutputStream
+
+class VaultRepository(private val context: Context, val root: File, master: ByteArray) {
+    private val dbKey = Crypto.derive(master, "database")
+    private val fileKey = Crypto.derive(master, "documents")
+    private var database: VaultDatabase? = null
+    private val mutex = Mutex()
+    private val mutableState = MutableStateFlow(Snapshot())
+    val state = mutableState.asStateFlow()
+
+    suspend fun open() = withContext(Dispatchers.IO) { mutex.withLock {
+        root.mkdirs(); File(root, "documents").mkdirs()
+        val db = VaultDatabase.create(context, File(root, "vault.db").absolutePath, dbKey)
+        try { mutableState.value = db.read(); database = db; cleanOrphans() } catch (e: Exception) { db.close(); throw e }
+    } }
+    suspend fun update(transform: (Snapshot) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        val next = transform(mutableState.value).validate()
+        db.write(next); mutableState.value = next; cleanOrphans()
+    } }
+    suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database)
+        val next = Fhir.apply(mutableState.value, preview, mappings, replace)
+        next.documents.filter { d -> mutableState.value.documents.none { it.id == d.id } }.forEach { d ->
+            val bytes = preview.binaries.values.first { Crypto.sha256(it) == d.sha256 }
+            writeDocument(d.id, bytes)
+        }
+        db.write(next); mutableState.value = next; cleanOrphans()
+    } }
+    suspend fun addPdf(profileId: String, title: String, date: String, filename: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database); checkPdf(bytes)
+        val state = mutableState.value; require(state.profiles.any { it.id == profileId })
+        val hash = Crypto.sha256(bytes)
+        val prior = state.documents.find { it.profileId == profileId && it.sha256 == hash }
+        val doc = prior ?: Document(profileId = profileId, name = filename.take(150), sha256 = hash, size = bytes.size.toLong())
+        val entry = Clinical.create(profileId, ClinicalInput(Category.DOCUMENT, title, date)).copy(attachmentIds = listOf(doc.id))
+        if (prior == null) writeDocument(doc.id, bytes)
+        val next = state.copy(entries = state.entries + entry, documents = if (prior == null) state.documents + doc else state.documents).validate()
+        db.write(next); mutableState.value = next
+    } }
+    suspend fun readDocument(id: String, profileId: String): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database); val document = mutableState.value.documents.single { it.id == id && it.profileId == profileId }
+        val bytes = Crypto.decrypt(fileKey, File(root, "documents/$id.enc").readBytes(), "document/$id")
+        require(Crypto.sha256(bytes) == document.sha256 && bytes.size.toLong() == document.size) { "Pièce jointe corrompue." }; bytes
+    } }
+    suspend fun allDocuments(): Map<String, ByteArray> {
+        val docs = state.value.documents
+        return docs.associate { it.id to readDocument(it.id, it.profileId) }
+    }
+    suspend fun stage(snapshot: Snapshot, docs: Map<String, ByteArray>) = withContext(Dispatchers.IO) { mutex.withLock {
+        snapshot.validate(); checkNotNull(database)
+        snapshot.documents.forEach { d -> val bytes = docs.getValue(d.id); require(Crypto.sha256(bytes) == d.sha256); writeDocument(d.id, bytes) }
+        database!!.write(snapshot); mutableState.value = snapshot
+    } }
+    suspend fun close() = withContext(Dispatchers.IO + NonCancellable) { mutex.withLock {
+        database?.close(); database = null; mutableState.value = Snapshot(); dbKey.fill(0); fileKey.fill(0)
+    } }
+    private fun writeDocument(id: String, bytes: ByteArray) {
+        require(id.matches(Regex("[A-Za-z0-9.-]{1,64}")))
+        val file = File(root, "documents/$id.enc"); file.parentFile!!.mkdirs()
+        val tmp = File(root, "documents/$id.tmp")
+        FileOutputStream(tmp).use { out -> out.write(Crypto.encrypt(fileKey, bytes, "document/$id")); out.fd.sync() }
+        check(tmp.renameTo(file)) { "Écriture de la pièce jointe impossible." }
+    }
+    private fun cleanOrphans() {
+        val known = mutableState.value.documents.map { "${it.id}.enc" }.toSet()
+        File(root, "documents").listFiles()?.filter { it.name !in known }?.forEach { it.delete() }
+    }
+}

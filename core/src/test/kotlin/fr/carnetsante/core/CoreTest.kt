@@ -1,0 +1,109 @@
+package fr.carnetsante.core
+
+import kotlin.test.*
+import org.junit.Test
+import kotlinx.serialization.json.*
+
+class CoreTest {
+    private val parent = Profile("parent", "Alice")
+    private val child = Profile("child", "Lou")
+    private fun entry(id: String = "e", profile: String = "parent") = Entry(
+        id = id, profileId = profile, category = Category.MEASURE, title = "Poids",
+        date = "2026-11-17", resource = Json.parseToJsonElement("""{"resourceType":"Observation","status":"final","code":{"text":"Poids"},"valueQuantity":{"value":70,"unit":"kg"}}""").jsonObject
+    )
+
+    @Test fun crossProfileLinksAreRejected() {
+        val state = Snapshot(profiles = listOf(parent, child), entries = listOf(entry()), dossiers = listOf(Dossier("knee", "child", "Genou")))
+        assertFailsWith<IllegalArgumentException> { state.link("knee", "e") }
+        assertTrue(state.links.isEmpty())
+    }
+    @Test fun deletingProfileRemovesOnlyItsOwnedContent() {
+        val state = Snapshot(profiles = listOf(parent, child), entries = listOf(entry(), entry("c", "child")))
+        val result = state.deleteProfile("parent")
+        assertEquals(listOf("c"), result.entries.map { it.id })
+        assertEquals(listOf("child"), result.profiles.map { it.id })
+    }
+    @Test fun oneEntryCanBelongToTwoDossiersWithoutDuplication() {
+        val state = Snapshot(profiles = listOf(parent), entries = listOf(entry()), dossiers = listOf(Dossier("a", "parent", "Genou"), Dossier("b", "parent", "Suivi")))
+            .link("a", "e").link("b", "e").link("a", "e")
+        assertEquals(1, state.entries.size)
+        assertEquals(2, state.links.size)
+    }
+    @Test fun fhirExportDoesNotContainChildData() {
+        val state = Snapshot(profiles = listOf(parent, child), entries = listOf(entry(), entry("childRecord", "child")))
+        val bundle = Fhir.export(state, Selection("parent"))
+        assertFalse(bundle.toString().contains("Lou"))
+        assertFalse(bundle.toString().contains("childRecord"))
+        assertEquals("Bundle", bundle["resourceType"]!!.jsonPrimitive.content)
+        assertEquals("Patient/parent", bundle["entry"]!!.jsonArray[1].jsonObject["resource"]!!.jsonObject["subject"]!!.jsonObject["reference"]!!.jsonPrimitive.content)
+    }
+    @Test fun importingTwiceIsIdempotentAndChangedValuesAreConflicts() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"p","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Observation","id":"o","status":"final","code":{"text":"Poids"},"subject":{"reference":"Patient/p"},"valueQuantity":{"value":70,"unit":"kg"}}}]}"""
+        val preview = Fhir.preview(raw)
+        val first = Fhir.apply(Snapshot(profiles = listOf(parent)), preview, mapOf("Patient/p" to "parent"))
+        val second = Fhir.apply(first, preview, mapOf("Patient/p" to "parent"))
+        assertEquals(first.entries, second.entries)
+        val changed = Fhir.preview(raw.replace("70", "71"))
+        assertFailsWith<ImportConflict> { Fhir.apply(first, changed, mapOf("Patient/p" to "parent")) }
+        assertEquals(1, Fhir.apply(first, changed, mapOf("Patient/p" to "parent"), replaceConflicts = true).entries.size)
+    }
+    @Test fun mixedPatientReferenceIsRejected() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"a"}},{"resource":{"resourceType":"Patient","id":"b"}},{"resource":{"resourceType":"Observation","id":"o","status":"final","code":{"text":"x"},"subject":{"reference":"Patient/a"},"derivedFrom":[{"reference":"Patient/b"}]}}]}"""
+        assertFailsWith<IllegalArgumentException> { Fhir.preview(raw) }
+    }
+    @Test fun futureFhirVersionIsNotSilentlyImported() {
+        assertFailsWith<IllegalArgumentException> { Fhir.preview("""{"resourceType":"Bundle","fhirVersion":"5.0.0","type":"collection","entry":[]}""") }
+    }
+    @Test fun attachmentAndDossierSurviveFhirRoundTrip() {
+        val doc = entry("doc").copy(category = Category.DOCUMENT, resource = buildJsonObject { put("resourceType", "DocumentReference"); put("status", "current") }, attachmentIds = listOf("pdf"))
+        val bytes = "%PDF-1.4\nhello".toByteArray()
+        val state = Snapshot(profiles = listOf(parent), entries = listOf(doc), documents = listOf(Document("pdf", "parent", "radio.pdf", Crypto.sha256(bytes), bytes.size.toLong())), dossiers = listOf(Dossier("k", "parent", "Genou")), links = listOf(Link("k", "doc")))
+        val bundle = Fhir.export(state, Selection("parent"), mapOf("pdf" to bytes))
+        val preview = Fhir.preview(bundle.toString())
+        val restored = Fhir.apply(Snapshot(profiles = listOf(parent)), preview, mapOf("Patient/parent" to "parent"))
+        assertEquals("Genou", restored.dossiers.single().title)
+        assertEquals(1, restored.links.size)
+        assertEquals(1, restored.documents.size)
+        assertEquals(Crypto.sha256(bytes), restored.documents.single().sha256)
+    }
+    @Test fun csvEscapesQuotesAndFormulaPrefixes() {
+        val state = Snapshot(profiles = listOf(parent), entries = listOf(entry().copy(title = "=HYPERLINK(\"evil\")")))
+        val csv = Exports.csv(state, Selection("parent")).values.single()
+        assertTrue(csv.contains("\"'=HYPERLINK(\"\"evil\"\")\""))
+    }
+    @Test fun archiveRequiresPasswordAndDetectsTampering() {
+        val state = Snapshot(profiles = listOf(parent), entries = listOf(entry()))
+        val encrypted = Archives.backup(state, emptyMap(), "une longue phrase secrète".toCharArray())
+        assertFalse(encrypted.toString(Charsets.ISO_8859_1).contains("Alice"))
+        assertEquals(state, Archives.restore(encrypted, "une longue phrase secrète".toCharArray()).snapshot)
+        assertFails { Archives.restore(encrypted, "un autre secret".toCharArray()) }
+        encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
+        assertFails { Archives.restore(encrypted, "une longue phrase secrète".toCharArray()) }
+    }
+    @Test fun backupRejectsMissingOrMismatchedDocuments() {
+        val state = Snapshot(profiles = listOf(parent), documents = listOf(Document("pdf", "parent", "r.pdf", "wrong", 3)))
+        assertFailsWith<IllegalArgumentException> { Archives.backup(state, mapOf("pdf" to byteArrayOf(1, 2, 3)), "longue phrase test".toCharArray()) }
+    }
+    @Test fun ciphertextIsBoundToItsDocumentId() {
+        val key = Crypto.randomKey()
+        val encrypted = Crypto.encrypt(key, "medical".toByteArray(), "doc-a")
+        assertEquals("medical", Crypto.decrypt(key, encrypted, "doc-a").decodeToString())
+        assertFails { Crypto.decrypt(key, encrypted, "doc-b") }
+    }
+    @Test fun syncNeverPublishesChildOrImportedRecords() {
+        val config = SyncConfig(profileId = "parent", writeTypes = setOf("Weight"))
+        assertTrue(SyncPolicy.canPublish(entry(), "Weight", config))
+        assertFalse(SyncPolicy.canPublish(entry(profile = "child"), "Weight", config))
+        assertFalse(SyncPolicy.canPublish(entry().copy(source = Source.FHIR), "Weight", config))
+        assertFalse(SyncPolicy.canPublish(entry().copy(source = Source.HEALTH_CONNECT), "Weight", config))
+        assertFalse(SyncPolicy.canPublish(entry(), "Height", config))
+    }
+    @Test fun deletedHealthRecordIsRetainedOnlyAsInactiveHistory() {
+        val e = entry().copy(source = Source.HEALTH_CONNECT, sourceKey = "hc-1")
+        val state = Snapshot(profiles = listOf(parent), entries = listOf(e), dossiers = listOf(Dossier("d", "parent", "Suivi")), links = listOf(Link("d", "e")))
+        val result = SyncPolicy.sourceDeleted(state, "parent", "hc-1")
+        assertFalse(result.entries.single().active)
+        assertEquals(0, result.select(Selection("parent")).size)
+        assertEquals(1, result.links.size)
+    }
+}

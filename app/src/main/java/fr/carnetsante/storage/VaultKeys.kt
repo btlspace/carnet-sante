@@ -1,0 +1,56 @@
+package fr.carnetsante.storage
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import fr.carnetsante.core.*
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.*
+import javax.crypto.spec.GCMParameterSpec
+
+/** BiometricPrompt authenticates the OS credential; only then can this key unwrap the vault. */
+class VaultKeys(context: Context) {
+    private val base = File(context.noBackupFilesDir, "carnet").apply { mkdirs() }
+    private val wrapped = AtomicFile(File(base, "master.key"))
+    private val pointer = AtomicFile(File(base, "current"))
+    private val alias = "fr.carnetsante.master.v1"
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
+        check(!wrapped.baseFile.exists()) { "Clé système indisponible. Restaurez votre sauvegarde sur une installation neuve." }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).setUserAuthenticationRequired(true)
+                .setUserAuthenticationParameters(30, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+                .setInvalidatedByBiometricEnrollment(false).build()); generateKey()
+        }
+    }
+    fun prepare() { key() }
+    fun unlock(): ByteArray {
+        val key = key(); val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        return if (wrapped.baseFile.exists()) {
+            val bytes = wrapped.readFully(); require(bytes.size >= 28)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+            cipher.updateAAD("CarnetSante/master/v1".toByteArray()); cipher.doFinal(bytes, 12, bytes.size - 12)
+        } else {
+            val master = Crypto.randomKey()
+            cipher.init(Cipher.ENCRYPT_MODE, key); cipher.updateAAD("CarnetSante/master/v1".toByteArray())
+            writeAtomic(wrapped, cipher.iv + cipher.doFinal(master)); master
+        }
+    }
+    fun current(): File {
+        val name = if (pointer.baseFile.exists()) pointer.readFully().decodeToString() else "initial"
+        require(name.matches(Regex("[a-zA-Z0-9-]+")))
+        return File(base, name).apply { mkdirs() }
+    }
+    fun staging(): File = File(base, "generation-${newId()}").apply { mkdirs() }
+    fun activate(directory: File) { require(directory.parentFile == base); writeAtomic(pointer, directory.name.toByteArray()) }
+    fun cleanStaging() { val active = current(); base.listFiles()?.filter { it.isDirectory && it != active }?.forEach { it.deleteRecursively() } }
+    private fun writeAtomic(file: AtomicFile, bytes: ByteArray) {
+        val out = file.startWrite()
+        try { out.write(bytes); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
+    }
+}
