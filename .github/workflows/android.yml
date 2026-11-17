@@ -58,6 +58,85 @@ jobs:
           path: |
             app/build/reports/
             core/build/reports/tests/
+  release:
+    name: Signed release APK
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '13114758'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build signed release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CARNET_KEYSTORE_BASE64 }}
+          CARNET_STORE_PASSWORD: ${{ secrets.CARNET_STORE_PASSWORD }}
+          CARNET_KEY_ALIAS: ${{ secrets.CARNET_KEY_ALIAS }}
+          CARNET_KEY_PASSWORD: ${{ secrets.CARNET_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$CARNET_STORE_PASSWORD" || -z "$CARNET_KEY_ALIAS" || -z "$CARNET_KEY_PASSWORD" ]]; then
+            echo '::error::Secrets de signature manquants. Voir docs/RELEASES.md pour les configurer puis relancer ce job.'
+            exit 1
+          fi
+          umask 077
+          export CARNET_KEYSTORE="$RUNNER_TEMP/carnet-sante.jks"
+          trap 'rm -f "$CARNET_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$CARNET_KEYSTORE"
+          export CARNET_VERSION_CODE="$((GITHUB_RUN_NUMBER + 1))"
+          export CARNET_VERSION_NAME="0.1.0-main.$GITHUB_RUN_NUMBER"
+          ./gradlew :app:assembleRelease :app:lintRelease
+          signature_report="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk)"
+          printf '%s\n' "$signature_report"
+          if ! printf '%s\n' "$signature_report" | grep -Fq 'Signer #1 certificate SHA-256 digest: bb07aa6e4f6377242af247b52acffe8f7499b76d54ee464a2211e08382e18f58'; then
+            echo '::error::La signature ne correspond pas à la clé de distribution initiale.'
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/release/app-release.apk
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/carnet-sante-release.apk
+          cd dist
+          sha256sum carnet-sante-release.apk > SHA256SUMS
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/carnet-sante.jks"
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="v0.1.0-main.$GITHUB_RUN_NUMBER"
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          APK release signé, généré automatiquement depuis main.
+
+          Télécharger directement **carnet-sante-release.apk** ci-dessous (Android 12 ou plus récent).
+          La signature de distribution est conservée entre les versions pour permettre les mises à jour.
+          Les APK debug utilisent une autre signature : exporter ses données avant toute désinstallation.
+
+          Préversion de développement ; validation biométrie et Health Connect sur appareil réel encore à compléter.
+          Commit : $GITHUB_SHA
+          Vérifications : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          EOF
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" dist/carnet-sante-release.apk dist/SHA256SUMS --clobber
+          else
+            gh release create "$tag" dist/carnet-sante-release.apk dist/SHA256SUMS \
+              --target "$GITHUB_SHA" --title "Carnet Santé — $tag" --prerelease \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          printf '## APK release signé\n\n[Télécharger dans GitHub Releases](%s/%s/releases/tag/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$tag" >> "$GITHUB_STEP_SUMMARY"
   device:
     if: github.event_name == 'workflow_dispatch' && inputs.device_tests
     runs-on: ubuntu-latest

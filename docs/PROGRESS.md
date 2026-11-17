@@ -25,3 +25,11 @@
 - Initial push completed on main. CI exposed obsolete default SDK package `tools` in setup-android; replaced with explicit platform-tools/platform 36/build-tools 35.0.0 and the locally verified command-line tools version.
 - Remote verification: build/test/lint workflow 44139280140 passed; device job 134235702227 ran three Android 35 instrumentation tests successfully.
 - User requested automatic APK generation on every new commit/merge to main. Workflow now publishes a dedicated installable debug APK artifact plus SHA-256, a summary download link and 30-day retention; distribution signing material remains private outside GitHub.
+
+## Signed GitHub Releases
+
+- User authorized signed release APKs published automatically from main. Added a dedicated release job after successful build checks, restricted to main and using repository secrets. GitHub prereleases carry the APK and SHA-256; versionCode increases with the workflow run number.
+- Existing distribution certificate is pinned during verification so a misconfigured secret cannot silently publish an incompatible signing identity. The temporary keystore is removed on success or failure and never uploaded as an artifact.
+- Local verification: actionlint and shell syntax pass; release compilation and release lint pass; injected versionCode/versionName are present in the resulting APK; signature and 16 KiB alignment pass. Missing secrets produce an explicit configuration error.
+- External blocker: the available GitHub integration refuses repository-secret access (403), and direct release asset upload fails authentication (401). The failed release creation left no published release. No claim of an end-to-end signed CI publication is made.
+- Added docs/RELEASES.md and a setup script for an authorized GitHub account. Private signing/configuration archive is outside Git and includes the Base64 keystore for manual secret setup. Once secrets are configured, launch the workflow on main to validate publication end to end.

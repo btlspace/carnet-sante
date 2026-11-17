@@ -12,8 +12,8 @@ android {
         applicationId = "fr.carnetsante"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.environmentVariable("CARNET_VERSION_CODE").orNull?.toInt() ?: 1
+        versionName = providers.environmentVariable("CARNET_VERSION_NAME").orNull ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

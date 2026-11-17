@@ -39,7 +39,9 @@ Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit 
 
 Téléchargement : **GitHub → Actions → Android checks and APK → exécution réussie → Artifacts → carnet-sante-debug-…**. Le résumé de l'exécution propose aussi un lien direct. Extraire `app-debug.apk` de l'archive ZIP pour l'installer. Les pull requests vers `main` exécutent les vérifications ; l'APK téléchargeable est publié sur `main`.
 
-Le lancement manuel permet aussi d'activer les tests sur émulateur. L'APK CI est signé avec une clé debug, distincte de la clé de distribution : il est destiné aux essais et ne constitue pas une mise à jour de l'APK release local.
+Un second job publie un **APK release signé** dans [GitHub Releases](https://github.com/btlspace/carnet-sante/releases), sous forme de préversion à chaque commit sur `main`, une fois les secrets de signature configurés. Télécharger `carnet-sante-release.apk` directement dans les fichiers de la release. Voir [la configuration initiale](docs/RELEASES.md). Les Releases du dépôt privé nécessitent aussi une connexion GitHub autorisée.
+
+Le lancement manuel permet aussi d'activer les tests sur émulateur. L'artefact debug utilise une clé distincte de la clé de distribution : il est destiné aux essais et ne constitue pas une mise à jour d'un APK release.
 
 ## Signature de distribution
 
