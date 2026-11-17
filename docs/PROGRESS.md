@@ -21,3 +21,5 @@
 - Ruling: generated release signing key and secret remain in a private sibling directory, never in Git. Cost: user must retain them for future release updates.
 - Final review: device biometric/Health Connect timing, clinical terminology accuracy and accessibility remain runtime/specialist validation items; no claim of device verification is made from JVM tests.
 - User explicitly authorized push to empty private repository btlspace/carnet-sante, default branch main. No additional publication approval is required.
+- Full local verification completed: 32 JVM tests, zero lint errors, debug instrumented APK compilation, optimized signed release build, signature verification.
+- Initial push completed on main. CI exposed obsolete default SDK package `tools` in setup-android; replaced with explicit platform-tools/platform 36/build-tools 35.0.0 and the locally verified command-line tools version.
