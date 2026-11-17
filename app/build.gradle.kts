@@ -7,7 +7,7 @@ plugins {
 }
 android {
     namespace = "fr.carnetsante"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "fr.carnetsante"
         minSdk = 31
@@ -31,7 +31,12 @@ android {
         }
     }
     buildTypes {
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("releaseLocal") }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("releaseLocal")
+        }
     }
     packaging { resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/LICENSE*", "META-INF/NOTICE*") }
 }

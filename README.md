@@ -1,0 +1,77 @@
+# Carnet Santé
+
+Carnet de santé familial pour **Android 12+**, en français, écrit en Kotlin et Jetpack Compose. Fonctionnement local, sans compte ni serveur.
+
+## Fonctions
+
+- Coffre commun protégé par biométrie forte ou code système ; profils parent/enfant séparés.
+- Saisie de mesures, biologie numérique, traitements, prescriptions déclarées, allergies, vaccins, antécédents, consultations et examens.
+- PDF chiffrés, lecteur intégré, classement et dossiers de suivi avec liens multiples.
+- Chronologie, filtres, recherche de métadonnées, courbes de mesures et totaux d'activité.
+- Import FHIR R4 JSON avec aperçu et affectation des patients ; export PDF, FHIR/JSON, CSV et ZIP avec pièces jointes.
+- Sauvegarde complète `.csbk` chiffrée par phrase secrète ; restauration sur un autre appareil.
+- Health Connect : poids, taille, tension, fréquence cardiaque, glycémie, SpO₂, température, pas, sommeil et activité. Lecture/écriture par type, après déverrouillage et pour un seul profil associé.
+
+L'OCR et le LLM locaux sont réservés à une prochaine étape. Aucun modèle ni appel à un service d'IA n'est inclus.
+
+## Compiler et tester
+
+Prérequis : JDK 17, Android SDK avec plateforme 36 et Build Tools 35.0.0. Android Studio peut installer les composants manquants. `minSdk=31`, `targetSdk=35`, `compileSdk=36`.
+
+```sh
+git clone https://github.com/btlspace/carnet-sante.git
+cd carnet-sante
+# Définir ANDROID_HOME ou sdk.dir dans local.properties
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Les tests du module `core` incluent une validation des exports générés contre les définitions de base FHIR R4 avec HAPI. Les dépendances de validation ne sont pas embarquées dans l'application.
+
+Les tests sur appareil vérifient le stockage SQLCipher et un parcours Compose de saisie :
+
+```sh
+./gradlew :app:connectedDebugAndroidTest
+```
+
+Le workflow GitHub Actions compile, teste, analyse le code et conserve un APK de test dans ses artefacts. Son lancement manuel permet aussi d'activer les tests sur émulateur.
+
+## Signature de distribution
+
+L'APK debug est réservé aux essais. Pour produire un APK release avec votre clé pérenne :
+
+```sh
+export CARNET_KEYSTORE=/chemin/prive/carnet-sante.jks
+export CARNET_STORE_PASSWORD='votre-secret'
+export CARNET_KEY_ALIAS=carnet-sante
+export CARNET_KEY_PASSWORD="$CARNET_STORE_PASSWORD"
+./gradlew :app:assembleRelease
+```
+
+Conserver la clé de signature et son secret hors du dépôt. La même clé et un `versionCode` supérieur sont nécessaires pour les mises à jour. Aucun keystore de distribution ni mot de passe n'est versionné.
+
+## Protection des données
+
+Base Room/SQLCipher et documents AES-256-GCM dans le stockage privé. Clé maître enveloppée par Android Keystore après authentification système. Verrouillage en arrière-plan, captures et sauvegardes Android automatiques désactivées. Aucun accès réseau applicatif, traceur, journal médical ou compte utilisateur.
+
+Les exports lisibles sont une sortie volontaire du coffre. Ils sont préparés dans un cache privé, puis enregistrés avec le sélecteur Android ; nettoyage après transfert, expiration et redémarrage. Les copies déjà enregistrées hors du coffre restent sous le contrôle de l'utilisateur.
+
+Les sauvegardes utilisent Argon2id (64 Mio, trois passes) et AES-256-GCM. La restauration valide les références et empreintes des PDF, prépare une nouvelle génération du coffre puis remplace atomiquement le pointeur actif. Sans phrase secrète ni ancien appareil accessible, aucune récupération par serveur n'est possible.
+
+## Interopérabilité et limites explicites
+
+- FHIR **R4 4.0.1**, ressources JSON et Bundles ; pas de serveur FHIR ni de connexion à Mon espace santé.
+- Les types interprétés sont documentés dans [FHIR.md](docs/FHIR.md). Les autres ressources sont conservées sans interprétation. Les patients contenus doivent être fournis comme ressources séparées.
+- Les liens externes ne sont jamais téléchargés automatiquement. Le PDF de synthèse contient un index ; les originaux sont dans le ZIP ou les ressources Binary de l'export JSON.
+- La saisie biologique structurée est numérique ; un résultat qualitatif peut être conservé dans son PDF et ses notes.
+- PDF : 25 Mio maximum ; JSON FHIR : 64 Mio et 20 000 ressources ; sauvegarde : 128 Mio comprimés / 256 Mio décomprimés. Ces limites préviennent des traitements démesurés sur téléphone.
+- Health Connect est facultatif. Sur Android 12–13, installer son application ; sur Android 14+, utiliser le module système. Les droits historiques et types disponibles dépendent du système.
+- Une mesure publiée garde son type ; une correction de type exige une nouvelle saisie et, si souhaité, la suppression explicite de l'ancienne publication. Les imports ne sont jamais republiés automatiquement.
+- Aucun diagnostic, calcul de posologie ou certification de profils FHIR nationaux n'est revendiqué.
+
+Voir [la matrice de validation sur appareil](docs/DEVICE-VALIDATION.md) et [le relevé des vérifications](docs/VERIFICATION.md) avant d'utiliser de vraies données.
+
+## Organisation
+
+`core/` : modèle, invariants de profils, FHIR, chiffrement et archives. `app/` : stockage Android, Health Connect, cycle de vie et interface Compose. [Conception approuvée](docs/superpowers/specs/2026-11-17-carnet-sante-design.md).

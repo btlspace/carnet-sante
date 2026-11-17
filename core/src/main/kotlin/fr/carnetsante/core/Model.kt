@@ -21,7 +21,8 @@ fun newId(): String = UUID.randomUUID().toString()
     val source: Source = Source.MANUAL, val sourceKey: String = "", val sourceLabel: String = "",
     val resource: JsonObject, val attachmentIds: List<String> = emptyList(),
     val active: Boolean = true, val version: Long = 1, val healthType: String = "",
-    val publishedId: String = "", val publishedVersion: Long = 0
+    val publishedId: String = "", val publishedVersion: Long = 0,
+    val attachmentReferences: Map<String, String> = emptyMap()
 )
 @Serializable data class Document(val id: String = newId(), val profileId: String, val name: String, val sha256: String, val size: Long)
 @Serializable data class Dossier(val id: String = newId(), val profileId: String, val title: String, val notes: String = "")
@@ -49,6 +50,7 @@ fun Snapshot.validate(): Snapshot {
     require(entries.all { it.profileId in patients } && documents.all { it.profileId in patients } && dossiers.all { it.profileId in patients }) { "Profil introuvable." }
     val docs = documents.associateBy { it.id }; val records = entries.associateBy { it.id }; val folders = dossiers.associateBy { it.id }
     require(entries.all { e -> e.attachmentIds.all { docs[it]?.profileId == e.profileId } }) { "Pièce jointe d'un autre profil." }
+    require(entries.all { e -> e.attachmentReferences.values.all { it in e.attachmentIds } }) { "Référence de pièce jointe invalide." }
     require(links.distinct().size == links.size && links.all { records[it.entryId] != null && folders[it.dossierId]?.profileId == records[it.entryId]?.profileId }) { "Lien entre profils interdit." }
     require(sync.profileId.isEmpty() || sync.profileId in patients)
     return this

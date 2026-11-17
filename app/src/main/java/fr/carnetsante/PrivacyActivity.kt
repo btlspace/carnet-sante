@@ -1,0 +1,28 @@
+package fr.carnetsante
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import fr.carnetsante.ui.CarnetTheme
+
+class PrivacyActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState); window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        setContent { CarnetTheme { Surface { Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text("Vos données vous appartiennent", style = MaterialTheme.typography.headlineMedium)
+            Text("Carnet Santé conserve les données et les PDF sur ce téléphone, dans un coffre chiffré. Aucun compte, serveur, traceur ou analyse d'usage n'est utilisé.")
+            Text("Health Connect est facultatif. Vous choisissez un seul profil et les types à lire ou écrire. Les échanges ont lieu après déverrouillage. Seules les mesures saisies dans ce carnet peuvent être publiées ; les imports ne sont jamais republiés automatiquement.")
+            Text("Les données publiées dans Health Connect sont accessibles selon les autorisations de Health Connect. Vous pouvez retirer ces permissions dans les réglages Android.")
+            Text("Les exports PDF, JSON, CSV et ZIP sont lisibles par leurs destinataires. La sauvegarde .csbk est chiffrée par votre phrase secrète. Conservez cette phrase séparément : aucun service ne peut la récupérer.")
+            Text("Vous pouvez supprimer un élément ou un profil depuis le carnet. La suppression dans Health Connect exige un choix explicite et ne concerne que les mesures créées par Carnet Santé.")
+            Button(onClick = { finish() }) { Text("Fermer") }
+        } } } }
+    }
+}

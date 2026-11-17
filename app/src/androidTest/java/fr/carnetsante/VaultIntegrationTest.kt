@@ -5,13 +5,28 @@ import androidx.test.platform.app.InstrumentationRegistry
 import fr.carnetsante.core.*
 import fr.carnetsante.storage.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import org.junit.*
 import org.junit.runner.RunWith
 import java.io.File
-import kotlin.test.*
+import org.junit.Assert.*
 
 @RunWith(AndroidJUnit4::class)
 class VaultIntegrationTest {
+    @Test fun cancelledViewerDeletesItsDecryptedTemporaryFile() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val ready = CompletableDeferred<File>()
+        val job = launch {
+            Documents.withTemporaryPdf(context, "%PDF-1.4\n".toByteArray()) { file -> ready.complete(file); awaitCancellation() }
+        }
+        val file = ready.await()
+        assertTrue(file.exists())
+        job.cancelAndJoin()
+        assertFalse(file.exists())
+    }
     @Test fun encryptedRepositoryRoundTripAndProfileIsolation() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }

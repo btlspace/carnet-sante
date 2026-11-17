@@ -13,7 +13,7 @@ object Fhir {
     private val shared = setOf("Medication", "Practitioner", "PractitionerRole", "Organization", "Device", "Location", "Substance")
     private val known = shared + setOf("Patient", "Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "Binary", "List", "Provenance")
     fun references(element: JsonElement): List<String> = when (element) {
-        is JsonObject -> element.entries.flatMap { (k, v) -> if (k == "reference" && v is JsonPrimitive) listOf(v.content) else references(v) }
+        is JsonObject -> element.entries.flatMap { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive) listOf(v.content) else references(v) }
         is JsonArray -> element.flatMap { references(it) }
         else -> emptyList()
     }
@@ -30,6 +30,10 @@ object Fhir {
         source.forEachIndexed { index, (url, resource) ->
             val type = resource.text("resourceType")
             require(type.matches(Regex("[A-Z][A-Za-z]+"))) { "resourceType absent ou invalide." }
+            require(resource.array("contained").none { (it as? JsonObject)?.text("resourceType") == "Patient" }) {
+                "Les patients contenus ne sont pas pris en charge. Fournissez chaque Patient comme ressource séparée dans le Bundle."
+            }
+            validateRequiredFields(resource)
             val key = if (resource.text("id").isNotEmpty()) "$type/${resource.text("id")}" else url.ifEmpty { "urn:uuid:${Crypto.sha256(resource.toString().toByteArray()).take(32)}" }
             require(key !in resources) { "Identifiant FHIR dupliqué à l'entrée ${index + 1}." }
             resources[key] = resource
@@ -99,20 +103,21 @@ object Fhir {
         require(mapping.values.distinct().size == mapping.values.size) { "Deux patients ne peuvent pas être fusionnés dans un même profil lors de cet import." }
         val entries = state.entries.toMutableList(); val documents = state.documents.toMutableList(); val dossiers = state.dossiers.toMutableList(); val links = state.links.toMutableList()
         val conflicts = mutableListOf<String>()
-        preview.resources.filterNot { it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in preview.binaries) }.forEach { item ->
+        val linkedBinaries = preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" }.flatMap { it.resource.array("content").map { c -> c.jsonObject.obj("attachment").text("url") } }.toSet()
+        preview.resources.filterNot { it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
             targets.forEach { profile ->
                 val prior = entries.find { it.profileId == profile && it.source == Source.FHIR && it.sourceKey == item.key }
                 if (prior != null && prior.resource != item.resource && !replaceConflicts) conflicts += title(item.resource)
                 if (prior == null || (replaceConflicts && prior.resource != item.resource)) {
-                    val attachmentIds = item.resource.array("content").mapNotNull { c ->
+                    val attachmentRefs = item.resource.array("content").mapNotNull { c ->
                         val a = c.jsonObject.obj("attachment"); val bytes = preview.binaries[a.text("url")] ?: return@mapNotNull null
                         val hash = Crypto.sha256(bytes)
                         val existing = documents.find { it.profileId == profile && it.sha256 == hash }
                         val doc = existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }
-                        doc.id
-                    }
-                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1)
+                        a.text("url") to doc.id
+                    }.toMap()
+                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentRefs.values.distinct(), version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
                     entries.removeAll { it.id == entry.id }; entries += entry
                 }
             }
@@ -167,14 +172,24 @@ object Fhir {
             r = JsonObject(r + ("id" to JsonPrimitive(e.id)))
             val type = r.text("resourceType")
             val patientField = if (type in setOf("AllergyIntolerance", "Immunization")) "patient" else "subject"
-            if (type !in shared && type !in setOf("Binary", "Provenance")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
+            if (type in setOf("Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "List", "Basic")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
             if (type == "DocumentReference" && e.attachmentIds.isNotEmpty()) {
-                r = JsonObject(r + ("content" to buildJsonArray { e.attachmentIds.forEach { id ->
+                val represented = mutableSetOf<String>()
+                val content = e.resource.array("content").map { original ->
+                    val item = original.jsonObject; val attachment = item.obj("attachment")
+                    val localId = e.attachmentReferences[attachment.text("url")]
+                    if (localId == null) item else {
+                        represented += localId
+                        JsonObject(item + ("attachment" to JsonObject((attachment - "data") + ("url" to JsonPrimitive("Binary/$localId")))))
+                    }
+                }.toMutableList()
+                e.attachmentIds.filterNot { it in represented }.forEach { id ->
                     val doc = state.documents.single { it.id == id }
-                    add(buildJsonObject { putJsonObject("attachment") {
+                    content += buildJsonObject { putJsonObject("attachment") {
                         put("contentType", "application/pdf"); put("url", "Binary/$id"); put("title", doc.name); put("size", doc.size)
-                    } })
-                } }))
+                    } }
+                }
+                r = JsonObject(r + ("content" to JsonArray(content)))
             }
             output += r
             output += buildJsonObject {
@@ -210,13 +225,37 @@ object Fhir {
         }
         return walk(element).jsonObject
     }
+    private fun validateRequiredFields(resource: JsonObject) {
+        val type = resource.text("resourceType")
+        val fields = when (type) {
+            "Observation", "DiagnosticReport" -> listOf("status", "code")
+            "DocumentReference" -> listOf("status", "content")
+            "Binary" -> listOf("contentType")
+            "MedicationStatement" -> listOf("status")
+            "MedicationRequest" -> listOf("status", "intent")
+            "Immunization" -> listOf("status", "vaccineCode")
+            "Encounter" -> listOf("status", "class")
+            "Procedure" -> listOf("status")
+            "List" -> listOf("status", "mode")
+            "Provenance" -> listOf("target", "recorded", "agent")
+            else -> emptyList()
+        }
+        fields.forEach { key ->
+            val value = resource[key]
+            require(value != null && value != JsonNull && value.toString() !in setOf("{}", "[]", "\"\"")) { "$type : champ obligatoire absent ($key)." }
+        }
+        if (type in setOf("MedicationStatement", "MedicationRequest")) require("medicationCodeableConcept" in resource || "medicationReference" in resource) { "$type : médicament absent." }
+        if (type == "Immunization") require("occurrenceDateTime" in resource || "occurrenceString" in resource) { "Immunization : date ou indication temporelle absente." }
+        if (type == "DocumentReference") require(resource.array("content").all { "attachment" in it.jsonObject }) { "DocumentReference : pièce jointe absente." }
+    }
     fun title(r: JsonObject): String = r.text("description").ifBlank { r.obj("code").text("text") }.ifBlank { r.obj("medicationCodeableConcept").text("text") }.ifBlank { r.obj("vaccineCode").text("text") }.ifBlank { r.obj("code").array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() }.ifBlank { r.text("resourceType") }
     fun date(r: JsonObject): String = listOf("effectiveDateTime", "onsetDateTime", "occurrenceDateTime", "performedDateTime", "authoredOn", "date", "issued").firstNotNullOfOrNull { r.text(it).ifBlank { null } } ?: r.obj("period").text("start").ifBlank { r.obj("effectivePeriod").text("start") }
     fun category(r: JsonObject): Category = when (r.text("resourceType")) {
         "Observation" -> if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
         "MedicationStatement" -> Category.TREATMENT; "MedicationRequest" -> Category.PRESCRIPTION
         "Condition" -> Category.CONDITION; "AllergyIntolerance" -> Category.ALLERGY; "Immunization" -> Category.VACCINE
-        "Encounter" -> Category.CONSULTATION; "Procedure", "DiagnosticReport" -> Category.EXAM; "DocumentReference" -> Category.DOCUMENT
+        "Encounter" -> Category.CONSULTATION; "Procedure", "DiagnosticReport" -> Category.EXAM
+        "DocumentReference" -> Category.entries.find { it.label == r.obj("type").text("text") } ?: Category.DOCUMENT
         else -> Category.OTHER
     }
 }

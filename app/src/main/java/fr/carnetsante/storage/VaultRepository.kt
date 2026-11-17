@@ -28,22 +28,23 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val next = transform(mutableState.value).validate()
         db.write(next); mutableState.value = next; cleanOrphans()
     } }
-    suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean) = withContext(Dispatchers.IO) { mutex.withLock {
+    suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database)
-        val next = Fhir.apply(mutableState.value, preview, mappings, replace)
+        val next = Fhir.apply(mutableState.value.copy(profiles = mutableState.value.profiles + newProfiles), preview, mappings, replace)
         next.documents.filter { d -> mutableState.value.documents.none { it.id == d.id } }.forEach { d ->
             val bytes = preview.binaries.values.first { Crypto.sha256(it) == d.sha256 }
             writeDocument(d.id, bytes)
         }
         db.write(next); mutableState.value = next; cleanOrphans()
     } }
-    suspend fun addPdf(profileId: String, title: String, date: String, filename: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
+    suspend fun addPdf(profileId: String, input: ClinicalInput, filename: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database); checkPdf(bytes)
         val state = mutableState.value; require(state.profiles.any { it.id == profileId })
         val hash = Crypto.sha256(bytes)
         val prior = state.documents.find { it.profileId == profileId && it.sha256 == hash }
         val doc = prior ?: Document(profileId = profileId, name = filename.take(150), sha256 = hash, size = bytes.size.toLong())
-        val entry = Clinical.create(profileId, ClinicalInput(Category.DOCUMENT, title, date)).copy(attachmentIds = listOf(doc.id))
+        val documentEntry = Clinical.create(profileId, input.copy(category = Category.DOCUMENT))
+        val entry = documentEntry.copy(category = input.category, attachmentIds = listOf(doc.id), resource = kotlinx.serialization.json.JsonObject(documentEntry.resource + ("type" to kotlinx.serialization.json.buildJsonObject { put("text", kotlinx.serialization.json.JsonPrimitive(input.category.label)) })))
         if (prior == null) writeDocument(doc.id, bytes)
         val next = state.copy(entries = state.entries + entry, documents = if (prior == null) state.documents + doc else state.documents).validate()
         db.write(next); mutableState.value = next

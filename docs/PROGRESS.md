@@ -5,3 +5,19 @@
 - Ruling: execute inline and obtain one fresh final review. The user has authorized implementation, not a new choice of workflow.
 - Pre-flight: core Snapshot and profile ownership rules are shared by storage, FHIR, backup and HC; all adapters consume the same model. No conflicting interfaces.
 - Tooling preparation in progress. Device-only checks will be reported separately from executed tests.
+
+## Implementation and verification
+
+- Core, encrypted Room repository, Keystore session, PDF viewer, Android UI, FHIR exchange, backup/restore and Health Connect adapter implemented.
+- Gradle wrapper includes distribution checksum. Local SDK/JDK and signing materials live outside the repository.
+- 29 core tests and 3 Android adapter JVM tests pass; generated FHIR Bundle passes HAPI R4 base validation.
+- Android debug application and instrumented test APK compile. Lint has zero errors (dependency/API update and KTX warnings remain).
+- Independent review continued on an available model after the first reviewer reached its quota. Four confirmed defects fixed: Binary patient ownership, type changes after HC publication, unknown FHIR shapes, loss of external DocumentReference content.
+- Added regression coverage for incomplete observations, standalone Binary retention and editing classified PDF metadata.
+- Ruling: compileSdk 36 / AGP 8.10.1 required by stable Health Connect 1.1.0; minSdk 31 and targetSdk 35 unchanged. Cost: SDK 36 required only for building.
+- Ruling: patients contained inside resources are rejected with an explicit message until contextual contained-patient mapping is supported; ordinary separate Patient resources are supported. Cost: those files require conversion before import.
+- Ruling: an already published measure retains its Health Connect type to avoid orphaning its previous publication. Cost: a type correction uses a new entry and explicit deletion of the old one.
+- Ruling: unknown resource shapes and external document content are preserved rather than projected into invented clinical fields. Cost: unsupported resources are visible as raw FHIR.
+- Ruling: generated release signing key and secret remain in a private sibling directory, never in Git. Cost: user must retain them for future release updates.
+- Final review: device biometric/Health Connect timing, clinical terminology accuracy and accessibility remain runtime/specialist validation items; no claim of device verification is made from JVM tests.
+- User explicitly authorized push to empty private repository btlspace/carnet-sante, default branch main. No additional publication approval is required.

@@ -17,6 +17,16 @@ val measures = listOf(
 data class ClinicalInput(val category: Category, val title: String, val date: String, val notes: String = "", val practitioner: String = "", val measure: String = "Weight", val value: String = "", val secondValue: String = "", val unit: String = "", val referenceLow: String = "", val referenceHigh: String = "")
 
 object Clinical {
+    fun revise(prior: Entry, input: ClinicalInput): Entry {
+        require(prior.source == Source.MANUAL) { "Une donnée importée conserve sa source ; créez une nouvelle saisie pour la corriger." }
+        val document = prior.resource.text("resourceType") == "DocumentReference"
+        var revised = create(prior.profileId, if (document) input.copy(category = Category.DOCUMENT) else input, prior.id)
+        if (document) revised = revised.copy(category = prior.category, resource = JsonObject(revised.resource + ("type" to buildJsonObject { put("text", prior.category.label) })))
+        require(prior.publishedVersion == 0L || revised.healthType == prior.healthType) {
+            "Une mesure déjà publiée conserve son type. Créez une autre saisie et supprimez explicitement l'ancienne mesure si nécessaire."
+        }
+        return revised.copy(version = prior.version + 1, publishedId = prior.publishedId, publishedVersion = prior.publishedVersion, attachmentIds = prior.attachmentIds, attachmentReferences = prior.attachmentReferences)
+    }
     fun create(profileId: String, input: ClinicalInput, id: String = newId()): Entry {
         require(input.title.isNotBlank()) { "Indiquez un titre." }
         require(validDate(input.date)) { "Date attendue : AAAA, AAAA-MM, AAAA-MM-JJ ou date et heure avec fuseau." }
@@ -47,6 +57,13 @@ object Clinical {
                     val v = number(input.value)
                     if (measured) require(v >= 0 && v <= m.max && (m.type == "Steps" || v > 0)) { "Valeur hors des limites de saisie." }
                     if (measured && m.type == "Steps") require(v % 1 == 0.0) { "Le nombre de pas doit être entier." }
+                    if (measured && m.type in setOf("Steps", "SleepSession", "ExerciseSession")) {
+                        val duration = if (m.type == "Steps") number(input.secondValue) else v
+                        require(duration > 0 && duration <= 1440) { "Indiquez une durée entre 0 et 1440 minutes." }
+                        val start = runCatching { java.time.OffsetDateTime.parse(input.date) }.getOrElse { throw IllegalArgumentException("L'activité nécessite une heure avec fuseau.") }
+                        put("effectivePeriod", buildJsonObject { put("start", start.toString()); put("end", start.plusSeconds((duration * 60).toLong()).toString()) })
+                        // A choice element has only one value in FHIR.
+                    }
                     if (measured && m.type == "BloodPressure") {
                         val d = number(input.secondValue); require(d > 0 && d <= v) { "Vérifiez les valeurs systolique et diastolique." }
                         putJsonArray("component") {
@@ -83,7 +100,8 @@ object Clinical {
             }
             if (input.notes.isNotBlank() && type !in setOf("DocumentReference", "Encounter", "Basic")) putJsonArray("note") { add(buildJsonObject { put("text", input.notes) }) }
         }
-        return Entry(id, profileId, input.category, input.title.trim(), input.date, input.notes, input.practitioner, resource = resource, healthType = if (input.category in setOf(Category.MEASURE, Category.ACTIVITY)) m.type else "")
+        val normalized = if ("effectivePeriod" in resource) JsonObject(resource - "effectiveDateTime") else resource
+        return Entry(id, profileId, input.category, input.title.trim(), input.date, input.notes, input.practitioner, resource = normalized, healthType = if (input.category in setOf(Category.MEASURE, Category.ACTIVITY)) m.type else "")
     }
     fun value(entry: Entry): Double? = (entry.resource.obj("valueQuantity")["value"] as? JsonPrimitive)?.doubleOrNull
     fun unit(entry: Entry): String = entry.resource.obj("valueQuantity").text("unit")

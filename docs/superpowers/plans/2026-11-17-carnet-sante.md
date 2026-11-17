@@ -6,7 +6,7 @@
 
 **Architecture:** Pure Kotlin core for FHIR, profile invariants, authenticated archives and synchronization decisions; Android adapters for SQLCipher, Keystore, documents and Health Connect; Compose UI.
 
-**Tech Stack:** Kotlin 2.1.20, AGP 8.9.2, Compose, Room, SQLCipher, kotlinx.serialization, Bouncy Castle, Health Connect 1.1.0.
+**Tech Stack:** Kotlin 2.1.20, AGP 8.10.1, Compose, Room, SQLCipher, kotlinx.serialization, Bouncy Castle, Health Connect 1.1.0.
 
 **Spec:** ../specs/2026-11-17-carnet-sante-design.md
 

@@ -106,4 +106,9 @@ class CoreTest {
         assertEquals(0, result.select(Selection("parent")).size)
         assertEquals(1, result.links.size)
     }
+    @Test fun restoredManualDataIsNotScheduledForRepublication() {
+        val result = SyncPolicy.afterRestore(Snapshot(profiles = listOf(parent), entries = listOf(entry())))
+        assertEquals(result.entries.single().version, result.entries.single().publishedVersion)
+        assertEquals("", result.sync.profileId)
+    }
 }

@@ -1,0 +1,253 @@
+package fr.carnetsante
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import fr.carnetsante.core.*
+import fr.carnetsante.storage.*
+import fr.carnetsante.health.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.time.LocalDate
+
+data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
+data class OutputFile(val file: File, val mime: String)
+data class UiState(
+    val unlocked: Boolean = false, val busy: Boolean = false, val snapshot: Snapshot = Snapshot(),
+    val selectedProfile: String = "", val message: String? = null, val preview: ImportPreview? = null,
+    val pendingPdf: PendingPdf? = null, val viewer: File? = null, val restoreBytes: ByteArray? = null
+)
+class CarnetViewModel(application: Application) : AndroidViewModel(application) {
+    private val context = application
+    val keys = VaultKeys(application)
+    val health = HealthSync(application)
+    private val mutableUi = MutableStateFlow(UiState())
+    val ui = mutableUi.asStateFlow()
+    private val mutableOutput = MutableStateFlow<OutputFile?>(null)
+    val output = mutableOutput.asStateFlow()
+    private val sessionMutex = Mutex()
+    private var repository: VaultRepository? = null
+    private var master: ByteArray? = null
+    private var collector: Job? = null
+    private var operation: Job? = null
+    private var epoch = 0
+    private var input: Triple<Uri, String, String>? = null
+    private var pendingOutput: OutputFile? = null
+    private var viewerClosed: CompletableDeferred<Unit>? = null
+
+    fun message(text: String?) { mutableUi.update { it.copy(message = text) } }
+    fun unlock() {
+        if (ui.value.unlocked || ui.value.busy) return
+        val expected = epoch
+        mutableUi.update { it.copy(busy = true) }
+        operation = viewModelScope.launch {
+            var opened = false
+            try {
+                sessionMutex.withLock {
+                    val secret = withContext(Dispatchers.IO) { keys.unlock() }
+                    if (expected != epoch) { secret.fill(0); return@withLock }
+                    val repo = VaultRepository(context, keys.current(), secret)
+                    try { repo.open() } catch (e: Exception) { secret.fill(0); repo.close(); throw e }
+                    if (expected != epoch) { secret.fill(0); repo.close(); return@withLock }
+                    master = secret; repository = repo
+                    val selected = ui.value.selectedProfile.takeIf { id -> repo.state.value.profiles.any { it.id == id } } ?: repo.state.value.profiles.firstOrNull()?.id.orEmpty()
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected)
+                    observe(repo)
+                    withContext(Dispatchers.IO) { keys.cleanStaging() }
+                    opened = true
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (expected == epoch) message("Impossible d'ouvrir le coffre. ${safeError(e)}") }
+            finally { if (expected == epoch) mutableUi.update { it.copy(busy = false) } }
+            if (opened && expected == epoch) {
+                val pending = input; input = null
+                if (pending != null) consumeInput(pending) else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
+            }
+        }
+    }
+    private fun observe(repo: VaultRepository) {
+        collector?.cancel()
+        collector = viewModelScope.launch { repo.state.collect { snapshot -> if (repository === repo && ui.value.unlocked) mutableUi.update { current ->
+            current.copy(snapshot = snapshot, selectedProfile = current.selectedProfile.takeIf { id -> snapshot.profiles.any { it.id == id } } ?: snapshot.profiles.firstOrNull()?.id.orEmpty())
+        } } }
+    }
+    fun lock() {
+        epoch++; operation?.cancel(); collector?.cancel()
+        val prior = repository; repository = null; master?.fill(0); master = null
+        ui.value.pendingPdf?.bytes?.fill(0); ui.value.restoreBytes?.fill(0)
+        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
+        viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively() } } }
+    }
+    private fun runTask(block: suspend (VaultRepository) -> Unit) {
+        val repo = repository ?: return
+        if (ui.value.busy) return
+        val expected = epoch
+        mutableUi.update { it.copy(busy = true, message = null) }
+        operation = viewModelScope.launch {
+            try { block(repo) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (expected == epoch) message(safeError(e)) }
+            finally { if (expected == epoch) mutableUi.update { it.copy(busy = false) } }
+        }
+    }
+    fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id, viewer = null) } }
+    fun saveProfile(profile: Profile) = runTask { repo ->
+        require(profile.name.isNotBlank()) { "Indiquez un nom." }
+        require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
+        repo.update { it.copy(profiles = it.profiles.filterNot { p -> p.id == profile.id } + profile) }
+        mutableUi.update { it.copy(selectedProfile = profile.id) }
+    }
+    fun deleteProfile(id: String) = runTask { it.update { s -> s.deleteProfile(id) } }
+    fun saveEntry(input: ClinicalInput, prior: Entry? = null) = runTask { repo ->
+        val profile = prior?.profileId ?: ui.value.selectedProfile
+        require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
+        val entry = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
+        repo.update { it.copy(entries = it.entries.filterNot { e -> e.id == entry.id } + entry) }
+    }
+    fun deleteEntry(id: String, published: Boolean) = runTask { it.update { s -> s.deleteEntry(id, published) } }
+    fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) } }
+    fun deleteDossier(id: String) = runTask { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() } }
+    fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) } }
+    fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
+        val pending = Triple(uri, type, profile)
+        if (ui.value.unlocked && !ui.value.busy) consumeInput(pending) else { input = pending; message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.") }
+    }
+    private fun consumeInput(pending: Triple<Uri, String, String>) = runTask {
+        val (uri, type, profile) = pending
+        when (type) {
+            "pdf" -> {
+                val target = profile.ifEmpty { ui.value.selectedProfile }
+                require(ui.value.snapshot.profiles.any { it.id == target }) { "Créez ou sélectionnez un profil, puis importez le PDF." }
+                val data = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024).also(::checkPdf) }
+                val name = withContext(Dispatchers.IO) { Documents.name(context, uri) }
+                mutableUi.update { it.copy(pendingPdf = PendingPdf(name, data, target), selectedProfile = target) }
+            }
+            "fhir" -> {
+                val preview = withContext(Dispatchers.Default) { Fhir.preview(Documents.read(context, uri, Fhir.MAX_JSON).decodeToString()) }
+                mutableUi.update { it.copy(preview = preview) }
+            }
+            "restore" -> {
+                val data = withContext(Dispatchers.IO) { Documents.read(context, uri, Archives.MAX_ARCHIVE + 52) }
+                mutableUi.update { it.copy(restoreBytes = data) }
+            }
+        }
+    }
+    fun discardImport() { ui.value.pendingPdf?.bytes?.fill(0); ui.value.restoreBytes?.fill(0); mutableUi.update { it.copy(pendingPdf = null, preview = null, restoreBytes = null) } }
+    fun savePdf(input: ClinicalInput) = runTask { repo ->
+        val pdf = ui.value.pendingPdf ?: return@runTask
+        repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
+        pdf.bytes.fill(0); mutableUi.update { it.copy(pendingPdf = null) }
+    }
+    fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask { repo ->
+        val preview = ui.value.preview ?: return@runTask
+        val newProfiles = preview.patients.filter { mapping[it.key] == "new" }.associate { it.key to Profile(name = it.name, birthDate = it.birthDate, gender = it.gender) }
+        val resolved = mapping.mapValues { (k, v) -> newProfiles[k]?.id ?: v }
+        // Preview the complete operation before changing the repository, including newly created profiles.
+        Fhir.apply(repo.state.value.copy(profiles = repo.state.value.profiles + newProfiles.values), preview, resolved, replace)
+        repo.import(preview, resolved, replace, newProfiles.values.toList())
+        mutableUi.update { it.copy(preview = null, message = "Import FHIR terminé.") }
+    }
+    fun viewDocument(id: String, profileId: String) = runTask { repo ->
+        val bytes = repo.readDocument(id, profileId)
+        val closed = CompletableDeferred<Unit>(); viewerClosed = closed
+        try {
+            Documents.withTemporaryPdf(context, bytes) { file ->
+                mutableUi.update { it.copy(viewer = file) }
+                closed.await()
+            }
+        } finally { viewerClosed = null; mutableUi.update { it.copy(viewer = null) } }
+    }
+    fun closeViewer() { mutableUi.update { it.copy(viewer = null) }; viewerClosed?.complete(Unit) }
+    fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) = runTask { repo ->
+        var temporary: File? = null
+        try {
+            val state = repo.state.value
+            val csvTables = if (format == "csv") Exports.csv(state, selection) else emptyMap()
+            val bytes = withContext(Dispatchers.IO) {
+                when (format) {
+                    "pdf" -> Documents.summaryPdf(state, selection)
+                    "json" -> Fhir.export(state, selection, repo.allDocuments()).toString().toByteArray()
+                    "zip" -> Exports.zip(state, selection, repo.allDocuments())
+                    "csv" -> if (csvTables.size == 1) csvTables.values.single().toByteArray() else zipFiles(csvTables.mapValues { it.value.toByteArray() })
+                    "backup" -> Archives.backup(state, repo.allDocuments(), password)
+                    else -> error("Format inconnu")
+                }
+            }
+            val extension = when (format) { "backup" -> "csbk"; "csv" -> if (csvTables.size == 1) "csv" else "zip"; else -> format }
+            val filename = "carnet-${if (format == "backup") "sauvegarde" else format}-${LocalDate.now()}.$extension"
+            val file = File(context.cacheDir, "exports/${newId()}/$filename"); temporary = file
+            try { withContext(Dispatchers.IO) { file.parentFile!!.mkdirs(); file.writeBytes(bytes) } } finally { bytes.fill(0) }
+            val output = OutputFile(file, when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" })
+            pendingOutput = output; mutableOutput.value = output
+            viewModelScope.launch { delay(10 * 60 * 1000L); withContext(Dispatchers.IO) { file.parentFile?.deleteRecursively() } }
+        } finally {
+            password.fill('\u0000')
+            if (temporary != null && pendingOutput?.file != temporary) withContext(NonCancellable + Dispatchers.IO) { temporary?.parentFile?.deleteRecursively() }
+        }
+    }
+    fun outputLaunched() { mutableOutput.value = null }
+    fun saveOutput(uri: Uri?) {
+        val output = pendingOutput ?: return; pendingOutput = null
+        viewModelScope.launch {
+            try {
+                if (uri != null) withContext(Dispatchers.IO) {
+                    require(System.currentTimeMillis() - output.file.lastModified() < 10 * 60 * 1000) { "L'export a expiré. Recommencez depuis le carnet." }
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { sink -> output.file.inputStream().use { it.copyTo(sink) } } ?: error("Destination inaccessible.")
+                }
+                message(if (uri == null) "Export annulé." else "Fichier enregistré.")
+            } catch (e: Exception) { message("Enregistrement impossible. Vérifiez la destination.") }
+            finally { withContext(Dispatchers.IO) { output.file.parentFile?.deleteRecursively() } }
+        }
+    }
+    fun restore(password: CharArray) = runTask { old ->
+        val restoreEpoch = epoch
+        var staged: VaultRepository? = null
+        var stage: File? = null
+        try {
+            val data = ui.value.restoreBytes ?: return@runTask
+            val restored = withContext(Dispatchers.Default) { Archives.restore(data, password) }
+            sessionMutex.withLock {
+                val key = master?.copyOf() ?: error("Coffre verrouillé.")
+                try {
+                    stage = keys.staging(); staged = VaultRepository(context, stage!!, key); staged!!.open()
+                    staged!!.stage(SyncPolicy.afterRestore(restored.snapshot), restored.documents)
+                    currentCoroutineContext().ensureActive()
+                    // The pointer commit and adapter replacement cannot be cancelled halfway through.
+                    withContext(NonCancellable) {
+                        keys.activate(stage!!); collector?.cancel(); old.close()
+                        if (restoreEpoch == epoch && ui.value.unlocked) {
+                            repository = staged; observe(staged!!)
+                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreBytes = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = "Sauvegarde restaurée. Réassociez Health Connect avant de synchroniser.") }
+                        } else staged!!.close()
+                    }
+                    staged = null; stage = null
+                } finally { key.fill(0) }
+            }
+        } finally {
+            password.fill('\u0000')
+            staged?.close(); stage?.deleteRecursively()
+        }
+    }
+    fun configureHealth(config: SyncConfig) = runTask { repo ->
+        repo.update { old ->
+            val changed = old.sync.profileId != config.profileId || old.sync.readTypes != config.readTypes || old.sync.readHistory != config.readHistory
+            old.copy(sync = if (changed) config.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "") else config,
+                pendingDeletes = old.pendingDeletes.filter { it.profileId == config.profileId })
+        }
+        message("Réglages enregistrés. Autorisez les échanges dans Health Connect.")
+    }
+    fun sync() = runTask { repo -> message(health.sync(repo)) }
+    private fun safeError(error: Exception): String = when (error) {
+        is ImportConflict -> "Conflit d'import : activez « Remplacer les versions différentes » si vous souhaitez les remplacer."
+        is javax.crypto.AEADBadTagException -> "Phrase secrète incorrecte ou sauvegarde altérée."
+        is android.security.keystore.KeyPermanentlyInvalidatedException -> "Clé système invalidée. Conservez vos fichiers et restaurez une sauvegarde sur une installation neuve."
+        is SecurityException -> "Autorisation manquante ou révoquée. Réautorisez l'accès concerné."
+        is IllegalArgumentException -> error.message?.take(240) ?: "Données invalides."
+        else -> "L'opération n'a pas pu aboutir. Vérifiez le fichier, l'espace disponible et les autorisations."
+    }
+    override fun onCleared() { master?.fill(0); super.onCleared() }
+}
