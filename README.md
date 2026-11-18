@@ -37,7 +37,7 @@ Les tests sur appareil vérifient le stockage SQLCipher et un parcours Compose d
 
 Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit sur `main`**, y compris les commits de merge. Il publie ensuite un APK de test installable et son empreinte SHA-256 dans un artefact dédié `carnet-sante-debug-<numéro>`, conservé 30 jours.
 
-Téléchargement : **GitHub → Actions → Android checks and APK → exécution réussie → Artifacts → carnet-sante-debug-…**. Le résumé de l'exécution propose aussi un lien direct. Extraire `app-debug.apk` de l'archive ZIP pour l'installer. Les pull requests vers `main` exécutent les vérifications ; l'APK téléchargeable est publié sur `main`.
+Téléchargement : **GitHub → Actions → Android checks and APK → exécution réussie → Artifacts → carnet-sante-debug-…**. Le résumé de l'exécution propose aussi un lien direct. Extraire `app-debug.apk` de l'archive ZIP pour l'installer. Les pull requests vers `main` exécutent les mêmes vérifications et publient aussi un APK de test `carnet-sante-debug-pr-<numéro>`, pour essayer une modification avant de la fusionner.
 
 Un second job publie un **APK release signé** dans [GitHub Releases](https://github.com/btlspace/carnet-sante/releases), sous forme de préversion à chaque commit sur `main`, une fois les secrets de signature configurés. Télécharger `carnet-sante-release.apk` directement dans les fichiers de la release. Voir [la configuration initiale](docs/RELEASES.md). Les Releases du dépôt privé nécessitent aussi une connexion GitHub autorisée.
 
@@ -59,7 +59,7 @@ Conserver la clé de signature et son secret hors du dépôt. La même clé et u
 
 ## Protection des données
 
-Base Room/SQLCipher et documents AES-256-GCM dans le stockage privé. Clé maître enveloppée par Android Keystore après authentification système. Verrouillage en arrière-plan, captures et sauvegardes Android automatiques désactivées. Aucun accès réseau applicatif, traceur, journal médical ou compte utilisateur.
+Base Room/SQLCipher et documents AES-256-GCM dans le stockage privé. Clé maître enveloppée par Android Keystore après authentification système. Verrouillage automatique après un délai réglable hors de l'application (immédiat, 1, 5 ou 15 minutes ; 5 minutes par défaut), sans reverrouillage pendant le choix d'un fichier, l'enregistrement d'un export ou les écrans Health Connect. Captures d'écran et sauvegardes Android automatiques désactivées. Aucun accès réseau applicatif, traceur, journal médical ou compte utilisateur.
 
 Les exports lisibles sont une sortie volontaire du coffre. Ils sont préparés dans un cache privé, puis enregistrés avec le sélecteur Android ; nettoyage après transfert, expiration et redémarrage. Les copies déjà enregistrées hors du coffre restent sous le contrôle de l'utilisateur.
 

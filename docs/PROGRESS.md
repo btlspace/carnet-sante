@@ -38,3 +38,11 @@
 
 - User configured the four signing secrets in GitHub environment `dev`. Run 44187519239 failed with “Secrets de signature manquants” because the release job did not select an environment.
 - Bound only the release job to `environment: dev`; main-only and successful-build guards remain in place. Updated the setup script and configuration documentation to use the same environment. No signing values were changed or read.
+
+## Interface et ergonomie — 2026-11-18
+
+- User request: date picker for birth dates, a less constraining lock (no relock when switching apps or importing a document), and a general UI/UX overhaul.
+- Lock: replaced the unconditional lock in `onStop` with a configurable grace period (immediate, 1, 5 or 15 min; 5 min by default, stored in plain preferences because it must be readable while locked). File pickers, export destination, Health Connect screens and the privacy page always get at least 5 min. Rotation no longer locks. Expiry is re-checked on return in case the timer was frozen; biometric prompt reopens automatically after an automatic lock.
+- Dates: Material date and time pickers replace every typed ISO date (birth date, entries, PDF classification, journal filters). Measures build the FHIR dateTime from the local date, time and device offset; other entries choose day, month or year precision. Untouched dates keep their original text on edit. Decimal commas are accepted.
+- UI: complete light/dark colour schemes (the Material defaults were lavender), category icons and colours, profile switcher in the top bar with a bottom sheet, “Ajouter” button with a category sheet, month-grouped journal with quick category chips, full-screen forms and details, Snackbar messages, regrouped settings, clearer trends and PDF viewer.
+- Verification: the Android SDK and Google Maven are unreachable from this session. The UI sources were compiled against Compose Multiplatform 1.8.2 (same Material 3 API level as the BOM) and rendered to screenshots for visual review; date and lock logic are covered by new JVM tests (`DatesAndLockTest`). The authoritative Android build, lint and tests run in GitHub Actions on the pull request, which now also publishes a test APK.

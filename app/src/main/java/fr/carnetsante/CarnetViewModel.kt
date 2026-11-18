@@ -25,6 +25,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private val context = application
     val keys = VaultKeys(application)
     val health = HealthSync(application)
+    val lockSettings = LockSettings(application)
     private val mutableUi = MutableStateFlow(UiState())
     val ui = mutableUi.asStateFlow()
     private val mutableOutput = MutableStateFlow<OutputFile?>(null)

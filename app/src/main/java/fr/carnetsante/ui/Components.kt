@@ -1,0 +1,286 @@
+package fr.carnetsante.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import fr.carnetsante.core.Category
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** Full-screen form or detail page, used instead of cramped alert dialogs for anything longer than two fields. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun FullScreenDialog(
+    title: String, onDismiss: () -> Unit, confirmLabel: String? = null, confirmEnabled: Boolean = true, onConfirm: () -> Unit = {},
+    dismissible: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(onDismissRequest = { if (dismissible) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = { IconButton(onClick = onDismiss, enabled = dismissible) { Icon(Icons.Outlined.Close, "Fermer") } },
+                    actions = {
+                        actions()
+                        if (confirmLabel != null) TextButton(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.padding(end = 8.dp)) {
+                            Text(confirmLabel, fontWeight = FontWeight.SemiBold)
+                        }
+                    },
+                )
+            },
+            contentWindowInsets = WindowInsets.safeDrawing,
+        ) { padding ->
+            Column(
+                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
+            )
+        }
+    }
+}
+
+@Composable fun Field(
+    label: String, value: String, onChange: (String) -> Unit, lines: Int = 1, modifier: Modifier = Modifier,
+    keyboard: KeyboardType = KeyboardType.Text, suffix: String? = null, supporting: String? = null,
+) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        suffix = suffix?.let { { Text(it) } }, supportingText = supporting?.let { { Text(it) } },
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun ChoiceField(label: String, selected: String, options: List<Pair<String, String>>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
+        OutlinedTextField(
+            value = options.find { it.first == selected }?.second ?: "Choisir", onValueChange = {}, readOnly = true, singleLine = true,
+            label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (id, name) ->
+                DropdownMenuItem(
+                    text = { Text(name) }, onClick = { expanded = false; onSelect(id) },
+                    trailingIcon = if (id == selected) { { Icon(Icons.Outlined.Check, null) } } else null,
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
+    }
+}
+
+/** A read-only field that opens a field-specific picker; the text field itself does not report clicks. */
+@Composable private fun PickerField(
+    label: String, text: String, placeholder: String, icon: ImageVector, onOpen: () -> Unit, modifier: Modifier = Modifier,
+    onClear: (() -> Unit)? = null, supporting: String? = null,
+) {
+    Box(modifier) {
+        OutlinedTextField(
+            value = text, onValueChange = {}, readOnly = true, singleLine = true, label = { Text(label) },
+            placeholder = { Text(placeholder) }, leadingIcon = { Icon(icon, null) },
+            trailingIcon = onClear?.let { clear -> { IconButton(onClick = clear) { Icon(Icons.Outlined.Close, "Effacer : $label") } } },
+            supportingText = supporting?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth(),
+        )
+        Box(
+            Modifier.matchParentSize().padding(top = 8.dp, end = if (onClear != null) 48.dp else 0.dp)
+                .clip(MaterialTheme.shapes.extraSmall)
+                .semantics { contentDescription = "$label : ${text.ifEmpty { placeholder }}" }
+                .clickable(role = Role.Button, onClickLabel = "Modifier", onClick = onOpen),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private object PastOrToday : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= Dates.toPickerMillis(LocalDate.now())
+    override fun isSelectableYear(year: Int) = year <= LocalDate.now().year
+}
+
+/** Calendar picker. Year selection is one tap away from the header, which suits birth dates. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun DateField(
+    label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, modifier: Modifier = Modifier,
+    allowClear: Boolean = false, pastOnly: Boolean = true, supporting: String? = null, placeholder: String = "Choisir une date", short: Boolean = false,
+) {
+    var open by remember { mutableStateOf(false) }
+    PickerField(
+        label, value?.let { Dates.display(it.toString(), short) }.orEmpty(), placeholder, Icons.Outlined.CalendarMonth, { open = true }, modifier,
+        onClear = if (allowClear && value != null) { { onChange(null) } } else null, supporting = supporting,
+    )
+    if (open) {
+        val now = LocalDate.now().year
+        val years = minOf(1900, value?.year ?: now)..maxOf(now + if (pastOnly) 0 else 5, value?.year ?: now)
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = value?.let(Dates::toPickerMillis), yearRange = years,
+            selectableDates = if (pastOnly) PastOrToday else DatePickerDefaults.AllDates,
+        )
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = { state.selectedDateMillis?.let { onChange(Dates.fromPickerMillis(it)) }; open = false }, enabled = state.selectedDateMillis != null) { Text("Valider") }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Annuler") } },
+        ) {
+            DatePicker(state = state, title = { Text(label, Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun TimeField(label: String, value: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    PickerField(label, Dates.time(value), "--:--", Icons.Outlined.Schedule, { open = true }, modifier)
+    if (open) {
+        val state = rememberTimePickerState(initialHour = value.hour, initialMinute = value.minute, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { open = false }, title = { Text(label) },
+            text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = state) } },
+            confirmButton = { TextButton(onClick = { onChange(LocalTime.of(state.hour, state.minute)); open = false }) { Text("Valider") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Annuler") } },
+        )
+    }
+}
+
+/** Whole row toggles the checkbox: a 48 dp target instead of the box alone. */
+@Composable fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true, supporting: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(horizontal = 12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable fun RadioRow(text: String, selected: Boolean, onSelect: () -> Unit, supporting: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable fun CategoryBadge(category: Category, size: Dp = 40.dp) {
+    val tone = category.tone()
+    Box(Modifier.size(size).clip(CircleShape).background(tone.container), contentAlignment = Alignment.Center) {
+        Icon(category.icon, null, Modifier.size(size * 0.55f), tint = tone.content)
+    }
+}
+
+fun initials(name: String): String =
+    name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+
+@Composable fun ProfileAvatar(name: String, size: Dp = 40.dp, container: Color = MaterialTheme.colorScheme.primaryContainer, content: Color = MaterialTheme.colorScheme.onPrimaryContainer) {
+    Box(Modifier.size(size).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+        Text(initials(name), color = content, style = if (size >= 56.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Titled group of settings or details. */
+@Composable fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(vertical = 8.dp), content = content)
+        }
+    }
+}
+
+@Composable fun ActionItem(icon: ImageVector, title: String, supporting: String? = null, enabled: Boolean = true, destructive: Boolean = false, onClick: () -> Unit) {
+    val base = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val color = if (enabled) base else base.copy(alpha = 0.38f)
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant.let { if (enabled) it else it.copy(alpha = 0.38f) }
+    ListItem(
+        headlineContent = { Text(title, color = color) },
+        supportingContent = supporting?.let { { Text(it, color = secondary) } },
+        leadingContent = { Icon(icon, null, tint = if (destructive || !enabled) color else MaterialTheme.colorScheme.primary) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    )
+}
+
+@Composable fun Notice(text: String, error: Boolean = false, icon: ImageVector = if (error) Icons.Outlined.ErrorOutline else Icons.Outlined.Info) {
+    val container = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null, Modifier.size(20.dp))
+            Text(text, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable fun EmptyState(title: String, text: String, icon: ImageVector = Icons.Outlined.Spa, action: @Composable () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        action()
+    }
+}
+
+@Composable fun Confirm(title: String, text: String, onDismiss: () -> Unit, confirmLabel: String = "Confirmer", destructive: Boolean = false, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+@Composable fun SecretField(secret: String, onChange: (String) -> Unit, label: String = "Phrase secrète") {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = secret, onValueChange = onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Masquer" else "Afficher")
+            }
+        },
+    )
+}
