@@ -15,9 +15,9 @@ gh auth login
 bash scripts/configure-release-secrets.sh /chemin/vers/le/dossier-prive
 ```
 
-Le script configure les quatre secrets sans en afficher les valeurs et lance le workflow. Il utilise le même mot de passe pour le magasin et la clé, comme la clé initiale du projet.
+Le script configure les quatre secrets dans l'environnement GitHub `dev`, sans en afficher les valeurs, puis lance le workflow. Cet environnement doit exister dans **Settings → Environments**. Le script utilise le même mot de passe pour le magasin et la clé, comme la clé initiale du projet.
 
-Alternative manuelle : **Settings → Secrets and variables → Actions → New repository secret** :
+Alternative manuelle : **Settings → Environments → dev → Environment secrets → Add environment secret** :
 
 | Secret | Valeur |
 | --- | --- |
@@ -27,6 +27,8 @@ Alternative manuelle : **Settings → Secrets and variables → Actions → New 
 | `CARNET_KEY_PASSWORD` | Contenu de `release-password.txt` |
 
 Puis **Actions → Android checks and APK → Run workflow → main**. Si les secrets manquent, le job release échoue explicitement ; les contrôles et l'artefact debug restent disponibles.
+
+Le job `release` déclare `environment: dev` pour accéder à ces secrets. Des secrets présents dans un autre environnement ne lui sont pas accessibles. Les secrets définis au niveau du dépôt restent utilisables en l'absence d'une valeur du même nom dans `dev` ; les valeurs de `dev` ont priorité. Les éventuelles règles d'approbation et de branches autorisées de `dev` s'appliquent au job.
 
 L'intégration GitHub utilisée pendant le développement ne dispose pas de l'accès aux secrets (HTTP 403). Leur configuration doit donc être effectuée par un compte autorisé. La première release peut être publiée depuis l'APK signé localement ; cela ne prouve pas encore le fonctionnement de la signature dans Actions.
 

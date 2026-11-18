@@ -33,3 +33,8 @@
 - Local verification: actionlint and shell syntax pass; release compilation and release lint pass; injected versionCode/versionName are present in the resulting APK; signature and 16 KiB alignment pass. Missing secrets produce an explicit configuration error.
 - External blocker: the available GitHub integration refuses repository-secret access (403), and direct release asset upload fails authentication (401). The failed release creation left no published release. No claim of an end-to-end signed CI publication is made.
 - Added docs/RELEASES.md and a setup script for an authorized GitHub account. Private signing/configuration archive is outside Git and includes the Base64 keystore for manual secret setup. Once secrets are configured, launch the workflow on main to validate publication end to end.
+
+## Signing environment correction — 2026-11-18
+
+- User configured the four signing secrets in GitHub environment `dev`. Run 44187519239 failed with “Secrets de signature manquants” because the release job did not select an environment.
+- Bound only the release job to `environment: dev`; main-only and successful-build guards remain in place. Updated the setup script and configuration documentation to use the same environment. No signing values were changed or read.

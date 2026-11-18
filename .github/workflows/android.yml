@@ -62,6 +62,7 @@ jobs:
     name: Signed release APK
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment: dev
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -87,7 +88,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$KEYSTORE_BASE64" || -z "$CARNET_STORE_PASSWORD" || -z "$CARNET_KEY_ALIAS" || -z "$CARNET_KEY_PASSWORD" ]]; then
-            echo '::error::Secrets de signature manquants. Voir docs/RELEASES.md pour les configurer puis relancer ce job.'
+            echo '::error::Secrets de signature manquants dans dev. Voir docs/RELEASES.md pour les configurer puis relancer ce job.'
             exit 1
           fi
           umask 077
