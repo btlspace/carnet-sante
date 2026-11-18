@@ -7,7 +7,8 @@ Carnet de santé familial pour **Android 12+**, en français, écrit en Kotlin e
 - Coffre commun protégé par biométrie forte ou code système ; profils parent/enfant séparés.
 - Saisie de mesures, biologie numérique, traitements, prescriptions déclarées, allergies, vaccins, antécédents, consultations et examens.
 - PDF chiffrés, lecteur intégré, classement et dossiers de suivi avec liens multiples.
-- Chronologie, filtres, recherche de métadonnées, courbes de mesures et totaux d'activité.
+- Quatre onglets : **Carnet** (dossier médical par rubrique : consultations, vaccins, allergies, antécédents, traitements, ordonnances, analyses, examens, documents), **Mesures** (une fiche par type avec dernière valeur, courbe, statistiques et historique ; activité et sommeil à part), **Suivis** (dossiers de suivi) et **Profil** (identité, poids, taille, IMC, famille, réglages).
+- Les mesures lues en double dans Health Connect (même mesure écrite par deux applications, séances qui se chevauchent) ne sont affichées qu'une fois ; le coffre conserve tous les enregistrements.
 - Import FHIR R4 JSON avec aperçu et affectation des patients ; export PDF, FHIR/JSON, CSV et ZIP avec pièces jointes.
 - Sauvegarde complète `.csbk` chiffrée par phrase secrète ; restauration sur un autre appareil.
 - Health Connect : poids, taille, tension, fréquence cardiaque, glycémie, SpO₂, température, pas, sommeil et activité. Lecture/écriture par type, après déverrouillage et pour un seul profil associé.

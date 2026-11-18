@@ -30,7 +30,7 @@ import fr.carnetsante.core.*
             item("header") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Dossiers de suivi", style = MaterialTheme.typography.headlineSmall)
+                        Text("Suivis", style = MaterialTheme.typography.headlineSmall)
                         Text("Reliez les étapes d'un même suivi : rendez-vous, documents et résultats.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -85,7 +85,7 @@ import fr.carnetsante.core.*
     }
     if (form) DossierForm(editing, ui.selectedProfile, { form = false }) { vm.saveDossier(it); form = false }
     if (linking && folder != null) FullScreenDialog("Lier à « ${folder.title} »", { linking = false }, confirmLabel = "Terminer", onConfirm = { linking = false }) {
-        val candidates = ui.snapshot.entries.filter { it.profileId == ui.selectedProfile }.sortedByDescending { it.date }
+        val candidates = ui.snapshot.entries.filter { it.profileId == ui.selectedProfile && it.active && HealthData.isRecord(it) }.sortedByDescending { it.date }
         if (candidates.isEmpty()) Text("Le carnet de ce profil est vide.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         candidates.forEach { e ->
             val linked = Link(folder.id, e.id) in ui.snapshot.links

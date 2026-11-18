@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Input
 import androidx.compose.material.icons.automirrored.outlined.Notes
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,9 +32,10 @@ import fr.carnetsante.core.*
 
 private data class Tab(val title: String, val icon: ImageVector)
 private val tabs = listOf(
-    Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Dossiers", Icons.Outlined.FolderOpen),
-    Tab("Tendances", Icons.AutoMirrored.Outlined.ShowChart), Tab("Réglages", Icons.Outlined.Settings),
+    Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
+    Tab("Suivis", Icons.Outlined.FolderOpen), Tab("Profil", Icons.Outlined.AccountCircle),
 )
+private const val PROFILE_TAB = 3
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit) {
@@ -43,10 +43,8 @@ private val tabs = listOf(
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var profileSheet by remember { mutableStateOf(false) }
-    var addSheet by remember { mutableStateOf(false) }
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
-    var newEntry by remember { mutableStateOf<Category?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     LaunchedEffect(ui.message) {
@@ -74,16 +72,10 @@ private val tabs = listOf(
                 }
             }
         },
-        floatingActionButton = {
-            if (tab == 0 && profile != null) ExtendedFloatingActionButton(
-                onClick = { addSheet = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
-                expanded = true,
-            )
-        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            if (profile == null && tab != 3) {
+            if (profile == null && tab != PROFILE_TAB) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                     EmptyState("Bienvenue dans votre carnet", "Commencez par votre profil, puis ajoutez ceux des membres de votre famille.", Icons.Outlined.FamilyRestroom) {
                         Button(onClick = { editingProfile = null; profileForm = true }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
@@ -91,11 +83,10 @@ private val tabs = listOf(
                 }
             } else key(ui.selectedProfile, tab) {
                 when (tab) {
-                    0 -> JournalScreen(ui, vm, onAdd = { addSheet = true })
-                    1 -> DossiersScreen(ui, vm)
-                    2 -> TrendsScreen(ui)
-                    3 -> SettingsScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy,
-                        onEditProfile = { editingProfile = profile; profileForm = true })
+                    0 -> RecordsScreen(ui, vm, onPick)
+                    1 -> MeasuresScreen(ui, vm)
+                    2 -> DossiersScreen(ui, vm)
+                    PROFILE_TAB -> ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true })
                 }
             }
         }
@@ -103,8 +94,6 @@ private val tabs = listOf(
     if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onSelect = { profileSheet = false; vm.selectProfile(it) },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onEdit = { profileSheet = false; editingProfile = profile; profileForm = true })
-    if (addSheet) AddSheet(onDismiss = { addSheet = false }, onPdf = { addSheet = false; onPick("pdf") }, onCategory = { addSheet = false; newEntry = it })
-    newEntry?.let { category -> EntryForm(null, category, onDismiss = { newEntry = null }) { vm.saveEntry(it); newEntry = null } }
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir) }
@@ -191,110 +180,7 @@ private val tabs = listOf(
     }
 }
 
-private val addable = listOf(Category.MEASURE, Category.CONSULTATION, Category.VACCINE, Category.LAB, Category.TREATMENT, Category.PRESCRIPTION, Category.EXAM, Category.ALLERGY, Category.CONDITION, Category.ACTIVITY)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Ajouter au carnet", style = MaterialTheme.typography.titleLarge)
-            Surface(onClick = onPdf, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(Icons.Outlined.UploadFile, null, Modifier.size(32.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Importer un PDF", style = MaterialTheme.typography.titleMedium)
-                        Text("Compte rendu, ordonnance, résultats d'analyses…", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Icon(Icons.Outlined.ChevronRight, null)
-                }
-            }
-            Text("Saisir", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
-            addable.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { category ->
-                        Surface(onClick = { onCategory(category) }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                CategoryBadge(category, 36.dp)
-                                Text(category.addLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable fun JournalScreen(ui: UiState, vm: CarnetViewModel, onAdd: () -> Unit, fixedDossier: String? = null) {
-    var search by rememberSaveable { mutableStateOf("") }; var category by remember { mutableStateOf<Category?>(null) }
-    var source by remember { mutableStateOf<Source?>(null) }; var from by remember { mutableStateOf<java.time.LocalDate?>(null) }; var to by remember { mutableStateOf<java.time.LocalDate?>(null) }
-    var filters by remember { mutableStateOf(false) }; var groups by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
-    var detailId by remember { mutableStateOf<String?>(null) }; var exporting by remember { mutableStateOf(false) }
-    val selection = Selection(ui.selectedProfile, category, from?.toString().orEmpty(), to?.toString().orEmpty(), fixedDossier, source, search)
-    val entries = ui.snapshot.select(selection)
-    val available = remember(ui.snapshot.entries, ui.selectedProfile) { ui.snapshot.entries.filter { it.profileId == ui.selectedProfile && it.active }.map { it.category }.distinct().sortedBy { it.ordinal } }
-    val advanced = listOfNotNull(source, from, to).size
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item("header") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (fixedDossier == null) "Le fil de votre santé" else "Éléments du dossier", style = MaterialTheme.typography.headlineSmall)
-                    Text("${entries.size} élément${if (entries.size > 1) "s" else ""}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter la sélection") }
-            }
-        }
-        item("search") {
-            OutlinedTextField(
-                search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Rechercher dans le carnet") },
-                leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, shape = RoundedCornerShape(28.dp),
-                trailingIcon = if (search.isNotEmpty()) { { IconButton(onClick = { search = "" }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } } } else null,
-            )
-        }
-        item("chips") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = filters || advanced > 0, onClick = { filters = !filters }, label = { Text(if (advanced > 0) "Filtres ($advanced)" else "Filtres") },
-                    leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp)) })
-                FilterChip(selected = groups, onClick = { groups = !groups }, label = { Text("Par rubrique") })
-                if (available.size > 1) available.forEach { c ->
-                    FilterChip(selected = category == c, onClick = { category = if (category == c) null else c }, label = { Text(c.label) },
-                        leadingIcon = { Icon(c.icon, null, Modifier.size(18.dp)) })
-                }
-            }
-        }
-        if (filters) item("filters") {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoiceField("Rubrique", category?.name ?: "all", listOf("all" to "Toutes les rubriques") + Category.entries.map { it.name to it.label }) { category = if (it == "all") null else Category.valueOf(it) }
-                    ChoiceField("Source", source?.name ?: "all", listOf("all" to "Toutes les sources") + Source.entries.map { it.name to it.label }) { source = if (it == "all") null else Source.valueOf(it) }
-                    DateField("Depuis le", from, { from = it }, allowClear = true, placeholder = "Toutes dates")
-                    DateField("Jusqu'au", to, { to = it }, allowClear = true, placeholder = "Aujourd'hui")
-                    if (advanced > 0 || category != null) TextButton(onClick = { category = null; source = null; from = null; to = null }) { Text("Réinitialiser les filtres") }
-                }
-            }
-        }
-        if (entries.isEmpty()) item("empty") {
-            if (search.isNotEmpty() || category != null || advanced > 0) EmptyState("Aucun résultat", "Modifiez la recherche ou les filtres.", Icons.Outlined.SearchOff)
-            else EmptyState("Votre histoire de santé commence ici", "Ajoutez une mesure, un vaccin, une consultation ou un document PDF.", Icons.Outlined.AutoStories) {
-                Button(onClick = onAdd) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter un élément") }
-            }
-        } else {
-            val sections = if (groups) entries.groupBy { it.category }.toList().sortedBy { it.first.ordinal }.map { (c, list) -> c.label to list }
-                else entries.groupBy { Dates.monthHeading(it.date) }.toList()
-            sections.forEach { (heading, records) ->
-                item("header-$heading") { Text(heading, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, start = 4.dp)) }
-                items(records, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
-            }
-        }
-    }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
-    detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    if (exporting) ExportDialog(selection, ui.snapshot, ui.busy, { exporting = false }) { format, password -> vm.export(format, selection, password); exporting = false }
-}
-
-@Composable fun EntryCard(entry: Entry, links: Int, onClick: () -> Unit) {
+@Composable fun EntryCard(entry: Entry, links: Int, showCategory: Boolean = true, onClick: () -> Unit) {
     Card(onClick = onClick, shape = MaterialTheme.shapes.medium, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             CategoryBadge(entry.category)
@@ -303,18 +189,18 @@ private val addable = listOf(Category.MEASURE, Category.CONSULTATION, Category.V
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(Dates.display(entry.date, short = true), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val meta = buildList {
-                    add(entry.category.label)
+                    if (showCategory) add(entry.category.label)
                     if (entry.attachmentIds.isNotEmpty()) add("PDF")
                     if (links > 0) add("$links dossier${if (links > 1) "s" else ""}")
                     if (entry.source != Source.MANUAL) add(entry.source.label)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (entry.attachmentIds.isNotEmpty()) Icon(Icons.Outlined.AttachFile, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!entry.active) Text("Supprimé à la source", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
             }
-            val value = Clinical.summary(entry)
+            val value = HealthData.summary(entry)
             if (value.isNotBlank()) Text(value, style = if (value.length > 9) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp).widthIn(max = 128.dp))
         }
@@ -323,18 +209,19 @@ private val addable = listOf(Category.MEASURE, Category.CONSULTATION, Category.V
 
 @Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
-    FullScreenDialog(entry.category.addLabel, onDismiss, actions = {
+    val type = HealthData.measureType(entry)
+    FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            CategoryBadge(entry.category, 52.dp)
+            if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp) else CategoryBadge(entry.category, 52.dp)
             Column(Modifier.weight(1f)) {
                 Text(entry.title, style = MaterialTheme.typography.headlineSmall)
                 Text(Dates.display(entry.date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        val value = Clinical.summary(entry)
+        val value = HealthData.summary(entry)
         if (value.isNotBlank()) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text("Valeur", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -354,9 +241,9 @@ private val addable = listOf(Category.MEASURE, Category.CONSULTATION, Category.V
                 ActionItem(Icons.Outlined.PictureAsPdf, name, "Ouvrir dans le lecteur sécurisé", enabled = !ui.busy) { vm.viewDocument(id, entry.profileId) }
             }
         }
-        Section("Dossiers de suivi") {
+        if (HealthData.isRecord(entry)) Section("Dossiers de suivi") {
             val folders = ui.snapshot.dossiers.filter { it.profileId == entry.profileId }
-            if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Dossiers pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Suivis pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
         }
         TextButton(onClick = { raw = !raw }) {

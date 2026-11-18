@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -101,4 +102,28 @@ val Category.addLabel: String get() = when (this) {
     Category.DOCUMENT -> "Document"
     Category.ACTIVITY -> "Activité ou sommeil"
     Category.OTHER -> "Autre"
+}
+
+/** Icon and colour of a measure type, shared by the measures and profile screens. */
+fun measureIcon(type: String): ImageVector = when (type) {
+    "BloodPressure" -> Icons.Outlined.Bloodtype
+    "HeartRate" -> Icons.Outlined.MonitorHeart
+    "BloodGlucose" -> Icons.Outlined.WaterDrop
+    "OxygenSaturation" -> Icons.Outlined.Air
+    "BodyTemperature" -> Icons.Outlined.Thermostat
+    "Weight" -> Icons.Outlined.MonitorWeight
+    "Height" -> Icons.Outlined.Height
+    "Steps" -> Icons.AutoMirrored.Outlined.DirectionsWalk
+    "SleepSession" -> Icons.Outlined.Bedtime
+    "ExerciseSession" -> Icons.Outlined.FitnessCenter
+    else -> Icons.Outlined.Straighten
+}
+
+@Composable @ReadOnlyComposable fun measureTone(type: String): Tone = when (type) {
+    "BloodPressure", "HeartRate" -> Category.ALLERGY.tone()
+    "BloodGlucose", "OxygenSaturation" -> Category.LAB.tone()
+    "BodyTemperature" -> Category.CONSULTATION.tone()
+    "SleepSession" -> Category.TREATMENT.tone()
+    "Steps", "ExerciseSession" -> Category.VACCINE.tone()
+    else -> Category.MEASURE.tone()
 }

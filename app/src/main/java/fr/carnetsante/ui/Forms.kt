@@ -48,10 +48,9 @@ private val sexes = listOf("unknown" to "Non renseigné", "female" to "Féminin"
 
 private enum class Precision(val label: String) { DAY("Jour"), MONTH("Mois"), YEAR("Année") }
 private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDisplayName(TextStyle.FULL_STANDALONE, Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) } }
-private val addableCategories = Category.entries.filter { it !in setOf(Category.DOCUMENT, Category.OTHER) }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun EntryForm(prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
+@Composable fun EntryForm(prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null, onSave: (ClinicalInput) -> Unit) {
     var category by remember { mutableStateOf(prior?.category ?: initialCategory) }
     var title by remember { mutableStateOf(prior?.title.orEmpty()) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
@@ -62,7 +61,7 @@ private val addableCategories = Category.entries.filter { it !in setOf(Category.
     var month by remember { mutableStateOf(prior?.date?.takeIf { it.length == 7 }?.substring(5, 7)?.toIntOrNull()?.toString() ?: LocalDate.now().monthValue.toString()) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var professional by remember { mutableStateOf(prior?.practitioner.orEmpty()) }
-    var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
+    var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
     var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: it.resource.array("component").firstOrNull()?.jsonObject?.obj("valueQuantity")?.text("value") }.orEmpty()) }
     var second by remember { mutableStateOf(prior?.resource?.array("component")?.getOrNull(1)?.jsonObject?.obj("valueQuantity")?.text("value").orEmpty()) }
     var unit by remember { mutableStateOf(prior?.let { Clinical.unit(it) }.orEmpty()) }
@@ -72,6 +71,8 @@ private val addableCategories = Category.entries.filter { it !in setOf(Category.
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
     val numeric = !document && category in setOf(Category.MEASURE, Category.ACTIVITY, Category.LAB)
     val metric = measures.single { it.type == measure }
+    // A measure opened from its own screen needs no category, type, title or practitioner.
+    val quick = fixedMeasure != null || (prior != null && category in setOf(Category.MEASURE, Category.ACTIVITY))
 
     fun dateValue(): String = when {
         // Untouched dates keep their original text (seconds, offset or partial precision).
@@ -86,20 +87,15 @@ private val addableCategories = Category.entries.filter { it !in setOf(Category.
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
-    FullScreenDialog(if (prior == null) "Nouvelle saisie" else "Modifier la saisie", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+    FullScreenDialog(if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CategoryBadge(category, 44.dp)
-            Text(category.addLabel, style = MaterialTheme.typography.titleLarge)
+            Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
         }
-        if (prior == null) ChoiceField("Rubrique", category.name, addableCategories.map { it.name to it.label }) {
-            category = Category.valueOf(it); error = ""
-            if (category == Category.ACTIVITY && measure !in setOf("Steps", "SleepSession", "ExerciseSession")) measure = "Steps"
-            if (category == Category.MEASURE && measure in setOf("Steps", "SleepSession", "ExerciseSession")) measure = "Weight"
-        }
-        if (!document && category in setOf(Category.MEASURE, Category.ACTIVITY)) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
+        if (!document && !quick && category in setOf(Category.MEASURE, Category.ACTIVITY)) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
-        Field("Titre", title, { title = it })
+        if (!quick || measure == "ExerciseSession") Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
 
         if (numeric) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -128,7 +124,11 @@ private val addableCategories = Category.entries.filter { it !in setOf(Category.
             if (bloodPressure) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Field("Systolique (mmHg)", value, { value = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
                 Field("Diastolique (mmHg)", second, { second = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-            } else Field(if (category == Category.LAB) "Valeur" else "Valeur (${metric.unit})", value, { value = it }, keyboard = KeyboardType.Decimal)
+            } else Field(when {
+                category == Category.LAB -> "Valeur"
+                measure in setOf("SleepSession", "ExerciseSession") -> "Durée (minutes)"
+                else -> "Valeur (${metric.unit})"
+            }, value, { value = it }, keyboard = KeyboardType.Decimal)
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
             if (category == Category.LAB) {
                 Field("Unité indiquée par le laboratoire", unit, { unit = it })
@@ -138,8 +138,8 @@ private val addableCategories = Category.entries.filter { it !in setOf(Category.
                 }
             }
         }
-        Field("Professionnel (facultatif)", professional, { professional = it })
-        Field("Notes, posologie déclarée ou contexte", note, { note = it }, 3)
+        if (!quick) Field("Professionnel (facultatif)", professional, { professional = it })
+        Field(if (category in setOf(Category.TREATMENT, Category.PRESCRIPTION)) "Notes, posologie déclarée ou contexte" else "Notes (facultatif)", note, { note = it }, 3)
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
         if (error.isNotEmpty()) Notice(error, error = true)
     }

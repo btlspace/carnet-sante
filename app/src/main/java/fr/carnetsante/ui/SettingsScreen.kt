@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,81 +19,73 @@ import fr.carnetsante.core.*
 
 @Composable fun SettingsScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onPermission: () -> Unit, onHealthSettings: () -> Unit,
-    onPrivacy: () -> Unit, onEditProfile: () -> Unit,
+    onPrivacy: () -> Unit, onBack: () -> Unit,
 ) {
-    var export by remember { mutableStateOf(false) }; var removeProfile by remember { mutableStateOf(false) }
+    var export by remember { mutableStateOf(false) }
     var config by remember(ui.snapshot.sync) { mutableStateOf(ui.snapshot.sync) }
     val lockDelay by vm.lockSettings.delaySeconds.collectAsStateWithLifecycle()
-    val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     val linked = ui.snapshot.sync.profileId.isNotEmpty()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text("Réglages", style = MaterialTheme.typography.headlineSmall)
-
-        Section("Sécurité") {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceField("Verrouillage automatique", lockDelay.toString(), LockPolicy.choices.map { it.first.toString() to it.second }) { vm.lockSettings.setDelay(it.toInt()) }
-                Text("Délai avant verrouillage quand vous quittez l'application. L'import d'un document, l'enregistrement d'un export et Health Connect laissent toujours au moins 5 minutes.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        SubHeader("Réglages", onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    
+            Section("Sécurité") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChoiceField("Verrouillage automatique", lockDelay.toString(), LockPolicy.choices.map { it.first.toString() to it.second }) { vm.lockSettings.setDelay(it.toInt()) }
+                    Text("Délai avant verrouillage quand vous quittez l'application. L'import d'un document, l'enregistrement d'un export et Health Connect laissent toujours au moins 5 minutes.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", "Le déverrouillage Android sera demandé", onClick = vm::lock)
             }
-            ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", "Le déverrouillage Android sera demandé", onClick = vm::lock)
-        }
-
-        Section("Données") {
-            ActionItem(Icons.Outlined.IosShare, "Exporter ou sauvegarder", "PDF, FHIR, CSV, ZIP ou sauvegarde chiffrée", enabled = !ui.busy) { export = true }
-            ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
-            ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
-        }
-
-        Section("Health Connect") {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Un seul profil échange avec les applications de santé du téléphone, même lorsque vous consultez un autre profil.", style = MaterialTheme.typography.bodyMedium)
-                ChoiceField("Profil associé", config.profileId, listOf("" to "Connexion désactivée") + ui.snapshot.profiles.map { it.id to it.name }) { config = config.copy(profileId = it) }
-                if (config.profileId.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Type de donnée", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                        Text("Lire", Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-                        Text("Écrire", Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-                    }
-                    measures.forEach { m ->
+    
+            Section("Données") {
+                ActionItem(Icons.Outlined.IosShare, "Exporter ou sauvegarder", "PDF, FHIR, CSV, ZIP ou sauvegarde chiffrée", enabled = !ui.busy) { export = true }
+                ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
+                ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
+            }
+    
+            Section("Health Connect") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Un seul profil échange avec les applications de santé du téléphone, même lorsque vous consultez un autre profil.", style = MaterialTheme.typography.bodyMedium)
+                    ChoiceField("Profil associé", config.profileId, listOf("" to "Connexion désactivée") + ui.snapshot.profiles.map { it.id to it.name }) { config = config.copy(profileId = it) }
+                    if (config.profileId.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(m.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-                                Checkbox(m.type in config.readTypes, { checked -> config = config.copy(readTypes = if (checked) config.readTypes + m.type else config.readTypes - m.type) })
-                            }
-                            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-                                Checkbox(m.type in config.writeTypes, { checked -> config = config.copy(writeTypes = if (checked) config.writeTypes + m.type else config.writeTypes - m.type) })
+                            Text("Type de donnée", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                            Text("Lire", Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                            Text("Écrire", Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                        }
+                        measures.forEach { m ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(m.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                                    Checkbox(m.type in config.readTypes, { checked -> config = config.copy(readTypes = if (checked) config.readTypes + m.type else config.readTypes - m.type) })
+                                }
+                                Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                                    Checkbox(m.type in config.writeTypes, { checked -> config = config.copy(writeTypes = if (checked) config.writeTypes + m.type else config.writeTypes - m.type) })
+                                }
                             }
                         }
+                        CheckRow("Demander l'historique étendu", config.readHistory, { config = config.copy(readHistory = it) }, enabled = vm.health.historyAvailable(),
+                            supporting = "Sinon, la première lecture est limitée à la période autorisée par Android. Aucune lecture en arrière-plan.")
                     }
-                    CheckRow("Demander l'historique étendu", config.readHistory, { config = config.copy(readHistory = it) }, enabled = vm.health.historyAvailable(),
-                        supporting = "Sinon, la première lecture est limitée à la période autorisée par Android. Aucune lecture en arrière-plan.")
+                    Button(onClick = { vm.configureHealth(if (config.profileId.isEmpty()) SyncConfig() else config) }, enabled = !ui.busy && config != ui.snapshot.sync, modifier = Modifier.fillMaxWidth()) {
+                        Text("Enregistrer ces réglages")
+                    }
                 }
-                Button(onClick = { vm.configureHealth(if (config.profileId.isEmpty()) SyncConfig() else config) }, enabled = !ui.busy && config != ui.snapshot.sync, modifier = Modifier.fillMaxWidth()) {
-                    Text("Enregistrer ces réglages")
-                }
+                HorizontalDivider()
+                ActionItem(Icons.Outlined.VerifiedUser, "Autoriser les types enregistrés", "Ouvre la demande d'autorisation Health Connect", enabled = !ui.busy && linked, onClick = onPermission)
+                ActionItem(Icons.Outlined.Sync, "Synchroniser maintenant", "Dernier échange : ${ui.snapshot.sync.lastSync.ifBlank { "aucun" }.let { if (it == "aucun") it else Dates.display(it, short = true) }}", enabled = !ui.busy && linked, onClick = vm::sync)
+                ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, if (vm.health.available()) "Ouvrir Health Connect" else "Installer Health Connect", onClick = onHealthSettings)
             }
-            HorizontalDivider()
-            ActionItem(Icons.Outlined.VerifiedUser, "Autoriser les types enregistrés", "Ouvre la demande d'autorisation Health Connect", enabled = !ui.busy && linked, onClick = onPermission)
-            ActionItem(Icons.Outlined.Sync, "Synchroniser maintenant", "Dernier échange : ${ui.snapshot.sync.lastSync.ifBlank { "aucun" }.let { if (it == "aucun") it else Dates.display(it, short = true) }}", enabled = !ui.busy && linked, onClick = vm::sync)
-            ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, if (vm.health.available()) "Ouvrir Health Connect" else "Installer Health Connect", onClick = onHealthSettings)
+    
+            Section("À propos") {
+                ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité et utilisation des données", onClick = onPrivacy)
+                Text("Carnet Santé ${BuildConfig.VERSION_NAME} · Données chiffrées sur ce téléphone, sans compte ni serveur.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            Spacer(Modifier.height(16.dp))
         }
-
-        if (profile != null) Section("Profil de ${profile.name}") {
-            ActionItem(Icons.Outlined.Edit, "Modifier le profil", "Nom, date de naissance, sexe", enabled = !ui.busy, onClick = onEditProfile)
-            ActionItem(Icons.Outlined.PersonRemove, "Supprimer ce profil et son carnet", enabled = !ui.busy, destructive = true) { removeProfile = true }
-        }
-
-        Section("À propos") {
-            ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité et utilisation des données", onClick = onPrivacy)
-            Text("Carnet Santé ${BuildConfig.VERSION_NAME} · Données chiffrées sur ce téléphone, sans compte ni serveur.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        }
-        Spacer(Modifier.height(16.dp))
     }
     if (export) ExportDialog(Selection(ui.selectedProfile), ui.snapshot, ui.busy, { export = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile), password); export = false }
-    if (removeProfile && profile != null) Confirm(
-        "Supprimer ${profile.name} ?",
-        "Ses données, PDF et dossiers seront supprimés du coffre. Les données déjà publiées dans Health Connect y resteront. Faites une sauvegarde si vous souhaitez les conserver.",
-        { removeProfile = false }, confirmLabel = "Supprimer", destructive = true,
-    ) { vm.deleteProfile(profile.id); removeProfile = false }
 }
