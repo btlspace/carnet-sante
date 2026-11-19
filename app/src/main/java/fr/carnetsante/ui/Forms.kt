@@ -144,7 +144,7 @@ private fun practitionerLabel(c: Category) = when (c) {
                 TimeField("Heure", time, { time = it }, Modifier.weight(1f))
             }
         } else {
-            Text("${dateLabel(category)} connue au", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${dateLabel(category)} : précision connue", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 Precision.entries.forEachIndexed { index, p ->
                     SegmentedButton(selected = precision == p, onClick = { precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }

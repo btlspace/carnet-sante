@@ -14,7 +14,7 @@ class RecordOrganisationTest {
         val second = lab("2026-01-12", ResultInput("glycemie a jeun", "1,02", "g/L"), ResultInput("Glycémie à jeun", "5,6", "mmol/L"))
         val series = HealthData.labSeries(listOf(first, second))
         val glucose = series.getValue("a:Glycémie à jeun")
-        assertEquals(listOf(1.02, 0.95), glucose.map { it.result.number() })
+        assertEquals(listOf("1,02", "0,95"), glucose.map { it.result.value })
         assertEquals("Glycémie à jeun", HealthData.analyteLabel("a:Glycémie à jeun", glucose))
         assertTrue(series.keys.any { it.startsWith("n:") && it.endsWith("|mmol/L") })
         assertEquals(2, HealthData.labChart(glucose).size)

@@ -282,12 +282,15 @@ object Clinical {
         val flag = o.array("interpretation").firstOrNull()?.jsonObject?.array("coding")?.firstOrNull()?.jsonObject?.text("code").orEmpty()
         val q = o["valueQuantity"] as? JsonObject
         return when {
-            q != null -> ResultInput(name, q.text("value"), q.text("unit"), ResultKind.NUMBER, q.text("comparator"),
-                range?.obj("low")?.text("value").orEmpty(), range?.obj("high")?.text("value").orEmpty(), flag, loinc)
+            q != null -> ResultInput(name, decimal(q.text("value")), q.text("unit"), ResultKind.NUMBER, q.text("comparator"),
+                decimal(range?.obj("low")?.text("value").orEmpty()), decimal(range?.obj("high")?.text("value").orEmpty()), flag, loinc)
             "valueCodeableConcept" in o -> ResultInput(name, o.obj("valueCodeableConcept").let { c -> c.text("text").ifBlank { c.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }, kind = ResultKind.QUALITATIVE, interpretation = flag, code = loinc)
             else -> ResultInput(name, o.text("valueString"), kind = ResultKind.TEXT, interpretation = flag, code = loinc)
         }
     }
+
+    /** A stored number written back the French way for editing: "13", "1,12" (not "13.0", "1.12"). */
+    private fun decimal(text: String): String = text.toBigDecimalOrNull()?.stripTrailingZeros()?.toPlainString()?.replace('.', ',') ?: text
 
     /** Category-specific fields read back from the FHIR resource, keyed like [Vocabulary.fields]. */
     fun details(entry: Entry): Map<String, String> {

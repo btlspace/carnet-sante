@@ -57,3 +57,12 @@
 - Duplicates (`HealthData`): point readings of one type at the same minute with the same value are shown once (manual entry, then FHIR, then Health Connect); period readings (steps, sleep, exercise) that mostly overlap a longer one are dropped. Display only: the vault keeps every record, so sync and export are unchanged. Linking to a follow-up folder now lists medical records only.
 - Verification: same approach as above (Compose Multiplatform compile and rendered screenshots, JVM tests). New `HealthDataTest` covers duplicate readings, overlapping sessions, daily sums, blood-pressure means, LOINC recognition, BMI and formatting.
 
+
+## Catégories, types de données et listes — 2026-11-19
+
+- User request: review categories, data types and drop-down lists, and allow several measurements of different kinds on one record (a blood test with many results).
+- Lab reports are now FHIR `DiagnosticReport`s with contained `Observation`s: number (unit, comparator), qualitative or text, lab reference range, automatic or chosen flag. Catalogue of common analytes with LOINC codes and synonyms (`Vocabulary`), ten panel templates, per-analyte follow-up across reports. LOINC is only set when the unit matches the analyte's kind.
+- Each record category has its own fields with drop-down lists or suggestions (`Vocabulary.fields`), mapped to standard R4 elements. Older single-value lab observations and Procedure exams stay readable and convert on edit; no migration.
+- Carnet reorganised: medical profile, consultations and results, documents. Treatments, allergies and history listed current first.
+- A lab/exam PDF becomes a structured report when results or details are added; exported as `presentedForm` and re-imported as the attachment.
+- Verification: 49 JVM tests including HAPI R4 validation of every category with its new fields; Android build, lint and unit tests green in GitHub Actions; desktop Compose renders reviewed.
