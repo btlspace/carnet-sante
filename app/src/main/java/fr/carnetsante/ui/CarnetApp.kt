@@ -187,7 +187,9 @@ private const val PROFILE_TAB = 3
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(Dates.display(entry.date, short = true), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val detail = HealthData.subtitle(entry)
+                Text(listOf(Dates.display(entry.date, short = true), detail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val meta = buildList {
                     if (showCategory) add(entry.category.label)
                     if (entry.attachmentIds.isNotEmpty()) add("PDF")
@@ -221,16 +223,24 @@ private const val PROFILE_TAB = 3
                 Text(Dates.display(entry.date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        val results = Clinical.results(entry)
+        val nested = if (entry.resource.text("resourceType") == "DiagnosticReport") HealthData.referencedResults(ui.snapshot, entry) else emptyList()
         val value = HealthData.summary(entry)
-        if (value.isNotBlank()) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text("Valeur", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
         if (!entry.active) Notice("Supprimé à la source : l'historique est conservé dans le carnet.", error = true)
+        if (results.size > 1 || (results.size == 1 && entry.resource.text("resourceType") == "DiagnosticReport")) {
+            val abnormal = results.count { it.abnormal() }
+            Section(if (abnormal > 0) "Résultats · $abnormal hors normes" else "Résultats") { ResultsTable(results) }
+        }
+        if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
         Section("Informations") {
             DetailRow(Icons.Outlined.Category, "Rubrique", entry.category.label)
+            Clinical.detailLines(entry).forEach { (label, text) -> DetailRow(Icons.Outlined.Info, label, text) }
             if (entry.practitioner.isNotBlank()) DetailRow(Icons.Outlined.Person, "Professionnel", entry.practitioner)
             DetailRow(Icons.AutoMirrored.Outlined.Input, "Source", listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "))
             if (entry.notes.isNotBlank()) DetailRow(Icons.AutoMirrored.Outlined.Notes, "Notes", entry.notes)

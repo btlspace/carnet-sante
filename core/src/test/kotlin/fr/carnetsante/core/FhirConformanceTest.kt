@@ -11,7 +11,24 @@ class FhirConformanceTest {
         val entries = Category.entries.filter { it !in setOf(Category.DOCUMENT, Category.OTHER, Category.ACTIVITY) }.map { category ->
             Clinical.create(p.id, ClinicalInput(category, "Exemple ${category.label}", "2026-11-17T09:30:00+01:00", value = "70", unit = "kg"))
         }
-        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = entries), Selection(p.id))
+        val detailed = listOf(
+            ClinicalInput(Category.LAB, "Bilan annuel", "2026-11-17", "Prélèvement à jeun", "Laboratoire du centre", results = listOf(
+                ResultInput("Hémoglobine", "13,2", "g/dL", low = "13", high = "17"),
+                ResultInput("CRP", "0.5", "mg/L", comparator = "<", high = "5"),
+                ResultInput("Glycémie à jeun", "5,4", "mmol/L"),
+                ResultInput("Sérologie toxoplasmose", "Négatif", kind = ResultKind.QUALITATIVE, interpretation = "N"),
+                ResultInput("Aspect du sérum", "Limpide", kind = ResultKind.TEXT),
+            )),
+            ClinicalInput(Category.EXAM, "Échographie abdominale", "2026-10-02", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie."),
+                results = listOf(ResultInput("Taille du foie", "14", "cm"))),
+            ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2025-01-10", details = mapOf("status" to "stopped", "dose" to "1 comprimé", "frequency" to "Le matin", "route" to "Voie orale", "endDate" to "2026-03-01")),
+            ClinicalInput(Category.PRESCRIPTION, "Amoxicilline 1 g", "2026-11-01", practitioner = "Dr Martin", details = mapOf("posology" to "1 comprimé matin et soir pendant 7 jours", "renewals" to "2")),
+            ClinicalInput(Category.ALLERGY, "Pénicilline", "2010", details = mapOf("allergyCategory" to "medication", "criticality" to "high", "reaction" to "Urticaire", "verification" to "confirmed")),
+            ClinicalInput(Category.VACCINE, "Grippe saisonnière", "2025-10-20", practitioner = "Pharmacie", details = mapOf("doseNumber" to "Rappel", "lot" to "AB123")),
+            ClinicalInput(Category.CONDITION, "Appendicectomie", "1998-06", details = mapOf("conditionKind" to "surgery", "clinicalStatus" to "resolved", "endDate" to "1998-07")),
+            ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand", details = mapOf("specialty" to "Cardiologue", "setting" to "VR", "reason" to "Palpitations")),
+        ).map { Clinical.create(p.id, it) }
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = entries + detailed), Selection(p.id))
         val context = FhirContext.forR4()
         val validator = context.newValidator().registerValidatorModule(FhirInstanceValidator(context))
         val result = validator.validateWithResult(bundle.toString())

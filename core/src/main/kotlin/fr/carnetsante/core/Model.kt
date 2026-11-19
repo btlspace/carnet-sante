@@ -61,7 +61,7 @@ fun Snapshot.select(s: Selection): List<Entry> {
         e.profileId == s.profileId && (s.includeInactive || e.active) && (s.category == null || e.category == s.category) &&
             (s.source == null || s.source == e.source) && (linked == null || e.id in linked) &&
             (s.from.isEmpty() || e.date.take(10) >= s.from) && (s.to.isEmpty() || e.date.take(10) <= s.to) &&
-            (s.query.isBlank() || "${e.title} ${e.notes} ${e.practitioner} ${e.sourceLabel}".contains(s.query, ignoreCase = true))
+            (s.query.isBlank() || Clinical.searchText(e).contains(s.query, ignoreCase = true))
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 }
 fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (links + Link(dossierId, entryId)).distinct()).validate()

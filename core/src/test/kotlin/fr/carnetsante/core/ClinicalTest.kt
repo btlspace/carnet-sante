@@ -21,8 +21,9 @@ class ClinicalTest {
     }
     @Test fun unknownUnitIsNotSilentlyConverted() {
         val e = Clinical.create("p", ClinicalInput(Category.LAB, "Analyse", "2026-11-17", value = "2", unit = "unité laboratoire"))
-        assertEquals("unité laboratoire", e.resource["valueQuantity"]!!.jsonObject["unit"]!!.jsonPrimitive.content)
-        assertNull(e.resource["valueQuantity"]!!.jsonObject["system"])
+        val quantity = e.resource["contained"]!!.jsonArray[0].jsonObject["valueQuantity"]!!.jsonObject
+        assertEquals("unité laboratoire", quantity["unit"]!!.jsonPrimitive.content)
+        assertNull(quantity["system"])
     }
     @Test fun filterCombinesCategoryPeriodDossierAndSource() {
         val first = Clinical.create("p", ClinicalInput(Category.CONDITION, "Genou", "2026-11-17"))

@@ -44,12 +44,13 @@ import fr.carnetsante.core.*
                     FilledTonalButton(onClick = { onPick("pdf") }, enabled = !ui.busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) { Icon(Icons.Outlined.UploadFile, null); Spacer(Modifier.width(8.dp)); Text("Importer un PDF") }
                 }
             }
-            item("care") { SectionLabel("Soins") }
+            item("profile") { SectionLabel("Profil médical") }
+            items(HealthData.profileCategories, key = { it.name }) { c -> CategoryCard(ui, c) { categoryName = c.name } }
+            item("care") { SectionLabel("Consultations et résultats") }
             items(HealthData.careCategories, key = { it.name }) { c -> CategoryCard(ui, c) { categoryName = c.name } }
-            item("results") { SectionLabel("Résultats et documents") }
-            items(HealthData.resultCategories, key = { it.name }) { c -> CategoryCard(ui, c) { categoryName = c.name } }
+            item("documents") { SectionLabel("Documents") }
+            item(Category.DOCUMENT.name) { CategoryCard(ui, Category.DOCUMENT) { categoryName = Category.DOCUMENT.name } }
             if (HealthData.records(ui.snapshot, ui.selectedProfile, Category.OTHER).isNotEmpty()) {
-                item("other") { SectionLabel("Autres") }
                 item(Category.OTHER.name) { CategoryCard(ui, Category.OTHER) { categoryName = Category.OTHER.name } }
             }
         }
@@ -67,8 +68,14 @@ private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" 
 
 @Composable private fun CategoryCard(ui: UiState, category: Category, onClick: () -> Unit) {
     val records = HealthData.records(ui.snapshot, ui.selectedProfile, category)
-    val supporting = if (records.isEmpty()) "Aucun enregistrement"
-        else "${count(records.size, "enregistrement", "enregistrements")} · ${Dates.display(records.first().date, short = true).substringBefore(" ·")}"
+    val order = HealthData.groupOrder(category)
+    // For treatments, allergies and history, what matters is what is current, not how many there were.
+    val current = order?.let { o -> records.count { HealthData.group(it) == o.first() } }
+    val supporting = when {
+        records.isEmpty() -> "Aucun enregistrement"
+        current != null && current > 0 -> "${order.first()} : " + records.filter { HealthData.group(it) == order.first() }.take(3).joinToString(", ") { it.title } + if (current > 3) "…" else ""
+        else -> "${count(records.size, "enregistrement", "enregistrements")} · ${Dates.display(records.first().date, short = true).substringBefore(" ·")}"
+    }
     NavCard(category.label, supporting, onClick, leading = { CategoryBadge(category) })
 }
 
@@ -77,11 +84,12 @@ private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" 
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var analyte by rememberSaveable { mutableStateOf<String?>(null) }
-    val analytes = if (category == Category.LAB) HealthData.labSeries(records) else emptyMap()
+    // Results referenced by an imported report are not listed on their own, but they still count for each analyte.
+    val analytes = if (category == Category.LAB) HealthData.labSeries(ui.snapshot.entries.filter { it.profileId == ui.selectedProfile && it.active && it.category == Category.LAB }) else emptyMap()
     val series = analyte?.let { analytes[it] }
     BackHandler(enabled = series != null) { analyte = null }
     if (series != null) {
-        SeriesScreen(series.first().title, Clinical.unit(series.first()), series, ui, vm, onBack = { analyte = null }, icon = Icons.Outlined.Science, tone = category.tone())
+        AnalyteScreen(HealthData.analyteLabel(analyte!!, series), series, ui, vm, onBack = { analyte = null })
         return
     }
     Column(Modifier.fillMaxSize()) {
@@ -95,16 +103,20 @@ private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" 
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (analytes.isNotEmpty()) {
                 item("analytes") { SectionLabel("Suivi par analyse") }
-                items(analytes.entries.sortedBy { it.value.first().title.lowercase() }, key = { "a-" + it.key }) { (key, list) ->
+                items(analytes.entries.sortedBy { Vocabulary.key(HealthData.analyteLabel(it.key, it.value)) }, key = { "a-" + it.key }) { (key, list) ->
                     val last = list.first()
-                    NavCard(last.title, "${count(list.size, "résultat", "résultats")} · ${Dates.display(last.date, short = true).substringBefore(" ·")}", { analyte = key },
+                    NavCard(HealthData.analyteLabel(key, list), "${count(list.size, "résultat", "résultats")} · ${Dates.display(last.entry.date, short = true).substringBefore(" ·")}", { analyte = key },
                         leading = { CategoryBadge(category) },
-                        trailing = { Text(Clinical.summary(last), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) })
+                        trailing = {
+                            Text(Clinical.formatResult(last.result), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                                color = if (last.result.abnormal()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        })
                 }
-                item("all") { SectionLabel("Tous les résultats") }
+                item("all") { SectionLabel("Tous les bilans") }
             }
-            records.groupBy { it.date.take(4).ifBlank { "Sans date" } }.forEach { (year, list) ->
-                if (analytes.isEmpty()) item("y-$year") { SectionLabel(year) }
+            val order = HealthData.groupOrder(category)
+            records.groupBy(HealthData::group).entries.sortedBy { (g, _) -> order?.indexOf(g) ?: 0 }.forEach { (group, list) ->
+                if (analytes.isEmpty()) item("g-$group") { SectionLabel(group) }
                 items(list, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }, showCategory = false) { detailId = e.id } }
             }
         }
@@ -117,11 +129,11 @@ private fun emptyText(category: Category) = when (category) {
     Category.VACCINE -> "Ajoutez les vaccins reçus, avec leur date, même approximative."
     Category.ALLERGY -> "Notez les allergies et intolérances connues."
     Category.CONDITION -> "Antécédents médicaux et chirurgicaux, maladies chroniques."
-    Category.TREATMENT -> "Médicaments pris actuellement ou par le passé."
+    Category.TREATMENT -> "Médicaments pris actuellement ou par le passé, avec dose, fréquence et statut."
     Category.PRESCRIPTION -> "Ordonnances reçues, à saisir ou à importer en PDF."
     Category.CONSULTATION -> "Rendez-vous médicaux et leurs comptes rendus."
-    Category.LAB -> "Résultats d'analyses : saisissez une valeur ou importez le compte rendu en PDF."
-    Category.EXAM -> "Imagerie et examens : radio, IRM, échographie…"
+    Category.LAB -> "Bilans sanguins et analyses : saisissez les résultats (bilans types disponibles) ou importez le compte rendu en PDF."
+    Category.EXAM -> "Imagerie et explorations : radio, IRM, échographie, ECG… avec la conclusion du compte rendu."
     Category.DOCUMENT -> "Importez un PDF : il est chiffré dans le coffre."
     else -> "Rien dans cette rubrique pour l'instant."
 }
@@ -140,7 +152,7 @@ private fun emptyText(category: Category) = when (category) {
                     }
                 }
             }
-            (HealthData.careCategories + Category.LAB + Category.EXAM).chunked(2).forEach { pair ->
+            HealthData.addableCategories.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { c ->
                         Surface(onClick = { onCategory(c) }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {

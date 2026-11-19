@@ -91,7 +91,7 @@ val Category.icon: ImageVector get() = when (this) {
 /** Singular wording for the "add" sheet, where the category labels (plural) read oddly. */
 val Category.addLabel: String get() = when (this) {
     Category.MEASURE -> "Mesure"
-    Category.LAB -> "Résultat de biologie"
+    Category.LAB -> "Bilan biologique"
     Category.TREATMENT -> "Traitement"
     Category.PRESCRIPTION -> "Ordonnance"
     Category.ALLERGY -> "Allergie"

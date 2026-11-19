@@ -18,10 +18,16 @@ object HealthData {
     val bodyTypes = listOf("Weight", "Height")
     val activityTypes = listOf("Steps", "SleepSession", "ExerciseSession")
 
-    /** Medical record categories, in the order shown on the Carnet screen. Measures and activity live elsewhere. */
-    val careCategories = listOf(Category.CONSULTATION, Category.VACCINE, Category.ALLERGY, Category.CONDITION, Category.TREATMENT, Category.PRESCRIPTION)
-    val resultCategories = listOf(Category.LAB, Category.EXAM, Category.DOCUMENT)
-    val recordCategories = careCategories + resultCategories + Category.OTHER
+    /**
+     * Medical record categories, in the order shown on the Carnet screen. Measures and activity live elsewhere.
+     * "Profil médical" is what a doctor asks first (allergies, history, current treatments, vaccines); then what
+     * happens over time (consultations and their results); then documents that fit nowhere else.
+     */
+    val profileCategories = listOf(Category.ALLERGY, Category.CONDITION, Category.TREATMENT, Category.VACCINE)
+    val careCategories = listOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.PRESCRIPTION)
+    val recordCategories = profileCategories + careCategories + Category.DOCUMENT + Category.OTHER
+    /** Categories offered in the "add" sheet (documents come from a PDF). */
+    val addableCategories = profileCategories + careCategories
 
     fun isRecord(entry: Entry): Boolean = entry.category in recordCategories
 
@@ -119,13 +125,86 @@ object HealthData {
             .groupBy { "${it.title}|${Clinical.unit(it)}" }
             .mapValues { (_, list) -> dedupe(list).sortedByDescending { instant(it) ?: Instant.EPOCH } }
 
-    /** Lab results grouped by analyte (title and unit), to follow one analyte over time. */
-    fun labSeries(entries: List<Entry>): Map<String, List<Entry>> =
-        entries.filter { Clinical.value(it) != null }.groupBy { "${it.title.trim().lowercase()}|${Clinical.unit(it)}" }
-            .mapValues { (_, list) -> dedupe(list).sortedByDescending { instant(it) ?: Instant.EPOCH } }
+    /** One result of one report, with the report it comes from. */
+    data class LabPoint(val entry: Entry, val result: ResultInput)
 
-    fun records(snapshot: Snapshot, profileId: String, category: Category): List<Entry> =
-        snapshot.entries.filter { it.profileId == profileId && it.active && it.category == category }.sortedByDescending { it.date }
+    /**
+     * Key of an analyte across reports: the catalogue analyte when the unit is of the same kind (so "Glycémie",
+     * "glycémie à jeun" and LOINC 1558-6 in g/L are one series), otherwise the LOINC code, otherwise the name and unit.
+     */
+    fun analyteKey(r: ResultInput): String {
+        val known = (if (r.code.isNotBlank()) Vocabulary.analyteByCode(r.code) else null) ?: Vocabulary.analyte(r.name)
+        return when {
+            known != null && (r.unit.trim() in known.units || r.unit.isBlank()) -> "a:" + known.label
+            r.code.isNotBlank() -> "loinc:${r.code}|${r.unit.trim()}"
+            else -> "n:${Vocabulary.key(r.name)}|${r.unit.trim()}"
+        }
+    }
+    fun analyteLabel(key: String, points: List<LabPoint>): String = if (key.startsWith("a:")) key.removePrefix("a:") else points.first().result.name
+
+    /** Every result of these lab entries (report results and single observations), grouped by analyte, most recent first. */
+    fun labSeries(entries: List<Entry>): Map<String, List<LabPoint>> =
+        entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } }.groupBy { analyteKey(it.result) }
+            .mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
+
+    /** One point per day for the numeric results of an analyte (comparators such as "< 0,5" are left out of the chart). */
+    fun labChart(points: List<LabPoint>, zone: ZoneId = ZoneId.systemDefault()): List<Pair<LocalDate, List<Double>>> =
+        points.filter { it.result.kind == ResultKind.NUMBER && it.result.comparator.isBlank() }.mapNotNull { p ->
+            val v = p.result.number() ?: return@mapNotNull null
+            val day = instant(p.entry)?.atZone(zone)?.toLocalDate() ?: return@mapNotNull null
+            day to v
+        }.groupBy { it.first }.map { (day, list) -> day to listOf(list.map { it.second }.average()) }.sortedBy { it.first }
+
+    /**
+     * Imported reports often reference separate observations instead of containing them. Those observations are
+     * shown inside their report rather than as loose records.
+     */
+    fun referencedResults(snapshot: Snapshot, report: Entry): List<Entry> {
+        val refs = report.resource.array("result").mapNotNull { (it as? JsonObject)?.text("reference") }.filterNot { it.startsWith("#") }.toSet()
+        if (refs.isEmpty()) return emptyList()
+        return snapshot.entries.filter { it.profileId == report.profileId && it.id != report.id && (it.sourceKey in refs || "${it.resource.text("resourceType")}/${it.id}" in refs) }
+    }
+
+    fun records(snapshot: Snapshot, profileId: String, category: Category): List<Entry> {
+        val list = snapshot.entries.filter { it.profileId == profileId && it.active && it.category == category }
+        val nested = if (category == Category.LAB || category == Category.EXAM) list.filter { it.resource.text("resourceType") == "DiagnosticReport" }.flatMap { referencedResults(snapshot, it) }.map { it.id }.toSet() else emptySet()
+        return list.filterNot { it.id in nested }.sortedByDescending { it.date }
+    }
+
+    /** Heading under which a record is listed: current or past for treatments, allergies and history; the year otherwise. */
+    fun group(entry: Entry): String {
+        val d = Clinical.details(entry)
+        return when (entry.category) {
+            Category.TREATMENT -> if (d["status"] in setOf("completed", "stopped")) "Terminés ou arrêtés" else "En cours"
+            Category.ALLERGY -> if (d["clinicalStatus"] in setOf("inactive", "resolved")) "Anciennes" else "Actives"
+            Category.CONDITION -> if (d["clinicalStatus"] in setOf("inactive", "resolved")) "Passés" else "Actuels"
+            else -> entry.date.take(4).ifBlank { "Sans date" }
+        }
+    }
+    fun groupOrder(category: Category): List<String>? = when (category) {
+        Category.TREATMENT -> listOf("En cours", "Terminés ou arrêtés")
+        Category.ALLERGY -> listOf("Actives", "Anciennes")
+        Category.CONDITION -> listOf("Actuels", "Passés")
+        else -> null
+    }
+
+    /** The one or two details worth showing in a list, under the title. */
+    fun subtitle(entry: Entry): String {
+        val d = Clinical.details(entry)
+        fun label(key: String) = Vocabulary.fields(entry.category).find { it.key == key }?.let { spec -> d[key]?.let(spec::display) }
+        val parts = when (entry.category) {
+            Category.CONSULTATION -> listOf(d["specialty"], label("setting").takeIf { d["setting"] != "AMB" }, d["reason"])
+            Category.TREATMENT -> listOf(d["dose"], d["frequency"], label("status").takeIf { d["status"] != "active" })
+            Category.PRESCRIPTION -> listOf(d["posology"])
+            Category.ALLERGY -> listOf(label("allergyCategory"), d["reaction"], "Gravité élevée".takeIf { d["criticality"] == "high" })
+            Category.VACCINE -> listOf(d["doseNumber"])
+            Category.CONDITION -> listOf(label("conditionKind").takeIf { d["conditionKind"] != "disease" }, label("clinicalStatus").takeIf { d["clinicalStatus"] != "active" })
+            Category.EXAM -> listOf(d["examType"])
+            Category.LAB -> Clinical.results(entry).count { it.abnormal() }.let { n -> listOf(if (n > 0) "$n hors normes" else null) }
+            else -> emptyList()
+        }
+        return parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
+    }
 
     /** Body mass index from the latest weight and height, or null if either is missing. */
     fun bmi(weightKg: Double?, heightCm: Double?): Double? {

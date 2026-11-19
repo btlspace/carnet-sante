@@ -49,9 +49,32 @@ private val sexes = listOf("unknown" to "Non renseigné", "female" to "Féminin"
 private enum class Precision(val label: String) { DAY("Jour"), MONTH("Mois"), YEAR("Année") }
 private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDisplayName(TextStyle.FULL_STANDALONE, Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) } }
 
+/** Wording of the main fields for each category, so a form reads like the paper it replaces. */
+private fun titleLabel(c: Category) = when (c) {
+    Category.LAB -> "Nom du bilan"
+    Category.EXAM -> "Intitulé (ex. IRM du genou droit)"
+    Category.TREATMENT -> "Médicament (nom et dosage)"
+    Category.PRESCRIPTION -> "Médicament ou objet de l'ordonnance"
+    Category.ALLERGY -> "Allergène (ex. pénicilline, arachide)"
+    Category.VACCINE -> "Vaccin"
+    Category.CONDITION -> "Antécédent (ex. asthme, appendicectomie)"
+    Category.CONSULTATION -> "Objet (facultatif)"
+    else -> "Titre"
+}
+private fun dateLabel(c: Category) = when (c) {
+    Category.TREATMENT -> "Début du traitement"; Category.ALLERGY -> "Découverte"; Category.CONDITION -> "Début"
+    Category.VACCINE -> "Date d'injection"; Category.LAB -> "Date du prélèvement"; Category.PRESCRIPTION -> "Date de l'ordonnance"
+    else -> "Date"
+}
+private fun practitionerLabel(c: Category) = when (c) {
+    Category.LAB -> "Laboratoire (facultatif)"; Category.EXAM -> "Centre ou praticien (facultatif)"; Category.PRESCRIPTION -> "Prescripteur (facultatif)"
+    Category.VACCINE -> "Vacciné par (facultatif)"; Category.TREATMENT -> "Prescrit par (facultatif)"
+    else -> "Professionnel (facultatif)"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun EntryForm(prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null, onSave: (ClinicalInput) -> Unit) {
-    var category by remember { mutableStateOf(prior?.category ?: initialCategory) }
+    val category = prior?.category ?: initialCategory
     var title by remember { mutableStateOf(prior?.title.orEmpty()) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
     var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
@@ -64,15 +87,17 @@ private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDis
     var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
     var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: it.resource.array("component").firstOrNull()?.jsonObject?.obj("valueQuantity")?.text("value") }.orEmpty()) }
     var second by remember { mutableStateOf(prior?.resource?.array("component")?.getOrNull(1)?.jsonObject?.obj("valueQuantity")?.text("value").orEmpty()) }
-    var unit by remember { mutableStateOf(prior?.let { Clinical.unit(it) }.orEmpty()) }
-    var low by remember { mutableStateOf(prior?.resource?.array("referenceRange")?.firstOrNull()?.jsonObject?.obj("low")?.text("value").orEmpty()) }
-    var high by remember { mutableStateOf(prior?.resource?.array("referenceRange")?.firstOrNull()?.jsonObject?.obj("high")?.text("value").orEmpty()) }
+    var details by remember { mutableStateOf(prior?.let(Clinical::details).orEmpty()) }
+    var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by remember { mutableStateOf("") }
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
-    val numeric = !document && category in setOf(Category.MEASURE, Category.ACTIVITY, Category.LAB)
+    // Lab and exam reports imported as PDF can receive their results; other documents keep title, date and notes.
+    val reportFields = category in setOf(Category.LAB, Category.EXAM)
+    val structured = !document || reportFields
+    val numeric = !document && category in setOf(Category.MEASURE, Category.ACTIVITY)
     val metric = measures.single { it.type == measure }
     // A measure opened from its own screen needs no category, type, title or practitioner.
-    val quick = fixedMeasure != null || (prior != null && category in setOf(Category.MEASURE, Category.ACTIVITY))
+    val quick = fixedMeasure != null || (prior != null && numeric)
 
     fun dateValue(): String = when {
         // Untouched dates keep their original text (seconds, offset or partial precision).
@@ -82,8 +107,16 @@ private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDis
         prior != null && priorLocal != null && prior.date.length > 10 && day == priorLocal.toLocalDate() -> prior.date
         else -> day.toString()
     }
+    fun defaultTitle(): String = when (category) {
+        Category.CONSULTATION -> details["specialty"]?.takeIf { it.isNotBlank() }?.let { "Consultation · $it" } ?: "Consultation"
+        Category.EXAM -> details["examType"].orEmpty()
+        Category.LAB -> results.singleOrNull { !it.isBlank() }?.name.orEmpty().ifBlank { "Bilan biologique" }
+        else -> if (numeric) metric.label else ""
+    }
     fun save() {
-        val input = ClinicalInput(category, title.ifBlank { if (numeric && category != Category.LAB) metric.label else "" }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'), unit, low.replace(',', '.'), high.replace(',', '.'))
+        val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate" else details
+        val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
+            details = if (structured) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList())
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
@@ -92,10 +125,18 @@ private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDis
             CategoryBadge(category, 44.dp)
             Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
         }
-        if (!document && !quick && category in setOf(Category.MEASURE, Category.ACTIVITY)) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
+        // Shown at the top: long forms (a full blood count) would otherwise hide it below the fold.
+        if (error.isNotEmpty()) Notice(error, error = true)
+        if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
-        if (!quick || measure == "ExerciseSession") Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
+        val suggestions = Vocabulary.titleSuggestions(category)
+        when {
+            numeric && quick && measure != "ExerciseSession" -> {}
+            numeric -> Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
+            suggestions.isNotEmpty() && !document -> SuggestField(titleLabel(category), title, { title = it; error = "" }, suggestions)
+            else -> Field(if (document) "Titre du document" else titleLabel(category), title, { title = it; error = "" })
+        }
 
         if (numeric) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -103,14 +144,14 @@ private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDis
                 TimeField("Heure", time, { time = it }, Modifier.weight(1f))
             }
         } else {
-            Text("Date connue au", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${dateLabel(category)} connue au", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 Precision.entries.forEachIndexed { index, p ->
                     SegmentedButton(selected = precision == p, onClick = { precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }
                 }
             }
             when (precision) {
-                Precision.DAY -> DateField("Date", day, { if (it != null) day = it })
+                Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it })
                 Precision.MONTH -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it }
                     Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
@@ -120,28 +161,21 @@ private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDis
         }
 
         if (numeric) {
-            val bloodPressure = measure == "BloodPressure" && category != Category.LAB
-            if (bloodPressure) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (measure == "BloodPressure") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Field("Systolique (mmHg)", value, { value = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
                 Field("Diastolique (mmHg)", second, { second = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-            } else Field(when {
-                category == Category.LAB -> "Valeur"
-                measure in setOf("SleepSession", "ExerciseSession") -> "Durée (minutes)"
-                else -> "Valeur (${metric.unit})"
-            }, value, { value = it }, keyboard = KeyboardType.Decimal)
+            } else Field(if (measure in setOf("SleepSession", "ExerciseSession")) "Durée (minutes)" else "Valeur (${metric.unit})", value, { value = it }, keyboard = KeyboardType.Decimal)
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
-            if (category == Category.LAB) {
-                Field("Unité indiquée par le laboratoire", unit, { unit = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field("Réf. basse", low, { low = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                    Field("Réf. haute", high, { high = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                }
-            }
         }
-        if (!quick) Field("Professionnel (facultatif)", professional, { professional = it })
-        Field(if (category in setOf(Category.TREATMENT, Category.PRESCRIPTION)) "Notes, posologie déclarée ou contexte" else "Notes (facultatif)", note, { note = it }, 3)
+        if (structured && !numeric) DetailFields(category, details) { key, v -> details = details + (key to v); error = "" }
+        if (reportFields) ResultsEditor(category, results) { results = it; error = "" }
+        if (!quick) Field(practitionerLabel(category), professional, { professional = it })
+        Field(when (category) {
+            Category.TREATMENT, Category.PRESCRIPTION -> "Notes (conseils, effets ressentis…)"
+            Category.LAB -> "Commentaire du laboratoire ou notes"
+            else -> "Notes (facultatif)"
+        }, note, { note = it }, 3)
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
-        if (error.isNotEmpty()) Notice(error, error = true)
     }
 }
 

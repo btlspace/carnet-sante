@@ -92,6 +92,17 @@ object Fhir {
                 }
                 r = JsonObject(r + ("content" to JsonArray(content)))
             }
+            if (r.text("resourceType") == "DiagnosticReport" && "presentedForm" in r) {
+                val forms = r.array("presentedForm").mapIndexed { index, f ->
+                    val attachment = f.jsonObject; val data = attachment.text("data")
+                    if (data.isNotEmpty() && attachment.text("contentType") == "application/pdf") {
+                        val bytes = Base64.getDecoder().decode(data); checkPdf(bytes)
+                        val binaryKey = "$key/presented-form-$index"; binaries[binaryKey] = bytes
+                        JsonObject((attachment - "data") + ("url" to JsonPrimitive(binaryKey)))
+                    } else attachment
+                }
+                r = JsonObject(r + ("presentedForm" to JsonArray(forms)))
+            }
             val patient = owners.getValue(key).singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
             require(patient.isNotEmpty() || r.text("resourceType") in shared || r.text("resourceType") == "Binary") { "Patient indéterminé pour $key dans ce dossier multipatient." }
             ImportResource(key, rewrite(r) { aliases[it] ?: it }, patient)
@@ -103,21 +114,21 @@ object Fhir {
         require(mapping.values.distinct().size == mapping.values.size) { "Deux patients ne peuvent pas être fusionnés dans un même profil lors de cet import." }
         val entries = state.entries.toMutableList(); val documents = state.documents.toMutableList(); val dossiers = state.dossiers.toMutableList(); val links = state.links.toMutableList()
         val conflicts = mutableListOf<String>()
-        val linkedBinaries = preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" }.flatMap { it.resource.array("content").map { c -> c.jsonObject.obj("attachment").text("url") } }.toSet()
+        val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.toSet()
         preview.resources.filterNot { it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
             targets.forEach { profile ->
                 val prior = entries.find { it.profileId == profile && it.source == Source.FHIR && it.sourceKey == item.key }
                 if (prior != null && prior.resource != item.resource && !replaceConflicts) conflicts += title(item.resource)
                 if (prior == null || (replaceConflicts && prior.resource != item.resource)) {
-                    val attachmentRefs = item.resource.array("content").mapNotNull { c ->
-                        val a = c.jsonObject.obj("attachment"); val bytes = preview.binaries[a.text("url")] ?: return@mapNotNull null
+                    val attachmentRefs = attachments(item.resource).mapNotNull { a ->
+                        val bytes = preview.binaries[a.text("url")] ?: return@mapNotNull null
                         val hash = Crypto.sha256(bytes)
                         val existing = documents.find { it.profileId == profile && it.sha256 == hash }
                         val doc = existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }
                         a.text("url") to doc.id
                     }.toMap()
-                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentRefs.values.distinct(), version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
+                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentRefs.values.distinct(), version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
                     entries.removeAll { it.id == entry.id }; entries += entry
                 }
             }
@@ -191,6 +202,14 @@ object Fhir {
                 }
                 r = JsonObject(r + ("content" to JsonArray(content)))
             }
+            if (type == "DiagnosticReport" && e.attachmentIds.isNotEmpty()) {
+                // A lab or exam report imported as a PDF keeps its PDF as the presented form.
+                val kept = e.resource.array("presentedForm").filter { (it as? JsonObject)?.text("url") !in e.attachmentReferences }
+                r = JsonObject(r + ("presentedForm" to JsonArray(kept + e.attachmentIds.map { id ->
+                    val doc = state.documents.single { it.id == id }
+                    buildJsonObject { put("contentType", "application/pdf"); put("url", "Binary/$id"); put("title", doc.name); put("size", doc.size) }
+                })))
+            }
             output += r
             output += buildJsonObject {
                 put("resourceType", "Provenance"); put("id", "source-${e.id}")
@@ -217,6 +236,12 @@ object Fhir {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") { output.forEach { r -> add(buildJsonObject { put("fullUrl", "https://carnet.invalid/fhir/${r.text("resourceType")}/${r.text("id")}"); put("resource", r) }) } }
         }
+    }
+    /** Attachments of a resource: DocumentReference content and DiagnosticReport presented form. */
+    fun attachments(r: JsonObject): List<JsonObject> = when (r.text("resourceType")) {
+        "DocumentReference" -> r.array("content").mapNotNull { (it as? JsonObject)?.obj("attachment") }
+        "DiagnosticReport" -> r.array("presentedForm").mapNotNull { it as? JsonObject }
+        else -> emptyList()
     }
     fun rewrite(element: JsonObject, resolve: (String) -> String): JsonObject {
         fun walk(node: JsonElement): JsonElement = when (node) {
@@ -254,7 +279,8 @@ object Fhir {
         "Observation" -> if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
         "MedicationStatement" -> Category.TREATMENT; "MedicationRequest" -> Category.PRESCRIPTION
         "Condition" -> Category.CONDITION; "AllergyIntolerance" -> Category.ALLERGY; "Immunization" -> Category.VACCINE
-        "Encounter" -> Category.CONSULTATION; "Procedure", "DiagnosticReport" -> Category.EXAM
+        "Encounter" -> Category.CONSULTATION; "Procedure" -> Category.EXAM
+        "DiagnosticReport" -> if (r.array("category").toString().let { it.contains("\"LAB\"") || it.contains("laboratory") }) Category.LAB else Category.EXAM
         "DocumentReference" -> Category.entries.find { it.label == r.obj("type").text("text") } ?: Category.DOCUMENT
         else -> Category.OTHER
     }

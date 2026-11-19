@@ -12,7 +12,13 @@ object Exports {
             val safe = if (v.trimStart().firstOrNull() in listOf('=', '+', '-', '@', '\t', '\r', '\n')) "'$v" else v
             return "\"${safe.replace("\"", "\"\"")}\""
         }
-        "${category.name.lowercase()}.csv" to (listOf("id,date,titre,valeur,unite,source,notes") + entries.map { e -> listOf(e.id, e.date, e.title, Clinical.value(e)?.toString().orEmpty(), Clinical.unit(e), e.sourceLabel.ifBlank { e.source.label }, e.notes).joinToString(",", transform = ::cell) }).joinToString("\r\n")
+        "${category.name.lowercase()}.csv" to (listOf("id,date,titre,valeur,unite,source,notes") + entries.flatMap { e ->
+            // A report gives one line per result, so a spreadsheet can follow each analyte.
+            val results = if (e.resource.text("resourceType") == "DiagnosticReport") Clinical.results(e) else emptyList()
+            val source = e.sourceLabel.ifBlank { e.source.label }
+            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, Clinical.value(e)?.toString().orEmpty(), Clinical.unit(e), source, e.notes))
+            else results.map { r -> listOf(e.id, e.date, "${e.title} — ${r.name}", Clinical.formatResult(r).removeSuffix(r.unit).trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
+        }.map { it.joinToString(",", transform = ::cell) }).joinToString("\r\n")
     }.toMap()
     fun zip(state: Snapshot, selection: Selection, documents: Map<String, ByteArray>): ByteArray {
         val selected = state.select(selection); val docIds = selected.flatMap { it.attachmentIds }.toSet()

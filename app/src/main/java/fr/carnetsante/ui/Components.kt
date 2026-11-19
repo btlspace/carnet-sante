@@ -99,6 +99,40 @@ import java.time.LocalTime
     }
 }
 
+/**
+ * Free text with a list of suggestions filtered as you type (accents and case ignored). Keeps wording consistent
+ * (same analyte, same specialty) without forbidding anything outside the list.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun SuggestField(
+    label: String, value: String, onChange: (String) -> Unit, suggestions: List<String>, modifier: Modifier = Modifier,
+    supporting: String? = null, keyboard: KeyboardType = KeyboardType.Text,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val typed = fr.carnetsante.core.Vocabulary.key(value)
+    val shown = remember(typed, suggestions) {
+        if (typed.isEmpty() || suggestions.any { fr.carnetsante.core.Vocabulary.key(it) == typed }) suggestions
+        else suggestions.filter { fr.carnetsante.core.Vocabulary.key(it).contains(typed) }
+    }
+    ExposedDropdownMenuBox(expanded = expanded && shown.isNotEmpty(), onExpandedChange = { expanded = it }, modifier = modifier) {
+        OutlinedTextField(
+            value = value, onValueChange = { onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) },
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard), supportingText = supporting?.let { { Text(it) } },
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable).fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded && shown.isNotEmpty(), onDismissRequest = { expanded = false }) {
+            shown.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) }, onClick = { expanded = false; onChange(option) },
+                    trailingIcon = if (option == value) { { Icon(Icons.Outlined.Check, null) } } else null,
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
+    }
+}
+
 /** A read-only field that opens a field-specific picker; the text field itself does not report clicks. */
 @Composable private fun PickerField(
     label: String, text: String, placeholder: String, icon: ImageVector, onOpen: () -> Unit, modifier: Modifier = Modifier,
