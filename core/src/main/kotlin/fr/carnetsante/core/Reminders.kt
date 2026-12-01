@@ -51,39 +51,79 @@ object Reminders {
 
     /** The doses of [day] for the profile's reminded treatments, by time then title, each with its active intake. */
     fun dueOn(snapshot: Snapshot, profileId: String, day: LocalDate, zone: ZoneId): List<Dose> {
-        val intakes = snapshot.entries.filter { it.active && it.category == Category.INTAKE && it.profileId == profileId }
-        return schedules(snapshot).filter { it.profileId == profileId }.flatMap { s ->
-            val treatment = snapshot.entries.first { it.id == s.id }
-            doses(s, day, zone).map { at -> Dose(treatment, at, intakes.find { answers(snapshot, it, treatment, at.toInstant()) }) }
+        val schedules = schedules(snapshot).filter { it.profileId == profileId }
+        if (schedules.isEmpty()) return emptyList()
+        val entries = snapshot.entries.associateBy { it.id }
+        val answered = answered(snapshot) { it.active && it.profileId == profileId }
+        return schedules.flatMap { s ->
+            val treatment = entries.getValue(s.id)
+            doses(s, day, zone).map { at -> Dose(treatment, at, answered[treatment.id to at.toInstant()]) }
         }.sortedWith(compareBy<Dose> { it.scheduled.toInstant() }.thenBy { it.treatment.title }.thenBy { it.treatment.id })
     }
 
     /**
      * Adds the answers given while the vault was locked. An answer is dropped, never thrown, when it cannot be read, when its
      * treatment no longer has that dose (deleted, no longer « En cours », reminder off, time or days changed) or when the
-     * dose already has an intake. The planned time matches a reminder time at the offset it was written with, or a dose
-     * in [zone] when one is given (a time shifted by a daylight saving gap).
+     * dose already has an intake; of several answers for one dose, the latest `recordedAt` wins. The planned time is a dose
+     * in [zone], or a reminder time at the offset it was written with (the zone changed since), except the second
+     * occurrence of a time repeated in [zone] by a daylight saving change.
      */
-    fun merge(snapshot: Snapshot, pending: List<PendingIntake>, zone: ZoneId? = null): Snapshot = pending.fold(snapshot) { current, p ->
-        runCatching { add(current, p, zone) }.getOrNull() ?: current
-    }
+    fun merge(snapshot: Snapshot, pending: List<PendingIntake>, zone: ZoneId): Snapshot = runCatching {
+        if (pending.isEmpty()) return snapshot
+        val schedules = schedules(snapshot).associateBy { it.id }
+        val answered = answered(snapshot) { true }.keys
+        val latest = LinkedHashMap<Pair<String, Instant>, Answer>()
+        for (p in pending) {
+            val a = runCatching { read(p, schedules, zone) }.getOrNull() ?: continue
+            val key = a.treatmentId to a.scheduled.toInstant()
+            if (key in answered) continue
+            if (latest[key]?.let { a.recorded.toInstant() > it.recorded.toInstant() } != false) latest[key] = a
+        }
+        if (latest.isEmpty()) return snapshot
+        val entries = snapshot.entries.associateBy { it.id }
+        val intakes = latest.values.mapNotNull { a -> runCatching { intake(entries.getValue(a.treatmentId), a) }.getOrNull() }
+        // One validation for the whole merge; one per answer only if that fails, so that one bad answer cannot discard the others.
+        runCatching { snapshot.copy(entries = snapshot.entries + intakes).validate() }.getOrElse {
+            intakes.fold(snapshot) { current, i -> runCatching { current.copy(entries = current.entries + i).validate() }.getOrDefault(current) }
+        }
+    }.getOrDefault(snapshot)
 
-    private fun add(snapshot: Snapshot, p: PendingIntake, zone: ZoneId?): Snapshot? {
+    private class Answer(val treatmentId: String, val scheduled: OffsetDateTime, val status: String, val recorded: OffsetDateTime)
+    private fun read(p: PendingIntake, schedules: Map<String, ReminderSchedule>, zone: ZoneId): Answer? {
         if (Vocabulary.intakeStatuses.none { it.code == p.status }) return null
         val scheduled = runCatching { OffsetDateTime.parse(p.scheduled.trim()) }.getOrNull() ?: return null
         val recorded = runCatching { OffsetDateTime.parse(p.recordedAt.trim()) }.getOrNull() ?: return null
-        val schedule = schedules(snapshot).find { it.id == p.treatmentId } ?: return null
+        val schedule = schedules[p.treatmentId] ?: return null
         val at = scheduled.toInstant()
-        val written = doses(schedule, scheduled.toLocalDate(), scheduled.offset).any { it.toInstant() == at }
-        if (!written && (zone == null || doses(schedule, scheduled.atZoneSameInstant(zone).toLocalDate(), zone).none { it.toInstant() == at })) return null
-        val treatment = snapshot.entries.first { it.id == schedule.id }
-        if (snapshot.entries.any { it.category == Category.INTAKE && it.profileId == treatment.profileId && answers(snapshot, it, treatment, at) }) return null
-        val details = mapOf("intakeStatus" to p.status, "treatment" to treatment.id, "scheduled" to fhirDateTime(scheduled),
+        val inZone = doses(schedule, scheduled.atZoneSameInstant(zone).toLocalDate(), zone).any { it.toInstant() == at }
+        val offsets = zone.rules.getValidOffsets(scheduled.toLocalDateTime())
+        val written = (offsets.size != 2 || offsets[0] == scheduled.offset) && doses(schedule, scheduled.toLocalDate(), scheduled.offset).any { it.toInstant() == at }
+        return if (inZone || written) Answer(schedule.id, scheduled, p.status, recorded) else null
+    }
+    private fun intake(treatment: Entry, a: Answer): Entry {
+        val details = mapOf("intakeStatus" to a.status, "treatment" to treatment.id, "scheduled" to fhirDateTime(a.scheduled),
             "dose" to Clinical.details(treatment)["dose"].orEmpty())
         // Taken: dated when answered; not taken: dated when planned.
-        val date = fhirDateTime(if (p.status == "completed") recorded else scheduled)
-        val intake = Clinical.create(treatment.profileId, ClinicalInput(Category.INTAKE, treatment.title, date, notes = "Réponse au rappel", details = details))
-        return snapshot.copy(entries = snapshot.entries + intake).validate()
+        val date = fhirDateTime(if (a.status == "completed") a.recorded else a.scheduled)
+        return Clinical.create(treatment.profileId, ClinicalInput(Category.INTAKE, treatment.title, date, notes = "Réponse au rappel", details = details))
+    }
+    /**
+     * The [keep] intakes by the dose they answer: (treatment id, planned instant), first one kept. The treatment is found as
+     * [Journal.treatment] does (same profile, by id then by source key), from one index of the snapshot.
+     */
+    private fun answered(snapshot: Snapshot, keep: (Entry) -> Boolean): Map<Pair<String, Instant>, Entry> {
+        val treatments = snapshot.entries.filter { it.category == Category.TREATMENT }
+        val byId = treatments.associateBy { it.profileId to it.id }
+        val bySource = treatments.filter { it.sourceKey.isNotEmpty() }.asReversed().associateBy { it.profileId to it.sourceKey }
+        val result = HashMap<Pair<String, Instant>, Entry>()
+        for (intake in snapshot.entries) {
+            if (intake.category != Category.INTAKE || !keep(intake)) continue
+            val at = Journal.details(intake)["scheduled"]?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() } ?: continue
+            val id = Journal.treatmentId(intake) ?: continue
+            val treatment = byId[intake.profileId to id] ?: bySource[intake.profileId to "MedicationStatement/$id"] ?: continue
+            result.putIfAbsent(treatment.id to at, intake)
+        }
+        return result
     }
 
     /** The schedule's doses on [day] in [zone], one per instant (two times may meet after a gap). */
@@ -93,8 +133,6 @@ object Reminders {
         if (start.value?.let { day < it } == true || end.value?.let { day > it } == true) return emptyList()
         return times.map { ZonedDateTime.of(day, it, zone) }.distinctBy { it.toInstant() }.sorted()
     }
-    private fun answers(snapshot: Snapshot, intake: Entry, treatment: Entry, at: Instant) = Journal.treatment(snapshot, intake)?.id == treatment.id &&
-        Journal.details(intake)["scheduled"]?.let { s -> runCatching { OffsetDateTime.parse(s).toInstant() }.getOrNull() } == at
     private fun times(schedule: ReminderSchedule): List<LocalTime>? = runCatching { schedule.times.map { LocalTime.parse(it) } }.getOrNull()?.takeIf { it.isNotEmpty() }
     /** A schedule bound: no bound when empty, null when unreadable. */
     private class Bound(val value: LocalDate?)

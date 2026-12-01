@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RemindersTest {
     private val paris = ZoneId.of("Europe/Paris")
@@ -46,27 +47,28 @@ class RemindersTest {
     }
     @Test fun mergeIsIdempotentAndDropsUnknownTreatments() {
         val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
-        val merged = Reminders.merge(state(treatment("a")), listOf(p, p, p.copy(treatmentId = "gone")))
+        val merged = Reminders.merge(state(treatment("a")), listOf(p, p, p.copy(treatmentId = "gone")), paris)
         val intake = merged.entries.single { it.category == Category.INTAKE }
         assertEquals("2026-12-01T08:07:00+01:00", intake.date); assertEquals("a", Clinical.details(intake)["treatment"])
-        assertEquals(merged, Reminders.merge(merged, listOf(p)))
-        val skipped = Reminders.merge(state(treatment("a")), listOf(p.copy(status = "not-done"))).entries.single { it.category == Category.INTAKE }
+        assertEquals(merged, Reminders.merge(merged, listOf(p), paris))
+        val skipped = Reminders.merge(state(treatment("a")), listOf(p.copy(status = "not-done")), paris).entries.single { it.category == Category.INTAKE }
         assertEquals("2026-12-01T08:00:00+01:00", skipped.date)
     }
     @Test fun unreadableAnswersAreDroppedWithoutFailing() {
         val bad = listOf(PendingIntake("a", "demain", "completed", "2026-12-01T08:07:00+01:00"), PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", ""),
             PendingIntake("a", "2026-12-01T08:00:00+01:00", "peut-être", "2026-12-01T08:07:00+01:00"))
-        assertEquals(state(treatment("a")), Reminders.merge(state(treatment("a")), bad))
+        assertEquals(state(treatment("a")), Reminders.merge(state(treatment("a")), bad, paris))
     }
     @Test fun sameInstantWrittenDifferentlyIsOneDose() {
         val p = PendingIntake("a", "2026-12-01T08:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
-        val merged = Reminders.merge(state(treatment("a")), listOf(p, p.copy(scheduled = "2026-12-01T07:00:00Z")))
+        assertEquals(1, Reminders.merge(state(treatment("a")), listOf(p.copy(scheduled = "2026-12-01T07:00:00Z")), paris).entries.count { it.category == Category.INTAKE })
+        val merged = Reminders.merge(state(treatment("a")), listOf(p, p.copy(scheduled = "2026-12-01T07:00:00Z")), paris)
         assertEquals(1, merged.entries.count { it.category == Category.INTAKE })
         assertNotNull(Reminders.dueOn(merged, "p2", LocalDate.parse("2026-12-01"), paris)[0].intake)
     }
     @Test fun dueOnMarksAnsweredDoses() {
         val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
-        val doses = Reminders.dueOn(Reminders.merge(state(treatment("a")), listOf(p)), "p2", LocalDate.parse("2026-12-01"), paris)
+        val doses = Reminders.dueOn(Reminders.merge(state(treatment("a")), listOf(p), paris), "p2", LocalDate.parse("2026-12-01"), paris)
         assertEquals(listOf("08:00", "20:00"), doses.map { it.scheduled.toLocalTime().toString() })
         assertNotNull(doses[0].intake); assertNull(doses[1].intake)
     }
@@ -100,7 +102,7 @@ class RemindersTest {
     }
     @Test fun outdatedAnswersAreDropped() {
         val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
-        fun intakes(s: Snapshot, vararg answers: PendingIntake) = Reminders.merge(s, answers.toList()).entries.count { it.category == Category.INTAKE }
+        fun intakes(s: Snapshot, vararg answers: PendingIntake) = Reminders.merge(s, answers.toList(), paris).entries.count { it.category == Category.INTAKE }
         assertEquals(0, intakes(state(treatment("a", status = "stopped")), p))
         assertEquals(0, intakes(state(treatment("a").copy(active = false)), p))
         assertEquals(0, intakes(state(treatment("a", reminder = "off")), p))
@@ -111,15 +113,15 @@ class RemindersTest {
     }
     @Test fun mergedIntakeCarriesTheTreatment() {
         val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:30.25+01:00")
-        val intake = Reminders.merge(state(treatment("a")), listOf(p)).entries.single { it.category == Category.INTAKE }
+        val intake = Reminders.merge(state(treatment("a")), listOf(p), paris).entries.single { it.category == Category.INTAKE }
         assertEquals("p2", intake.profileId); assertEquals("Lévothyroxine 75 µg", intake.title); assertEquals("Réponse au rappel", intake.notes)
         assertEquals("2026-12-01T08:07:30+01:00", intake.date)
         assertEquals(mapOf("dose" to "1 comprimé", "intakeStatus" to "completed", "treatment" to "a", "scheduled" to "2026-12-01T08:00:00+01:00"), Clinical.details(intake))
     }
-    @Test fun answerForATimeShiftedByTheGapNeedsTheZone() {
+    @Test fun answerForATimeShiftedByTheGapIsADoseOfTheZone() {
         val s = state(treatment("a", times = "02:30"))
         val p = PendingIntake("a", "2027-03-28T03:30:00+02:00", "completed", "2027-03-28T03:31:00+02:00")
-        assertEquals(s, Reminders.merge(s, listOf(p)))
+        assertEquals(s, Reminders.merge(s, listOf(p), ZoneOffset.UTC))
         val merged = Reminders.merge(s, listOf(p), paris)
         assertNotNull(Reminders.dueOn(merged, "p2", LocalDate.parse("2027-03-28"), paris).single().intake)
     }
@@ -127,7 +129,55 @@ class RemindersTest {
         val manual = Clinical.create("p2", ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-12-01T08:02:00+01:00",
             details = mapOf("treatment" to "a", "scheduled" to "2026-12-01T07:00:00Z")), id = "i")
         val s = state(treatment("a"), manual)
-        assertEquals(s, Reminders.merge(s, listOf(PendingIntake("a", "2026-12-01T08:00:00+01:00", "not-done", "2026-12-01T08:07:00+01:00"))))
+        assertEquals(s, Reminders.merge(s, listOf(PendingIntake("a", "2026-12-01T08:00:00+01:00", "not-done", "2026-12-01T08:07:00+01:00")), paris))
         assertEquals(manual, Reminders.dueOn(s, "p2", LocalDate.parse("2026-12-01"), paris)[0].intake)
+    }
+
+    // Fix round 1: fall-back second occurrence, answers written in another zone, latest answer wins, size.
+    @Test fun fallBackAcceptsOnlyTheFirstOccurrence() {
+        val s = state(treatment("a", times = "02:30", start = "2026-10-01"))
+        val first = PendingIntake("a", "2026-10-25T02:30:00+02:00", "completed", "2026-10-25T02:40:00+02:00")
+        assertEquals(s, Reminders.merge(s, listOf(first.copy(scheduled = "2026-10-25T02:30:00+01:00")), paris))
+        assertNotNull(Reminders.dueOn(Reminders.merge(s, listOf(first), paris), "p2", LocalDate.parse("2026-10-25"), paris).single().intake)
+    }
+    @Test fun answerWrittenInAnotherZoneIsKept() {
+        val p = PendingIntake("a", "2026-12-01T08:00:00-05:00", "completed", "2026-12-01T08:07:00-05:00")
+        val intake = Reminders.merge(state(treatment("a")), listOf(p), paris).entries.single { it.category == Category.INTAKE }
+        assertEquals("2026-12-01T08:00:00-05:00", Clinical.details(intake)["scheduled"])
+    }
+    @Test fun latestAnswerForADoseWins() {
+        val taken = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
+        val missed = taken.copy(scheduled = "2026-12-01T07:00:00Z", status = "not-done", recordedAt = "2026-12-01T08:30:00+01:00")
+        for (answers in listOf(listOf(taken, missed), listOf(missed, taken))) {
+            val intake = Reminders.merge(state(treatment("a")), answers, paris).entries.single { it.category == Category.INTAKE }
+            assertEquals("not-done", Clinical.details(intake)["intakeStatus"])
+        }
+        for (answers in listOf(listOf(taken, missed.copy(recordedAt = "plus tard")), listOf(missed.copy(recordedAt = "plus tard"), taken))) {
+            assertEquals("completed", Clinical.details(Reminders.merge(state(treatment("a")), answers, paris).entries.single { it.category == Category.INTAKE })["intakeStatus"])
+        }
+    }
+    @Test fun largeVaultMergesQuickly() {
+        val day = LocalDate.parse("2026-12-01")
+        val treatments = (0 until 1000).map { treatment("t$it") }
+        val intakes = treatments.flatMap { t -> (1..3).map { d ->
+            Clinical.create("p2", ClinicalInput(Category.INTAKE, t.title, "2026-11-0${d}T08:05:00+01:00", details = mapOf("treatment" to t.id, "scheduled" to "2026-11-0${d}T08:00:00+01:00")), id = "${t.id}-$d")
+        } }
+        val s = state(*(treatments + intakes).toTypedArray())
+        assertEquals(4000, s.entries.size)
+        val pending = treatments.map { PendingIntake(it.id, "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:05:00+01:00") } +
+            treatments.take(900).map { PendingIntake(it.id, "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:10:00+01:00") } +
+            treatments.take(100).map { PendingIntake(it.id, "2026-11-01T08:00:00+01:00", "completed", "2026-11-01T08:10:00+01:00") }
+        assertEquals(2000, pending.size)
+        var merged: Snapshot? = null; var doses: List<Dose>? = null
+        val started = System.nanoTime()
+        val worker = Thread { merged = Reminders.merge(s, pending, paris); doses = Reminders.dueOn(merged!!, "p2", day, paris) }.apply { isDaemon = true; start() }
+        worker.join(30_000)
+        val seconds = (System.nanoTime() - started) / 1e9
+        println("largeVaultMergesQuickly: merge + dueOn of 4000 entries and 2000 answers in %.2f s".format(seconds))
+        assertTrue(!worker.isAlive && seconds < 5, "took %.2f s".format(seconds))
+        val added = merged!!.entries.drop(4000)
+        assertEquals(1000, added.size); assertTrue(added.all { it.category == Category.INTAKE })
+        assertEquals(900, added.count { it.date == "2026-12-01T08:10:00+01:00" }); assertEquals(100, added.count { it.date == "2026-12-01T08:05:00+01:00" })
+        assertEquals(2000, doses!!.size); assertEquals(1000, doses!!.count { it.intake != null })
     }
 }
