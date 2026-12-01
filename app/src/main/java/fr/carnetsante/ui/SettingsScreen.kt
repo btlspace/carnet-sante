@@ -105,6 +105,7 @@ import fr.carnetsante.health.HealthChoices
     
             Section("À propos") {
                 ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité et utilisation des données", onClick = onPrivacy)
+                ActionItem(Icons.Outlined.Explore, "Revoir la présentation", "Bienvenue, rappels et Health Connect") { vm.onboarding.restart() }
                 Text("Carnet Santé ${BuildConfig.VERSION_NAME} · Données chiffrées sur ce téléphone, sans compte ni serveur.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
