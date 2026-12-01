@@ -46,7 +46,7 @@ private val sexes = listOf("unknown" to "Non renseigné", "female" to "Féminin"
     }
 }
 
-private enum class Precision(val label: String) { DAY("Jour"), MONTH("Mois"), YEAR("Année") }
+private enum class Precision(val label: String) { DAY("Jour exact"), MONTH("Mois"), YEAR("Année") }
 private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDisplayName(TextStyle.FULL_STANDALONE, Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) } }
 
 /** Wording of the main fields for each category, so a form reads like the paper it replaces. */
@@ -66,6 +66,21 @@ private fun dateLabel(c: Category) = when (c) {
     Category.VACCINE -> "Date d'injection"; Category.LAB -> "Date du prélèvement"; Category.PRESCRIPTION -> "Date de l'ordonnance"
     else -> "Date"
 }
+/** Title of the form: it names what is being added or changed, so no separate heading is needed. */
+private fun formTitle(c: Category, new: Boolean) = when (c) {
+    Category.LAB -> if (new) "Nouveau bilan" else "Modifier le bilan"
+    Category.TREATMENT -> if (new) "Nouveau traitement" else "Modifier le traitement"
+    Category.PRESCRIPTION -> if (new) "Nouvelle ordonnance" else "Modifier l'ordonnance"
+    Category.ALLERGY -> if (new) "Nouvelle allergie" else "Modifier l'allergie"
+    Category.VACCINE -> if (new) "Nouveau vaccin" else "Modifier le vaccin"
+    Category.CONDITION -> if (new) "Nouvel antécédent" else "Modifier l'antécédent"
+    Category.CONSULTATION -> if (new) "Nouvelle consultation" else "Modifier la consultation"
+    Category.EXAM -> if (new) "Nouvel examen" else "Modifier l'examen"
+    Category.DOCUMENT -> "Modifier le document"
+    else -> if (new) "Nouvelle saisie" else "Modifier"
+}
+/** Records whose date is often remembered only roughly: the precision choice is shown straight away. */
+private val roughlyDated = setOf(Category.ALLERGY, Category.CONDITION, Category.VACCINE)
 private fun practitionerLabel(c: Category) = when (c) {
     Category.LAB -> "Laboratoire (facultatif)"; Category.EXAM -> "Centre ou praticien (facultatif)"; Category.PRESCRIPTION -> "Prescripteur (facultatif)"
     Category.VACCINE -> "Vacciné par (facultatif)"; Category.TREATMENT -> "Prescrit par (facultatif)"
@@ -90,6 +105,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     var details by remember { mutableStateOf(prior?.let(Clinical::details).orEmpty()) }
     var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by remember { mutableStateOf("") }
+    // A blood test or a consultation has a known day: the month/year choice stays one tap away instead of on top.
+    var partialDate by remember { mutableStateOf(precision != Precision.DAY || category in roughlyDated) }
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
     // Lab and exam reports imported as PDF can receive their results; other documents keep title, date and notes.
     val reportFields = category in setOf(Category.LAB, Category.EXAM)
@@ -120,8 +137,8 @@ private fun practitionerLabel(c: Category) = when (c) {
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
-    FullScreenDialog(if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" } else formTitle(category, prior == null), onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        if (numeric) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CategoryBadge(category, 44.dp)
             Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
         }
@@ -143,8 +160,16 @@ private fun practitionerLabel(c: Category) = when (c) {
                 DateField("Date", day, { if (it != null) day = it }, Modifier.weight(1.5f), short = true)
                 TimeField("Heure", time, { time = it }, Modifier.weight(1f))
             }
+        } else if (!partialDate) {
+            Column {
+                DateField(dateLabel(category), day, { if (it != null) day = it })
+                TextButton(onClick = { partialDate = true }) { Text("Je ne connais que le mois ou l'année") }
+            }
         } else {
-            Text("${dateLabel(category)} : précision connue", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(dateLabel(category), style = MaterialTheme.typography.labelLarge)
+                Text("Indiquez seulement ce dont vous êtes sûr.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 Precision.entries.forEachIndexed { index, p ->
                     SegmentedButton(selected = precision == p, onClick = { precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }
@@ -156,7 +181,7 @@ private fun practitionerLabel(c: Category) = when (c) {
                     ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it }
                     Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
                 }
-                Precision.YEAR -> Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, keyboard = KeyboardType.Number, supporting = "Pour un antécédent ou un vaccin dont seule l'année est connue.")
+                Precision.YEAR -> Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, keyboard = KeyboardType.Number)
             }
         }
 

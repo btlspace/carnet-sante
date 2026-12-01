@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,8 +51,8 @@ import java.time.LocalTime
                     navigationIcon = { IconButton(onClick = onDismiss, enabled = dismissible) { Icon(Icons.Outlined.Close, "Fermer") } },
                     actions = {
                         actions()
-                        if (confirmLabel != null) TextButton(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.padding(end = 8.dp)) {
-                            Text(confirmLabel, fontWeight = FontWeight.SemiBold)
+                        if (confirmLabel != null) Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.padding(start = 4.dp, end = 12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
+                            Text(confirmLabel)
                         }
                     },
                 )
@@ -59,7 +60,7 @@ import java.time.LocalTime
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
             Column(
-                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
             )
         }
@@ -74,7 +75,7 @@ import java.time.LocalTime
         value = value, onValueChange = onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         suffix = suffix?.let { { Text(it) } }, supportingText = supporting?.let { { Text(it) } },
-        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth(),
     )
 }
 
@@ -85,7 +86,7 @@ import java.time.LocalTime
         OutlinedTextField(
             value = options.find { it.first == selected }?.second ?: "Choisir", onValueChange = {}, readOnly = true, singleLine = true,
             label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (id, name) ->
@@ -119,7 +120,7 @@ import java.time.LocalTime
             value = value, onValueChange = { onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) },
             keyboardOptions = KeyboardOptions(keyboardType = keyboard), supportingText = supporting?.let { { Text(it) } },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable).fillMaxWidth(),
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded && shown.isNotEmpty(), onDismissRequest = { expanded = false }) {
             shown.forEach { option ->
@@ -143,7 +144,7 @@ import java.time.LocalTime
             value = text, onValueChange = {}, readOnly = true, singleLine = true, label = { Text(label) },
             placeholder = { Text(placeholder) }, leadingIcon = { Icon(icon, null) },
             trailingIcon = onClear?.let { clear -> { IconButton(onClick = clear) { Icon(Icons.Outlined.Close, "Effacer : $label") } } },
-            supportingText = supporting?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth(),
+            supportingText = supporting?.let { { Text(it) } }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth(),
         )
         Box(
             Modifier.matchParentSize().padding(top = 8.dp, end = if (onClear != null) 48.dp else 0.dp)
@@ -247,11 +248,9 @@ fun initials(name: String): String =
 
 /** Titled group of settings or details. */
 @Composable fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(vertical = 8.dp), content = content)
-        }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionLabel(title)
+        CarnetCard(content = content)
     }
 }
 
@@ -304,7 +303,7 @@ fun initials(name: String): String =
 @Composable fun SecretField(secret: String, onChange: (String) -> Unit, label: String = "Phrase secrète") {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
-        value = secret, onValueChange = onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        value = secret, onValueChange = onChange, label = { Text(label) }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth(),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
@@ -330,7 +329,7 @@ fun initials(name: String): String =
 @Composable fun ScreenTitle(title: String, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         actions()
@@ -339,16 +338,8 @@ fun initials(name: String): String =
 
 /** A tappable row card: icon badge, title, supporting text, optional trailing content, chevron. */
 @Composable fun NavCard(title: String, supporting: String, onClick: () -> Unit, leading: @Composable () -> Unit, trailing: @Composable (() -> Unit)? = null) {
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            leading()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            trailing?.invoke()
-            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    CarnetCard(onClick = onClick) {
+        ListRow(title, supporting = supporting, chevron = true, leading = leading, trailing = if (trailing != null) { { trailing() } } else null, modifier = Modifier.padding(vertical = 4.dp))
     }
 }
 

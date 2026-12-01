@@ -26,6 +26,10 @@ object HealthData {
     val profileCategories = listOf(Category.ALLERGY, Category.CONDITION, Category.TREATMENT, Category.VACCINE)
     val careCategories = listOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.PRESCRIPTION)
     val recordCategories = profileCategories + careCategories + Category.DOCUMENT + Category.OTHER
+    /** "L'essentiel" at the top of the record: what a carer asks first, most critical first. */
+    val essentialCategories = listOf(Category.ALLERGY, Category.TREATMENT, Category.CONDITION)
+    /** Categories browsed from the grid below it. */
+    val browseCategories = listOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.VACCINE, Category.PRESCRIPTION, Category.DOCUMENT)
     /** Categories offered in the "add" sheet (documents come from a PDF). */
     val addableCategories = profileCategories + careCategories
 
@@ -156,6 +160,19 @@ object HealthData {
         }.groupBy { it.first }.map { (day, list) -> day to listOf(list.map { it.second }.average()) }.sortedBy { it.first }
 
     /**
+     * "+ 0,10 g/L par rapport au 5 nov. 2025": change between the two latest numeric results of an analyte, when both
+     * are plain numbers in the same unit. [points] are most recent first.
+     */
+    fun labChange(points: List<LabPoint>): String? {
+        val (last, previous) = points.take(2).takeIf { it.size == 2 } ?: return null
+        if (listOf(last, previous).any { it.result.kind != ResultKind.NUMBER || it.result.comparator.isNotBlank() } || last.result.unit.trim() != previous.result.unit.trim()) return null
+        val delta = (last.result.number() ?: return null) - (previous.result.number() ?: return null)
+        val date = Dates.display(previous.entry.date, short = true).substringBefore(" ·")
+        if (number(delta, 3) == "0") return "Inchangé par rapport au $date"
+        return "${if (delta > 0) "+" else "−"} ${number(kotlin.math.abs(delta), 3)} ${last.result.unit}".trim() + " par rapport au $date"
+    }
+
+    /**
      * Imported reports often reference separate observations instead of containing them. Those observations are
      * shown inside their report rather than as loose records.
      */
@@ -169,6 +186,53 @@ object HealthData {
         val list = snapshot.entries.filter { it.profileId == profileId && it.active && it.category == category }
         val nested = if (category == Category.LAB || category == Category.EXAM) list.filter { it.resource.text("resourceType") == "DiagnosticReport" }.flatMap { referencedResults(snapshot, it) }.map { it.id }.toSet() else emptySet()
         return list.filterNot { it.id in nested }.sortedByDescending { it.date }
+    }
+
+    /** Records of the first group of a category ("Actives", "En cours", "Actuels"): what a carer asks first. */
+    fun current(snapshot: Snapshot, profileId: String, category: Category): List<Entry> {
+        val first = groupOrder(category)?.first() ?: return emptyList()
+        return records(snapshot, profileId, category).filter { group(it) == first }
+    }
+
+    /**
+     * The most recent lab report with results, when some of them are out of range, and how many. An older abnormal
+     * report is no longer flagged once a newer report exists.
+     */
+    fun latestAbnormalReport(snapshot: Snapshot, profileId: String): Pair<Entry, Int>? {
+        val last = records(snapshot, profileId, Category.LAB).firstOrNull { Clinical.results(it).isNotEmpty() } ?: return null
+        val abnormal = Clinical.results(last).count { it.abnormal() }
+        return if (abnormal > 0) last to abnormal else null
+    }
+
+    /**
+     * The "Historique" view: every medical record of a profile (vaccines, consultations, reports, documents…), most
+     * recent first, grouped by year. Records without a date come last. [category] narrows it to one kind.
+     */
+    fun timeline(snapshot: Snapshot, profileId: String, category: Category? = null): List<Pair<String, List<Entry>>> =
+        recordCategories.filter { category == null || it == category }.flatMap { records(snapshot, profileId, it) }
+            .sortedWith(compareByDescending<Entry> { it.date.take(10) }.thenBy { it.title }.thenBy { it.id })
+            .groupBy { it.date.take(4).ifBlank { "Sans date" } }.toList()
+
+    /** Fractions (0 to 1) of a range bar: where the reference range starts and ends, and where the value sits. */
+    data class RangePosition(val bandStart: Float, val bandEnd: Float, val value: Float)
+
+    /**
+     * Places a numeric result against its reference range, leaving room on both sides so a value outside the range
+     * stays visible. With only an upper bound the scale starts at zero; with only a lower bound it extends above it.
+     * Null when there is no number, no usable range or a comparator ("< 0,5" has no position).
+     */
+    fun rangePosition(r: ResultInput): RangePosition? {
+        if (r.kind != ResultKind.NUMBER || r.comparator.isNotBlank()) return null
+        val v = r.number() ?: return null
+        val lo = r.low.replace(',', '.').toDoubleOrNull(); val hi = r.high.replace(',', '.').toDoubleOrNull()
+        val (min, max) = when {
+            lo != null && hi != null && hi > lo -> (lo - (hi - lo) * 0.6) to (hi + (hi - lo) * 0.6)
+            lo == null && hi != null && hi > 0 -> 0.0 to hi * 1.5
+            lo != null && hi == null && lo > 0 -> lo * 0.5 to lo * 2.0
+            else -> return null
+        }
+        fun at(x: Double) = ((x - min) / (max - min)).coerceIn(0.0, 1.0).toFloat()
+        return RangePosition(at(lo ?: min), at(hi ?: max), at(v))
     }
 
     /** Heading under which a record is listed: current or past for treatments, allergies and history; the year otherwise. */

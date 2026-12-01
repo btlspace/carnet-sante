@@ -113,7 +113,7 @@ private const val PROFILE_TAB = 3
             }
             Text("Carnet Santé", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
             Text("Documents, mesures et suivis de toute la famille, réunis dans un coffre sur ce téléphone.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder()) {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     LockFeature(Icons.Outlined.EnhancedEncryption, "Données chiffrées", "Rien ne quitte le téléphone sans votre accord.")
                     LockFeature(Icons.Outlined.CloudOff, "Sans compte ni serveur", "Fonctionne entièrement hors ligne.")
@@ -181,10 +181,10 @@ private const val PROFILE_TAB = 3
 }
 
 @Composable fun EntryCard(entry: Entry, links: Int, showCategory: Boolean = true, onClick: () -> Unit) {
-    Card(onClick = onClick, shape = MaterialTheme.shapes.medium, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CategoryBadge(entry.category)
-            Spacer(Modifier.width(14.dp))
+    CarnetCard(onClick = onClick) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Inside a category every badge would be the same: it is only shown in mixed lists.
+            if (showCategory) { CategoryBadge(entry.category); Spacer(Modifier.width(14.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val detail = HealthData.subtitle(entry)
@@ -203,7 +203,7 @@ private const val PROFILE_TAB = 3
                 }
             }
             val value = HealthData.summary(entry)
-            if (value.isNotBlank()) Text(value, style = if (value.length > 9) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
+            if (value.isNotBlank()) Text(value, style = if (value.length > 9) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp).widthIn(max = 128.dp))
         }
     }
@@ -216,34 +216,43 @@ private const val PROFILE_TAB = 3
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
     }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp) else CategoryBadge(entry.category, 52.dp)
-            Column(Modifier.weight(1f)) {
-                Text(entry.title, style = MaterialTheme.typography.headlineSmall)
-                Text(Dates.display(entry.date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
         val results = Clinical.results(entry)
         val nested = if (entry.resource.text("resourceType") == "DiagnosticReport") HealthData.referencedResults(ui.snapshot, entry) else emptyList()
+        val report = results.size > 1 || (results.size == 1 && entry.resource.text("resourceType") == "DiagnosticReport")
+        val (out, within) = results.partition { it.abnormal() }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (type == null) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(entry.title, style = MaterialTheme.typography.headlineMedium)
+                Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (report) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusTag("${results.size} résultat${if (results.size > 1) "s" else ""}")
+                    if (out.isNotEmpty()) StatusTag("${out.size} hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward)
+                }
+            }
+        }
         val value = HealthData.summary(entry)
-        if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
-                Text("Valeur", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.displaySmall)
             }
         }
         if (!entry.active) Notice("Supprimé à la source : l'historique est conservé dans le carnet.", error = true)
-        if (results.size > 1 || (results.size == 1 && entry.resource.text("resourceType") == "DiagnosticReport")) {
-            val abnormal = results.count { it.abnormal() }
-            Section(if (abnormal > 0) "Résultats · $abnormal hors normes" else "Résultats") { ResultsTable(results) }
+        if (report) {
+            // What is out of range comes first, placed against the laboratory's range.
+            if (out.isNotEmpty()) Section("Hors normes") { out.forEachIndexed { index, r -> if (index > 0) RowDivider(); ResultHighlight(r) } }
+            if (within.isNotEmpty()) Section(if (out.isEmpty()) "Résultats" else if (within.all { it.flag() == "N" }) "Dans les normes" else "Autres résultats") { ResultsTable(within) }
         }
         if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
         Section("Informations") {
-            DetailRow(Icons.Outlined.Category, "Rubrique", entry.category.label)
-            Clinical.detailLines(entry).forEach { (label, text) -> DetailRow(Icons.Outlined.Info, label, text) }
-            if (entry.practitioner.isNotBlank()) DetailRow(Icons.Outlined.Person, "Professionnel", entry.practitioner)
-            DetailRow(Icons.AutoMirrored.Outlined.Input, "Source", listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "))
-            if (entry.notes.isNotBlank()) DetailRow(Icons.AutoMirrored.Outlined.Notes, "Notes", entry.notes)
+            val lines = Clinical.detailLines(entry) + listOfNotNull(
+                if (entry.practitioner.isNotBlank()) "Professionnel" to entry.practitioner else null,
+                "Source" to listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                if (entry.notes.isNotBlank()) "Notes" to entry.notes else null,
+            )
+            lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) }
         }
         if (entry.attachmentIds.isNotEmpty()) Section("Documents") {
             entry.attachmentIds.forEach { id ->
@@ -256,9 +265,9 @@ private const val PROFILE_TAB = 3
             if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Suivis pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
         }
-        TextButton(onClick = { raw = !raw }) {
+        TextButton(onClick = { raw = !raw }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
             Icon(Icons.Outlined.Code, null); Spacer(Modifier.width(8.dp))
-            Text(if (raw) "Masquer les données techniques" else "Voir la ressource FHIR")
+            Text(if (raw) "Masquer les données techniques" else "Voir les données techniques (FHIR)")
         }
         if (raw) Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
             Text(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), entry.resource),
@@ -274,12 +283,3 @@ private const val PROFILE_TAB = 3
     }, confirmButton = { TextButton(onClick = { vm.deleteEntry(entry.id, removeHealth); onDismiss() }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } })
 }
-
-@Composable private fun DetailRow(icon: ImageVector, label: String, value: String) {
-    ListItem(
-        overlineContent = { Text(label) }, headlineContent = { Text(value) },
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-    )
-}
-

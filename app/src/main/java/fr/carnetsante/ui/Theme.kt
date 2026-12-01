@@ -11,27 +11,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fr.carnetsante.core.Category
 
 // Every surface token is set explicitly: the Material defaults are lavender and clash with the green brand.
+// Light scheme of the design system: a calm grey-green ground, white cards, pine green for actions and one rust
+// accent ("error" slots) reserved for what needs attention: out-of-range results and severe allergies.
 private val Light = lightColorScheme(
-    primary = Color(0xFF146D61), onPrimary = Color.White, primaryContainer = Color(0xFFB8EFE0), onPrimaryContainer = Color(0xFF00201B),
-    secondary = Color(0xFF4A635D), onSecondary = Color.White, secondaryContainer = Color(0xFFCCE8E0), onSecondaryContainer = Color(0xFF06201B),
-    tertiary = Color(0xFF436278), onTertiary = Color.White, tertiaryContainer = Color(0xFFC8E6FF), onTertiaryContainer = Color(0xFF001E2F),
-    error = Color(0xFFBA1A1A), onError = Color.White, errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF6FAF7), onBackground = Color(0xFF171D1B), surface = Color(0xFFF6FAF7), onSurface = Color(0xFF171D1B),
-    surfaceVariant = Color(0xFFDAE5E0), onSurfaceVariant = Color(0xFF3F4946), outline = Color(0xFF6F7976), outlineVariant = Color(0xFFBEC9C4),
-    surfaceDim = Color(0xFFD6DBD8), surfaceBright = Color(0xFFF6FAF7), surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF0F5F1), surfaceContainer = Color(0xFFEAEFEC), surfaceContainerHigh = Color(0xFFE4E9E6),
-    surfaceContainerHighest = Color(0xFFDFE4E0), inverseSurface = Color(0xFF2C3230), inverseOnSurface = Color(0xFFEDF2EF),
-    inversePrimary = Color(0xFF8CD5C0), surfaceTint = Color(0xFF146D61), scrim = Color.Black,
+    primary = Color(0xFF0B6B58), onPrimary = Color.White, primaryContainer = Color(0xFFD6EEE7), onPrimaryContainer = Color(0xFF0A4A3D),
+    secondary = Color(0xFF55635E), onSecondary = Color.White, secondaryContainer = Color(0xFFD6EEE7), onSecondaryContainer = Color(0xFF0A4A3D),
+    tertiary = Color(0xFF436278), onTertiary = Color.White, tertiaryContainer = Color(0xFFD6E7FA), onTertiaryContainer = Color(0xFF1D4A73),
+    error = Color(0xFFB3400E), onError = Color.White, errorContainer = Color(0xFFFCEBE1), onErrorContainer = Color(0xFF8F320A),
+    background = Color(0xFFF4F7F5), onBackground = Color(0xFF14211D), surface = Color(0xFFF4F7F5), onSurface = Color(0xFF14211D),
+    surfaceVariant = Color(0xFFEAF1EE), onSurfaceVariant = Color(0xFF55635E), outline = Color(0xFF7C8984), outlineVariant = Color(0xFFDCE4E0),
+    surfaceDim = Color(0xFFD9E0DC), surfaceBright = Color(0xFFF4F7F5), surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEAF1EE),
+    surfaceContainerHighest = Color(0xFFE3EAE7), inverseSurface = Color(0xFF29322F), inverseOnSurface = Color(0xFFEDF2EF),
+    inversePrimary = Color(0xFF8CD5C0), surfaceTint = Color(0xFF0B6B58), scrim = Color.Black,
 )
 private val Dark = darkColorScheme(
     primary = Color(0xFF8CD5C0), onPrimary = Color(0xFF00382F), primaryContainer = Color(0xFF005045), onPrimaryContainer = Color(0xFFA8F2DC),
     secondary = Color(0xFFB1CCC4), onSecondary = Color(0xFF1C3530), secondaryContainer = Color(0xFF334B46), onSecondaryContainer = Color(0xFFCCE8E0),
     tertiary = Color(0xFFABCAE4), onTertiary = Color(0xFF113348), tertiaryContainer = Color(0xFF2B4A5F), onTertiaryContainer = Color(0xFFC8E6FF),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005), errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
+    error = Color(0xFFFFB59A), onError = Color(0xFF5A1D00), errorContainer = Color(0xFF6E2A0C), onErrorContainer = Color(0xFFFFDBCF),
     background = Color(0xFF0F1513), onBackground = Color(0xFFDEE4E0), surface = Color(0xFF0F1513), onSurface = Color(0xFFDEE4E0),
     surfaceVariant = Color(0xFF3F4946), onSurfaceVariant = Color(0xFFBEC9C4), outline = Color(0xFF89938F), outlineVariant = Color(0xFF3F4946),
     surfaceDim = Color(0xFF0F1513), surfaceBright = Color(0xFF353B39), surfaceContainerLowest = Color(0xFF0A0F0E),
@@ -40,13 +45,27 @@ private val Dark = darkColorScheme(
     inversePrimary = Color(0xFF146D61), surfaceTint = Color(0xFF8CD5C0), scrim = Color.Black,
 )
 private val CarnetShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp),
+)
+
+// Tabular figures ("tnum") keep columns of values aligned.
+private fun type(size: Int, line: Int, weight: FontWeight, spacing: Double = 0.0) =
+    TextStyle(fontFamily = CarnetFont, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = spacing.sp, fontFeatureSettings = "tnum")
+private val CarnetType = Typography(
+    displayLarge = type(52, 60, FontWeight.Bold, -0.8), displayMedium = type(44, 52, FontWeight.Bold, -0.8), displaySmall = type(36, 44, FontWeight.Bold, -0.4),
+    headlineLarge = type(32, 40, FontWeight.Bold, -0.3), headlineMedium = type(28, 36, FontWeight.Bold, -0.2), headlineSmall = type(24, 32, FontWeight.Bold),
+    titleLarge = type(20, 26, FontWeight.Bold), titleMedium = type(16, 22, FontWeight.SemiBold), titleSmall = type(14, 20, FontWeight.SemiBold),
+    bodyLarge = type(16, 24, FontWeight.Normal), bodyMedium = type(14, 20, FontWeight.Normal), bodySmall = type(13, 18, FontWeight.Normal),
+    labelLarge = type(14, 20, FontWeight.SemiBold), labelMedium = type(13, 18, FontWeight.SemiBold), labelSmall = type(12, 16, FontWeight.Medium),
 )
 
 @Composable fun CarnetTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, shapes = CarnetShapes, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, shapes = CarnetShapes, typography = CarnetType, content = content)
 }
+
+/** Colour of the "within the lab's range" zone on range bars and charts (3:1 against its track in both themes). */
+@Composable @ReadOnlyComposable fun rangeBandColor(): Color = if (isSystemInDarkTheme()) Color(0xFF5FB8A2) else Color(0xFF2E8B76)
 
 /** A colour pair for category badges, readable in both themes (contrast ≥ 4.5:1 for the icon on its container). */
 data class Tone(val container: Color, val content: Color)

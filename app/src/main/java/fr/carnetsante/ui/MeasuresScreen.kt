@@ -96,7 +96,7 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
     val tone = if (type != null) measureTone(type) else Category.MEASURE.tone()
     val points = remember(list) { HealthData.chartPoints(list.take(2000), sum = HealthData.summed(type)).takeLast(30) }
     val now = latest(type, list, points, aggregates)
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             IconBadge(icon, tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -169,7 +169,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                 }
             }
             item("chart") {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else {
@@ -263,7 +263,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
 @Composable private fun ReadingRow(entry: Entry, onClick: () -> Unit) {
     val origin = entry.sourceLabel.ifBlank { entry.source.label }
     val sessionTitle = entry.title.takeIf { HealthData.measureType(entry) == "ExerciseSession" && it.isNotBlank() && it != HealthData.label("ExerciseSession") }
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(sessionTitle ?: Dates.display(entry.date, short = true), style = MaterialTheme.typography.bodyLarge)

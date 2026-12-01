@@ -1,9 +1,11 @@
 package fr.carnetsante.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.*
@@ -11,8 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,7 +33,12 @@ import fr.carnetsante.core.*
         // An end date only makes sense once a condition is over.
         if (spec.key == "endDate" && category == Category.CONDITION && (values["clinicalStatus"] ?: "active") == "active") return@forEach
         when (spec.kind) {
-            FieldKind.CHOICE -> ChoiceField(spec.label, value, (if (spec.default.isEmpty()) listOf("" to "Non précisé") else emptyList()) + spec.options.map { it.code to it.label }) { onChange(spec.key, it) }
+            FieldKind.CHOICE -> {
+                val options = (if (spec.default.isEmpty()) listOf("" to "Non précisé") else emptyList()) + spec.options.map { it.code to it.label }
+                // Short lists are shown whole: one tap instead of two, and every option is visible.
+                if (options.size <= 5) ChipChoice(spec.label, value, options, alert = spec.key == "criticality" && value == "high") { onChange(spec.key, it) }
+                else ChoiceField(spec.label, value, options) { onChange(spec.key, it) }
+            }
             FieldKind.SUGGEST -> SuggestField(spec.label, value, { onChange(spec.key, it) }, spec.options.map { it.label }, supporting = spec.supporting)
             FieldKind.TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, supporting = spec.supporting)
             FieldKind.LONG_TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, 3, supporting = spec.supporting)
@@ -41,36 +51,70 @@ import fr.carnetsante.core.*
     }
 }
 
+/** A short list of exclusive options, all visible. The selected one carries a check mark, not only a colour. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun ChipChoice(label: String, selected: String, options: List<Pair<String, String>>, alert: Boolean = false, onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { (id, name) ->
+                val on = id == selected
+                FilterChip(
+                    selected = on, onClick = { onSelect(id) }, label = { Text(name) },
+                    leadingIcon = if (on) { { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) } } else null,
+                    colors = if (alert) FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.errorContainer, selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ) else FilterChipDefaults.filterChipColors(),
+                )
+            }
+        }
+    }
+}
+
 private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=" to "≥", ">" to ">")
 
 /**
- * Results of a lab report or measurements of an exam. Each line has a name (catalogue of analytes, or free text),
- * a kind of value (number with unit and comparator, qualitative, text), the lab's reference range and a flag.
+ * Results of a lab report or measurements of an exam. Each line shows its name, value and unit; the rest (kind of
+ * value, comparator, the lab's reference range, removal) opens on demand, so a full blood count stays short.
  */
 @Composable fun ResultsEditor(category: Category, results: List<ResultInput>, onChange: (List<ResultInput>) -> Unit) {
     val lab = category == Category.LAB
     val names = remember { Vocabulary.analytes.map { it.label } }
-    Text(if (lab) "Résultats" else "Mesures relevées (facultatif)", style = MaterialTheme.typography.titleMedium)
-    if (lab) Text("Choisissez un bilan type pour préremplir les analyses, ou ajoutez-les une à une. Recopiez les normes du laboratoire : elles varient d'un labo à l'autre.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    results.forEachIndexed { index, r ->
-        fun update(next: ResultInput) = onChange(results.toMutableList().also { it[index] = next })
-        ResultRow(r, if (lab) names else emptyList(), lab, ::update) { onChange(results.toMutableList().also { it.removeAt(index) }) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { onChange(results + ResultInput("")) }) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (lab) "Analyse" else "Mesure") }
+    // Lines without a name start open: there is nothing to show collapsed.
+    var open by remember { mutableStateOf(results.indices.filter { results[it].name.isBlank() }.toSet()) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(if (lab) "Résultats" + (if (results.size > 1) " · ${results.size}" else "") else "Mesures relevées (facultatif)", style = MaterialTheme.typography.titleLarge)
+            if (lab) Text("Recopiez les normes de votre compte rendu : elles varient d'un laboratoire à l'autre.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (lab) PanelMenu { panel ->
             val present = results.map { Vocabulary.key(it.name) }.toSet()
             val added = panel.analytes.filter { Vocabulary.key(it) !in present }.mapNotNull(Vocabulary::analyte).map { ResultInput(it.label, unit = it.unit, code = it.code) }
-            onChange(results.filterNot { it.isBlank() } + added)
+            onChange(results.filterNot { it.isBlank() } + added); open = emptySet()
         }
+    }
+    if (results.isNotEmpty()) CarnetCard {
+        results.forEachIndexed { index, r ->
+            if (index > 0) RowDivider()
+            ResultRow(r, if (lab) names else emptyList(), lab, expanded = index in open,
+                onToggle = { open = if (index in open) open - index else open + index },
+                onChange = { next -> onChange(results.toMutableList().also { it[index] = next }) },
+                onRemove = {
+                    onChange(results.toMutableList().also { it.removeAt(index) })
+                    open = open.filter { it != index }.map { if (it > index) it - 1 else it }.toSet()
+                })
+        }
+    }
+    OutlinedButton(onClick = { onChange(results + ResultInput("")); open = open + results.size }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (lab) "Ajouter une analyse" else "Ajouter une mesure")
     }
 }
 
 @Composable private fun PanelMenu(onPick: (Panel) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilledTonalButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null); Spacer(Modifier.width(8.dp)); Text("Bilan type") }
+        OutlinedButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Bilan type") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Vocabulary.panels.forEach { p ->
                 DropdownMenuItem(text = { Column { Text(p.label); Text("${p.analytes.size} analyses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
@@ -81,20 +125,55 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ResultRow(r: ResultInput, names: List<String>, lab: Boolean, onChange: (ResultInput) -> Unit, onRemove: () -> Unit) {
+@Composable private fun ResultRow(r: ResultInput, names: List<String>, lab: Boolean, expanded: Boolean, onToggle: () -> Unit, onChange: (ResultInput) -> Unit, onRemove: () -> Unit) {
     val analyte = Vocabulary.analyte(r.name)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val nameLabel = if (lab) "Analyse" else "Mesure"
-                if (names.isEmpty()) Field(nameLabel, r.name, { onChange(r.copy(name = it)) }, modifier = Modifier.weight(1f))
-                else SuggestField(nameLabel, r.name, { name ->
-                    // Picking a known analyte fills its usual unit, unless the lab printed another one already.
-                    val known = Vocabulary.analyte(name)
-                    onChange(r.copy(name = name, code = known?.code.orEmpty(), unit = if (known != null && r.unit.isBlank()) known.unit else r.unit))
-                }, names, Modifier.weight(1f))
-                IconButton(onClick = onRemove) { Icon(Icons.Outlined.DeleteOutline, "Retirer ${r.name.ifBlank { "cette ligne" }}") }
+    val noun = if (lab) "analyse" else "mesure"
+    val range = Clinical.formatRange(r)
+    if (!expanded) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.weight(1f).clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClickLabel = "Modifier le détail", onClick = onToggle).heightIn(min = 52.dp).padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            ) {
+                Text(r.name.ifBlank { "Sans nom" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                when {
+                    r.abnormal() -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlagTag(r.flag())
+                        if (range.isNotEmpty()) Text("norme $range", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    range.isNotEmpty() -> Text("Norme : $range", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    r.kind == ResultKind.NUMBER -> Text("Normes à compléter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    else -> Text(r.kind.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
             }
+            if (r.kind == ResultKind.NUMBER) {
+                OutlinedTextField(
+                    value = r.value, onValueChange = { onChange(r.copy(value = it)) }, singleLine = true, shape = MaterialTheme.shapes.small,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.End),
+                    prefix = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", ">" to ">")[r.comparator]?.let { { Text(it) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.width(92.dp).semantics { contentDescription = "${r.name}, valeur${if (r.unit.isNotBlank()) " en ${r.unit}" else ""}" },
+                )
+                Text(r.unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(46.dp).padding(start = 6.dp))
+            } else Text(r.value.ifBlank { "À saisir" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (r.value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else if (r.abnormal()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(max = 138.dp))
+            IconButton(onClick = onToggle) { Icon(Icons.Outlined.ExpandMore, "Afficher le détail : ${r.name.ifBlank { "cette $noun" }}") }
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val nameLabel = if (lab) "Analyse" else "Mesure"
+            if (names.isEmpty()) Field(nameLabel, r.name, { onChange(r.copy(name = it)) }, modifier = Modifier.weight(1f))
+            else SuggestField(nameLabel, r.name, { name ->
+                // Picking a known analyte fills its usual unit, unless the lab printed another one already.
+                val known = Vocabulary.analyte(name)
+                onChange(r.copy(name = name, code = known?.code.orEmpty(), unit = if (known != null && r.unit.isBlank()) known.unit else r.unit))
+            }, names, Modifier.weight(1f))
+            IconButton(onClick = onToggle) { Icon(Icons.Outlined.ExpandLess, "Masquer le détail : ${r.name.ifBlank { "cette $noun" }}") }
+        }
+        Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ResultKind.entries.forEachIndexed { i, k ->
                     SegmentedButton(selected = r.kind == k, onClick = { onChange(r.copy(kind = k, comparator = if (k == ResultKind.NUMBER) r.comparator else "", value = if (k == r.kind) r.value else "")) },
@@ -120,87 +199,99 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
                     ChoiceField("Interprétation", r.interpretation, Vocabulary.interpretations.filter { it.code in setOf("", "N", "A") }.map { it.code to it.label }) { onChange(r.copy(interpretation = it)) }
                 }
             }
+            TextButton(onClick = onRemove, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Retirer cette $noun")
+            }
         }
     }
 }
 
-/** Normal / high / low / abnormal, with an arrow so the meaning does not rest on colour alone. */
-@Composable fun FlagBadge(flag: String, modifier: Modifier = Modifier) {
-    if (flag.isEmpty()) return
-    val (text, alert) = when (flag) { "H" -> "↑ Élevé" to true; "L" -> "↓ Bas" to true; "A" -> "! Anormal" to true; else -> "✓ Dans les normes" to false }
-    Surface(color = if (alert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small, modifier = modifier) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = if (alert) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+/** Normal / high / low / abnormal, with a word and an icon so the meaning does not rest on colour alone. */
+@Composable fun FlagBadge(flag: String, modifier: Modifier = Modifier) = FlagTag(flag, modifier, showNormal = true)
+
+/** An out-of-range result (or the latest result of an analyte): value, flag, position against the range, the range. */
+@Composable fun ResultHighlight(r: ResultInput, modifier: Modifier = Modifier, title: String = r.name, supporting: String? = null, chevron: Boolean = false) {
+    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = if (chevron) 8.dp else 16.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ValueText(Clinical.formatResult(r), alert = r.abnormal(), modifier = Modifier.widthIn(max = 150.dp))
+                FlagTag(r.flag())
+            }
+            if (chevron) Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        RangeBar(r, Modifier.padding(end = if (chevron) 8.dp else 0.dp))
+        Clinical.formatRange(r).takeIf { it.isNotEmpty() }?.let { Text("Norme du laboratoire : $it ${r.unit}".trim(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
-/** Results as a readable table in a record's details: name, value, reference range, flag. */
+/** Results as a readable table in a record's details: name, reference range, value, and a flag when out of range. */
 @Composable fun ResultsTable(results: List<ResultInput>, onOpen: ((ResultInput) -> Unit)? = null) {
     Column {
         results.forEachIndexed { index, r ->
-            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            val alert = r.abnormal()
-            ListItem(
-                headlineContent = { Text(r.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                supportingContent = Clinical.formatRange(r).takeIf { it.isNotEmpty() }?.let { range -> { Text("Normes : $range ${r.unit}".trim()) } },
-                trailingContent = {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(Clinical.formatResult(r), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                            color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                        when (r.flag()) { "H" -> "↑ élevé"; "L" -> "↓ bas"; "A" -> "anormal"; else -> null }?.let {
-                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = if (onOpen != null) Modifier.clickableRow { onOpen(r) } else Modifier,
-            )
+            if (index > 0) RowDivider()
+            val range = Clinical.formatRange(r)
+            ListRow(r.name, supporting = if (range.isNotEmpty()) "Norme : $range ${r.unit}".trim() else null, onClick = onOpen?.let { open -> { open(r) } }, chevron = false) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ValueText(Clinical.formatResult(r), alert = r.abnormal(), modifier = Modifier.widthIn(max = 150.dp))
+                    FlagTag(r.flag())
+                }
+            }
         }
     }
 }
 
-private fun Modifier.clickableRow(onClick: () -> Unit) = this.clickable(role = Role.Button, onClick = onClick)
-
-/** One analyte followed across every lab report: last value with its range, chart and history. */
+/** One analyte followed across every lab report: last value against its range, chart with the range, history. */
 @Composable fun AnalyteScreen(title: String, points: List<HealthData.LabPoint>, ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     val last = points.first()
     val chart = remember(points) { HealthData.labChart(points) }
     val unit = last.result.unit
+    fun day(p: HealthData.LabPoint) = Dates.display(p.entry.date, short = true).substringBefore(" ·")
     Column(Modifier.fillMaxSize()) {
         SubHeader(title, onBack, subtitle = "${points.size} résultat${if (points.size > 1) "s" else ""}")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item("last") {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
+                CarnetCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Dernier résultat · ${Dates.display(last.entry.date, short = true)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(Clinical.formatResult(last.result), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Clinical.formatRange(last.result).takeIf { it.isNotEmpty() }?.let { Text("Normes du laboratoire : $it $unit".trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer) }
-                        FlagBadge(last.result.flag())
+                        Text("Dernier résultat · ${day(last)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(Clinical.formatResult(last.result), style = MaterialTheme.typography.displayMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                                color = if (last.result.abnormal()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            FlagTag(last.result.flag(), showNormal = true)
+                        }
+                        RangeBar(last.result, Modifier.padding(vertical = 4.dp))
+                        Clinical.formatRange(last.result).takeIf { it.isNotEmpty() }?.let { Text("Norme du laboratoire : $it $unit".trim(), style = MaterialTheme.typography.bodyLarge) }
+                        HealthData.labChange(points)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
             if (chart.size >= 2) item("chart") {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+                CarnetCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Évolution", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LineChart(chart, unit, format = { HealthData.number(it, 2) })
+                        Text("Évolution", style = MaterialTheme.typography.titleMedium)
+                        val low = last.result.low.replace(',', '.').toDoubleOrNull(); val high = last.result.high.replace(',', '.').toDoubleOrNull()
+                        LineChart(chart, unit, format = { HealthData.number(it, 2) }, band = if (low != null || high != null) low to high else null,
+                            lineColor = MaterialTheme.colorScheme.onSurface, lastAlert = last.result.abnormal())
+                        if (low != null || high != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(width = 16.dp, height = 10.dp).clip(MaterialTheme.shapes.extraSmall).background(rangeBandColor().copy(alpha = 0.35f)))
+                            Text("Zone dans les normes du laboratoire", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
             item("history") { SectionLabel("Historique") }
-            itemsIndexed(points, key = { i, p -> "$i-${p.entry.id}" }) { _, p ->
-                Card(onClick = { detailId = p.entry.id }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(Dates.display(p.entry.date, short = true), style = MaterialTheme.typography.bodyLarge)
-                            Text(p.entry.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(Clinical.formatResult(p.result), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                                color = if (p.result.abnormal()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                            when (p.result.flag()) { "H" -> "↑ élevé"; "L" -> "↓ bas"; "A" -> "anormal"; else -> null }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+            item("history-list") {
+                CarnetCard {
+                    points.forEachIndexed { index, p ->
+                        if (index > 0) RowDivider()
+                        ListRow(day(p), supporting = p.entry.title, onClick = { detailId = p.entry.id }, chevron = false) {
+                            FlagTag(p.result.flag())
+                            ValueText(Clinical.formatResult(p.result), alert = p.result.abnormal(), modifier = Modifier.widthIn(max = 132.dp))
                         }
                     }
                 }

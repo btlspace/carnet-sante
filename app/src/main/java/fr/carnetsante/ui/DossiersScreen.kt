@@ -45,7 +45,7 @@ import fr.carnetsante.core.*
                 }
                 items(dossiers, key = { it.id }) { d ->
                     val count = ui.snapshot.links.count { it.dossierId == d.id }
-                    Card(onClick = { opened = d.id }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+                    Card(onClick = { opened = d.id }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)

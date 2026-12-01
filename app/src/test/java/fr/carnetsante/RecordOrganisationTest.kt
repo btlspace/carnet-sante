@@ -57,4 +57,57 @@ class RecordOrganisationTest {
         assertEquals(Category.entries.toSet() - setOf(Category.MEASURE, Category.ACTIVITY), HealthData.recordCategories.toSet())
         assertEquals(HealthData.recordCategories.size, HealthData.recordCategories.distinct().size)
     }
+
+    @Test fun rangeBarPlacesTheValueAgainstTheReferenceRange() {
+        val high = HealthData.rangePosition(ResultInput("Glycémie à jeun", "1,12", "g/L", low = "0,70", high = "1,05"))!!
+        assertTrue(high.bandStart > 0f && high.bandEnd < 1f)
+        assertTrue("an elevated value sits right of the range", high.value > high.bandEnd)
+        val upperOnly = HealthData.rangePosition(ResultInput("Cholestérol LDL", "1,62", "g/L", high = "1,6"))!!
+        assertEquals(0f, upperOnly.bandStart, 0.001f)
+        assertTrue(upperOnly.value > upperOnly.bandEnd)
+        val lowerOnly = HealthData.rangePosition(ResultInput("Cholestérol HDL", "0,55", "g/L", low = "0,4"))!!
+        assertEquals(1f, lowerOnly.bandEnd, 0.001f)
+        assertTrue(lowerOnly.value > lowerOnly.bandStart)
+        assertEquals("far outside the scale, the dot stays on the bar", 1f, HealthData.rangePosition(ResultInput("CRP", "250", "mg/L", high = "5"))!!.value, 0.001f)
+        assertNull(HealthData.rangePosition(ResultInput("CRP", "0,5", "mg/L", comparator = "<", high = "5")))
+        assertNull(HealthData.rangePosition(ResultInput("Ferritine", "85", "µg/L")))
+        assertNull(HealthData.rangePosition(ResultInput("Sérologie", "Négatif", kind = ResultKind.QUALITATIVE)))
+    }
+
+    @Test fun timelineMixesEveryRecordKindMostRecentFirstByYear() {
+        val vaccine = Clinical.create("p", ClinicalInput(Category.VACCINE, "Grippe saisonnière", "2025-10-20"))
+        val visit = Clinical.create("p", ClinicalInput(Category.CONSULTATION, "Consultation", "2026-11-14"))
+        val report = lab("2026-11-12", ResultInput("Glycémie à jeun", "1,12", "g/L", low = "0,7", high = "1,05"))
+        val allergy = Clinical.create("p", ClinicalInput(Category.ALLERGY, "Pénicilline", "2010"))
+        val weight = Clinical.create("p", ClinicalInput(Category.MEASURE, "Poids", "2026-11-17T07:10:00+01:00", value = "64.2"))
+        val other = Clinical.create("q", ClinicalInput(Category.VACCINE, "Tétanos", "2026-01-05"))
+        val snapshot = Snapshot(profiles = listOf(Profile("p", "Camille"), Profile("q", "Léo")), entries = listOf(vaccine, visit, report, allergy, weight, other))
+        val timeline = HealthData.timeline(snapshot, "p")
+        assertEquals(listOf("2026", "2025", "2010"), timeline.map { it.first })
+        assertEquals(listOf(visit.id, report.id), timeline.first().second.map { it.id })
+        assertTrue("measures and other profiles stay out", timeline.flatMap { it.second }.none { it.id == weight.id || it.id == other.id })
+        assertEquals(listOf(vaccine.id), HealthData.timeline(snapshot, "p", Category.VACCINE).flatMap { it.second }.map { it.id })
+    }
+
+    @Test fun summaryShowsWhatIsCurrentAndOnlyTheLatestReportWhenAbnormal() {
+        val active = Clinical.create("p", ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2024-11-01", details = mapOf("status" to "active")))
+        val done = Clinical.create("p", ClinicalInput(Category.TREATMENT, "Amoxicilline 1 g", "2026-02-01", details = mapOf("status" to "completed")))
+        val abnormal = lab("2025-11-05", ResultInput("Glycémie à jeun", "1,12", "g/L", low = "0,7", high = "1,05"))
+        val snapshot = Snapshot(profiles = listOf(Profile("p", "Camille")), entries = listOf(active, done, abnormal))
+        assertEquals(listOf(active.id), HealthData.current(snapshot, "p", Category.TREATMENT).map { it.id })
+        assertEquals(abnormal.id to 1, HealthData.latestAbnormalReport(snapshot, "p")?.let { it.first.id to it.second })
+        val normal = lab("2026-11-12", ResultInput("Glycémie à jeun", "0,95", "g/L", low = "0,7", high = "1,05"))
+        assertNull(HealthData.latestAbnormalReport(snapshot.copy(entries = snapshot.entries + normal), "p"))
+    }
+
+    @Test fun changeSinceThePreviousResultIsWordedForPeople() {
+        val older = lab("2025-11-05", ResultInput("Glycémie à jeun", "1,02", "g/L"))
+        val newer = lab("2026-11-12", ResultInput("Glycémie à jeun", "1,12", "g/L"))
+        val points = HealthData.labSeries(listOf(older, newer)).getValue("a:Glycémie à jeun")
+        assertEquals("+ 0,1 g/L par rapport au 5 nov. 2025", HealthData.labChange(points))
+        assertEquals("− 0,1 g/L par rapport au 12 nov. 2026", HealthData.labChange(points.reversed()))
+        assertNull(HealthData.labChange(points.take(1)))
+        val bounded = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("CRP", "3", "mg/L")), lab("2026-01-10", ResultInput("CRP", "0,5", "mg/L", comparator = "<")))).getValue("a:CRP")
+        assertNull("a bounded value has no difference", HealthData.labChange(bounded))
+    }
 }
