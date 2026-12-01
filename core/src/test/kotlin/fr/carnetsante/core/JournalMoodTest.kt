@@ -22,6 +22,11 @@ class JournalMoodTest {
         assertEquals("Content", Clinical.summary(e))
         assertEquals("", e.healthType)
     }
+    @Test fun secondlessDatesAreStoredWithSeconds() {
+        val e = Clinical.create("p1", ClinicalInput(Category.MOOD, "Humeur", "2026-12-01T20:15+01:00", value = "4"))
+        assertEquals("2026-12-01T20:15:00+01:00", e.resource.text("effectiveDateTime"))
+        assertEquals("2026-12-01T20:15:00+01:00", e.date)
+    }
     @Test fun unsetFactorsAreNotStored() {
         val e = mood(details = mapOf("stress" to "", "energy" to "0"))
         assertEquals(mapOf("energy" to 0), Journal.factors(e))

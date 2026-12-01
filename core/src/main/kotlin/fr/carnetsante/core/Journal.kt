@@ -11,7 +11,9 @@ object Journal {
 
     fun create(profileId: String, input: ClinicalInput, id: String): Entry {
         require(input.category == Category.MOOD)
-        require(runCatching { OffsetDateTime.parse(input.date) }.isSuccess) { "L'humeur nécessite une date et une heure." }
+        val parsed = runCatching { OffsetDateTime.parse(input.date) }.getOrNull()
+        require(parsed != null) { "L'humeur nécessite une date et une heure." }
+        val date = fhirDateTime(parsed)
         val level = input.value.trim().toIntOrNull()
         require(level != null && Vocabulary.moodLevels.any { it.code == "$level" }) { "Choisissez une humeur." }
         val factors = input.details.mapNotNull { (key, raw) ->
@@ -29,12 +31,12 @@ object Journal {
             put("status", "final")
             putJsonArray("category") { add(coding(OBSERVATION_CATEGORY, "survey")) }
             put("code", coding(SYSTEM, "mood", "Humeur"))
-            put("effectiveDateTime", input.date)
+            put("effectiveDateTime", date)
             put("valueInteger", level)
             if (factors.isNotEmpty()) putJsonArray("component") { factors.forEach { (option, n) -> add(buildJsonObject { put("code", coding(SYSTEM, option.code, option.label)); put("valueInteger", n) }) } }
             if (input.notes.isNotBlank()) putJsonArray("note") { add(buildJsonObject { put("text", input.notes) }) }
         }
-        return Entry(id, profileId, Category.MOOD, input.title.trim(), input.date, input.notes, input.practitioner, resource = resource)
+        return Entry(id, profileId, Category.MOOD, input.title.trim(), date, input.notes, input.practitioner, resource = resource)
     }
 
     /** Code of the journal observation ("mood"), or null for any other resource. */
