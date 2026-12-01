@@ -243,7 +243,7 @@ private const val PROFILE_TAB = 4
         val value = HealthData.summary(entry)
         if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
-                Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else if (entry.category == Category.INTAKE) "Statut" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.displaySmall)
             }
         }

@@ -11,7 +11,7 @@ class ImportConflict(val titles: List<String>) : IllegalArgumentException("Des r
 object Fhir {
     const val MAX_JSON = 64 * 1024 * 1024
     private val shared = setOf("Medication", "Practitioner", "PractitionerRole", "Organization", "Device", "Location", "Substance")
-    private val known = shared + setOf("Patient", "Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "Binary", "List", "Provenance")
+    private val known = shared + setOf("Patient", "Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "MedicationAdministration", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "Binary", "List", "Provenance")
     fun references(element: JsonElement): List<String> = when (element) {
         is JsonObject -> element.entries.flatMap { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive) listOf(v.content) else references(v) }
         is JsonArray -> element.flatMap { references(it) }
@@ -183,7 +183,7 @@ object Fhir {
             r = JsonObject(r + ("id" to JsonPrimitive(e.id)))
             val type = r.text("resourceType")
             val patientField = if (type in setOf("AllergyIntolerance", "Immunization")) "patient" else "subject"
-            if (type in setOf("Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "List", "Basic")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
+            if (type in setOf("Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "MedicationAdministration", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "List", "Basic")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
             if (type == "DocumentReference" && e.attachmentIds.isNotEmpty()) {
                 val represented = mutableSetOf<String>()
                 val content = e.resource.array("content").map { original ->
@@ -256,7 +256,7 @@ object Fhir {
             "Observation", "DiagnosticReport" -> listOf("status", "code")
             "DocumentReference" -> listOf("status", "content")
             "Binary" -> listOf("contentType")
-            "MedicationStatement" -> listOf("status")
+            "MedicationStatement", "MedicationAdministration" -> listOf("status")
             "MedicationRequest" -> listOf("status", "intent")
             "Immunization" -> listOf("status", "vaccineCode")
             "Encounter" -> listOf("status", "class")
@@ -269,7 +269,8 @@ object Fhir {
             val value = resource[key]
             require(value != null && value != JsonNull && value.toString() !in setOf("{}", "[]", "\"\"")) { "$type : champ obligatoire absent ($key)." }
         }
-        if (type in setOf("MedicationStatement", "MedicationRequest")) require("medicationCodeableConcept" in resource || "medicationReference" in resource) { "$type : médicament absent." }
+        if (type in setOf("MedicationStatement", "MedicationRequest", "MedicationAdministration")) require("medicationCodeableConcept" in resource || "medicationReference" in resource) { "$type : médicament absent." }
+        if (type == "MedicationAdministration") require("effectiveDateTime" in resource || "effectivePeriod" in resource) { "MedicationAdministration : date de la prise absente." }
         if (type == "Immunization") require("occurrenceDateTime" in resource || "occurrenceString" in resource) { "Immunization : date ou indication temporelle absente." }
         if (type == "DocumentReference") require(resource.array("content").all { "attachment" in it.jsonObject }) { "DocumentReference : pièce jointe absente." }
     }
@@ -277,7 +278,7 @@ object Fhir {
     fun date(r: JsonObject): String = listOf("effectiveDateTime", "onsetDateTime", "occurrenceDateTime", "performedDateTime", "authoredOn", "date", "issued").firstNotNullOfOrNull { r.text(it).ifBlank { null } } ?: r.obj("period").text("start").ifBlank { r.obj("effectivePeriod").text("start") }
     fun category(r: JsonObject): Category = when (r.text("resourceType")) {
         "Observation" -> if (Journal.code(r) == "mood") Category.MOOD else if (Journal.code(r) == "sleep-quality") Category.SLEEP else if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
-        "MedicationStatement" -> Category.TREATMENT; "MedicationRequest" -> Category.PRESCRIPTION
+        "MedicationStatement" -> Category.TREATMENT; "MedicationRequest" -> Category.PRESCRIPTION; "MedicationAdministration" -> Category.INTAKE
         "Condition" -> Category.CONDITION; "AllergyIntolerance" -> Category.ALLERGY; "Immunization" -> Category.VACCINE
         "Encounter" -> Category.CONSULTATION; "Procedure" -> Category.EXAM
         "DiagnosticReport" -> if (r.array("category").toString().let { it.contains("\"LAB\"") || it.contains("laboratory") }) Category.LAB else Category.EXAM

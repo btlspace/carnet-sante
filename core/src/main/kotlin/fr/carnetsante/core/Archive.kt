@@ -18,7 +18,7 @@ object Exports {
             // A report gives one line per result, so a spreadsheet can follow each analyte.
             val results = if (e.resource.text("resourceType") == "DiagnosticReport") Clinical.results(e) else emptyList()
             val source = e.sourceLabel.ifBlank { e.source.label }
-            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, Clinical.value(e)?.toString() ?: Journal.level(e)?.toString().orEmpty(), Clinical.unit(e), source, e.notes))
+            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, Clinical.value(e)?.toString() ?: Journal.level(e)?.toString() ?: (if (e.category == Category.INTAKE) Journal.summary(e) else ""), Clinical.unit(e), source, e.notes))
             else results.map { r -> listOf(e.id, e.date, "${e.title} — ${r.name}", Clinical.formatResult(r).removeSuffix(r.unit).trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
         }.map(::csvLine)).joinToString("\r\n")
     }.toMap()

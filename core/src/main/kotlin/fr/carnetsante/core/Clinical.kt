@@ -102,6 +102,7 @@ object Clinical {
             Category.CONDITION -> "Condition"; Category.CONSULTATION -> "Encounter"
             Category.DOCUMENT -> "DocumentReference"; Category.OTHER -> "Basic"
             Category.MOOD, Category.SLEEP -> "Observation" // handled by Journal.create above
+            Category.INTAKE -> "MedicationAdministration" // handled by Journal.create above
         }
         if (input.category == Category.LAB && requireResults) require(results.isNotEmpty()) { "Ajoutez au moins un résultat, ou importez le compte rendu en PDF." }
         val resource = buildJsonObject {
@@ -353,7 +354,7 @@ object Clinical {
     /** Readable "label : value" pairs of the details, in form order. */
     fun detailLines(entry: Entry): List<Pair<String, String>> {
         val values = details(entry)
-        return Vocabulary.fields(entry.category).mapNotNull { spec -> values[spec.key]?.let { spec.label to spec.display(it) } }
+        return Vocabulary.fields(entry.category).filter { it.kind != FieldKind.HIDDEN }.mapNotNull { spec -> values[spec.key]?.let { spec.label to spec.display(it) } }
     }
 
     /** "< 0,5 mg/L", "Négatif"… */

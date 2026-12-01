@@ -11,6 +11,7 @@ FHIR R4 4.0.1 JSON. Import d'une ressource ou d'un Bundle, sans exécution de tr
 | Allergies | AllergyIntolerance |
 | Vaccins | Immunization |
 | Traitement déclaré | MedicationStatement |
+| Prise de médicament | MedicationAdministration (`completed` prise, `not-done` non prise) |
 | Prescription déclarée | MedicationRequest (`intent=proposal` pour une saisie personnelle) |
 | Consultation | Encounter |
 | Examen | Procedure / DiagnosticReport |
@@ -29,3 +30,13 @@ Les imports répétés utilisent l'identité de ressource au sein du profil. Un 
 Les métadonnées et contenus externes des DocumentReference sont conservés. Les PDF locaux sont chiffrés séparément dans le coffre, puis réintégrés dans des Binary lors de l'export JSON.
 
 Les séries irrégulières de fréquence cardiaque et les phases de sommeil Health Connect conservent leurs détails source dans une extension nommée `https://carnet.invalid/fhir/StructureDefinition/health-connect-record`. Cette extension applicative est conservée mais n'est pas présentée comme un profil standard national.
+
+Extensions locales des traitements et des prises (applicatives, non présentées comme un profil standard) :
+
+| Extension | Porte sur | Valeur |
+|---|---|---|
+| `https://carnet.invalid/fhir/StructureDefinition/reminder` | MedicationStatement | `valueCode` : `on` (rappel discret) ou `named` (rappel avec le nom du médicament) ; absente sans rappel |
+| `https://carnet.invalid/fhir/StructureDefinition/scheduled-time` | MedicationAdministration | `valueDateTime` : heure prévue de la prise répondant à un rappel |
+| `https://carnet.invalid/fhir/StructureDefinition/intake-dose` | MedicationAdministration | `valueString` : dose telle que saisie |
+
+Une prise liée à un traitement le désigne par `supportingInformation` (`MedicationStatement/<id>`), suivi uniquement dans le même profil. FHIR R4 exige une dose ou un débit dans tout `dosage` (invariant `mad-1`) : `dosage` (`text` et `dose`) n'est écrit que lorsque la dose saisie commence par un nombre (« 1 comprimé », « 2,5 mL ») ; la dose saisie reste dans l'extension `intake-dose`.

@@ -10,9 +10,10 @@ data class Option(val code: String, val label: String)
  * - [CHOICE]: fixed list, the code is stored (FHIR coded value);
  * - [SUGGEST]: free text with suggestions, so wording stays consistent without forbidding anything else;
  * - [TEXT]: free text; [LONG_TEXT]: several lines; [DATE]: calendar; [SCALE]: slider from 0 to 10, blank when not set;
- * [TIMES]: times of day, stored as "08:00,20:00" (sorted, no duplicate).
+ * [TIMES]: times of day, stored as "08:00,20:00" (sorted, no duplicate);
+ * [HIDDEN]: set by the app (a linked id, a raw date-time), never entered nor shown.
  */
-enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE, SCALE, TIMES }
+enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE, SCALE, TIMES, HIDDEN }
 
 data class FieldSpec(
     val key: String, val label: String, val kind: FieldKind, val options: List<Option> = emptyList(),
@@ -192,6 +193,7 @@ object Vocabulary {
 
     val moodLevels = listOf(Option("1", "Très triste"), Option("2", "Triste"), Option("3", "Neutre"), Option("4", "Content"), Option("5", "Joyeux"))
     val sleepQualities = listOf(Option("1", "Très mauvaise"), Option("2", "Mauvaise"), Option("3", "Moyenne"), Option("4", "Bonne"), Option("5", "Excellente"))
+    val intakeStatuses = listOf(Option("completed", "Prise"), Option("not-done", "Non prise"))
     val moodFactors = listOf(
         Option("stress", "Stress"), Option("anxiety", "Anxiété"), Option("fatigue", "Fatigue"),
         Option("energy", "Énergie"), Option("boredom", "Ennui"), Option("irritability", "Irritabilité"),
@@ -240,6 +242,12 @@ object Vocabulary {
             FieldSpec("endDate", "Date de fin ou de guérison", FieldKind.DATE),
         )
         Category.MOOD -> moodFactors.map { FieldSpec(it.code, it.label, FieldKind.SCALE) }
+        Category.INTAKE -> listOf(
+            FieldSpec("dose", "Dose", FieldKind.TEXT, supporting = "Par exemple : 1 comprimé, 500 mg, 2 bouffées"),
+            FieldSpec("intakeStatus", "Statut", FieldKind.CHOICE, intakeStatuses, "completed"),
+            FieldSpec("treatment", "Traitement", FieldKind.HIDDEN),
+            FieldSpec("scheduled", "Heure prévue", FieldKind.HIDDEN),
+        )
         else -> emptyList()
     }
 

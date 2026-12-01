@@ -13,7 +13,7 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
 @Serializable enum class Category(val label: String) {
     MEASURE("Mesures"), LAB("Biologie"), TREATMENT("Traitements"), PRESCRIPTION("Ordonnances"),
     ALLERGY("Allergies"), VACCINE("Vaccinations"), CONDITION("Antécédents"), CONSULTATION("Consultations"),
-    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), OTHER("Autres ressources")
+    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), INTAKE("Prises de médicaments"), OTHER("Autres ressources")
 }
 @Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }
 @Serializable data class Profile(val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown")
@@ -54,6 +54,8 @@ fun Snapshot.validate(): Snapshot {
     require(entries.all { e -> e.attachmentIds.all { docs[it]?.profileId == e.profileId } }) { "Pièce jointe d'un autre profil." }
     require(entries.all { e -> e.attachmentReferences.values.all { it in e.attachmentIds } }) { "Référence de pièce jointe invalide." }
     require(links.distinct().size == links.size && links.all { records[it.entryId] != null && folders[it.dossierId]?.profileId == records[it.entryId]?.profileId }) { "Lien entre profils interdit." }
+    // An imported intake keeps its file's reference, which may by chance name an entry of another profile: only intakes entered here are checked.
+    require(entries.all { e -> e.category != Category.INTAKE || e.source != Source.MANUAL || Journal.treatmentId(e)?.let { records[it] }?.let { it.profileId == e.profileId } ?: true }) { "Prise liée au traitement d'un autre profil." }
     require(sync.profileId.isEmpty() || sync.profileId in patients)
     return this
 }
