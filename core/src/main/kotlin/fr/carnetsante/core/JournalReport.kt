@@ -9,6 +9,9 @@ data class MoodRow(val period: Period, val count: Int, val average: Double, val 
 /** One period of sleep: [nights] and the averages count only nights with at least one session; [quality] averages the period's notes. */
 data class SleepRow(val period: Period, val nights: Int, val asleepAverage: Long, val inBedAverage: Long, val asleepTotal: Long, val stages: SleepStages?, val quality: Double?, val comments: List<String>)
 
+/** One period of intakes of one medication: only answers that were recorded are counted, never doses that were merely scheduled. */
+data class IntakeRow(val period: Period, val medication: String, val taken: Int, val skipped: Int)
+
 data class JournalExportRequest(val profileId: String, val kinds: Set<Category>, val granularity: Granularity, val from: LocalDate, val to: LocalDate)
 
 object JournalReport {
@@ -37,6 +40,18 @@ object JournalReport {
                 SleepRow(period, slept.size, average(asleepTotal), average(slept.sumOf { it.inBedMinutes }), asleepTotal, stages,
                     if (levels.isEmpty()) null else levels.average(), all.mapNotNull { it.note?.notes?.trim() }.filter { it.isNotEmpty() })
             }
+
+    /** Recorded intakes whose local day is in [from, to], per period and medication (the linked treatment's current title, else the intake's own, trimmed, grouped without case). Empty periods are omitted. */
+    fun intakes(snapshot: Snapshot, profileId: String, granularity: Granularity, from: LocalDate, to: LocalDate, zone: ZoneId): List<IntakeRow> =
+        snapshot.entries.asSequence().filter { it.active && it.profileId == profileId && it.category == Category.INTAKE }
+            .mapNotNull { e ->
+                val day = Periods.localDay(e.date, zone); val status = Journal.details(e)["intakeStatus"]
+                val name = (Journal.treatment(snapshot, e)?.title ?: e.title).trim()
+                if (day == null || day < from || day > to || status == null) null else Triple(Periods.of(day, granularity), name, status == "completed")
+            }
+            .sortedBy { it.first.start }.groupBy { it.first to it.second.lowercase() }
+            .map { (key, items) -> IntakeRow(key.first, items.first().second, items.count { it.third }, items.count { !it.third }) }
+            .sortedWith(compareBy({ it.period.start }, { it.medication.lowercase() }, { it.medication }))
 }
 
 object JournalExport {
@@ -49,7 +64,15 @@ object JournalExport {
         val out = linkedMapOf<String, String>()
         if (Category.MOOD in request.kinds) out += mood(snapshot, request, zone)
         if (Category.SLEEP in request.kinds) out += sleep(snapshot, request, zone)
+        if (Category.INTAKE in request.kinds) out += intakes(snapshot, request, zone)
         return out
+    }
+
+    private fun intakes(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
+        val rows = JournalReport.intakes(snapshot, request.profileId, request.granularity, request.from, request.to, zone).map { r ->
+            csvLine(listOf(r.period.label, r.period.start.toString(), r.period.end.toString(), r.medication, "${r.taken}", "${r.skipped}"))
+        }
+        return mapOf(fileName("prises", request.granularity) to (listOf("periode,debut,fin,medicament,prises,non_prises") + rows).joinToString("\r\n"))
     }
 
     private fun mood(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
@@ -101,6 +124,13 @@ object JournalExport {
                 }
                 r.comments.forEach { out += "« $it »" }
             }
+        }
+        if (Category.INTAKE in request.kinds) {
+            if (out.last().isNotEmpty()) out += ""
+            out += "PRISES DE MÉDICAMENTS"
+            val rows = JournalReport.intakes(snapshot, request.profileId, request.granularity, request.from, request.to, zone)
+            if (rows.isEmpty()) out += "Aucune prise sur la période."
+            rows.forEach { r -> out += "${r.period.label} — ${r.medication} : ${r.taken} ${if (r.taken > 1) "prises" else "prise"}, ${r.skipped} ${if (r.skipped > 1) "non prises" else "non prise"}" }
         }
         return out
     }
