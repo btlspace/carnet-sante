@@ -10,6 +10,12 @@ import java.time.*
 @Serializable data class ReminderSchedule(val id: String, val profileId: String, val times: List<String>, val start: String = "", val end: String = "", val label: String = "")
 /** An answer given from a notification while the vault was locked, merged at the next unlock. */
 @Serializable data class PendingIntake(val treatmentId: String, val scheduled: String, val status: String, val recordedAt: String)
+/**
+ * A treatment's alarm, written outside the vault: the dose it is set for, the last dose delivered, the schedule it was set
+ * from (without its label) and [since], the instant from which doses of that schedule count (ISO date-times with offset,
+ * or "").
+ */
+@Serializable data class ReminderAlarm(val id: String, val armed: String = "", val delivered: String = "", val schedule: ReminderSchedule? = null, val since: String = "")
 /** One planned dose of a day, with the intake that answers it, if any. */
 data class Dose(val treatment: Entry, val scheduled: ZonedDateTime, val intake: Entry?)
 
@@ -52,26 +58,38 @@ object Reminders {
     }
 
     /**
-     * The dose whose alarm to set, in [now]'s zone. The [armed] dose, once due, is kept while it has not been [delivered], is
-     * still a dose of the schedule and is at most [LATE_HOURS] old: an alarm deferred by Android, or due while the phone was
-     * off, is shown late. Otherwise, if the schedule is the one armed last time ([previous]: same times and days), the latest
-     * dose missed since the last delivery and at most [LATE_HOURS] old (one late dose, not all of them); else the next one.
-     * A new, resumed or edited schedule ([previous] null or different) never fires late: a dose that did not exist was not
-     * missed. Never a dose already delivered or in [answered]. Two close doses may still come one after the other: a kept
-     * deferred dose, then the next one if it is already due. [armed] and [delivered] are ISO date-times with offset or ""
+     * What the scheduler stores after setting [schedule]'s alarm at [now], from the [stored] state (null for a treatment not in
+     * the store: new, or back after its reminder was off). [ReminderAlarm.since] moves to [now], never backwards, when the
+     * treatment is not known yet, the schedule's times or days changed, or the stored state has none: a dose that did not
+     * exist then was not missed. The armed dose is then chosen by [toArm] ("" when there is none).
+     */
+    fun plan(schedule: ReminderSchedule, stored: ReminderAlarm?, now: ZonedDateTime, answered: Set<Instant> = emptySet()): ReminderAlarm {
+        val prior = stored?.schedule
+        val same = prior != null && prior.times == schedule.times && prior.start == schedule.start && prior.end == schedule.end
+        val old = stored?.since?.let(::instant)
+        val since = if (same && old != null) stored.since else if (old != null && old > now.toInstant()) stored.since else fhirDateTime(now.toOffsetDateTime())
+        val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered)
+        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since)
+    }
+
+    /**
+     * The dose whose alarm to set, in [now]'s zone: only a dose strictly after both [delivered] and [since], not in
+     * [answered]. The [armed] dose, once due, is kept while it is still a dose of the schedule and at most [LATE_HOURS] old:
+     * an alarm deferred by Android, or due while the phone was off, is shown late. Otherwise the latest such dose missed in
+     * the last [LATE_HOURS] (one late dose, not all of them), else the next one. Two close doses may still come one after the
+     * other: a kept deferred dose, then the next one if it is already due. Times are ISO date-times with offset or ""
      * (unreadable counts as "").
      */
-    fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, now: ZonedDateTime, answered: Set<Instant> = emptySet(),
-              previous: ReminderSchedule? = schedule): ZonedDateTime? {
-        val zone = now.zone; val floor = now.minusHours(LATE_HOURS).toInstant(); val done = instant(delivered)
-        fun open(at: Instant) = at !in answered && (done == null || at > done)
+    fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, since: String, now: ZonedDateTime, answered: Set<Instant> = emptySet()): ZonedDateTime? {
+        val zone = now.zone; val floor = now.minusHours(LATE_HOURS).toInstant()
+        val after = listOfNotNull(instant(delivered), instant(since)).maxOrNull()
+        fun open(at: Instant) = at !in answered && (after == null || at > after)
         instant(armed)?.let { at ->
             val inZone = at.atZone(zone)
             if (at <= now.toInstant() && open(at) && at >= floor && doses(schedule, inZone.toLocalDate(), zone).any { it.toInstant() == at }) return inZone
         }
-        val same = previous != null && previous.times == schedule.times && previous.start == schedule.start && previous.end == schedule.end
         var day = floor.atZone(zone).toLocalDate(); var late: ZonedDateTime? = null
-        while (same && day <= now.toLocalDate()) {
+        while (day <= now.toLocalDate()) {
             doses(schedule, day, zone).lastOrNull { val at = it.toInstant(); at >= floor && at <= now.toInstant() && open(at) }?.let { late = it }
             day = day.plusDays(1)
         }

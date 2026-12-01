@@ -182,55 +182,81 @@ class RemindersTest {
         assertEquals(2000, doses!!.size); assertEquals(1000, doses!!.count { it.intake != null })
     }
 
-    // Alarm to set: armed "2026-12-01T08:00:00+01:00", nothing delivered yet unless said.
+    // Alarms: what the scheduler stores after each apply (Reminders.plan), chained as on the device.
     private val day = schedule(listOf("08:00", "20:00"))
     private val eight = "2026-12-01T08:00:00+01:00"
     private val lastEvening = "2026-11-30T20:00:00+01:00"
+    private val longAgo = "2026-11-01T00:00:00+01:00"
+    private fun at(time: String) = z("2026-12-01T$time:00+01:00")
+    private fun armedAt(a: ReminderAlarm) = a.armed.takeIf { it.isNotEmpty() }?.let { z(it) }
+    private fun known(s: ReminderSchedule = day, armed: String = "", delivered: String = lastEvening) = ReminderAlarm("t", armed, delivered, s, longAgo)
+    /** Applies at [first], then again 10 and 90 minutes later from what was stored each time: always [expected], never a past dose. */
+    private fun chain(s: ReminderSchedule, stored: ReminderAlarm?, first: ZonedDateTime, expected: ZonedDateTime?) {
+        var state = Reminders.plan(s, stored, first)
+        assertEquals(expected, armedAt(state))
+        for (minutes in listOf(10L, 90L)) {
+            state = Reminders.plan(s, state, first.plusMinutes(minutes))
+            assertEquals(expected, armedAt(state), "after $minutes minutes")
+        }
+    }
+
     @Test fun deferredAlarmIsKept() {
-        assertEquals(z(eight), Reminders.toArm(day, eight, lastEvening, z("2026-12-01T08:40:00+01:00")))
-        assertEquals(z(eight), Reminders.toArm(day, "2026-12-01T07:00:00Z", lastEvening, z("2026-12-01T08:40:00+01:00")))
+        val state = Reminders.plan(day, known(armed = eight), at("08:40"))
+        assertEquals(at("08:00"), armedAt(state))
+        assertEquals(at("08:00"), armedAt(Reminders.plan(day, state, at("08:50"))))
+        assertEquals(at("08:00"), armedAt(Reminders.plan(day, known(armed = "2026-12-01T07:00:00Z"), at("08:40"))))
     }
     @Test fun rebootAfterAMissedDoseShowsItLateOnce() {
-        assertEquals(z(eight), Reminders.toArm(day, "", lastEvening, z("2026-12-01T09:00:00+01:00")))
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", eight, z("2026-12-01T09:00:00+01:00")))
+        assertEquals(at("08:00"), armedAt(Reminders.plan(day, known(), at("09:00"))))
+        assertEquals(at("20:00"), armedAt(Reminders.plan(day, known(delivered = eight), at("09:00"))))
         // Several missed doses: only the latest one is shown late.
-        assertEquals(z(eight), Reminders.toArm(schedule(listOf("07:00", "08:00", "20:00")), "", lastEvening, z("2026-12-01T08:30:00+01:00")))
+        val three = schedule(listOf("07:00", "08:00", "20:00"))
+        assertEquals(at("08:00"), armedAt(Reminders.plan(three, known(three), at("08:30"))))
     }
     @Test fun doseOlderThanTwoHoursIsSkipped() {
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, eight, lastEvening, z("2026-12-01T10:01:00+01:00")))
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T10:01:00+01:00")))
+        assertEquals(at("20:00"), armedAt(Reminders.plan(day, known(armed = eight), at("10:01"))))
+        assertEquals(at("20:00"), armedAt(Reminders.plan(day, known(), at("10:01"))))
     }
     @Test fun removedTimeIsNotKept() {
-        assertEquals(z("2026-12-01T09:00:00+01:00"), Reminders.toArm(schedule(listOf("09:00", "20:00")), eight, lastEvening, z("2026-12-01T07:00:00+01:00")))
-        // The time moved from 08:30 to 08:00 at 08:40: the 08:30 alarm goes, and 08:00, which did not exist, is not shown late.
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "2026-12-01T08:30:00+01:00", lastEvening, z("2026-12-01T08:40:00+01:00"),
-            previous = schedule(listOf("08:30", "20:00"))))
+        assertEquals(at("09:00"), armedAt(Reminders.plan(schedule(listOf("09:00", "20:00")), known(armed = eight), at("07:00"))))
+        // 08:30 moved to 08:00 at 08:40: the 08:30 alarm goes, and 08:00, which did not exist, is not shown late.
+        chain(day, known(schedule(listOf("08:30", "20:00")), armed = "2026-12-01T08:30:00+01:00"), at("08:40"), at("20:00"))
     }
-    @Test fun endedTreatmentGivesNull() {
-        assertNull(Reminders.toArm(schedule(listOf("08:00", "20:00"), end = "2026-11-30"), "", lastEvening, z("2026-12-01T09:00:00+01:00")))
-        assertNull(Reminders.toArm(schedule(listOf("08:00", "20:00"), end = "2026-11-30"), "2026-12-01T08:00:00+01:00", lastEvening, z("2026-12-01T08:10:00+01:00")))
+    @Test fun endedTreatmentGivesNoAlarm() {
+        val ended = schedule(listOf("08:00", "20:00"), end = "2026-11-30")
+        assertNull(armedAt(Reminders.plan(ended, known(ended), at("09:00"))))
+        assertNull(armedAt(Reminders.plan(ended, known(ended, armed = eight), at("08:10"))))
     }
     @Test fun alreadyDeliveredOrAnsweredMovesOn() {
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, eight, eight, z("2026-12-01T08:00:30+01:00")))
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, eight, lastEvening, z("2026-12-01T08:40:00+01:00"), setOf(Instant.parse("2026-12-01T07:00:00Z"))))
-        assertEquals(z("2026-12-02T08:00:00+01:00"), Reminders.toArm(day, "", eight, z("2026-12-01T09:00:00+01:00"), setOf(Instant.parse("2026-12-01T19:00:00Z"))))
+        assertEquals(at("20:00"), armedAt(Reminders.plan(day, known(armed = eight, delivered = eight), at("08:00").plusSeconds(30))))
+        assertEquals(at("20:00"), armedAt(Reminders.plan(day, known(armed = eight), at("08:40"), setOf(Instant.parse("2026-12-01T07:00:00Z")))))
+        assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(Reminders.plan(day, known(delivered = eight), at("09:00"), setOf(Instant.parse("2026-12-01T19:00:00Z")))))
     }
     @Test fun unreadableStoredTimesAreIgnored() {
-        assertEquals(z(eight), Reminders.toArm(day, "bientôt", "hier", z("2026-12-01T07:00:00+01:00")))
+        assertEquals(at("08:00"), armedAt(Reminders.plan(day, known(armed = "bientôt", delivered = "hier"), at("07:00"))))
     }
     @Test fun timeAddedBeforeTheArmedDoseFiresAtItsTime() {
-        val noon = schedule(listOf("08:00", "12:00", "20:00"))
-        assertEquals(z("2026-12-01T12:00:00+01:00"), Reminders.toArm(noon, "2026-12-01T20:00:00+01:00", eight, z("2026-12-01T09:00:00+01:00"), previous = day))
+        chain(schedule(listOf("08:00", "12:00", "20:00")), known(armed = "2026-12-01T20:00:00+01:00", delivered = eight), at("09:00"), at("12:00"))
     }
-    @Test fun timeAddedInThePastDoesNotFireToday() {
-        val added = schedule(listOf("08:00", "08:30", "20:00"))
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(added, "2026-12-01T20:00:00+01:00", eight, z("2026-12-01T09:00:00+01:00"), previous = day))
+    @Test fun timeAddedInThePastNeverFiresToday() {
+        chain(schedule(listOf("08:00", "08:30", "20:00")), known(armed = "2026-12-01T20:00:00+01:00", delivered = eight), at("09:00"), at("20:00"))
         // Start moved earlier to today: today's 08:00 did not exist.
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T09:00:00+01:00"), previous = schedule(listOf("08:00", "20:00"), start = "2026-12-02")))
+        chain(day, known(schedule(listOf("08:00", "20:00"), start = "2026-12-02"), delivered = ""), at("09:00"), at("20:00"))
     }
-    @Test fun newOrResumedScheduleArmsAfterNow() {
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T09:00:00+01:00"), previous = null))
-        // Suspended after 08:00 was delivered and answered, then resumed: its stored alarm is gone, 08:00 is not shown again.
-        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T08:30:00+01:00"), previous = null))
+    @Test fun newTreatmentNeverFiresLate() {
+        chain(day, null, at("09:00"), at("20:00"))
+    }
+    @Test fun reminderBackOnDoesNotShowADeliveredDoseAgain() {
+        // 08:00 delivered and answered (merged), then suspended: its row was dropped. Back on at 09:00.
+        chain(day, null, at("09:00"), at("20:00"))
+        // A row from an older store, without its starting instant.
+        chain(day, ReminderAlarm("t", "2026-12-01T20:00:00+01:00", "", day), at("09:00"), at("20:00"))
+    }
+    @Test fun startingInstantNeverMovesBack() {
+        val edited = Reminders.plan(schedule(listOf("08:00", "21:00")), known(), at("09:00"))
+        assertEquals("2026-12-01T09:00:00+01:00", edited.since)
+        assertEquals(edited.since, Reminders.plan(schedule(listOf("08:00", "21:00")), edited, at("09:30")).since)
+        // Edited again with the clock set back: the starting instant stays.
+        assertEquals("2026-12-01T10:00:00+01:00", Reminders.plan(day, edited.copy(since = "2026-12-01T10:00:00+01:00"), at("09:00")).since)
     }
 }
