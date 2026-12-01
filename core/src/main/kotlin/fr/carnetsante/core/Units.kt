@@ -23,10 +23,22 @@ object Units {
         return Concentration(base, prefix / volume)
     }
 
-    /** [value] in [from] written in [to]: itself when the units are written alike, null when they do not convert. */
+    /**
+     * [value] in [from] written in [to]: itself when the units are written alike (spaces and the litre's case aside: "UI/l"
+     * is "UI / L", while "G/L" stays apart from "g/L"), null when they do not convert or the result is not a finite number.
+     */
     fun convert(value: Double, from: String, to: String): Double? {
-        if (from.filterNot { it.isWhitespace() } == to.filterNot { it.isWhitespace() }) return value
+        if (!value.isFinite()) return null
+        if (written(from) == written(to)) return value
         val a = parse(from) ?: return null; val b = parse(to) ?: return null
-        return if (a.base == b.base) value * a.factor / b.factor else null
+        return if (a.base == b.base) (value * a.factor / b.factor).takeIf { it.isFinite() } else null
+    }
+
+    /** A unit without spaces and with a litre denominator (L, dL, cL, mL, µL) in upper case: only the litre's case is loose. */
+    private fun written(unit: String): String {
+        val compact = unit.filterNot { it.isWhitespace() }
+        val slash = compact.lastIndexOf('/')
+        val per = compact.substring(slash + 1)
+        return if (slash >= 0 && per.matches(Regex("[dcmµμu]?[lL]"))) compact.dropLast(1) + "L" else compact
     }
 }

@@ -214,4 +214,19 @@ class StructuredRecordTest {
         assertEquals(100.0, Units.convert(1.0, "g/L", "mg/dL")!!, 1e-9)
         assertNull(Units.convert(1.0, "mmol/L", "mg/dL"))
     }
+    @Test fun aRangeWrittenWithTheLitreInAnotherCaseIsTheSameUnit() {
+        assertEquals(12.0, Units.convert(12.0, "UI/l", " UI / L")!!, 0.0)
+        assertEquals(4.0, Units.convert(4.0, "G/l", "G/L")!!, 0.0)
+        assertEquals(4.0, Units.convert(4.0, "mUI/ml", "mUI/mL")!!, 0.0)
+        // Giga per litre is never grams per litre.
+        assertNull(Units.convert(4.0, "G/L", "g/L")); assertNull(Units.convert(4.0, "G/l", "g/l"))
+        val r = Clinical.result(imported(45.0, "UI/L", 10.0, 40.0, "UI/l"), "")
+        assertEquals("10", r.low); assertEquals("40", r.high); assertEquals("H", r.flag())
+    }
+    @Test fun aRangeThatDoesNotConvertToAFiniteNumberIsLeftOut() {
+        assertNull(Units.convert(1e308, "g/L", "ng/mL"))
+        assertNull(Units.convert(Double.NaN, "g/L", "mg/dL"))
+        val r = Clinical.result(imported(5.0, "ng/mL", 1e308, 1e308, "g/L"), "")
+        assertEquals("", r.low); assertEquals("", r.high); assertEquals("", r.flag())
+    }
 }
