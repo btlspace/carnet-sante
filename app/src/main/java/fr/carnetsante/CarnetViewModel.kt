@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
 
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
 data class OutputFile(val file: File, val mime: String)
@@ -164,7 +165,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun closeViewer() { mutableUi.update { it.copy(viewer = null) }; viewerClosed?.complete(Unit) }
     fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) = runTask { repo ->
-        var temporary: File? = null
         try {
             val state = repo.state.value
             val csvTables = if (format == "csv") Exports.csv(state, selection) else emptyMap()
@@ -180,14 +180,33 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
             val extension = when (format) { "backup" -> "csbk"; "csv" -> if (csvTables.size == 1) "csv" else "zip"; else -> format }
             val filename = "carnet-${if (format == "backup") "sauvegarde" else format}-${LocalDate.now()}.$extension"
-            val file = File(context.cacheDir, "exports/${newId()}/$filename"); temporary = file
+            publish(bytes, filename, when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" })
+        } finally { password.fill('\u0000') }
+    }
+    /** Mood (and later sleep and doses) of the period, as one PDF or as CSV: one file for one kind of note, a ZIP for several. */
+    fun exportJournal(request: JournalExportRequest, format: String) = runTask { repo ->
+        require(request.kinds.isNotEmpty() && !request.from.isAfter(request.to)) { "Choisissez au moins une catégorie et une période valide." }
+        val state = repo.state.value; val zone = ZoneId.systemDefault(); val day = LocalDate.now(zone)
+        when (format) {
+            "pdf" -> publish(withContext(Dispatchers.IO) { Documents.textPdf(JournalExport.lines(state, request, zone)) }, "journal-$day.pdf", "application/pdf")
+            "csv" -> {
+                val tables = JournalExport.csv(state, request, zone)
+                if (tables.size == 1) publish(tables.values.single().toByteArray(), "journal-$day.csv", "text/csv")
+                else publish(withContext(Dispatchers.IO) { zipFiles(tables.mapValues { it.value.toByteArray() }) }, "journal-$day.zip", "application/zip")
+            }
+            else -> error("Format inconnu")
+        }
+    }
+    /** Writes [bytes] to a private cache file, hands it to the file picker and deletes it after 10 minutes. [bytes] are wiped. */
+    private suspend fun publish(bytes: ByteArray, filename: String, mime: String) {
+        val file = File(context.cacheDir, "exports/${newId()}/$filename")
+        try {
             try { withContext(Dispatchers.IO) { file.parentFile!!.mkdirs(); file.writeBytes(bytes) } } finally { bytes.fill(0) }
-            val output = OutputFile(file, when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" })
+            val output = OutputFile(file, mime)
             pendingOutput = output; mutableOutput.value = output
             viewModelScope.launch { delay(10 * 60 * 1000L); withContext(Dispatchers.IO) { file.parentFile?.deleteRecursively() } }
         } finally {
-            password.fill('\u0000')
-            if (temporary != null && pendingOutput?.file != temporary) withContext(NonCancellable + Dispatchers.IO) { temporary?.parentFile?.deleteRecursively() }
+            if (pendingOutput?.file != file) withContext(NonCancellable + Dispatchers.IO) { file.parentFile?.deleteRecursively() }
         }
     }
     fun outputLaunched() { mutableOutput.value = null }

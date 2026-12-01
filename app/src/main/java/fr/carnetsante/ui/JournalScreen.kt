@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,6 +28,7 @@ import java.time.ZoneId
     var newLevel by remember { mutableStateOf<Int?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
+    var exporting by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val moods = remember(ui.snapshot, ui.selectedProfile) { JournalData.moods(ui.snapshot, ui.selectedProfile) }
@@ -35,7 +37,11 @@ import java.time.ZoneId
     BackHandler(enabled = opened != null) { opened = null }
     if (opened == "mood") MoodHistory(moods, onBack = { opened = null }) { detailId = it }
     else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item("title") { ScreenTitle("Journal", "Humeur, sommeil et prises au quotidien") }
+        item("title") {
+            ScreenTitle("Journal", "Humeur, sommeil et prises au quotidien") {
+                IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le journal") }
+            }
+        }
         item("mood-label") { SectionLabel("Humeur") }
         item("mood") { MoodCard(todays, points, onPick = { if (!ui.busy) { newLevel = it; newMood = true } }) { detailId = it } }
         item("history-label") { SectionLabel("Historique") }
@@ -47,6 +53,9 @@ import java.time.ZoneId
     if (newMood) MoodForm(null, newLevel, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
     editing?.let { e -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    if (exporting) JournalExportDialog(ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), setOf(Category.MOOD), ui.busy, { exporting = false }, { request, format ->
+        vm.exportJournal(request.copy(profileId = ui.selectedProfile), format); exporting = false
+    })
 }
 
 /** Today's mood: the faces to write a note, the notes of the day and the trend of the last 30 days. */

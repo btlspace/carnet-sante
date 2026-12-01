@@ -20,6 +20,8 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 10. Comparer pas/sommeil aux agrégats HC avec deux applications sources superposées ; vérifier période autorisée et fuseaux.
 11. Après restauration, reconfirmer HC ; aucune republication globale spontanée.
 12. TalkBack, police 200 %, thème sombre, petit écran, mode avion ; vérifier parcours complet et messages d'erreur.
+13. Journal → Exporter, humeur, par semaine, PDF puis CSV : fichiers enregistrés, contenu conforme à l'écran, période sans donnée signalée.
+14. Journal → Exporter avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
 
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`
