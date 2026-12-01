@@ -6,19 +6,21 @@ import kotlinx.serialization.json.*
 import java.io.*
 import java.util.zip.*
 
+/** One CSV line: every cell quoted, quotes doubled, formula prefixes neutralised for spreadsheets. */
+fun csvLine(values: List<String>): String = values.joinToString(",") { v ->
+    val safe = if (v.trimStart().firstOrNull() in listOf('=', '+', '-', '@', '\t', '\r', '\n')) "'$v" else v
+    "\"${safe.replace("\"", "\"\"")}\""
+}
+
 object Exports {
     fun csv(state: Snapshot, selection: Selection): Map<String, String> = state.select(selection).groupBy { it.category }.map { (category, entries) ->
-        fun cell(v: String): String {
-            val safe = if (v.trimStart().firstOrNull() in listOf('=', '+', '-', '@', '\t', '\r', '\n')) "'$v" else v
-            return "\"${safe.replace("\"", "\"\"")}\""
-        }
         "${category.name.lowercase()}.csv" to (listOf("id,date,titre,valeur,unite,source,notes") + entries.flatMap { e ->
             // A report gives one line per result, so a spreadsheet can follow each analyte.
             val results = if (e.resource.text("resourceType") == "DiagnosticReport") Clinical.results(e) else emptyList()
             val source = e.sourceLabel.ifBlank { e.source.label }
             if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, Clinical.value(e)?.toString() ?: Journal.level(e)?.toString().orEmpty(), Clinical.unit(e), source, e.notes))
             else results.map { r -> listOf(e.id, e.date, "${e.title} — ${r.name}", Clinical.formatResult(r).removeSuffix(r.unit).trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
-        }.map { it.joinToString(",", transform = ::cell) }).joinToString("\r\n")
+        }.map(::csvLine)).joinToString("\r\n")
     }.toMap()
     fun zip(state: Snapshot, selection: Selection, documents: Map<String, ByteArray>): ByteArray {
         val selected = state.select(selection); val docIds = selected.flatMap { it.attachmentIds }.toSet()
