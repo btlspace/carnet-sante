@@ -1,0 +1,133 @@
+package fr.carnetsante.core
+
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class RemindersTest {
+    private val paris = ZoneId.of("Europe/Paris")
+    private fun z(s: String) = ZonedDateTime.parse(s).withZoneSameInstant(paris)
+    private fun treatment(id: String, times: String = "08:00,20:00", reminder: String = "on", status: String = "active", start: String = "2026-11-01", end: String = "") =
+        Clinical.create("p2", ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", start,
+            details = mapOf("status" to status, "dose" to "1 comprimé", "times" to times, "reminder" to reminder, "endDate" to end)), id = id)
+    private fun state(vararg e: Entry) = Snapshot(profiles = listOf(Profile("p2", "Lou")), entries = e.toList())
+    private fun schedule(times: List<String>, start: String = "", end: String = "") = ReminderSchedule("t", "p2", times, start, end)
+
+    @Test fun schedulesComeFromActiveTreatmentsOnly() {
+        val s = state(treatment("a"), treatment("b", status = "on-hold"), treatment("c", reminder = "off"), treatment("d").copy(active = false))
+        assertEquals(listOf("a"), Reminders.schedules(s).map { it.id })
+        assertEquals(listOf("08:00", "20:00"), Reminders.schedules(s).single().times)
+    }
+    @Test fun discreetScheduleHasNoLabel() {
+        assertEquals("", Reminders.schedules(state(treatment("a"))).single().label)
+        assertEquals("Lou · Lévothyroxine 75 µg · 1 comprimé", Reminders.schedules(state(treatment("a", reminder = "named"))).single().label)
+    }
+    @Test fun nextIsTheFollowingTime() {
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.next(schedule(listOf("08:00", "20:00")), z("2026-12-01T09:00:00+01:00")))
+        assertEquals(z("2026-12-02T08:00:00+01:00"), Reminders.next(schedule(listOf("08:00", "20:00")), z("2026-12-01T20:00:00+01:00")))
+    }
+    @Test fun respectsStartAndEnd() {
+        assertEquals(z("2026-12-05T08:00:00+01:00"), Reminders.next(schedule(listOf("08:00"), start = "2026-12-05"), z("2026-12-01T09:00:00+01:00")))
+        assertNull(Reminders.next(schedule(listOf("08:00"), end = "2026-12-02"), z("2026-12-02T21:00:00+01:00")))
+        assertEquals("2027-01-31", Reminders.schedules(state(treatment("a", end = "2027-01"))).single().end)
+    }
+    @Test fun springForwardFiresAfterTheGap() {
+        assertEquals(ZonedDateTime.of(2027, 3, 28, 3, 30, 0, 0, paris), Reminders.next(schedule(listOf("02:30")), ZonedDateTime.of(2027, 3, 28, 1, 0, 0, 0, paris)))
+    }
+    @Test fun fallBackFiresOnce() {
+        val first = Reminders.next(schedule(listOf("02:30")), ZonedDateTime.of(2026, 10, 25, 1, 0, 0, 0, paris))!!
+        assertEquals(ZoneOffset.ofHours(2), first.offset)
+        assertEquals(LocalDate.parse("2026-10-26"), Reminders.next(schedule(listOf("02:30")), first)!!.toLocalDate())
+    }
+    @Test fun mergeIsIdempotentAndDropsUnknownTreatments() {
+        val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
+        val merged = Reminders.merge(state(treatment("a")), listOf(p, p, p.copy(treatmentId = "gone")))
+        val intake = merged.entries.single { it.category == Category.INTAKE }
+        assertEquals("2026-12-01T08:07:00+01:00", intake.date); assertEquals("a", Clinical.details(intake)["treatment"])
+        assertEquals(merged, Reminders.merge(merged, listOf(p)))
+        val skipped = Reminders.merge(state(treatment("a")), listOf(p.copy(status = "not-done"))).entries.single { it.category == Category.INTAKE }
+        assertEquals("2026-12-01T08:00:00+01:00", skipped.date)
+    }
+    @Test fun unreadableAnswersAreDroppedWithoutFailing() {
+        val bad = listOf(PendingIntake("a", "demain", "completed", "2026-12-01T08:07:00+01:00"), PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", ""),
+            PendingIntake("a", "2026-12-01T08:00:00+01:00", "peut-être", "2026-12-01T08:07:00+01:00"))
+        assertEquals(state(treatment("a")), Reminders.merge(state(treatment("a")), bad))
+    }
+    @Test fun sameInstantWrittenDifferentlyIsOneDose() {
+        val p = PendingIntake("a", "2026-12-01T08:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
+        val merged = Reminders.merge(state(treatment("a")), listOf(p, p.copy(scheduled = "2026-12-01T07:00:00Z")))
+        assertEquals(1, merged.entries.count { it.category == Category.INTAKE })
+        assertNotNull(Reminders.dueOn(merged, "p2", LocalDate.parse("2026-12-01"), paris)[0].intake)
+    }
+    @Test fun dueOnMarksAnsweredDoses() {
+        val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
+        val doses = Reminders.dueOn(Reminders.merge(state(treatment("a")), listOf(p)), "p2", LocalDate.parse("2026-12-01"), paris)
+        assertEquals(listOf("08:00", "20:00"), doses.map { it.scheduled.toLocalTime().toString() })
+        assertNotNull(doses[0].intake); assertNull(doses[1].intake)
+    }
+
+    // Additional cases from plan review: DST on the day list, outdated answers, the content of a merged intake.
+    @Test fun dueOnAcrossDaylightSavingChanges() {
+        val s = state(treatment("a", times = "02:30,08:00", start = "2026-10-01"))
+        val spring = Reminders.dueOn(s, "p2", LocalDate.parse("2027-03-28"), paris)
+        assertEquals(listOf(ZonedDateTime.of(2027, 3, 28, 3, 30, 0, 0, paris), ZonedDateTime.of(2027, 3, 28, 8, 0, 0, 0, paris)), spring.map { it.scheduled })
+        val fall = Reminders.dueOn(s, "p2", LocalDate.parse("2026-10-25"), paris)
+        assertEquals(2, fall.size); assertEquals(ZoneOffset.ofHours(2), fall[0].scheduled.offset)
+        assertEquals("08:00", fall[1].scheduled.toLocalTime().toString())
+    }
+    @Test fun springForwardDoesNotFireTwiceWhenTwoTimesMeet() {
+        val after = Reminders.next(schedule(listOf("02:30", "03:30")), ZonedDateTime.of(2027, 3, 28, 1, 0, 0, 0, paris))!!
+        assertEquals(ZonedDateTime.of(2027, 3, 28, 3, 30, 0, 0, paris), after)
+        assertEquals(LocalDate.parse("2027-03-29"), Reminders.next(schedule(listOf("02:30", "03:30")), after)!!.toLocalDate())
+        assertEquals(1, Reminders.dueOn(state(treatment("a", times = "02:30,03:30")), "p2", LocalDate.parse("2027-03-28"), paris).size)
+    }
+    @Test fun nextStopsOnAnEndedOrUnreadableSchedule() {
+        val after = z("2026-12-01T09:00:00+01:00")
+        assertNull(Reminders.next(schedule(listOf("08:00"), end = "2026-11-30"), after))
+        assertNull(Reminders.next(schedule(emptyList()), after))
+        assertNull(Reminders.next(schedule(listOf("8h")), after)); assertNull(Reminders.next(schedule(listOf("08:00"), start = "bientôt"), after))
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.next(schedule(listOf("08:00", "20:00"), end = "2026-12-01"), after))
+        assertEquals(z("2027-03-01T08:00:00+01:00"), Reminders.next(schedule(listOf("08:00"), start = "2027-03-01"), after))
+    }
+    @Test fun partialStartIsTheFirstDay() {
+        assertEquals("2026-11-01", Reminders.schedules(state(treatment("a", start = "2026-11"))).single().start)
+        assertEquals("2026-12-31", Reminders.schedules(state(treatment("a", start = "2026", end = "2026"))).single().end)
+    }
+    @Test fun outdatedAnswersAreDropped() {
+        val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
+        fun intakes(s: Snapshot, vararg answers: PendingIntake) = Reminders.merge(s, answers.toList()).entries.count { it.category == Category.INTAKE }
+        assertEquals(0, intakes(state(treatment("a", status = "stopped")), p))
+        assertEquals(0, intakes(state(treatment("a").copy(active = false)), p))
+        assertEquals(0, intakes(state(treatment("a", reminder = "off")), p))
+        assertEquals(0, intakes(state(treatment("a")), p.copy(scheduled = "2026-12-01T09:00:00+01:00")))
+        assertEquals(0, intakes(state(treatment("a", start = "2026-12-02")), p))
+        assertEquals(0, intakes(state(treatment("a", end = "2026-11-30")), p))
+        assertEquals(1, intakes(state(treatment("a"), treatment("b")), p.copy(treatmentId = "b"), p.copy(treatmentId = "b", status = "not-done")))
+    }
+    @Test fun mergedIntakeCarriesTheTreatment() {
+        val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:30.25+01:00")
+        val intake = Reminders.merge(state(treatment("a")), listOf(p)).entries.single { it.category == Category.INTAKE }
+        assertEquals("p2", intake.profileId); assertEquals("Lévothyroxine 75 µg", intake.title); assertEquals("Réponse au rappel", intake.notes)
+        assertEquals("2026-12-01T08:07:30+01:00", intake.date)
+        assertEquals(mapOf("dose" to "1 comprimé", "intakeStatus" to "completed", "treatment" to "a", "scheduled" to "2026-12-01T08:00:00+01:00"), Clinical.details(intake))
+    }
+    @Test fun answerForATimeShiftedByTheGapNeedsTheZone() {
+        val s = state(treatment("a", times = "02:30"))
+        val p = PendingIntake("a", "2027-03-28T03:30:00+02:00", "completed", "2027-03-28T03:31:00+02:00")
+        assertEquals(s, Reminders.merge(s, listOf(p)))
+        val merged = Reminders.merge(s, listOf(p), paris)
+        assertNotNull(Reminders.dueOn(merged, "p2", LocalDate.parse("2027-03-28"), paris).single().intake)
+    }
+    @Test fun answerForAnExistingIntakeIsNotAddedAgain() {
+        val manual = Clinical.create("p2", ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-12-01T08:02:00+01:00",
+            details = mapOf("treatment" to "a", "scheduled" to "2026-12-01T07:00:00Z")), id = "i")
+        val s = state(treatment("a"), manual)
+        assertEquals(s, Reminders.merge(s, listOf(PendingIntake("a", "2026-12-01T08:00:00+01:00", "not-done", "2026-12-01T08:07:00+01:00"))))
+        assertEquals(manual, Reminders.dueOn(s, "p2", LocalDate.parse("2026-12-01"), paris)[0].intake)
+    }
+}
