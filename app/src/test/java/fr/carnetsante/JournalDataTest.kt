@@ -3,6 +3,8 @@ package fr.carnetsante
 import fr.carnetsante.core.*
 import fr.carnetsante.ui.DoseState
 import fr.carnetsante.ui.JournalData
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -41,6 +43,13 @@ class JournalDataTest {
         assertEquals(DoseState.LATE, JournalData.doseState(Dose(t, at, null), at.plusMinutes(1)))
         assertEquals(DoseState.TAKEN, JournalData.doseState(Dose(t, at, taken), at.plusHours(1)))
         assertEquals(t.id, Clinical.details(taken)["treatment"])
+    }
+    @Test fun anImportedIntakeWithAnotherStatusIsNeitherTakenNorSkipped() {
+        val t = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00", "reminder" to "on")))
+        val at = ZonedDateTime.parse("2026-12-01T08:00:00+01:00[Europe/Paris]")
+        val taken = Clinical.create("p1", JournalData.doseInput(Dose(t, at, null), "completed", "2026-12-01T08:03:00+01:00"))
+        val stopped = taken.copy(resource = JsonObject(taken.resource + ("status" to JsonPrimitive("stopped"))))
+        assertEquals(DoseState.UNKNOWN, JournalData.doseState(Dose(t, at, stopped), at.plusHours(1)))
     }
     @Test fun doseInputIsDatedLikeAReminderAnswer() {
         val t = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "dose" to "1 comprimé", "times" to "08:00", "reminder" to "on")))

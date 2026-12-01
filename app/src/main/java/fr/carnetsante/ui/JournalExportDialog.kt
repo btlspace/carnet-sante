@@ -37,7 +37,7 @@ import java.time.LocalDate
             ChipChoice("Regrouper par", granularity.name, Granularity.entries.map { it.name to it.label }) { granularity = Granularity.valueOf(it) }
             DateField("Du", from, { it?.let { day -> from = day } }, short = true)
             DateField("Au", to, { it?.let { day -> to = day } }, short = true)
-            if (!ordered) Notice("La date de début ne peut pas suivre la date de fin.", error = true)
+            if (!ordered) Notice("La date de fin précède la date de début.", error = true)
             Text("Format", style = MaterialTheme.typography.labelLarge)
             Column(Modifier.fillMaxWidth()) {
                 RadioRow("PDF, pour un professionnel", format == "pdf", { format = "pdf" })

@@ -87,6 +87,8 @@ import java.time.LocalTime
 @Composable fun ScaleField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val level = value.toIntOrNull()?.coerceIn(0, 10)
     val colors = MaterialTheme.colorScheme
+    // A tap calls onValueChange then onValueChangeFinished in the same event, before [level] is recomposed: the flag says a value was given.
+    var touched by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
@@ -95,9 +97,9 @@ import java.time.LocalTime
             if (level != null) IconButton(onClick = { onChange("") }) { Icon(Icons.Outlined.Close, "Effacer $label") }
         }
         Slider(
-            value = (level ?: 0).toFloat(), onValueChange = { onChange(it.toInt().toString()) }, valueRange = 0f..10f, steps = 9,
+            value = (level ?: 0).toFloat(), onValueChange = { touched = true; onChange(it.toInt().toString()) }, valueRange = 0f..10f, steps = 9,
             // A tap that lands on 0 while unset does not change the value: finishing the gesture still sets it.
-            onValueChangeFinished = { if (level == null) onChange("0") },
+            onValueChangeFinished = { if (!touched && level == null) onChange("0"); touched = false },
             colors = if (level == null) SliderDefaults.colors(
                 thumbColor = colors.outline, activeTrackColor = colors.outlineVariant, inactiveTrackColor = colors.outlineVariant,
                 activeTickColor = colors.outlineVariant, inactiveTickColor = colors.outlineVariant,
@@ -324,13 +326,17 @@ fun initials(name: String): String =
     )
 }
 
-@Composable fun Notice(text: String, error: Boolean = false, icon: ImageVector = if (error) Icons.Outlined.ErrorOutline else Icons.Outlined.Info) {
+/** A short message on a tinted panel; [actionLabel] adds the one action that resolves it ("Autoriser"), inside the panel. */
+@Composable fun Notice(text: String, error: Boolean = false, icon: ImageVector = if (error) Icons.Outlined.ErrorOutline else Icons.Outlined.Info, actionLabel: String? = null, onAction: () -> Unit = {}) {
     val container = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, null, Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = if (actionLabel == null) 12.dp else 0.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(icon, null, Modifier.size(20.dp))
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+            if (actionLabel != null) TextButton(onClick = onAction, modifier = Modifier.align(Alignment.End)) { Text(actionLabel) }
         }
     }
 }

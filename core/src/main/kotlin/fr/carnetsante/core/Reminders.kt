@@ -28,7 +28,8 @@ object Reminders {
     const val SNOOZE_MINUTES = 10L
     /** How late a missed reminder may still be shown. */
     const val LATE_HOURS = 2L
-    private val MODES = setOf("on", "named")
+    /** Reminder modes that notify: discreet ("on") and with the medication's name ("named"). */
+    val MODES = setOf("on", "named")
 
     fun schedules(snapshot: Snapshot): List<ReminderSchedule> = snapshot.entries.mapNotNull { e ->
         if (!e.active || e.category != Category.TREATMENT) return@mapNotNull null

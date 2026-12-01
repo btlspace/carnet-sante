@@ -11,13 +11,13 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -36,13 +36,15 @@ import java.time.ZonedDateTime
     var sleepNote by remember { mutableStateOf<Pair<Entry?, Night?>?>(null) }
     var newIntake by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+    // Ticks on each minute: « À venir » turns into « À confirmer » on time, and the cards move to the new day after midnight.
+    val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
+    val today = now.toLocalDate()
     val moods = remember(ui.snapshot, ui.selectedProfile) { JournalData.moods(ui.snapshot, ui.selectedProfile) }
-    val todays = remember(moods) { moods.filter { Periods.localDay(it.date, zone) == today } }
-    val points = remember(moods) { JournalData.moodPoints(moods, zone).filter { !it.first.isBefore(today.minusDays(29)) } }
-    val night = remember(ui.snapshot, ui.selectedProfile) { Sleep.night(ui.snapshot, ui.selectedProfile, today, zone) }
+    val todays = remember(ui.snapshot, ui.selectedProfile, today) { JournalData.moodsOn(ui.snapshot, ui.selectedProfile, today, zone) }
+    val points = remember(moods, today) { JournalData.moodPoints(moods, zone).filter { !it.first.isBefore(today.minusDays(29)) } }
+    val night = remember(ui.snapshot, ui.selectedProfile, today) { Sleep.night(ui.snapshot, ui.selectedProfile, today, zone) }
     val sleepNotice = remember(ui.snapshot, ui.selectedProfile) { sleepSourceNotice(ui.snapshot, ui.selectedProfile) }
-    val nightCount = remember(ui.snapshot, ui.selectedProfile) { Sleep.nights(ui.snapshot, ui.selectedProfile, today.minusDays(29), today, zone).size }
+    val nightCount = remember(ui.snapshot, ui.selectedProfile, today) { Sleep.nights(ui.snapshot, ui.selectedProfile, today.minusDays(29), today, zone).size }
     val doses = remember(ui.snapshot, ui.selectedProfile, today) { Reminders.dueOn(ui.snapshot, ui.selectedProfile, today, zone) }
     val intakes = remember(ui.snapshot, ui.selectedProfile) { JournalData.intakes(ui.snapshot, ui.selectedProfile) }
     // Intakes of today that answer none of today's doses: written by hand, or for another day's dose.
@@ -66,13 +68,10 @@ import java.time.ZonedDateTime
         sleepNotice?.let { text -> item("sleep-notice") { Notice(text) } }
         item("intake-label") { SectionLabel("Médicaments") }
         if (reminded && !ui.reminderAccess.notifications) item("intake-notice") {
-            Column {
-                Notice("Les notifications sont désactivées : les rappels ne s'afficheront pas.", icon = Icons.Outlined.NotificationsOff)
-                TextButton(onClick = onAllowNotifications, modifier = Modifier.align(Alignment.End)) { Text("Autoriser") }
-            }
+            Notice("Les notifications sont désactivées : les rappels ne s'afficheront pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
         }
         item("intake") {
-            IntakeCard(doses, oneOffs, ZonedDateTime.now(zone), ui.busy, onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },
+            IntakeCard(doses, oneOffs, now, ui.busy, onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },
                 onAdd = { newIntake = true }) { detailId = it.id }
         }
         item("history-label") { SectionLabel("Historique") }

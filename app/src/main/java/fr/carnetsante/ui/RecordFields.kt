@@ -26,8 +26,11 @@ import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.UiState
 import fr.carnetsante.core.*
 
-/** Category-specific fields, drawn from [Vocabulary.fields]: drop-down lists, suggestions, text and dates. */
-@Composable fun DetailFields(category: Category, values: Map<String, String>, onChange: (String, String) -> Unit) {
+/**
+ * Category-specific fields, drawn from [Vocabulary.fields]: drop-down lists, suggestions, text and dates. A reminder chosen
+ * while notifications are off ([notificationsOff]) is followed by a notice that offers to allow them.
+ */
+@Composable fun DetailFields(category: Category, values: Map<String, String>, notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, onChange: (String, String) -> Unit) {
     Vocabulary.fields(category).forEach { spec ->
         val value = values[spec.key] ?: spec.default
         // An end date only makes sense once a condition is over.
@@ -38,6 +41,8 @@ import fr.carnetsante.core.*
                 // Short lists are shown whole: one tap instead of two, and every option is visible.
                 if (options.size <= 5) ChipChoice(spec.label, value, options, alert = spec.key == "criticality" && value == "high") { onChange(spec.key, it) }
                 else ChoiceField(spec.label, value, options) { onChange(spec.key, it) }
+                if (spec.key == "reminder" && value in Reminders.MODES && notificationsOff)
+                    Notice("Les notifications sont désactivées : ce rappel ne s'affichera pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
             }
             FieldKind.SUGGEST -> SuggestField(spec.label, value, { onChange(spec.key, it) }, spec.options.map { it.label }, supporting = spec.supporting)
             FieldKind.TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, supporting = spec.supporting)

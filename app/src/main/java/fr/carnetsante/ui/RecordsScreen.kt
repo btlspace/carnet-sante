@@ -26,9 +26,10 @@ import fr.carnetsante.core.*
 /**
  * The medical record. "Résumé" answers what a carer asks first (allergies, current treatments, history), flags the
  * latest lab report when it has out-of-range results, then lists the categories. "Historique" is the same record
- * as one timeline: vaccines, consultations, reports and documents, most recent first.
+ * as one timeline: vaccines, consultations, reports and documents, most recent first. [onAllowNotifications] asks Android
+ * when a treatment's reminder is switched on while notifications are off.
  */
-@Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit) {
+@Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit = {}) {
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(false) }
@@ -41,8 +42,8 @@ import fr.carnetsante.core.*
     val category = categoryName?.let { Category.valueOf(it) }
     BackHandler(enabled = category != null || searching) { if (searching) searching = false else categoryName = null }
     when {
-        searching -> RecordSearch(ui, vm, onBack = { searching = false })
-        category != null -> CategoryScreen(ui, vm, category, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
+        searching -> RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
+        category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
             // The bottom padding leaves the last card clear of the "Ajouter" button.
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -69,9 +70,9 @@ import fr.carnetsante.core.*
         }
     }
     if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it })
-    newEntry?.let { c -> EntryForm(null, c, onDismiss = { newEntry = null }) { vm.saveEntry(it); newEntry = null } }
+    newEntry?.let { c -> EntryForm(null, c, onDismiss = { newEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); newEntry = null } }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editing = null } }
     if (exporting) ExportDialog(Selection(ui.selectedProfile), ui.snapshot, ui.busy, { exporting = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile), password); exporting = false }
 }
 
@@ -206,7 +207,7 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
     }
 }
 
-@Composable private fun CategoryScreen(ui: UiState, vm: CarnetViewModel, category: Category, onBack: () -> Unit, onAdd: () -> Unit) {
+@Composable private fun CategoryScreen(ui: UiState, vm: CarnetViewModel, category: Category, onAllowNotifications: () -> Unit, onBack: () -> Unit, onAdd: () -> Unit) {
     val records = HealthData.records(ui.snapshot, ui.selectedProfile, category)
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -268,7 +269,7 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editing = null } }
 }
 
 private fun emptyText(category: Category) = when (category) {
@@ -315,7 +316,7 @@ private fun emptyText(category: Category) = when (category) {
     }
 }
 
-@Composable private fun RecordSearch(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
+@Composable private fun RecordSearch(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by remember { mutableStateOf<Category?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
@@ -336,5 +337,5 @@ private fun emptyText(category: Category) = when (category) {
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editing = null } }
 }

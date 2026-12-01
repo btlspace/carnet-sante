@@ -86,11 +86,13 @@ private val exportFormats = listOf(
     var format by remember { mutableStateOf("pdf") }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
     val backup = format == "backup"
     val valid = !busy && (!backup || (secret.length >= 12 && secret == repeat)) && (backup || snapshot.profiles.any { it.id == selection.profileId })
+    // The PDF leaves the journal notes out (they have their own export): the count says what the file will hold.
+    val selected = snapshot.select(selection).let { all -> if (format == "pdf") all.filter { it.category !in Journal.categories } else all }
     AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Outlined.IosShare, null) }, title = { Text("Exporter") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 if (backup) "Tout le coffre : ${snapshot.profiles.size} profil${if (snapshot.profiles.size > 1) "s" else ""}, documents et liens."
-                else "${snapshot.profiles.find { it.id == selection.profileId }?.name.orEmpty()} · ${snapshot.select(selection).size} élément(s) sélectionné(s)",
+                else "${snapshot.profiles.find { it.id == selection.profileId }?.name.orEmpty()} · ${selected.size} élément(s) sélectionné(s)",
                 style = MaterialTheme.typography.bodyMedium,
             )
             exportFormats.forEach { (id, label, detail) -> RadioRow(label, format == id, { format = id }, detail) }

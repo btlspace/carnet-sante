@@ -8,8 +8,11 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-/** Where a planned dose stands: answered (taken or not), or unanswered and its time passed ([LATE]) or not yet ([UPCOMING]). */
-enum class DoseState { TAKEN, SKIPPED, LATE, UPCOMING }
+/**
+ * Where a planned dose stands: answered (taken or not, or [UNKNOWN] for an imported intake with another status), or unanswered
+ * and its time passed ([LATE]) or not yet ([UPCOMING]).
+ */
+enum class DoseState { TAKEN, SKIPPED, UNKNOWN, LATE, UPCOMING }
 
 /** What the Journal tab shows, computed from the vault. Pure java.time: unit tested on the JVM. */
 object JournalData {
@@ -52,7 +55,7 @@ object JournalData {
     fun doseState(dose: Dose, now: ZonedDateTime): DoseState {
         val intake = dose.intake
         return when {
-            intake != null -> if (Journal.details(intake)["intakeStatus"] == "not-done") DoseState.SKIPPED else DoseState.TAKEN
+            intake != null -> when (Journal.details(intake)["intakeStatus"]) { "completed" -> DoseState.TAKEN; "not-done" -> DoseState.SKIPPED; else -> DoseState.UNKNOWN }
             now.toInstant() > dose.scheduled.toInstant() -> DoseState.LATE
             else -> DoseState.UPCOMING
         }

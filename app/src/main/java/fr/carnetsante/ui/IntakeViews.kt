@@ -36,13 +36,17 @@ internal fun nowDateTime(): String = Dates.dateTime(LocalDate.now(), LocalTime.n
 @Composable private fun DoseTag(dose: Dose, state: DoseState) = when (state) {
     DoseState.TAKEN -> StatusTag("Prise à ${timeOf(dose.intake?.date.orEmpty())}", TagTone.ACTIVE, Icons.Outlined.Check)
     DoseState.SKIPPED -> StatusTag("Non prise")
+    DoseState.UNKNOWN -> StatusTag("Statut inconnu")
     DoseState.LATE -> StatusTag("À confirmer", TagTone.ALERT, Icons.Outlined.PriorityHigh)
     DoseState.UPCOMING -> StatusTag("À venir")
 }
 
-/** The status of an intake, as in [DoseTag]. */
-@Composable private fun IntakeTag(intake: Entry) =
-    if (Journal.details(intake)["intakeStatus"] == "not-done") StatusTag("Non prise") else StatusTag("Prise", TagTone.ACTIVE, Icons.Outlined.Check)
+/** The status of an intake, as in [DoseTag]; an imported intake with another status (in progress, stopped…) is neither taken nor skipped. */
+@Composable fun IntakeTag(intake: Entry) = when (Journal.details(intake)["intakeStatus"]) {
+    "completed" -> StatusTag("Prise", TagTone.ACTIVE, Icons.Outlined.Check)
+    "not-done" -> StatusTag("Non prise")
+    else -> StatusTag("Statut inconnu")
+}
 
 @Composable private fun TimeLabel(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(TIME_WIDTH))
@@ -176,7 +180,7 @@ private fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, Strin
     }
 }
 
-private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "prise"; DoseState.SKIPPED -> "non prise"; DoseState.LATE -> "à confirmer"; DoseState.UPCOMING -> "à venir" }
+private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "prise"; DoseState.SKIPPED -> "non prise"; DoseState.UNKNOWN -> "statut inconnu"; DoseState.LATE -> "à confirmer"; DoseState.UPCOMING -> "à venir" }
 
 /** Every intake of the profile, grouped by day, most recent first, with one filter per medication. */
 @Composable fun IntakeHistoryScreen(ui: UiState, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit) {
@@ -184,7 +188,9 @@ private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "pri
     val all = remember(ui.snapshot, ui.selectedProfile) { JournalData.intakes(ui.snapshot, ui.selectedProfile) }
     val names = remember(all) { all.map { it.title }.distinct().sortedBy { it.lowercase() } }
     var filter by remember { mutableStateOf<String?>(null) }
-    val shown = remember(all, filter) { all.filter { filter == null || it.title == filter } }
+    // A filter whose medication has no intake left (deleted, renamed) falls back to every intake.
+    val active = filter?.takeIf { it in names }
+    val shown = remember(all, active) { all.filter { active == null || it.title == active } }
     val days = remember(shown) { shown.groupBy { Periods.localDay(it.date, zone) } }
     Column(Modifier.fillMaxSize()) {
         SubHeader("Prises", onBack, subtitle = if (all.isEmpty()) null else "${all.size} prise${if (all.size > 1) "s" else ""}") {
@@ -195,7 +201,7 @@ private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "pri
             if (names.size > 1) item("filters") {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (listOf<String?>(null) + names).forEach { name ->
-                        val on = filter == name
+                        val on = active == name
                         FilterChip(selected = on, onClick = { filter = name }, label = { Text(name ?: "Tous") },
                             leadingIcon = if (on) { { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) } } else null)
                     }

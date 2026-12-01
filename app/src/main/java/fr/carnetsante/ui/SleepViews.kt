@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,7 +76,7 @@ private fun quality(note: Entry?): String = note?.let(Journal::summary).orEmpty(
 
 /**
  * Last night on the Journal tab: what the phone recorded and the note of the night. [onOpenNote] shows the saved note,
- * [onNote] writes or edits it.
+ * [onNote] writes it, or edits it when it was written in the app (an imported note keeps its source).
  */
 @Composable fun NightCard(night: Night?, wakeDate: LocalDate, busy: Boolean, onNote: () -> Unit, onOpenNote: (Entry) -> Unit) {
     val note = night?.note
@@ -90,30 +91,36 @@ private fun quality(note: Entry?): String = note?.let(Journal::summary).orEmpty(
             Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = "Voir la note", onClick = { onOpenNote(note) }).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatusTag(quality(note))
-                if (note.notes.isNotBlank()) Text(note.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(note.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onNote, enabled = !busy) { Text("Modifier ma note") }
+            if (note.source == Source.MANUAL) TextButton(onClick = onNote, enabled = !busy) { Text("Modifier ma note") }
         }
     }
 }
 
 /** Where the night of a profile comes from, when it does not come from Health Connect; null when nothing needs saying. */
 fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sleep.source(snapshot, profileId)) {
-    SleepSource.NOT_LINKED -> "Associez ce profil à Health Connect (Profil → Réglages) pour retrouver les nuits de votre téléphone ou de votre montre."
+    SleepSource.NOT_LINKED -> "Associez ce profil à Health Connect dans Profil, puis Réglages, pour retrouver les nuits de votre téléphone ou de votre montre."
     SleepSource.OTHER_PROFILE -> "Health Connect est associé à ${snapshot.profiles.find { it.id == snapshot.sync.profileId }?.name ?: "un autre profil"}."
     SleepSource.NOT_READ -> "Activez la lecture du sommeil dans les réglages Health Connect du carnet."
     SleepSource.HEALTH_CONNECT -> null
 }
 
-/** The last 30 nights, most recent first: duration, quality and the start of the comment. A tap opens the note of that night. */
+/**
+ * The last 30 nights, most recent first: duration, quality and the start of the comment. A tap opens the note of that night
+ * in its form, or in its details when it was imported (an imported note cannot be edited).
+ */
 @Composable fun SleepHistoryScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val nights = remember(ui.snapshot, ui.selectedProfile) { Sleep.nights(ui.snapshot, ui.selectedProfile, today.minusDays(29), today, zone).reversed() }
     var target by remember { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
+    var imported by remember { mutableStateOf<String?>(null) }
+    fun open(day: LocalDate, night: Night?) { val note = night?.note; if (note != null && note.source != Source.MANUAL) imported = note.id else target = day to night }
     Column(Modifier.fillMaxSize()) {
         SubHeader("Sommeil", onBack, subtitle = "30 dernières nuits") {
-            IconButton(onClick = { target = today to nights.find { it.wakeDate == today } }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une nuit") }
+            IconButton(onClick = { open(today, nights.find { it.wakeDate == today }) }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une nuit") }
         }
         if (nights.isEmpty()) EmptyState("Aucune nuit pour l'instant", "Notez votre nuit depuis l'onglet Journal ou associez ce profil à Health Connect pour retrouver les nuits de votre téléphone.", Icons.Outlined.Bedtime)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -122,13 +129,14 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
                     nights.forEachIndexed { index, night ->
                         if (index > 0) RowDivider()
                         val supporting = listOf(quality(night.note), night.note?.notes.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Aucune note" }
-                        ListRow(JournalData.nightLabel(night.wakeDate), supporting = supporting, onClick = { target = night.wakeDate to night },
+                        ListRow(JournalData.nightLabel(night.wakeDate), supporting = supporting, onClick = { open(night.wakeDate, night) },
                             trailing = if (night.sessions.isEmpty()) null else { { ValueText(Sleep.duration(night.asleepMinutes)) } })
                     }
                 }
             }
         }
     }
+    imported?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { imported = null }, {}) } }
     target?.let { (day, night) ->
         val prior = night?.note
         SleepNoteForm(prior, day, night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { target = null }) {

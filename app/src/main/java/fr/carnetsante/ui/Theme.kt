@@ -84,14 +84,20 @@ private enum class Hue(val light: Tone, val dark: Tone) {
 private fun Category.hue(): Hue = when (this) {
     Category.MEASURE, Category.ACTIVITY -> Hue.TEAL
     Category.LAB, Category.EXAM -> Hue.BLUE
-    Category.TREATMENT, Category.PRESCRIPTION, Category.SLEEP, Category.INTAKE -> Hue.VIOLET
+    Category.TREATMENT, Category.PRESCRIPTION, Category.SLEEP -> Hue.VIOLET
     Category.ALLERGY -> Hue.RED
     Category.VACCINE -> Hue.GREEN
     Category.CONDITION, Category.CONSULTATION, Category.MOOD -> Hue.AMBER
-    Category.DOCUMENT, Category.OTHER -> Hue.GREY
+    // Not used for intakes: see [tone].
+    Category.DOCUMENT, Category.OTHER, Category.INTAKE -> Hue.GREY
 }
 
-@Composable @ReadOnlyComposable fun Category.tone(): Tone = if (isSystemInDarkTheme()) hue().dark else hue().light
+/** Badge colours of a category. Intakes wear those of the treatment row of « L'essentiel » (neutral container, primary icon): never the violet of sleep. */
+@Composable @ReadOnlyComposable fun Category.tone(): Tone = when {
+    this == Category.INTAKE -> MaterialTheme.colorScheme.let { Tone(it.surfaceContainerHigh, it.primary) }
+    isSystemInDarkTheme() -> hue().dark
+    else -> hue().light
+}
 
 /**
  * Colours of the sleep stages, in the order deep, light, REM, awake, other: violets from the densest (deep) to the
@@ -118,7 +124,7 @@ val Category.icon: ImageVector get() = when (this) {
     Category.ACTIVITY -> Icons.AutoMirrored.Outlined.DirectionsRun
     Category.MOOD -> Icons.Outlined.Mood
     Category.SLEEP -> Icons.Outlined.Bedtime
-    Category.INTAKE -> Icons.Outlined.TaskAlt
+    Category.INTAKE -> Icons.Outlined.Medication
     Category.OTHER -> Icons.Outlined.Category
 }
 

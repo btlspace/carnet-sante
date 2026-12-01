@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
 
-@Composable fun DossiersScreen(ui: UiState, vm: CarnetViewModel) {
+@Composable fun DossiersScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}) {
     var form by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<Dossier?>(null) }
     var opened by remember { mutableStateOf<String?>(null) }; var linking by remember { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
@@ -109,6 +109,6 @@ import fr.carnetsante.core.*
         vm.deleteDossier(folder.id); deleting = false; opened = null
     }
     detail?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { detail = null }, { editingEntry = e; detail = null }) } }
-    editingEntry?.let { e -> EntryForm(e, onDismiss = { editingEntry = null }) { vm.saveEntry(it, e); editingEntry = null } }
+    editingEntry?.let { e -> EntryForm(e, onDismiss = { editingEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editingEntry = null } }
     if (exporting && folder != null) ExportDialog(Selection(ui.selectedProfile, dossierId = folder.id), ui.snapshot, ui.busy, { exporting = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile, dossierId = folder.id), password); exporting = false }
 }

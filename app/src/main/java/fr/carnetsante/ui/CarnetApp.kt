@@ -89,10 +89,10 @@ private const val PROFILE_TAB = 4
                 }
             } else key(ui.selectedProfile, tab) {
                 when (tab) {
-                    0 -> RecordsScreen(ui, vm, onPick)
+                    0 -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                     1 -> MeasuresScreen(ui, vm)
                     JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
-                    3 -> DossiersScreen(ui, vm)
+                    3 -> DossiersScreen(ui, vm, onAllowNotifications)
                     PROFILE_TAB -> ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
                         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms)
                 }
@@ -254,7 +254,7 @@ private const val RECENT_INTAKES = 5
                 }
             }
         }
-        val value = if (intake) Vocabulary.intakeStatuses.find { it.code == Clinical.details(entry)["intakeStatus"] }?.label.orEmpty() else HealthData.summary(entry)
+        val value = if (intake) Vocabulary.intakeStatuses.find { it.code == Clinical.details(entry)["intakeStatus"] }?.label ?: "Statut inconnu" else HealthData.summary(entry)
         if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
                 Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else if (intake) "Statut" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -279,7 +279,7 @@ private const val RECENT_INTAKES = 5
         if (entry.category == Category.TREATMENT) Section("Prises") {
             val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
             (if (allIntakes) intakes else intakes.take(RECENT_INTAKES)).forEach { e -> ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false,
-                trailing = { if (Journal.details(e)["intakeStatus"] == "not-done") StatusTag("Non prise") else StatusTag("Prise", TagTone.ACTIVE, Icons.Outlined.Check) }); RowDivider() }
+                trailing = { IntakeTag(e) }); RowDivider() }
             if (intakes.isEmpty()) { Text("Aucune prise notée pour ce traitement.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)); RowDivider() }
             if (intakes.size > RECENT_INTAKES) { ActionItem(Icons.Outlined.History, if (allIntakes) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises") { allIntakes = !allIntakes }; RowDivider() }
             ActionItem(Icons.Outlined.Add, "Noter une prise", enabled = !ui.busy) { noteIntake = true }

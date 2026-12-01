@@ -88,7 +88,14 @@ private fun practitionerLabel(c: Category) = when (c) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun EntryForm(prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null, onSave: (ClinicalInput) -> Unit) {
+/**
+ * The form of a record. When notifications are off ([notificationsOff]), a treatment whose reminder is chosen says so under
+ * the choice, and saving one whose reminder was just switched on calls [onAllowNotifications] to ask Android.
+ */
+@Composable fun EntryForm(
+    prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
+    notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, onSave: (ClinicalInput) -> Unit,
+) {
     val category = prior?.category ?: initialCategory
     var title by remember { mutableStateOf(prior?.title.orEmpty()) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
@@ -134,7 +141,10 @@ private fun practitionerLabel(c: Category) = when (c) {
         val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate" else details
         val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
             details = if (structured) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList())
-        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
+        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie."; return }
+        onSave(input)
+        val switchedOn = category == Category.TREATMENT && input.details["reminder"] in Reminders.MODES && prior?.let { Clinical.details(it)["reminder"] } !in Reminders.MODES
+        if (notificationsOff && switchedOn) onAllowNotifications()
     }
 
     FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" } else formTitle(category, prior == null), onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
@@ -192,7 +202,7 @@ private fun practitionerLabel(c: Category) = when (c) {
             } else Field(if (measure in setOf("SleepSession", "ExerciseSession")) "Durée (minutes)" else "Valeur (${metric.unit})", value, { value = it }, keyboard = KeyboardType.Decimal)
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
-        if (structured && !numeric) DetailFields(category, details) { key, v -> details = details + (key to v); error = "" }
+        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications) { key, v -> details = details + (key to v); error = "" }
         if (reportFields) ResultsEditor(category, results) { results = it; error = "" }
         if (!quick) Field(practitionerLabel(category), professional, { professional = it })
         Field(when (category) {
