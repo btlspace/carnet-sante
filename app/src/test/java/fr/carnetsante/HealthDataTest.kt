@@ -153,4 +153,28 @@ class HealthDataTest {
         val paused = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "on-hold", "times" to "08:00", "reminder" to "on")))
         assertFalse(HealthData.subtitle(paused).contains("Rappel"))
     }
+
+    @Test fun stepIntervalsStartingInTheSameMinuteAreBothCounted() {
+        val a = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Montre")
+        val b = span("Steps", "2026-11-17T08:00:30+01:00", "2026-11-17T08:01:00+01:00", "10", "Montre")
+        val same = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Téléphone")
+        assertEquals(2, HealthData.series(Snapshot(profiles = listOf(profile), entries = listOf(a, b, same)), "p1", "Steps").size)
+    }
+
+    @Test fun importedMeasuresInAnotherUnitOrOfAnUnknownActivityStayReachable() {
+        fun imported(category: Category, code: String, title: String, value: Double, unit: String) = Entry(id = title, profileId = "p1", category = category, title = title, date = "2026-11-17", source = Source.FHIR,
+            resource = kotlinx.serialization.json.buildJsonObject {
+                put("resourceType", JsonPrimitive("Observation"))
+                put("code", JsonObject(mapOf("coding" to kotlinx.serialization.json.JsonArray(listOf(JsonObject(mapOf("code" to JsonPrimitive(code))))))))
+                put("valueQuantity", JsonObject(mapOf("value" to JsonPrimitive(value), "unit" to JsonPrimitive(unit))))
+            })
+        val pounds = imported(Category.MEASURE, "29463-7", "Poids", 154.0, "lb")
+        val kilos = imported(Category.MEASURE, "29463-7", "Poids kg", 70.0, "kg")
+        val floors = imported(Category.ACTIVITY, "x-floors", "Étages", 12.0, "étages")
+        val snapshot = Snapshot(profiles = listOf(profile), entries = listOf(pounds, kilos, floors))
+        // Merge with PR #3: the weight in pounds stays in the Weight series, converted to kg (never mixed raw).
+        assertEquals(setOf("Poids", "Poids kg"), HealthData.series(snapshot, "p1", "Weight").map { it.id }.toSet())
+        assertEquals(69.85, HealthData.values(pounds).single(), 0.01)
+        assertEquals(setOf("Étages|étages"), HealthData.otherSeries(snapshot, "p1").keys)
+    }
 }

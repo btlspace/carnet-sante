@@ -53,7 +53,9 @@ object HealthData {
         val rank = mapOf(Source.MANUAL to 0, Source.FHIR to 1, Source.HEALTH_CONNECT to 2)
         return entries.groupBy { e ->
             val minute = instant(e)?.truncatedTo(ChronoUnit.MINUTES)?.toString() ?: e.date
-            Triple(measureType(e) ?: "${e.title}|${Clinical.unit(e)}", minute, Clinical.summary(e))
+            // Period readings (steps, sleep) are only the same reading when they cover the same period: two step
+            // intervals starting within one minute are distinct; overlapping ones are left to dedupeIntervals.
+            Triple(measureType(e) ?: "${e.title}|${Clinical.unit(e)}", period(e)?.toString() ?: minute, Clinical.summary(e))
         }.values.map { group -> group.minWith(compareBy<Entry> { rank[it.source] ?: 3 }.thenBy { it.sourceLabel }.thenBy { it.id }) }
     }
 
@@ -98,19 +100,19 @@ object HealthData {
         }
     }
 
-    /** Numeric measures that do not map to a known type (imported FHIR observations), grouped by title and unit. */
+    /** Numeric measures and activities that do not map to a known type (imported FHIR observations), grouped by title and unit. */
     fun otherSeries(snapshot: Snapshot, profileId: String): Map<String, List<Entry>> =
-        snapshot.entries.filter { it.profileId == profileId && it.active && it.category == Category.MEASURE && measureType(it) == null && Clinical.value(it) != null }
+        snapshot.entries.filter { it.profileId == profileId && it.active && (it.category == Category.MEASURE || it.category == Category.ACTIVITY) && measureType(it) == null && Clinical.value(it) != null }
             .groupBy { "${it.title}|${Clinical.unit(it)}" }
             .mapValues { (_, list) -> dedupe(list).sortedByDescending { instant(it) ?: Instant.EPOCH } }
 
     /**
-     * Imported observations of no known type that cannot form a numeric series (a text or coded value, or an activity of
-     * no known type), most recent first: listed apart on the Mesures screen, so they can still be seen and deleted.
+     * Imported measures and activities of no known type that cannot form a numeric series (a text or coded value; numeric
+     * ones are in [otherSeries]), most recent first: listed apart on the Mesures screen, so they can still be seen and deleted.
      */
     fun otherObservations(snapshot: Snapshot, profileId: String): List<Entry> =
         snapshot.entries.filter { it.profileId == profileId && it.active && it.category in setOf(Category.MEASURE, Category.ACTIVITY) && measureType(it) == null }
-            .filterNot { it.category == Category.MEASURE && Clinical.value(it) != null }
+            .filterNot { Clinical.value(it) != null }
             .sortedByDescending { instant(it) ?: Instant.EPOCH }
 
     /** One result of one report, with the report it comes from. */
@@ -134,6 +136,21 @@ object HealthData {
     fun labSeries(entries: List<Entry>): Map<String, List<LabPoint>> =
         entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } }.groupBy { analyteKey(it.result) }
             .mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
+
+    /**
+     * Values are never converted, so an analyte reported in several units (glycémie in g/L and in mg/dL) gives one
+     * series per unit, keyed "a:Glycémie à jeun|mg/dL": 1 g/L and 100 mg/dL must not share a chart or a change.
+     */
+    private fun labSeriesOf(points: List<LabPoint>): Map<String, List<LabPoint>> =
+        points.groupBy { analyteKey(it.result) }.flatMap { (key, list) ->
+            val units = list.map { it.result.unit.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (units.size < 2) listOf(key to list)
+            else list.groupBy { it.result.unit.trim() }.map { (unit, sub) -> "$key|$unit" to sub }
+        }.toMap().mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
+
+    /** Results of a report: its contained observations and the separate observations an imported report references. */
+    fun reportResults(snapshot: Snapshot, report: Entry): List<ResultInput> =
+        Clinical.results(report) + referencedResults(snapshot, report).flatMap { Clinical.results(it) }
 
 
     /** What an analyte's chart shows: the results in the latest result's unit, and how many plottable results are in another unit. */
@@ -221,8 +238,7 @@ object HealthData {
      * referenced observations, as on its details screen.
      */
     fun latestAbnormalReport(snapshot: Snapshot, profileId: String): Pair<Entry, Int>? {
-        fun results(report: Entry) = Clinical.results(report) + referencedResults(snapshot, report).flatMap { Clinical.results(it) }
-        val (last, found) = records(snapshot, profileId, Category.LAB).asSequence().map { it to results(it) }.firstOrNull { it.second.isNotEmpty() } ?: return null
+        val (last, found) = records(snapshot, profileId, Category.LAB).asSequence().map { it to reportResults(snapshot, it) }.firstOrNull { it.second.isNotEmpty() } ?: return null
         val abnormal = found.count { it.abnormal() }
         return if (abnormal > 0) last to abnormal else null
     }
@@ -316,7 +332,7 @@ object HealthData {
 
     /** A height in centimetres, from cm, m or inches (in, UCUM [in_i]); null for any other unit. */
     fun centimetres(value: Double, unit: String): Double? = when (unitKey(unit)) {
-        "cm" -> value; "m" -> value * 100.0; "in", "[in_i]" -> value * 2.54
+        "cm" -> value; "m" -> value * 100.0; "mm" -> value / 10.0; "in", "[in_i]" -> value * 2.54
         else -> null
     }
 
@@ -324,12 +340,13 @@ object HealthData {
      * BMI from the latest weight and height readings. Imported readings keep their own unit: only units that convert
      * without doubt are used (the written unit, else the UCUM code); with any other unit there is no BMI.
      */
-    fun bmiFrom(weight: Entry?, height: Entry?): Double? {
-        fun units(e: Entry) = listOf(Clinical.unit(e), e.resource.obj("valueQuantity").text("code"))
-        val w = weight?.let { e -> Clinical.value(e)?.let { v -> units(e).firstNotNullOfOrNull { kilograms(v, it) } } }
-        val h = height?.let { e -> Clinical.value(e)?.let { v -> units(e).firstNotNullOfOrNull { centimetres(v, it) } } }
-        return bmi(w, h)
-    }
+    fun bmiFrom(weight: Entry?, height: Entry?): Double? = bmi(weight?.let(::kilograms), height?.let(::centimetres))
+
+    /** A weight reading in kilograms, from its written unit or else its UCUM code; null for any other unit. */
+    fun kilograms(entry: Entry): Double? = Clinical.value(entry)?.let { v -> quantityUnits(entry).firstNotNullOfOrNull { kilograms(v, it) } }
+    /** A height reading in centimetres, from its written unit or else its UCUM code; null for any other unit. */
+    fun centimetres(entry: Entry): Double? = Clinical.value(entry)?.let { v -> quantityUnits(entry).firstNotNullOfOrNull { centimetres(v, it) } }
+    private fun quantityUnits(e: Entry) = listOf(Clinical.unit(e), e.resource.obj("valueQuantity").text("code"))
 
     fun bmiLabel(bmi: Double): String = when {
         bmi < 18.5 -> "Insuffisance pondérale"

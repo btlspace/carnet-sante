@@ -405,6 +405,12 @@ object Clinical {
         }
         else -> r.value
     }
+    /** One printable line per result of a report: "Glycémie à jeun : 1,12 g/L (norme 0,7 – 1,05) · Élevé". */
+    fun resultLines(results: List<ResultInput>): List<String> = results.map { r ->
+        val range = formatRange(r).let { if (it.isEmpty()) "" else " (norme $it${if (r.unit.isBlank()) "" else " ${r.unit}"})" }
+        val flag = r.flag().takeIf { it in setOf("L", "H", "A") }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
+        "${r.name} : ${formatResult(r)}$range$flag"
+    }
     /** "3,5 – 5,0" or "< 5,0", blank without a reference range. */
     fun formatRange(r: ResultInput): String {
         val lo = r.low.replace(',', '.').toDoubleOrNull(); val hi = r.high.replace(',', '.').toDoubleOrNull()
@@ -415,14 +421,8 @@ object Clinical {
      * One line per result of a report, for the PDF summary where the compact "5 résultats" would hide them:
      * "  • Ferritine : 250 µg/L (norme 30 – 200 µg/L) · Élevé". Empty for anything but a report.
      */
-    fun resultLines(entry: Entry): List<String> {
-        if (entry.resource.text("resourceType") != "DiagnosticReport") return emptyList()
-        return results(entry).map { r ->
-            val range = formatRange(r).takeIf { it.isNotEmpty() }?.let { " (norme ${"$it ${r.unit}".trim()})" }.orEmpty()
-            val flag = r.flag().takeIf { r.abnormal() }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
-            "  • ${r.name} : ${formatResult(r)}$range$flag"
-        }
-    }
+    fun resultLines(entry: Entry): List<String> =
+        if (entry.resource.text("resourceType") != "DiagnosticReport") emptyList() else resultLines(results(entry)).map { "  • $it" }
 
     /** The lines of a record in the PDF summary: its title and value, or its title then one line per result of a report. */
     fun summaryLines(entry: Entry): List<String> {

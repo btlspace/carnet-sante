@@ -229,4 +229,13 @@ class StructuredRecordTest {
         val r = Clinical.result(imported(5.0, "ng/mL", 1e308, 1e308, "g/L"), "")
         assertEquals("", r.low); assertEquals("", r.high); assertEquals("", r.flag())
     }
+    @Test fun aCalculatedFlagFollowsTheValueWhenAReportIsEdited() {
+        val entry = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-01-10", results = listOf(
+            ResultInput("Glycémie à jeun", "1", "g/L", high = "1,05"), ResultInput("Ferritine", "40", "µg/L", low = "30", high = "300", interpretation = "A"))))
+        val (glucose, ferritin) = Clinical.results(entry)
+        assertEquals("", glucose.interpretation); assertEquals("N", glucose.flag())
+        assertEquals("H", glucose.copy(value = "2").flag())
+        assertEquals("A", ferritin.interpretation, "an explicit flag is kept")
+        assertEquals(listOf("Glycémie à jeun : 2 g/L (norme < 1,05 g/L) · Élevé"), Clinical.resultLines(listOf(glucose.copy(value = "2"))))
+    }
 }
