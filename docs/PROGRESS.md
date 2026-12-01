@@ -66,3 +66,7 @@
 - Carnet reorganised: medical profile, consultations and results, documents. Treatments, allergies and history listed current first.
 - A lab/exam PDF becomes a structured report when results or details are added; exported as `presentedForm` and re-imported as the attachment.
 - Verification: 49 JVM tests including HAPI R4 validation of every category with its new fields; Android build, lint and unit tests green in GitHub Actions; desktop Compose renders reviewed.
+
+## Barre unique — 2026-12-01
+
+- Single top bar: opened pages (`SubHeader`) show their back arrow, title, subtitle and actions in the shell's one bar instead of a second bar under it, with a short fade between the tab home, a page and the search; the search is a field in that bar, reachable from every tab (records of the current profile, as before), closed by back, by choosing a tab or by changing profile.

@@ -1,12 +1,15 @@
 package fr.carnetsante
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.*
@@ -104,5 +107,52 @@ class ShellBarTest {
         compose.runOnIdle { assertEquals("bilan", query) }
         compose.onNodeWithContentDescription("Effacer la recherche").performClick()
         compose.runOnIdle { assertEquals("", query) }
+    }
+
+    /** The shell with the search icon on the home, two buttons standing for the tabs, and the search page while it is open. */
+    private fun searchShell() {
+        compose.setContent {
+            CarnetTheme {
+                val state = remember { ShellBarState() }
+                var searching by remember { mutableStateOf(false) }
+                CompositionLocalProvider(LocalShellBar provides state) {
+                    Column {
+                        ShellTopBar(state, home = { Text("Sam") }, homeActions = { IconButton({ searching = true }) { Icon(Icons.Outlined.Search, "Rechercher dans le carnet") } })
+                        Row {
+                            TextButton({ searching = false }) { Text("Carnet") }
+                            TextButton({ searching = false }) { Text("Mesures") }
+                        }
+                        if (searching) {
+                            var query by remember { mutableStateOf("") }
+                            SearchHeader(query, { query = it }, { searching = false })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun searchIconTurnsTheBarIntoAField() {
+        searchShell()
+        compose.onNodeWithContentDescription("Rechercher dans le carnet").performClick()
+        compose.onNodeWithText("Titre, note, médecin…").assertExists()
+        compose.onNodeWithText("Titre, note, médecin…").assertIsFocused()
+        compose.onNodeWithText("Sam").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Retour").performClick()
+        compose.onNodeWithText("Sam").assertExists()
+    }
+
+    @Test fun choosingATabClosesTheSearch() {
+        searchShell()
+        compose.onNodeWithContentDescription("Rechercher dans le carnet").performClick()
+        compose.onNodeWithText("Titre, note, médecin…").performTextInput("bilan")
+        compose.onNodeWithText("bilan").assertExists()
+        compose.onNodeWithText("Mesures").performClick()
+        compose.onNodeWithText("bilan").assertDoesNotExist()
+        compose.onNodeWithText("Titre, note, médecin…").assertDoesNotExist()
+        compose.onNodeWithText("Sam").assertExists()
+        compose.onNodeWithContentDescription("Rechercher dans le carnet").performClick()
+        compose.onNodeWithText("Titre, note, médecin…").assertExists()
+        compose.onNodeWithText("bilan").assertDoesNotExist()
     }
 }
