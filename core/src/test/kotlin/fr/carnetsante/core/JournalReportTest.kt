@@ -65,4 +65,20 @@ class JournalReportTest {
         assertEquals("periode,debut,fin,notes,humeur_moyenne,humeur_min,humeur_max,stress,anxiete,fatigue,energie,ennui,irritabilite,commentaires", csv.lines()[0])
         assertEquals("\"01/12/2026\",\"2026-12-01\",\"2026-12-01\",\"1\",\"4.0\",\"4\",\"4\",\"\",\"\",\"6.0\",\"\",\"\",\"\",\"'=bonne journée\"", csv.lines()[1])
     }
+    @Test fun rangeIsWrittenOnlyWhenNotesDiffer() {
+        val request = JournalExportRequest("p1", setOf(Category.MOOD), Granularity.DAY, d("2026-12-01"), d("2026-12-01"))
+        val lines = JournalExport.lines(state(mood("2026-12-01T08:00:00+01:00", "4"), mood("2026-12-01T20:00:00+01:00", "4")), request, paris)
+        assertTrue(lines.contains("01/12/2026 — humeur moyenne 4/5, 2 notes"), lines.toString())
+    }
+    @Test fun monthExportIsCutToTheChosenRange() {
+        val request = JournalExportRequest("p1", setOf(Category.MOOD), Granularity.MONTH, d("2026-12-10"), d("2026-12-20"))
+        val notes = state(mood("2026-12-05T08:00:00+01:00", "1"), mood("2026-12-10T00:30:00+01:00", "3"), mood("2026-12-20T23:30:00+01:00", "5"), mood("2026-12-21T08:00:00+01:00", "1"))
+        val row = JournalReport.mood(notes, "p1", Granularity.MONTH, request.from, request.to, paris).single()
+        assertEquals(Period(d("2026-12-01"), d("2026-12-31"), "Décembre 2026"), row.period)
+        assertEquals(2, row.count); assertEquals(4.0, row.average, 0.001)
+        val csv = JournalExport.csv(notes, request, paris)
+        assertEquals(setOf("humeur-mois.csv"), csv.keys)
+        assertEquals("\"Décembre 2026\",\"2026-12-01\",\"2026-12-31\",\"2\",\"4.0\",\"3\",\"5\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"", csv.values.single().lines()[1])
+        assertTrue(JournalExport.lines(notes, request, paris).contains("Décembre 2026 — humeur moyenne 4/5 (de 3 à 5), 2 notes"))
+    }
 }

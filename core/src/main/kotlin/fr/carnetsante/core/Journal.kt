@@ -132,7 +132,7 @@ object Journal {
             "treatment" to treatmentId(entry).orEmpty(), "scheduled" to scheduled).filterValues { it.isNotEmpty() }
     }
 
-    /** Code of the journal observation ("mood"), or null for any other resource. */
+    /** Code of the journal observation ("mood" or "sleep-quality"), or null for any other resource. */
     fun code(resource: JsonObject): String? {
         if (resource.text("resourceType") != "Observation") return null
         return resource.obj("code").array("coding").mapNotNull { it as? JsonObject }.firstOrNull { it.text("system") == SYSTEM }?.text("code")?.takeIf { it.isNotEmpty() }

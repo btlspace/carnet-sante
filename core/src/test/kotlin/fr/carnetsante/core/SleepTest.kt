@@ -38,6 +38,14 @@ class SleepTest {
         assertEquals(SleepStages(deep = 60, light = 320, rem = 90, awake = 10, other = 0), night.stages)
         assertEquals(470, night.asleepMinutes)
     }
+    @Test fun stageSecondsAreSummedBeforeRounding() {
+        val s = withStages(session("2026-11-30T23:00:00+01:00", 480),
+            Triple("2026-11-30T22:00:00Z", "2026-11-30T22:00:30Z", 1), Triple("2026-11-30T22:00:30Z", "2026-11-30T22:31:00Z", 5),
+            Triple("2026-11-30T22:31:00Z", "2026-11-30T22:31:30Z", 1), Triple("2026-11-30T22:31:30Z", "2026-12-01T06:00:00Z", 4))
+        val night = Sleep.nights(state(s), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
+        assertEquals(SleepStages(deep = 30, light = 448, rem = 0, awake = 1, other = 0), night.stages)
+        assertEquals(479, night.asleepMinutes)
+    }
     @Test fun sessionWithoutStagesHasNoStages() {
         val night = Sleep.nights(state(session("2026-11-30T23:00:00+01:00", 420, Source.MANUAL)), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
         assertNull(night.stages); assertEquals(420, night.asleepMinutes)

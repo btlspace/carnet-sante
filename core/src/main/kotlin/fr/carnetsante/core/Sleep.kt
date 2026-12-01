@@ -45,27 +45,28 @@ object Sleep {
     fun night(snapshot: Snapshot, profileId: String, wakeDate: LocalDate, zone: ZoneId): Night? = nights(snapshot, profileId, wakeDate, wakeDate, zone).firstOrNull()
 
     private fun build(day: LocalDate, sessions: List<Entry>, note: Entry?): Night {
+        // Seconds are summed over every segment and converted to minutes once, so short segments are not lost to rounding.
         var inBed = 0L; var asleep = 0L
         var deep = 0L; var light = 0L; var rem = 0L; var awake = 0L; var other = 0L
         var staged = false
-        val plain = mutableListOf<Long>()
         sessions.forEach { s ->
             val (start, end) = Readings.period(s)!!
-            val minutes = Duration.between(start, end).toMinutes()
-            inBed += minutes
+            val seconds = Duration.between(start, end).seconds
+            inBed += seconds
             val own = stages(s)
-            if (own.isEmpty()) { asleep += minutes; plain += minutes; return@forEach }
+            if (own.isEmpty()) { asleep += seconds; other += seconds; return@forEach }
             staged = true
             var awakeHere = 0L
             own.forEach { (a, b, kind) ->
                 // Stages are bounded to the session that carries them.
-                val m = Duration.between(maxOf(a, start), minOf(b, end)).toMinutes().coerceAtLeast(0)
+                val m = Duration.between(maxOf(a, start), minOf(b, end)).seconds.coerceAtLeast(0)
                 when (kind) { 5 -> deep += m; 4 -> light += m; 6 -> rem += m; 1, 3, 7 -> { awake += m; awakeHere += m }; else -> other += m }
             }
-            asleep += minutes - awakeHere
+            asleep += seconds - awakeHere
         }
-        val stages = if (staged) SleepStages(deep, light, rem, awake, other + plain.sum()) else null
-        return Night(day, sessions, inBed, asleep, stages, note)
+        fun min(x: Long) = x / 60
+        val stages = if (staged) SleepStages(min(deep), min(light), min(rem), min(awake), min(other)) else null
+        return Night(day, sessions, min(inBed), min(asleep), stages, note)
     }
 
     /** What the screens say about where sleep data comes from for a profile. */

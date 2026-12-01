@@ -6,8 +6,8 @@ import java.util.Locale
 
 data class MoodRow(val period: Period, val count: Int, val average: Double, val min: Int, val max: Int, val factors: Map<String, Double>, val comments: List<String>)
 
-/** One period of sleep: [nights] and the averages count only nights with at least one session; [quality] averages the period's notes. */
-data class SleepRow(val period: Period, val nights: Int, val asleepAverage: Long, val inBedAverage: Long, val asleepTotal: Long, val stages: SleepStages?, val quality: Double?, val comments: List<String>)
+/** One period of sleep: [nights] and the averages count only nights with at least one session; [stages] are per-night averages over the [stagedNights] that have stages; [quality] averages the period's notes. */
+data class SleepRow(val period: Period, val nights: Int, val asleepAverage: Long, val inBedAverage: Long, val asleepTotal: Long, val stagedNights: Int, val stages: SleepStages?, val quality: Double?, val comments: List<String>)
 
 /** One period of intakes of one medication: only answers that were recorded are counted, never doses that were merely scheduled. */
 data class IntakeRow(val period: Period, val medication: String, val taken: Int, val skipped: Int)
@@ -33,11 +33,12 @@ object JournalReport {
             .map { (period, all) ->
                 val slept = all.filter { it.sessions.isNotEmpty() }
                 val staged = slept.mapNotNull { it.stages }
-                val stages = if (staged.isEmpty()) null else SleepStages(staged.sumOf { it.deep }, staged.sumOf { it.light }, staged.sumOf { it.rem }, staged.sumOf { it.awake }, staged.sumOf { it.other })
+                fun perNight(minutes: (SleepStages) -> Long) = Math.round(staged.sumOf(minutes).toDouble() / staged.size)
+                val stages = if (staged.isEmpty()) null else SleepStages(perNight { it.deep }, perNight { it.light }, perNight { it.rem }, perNight { it.awake }, perNight { it.other })
                 fun average(total: Long) = if (slept.isEmpty()) 0L else Math.round(total.toDouble() / slept.size)
                 val asleepTotal = slept.sumOf { it.asleepMinutes }
                 val levels = all.mapNotNull { n -> n.note?.let { Journal.level(it) } }
-                SleepRow(period, slept.size, average(asleepTotal), average(slept.sumOf { it.inBedMinutes }), asleepTotal, stages,
+                SleepRow(period, slept.size, average(asleepTotal), average(slept.sumOf { it.inBedMinutes }), asleepTotal, staged.size, stages,
                     if (levels.isEmpty()) null else levels.average(), all.mapNotNull { it.note?.notes?.trim() }.filter { it.isNotEmpty() })
             }
 
@@ -85,11 +86,11 @@ object JournalExport {
     }
 
     private fun sleep(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
-        val header = "periode,debut,fin,nuits,sommeil_moyen_min,au_lit_moyen_min,sommeil_total_min,profond_min,leger_min,paradoxal_min,eveil_min,qualite_moyenne,commentaires"
+        val header = "periode,debut,fin,nuits,sommeil_moyen_min,au_lit_moyen_min,sommeil_total_min,nuits_avec_phases,profond_moyen_min,leger_moyen_min,paradoxal_moyen_min,eveil_moyen_min,qualite_moyenne,commentaires"
         val rows = JournalReport.sleep(snapshot, request.profileId, request.granularity, request.from, request.to, zone).map { r ->
             val timed = r.nights > 0
             fun minutes(x: Long?) = if (timed && x != null) "$x" else ""
-            csvLine(listOf(r.period.label, r.period.start.toString(), r.period.end.toString(), "${r.nights}", minutes(r.asleepAverage), minutes(r.inBedAverage), minutes(r.asleepTotal),
+            csvLine(listOf(r.period.label, r.period.start.toString(), r.period.end.toString(), "${r.nights}", minutes(r.asleepAverage), minutes(r.inBedAverage), minutes(r.asleepTotal), if (timed) "${r.stagedNights}" else "",
                 minutes(r.stages?.deep), minutes(r.stages?.light), minutes(r.stages?.rem), minutes(r.stages?.awake), r.quality?.let(::decimal).orEmpty(), r.comments.joinToString(" | ")))
         }
         return mapOf(fileName("sommeil", request.granularity) to (listOf(header) + rows).joinToString("\r\n"))
@@ -104,7 +105,7 @@ object JournalExport {
             val rows = JournalReport.mood(snapshot, request.profileId, request.granularity, request.from, request.to, zone)
             if (rows.isEmpty()) out += "Aucune note d'humeur sur la période."
             rows.forEach { r ->
-                val range = if (r.count > 1) " (de ${r.min} à ${r.max})" else ""
+                val range = if (r.min != r.max) " (de ${r.min} à ${r.max})" else ""
                 out += "${r.period.label} — humeur moyenne ${number(r.average)}/5$range, ${r.count} ${if (r.count > 1) "notes" else "note"}"
                 if (r.factors.isNotEmpty()) out += Vocabulary.moodFactors.mapNotNull { f -> r.factors[f.code]?.let { "${f.label} ${number(it)}/10" } }.joinToString(" · ")
                 r.comments.forEach { out += "« $it »" }
@@ -120,7 +121,7 @@ object JournalExport {
                 if (r.nights == 0) { out += "${r.period.label} — pas de donnée de sommeil$quality" } else {
                     val bed = if (r.inBedAverage != r.asleepAverage) " (au lit ${Sleep.duration(r.inBedAverage)})" else ""
                     out += "${r.period.label} — ${Sleep.duration(r.asleepAverage)} de sommeil en moyenne sur ${r.nights} ${if (r.nights > 1) "nuits" else "nuit"}$bed$quality"
-                    r.stages?.let { out += "Profond ${Sleep.duration(it.deep)} · Léger ${Sleep.duration(it.light)} · Paradoxal ${Sleep.duration(it.rem)} · Éveil ${Sleep.duration(it.awake)}" }
+                    r.stages?.let { out += "Phases en moyenne sur ${r.stagedNights} ${if (r.stagedNights > 1) "nuits" else "nuit"} : Profond ${Sleep.duration(it.deep)} · Léger ${Sleep.duration(it.light)} · Paradoxal ${Sleep.duration(it.rem)} · Éveil ${Sleep.duration(it.awake)}" }
                 }
                 r.comments.forEach { out += "« $it »" }
             }
