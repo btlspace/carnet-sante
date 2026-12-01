@@ -144,12 +144,36 @@ object HealthData {
             else -> "n:${Vocabulary.key(r.name)}|${r.unit.trim()}"
         }
     }
-    fun analyteLabel(key: String, points: List<LabPoint>): String = if (key.startsWith("a:")) key.removePrefix("a:") else points.first().result.name
+    fun analyteLabel(key: String, points: List<LabPoint>): String =
+        if (!key.startsWith("a:")) points.first().result.name
+        else key.removePrefix("a:").substringBefore('|') + key.substringAfter('|', "").let { if (it.isBlank()) "" else " ($it)" }
 
     /** Every result of these lab entries (report results and single observations), grouped by analyte, most recent first. */
     fun labSeries(entries: List<Entry>): Map<String, List<LabPoint>> =
-        entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } }.groupBy { analyteKey(it.result) }
-            .mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
+        labSeriesOf(entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } })
+
+    /**
+     * Values are never converted, so an analyte reported in several units (glycémie in g/L and in mg/dL) gives one
+     * series per unit, keyed "a:Glycémie à jeun|mg/dL": 1 g/L and 100 mg/dL must not share a chart or a change.
+     */
+    private fun labSeriesOf(points: List<LabPoint>): Map<String, List<LabPoint>> =
+        points.groupBy { analyteKey(it.result) }.flatMap { (key, list) ->
+            val units = list.map { it.result.unit.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (units.size < 2) listOf(key to list)
+            else list.groupBy { it.result.unit.trim() }.map { (unit, sub) -> "$key|$unit" to sub }
+        }.toMap().mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
+
+    /** Results of a report: its contained observations, or the separate observations an imported report references. */
+    fun reportResults(snapshot: Snapshot, report: Entry): List<ResultInput> =
+        Clinical.results(report).ifEmpty { referencedResults(snapshot, report).flatMap { Clinical.results(it) } }
+
+    /** Weight in kg and height in cm of a body measure, whatever unit an imported observation uses; null when unknown. */
+    fun kilograms(entry: Entry): Double? = Clinical.value(entry)?.let { v ->
+        when (Clinical.unit(entry).trim().lowercase()) { "", "kg" -> v; "g" -> v / 1000; "lb", "lbs", "[lb_av]" -> v * 0.45359237; else -> null }
+    }
+    fun centimetres(entry: Entry): Double? = Clinical.value(entry)?.let { v ->
+        when (Clinical.unit(entry).trim().lowercase()) { "", "cm" -> v; "m" -> v * 100; "mm" -> v / 10; "in", "[in_i]" -> v * 2.54; else -> null }
+    }
 
     /** One point per day for the numeric results of an analyte (comparators such as "< 0,5" are left out of the chart). */
     fun labChart(points: List<LabPoint>, zone: ZoneId = ZoneId.systemDefault()): List<Pair<LocalDate, List<Double>>> =
@@ -199,8 +223,8 @@ object HealthData {
      * report is no longer flagged once a newer report exists.
      */
     fun latestAbnormalReport(snapshot: Snapshot, profileId: String): Pair<Entry, Int>? {
-        val last = records(snapshot, profileId, Category.LAB).firstOrNull { Clinical.results(it).isNotEmpty() } ?: return null
-        val abnormal = Clinical.results(last).count { it.abnormal() }
+        val last = records(snapshot, profileId, Category.LAB).firstOrNull { reportResults(snapshot, it).isNotEmpty() } ?: return null
+        val abnormal = reportResults(snapshot, last).count { it.abnormal() }
         return if (abnormal > 0) last to abnormal else null
     }
 

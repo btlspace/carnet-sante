@@ -283,7 +283,10 @@ object Clinical {
         val q = o["valueQuantity"] as? JsonObject
         return when {
             q != null -> ResultInput(name, decimal(q.text("value")), q.text("unit"), ResultKind.NUMBER, q.text("comparator"),
-                decimal(range?.obj("low")?.text("value").orEmpty()), decimal(range?.obj("high")?.text("value").orEmpty()), flag, loinc)
+                decimal(range?.obj("low")?.text("value").orEmpty()), decimal(range?.obj("high")?.text("value").orEmpty()), "", loinc)
+                // A stored flag equal to the one the range gives was calculated, not chosen: left blank so that it
+                // follows the value and the bounds when they are edited.
+                .let { r -> if (flag == r.flag()) r else r.copy(interpretation = flag) }
             "valueCodeableConcept" in o -> ResultInput(name, o.obj("valueCodeableConcept").let { c -> c.text("text").ifBlank { c.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }, kind = ResultKind.QUALITATIVE, interpretation = flag, code = loinc)
             else -> ResultInput(name, o.text("valueString"), kind = ResultKind.TEXT, interpretation = flag, code = loinc)
         }
@@ -333,6 +336,12 @@ object Clinical {
             "$symbol${r.number()?.let(::format) ?: r.value} ${r.unit}".trim()
         }
         else -> r.value
+    }
+    /** One printable line per result of a report: "Glycémie à jeun : 1,12 g/L (norme 0,7 – 1,05) · Élevé". */
+    fun resultLines(results: List<ResultInput>): List<String> = results.map { r ->
+        val range = formatRange(r).let { if (it.isEmpty()) "" else " (norme $it${if (r.unit.isBlank()) "" else " ${r.unit}"})" }
+        val flag = r.flag().takeIf { it in setOf("L", "H", "A") }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
+        "${r.name} : ${formatResult(r)}$range$flag"
     }
     /** "3,5 – 5,0" or "< 5,0", blank without a reference range. */
     fun formatRange(r: ResultInput): String {

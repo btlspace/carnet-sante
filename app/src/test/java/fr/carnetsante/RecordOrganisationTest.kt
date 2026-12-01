@@ -110,4 +110,35 @@ class RecordOrganisationTest {
         val bounded = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("CRP", "3", "mg/L")), lab("2026-01-10", ResultInput("CRP", "0,5", "mg/L", comparator = "<")))).getValue("a:CRP")
         assertNull("a bounded value has no difference", HealthData.labChange(bounded))
     }
+
+    @Test fun oneAnalyteInTwoUnitsGivesTwoSeries() {
+        val series = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("Glycémie à jeun", "1", "g/L")), lab("2026-01-10", ResultInput("Glycémie à jeun", "100", "mg/dL"))))
+        assertEquals(setOf("a:Glycémie à jeun|g/L", "a:Glycémie à jeun|mg/dL"), series.keys)
+        assertEquals("Glycémie à jeun (mg/dL)", HealthData.analyteLabel("a:Glycémie à jeun|mg/dL", series.getValue("a:Glycémie à jeun|mg/dL")))
+        assertTrue(series.values.all { it.size == 1 })
+    }
+
+    @Test fun anImportedReportWithReferencedResultsCountsForTheLatestAlert() {
+        fun obs(id: String, value: Double) = Entry(id = id, profileId = "p", category = Category.LAB, title = "Glycémie à jeun", date = "2026-11-12", source = Source.FHIR, sourceKey = "Observation/$id", resource = buildJsonObject {
+            put("resourceType", "Observation"); putJsonObject("code") { put("text", "Glycémie à jeun") }
+            putJsonObject("valueQuantity") { put("value", value); put("unit", "g/L") }
+            putJsonArray("referenceRange") { add(buildJsonObject { putJsonObject("high") { put("value", 1.05) } }) }
+        })
+        fun report(ref: String) = Entry(id = "r-$ref", profileId = "p", category = Category.LAB, title = "Bilan importé", date = "2026-11-12", source = Source.FHIR, resource = buildJsonObject {
+            put("resourceType", "DiagnosticReport"); putJsonArray("result") { add(buildJsonObject { put("reference", "Observation/$ref") }) }
+        })
+        val older = lab("2025-11-05", ResultInput("Glycémie à jeun", "1,12", "g/L", high = "1,05"))
+        val high = Snapshot(profiles = listOf(Profile("p", "Camille")), entries = listOf(report("o1"), obs("o1", 1.2)))
+        assertEquals("r-o1" to 1, HealthData.latestAbnormalReport(high, "p")?.let { it.first.id to it.second })
+        val normal = Snapshot(profiles = listOf(Profile("p", "Camille")), entries = listOf(older, report("o2"), obs("o2", 0.9)))
+        assertNull("a newer normal imported report clears the older alert", HealthData.latestAbnormalReport(normal, "p"))
+    }
+
+    @Test fun bodyMeasuresInOtherUnitsAreConvertedForTheBmi() {
+        fun measure(value: Double, unit: String) = Entry(id = "m", profileId = "p", category = Category.MEASURE, title = "x", date = "2026-01-01", source = Source.FHIR,
+            resource = buildJsonObject { put("resourceType", "Observation"); putJsonObject("valueQuantity") { put("value", value); put("unit", unit) } })
+        assertEquals(68.04, HealthData.kilograms(measure(150.0, "lb"))!!, 0.01)
+        assertEquals(175.0, HealthData.centimetres(measure(1.75, "m"))!!, 0.001)
+        assertNull(HealthData.kilograms(measure(11.0, "st")))
+    }
 }

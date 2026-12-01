@@ -109,7 +109,9 @@ class MainActivity : FragmentActivity() {
     }
     override fun onStop() {
         // A rotation keeps the same view model and session: no reason to lock.
-        if (!isChangingConfigurations && vm.ui.value.unlocked) {
+        // The deadline is kept even while locked: an unlock still opening the vault when the app is left can finish
+        // in the background, and must then be locked by the timer or on return like any other session.
+        if (!isChangingConfigurations) {
             backgroundAt = SystemClock.elapsedRealtime()
             graceMillis = LockPolicy.graceMillis(vm.lockSettings.delaySeconds.value, systemFlow)
             if (graceMillis == 0L) lockNow() else lockHandler.postDelayed(lockRunnable, graceMillis)
