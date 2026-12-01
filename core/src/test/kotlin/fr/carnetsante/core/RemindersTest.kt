@@ -314,4 +314,14 @@ class RemindersTest {
         assertNull(Reminders.unscheduled(early, at("10:31")))
         assertNull(Reminders.unscheduled(ReminderAlarm("t", armed = eight), at("07:00")))
     }
+    @Test fun anAlarmForAnAnsweredDoseShowsNothing() {
+        val inApp = Reminders.answer(known(), eight, at("07:55"))
+        assertTrue(Reminders.alreadyAnswered(inApp, emptyList(), "t", "2026-12-01T07:00:00Z"))
+        assertFalse(Reminders.alreadyAnswered(inApp, emptyList(), "t", "2026-12-01T20:00:00+01:00"))
+        // Answered from the notification while locked (a snoozed copy then goes off).
+        val fromNotification = listOf(PendingIntake("t", eight, "completed", eight), PendingIntake("u", "2026-12-01T20:00:00+01:00", "completed", eight))
+        assertTrue(Reminders.alreadyAnswered(known(), fromNotification, "t", eight))
+        assertFalse(Reminders.alreadyAnswered(known(), fromNotification, "t", "2026-12-01T20:00:00+01:00"))
+        assertFalse(Reminders.alreadyAnswered(null, emptyList(), "t", eight))
+    }
 }

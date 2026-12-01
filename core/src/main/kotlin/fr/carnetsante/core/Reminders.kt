@@ -97,6 +97,13 @@ object Reminders {
     fun unscheduled(stored: ReminderAlarm, now: ZonedDateTime): ReminderAlarm? =
         prune(stored.answered, now).takeIf { it.isNotEmpty() }?.let { stored.copy(armed = "", answered = it) }
 
+    /**
+     * Whether the dose [occurrence] of [treatmentId] was already answered, in the app ([stored] answers) or from a
+     * notification ([pending]): an alarm for it that was already on its way then shows nothing.
+     */
+    fun alreadyAnswered(stored: ReminderAlarm?, pending: List<PendingIntake>, treatmentId: String, occurrence: String): Boolean =
+        stored?.answered.orEmpty().any { sameDose(it, occurrence) } || pending.any { it.treatmentId == treatmentId && sameDose(it.scheduled, occurrence) }
+
     /** Records the dose of a « Plus tard » ([stored] unchanged if unreadable): one per treatment, as its alarm. */
     fun snooze(stored: ReminderAlarm, occurrence: String): ReminderAlarm =
         runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull()?.let { stored.copy(snoozed = fhirDateTime(it)) } ?: stored
