@@ -215,6 +215,7 @@ class RecordOrganisationTest {
         val series = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("Glycémie à jeun", "1", "g/L")), lab("2026-01-10", ResultInput("Glycémie à jeun", "100", "mg/dL"))))
         // Merge with PR #3: one series per analyte, charted in the latest result's unit; the other unit is counted, not mixed.
         assertEquals(setOf("a:Glycémie à jeun"), series.keys)
+        assertEquals(2, series.getValue("a:Glycémie à jeun").size)
         assertEquals("Glycémie à jeun", HealthData.analyteLabel("a:Glycémie à jeun", series.getValue("a:Glycémie à jeun")))
         val plot = HealthData.labPlot(series.getValue("a:Glycémie à jeun"))
         assertEquals(listOf("mg/dL"), plot.points.map { it.result.unit }); assertEquals(1, plot.otherUnit)

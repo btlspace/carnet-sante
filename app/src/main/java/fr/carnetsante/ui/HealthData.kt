@@ -137,21 +137,9 @@ object HealthData {
         entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } }.groupBy { analyteKey(it.result) }
             .mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
 
-    /**
-     * Values are never converted, so an analyte reported in several units (glycémie in g/L and in mg/dL) gives one
-     * series per unit, keyed "a:Glycémie à jeun|mg/dL": 1 g/L and 100 mg/dL must not share a chart or a change.
-     */
-    private fun labSeriesOf(points: List<LabPoint>): Map<String, List<LabPoint>> =
-        points.groupBy { analyteKey(it.result) }.flatMap { (key, list) ->
-            val units = list.map { it.result.unit.trim() }.filter { it.isNotEmpty() }.distinct()
-            if (units.size < 2) listOf(key to list)
-            else list.groupBy { it.result.unit.trim() }.map { (unit, sub) -> "$key|$unit" to sub }
-        }.toMap().mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
-
     /** Results of a report: its contained observations and the separate observations an imported report references. */
     fun reportResults(snapshot: Snapshot, report: Entry): List<ResultInput> =
         Clinical.results(report) + referencedResults(snapshot, report).flatMap { Clinical.results(it) }
-
 
     /** What an analyte's chart shows: the results in the latest result's unit, and how many plottable results are in another unit. */
     data class LabPlot(val points: List<LabPoint>, val otherUnit: Int)
