@@ -1,6 +1,7 @@
 package fr.carnetsante.health
 
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
@@ -121,6 +122,7 @@ class HealthSync(private val context: Context) {
                 aggregates["sleep_$label"] = (result[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes() ?: 0L).toDouble()
             }
         }
+        repo.update { SourceNames.relabel(it, ::appLabel) }
         repo.update { it.copy(sync = it.sync.copy(lastSync = now.toString(), aggregates = aggregates)) }
         return buildList {
             add("Synchronisation terminée.")
@@ -131,10 +133,15 @@ class HealthSync(private val context: Context) {
             addAll(writeErrors.take(3))
         }.joinToString("\n")
     }
+    private val appLabels = mutableMapOf<String, String?>()
+    private fun appLabel(packageName: String): String? = if (packageName in appLabels) appLabels[packageName] else {
+        val label = try { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(packageName, 0)).toString() } catch (e: PackageManager.NameNotFoundException) { null }
+        appLabels[packageName] = label; label
+    }
     private fun upsert(state: Snapshot, record: Record, profile: String): Snapshot {
         if (record.metadata.dataOrigin.packageName == context.packageName) return state
         val prior = state.entries.find { it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.sourceKey == record.metadata.id }
-        val entry = HealthMapper.fromRecord(record, profile).copy(id = prior?.id ?: newId())
+        val entry = HealthMapper.fromRecord(record, profile).copy(id = prior?.id ?: newId(), sourceLabel = SourceNames.label(record.metadata.dataOrigin.packageName, ::appLabel))
         return state.copy(entries = state.entries.filterNot { it.id == entry.id } + entry)
     }
 }
