@@ -11,8 +11,9 @@ The shell bar (profile + lock) is always shown, and each opened page stacks a se
 ## Goals
 
 - One bar of standard height on every screen of the shell.
-- **Tab home** (Carnet, Mesures, Journal): profile switcher on the left, search icon and lock on the right.
-- **Opened page**: back arrow, title and subtitle, the page's actions, then a small avatar of the current profile that opens the profile sheet.
+- **Tab home** (Carnet, Mesures, Journal): name and age of the profile on the left (text, opens the profile sheet), then search icon, lock, and the profile avatar.
+- The profile avatar is always the rightmost item of the bar, on a tab home and on an opened page alike (Sam, 2026-12-01: « le badge profil passe tantôt à gauche tantôt à droite, peut-être le laisser toujours au même endroit »). It is absent only in search and when there is no profile.
+- **Opened page**: back arrow, title and subtitle, the page's actions, then the same avatar, at the same place.
 - **Search**: the bar itself is the text field (back arrow, field, clear button), keyboard open at once, category chips right below.
 - The system back button keeps doing what it does today on every page.
 
@@ -45,7 +46,7 @@ The shell bar (profile + lock) is always shown, and each opened page stacks a se
 - `ShellBarState` holds an ordered list of registered pages; the bar shows the last one. A page registers when it enters the composition, updates its entry when title, subtitle, back or actions change, and removes its own entry when it leaves. Removal is by identity, so when page B replaces page A, the order in which Compose runs A's disposal and B's registration does not matter.
 - A page entry is either a titled page or a search field (`query`, `onQueryChange`, `placeholder`, `onBack`).
 - `SubHeader` outside a shell (a test, a preview) falls back to drawing itself inline, as today.
-- The bar: with no registered page, the profile switcher (or « Carnet Santé » when there is no profile), then the search icon when a profile exists, then the lock. With a titled page: back arrow, title (`titleLarge`, one line) and subtitle (`bodySmall`), the page's actions, then the 30 dp avatar when a profile exists. With a search page: back arrow and a filled, pill-shaped field that takes the focus when it appears.
+- The bar: with no registered page, the profile's name and age as text (or « Carnet Santé » when there is no profile), then the search icon when a profile exists, the lock, and the 30 dp avatar. With a titled page: back arrow, title (`titleLarge`, one line) and subtitle (`bodySmall`), the page's actions, then the 30 dp avatar when a profile exists. With a search page: back arrow and a filled, pill-shaped field that takes the focus when it appears.
 - The profile page no longer hides the shell bar: it is a page like the others (« Profil et réglages »), without bottom bar as today.
 - Search moves from `RecordsScreen` to the shell: the icon is in the bar on the three tabs, the state lives in `CarnetApp`, the results screen replaces the tab content and the bottom bar stays. Choosing a tab, changing profile or going back closes the search. The search icon leaves the Carnet title row; the export icon stays there.
 - The busy progress line stays right under the bar.
