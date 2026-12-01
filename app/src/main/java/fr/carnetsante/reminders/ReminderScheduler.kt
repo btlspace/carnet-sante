@@ -33,7 +33,8 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
                 cancel(intent(id, snooze = false)); cancel(intent(id, snooze = true))
                 ReminderNotifications.cancelAll(context, id)
             }
-            store.setAlarms(schedules.map { arm(it, armed[it.id], now) })
+            // A treatment without schedule keeps only its answers given in the app, for a reminder switched on afterwards.
+            store.setAlarms(schedules.map { arm(it, armed[it.id], now) } + (armed - ids).values.mapNotNull { Reminders.unscheduled(it, now) })
         }
     }
 
@@ -60,13 +61,15 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
     /**
      * A dose answered in the app: recorded (instant only) so that it is never armed or shown afterwards, whether it is the
      * dose armed now (due, or deferred by Android), a later one answered early or a late one; then the alarm is set again.
+     * Also kept for a treatment without a stored schedule, so that a reminder switched on afterwards does not notify it.
      */
     fun answered(id: String, occurrence: String) {
         synchronized(LOCK) {
-            val schedule = store.schedules().find { it.id == id } ?: return
             val now = ZonedDateTime.now()
-            val stored = store.alarms()[id]
-            store.setAlarm(arm(schedule, Reminders.answer(stored ?: ReminderAlarm(id), occurrence, now), now))
+            val answered = Reminders.answer(store.alarms()[id] ?: ReminderAlarm(id), occurrence, now)
+            // No schedule stored yet (reminder off, or the new schedule not written yet): the answer is kept all the same.
+            val schedule = store.schedules().find { it.id == id }
+            store.setAlarm(if (schedule == null) answered.copy(armed = "") else arm(schedule, answered, now))
         }
     }
 

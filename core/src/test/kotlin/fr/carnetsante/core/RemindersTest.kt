@@ -299,4 +299,19 @@ class RemindersTest {
         // Kept by the next plan, like the answers.
         assertEquals(snoozed.snoozed, Reminders.plan(day, snoozed, at("07:10")).snoozed)
     }
+    @Test fun anAnswerGivenBeforeTheReminderIsOnIsKeptUntilItIs() {
+        // 08:30 answered at 07:45 while the treatment has no schedule in the store yet; the reminder is switched on at 07:50.
+        val close = schedule(listOf("08:00", "08:30"))
+        val early = Reminders.answer(ReminderAlarm("t"), "2026-12-01T08:30:00+01:00", at("07:45"))
+        val kept = Reminders.unscheduled(early, at("07:48"))
+        assertEquals(listOf("2026-12-01T08:30:00+01:00"), kept?.answered)
+        assertEquals("", kept?.armed)
+        var state = Reminders.plan(close, kept, at("07:50"))
+        assertEquals(at("08:00"), armedAt(state))
+        state = Reminders.plan(close, state.copy(armed = "", delivered = eight), at("08:00"))
+        assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(state))
+        // Nothing left to remember: the row goes.
+        assertNull(Reminders.unscheduled(early, at("10:31")))
+        assertNull(Reminders.unscheduled(ReminderAlarm("t", armed = eight), at("07:00")))
+    }
 }

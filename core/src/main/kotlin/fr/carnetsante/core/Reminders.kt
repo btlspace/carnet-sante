@@ -89,6 +89,14 @@ object Reminders {
         val kept = prune(stored.answered, now)
         return stored.copy(answered = if (kept.any { instant(it) == at.toInstant() }) kept else kept + fhirDateTime(at))
     }
+    /**
+     * The row kept for a treatment that has no schedule in the store (its reminder off, or not stored yet) while it still
+     * holds answers given in the app: no alarm, only those answers, so that a reminder switched on afterwards does not
+     * notify a dose already answered. Null when there is nothing left to remember.
+     */
+    fun unscheduled(stored: ReminderAlarm, now: ZonedDateTime): ReminderAlarm? =
+        prune(stored.answered, now).takeIf { it.isNotEmpty() }?.let { stored.copy(armed = "", answered = it) }
+
     /** Records the dose of a « Plus tard » ([stored] unchanged if unreadable): one per treatment, as its alarm. */
     fun snooze(stored: ReminderAlarm, occurrence: String): ReminderAlarm =
         runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull()?.let { stored.copy(snoozed = fhirDateTime(it)) } ?: stored
