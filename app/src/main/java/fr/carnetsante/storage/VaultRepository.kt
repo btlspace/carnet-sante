@@ -58,6 +58,10 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val docs = state.value.documents
         return docs.associate { it.id to readDocument(it.id, it.profileId) }
     }
+    suspend fun documents(ids: Set<String>): Map<String, ByteArray> {
+        val docs = state.value.documents.filter { it.id in ids }
+        return docs.associate { it.id to readDocument(it.id, it.profileId) }
+    }
     suspend fun stage(snapshot: Snapshot, docs: Map<String, ByteArray>) = withContext(Dispatchers.IO) { mutex.withLock {
         snapshot.validate(); checkNotNull(database)
         snapshot.documents.forEach { d -> val bytes = docs.getValue(d.id); require(Crypto.sha256(bytes) == d.sha256); writeDocument(d.id, bytes) }

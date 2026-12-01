@@ -1,0 +1,33 @@
+package fr.carnetsante.core
+
+import kotlin.test.*
+import org.junit.Test
+import kotlinx.serialization.json.*
+
+class ExportSelectionTest {
+    private val a = Profile("a", "Alice")
+    private val b = Profile("b", "Lou")
+    private val pdfA = "%PDF-1.4\nalice".toByteArray()
+    private val pdfB = "%PDF-1.4\nlou".toByteArray()
+    private fun doc(id: String, profile: String, bytes: ByteArray) = Document(id, profile, "$id.pdf", Crypto.sha256(bytes), bytes.size.toLong())
+    private fun entry(id: String, profile: String, category: Category, resourceType: String, attachments: List<String> = emptyList()) = Entry(
+        id = id, profileId = profile, category = category, title = id, date = "2026-11-17", attachmentIds = attachments,
+        resource = buildJsonObject { put("resourceType", resourceType); put("status", "final"); putJsonObject("code") { put("text", id) } }
+    )
+    private val state = Snapshot(
+        profiles = listOf(a, b),
+        entries = listOf(entry("lab-a", "a", Category.LAB, "DiagnosticReport", listOf("doc-a")), entry("measure-a", "a", Category.MEASURE, "Observation"), entry("lab-b", "b", Category.LAB, "DiagnosticReport", listOf("doc-b"))),
+        documents = listOf(doc("doc-a", "a", pdfA), doc("doc-b", "b", pdfB))
+    ).validate()
+
+    @Test fun onlyAttachmentsOfTheSelectionAreListed() {
+        assertEquals(setOf("doc-a"), state.attachmentIds(Selection("a")))
+        assertEquals(emptySet<String>(), state.attachmentIds(Selection("a", category = Category.MEASURE)))
+    }
+    @Test fun fhirAndZipExportsNeedOnlyTheSelectedDocuments() {
+        val documents = mapOf("doc-a" to pdfA)          // doc-b is deliberately absent
+        Fhir.export(state, Selection("a"), documents)   // must not throw
+        val zip = Exports.zip(state, Selection("a"), documents)
+        assertTrue(zip.isNotEmpty())
+    }
+}

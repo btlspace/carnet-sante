@@ -68,6 +68,7 @@ fun Snapshot.select(s: Selection): List<Entry> {
             (s.query.isBlank() || Clinical.searchText(e).contains(s.query, ignoreCase = true))
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 }
+fun Snapshot.attachmentIds(selection: Selection): Set<String> = select(selection).flatMap { it.attachmentIds }.toSet()
 fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (links + Link(dossierId, entryId)).distinct()).validate()
 fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot {
     val e = entries.single { it.id == id }

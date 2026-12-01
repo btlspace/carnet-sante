@@ -233,8 +233,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             val bytes = withContext(Dispatchers.IO) {
                 when (format) {
                     "pdf" -> Documents.summaryPdf(state, selection)
-                    "json" -> Fhir.export(state, selection, repo.allDocuments()).toString().toByteArray()
-                    "zip" -> Exports.zip(state, selection, repo.allDocuments())
+                    "json" -> Fhir.export(state, selection, repo.documents(state.attachmentIds(selection))).toString().toByteArray()
+                    "zip" -> Exports.zip(state, selection, repo.documents(state.attachmentIds(selection)))
                     "csv" -> if (csvTables.size == 1) csvTables.values.single().toByteArray() else zipFiles(csvTables.mapValues { it.value.toByteArray() })
                     "backup" -> Archives.backup(state, repo.allDocuments(), password)
                     else -> error("Format inconnu")
