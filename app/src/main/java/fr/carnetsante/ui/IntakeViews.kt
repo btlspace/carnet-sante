@@ -143,7 +143,7 @@ private fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, Strin
     val others = doses.filter { it !== single }
     val closeButton: @Composable () -> Unit = { TextButton(onClick = close) { Text("Fermer") } }
     when {
-        treatment == null -> AlertDialog(onDismissRequest = close, title = { Text("Rappel de prise") }, text = { Text("Ce traitement n'existe plus.") }, confirmButton = closeButton)
+        treatment == null -> AlertDialog(onDismissRequest = close, icon = { IconBadge(Category.INTAKE.icon, Category.INTAKE.tone()) }, title = { Text("Rappel de prise") }, text = { Text("Ce traitement n'existe plus.") }, confirmButton = closeButton)
         single == null -> AlertDialog(onDismissRequest = close, icon = { IconBadge(Category.INTAKE.icon, Category.INTAKE.tone()) }, title = { Text("Rappel de prise") },
             text = { Text("Aucune prise de ${treatment.title} n'est prévue aujourd'hui.") }, confirmButton = closeButton)
         else -> {
@@ -160,15 +160,18 @@ private fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, Strin
                         }
                         if (others.isNotEmpty()) Text("Aujourd'hui : " + others.joinToString(" · ") { "${Dates.time(it.scheduled.toLocalTime())} ${stateWord(JournalData.doseState(it, now))}" },
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // The actions sit in the content, stacked, so that the primary one reads first (the button slots would wrap them).
+                        if (answered == null) Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val time = Dates.time(single.scheduled.toLocalTime())
+                            Button(onClick = { answer(single, "completed") }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .semantics { contentDescription = "Marquer ${treatment.title} $time comme pris" }) { Text("Pris") }
+                            OutlinedButton(onClick = { answer(single, "not-done") }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .semantics { contentDescription = "Marquer ${treatment.title} $time comme non pris" }) { Text("Pas pris") }
+                            TextButton(onClick = close, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) { Text("Plus tard") }
+                        }
                     }
                 },
-                confirmButton = if (answered != null) closeButton else { { TextButton(onClick = { answer(single, "completed") }, enabled = !ui.busy) { Text("Pris maintenant") } } },
-                dismissButton = if (answered != null) null else { {
-                    Row {
-                        TextButton(onClick = close) { Text("Plus tard") }
-                        TextButton(onClick = { answer(single, "not-done") }, enabled = !ui.busy) { Text("Pas pris") }
-                    }
-                } })
+                confirmButton = if (answered != null) closeButton else { {} })
         }
     }
 }
