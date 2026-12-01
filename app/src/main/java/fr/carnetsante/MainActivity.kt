@@ -154,10 +154,10 @@ class MainActivity : FragmentActivity() {
         else promptOnReturn = false
     }
     override fun onStop() {
-        // A rotation keeps the same view model and session: no reason to lock.
-        if (!isChangingConfigurations && vm.ui.value.unlocked) {
-            backgroundAt = SystemClock.elapsedRealtime()
-            graceMillis = LockPolicy.graceMillis(vm.lockSettings.delaySeconds.value, systemFlow)
+        // A rotation keeps the same view model and session: no reason to lock. An unlock in flight follows the same policy.
+        val grace = if (isChangingConfigurations) null else LockPolicy.onBackground(vm.ui.value.unlocked, vm.opening, vm.lockSettings.delaySeconds.value, systemFlow)
+        if (grace != null) {
+            backgroundAt = SystemClock.elapsedRealtime(); graceMillis = grace
             if (graceMillis == 0L) lockNow() else lockHandler.postDelayed(lockRunnable, graceMillis)
         }
         super.onStop()
@@ -170,6 +170,7 @@ class MainActivity : FragmentActivity() {
     private companion object { const val NOTIFICATIONS_ASKED = "notifications_asked" }
     private fun lockNow() {
         lockHandler.removeCallbacks(lockRunnable)
-        if (vm.ui.value.unlocked) { vm.lock(); promptOnReturn = true }
+        // Also cancels an unlock still opening the vault.
+        if (vm.ui.value.unlocked || vm.opening) { vm.lock(); promptOnReturn = true }
     }
 }

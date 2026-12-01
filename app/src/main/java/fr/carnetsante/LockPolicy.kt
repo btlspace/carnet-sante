@@ -19,6 +19,13 @@ object LockPolicy {
     fun graceMillis(settingSeconds: Int, systemFlow: Boolean): Long =
         (if (systemFlow) maxOf(settingSeconds, SYSTEM_FLOW_SECONDS) else settingSeconds) * 1000L
 
+    /**
+     * Grace before the vault locks once the app has left the screen, or null when nothing is open. An unlock still
+     * opening the vault counts as open: left alone, it would finish in the background and stay unlocked.
+     */
+    fun onBackground(unlocked: Boolean, opening: Boolean, settingSeconds: Int, systemFlow: Boolean): Long? =
+        if (unlocked || opening) graceMillis(settingSeconds, systemFlow) else null
+
     fun expired(backgroundAt: Long, now: Long, graceMillis: Long): Boolean =
         backgroundAt > 0L && now - backgroundAt >= graceMillis
 

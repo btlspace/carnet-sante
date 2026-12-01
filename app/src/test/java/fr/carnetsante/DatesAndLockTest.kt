@@ -53,4 +53,11 @@ class DatesAndLockTest {
         assertTrue(LockPolicy.expired(1_000L, 61_000L, 60_000L))
         assertEquals(LockPolicy.DEFAULT_SECONDS, LockPolicy.sanitize(42))
     }
+
+    @Test fun anUnlockStillOpeningTheVaultFollowsTheBackgroundPolicy() {
+        assertNull(LockPolicy.onBackground(unlocked = false, opening = false, settingSeconds = 0, systemFlow = false))
+        assertEquals(0L, LockPolicy.onBackground(unlocked = false, opening = true, settingSeconds = 0, systemFlow = false))
+        assertEquals(60_000L, LockPolicy.onBackground(unlocked = false, opening = true, settingSeconds = 60, systemFlow = false))
+        assertEquals(LockPolicy.SYSTEM_FLOW_SECONDS * 1000L, LockPolicy.onBackground(unlocked = true, opening = false, settingSeconds = 0, systemFlow = true))
+    }
 }

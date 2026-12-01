@@ -45,6 +45,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var master: ByteArray? = null
     private var collector: Job? = null
     private var operation: Job? = null
+    private var unlocking: Job? = null
     private var epoch = 0
     private var input: Triple<Uri, String, String>? = null
     private var prompt: ReminderPrompt? = null
@@ -52,6 +53,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var viewerClosed: CompletableDeferred<Unit>? = null
 
     fun message(text: String?) { mutableUi.update { it.copy(message = text) } }
+    /** An unlock is still opening the vault: [lock] cancels it. */
+    val opening: Boolean get() = unlocking?.isActive == true
     fun unlock() {
         if (ui.value.unlocked || ui.value.busy) return
         val expected = epoch
@@ -87,6 +90,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 if (!merged) message(ANSWERS_FAILED)
             }
         }
+        unlocking = operation
     }
     private fun observe(repo: VaultRepository) {
         collector?.cancel()
@@ -129,7 +133,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
     fun lock() {
-        epoch++; operation?.cancel(); collector?.cancel(); prompt = null
+        epoch++; operation?.cancel(); unlocking?.cancel(); collector?.cancel(); prompt = null
         val prior = repository; repository = null; master?.fill(0); master = null
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.restoreBytes?.fill(0)
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
