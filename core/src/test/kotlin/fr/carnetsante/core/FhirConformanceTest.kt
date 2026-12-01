@@ -19,7 +19,7 @@ class FhirConformanceTest {
                 ResultInput("Sérologie toxoplasmose", "Négatif", kind = ResultKind.QUALITATIVE, interpretation = "N"),
                 ResultInput("Aspect du sérum", "Limpide", kind = ResultKind.TEXT),
             )),
-            ClinicalInput(Category.EXAM, "Échographie abdominale", "2026-10-02", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie."),
+            ClinicalInput(Category.EXAM, "Échographie abdominale", "2026-10-02", "À jeun depuis la veille.", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie."),
                 results = listOf(ResultInput("Taille du foie", "14", "cm"))),
             ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2025-01-10", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "Le matin", "route" to "Voie orale", "times" to "08:00", "reminder" to "named")),
             ClinicalInput(Category.TREATMENT, "Amoxicilline 1 g", "2026-11-01", details = mapOf("status" to "completed", "dose" to "1 comprimé", "endDate" to "2026-11-08", "times" to "08:00,20:00")),
@@ -35,6 +35,7 @@ class FhirConformanceTest {
         ).map { if (it.category == Category.TREATMENT && it.details["reminder"] == "named") Clinical.create(p.id, it, id = "levothyrox") else Clinical.create(p.id, it) }
         val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = entries + detailed), Selection(p.id))
         assertTrue(bundle.toString().contains("\"effectivePeriod\":{\"start\":\"2026-11-01\",\"end\":\"2026-11-08\"}"), "a treatment with an end date is validated")
+        assertTrue(bundle.toString().contains("À jeun depuis la veille."), "the notes of an exam are validated")
         val context = FhirContext.forR4()
         val validator = context.newValidator().registerValidatorModule(FhirInstanceValidator(context))
         val result = validator.validateWithResult(bundle.toString())

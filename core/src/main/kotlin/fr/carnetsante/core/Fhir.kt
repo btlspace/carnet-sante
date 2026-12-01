@@ -128,7 +128,7 @@ object Fhir {
                         val doc = existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }
                         a.text("url") to doc.id
                     }.toMap()
-                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentRefs.values.distinct(), version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
+                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(item.resource) }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentRefs.values.distinct(), version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
                     entries.removeAll { it.id == entry.id }; entries += entry
                 }
             }

@@ -152,6 +152,8 @@ object Clinical {
                     // R4 reports have no note: the lab's comment or the exam conclusion goes to conclusion.
                     val conclusion = if (lab) input.notes.trim() else detail("conclusion")
                     if (conclusion.isNotEmpty()) put("conclusion", conclusion)
+                    // An exam's notes are not its conclusion: they go to a local extension, like a treatment's reminder.
+                    if (!lab && input.notes.isNotBlank()) putJsonArray("extension") { add(buildJsonObject { put("url", REPORT_NOTE_EXTENSION); put("valueString", input.notes) }) }
                 }
                 "MedicationStatement" -> {
                     put("status", detail("status")); put("medicationCodeableConcept", concept)
@@ -227,6 +229,16 @@ object Clinical {
         val measured = input.category in setOf(Category.MEASURE, Category.ACTIVITY)
         return Entry(id, profileId, input.category, input.title.trim(), input.date, input.notes, input.practitioner, resource = normalized, healthType = if (measured) m.type else "")
     }
+
+    /**
+     * Local extension holding the notes of an exam: an R4 DiagnosticReport has no `note`, and `conclusion` already holds
+     * the exam's conclusion. (The R5 cross-version extension is refused by the R4 validator.)
+     */
+    const val REPORT_NOTE_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/report-note"
+
+    /** Notes of a report written with [REPORT_NOTE_EXTENSION], blank when there are none. */
+    fun reportNotes(resource: JsonObject): String = resource.array("extension").mapNotNull { it as? JsonObject }
+        .filter { it.text("url") == REPORT_NOTE_EXTENSION }.map { it.text("valueString") }.filter { it.isNotBlank() }.joinToString("\n")
 
     /** Local extension holding a treatment's reminder mode (`on` or `named`); absent when there is no reminder. */
     const val REMINDER_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/reminder"

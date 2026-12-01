@@ -38,12 +38,13 @@ Notes du journal (système local `https://carnet.invalid/fhir/CodeSystem/journal
 
 Les heures de prise d'un traitement sont écrites dans `dosage[0].timing.repeat.timeOfDay` (`HH:MM:SS`, triées, sans doublon, 8 au maximum) ; le texte de fréquence reste dans `dosage[0].timing.code.text`.
 
-Extensions locales des traitements et des prises (applicatives, non présentées comme un profil standard) :
+Extensions locales des traitements, des prises et des examens (applicatives, non présentées comme un profil standard) :
 
 | Extension | Porte sur | Valeur |
 |---|---|---|
 | `https://carnet.invalid/fhir/StructureDefinition/reminder` | MedicationStatement | `valueCode` : `on` (rappel discret) ou `named` (rappel avec le nom du médicament) ; absente sans rappel |
 | `https://carnet.invalid/fhir/StructureDefinition/scheduled-time` | MedicationAdministration | `valueDateTime` : heure prévue de la prise répondant à un rappel |
 | `https://carnet.invalid/fhir/StructureDefinition/intake-dose` | MedicationAdministration | `valueString` : dose telle que saisie |
+| `https://carnet.invalid/fhir/StructureDefinition/report-note` | DiagnosticReport d'un examen | `valueString` : notes saisies, à côté de `conclusion` qui garde la conclusion de l'examen (un DiagnosticReport R4 n'a pas de `note`) ; pour une analyse, le commentaire reste dans `conclusion` |
 
 Une prise liée à un traitement le désigne par `supportingInformation` (`MedicationStatement/<id>`), suivi uniquement dans le même profil. FHIR R4 exige une dose ou un débit dans tout `dosage` (invariant `mad-1`) : `dosage` (`text` et `dose`) n'est écrit que lorsque la dose saisie est un seul nombre, éventuellement suivi d'une unité sans chiffre (« 1 comprimé », « 500 mg », « 2,5 ml », « 2 ») ; « 1/2 comprimé », « 1 à 2 comprimés » ou « 2x500 mg » n'ont pas de `dosage`. La dose saisie reste toujours dans l'extension `intake-dose`, et une ressource venue d'ailleurs sans cette extension est relue depuis `dosage.text`. Une prise importée retrouve son traitement par l'identifiant de l'entrée ou, à défaut, par l'identifiant source du traitement importé.

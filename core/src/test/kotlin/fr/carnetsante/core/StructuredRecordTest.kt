@@ -50,6 +50,20 @@ class StructuredRecordTest {
         assertEquals(emptyList<String>(), Clinical.resultLines(Clinical.create("p", ClinicalInput(Category.MEASURE, "Poids", "2026-11-17", measure = "Weight", value = "64"))))
     }
 
+    @Test fun examNotesSurviveExportAndImportBesideTheConclusion() {
+        val exam = Clinical.create("p", ClinicalInput(Category.EXAM, "IRM du genou", "2026-10-02", "Apporter les clichés de 2024.",
+            details = mapOf("examType" to "IRM", "conclusion" to "Discrète entorse.")))
+        assertEquals("Discrète entorse.", exam.resource.text("conclusion"))
+        val bundle = Fhir.export(Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(exam)), Selection("p"))
+        val preview = Fhir.preview(bundle.toString())
+        val again = Fhir.apply(Snapshot(profiles = listOf(Profile("q", "Alice"))), preview, mapOf(preview.patients.single().key to "q")).entries.single { it.resource.text("resourceType") == "DiagnosticReport" }
+        assertEquals(Category.EXAM, again.category)
+        assertEquals("Apporter les clichés de 2024.", again.notes)
+        assertEquals("Discrète entorse.", Clinical.details(again)["conclusion"])
+        // Without notes, nothing is written.
+        assertFalse("extension" in Clinical.create("p", ClinicalInput(Category.EXAM, "IRM", "2026-10-02", details = mapOf("conclusion" to "RAS"))).resource)
+    }
+
     @Test fun manualLabReportNeedsAtLeastOneResultAndValidRanges() {
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17")) }
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("Fer", "abc")))) }
