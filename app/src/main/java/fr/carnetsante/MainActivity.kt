@@ -36,13 +36,15 @@ class MainActivity : FragmentActivity() {
     private val vm: CarnetViewModel by viewModels()
     private var requestedType = "pdf"
     private var requestedProfile = ""
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.receiveInput(uri, requestedType, requestedProfile) }
+    // Each result ends the system flow it was launched for: a dialog that leaves the activity started (the notification
+    // permission) never goes through onStart, so its exemption from the lock delay would otherwise last until the next one.
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> systemFlow = false; if (uri != null) vm.receiveInput(uri, requestedType, requestedProfile) }
     private val saver = registerForActivityResult(object : ActivityResultContract<Pair<String, String>, Uri?>() {
         override fun createIntent(context: Context, input: Pair<String, String>): Intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.second).putExtra(Intent.EXTRA_TITLE, input.first)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
-    }) { vm.saveOutput(it) }
-    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.") }
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.resumed() }
+    }) { systemFlow = false; vm.saveOutput(it) }
+    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { systemFlow = false; vm.message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.") }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { systemFlow = false; vm.resumed() }
     private var authenticating = false
     private lateinit var prompt: BiometricPrompt
     // Background lock: a grace period instead of locking on every onStop (file picker, app switch, rotation).

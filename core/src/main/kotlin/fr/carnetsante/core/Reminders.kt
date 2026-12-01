@@ -45,6 +45,8 @@ object Reminders {
      * still trusted: further ahead, it was written while the clock was wrong and is ignored (the clock was set back by more
      * than a correction). Within it, a clock set back brings back no answered or delivered dose; the price is a silent
      * window: in the worst case, no reminder for [AHEAD_HOURS] (3 h) after the clock is set back by just under that much.
+     * Set back by more, those instants are dropped: a dose already answered or notified under the wrong clock can then be
+     * notified again.
      */
     const val AHEAD_HOURS = LATE_HOURS + 1
     /** Reminder modes that notify: discreet ("on") and with the medication's name ("named"). */
