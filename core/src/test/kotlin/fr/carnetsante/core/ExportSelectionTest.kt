@@ -30,4 +30,8 @@ class ExportSelectionTest {
         val zip = Exports.zip(state, Selection("a"), documents)
         assertTrue(zip.isNotEmpty())
     }
+    @Test fun categoriesSetNarrowsTheSelection() {
+        assertEquals(setOf(Category.LAB), state.select(Selection("a", categories = setOf(Category.LAB))).map { it.category }.toSet())
+        assertEquals(state.select(Selection("a")), state.select(Selection("a", categories = null)))
+    }
 }

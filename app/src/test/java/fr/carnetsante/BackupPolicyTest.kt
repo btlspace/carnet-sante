@@ -37,6 +37,7 @@ class BackupPolicyTest {
     @Test fun labels() {
         assertEquals("Aucune sauvegarde", lastLabel(BackupState(), today)); assertEquals("Dernière sauvegarde aujourd'hui", lastLabel(BackupState(d(0)), today))
         assertEquals("Dernière sauvegarde hier", lastLabel(BackupState(d(1)), today)); assertEquals("Dernière sauvegarde il y a 47 jours", lastLabel(BackupState(d(47)), today))
+        assertEquals("Dernière sauvegarde aujourd'hui", lastLabel(BackupState(d(-2)), today))
         assertEquals("1 modification depuis.", text(BackupState(d(31), 1), BackupAdvice.URGE)); assertEquals("3 modifications depuis.", text(BackupState(d(31), 3), BackupAdvice.URGE))
         assertEquals("20 modifications ne sont protégées par aucune sauvegarde.", text(BackupState(changes = 20), BackupAdvice.URGE))
     }

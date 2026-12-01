@@ -72,4 +72,33 @@ class SummaryDocTest {
         assertFalse("Latex" in text(all))
         assertEquals(listOf(PdfBlock.Row("Grippe saisonnière", "20 oct. 2025")), section(all, "VACCINATIONS"))
     }
+
+    @Test fun uncheckedCategoryHasNoSectionAndNoDetail() {
+        val allergy = make(Category.ALLERGY, "Pénicilline", "2010")
+        val vaccine = make(Category.VACCINE, "Grippe saisonnière", "2025-10-20")
+        val all = blocks(state(allergy, vaccine), Selection("a", categories = setOf(Category.ALLERGY, Category.TREATMENT)))
+        assertEquals(listOf("ALLERGIES", "TRAITEMENTS EN COURS", "DÉTAIL"), headings(all))
+        assertTrue(PdfBlock.Text("Rubriques : Allergies, Traitements", muted = true) in all)
+        assertFalse("Grippe saisonnière" in text(all))
+        assertTrue(PdfBlock.Text("Rubriques : Allergies, Traitements", muted = true) !in blocks(state(allergy, vaccine)))
+    }
+
+    @Test fun periodLimitsTheDetailButNotCurrentTreatments() {
+        val old = make(Category.TREATMENT, "Lévothyroxine", "2020-01-01", mapOf("status" to "active"))
+        val recent = make(Category.CONSULTATION, "Consultation de suivi", "2026-10-15")
+        val all = blocks(state(old, recent), Selection("a", from = "2026-09-01", to = "2026-12-01"))
+        assertEquals(listOf(PdfBlock.Row("Lévothyroxine", "")), section(all, "TRAITEMENTS EN COURS"))
+        val detail = text(section(all, "DÉTAIL"))
+        assertFalse("Lévothyroxine" in detail); assertTrue("Consultation de suivi" in detail)
+        assertTrue(PdfBlock.Text("Détail : Du 01/09/2026 au 01/12/2026", muted = true) in all)
+        assertTrue(blocks(state(old, recent)).none { it is PdfBlock.Text && it.text.startsWith("Détail :") })
+    }
+
+    @Test fun latestLabReportIsTakenInThePeriod() {
+        val inPeriod = make(Category.LAB, "Bilan de septembre", "2026-09-10", results = listOf(ResultInput("Ferritine", "250", "µg/L", low = "30", high = "200")))
+        val after = make(Category.LAB, "Bilan de novembre", "2026-11-20", results = listOf(ResultInput("Ferritine", "90", "µg/L", low = "30", high = "200")))
+        val lab = section(blocks(state(inPeriod, after), Selection("a", from = "2026-09-01", to = "2026-10-31")), "DERNIER BILAN BIOLOGIQUE")
+        assertEquals(PdfBlock.Text("Bilan de septembre · 10 sept. 2026"), lab.first())
+        assertTrue(lab.any { it is PdfBlock.Row && it.label == "Ferritine" })
+    }
 }

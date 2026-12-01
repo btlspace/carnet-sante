@@ -104,7 +104,7 @@ import fr.carnetsante.core.*
             Spacer(Modifier.height(16.dp))
         }
     }
-    if (export) ExportDialog(Selection(ui.selectedProfile), ui.snapshot, ui.busy, { export = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile), password); export = false }
+    if (export) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { export = false }) { format, selection, password -> vm.export(format, selection, password); export = false }
 }
 
 /** Leading icon of a [ListRow] placed like the icon of an [ActionItem] beside it. */

@@ -41,7 +41,7 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
     val links: List<Link> = emptyList(), val sync: SyncConfig = SyncConfig(),
     val pendingDeletes: List<PendingDelete> = emptyList()
 )
-data class Selection(val profileId: String, val category: Category? = null, val from: String = "", val to: String = "", val dossierId: String? = null, val source: Source? = null, val query: String = "", val includeInactive: Boolean = false)
+data class Selection(val profileId: String, val category: Category? = null, val from: String = "", val to: String = "", val dossierId: String? = null, val source: Source? = null, val query: String = "", val includeInactive: Boolean = false, val categories: Set<Category>? = null)
 
 fun Snapshot.validate(): Snapshot {
     require(version == 1) { "Version de sauvegarde non prise en charge." }
@@ -63,6 +63,7 @@ fun Snapshot.select(s: Selection): List<Entry> {
     val linked = s.dossierId?.let { id -> links.filter { it.dossierId == id }.map { it.entryId }.toSet() }
     return entries.filter { e ->
         e.profileId == s.profileId && (s.includeInactive || e.active) && (s.category == null || e.category == s.category) &&
+            (s.categories == null || e.category in s.categories) &&
             (s.source == null || s.source == e.source) && (linked == null || e.id in linked) &&
             (s.from.isEmpty() || e.date.take(10) >= s.from) && (s.to.isEmpty() || e.date.take(10) <= s.to) &&
             (s.query.isBlank() || Clinical.searchText(e).contains(s.query, ignoreCase = true))

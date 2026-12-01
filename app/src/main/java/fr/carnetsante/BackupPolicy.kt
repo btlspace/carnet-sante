@@ -25,7 +25,8 @@ object BackupPolicy {
 
     fun lastLabel(state: BackupState, today: LocalDate): String {
         val last = state.lastDay ?: return "Aucune sauvegarde"
-        return when (val days = today.toEpochDay() - last) {
+        // A clock set back since the backup would give a negative count: it reads as today.
+        return when (val days = (today.toEpochDay() - last).coerceAtLeast(0L)) {
             0L -> "Dernière sauvegarde aujourd'hui"
             1L -> "Dernière sauvegarde hier"
             else -> "Dernière sauvegarde il y a $days jours"

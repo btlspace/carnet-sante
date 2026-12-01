@@ -110,5 +110,5 @@ import fr.carnetsante.core.*
     }
     detail?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { detail = null }, { editingEntry = e; detail = null }) } }
     editingEntry?.let { e -> EntryForm(e, onDismiss = { editingEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editingEntry = null } }
-    if (exporting && folder != null) ExportDialog(Selection(ui.selectedProfile, dossierId = folder.id), ui.snapshot, ui.busy, { exporting = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile, dossierId = folder.id), password); exporting = false }
+    if (exporting && folder != null) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id) { format, selection, password -> vm.export(format, selection, password); exporting = false }
 }
