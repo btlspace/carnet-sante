@@ -311,7 +311,7 @@ private fun emptyText(category: Category) = when (category) {
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Text("Les mesures (tension, glycémie…) se saisissent dans l'onglet Mesures, le poids et la taille dans le profil.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Les mesures (tension, glycémie…) se saisissent dans l'onglet Mesures, le poids et la taille dans votre profil (touchez votre nom en haut de l'écran, puis Profil et réglages).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

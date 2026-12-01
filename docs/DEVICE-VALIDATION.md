@@ -24,15 +24,17 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 14. Journal → Exporter avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
 15. Profil associé à Health Connect avec lecture du sommeil, nuit écrite par une montre avec phases : la carte Nuit dernière affiche durée et phases après synchronisation ; une note s'enregistre et ressort dans l'export Sommeil par semaine.
 16. Journal → Nouvelle humeur : toucher une seule fois le curseur Stress (non renseigné) vers 7 sans glisser : la valeur affichée et enregistrée est 7, pas 0. Toucher tout à gauche : 0.
+17. Navigation : quatre onglets (Carnet, Mesures, Journal, Suivis). Toucher le nom en haut de l'écran, puis « Profil et réglages » : la page du profil s'ouvre en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Journal.
+18. Pendant l'ouverture du coffre (juste après l'empreinte), passer à une autre appli, verrouillage « Immédiatement » : au retour, le déverrouillage est redemandé ; avec « Après 1 minute », le coffre est verrouillé au retour après plus d'une minute.
 
 ## Rappels de médicaments
 - [ ] Traitement en cours, rappel discret à H+2 min, écran éteint : notification « Rappel de prise · Prévue à HH:MM », aucun nom visible sur l'écran verrouillé.
-- [ ] `adb shell dumpsys deviceidle force-idle` puis attente de l'heure : la notification arrive (heure exacte autorisée) ou à quelques minutes près (refusée, avis dans Réglages).
+- [ ] `adb shell dumpsys deviceidle force-idle` puis attente de l'heure : la notification arrive (heure exacte autorisée) ou à quelques minutes près (refusée, avis dans Profil et réglages → Réglages).
 - [ ] « Pris » sur la notification, coffre verrouillé, puis déverrouillage : une prise apparaît dans « Prises du jour », une seule même après un second « Pris ».
 - [ ] « Plus tard » : la notification revient 10 minutes après.
 - [ ] Redémarrage du téléphone, puis changement manuel de fuseau horaire : le rappel suivant sonne à l'heure locale prévue.
 - [ ] Traitement passé à « Suspendu » ou supprimé : plus de notification.
-- [ ] Notifications refusées : Réglages → « Rappels de médicaments » l'indique avec un bouton pour corriger.
+- [ ] Notifications refusées : nom en haut de l'écran → Profil et réglages → Réglages → « Rappels de médicaments » l'indique avec un bouton pour corriger.
 - [ ] `adb shell run-as fr.carnetsante cat shared_prefs/carnet_reminders.xml` en mode discret : ni nom de médicament ni prénom.
 - [ ] Heure exacte refusée, appli ouverte entre l'heure prévue et l'arrivée tardive du rappel : le rappel arrive quand même.
 - [ ] Rappel manqué téléphone éteint : affiché une seule fois après le redémarrage s'il a moins de 2 heures de retard, sinon pas affiché.

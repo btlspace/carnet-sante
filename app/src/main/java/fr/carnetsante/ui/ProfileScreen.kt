@@ -21,10 +21,14 @@ import fr.carnetsante.core.*
 
 private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "other" to "Autre")
 
-/** Who the record is for: identity, body metrics (weight, height, BMI), family members and the app settings. */
+/**
+ * « Profil et réglages », opened from the profile sheet (touch the name at the top of the screen): who the record is
+ * for (identity, body metrics), family members and the app settings. Also reachable without any profile, for a restore.
+ */
 @Composable fun ProfileScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit,
     onPrivacy: () -> Unit, onEditProfile: (Profile?) -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit,
+    onBack: () -> Unit,
 ) {
     var route by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
@@ -40,72 +44,75 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
             return
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (profile != null) {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ProfileAvatar(profile.name, 64.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(profile.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        val facts = listOfNotNull(
-                            Dates.age(profile.birthDate).ifEmpty { null },
-                            profile.birthDate.takeIf { it.isNotBlank() }?.let { "${when (profile.gender) { "female" -> "Née"; "male" -> "Né"; else -> "Naissance :" }} ${if (it.length == 10) "le " else "en "}${Dates.display(it)}".replace(": le ", ": ").replace(": en ", ": ") },
-                            sexLabels[profile.gender],
-                        )
-                        Text(facts.joinToString(" · ").ifEmpty { "Date de naissance non renseignée" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxSize()) {
+        SubHeader("Profil et réglages", onBack, subtitle = profile?.name)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (profile != null) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ProfileAvatar(profile.name, 64.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(profile.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val facts = listOfNotNull(
+                                Dates.age(profile.birthDate).ifEmpty { null },
+                                profile.birthDate.takeIf { it.isNotBlank() }?.let { "${when (profile.gender) { "female" -> "Née"; "male" -> "Né"; else -> "Naissance :" }} ${if (it.length == 10) "le " else "en "}${Dates.display(it)}".replace(": le ", ": ").replace(": en ", ": ") },
+                                sexLabels[profile.gender],
+                            )
+                            Text(facts.joinToString(" · ").ifEmpty { "Date de naissance non renseignée" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { onEditProfile(profile) }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier le profil") }
                     }
-                    IconButton(onClick = { onEditProfile(profile) }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier le profil") }
                 }
-            }
 
-            SectionLabel("Corps")
-            MeasureCard("Weight", weight) { route = "Weight" }
-            MeasureCard("Height", height) { route = "Height" }
-            val bmi = HealthData.bmiFrom(weight.firstOrNull(), height.firstOrNull())
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    IconBadge(Icons.Outlined.Speed, Category.MEASURE.tone())
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Indice de masse corporelle", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (bmi == null) Text("Calculé dès qu'un poids et une taille sont saisis", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else {
-                            Text(HealthData.number(bmi, 1), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            Text(HealthData.bmiLabel(bmi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionLabel("Corps")
+                MeasureCard("Weight", weight) { route = "Weight" }
+                MeasureCard("Height", height) { route = "Height" }
+                val bmi = HealthData.bmiFrom(weight.firstOrNull(), height.firstOrNull())
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        IconBadge(Icons.Outlined.Speed, Category.MEASURE.tone())
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Indice de masse corporelle", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (bmi == null) Text("Calculé dès qu'un poids et une taille sont saisis", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            else {
+                                Text(HealthData.number(bmi, 1), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                Text(HealthData.bmiLabel(bmi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
+            } else {
+                EmptyState("Aucun profil", "Créez votre profil pour commencer le carnet.", Icons.Outlined.PersonAdd) {
+                    Button(onClick = { onEditProfile(null) }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
+                }
             }
-        } else {
-            EmptyState("Aucun profil", "Créez votre profil pour commencer le carnet.", Icons.Outlined.PersonAdd) {
-                Button(onClick = { onEditProfile(null) }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
-            }
-        }
 
-        val others = ui.snapshot.profiles.filter { it.id != ui.selectedProfile }.sortedBy { it.name.lowercase() }
-        Section("Famille", Modifier.padding(top = 14.dp)) {
-            others.forEach { p ->
-                ListItem(
-                    headlineContent = { Text(p.name) },
-                    supportingContent = { Text(Dates.age(p.birthDate).ifEmpty { "Afficher ce profil" }) },
-                    leadingContent = { ProfileAvatar(p.name) },
-                    trailingContent = { Icon(Icons.Outlined.SwapHoriz, "Afficher ce profil") },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Afficher ce profil") { vm.selectProfile(p.id) },
-                )
+            val others = ui.snapshot.profiles.filter { it.id != ui.selectedProfile }.sortedBy { it.name.lowercase() }
+            Section("Famille", Modifier.padding(top = 14.dp)) {
+                others.forEach { p ->
+                    ListItem(
+                        headlineContent = { Text(p.name) },
+                        supportingContent = { Text(Dates.age(p.birthDate).ifEmpty { "Afficher ce profil" }) },
+                        leadingContent = { ProfileAvatar(p.name) },
+                        trailingContent = { Icon(Icons.Outlined.SwapHoriz, "Afficher ce profil") },
+                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Afficher ce profil") { vm.selectProfile(p.id) },
+                    )
+                }
+                ActionItem(Icons.Outlined.PersonAdd, "Ajouter un membre de la famille", "Un carnet séparé pour chaque personne", enabled = !ui.busy) { onEditProfile(null) }
             }
-            ActionItem(Icons.Outlined.PersonAdd, "Ajouter un membre de la famille", "Un carnet séparé pour chaque personne", enabled = !ui.busy) { onEditProfile(null) }
-        }
 
-        Section("Application", Modifier.padding(top = 14.dp)) {
-            ActionItem(Icons.Outlined.Settings, "Réglages", "Verrouillage, sauvegarde, import, Health Connect") { route = "settings" }
-            ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité", "Ce que l'application fait de vos données", onClick = onPrivacy)
-            ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", onClick = vm::lock)
+            Section("Application", Modifier.padding(top = 14.dp)) {
+                ActionItem(Icons.Outlined.Settings, "Réglages", "Verrouillage, sauvegarde, import, Health Connect") { route = "settings" }
+                ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité", "Ce que l'application fait de vos données", onClick = onPrivacy)
+                ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", onClick = vm::lock)
+            }
+            if (profile != null) TextButton(onClick = { removing = true }, enabled = !ui.busy, modifier = Modifier.padding(top = 8.dp)) {
+                Icon(Icons.Outlined.PersonRemove, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(8.dp))
+                Text("Supprimer le profil de ${profile.name}", color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(24.dp))
         }
-        if (profile != null) TextButton(onClick = { removing = true }, enabled = !ui.busy, modifier = Modifier.padding(top = 8.dp)) {
-            Icon(Icons.Outlined.PersonRemove, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(8.dp))
-            Text("Supprimer le profil de ${profile.name}", color = MaterialTheme.colorScheme.error)
-        }
-        Spacer(Modifier.height(24.dp))
     }
     if (removing && profile != null) Confirm(
         "Supprimer ${profile.name} ?",

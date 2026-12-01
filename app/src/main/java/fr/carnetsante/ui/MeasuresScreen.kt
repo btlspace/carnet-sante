@@ -58,7 +58,7 @@ import java.time.ZoneId
             item("activity") { SectionLabel("Activité et sommeil") }
             items(HealthData.activityTypes, key = { it }) { type -> MeasureCard(type, activity[type].orEmpty(), aggregates = linkedTotals(ui, type)) { opened = type } }
             item("note") {
-                Text("Le poids, la taille et l'IMC sont dans l'onglet Profil. Les données lues dans Health Connect en double (même mesure écrite par deux applications) ne sont affichées qu'une fois.",
+                Text("Le poids, la taille et l'IMC sont dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages. Les données lues dans Health Connect en double (même mesure écrite par deux applications) ne sont affichées qu'une fois.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             }
         }
@@ -159,7 +159,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
             if (measureType != null) IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter : $title") }
         }
         if (entries.isEmpty()) {
-            EmptyState("Aucune mesure", "Saisissez une valeur ou autorisez la lecture de ce type dans Health Connect (Profil › Réglages).", icon) {
+            EmptyState("Aucune mesure", "Saisissez une valeur ou autorisez la lecture de ce type dans Health Connect : touchez votre nom en haut de l'écran, puis Profil et réglages, puis Réglages.", icon) {
                 if (measureType != null) Button(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter une mesure") }
             }
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -314,7 +314,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Text("Le poids et la taille se saisissent dans l'onglet Profil.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

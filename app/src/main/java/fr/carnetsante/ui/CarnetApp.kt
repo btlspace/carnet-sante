@@ -1,5 +1,6 @@
 package fr.carnetsante.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,10 +34,9 @@ import fr.carnetsante.core.*
 private data class Tab(val title: String, val icon: ImageVector)
 private val tabs = listOf(
     Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
-    Tab("Journal", Icons.Outlined.Today), Tab("Suivis", Icons.Outlined.FolderOpen), Tab("Profil", Icons.Outlined.AccountCircle),
+    Tab("Journal", Icons.Outlined.Today), Tab("Suivis", Icons.Outlined.FolderOpen),
 )
 private const val JOURNAL_TAB = 2
-private const val PROFILE_TAB = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(
@@ -46,13 +46,16 @@ private const val PROFILE_TAB = 4
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The profile page (identity, body metrics, family, settings): opened from the profile sheet, full screen, without tabs.
+    var profilePage by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = profilePage) { profilePage = false }
     var profileSheet by remember { mutableStateOf(false) }
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     // A reminder notification was tapped: its dose is answered from the Journal tab.
-    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) tab = JOURNAL_TAB }
+    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; tab = JOURNAL_TAB } }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -60,7 +63,10 @@ private const val PROFILE_TAB = 4
     }
     Scaffold(
         topBar = {
-            Column {
+            if (profilePage) Column {
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else Column {
                 TopAppBar(
                     title = {
                         if (profile != null) ProfileSwitcher(profile) { profileSheet = true }
@@ -72,34 +78,39 @@ private const val PROFILE_TAB = 4
             }
         },
         bottomBar = {
-            NavigationBar {
+            if (!profilePage) NavigationBar {
                 tabs.forEachIndexed { index, item ->
-                    NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
+                    NavigationBarItem(selected = tab == index || (index == 0 && tab !in tabs.indices), onClick = { tab = index }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
                 }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            if (profile == null && tab != PROFILE_TAB) {
+            if (profilePage) key(ui.selectedProfile) {
+                ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
+                    onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms, onBack = { profilePage = false })
+            } else if (profile == null) {
+                // Without a profile, the page still leads to the settings: restoring a backup, importing.
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                     EmptyState("Bienvenue dans votre carnet", "Commencez par votre profil, puis ajoutez ceux des membres de votre famille.", Icons.Outlined.FamilyRestroom) {
-                        Button(onClick = { editingProfile = null; profileForm = true }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { editingProfile = null; profileForm = true }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
+                            OutlinedButton(onClick = { profilePage = true }) { Icon(Icons.Outlined.Settings, null); Spacer(Modifier.width(8.dp)); Text("Réglages et sauvegardes") }
+                        }
                     }
                 }
             } else key(ui.selectedProfile, tab) {
                 when (tab) {
-                    0 -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                     1 -> MeasuresScreen(ui, vm)
                     JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
                     3 -> DossiersScreen(ui, vm, onAllowNotifications)
-                    PROFILE_TAB -> ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
-                        onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms)
+                    else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                 }
             }
         }
     }
-    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onSelect = { profileSheet = false; vm.selectProfile(it) },
+    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; profilePage = true }, onSelect = { profileSheet = false; vm.selectProfile(it) },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onEdit = { profileSheet = false; editingProfile = profile; profileForm = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
@@ -150,7 +161,7 @@ private const val PROFILE_TAB = 4
 
 @Composable private fun ProfileSwitcher(profile: Profile, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Changer de profil", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Changer de profil, ou ouvrir Profil et réglages", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProfileAvatar(profile.name, 36.dp)
@@ -164,9 +175,14 @@ private const val PROFILE_TAB = 4
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onEdit: () -> Unit) {
+@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onEdit: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            // What the Profil tab used to show: identity, weight, height and BMI, family, settings.
+            ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.let { current ->
+                ActionItem(Icons.Outlined.ManageAccounts, "Profil et réglages", current.name, onClick = onOpenProfile)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            }
             Text("Profils du carnet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             ui.snapshot.profiles.sortedBy { it.name.lowercase() }.forEach { p ->
                 val selected = p.id == ui.selectedProfile
