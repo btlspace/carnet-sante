@@ -1,5 +1,6 @@
 package fr.carnetsante.ui
 
+import fr.carnetsante.core.fhirDateTime
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -29,7 +30,7 @@ object Dates {
 
     /** FHIR dateTime for a measure taken at this local date and time, with the device's offset at that moment. */
     fun dateTime(date: LocalDate, time: LocalTime, zone: ZoneId = ZoneId.systemDefault()): String =
-        LocalDateTime.of(date, time.withSecond(0).withNano(0)).atZone(zone).toOffsetDateTime().toString()
+        LocalDateTime.of(date, time.withSecond(0).withNano(0)).atZone(zone).toOffsetDateTime().let(::fhirDateTime)
 
     /** Local date and time of a FHIR dateTime, as the user would read it on this device. */
     fun localDateTime(value: String, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =

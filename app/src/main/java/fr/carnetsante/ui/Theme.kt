@@ -86,7 +86,7 @@ private fun Category.hue(): Hue = when (this) {
     Category.TREATMENT, Category.PRESCRIPTION -> Hue.VIOLET
     Category.ALLERGY -> Hue.RED
     Category.VACCINE -> Hue.GREEN
-    Category.CONDITION, Category.CONSULTATION -> Hue.AMBER
+    Category.CONDITION, Category.CONSULTATION, Category.MOOD -> Hue.AMBER
     Category.DOCUMENT, Category.OTHER -> Hue.GREY
 }
 
@@ -104,6 +104,7 @@ val Category.icon: ImageVector get() = when (this) {
     Category.EXAM -> Icons.Outlined.Biotech
     Category.DOCUMENT -> Icons.Outlined.Description
     Category.ACTIVITY -> Icons.AutoMirrored.Outlined.DirectionsRun
+    Category.MOOD -> Icons.Outlined.Mood
     Category.OTHER -> Icons.Outlined.Category
 }
 
@@ -120,6 +121,7 @@ val Category.addLabel: String get() = when (this) {
     Category.EXAM -> "Examen"
     Category.DOCUMENT -> "Document"
     Category.ACTIVITY -> "Activité ou sommeil"
+    Category.MOOD -> "Humeur"
     Category.OTHER -> "Autre"
 }
 

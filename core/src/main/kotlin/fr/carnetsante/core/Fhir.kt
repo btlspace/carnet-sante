@@ -276,7 +276,7 @@ object Fhir {
     fun title(r: JsonObject): String = r.text("description").ifBlank { r.obj("code").text("text") }.ifBlank { r.obj("medicationCodeableConcept").text("text") }.ifBlank { r.obj("vaccineCode").text("text") }.ifBlank { r.obj("code").array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() }.ifBlank { r.text("resourceType") }
     fun date(r: JsonObject): String = listOf("effectiveDateTime", "onsetDateTime", "occurrenceDateTime", "performedDateTime", "authoredOn", "date", "issued").firstNotNullOfOrNull { r.text(it).ifBlank { null } } ?: r.obj("period").text("start").ifBlank { r.obj("effectivePeriod").text("start") }
     fun category(r: JsonObject): Category = when (r.text("resourceType")) {
-        "Observation" -> if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
+        "Observation" -> if (Journal.code(r) == "mood") Category.MOOD else if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
         "MedicationStatement" -> Category.TREATMENT; "MedicationRequest" -> Category.PRESCRIPTION
         "Condition" -> Category.CONDITION; "AllergyIntolerance" -> Category.ALLERGY; "Immunization" -> Category.VACCINE
         "Encounter" -> Category.CONSULTATION; "Procedure" -> Category.EXAM

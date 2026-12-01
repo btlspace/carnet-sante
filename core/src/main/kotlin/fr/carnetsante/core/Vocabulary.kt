@@ -9,15 +9,19 @@ data class Option(val code: String, val label: String)
  * How a field is entered:
  * - [CHOICE]: fixed list, the code is stored (FHIR coded value);
  * - [SUGGEST]: free text with suggestions, so wording stays consistent without forbidding anything else;
- * - [TEXT]: free text; [LONG_TEXT]: several lines; [DATE]: calendar.
+ * - [TEXT]: free text; [LONG_TEXT]: several lines; [DATE]: calendar; [SCALE]: slider from 0 to 10, blank when not set.
  */
-enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE }
+enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE, SCALE }
 
 data class FieldSpec(
     val key: String, val label: String, val kind: FieldKind, val options: List<Option> = emptyList(),
     val default: String = "", val supporting: String? = null,
 ) {
-    fun display(value: String): String = if (kind == FieldKind.CHOICE) options.find { it.code == value }?.label ?: value else value
+    fun display(value: String): String = when (kind) {
+        FieldKind.CHOICE -> options.find { it.code == value }?.label ?: value
+        FieldKind.SCALE -> "$value/10"
+        else -> value
+    }
 }
 
 /** Laboratory analyte: LOINC code (for the default unit family), default unit and the units of the same kind. */
@@ -181,6 +185,14 @@ object Vocabulary {
     )
     val conditionStatuses = listOf(Option("active", "Actif"), Option("remission", "En rémission"), Option("resolved", "Guéri ou terminé"), Option("inactive", "Inactif"))
 
+    // ---- Journal ----
+
+    val moodLevels = listOf(Option("1", "Très triste"), Option("2", "Triste"), Option("3", "Neutre"), Option("4", "Content"), Option("5", "Joyeux"))
+    val moodFactors = listOf(
+        Option("stress", "Stress"), Option("anxiety", "Anxiété"), Option("fatigue", "Fatigue"),
+        Option("energy", "Énergie"), Option("boredom", "Ennui"), Option("irritability", "Irritabilité"),
+    )
+
     /** Fields of each record category, in form order. Measures, activity and documents have none. */
     fun fields(category: Category): List<FieldSpec> = when (category) {
         Category.CONSULTATION -> listOf(
@@ -221,6 +233,7 @@ object Vocabulary {
             FieldSpec("clinicalStatus", "Statut", FieldKind.CHOICE, conditionStatuses, "active"),
             FieldSpec("endDate", "Date de fin ou de guérison", FieldKind.DATE),
         )
+        Category.MOOD -> moodFactors.map { FieldSpec(it.code, it.label, FieldKind.SCALE) }
         else -> emptyList()
     }
 

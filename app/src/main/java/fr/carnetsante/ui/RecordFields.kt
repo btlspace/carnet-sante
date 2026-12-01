@@ -42,6 +42,7 @@ import fr.carnetsante.core.*
             FieldKind.SUGGEST -> SuggestField(spec.label, value, { onChange(spec.key, it) }, spec.options.map { it.label }, supporting = spec.supporting)
             FieldKind.TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, supporting = spec.supporting)
             FieldKind.LONG_TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, 3, supporting = spec.supporting)
+            FieldKind.SCALE -> ScaleField(spec.label, value, { onChange(spec.key, it) })
             FieldKind.DATE -> {
                 val partial = value.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
                 DateField(spec.label, Dates.parseDay(value), { onChange(spec.key, it?.toString().orEmpty()) }, allowClear = true, placeholder = "Facultatif",

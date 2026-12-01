@@ -74,6 +74,7 @@ object Clinical {
     fun create(profileId: String, input: ClinicalInput, id: String = newId(), requireResults: Boolean = true): Entry {
         require(input.title.isNotBlank()) { "Indiquez un titre." }
         require(validDate(input.date)) { "Date attendue : AAAA, AAAA-MM, AAAA-MM-JJ ou date et heure avec fuseau." }
+        if (input.category in Journal.categories) return Journal.create(profileId, input, id)
         val m = measures.single { it.type == input.measure }
         fun number(value: String): Double = value.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: throw IllegalArgumentException("Valeur numérique attendue.")
         fun quantity(v: Double, unit: String, ucum: String? = null) = buildJsonObject {
@@ -99,6 +100,7 @@ object Clinical {
             Category.ALLERGY -> "AllergyIntolerance"; Category.VACCINE -> "Immunization"
             Category.CONDITION -> "Condition"; Category.CONSULTATION -> "Encounter"
             Category.DOCUMENT -> "DocumentReference"; Category.OTHER -> "Basic"
+            Category.MOOD -> "Observation" // handled by Journal.create above
         }
         if (input.category == Category.LAB && requireResults) require(results.isNotEmpty()) { "Ajoutez au moins un résultat, ou importez le compte rendu en PDF." }
         val resource = buildJsonObject {
@@ -294,6 +296,7 @@ object Clinical {
 
     /** Category-specific fields read back from the FHIR resource, keyed like [Vocabulary.fields]. */
     fun details(entry: Entry): Map<String, String> {
+        if (entry.category in Journal.categories) return Journal.details(entry)
         val r = entry.resource
         fun status(key: String) = r.obj(key).array("coding").firstOrNull()?.jsonObject?.text("code").orEmpty()
         val values = when (r.text("resourceType")) {
@@ -343,6 +346,7 @@ object Clinical {
     fun value(entry: Entry): Double? = (entry.resource.obj("valueQuantity")["value"] as? JsonPrimitive)?.doubleOrNull
     fun unit(entry: Entry): String = entry.resource.obj("valueQuantity").text("unit")
     fun summary(entry: Entry): String {
+        if (entry.category in Journal.categories) return Journal.summary(entry)
         if (entry.resource.text("resourceType") == "DiagnosticReport") {
             val results = results(entry)
             return when (results.size) { 0 -> ""; 1 -> formatResult(results.single()); else -> "${results.size} résultats" }

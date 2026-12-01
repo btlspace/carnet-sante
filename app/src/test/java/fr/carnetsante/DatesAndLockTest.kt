@@ -19,9 +19,9 @@ class DatesAndLockTest {
 
     @Test fun measureDateTimeUsesLocalOffsetAndIsValidFhir() {
         val winter = Dates.dateTime(LocalDate.of(2026, 11, 17), LocalTime.of(9, 30, 42), paris)
-        assertEquals("2026-11-17T09:30+01:00", winter)
+        assertEquals("2026-11-17T09:30:00+01:00", winter)
         assertTrue(validDate(winter))
-        assertEquals("2026-07-01T08:00+02:00", Dates.dateTime(LocalDate.of(2026, 7, 1), LocalTime.of(8, 0), paris))
+        assertEquals("2026-07-01T08:00:00+02:00", Dates.dateTime(LocalDate.of(2026, 7, 1), LocalTime.of(8, 0), paris))
         assertEquals(LocalTime.of(9, 30), Dates.localDateTime(winter, paris)!!.toLocalTime())
     }
 

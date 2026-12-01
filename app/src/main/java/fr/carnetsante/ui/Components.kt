@@ -79,6 +79,33 @@ import java.time.LocalTime
     )
 }
 
+/**
+ * A 0 to 10 slider that can stay unset ([value] blank). While unset it is dimmed and the first touch sets the value;
+ * "Effacer" brings it back to unset, because "not filled in" is different from 0.
+ */
+@Composable fun ScaleField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val level = value.toIntOrNull()?.coerceIn(0, 10)
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            if (level == null) Text("Non renseigné", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            else Text("$level/10", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            if (level != null) IconButton(onClick = { onChange("") }) { Icon(Icons.Outlined.Close, "Effacer $label") }
+        }
+        Slider(
+            value = (level ?: 0).toFloat(), onValueChange = { onChange(it.toInt().toString()) }, valueRange = 0f..10f, steps = 9,
+            // A tap that lands on 0 while unset does not change the value: finishing the gesture still sets it.
+            onValueChangeFinished = { if (level == null) onChange("0") },
+            colors = if (level == null) SliderDefaults.colors(
+                thumbColor = colors.outline, activeTrackColor = colors.outlineVariant, inactiveTrackColor = colors.outlineVariant,
+                activeTickColor = colors.outlineVariant, inactiveTickColor = colors.outlineVariant,
+            ) else SliderDefaults.colors(),
+            modifier = Modifier.semantics { contentDescription = if (level == null) "$label : non renseigné" else "$label : $level sur 10" },
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ChoiceField(label: String, selected: String, options: List<Pair<String, String>>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }

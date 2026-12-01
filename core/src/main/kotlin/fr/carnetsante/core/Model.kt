@@ -7,11 +7,13 @@ import java.util.UUID
 
 val json = Json { ignoreUnknownKeys = false; encodeDefaults = true }
 fun newId(): String = UUID.randomUUID().toString()
+/** FHIR `dateTime` with seconds: [OffsetDateTime.toString] drops zero seconds ("08:00"), which the type does not allow. */
+fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
 @Serializable enum class Category(val label: String) {
     MEASURE("Mesures"), LAB("Biologie"), TREATMENT("Traitements"), PRESCRIPTION("Ordonnances"),
     ALLERGY("Allergies"), VACCINE("Vaccinations"), CONDITION("Antécédents"), CONSULTATION("Consultations"),
-    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), OTHER("Autres ressources")
+    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), OTHER("Autres ressources")
 }
 @Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }
 @Serializable data class Profile(val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown")

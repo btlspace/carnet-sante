@@ -54,7 +54,7 @@ class RecordOrganisationTest {
     }
 
     @Test fun everyRecordCategoryHasAPlaceOnTheCarnet() {
-        assertEquals(Category.entries.toSet() - setOf(Category.MEASURE, Category.ACTIVITY), HealthData.recordCategories.toSet())
+        assertEquals(Category.entries.toSet() - setOf(Category.MEASURE, Category.ACTIVITY) - Journal.categories, HealthData.recordCategories.toSet())
         assertEquals(HealthData.recordCategories.size, HealthData.recordCategories.distinct().size)
     }
 
