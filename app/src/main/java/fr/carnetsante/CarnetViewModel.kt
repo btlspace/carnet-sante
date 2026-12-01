@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
 
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
@@ -57,6 +58,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(busy = true) }
         operation = viewModelScope.launch {
             var opened = false
+            var merged = true
             try {
                 sessionMutex.withLock {
                     val secret = withContext(Dispatchers.IO) { keys.unlock() }
@@ -66,11 +68,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     if (expected != epoch) { secret.fill(0); repo.close(); return@withLock }
                     master = secret; repository = repo
                     // After the assignment, so that a lock during the merge closes this repository.
-                    val merged = mergeAnswers(repo)
+                    merged = mergeAnswers(repo)
                     if (expected != epoch) return@withLock
                     val selected = ui.value.selectedProfile.takeIf { id -> repo.state.value.profiles.any { it.id == id } } ?: repo.state.value.profiles.firstOrNull()?.id.orEmpty()
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(),
-                        message = if (merged) null else ANSWERS_FAILED)
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess())
                     observe(repo)
                     withContext(Dispatchers.IO) { keys.cleanStaging() }
                     opened = true
@@ -82,6 +83,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 prompt?.let(::showPrompt)
                 val pending = input; input = null
                 if (pending != null) consumeInput(pending) else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
+                // After the task above starts: runTask clears the message.
+                if (!merged) message(ANSWERS_FAILED)
             }
         }
     }
@@ -115,6 +118,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** From a reminder notification: shown now if the vault is open, otherwise after the unlock, on the treatment's profile. */
     fun openReminder(treatmentId: String, occurrence: String) {
+        if (runCatching { OffsetDateTime.parse(occurrence) }.isFailure) return
         val request = ReminderPrompt(treatmentId, occurrence)
         if (ui.value.unlocked) showPrompt(request) else prompt = request
     }
@@ -125,7 +129,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
     fun lock() {
-        epoch++; operation?.cancel(); collector?.cancel()
+        epoch++; operation?.cancel(); collector?.cancel(); prompt = null
         val prior = repository; repository = null; master?.fill(0); master = null
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.restoreBytes?.fill(0)
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
@@ -158,7 +162,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         repo.update { it.copy(entries = it.entries.filterNot { e -> e.id == entry.id } + entry) }
         // An answer given in the app removes the reminder still shown for that dose.
         if (entry.category == Category.INTAKE) Journal.details(entry)["scheduled"]?.let { at ->
-            Journal.treatment(repo.state.value, entry)?.let { ReminderNotifications.cancel(context, it.id, at) }
+            Journal.treatment(repo.state.value, entry)?.let { ReminderNotifications.cancel(context, it.id, at); scheduler.cancelSnooze(it.id) }
         }
     }
     fun deleteEntry(id: String, published: Boolean) = runTask { it.update { s -> s.deleteEntry(id, published) } }

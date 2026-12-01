@@ -4,13 +4,16 @@ import android.content.Context
 import fr.carnetsante.core.PendingIntake
 import fr.carnetsante.core.ReminderSchedule
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+
+/** A treatment's alarm: the dose it is set for and the last dose delivered (ISO date-times with offset, or ""). */
+@Serializable data class ReminderAlarm(val id: String, val armed: String = "", val delivered: String = "")
 
 /**
  * What the alarms need while the vault is locked, outside the vault: the [ReminderSchedule]s, the answers given from a
- * notification ([PendingIntake]) and the treatment ids that have an alarm. Nothing else is written here. What is read may
+ * notification ([PendingIntake]) and the [ReminderAlarm]s (ids and times only). Nothing else is written here. What is read may
  * be stale or altered: an unreadable value reads as empty. Writes use `commit()` under one lock for the whole process,
  * since the receivers and the view model write from different threads.
  */
@@ -36,9 +39,10 @@ class ReminderStore(context: Context) {
             write(KEY_PENDING, PENDING, read(KEY_PENDING, PENDING).filterNot { left.remove(it) })
         }
     }
-    /** The treatment ids that have an alarm, so that [ReminderScheduler.apply] can cancel those that are gone. */
-    fun armed(): List<String> = synchronized(LOCK) { read(KEY_ARMED, ARMED) }
-    fun setArmed(ids: List<String>) { synchronized(LOCK) { write(KEY_ARMED, ARMED, ids) } }
+    /** The alarms by treatment id, so that [ReminderScheduler.apply] keeps a deferred dose and cancels the ids that are gone. */
+    fun alarms(): Map<String, ReminderAlarm> = synchronized(LOCK) { read(KEY_ALARMS, ALARMS).associateBy { it.id } }
+    fun setAlarms(alarms: Collection<ReminderAlarm>) { synchronized(LOCK) { write(KEY_ALARMS, ALARMS, alarms.toList()) } }
+    fun setAlarm(alarm: ReminderAlarm) { synchronized(LOCK) { write(KEY_ALARMS, ALARMS, read(KEY_ALARMS, ALARMS).filterNot { it.id == alarm.id } + alarm) } }
 
     private fun <T> read(key: String, serializer: KSerializer<List<T>>): List<T> =
         runCatching { prefs.getString(key, null)?.let { json.decodeFromString(serializer, it) } }.getOrNull().orEmpty()
@@ -50,9 +54,9 @@ class ReminderStore(context: Context) {
         val json = Json { ignoreUnknownKeys = true }
         val SCHEDULES = ListSerializer(ReminderSchedule.serializer())
         val PENDING = ListSerializer(PendingIntake.serializer())
-        val ARMED = ListSerializer(String.serializer())
+        val ALARMS = ListSerializer(ReminderAlarm.serializer())
         const val KEY_SCHEDULES = "schedules"
         const val KEY_PENDING = "pending"
-        const val KEY_ARMED = "armed"
+        const val KEY_ALARMS = "alarms"
     }
 }

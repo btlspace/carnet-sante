@@ -33,6 +33,9 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] Traitement passé à « Suspendu » ou supprimé : plus de notification.
 - [ ] Notifications refusées : Réglages → « Rappels de médicaments » l'indique avec un bouton pour corriger.
 - [ ] `adb shell run-as fr.carnetsante cat shared_prefs/carnet_reminders.xml` en mode discret : ni nom de médicament ni prénom.
+- [ ] Heure exacte refusée, appli ouverte entre l'heure prévue et l'arrivée tardive du rappel : le rappel arrive quand même.
+- [ ] Rappel manqué téléphone éteint : affiché une seule fois après le redémarrage s'il a moins de 2 heures de retard, sinon pas affiché.
+- [ ] Autorisation « Alarmes et rappels » retirée : les rappels reprennent (approximatifs) au lancement suivant de l'appli.
 
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`

@@ -41,11 +41,14 @@ import fr.carnetsante.core.*
     
             Section("Rappels de médicaments") {
                 val access = ui.reminderAccess
-                ListRow("Notifications", strong = false, supporting = if (access.notifications) "Autorisées" else "Refusées : les rappels ne s'affichent pas",
+                ListRow("Notifications", strong = false, leading = { SettingIcon(Icons.Outlined.Notifications) }, supporting = if (access.notifications) "Autorisées" else "Refusées : les rappels ne s'affichent pas",
                     trailing = if (access.notifications) null else { { TextButton(onClick = onAllowNotifications) { Text("Autoriser") } } })
                 RowDivider()
-                ListRow("Heure exacte", strong = false, supporting = if (access.exactAlarms) "Autorisée" else "Approximative : quelques minutes de décalage possibles",
+                ListRow("Heure exacte", strong = false, leading = { SettingIcon(Icons.Outlined.Alarm) }, supporting = if (access.exactAlarms) "Autorisée" else "Approximative",
                     trailing = if (access.exactAlarms) null else { { TextButton(onClick = onAllowExactAlarms) { Text("Autoriser") } } })
+                // Under the row, aligned with its text: ListRow cuts its supporting text after two lines.
+                if (!access.exactAlarms) Text("Le rappel peut arriver en retard, parfois de plusieurs dizaines de minutes.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 4.dp))
                 Text("Les rappels sont discrets par défaut. Choisissez « Rappel avec le nom du médicament » sur un traitement pour afficher son nom ; ce nom est alors conservé hors du coffre.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
@@ -100,3 +103,7 @@ import fr.carnetsante.core.*
     }
     if (export) ExportDialog(Selection(ui.selectedProfile), ui.snapshot, ui.busy, { export = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile), password); export = false }
 }
+
+/** Leading icon of a [ListRow] placed like the icon of an [ActionItem] beside it. */
+@Composable private fun SettingIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) =
+    Icon(icon, null, Modifier.padding(end = 4.dp), tint = MaterialTheme.colorScheme.primary)

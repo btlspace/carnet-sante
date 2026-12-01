@@ -7,7 +7,6 @@ import fr.carnetsante.core.PendingIntake
 import fr.carnetsante.core.fhirDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /**
  * Alarms and notification answers. An answer never opens the vault: it is queued in [ReminderStore] and merged at the
@@ -20,12 +19,11 @@ class ReminderReceiver : BroadcastReceiver() {
         val store = ReminderStore(context)
         when (intent.action) {
             ACTION_FIRE -> {
-                val now = ZonedDateTime.now()
+                // Recorded as delivered first, so that an apply() meanwhile cannot set this dose again.
+                if (!intent.getBooleanExtra(EXTRA_SNOOZED, false)) ReminderScheduler(context, store).scheduleNext(id, occurrence)
                 val at = runCatching { OffsetDateTime.parse(occurrence).atZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
                 val schedule = store.schedules().find { it.id == id }
                 if (schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
-                // From the later of the dose and now: an inexact alarm may come late, and must not fire again at once.
-                if (!intent.getBooleanExtra(EXTRA_SNOOZED, false)) ReminderScheduler(context, store).scheduleNext(id, if (at != null && at.isAfter(now)) at else now)
             }
             ACTION_TAKEN, ACTION_SKIPPED -> {
                 store.addPending(PendingIntake(id, occurrence, if (intent.action == ACTION_TAKEN) "completed" else "not-done", fhirDateTime(OffsetDateTime.now())))

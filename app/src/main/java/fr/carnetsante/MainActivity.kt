@@ -42,11 +42,7 @@ class MainActivity : FragmentActivity() {
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
     }) { vm.saveOutput(it) }
     private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.") }
-    // Refused again, or refused for good (no dialog shown): Android's notification settings are the only way left.
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) openNotificationSettings()
-        vm.resumed()
-    }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.resumed() }
     private var authenticating = false
     private lateinit var prompt: BiometricPrompt
     // Background lock: a grace period instead of locking on every onStop (file picker, app switch, rotation).
@@ -87,8 +83,12 @@ class MainActivity : FragmentActivity() {
                     systemFlow = true
                     startActivity(Intent(this, PrivacyActivity::class.java))
                 }, onAllowNotifications = {
+                    // Android shows the dialog unless it was refused for good: asked before and no rationale. Then only its settings can allow it.
+                    val prefs = getSharedPreferences("carnet_settings", Context.MODE_PRIVATE)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                        (!prefs.getBoolean(NOTIFICATIONS_ASKED, false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+                        prefs.edit().putBoolean(NOTIFICATIONS_ASKED, true).apply()
                         systemFlow = true
                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else openNotificationSettings()
@@ -131,7 +131,12 @@ class MainActivity : FragmentActivity() {
         runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
             .onFailure { systemFlow = false; vm.message("Autorisez les notifications de Carnet Santé dans les réglages Android.") }
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleShare(intent); handleReminder(intent) }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Delivered before onStart: lock first if the grace period has run out, so that the reminder waits for the next unlock.
+        if (LockPolicy.expired(backgroundAt, SystemClock.elapsedRealtime(), graceMillis)) lockNow()
+        handleShare(intent); handleReminder(intent)
+    }
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("requestedType", requestedType); outState.putString("requestedProfile", requestedProfile); super.onSaveInstanceState(outState) }
     override fun onStart() {
         // Checked before super.onStart(), which delivers pending picker results to the view model.
@@ -160,6 +165,7 @@ class MainActivity : FragmentActivity() {
         if (isFinishing) vm.lock()
         super.onDestroy()
     }
+    private companion object { const val NOTIFICATIONS_ASKED = "notifications_asked" }
     private fun lockNow() {
         lockHandler.removeCallbacks(lockRunnable)
         if (vm.ui.value.unlocked) { vm.lock(); promptOnReturn = true }
