@@ -52,16 +52,21 @@ object Archives {
     const val FRAME = 1 shl 20                          // plaintext bytes per frame
     const val MAX_DOCUMENTS = 4L * 1024 * 1024 * 1024    // total declared size of the documents
     const val MAX_FILE = MAX_DOCUMENTS + 256L * 1024 * 1024
-    private const val MAX_SNAPSHOT = 64 * 1024 * 1024
+    /** Largest `snapshot.json`, checked by both [backup] and [restore]. */
+    internal const val MAX_SNAPSHOT = 64 * 1024 * 1024
     private const val MAX_PDF = 25 * 1024 * 1024
     /** Writes a CSBK0002 backup to [out] (not closed). [document] returns the clear bytes of one document; they are wiped after use. */
-    fun backup(snapshot: Snapshot, document: (Document) -> ByteArray, password: CharArray, out: OutputStream) {
+    fun backup(snapshot: Snapshot, document: (Document) -> ByteArray, password: CharArray, out: OutputStream) = backup(snapshot, document, password, out, MAX_SNAPSHOT)
+    /** [maxManifest] is [MAX_SNAPSHOT] outside tests: a manifest the restore would refuse is refused here, before anything is written. */
+    internal fun backup(snapshot: Snapshot, document: (Document) -> ByteArray, password: CharArray, out: OutputStream, maxManifest: Int) {
         require(password.size >= 12) { "Utilisez une phrase secrète d'au moins 12 caractères." }
         snapshot.validate()
         require(snapshot.documents.sumOf { it.size } <= MAX_DOCUMENTS) { "Sauvegarde limitée à 4 Gio de pièces jointes." }
-        val frames = FrameOutputStream(out, password); val zip = ZipOutputStream(frames)
+        val manifest = json.encodeToString(snapshot).toByteArray()
+        if (manifest.size > maxManifest) { manifest.fill(0); throw IllegalArgumentException("Sauvegarde impossible : le carnet dépasse 64 Mio hors pièces jointes.") }
+        val frames = try { FrameOutputStream(out, password) } catch (e: Throwable) { manifest.fill(0); throw e }
+        val zip = ZipOutputStream(frames)
         try {
-            val manifest = json.encodeToString(snapshot).toByteArray()
             try { zip.putNextEntry(ZipEntry("snapshot.json")); zip.write(manifest); zip.closeEntry() } finally { manifest.fill(0) }
             snapshot.documents.forEach { d ->
                 val bytes = document(d)
@@ -179,11 +184,12 @@ internal class FrameOutputStream(private val sink: OutputStream, password: CharA
     fun finish() { if (closed) throw IOException("Sauvegarde fermée."); seal(true); closed = true; buffer.fill(0); key.fill(0) }
     override fun close() { closed = true; buffer.fill(0); key.fill(0) }
     private fun seal(last: Boolean) {
-        val plain = buffer.copyOf(count)
+        // A full frame is sealed straight from the buffer; only a shorter final frame needs an exact-size copy.
+        val plain = if (count == buffer.size) buffer else buffer.copyOf(count)
         try {
             val sealed = Crypto.encrypt(key, plain, Archives.frameContext(salt, index, last))
             sink.write(ByteBuffer.allocate(4).putInt(sealed.size).array()); sink.write(sealed)
-        } finally { plain.fill(0) }
+        } finally { if (plain !== buffer) plain.fill(0) }
         buffer.fill(0, 0, count); count = 0; index++
     }
 }

@@ -101,6 +101,17 @@ class ArchiveStreamTest {
         val error = assertFailsWith<IllegalArgumentException> { restoreAll(out.toByteArray()) }
         assertEquals("Archive invalide.", error.message)
     }
+    @Test fun oversizedManifestIsRefusedBeforeWriting() {
+        val manifest = json.encodeToString(snapshot).toByteArray().size
+        val out = ByteArrayOutputStream()
+        val error = assertFailsWith<IllegalArgumentException> { Archives.backup(snapshot, { d -> contents.getValue(d.id).copyOf() }, password.toCharArray(), out, manifest - 1) }
+        assertEquals("Sauvegarde impossible : le carnet dépasse 64 Mio hors pièces jointes.", error.message)
+        assertEquals(0, out.size())
+        // At the limit the backup is written, and the restore (which checks the same constant) accepts it.
+        Archives.backup(snapshot, { d -> contents.getValue(d.id).copyOf() }, password.toCharArray(), out, manifest)
+        assertEquals(snapshot, restoreAll(out.toByteArray()).first)
+        assertTrue(manifest <= Archives.MAX_SNAPSHOT)
+    }
     @Test fun legacyBackupStillRestores() {
         val bytes = legacyBackup(snapshot, contents, password.toCharArray())
         val (restored, received) = restoreAll(bytes)
