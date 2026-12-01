@@ -45,6 +45,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] « Plus tard » puis redémarrage du téléphone dans les 10 minutes : noter le comportement (le report n'est pas conservé ; la dose suivante sonne à son heure).
 - [ ] Redémarrage sans déverrouiller le téléphone (démarrage direct) : aucun plantage ; les rappels sont reprogrammés après le premier déverrouillage du téléphone.
 - [ ] Rappel touché, puis appli rouverte depuis les applications récentes : la fenêtre de prise ne s'affiche pas une seconde fois.
+- [ ] Heure du téléphone avancée d'un jour, un rappel reçu et noté « Pris », puis heure remise à l'heure exacte : les rappels reprennent dès la dose suivante. Heure reculée de moins de 3 heures : aucune dose déjà notée ou déjà notifiée ne revient. Fenêtre silencieuse attendue au pire : aucun rappel pendant 3 heures (`Reminders.AHEAD_HOURS`) après un recul d'un peu moins de 3 heures.
 
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`

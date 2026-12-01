@@ -23,7 +23,8 @@ import java.time.*
     val snoozed: String = "",
     /**
      * The newest "now" this row was planned or answered at: answers are pruned and late doses chosen against it, so that a
-     * clock set back cannot bring back a dose whose answer was already pruned.
+     * clock set back cannot bring back a dose whose answer was already pruned. Ignored once more than
+     * [Reminders.AHEAD_HOURS] ahead of now.
      */
     val seen: String = "",
 )
@@ -39,6 +40,13 @@ object Reminders {
     const val SNOOZE_MINUTES = 10L
     /** How late a missed reminder may still be shown. */
     const val LATE_HOURS = 2L
+    /**
+     * How far ahead of now a stored instant ([ReminderAlarm.seen], [ReminderAlarm.since], [ReminderAlarm.delivered]) is
+     * still trusted: further ahead, it was written while the clock was wrong and is ignored (the clock was set back by more
+     * than a correction). Within it, a clock set back brings back no answered or delivered dose; the price is a silent
+     * window: in the worst case, no reminder for [AHEAD_HOURS] (3 h) after the clock is set back by just under that much.
+     */
+    const val AHEAD_HOURS = LATE_HOURS + 1
     /** Reminder modes that notify: discreet ("on") and with the medication's name ("named"). */
     val MODES = setOf("on", "named")
 
@@ -80,7 +88,7 @@ object Reminders {
         val inApp = prune(stored?.answered.orEmpty(), now, seen)
         val prior = stored?.schedule
         val same = prior != null && prior.times == schedule.times && prior.start == schedule.start && prior.end == schedule.end
-        val old = stored?.since?.let(::instant)
+        val old = stored?.since?.let { trusted(it, now) }
         val since = if (same && old != null) stored.since else if (old != null && old > now.toInstant()) stored.since else fhirDateTime(now.toOffsetDateTime())
         val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered + inApp.mapNotNull(::instant), seen)
         return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp, stored?.snoozed.orEmpty(), seen)
@@ -120,6 +128,14 @@ object Reminders {
     /** Whether answering [occurrence] cancels the treatment's « Plus tard »: only when it is the snoozed dose. */
     fun cancelsSnooze(stored: ReminderAlarm?, occurrence: String): Boolean = stored != null && sameDose(stored.snoozed, occurrence)
 
+    /**
+     * Whether the alarm of the dose [delivered] is a new delivery, strictly after the [previous] one: never backwards, so a
+     * late snooze or a stale intent does not bring back a dose already delivered. A [previous] more than [AHEAD_HOURS] ahead
+     * of [now] (written with a wrong clock) is ignored. False when [delivered] is unreadable.
+     */
+    fun isNewDelivery(previous: String, delivered: String, now: ZonedDateTime): Boolean =
+        instant(delivered)?.let { at -> trusted(previous, now)?.let { at > it } ?: true } == true
+
     /** Two dose times written the same or differently (offsets) for one instant; false when either is unreadable. */
     fun sameDose(a: String, b: String): Boolean { val x = instant(a); return x != null && x == instant(b) }
 
@@ -128,9 +144,14 @@ object Reminders {
         val floor = floor(now, seen)
         return answers.filter { text -> instant(text)?.let { it >= floor } == true }
     }
-    /** [now] or the stored [seen] instant, whichever is later, as stored text: it never moves back. */
-    private fun seen(seen: String, now: ZonedDateTime): String = instant(seen)?.takeIf { it > now.toInstant() }?.let { seen } ?: fhirDateTime(now.toOffsetDateTime())
-    private fun floor(now: ZonedDateTime, seen: String): Instant = listOfNotNull(now.toInstant(), instant(seen)).max().minus(Duration.ofHours(LATE_HOURS))
+    /**
+     * [now] or the stored [seen] instant, whichever is later, as stored text: it never moves back, except when [seen] is
+     * more than [AHEAD_HOURS] ahead, where it is reset to [now].
+     */
+    private fun seen(seen: String, now: ZonedDateTime): String = trusted(seen, now)?.takeIf { it > now.toInstant() }?.let { seen } ?: fhirDateTime(now.toOffsetDateTime())
+    private fun floor(now: ZonedDateTime, seen: String): Instant = listOfNotNull(now.toInstant(), trusted(seen, now)).max().minus(Duration.ofHours(LATE_HOURS))
+    /** The stored instant [text], unless unreadable or more than [AHEAD_HOURS] ahead of [now] (written with a wrong clock). */
+    private fun trusted(text: String, now: ZonedDateTime): Instant? = instant(text)?.takeIf { it <= now.toInstant().plus(Duration.ofHours(AHEAD_HOURS)) }
 
     /**
      * The dose whose alarm to set, in [now]'s zone: only a dose strictly after both [delivered] and [since], not in
@@ -139,12 +160,12 @@ object Reminders {
      * the last [LATE_HOURS] (one late dose, not all of them), else the next one. Two close doses may still come one after the
      * other: a kept deferred dose, then the next one if it is already due. [seen], the newest "now" already planned at,
      * moves the [LATE_HOURS] floor forward when the clock was set back. Times are ISO date-times with offset or ""
-     * (unreadable counts as "").
+     * (unreadable counts as ""); [delivered], [since] and [seen] more than [AHEAD_HOURS] ahead of [now] count as "" too.
      */
     fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, since: String, now: ZonedDateTime, answered: Set<Instant> = emptySet(), seen: String = ""): ZonedDateTime? {
         // With the clock set back, nothing older than LATE_HOURS before the newest instant seen comes back.
         val zone = now.zone; val floor = floor(now, seen)
-        val after = listOfNotNull(instant(delivered), instant(since)).maxOrNull()
+        val after = listOfNotNull(trusted(delivered, now), trusted(since, now)).maxOrNull()
         fun open(at: Instant) = at !in answered && at >= floor && (after == null || at > after)
         instant(armed)?.let { at ->
             val inZone = at.atZone(zone)

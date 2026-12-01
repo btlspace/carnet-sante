@@ -341,6 +341,24 @@ class RemindersTest {
         // The newest instant seen never moves back.
         assertEquals("2026-12-01T10:01:00+01:00", Reminders.plan(day, state, at("08:30")).seen)
     }
+    @Test fun aLargeClockSetBackLetsRemindersResume() {
+        // The treatment set up, 08:00 delivered and answered, with the clock a week ahead.
+        val ahead = z("2026-12-08T09:00:00+01:00")
+        var state = Reminders.plan(day, null, z("2026-12-08T07:00:00+01:00"))
+        state = Reminders.answer(state.copy(delivered = "2026-12-08T08:00:00+01:00"), "2026-12-08T08:00:00+01:00", ahead)
+        state = Reminders.plan(day, state, ahead)
+        // The clock is corrected to 1 December 07:00: the next dose after the corrected now is armed.
+        val back = Reminders.plan(day, state, at("07:00"))
+        assertEquals(at("08:00"), armedAt(back))
+        assertEquals("2026-12-01T07:00:00+01:00", back.seen)
+        assertEquals("2026-12-01T07:00:00+01:00", back.since)
+        // Its alarm then counts as a new delivery, so it is shown; a repeated one is not.
+        assertTrue(Reminders.isNewDelivery(back.delivered, "2026-12-01T08:00:00+01:00", at("08:00")))
+        assertFalse(Reminders.isNewDelivery("2026-12-01T08:00:00+01:00", "2026-12-01T08:00:00+01:00", at("08:00")))
+        assertFalse(Reminders.isNewDelivery("2026-12-01T10:00:00+01:00", "2026-12-01T08:00:00+01:00", at("08:00")))
+        // Set back by less than the margin (here 2 h 59), the newest instant seen is kept: nothing pruned comes back.
+        assertEquals("2026-12-08T09:00:00+01:00", Reminders.plan(day, state, z("2026-12-08T06:01:00+01:00")).seen)
+    }
     @Test fun aReminderSwitchedOffThenOnDoesNotNotifyADoseThatPassedMeanwhile() {
         val hourly = schedule(listOf("08:00", "09:00"))
         // 08:05: 08:00 answered in the app; 08:10: reminder off (row kept for its answer); 09:30: on again, same times.

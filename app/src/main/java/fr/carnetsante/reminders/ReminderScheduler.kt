@@ -47,13 +47,13 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
             val stored = store.alarms()[id]
             val prior = stored ?: ReminderAlarm(id)
             // Never backwards: a late snooze or a stale intent does not bring back a dose already delivered.
-            val at = instant(delivered)
-            val fresh = at != null && at > (instant(prior.delivered) ?: Instant.MIN)
+            val now = ZonedDateTime.now()
+            val fresh = Reminders.isNewDelivery(prior.delivered, delivered, now)
             val last = if (fresh) delivered else prior.delivered
             val schedule = store.schedules().find { it.id == id }
             if (schedule == null) { cancel(intent(id, snooze = false)); store.setAlarm(prior.copy(armed = "", delivered = last)); return fresh }
             // Not in the store yet (a stale alarm): stays unknown, so its doses count from now.
-            store.setAlarm(arm(schedule, stored?.copy(armed = "", delivered = last), ZonedDateTime.now()))
+            store.setAlarm(arm(schedule, stored?.copy(armed = "", delivered = last), now))
             return fresh
         }
     }
