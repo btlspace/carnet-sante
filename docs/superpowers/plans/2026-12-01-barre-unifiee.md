@@ -1,5 +1,7 @@
 # Single top bar with built-in search — implementation plan
 
+> **Amendment (Sam, 2026-12-01 22:45Z):** the profile stays whole (avatar + name) on the left of a tab home and is not shown on an opened page. Wherever this plan mentions `ProfileChip`, a `trailing` slot of `ShellTopBar` or « pastille », read: no such thing — `ShellTopBar(state, home, homeActions)`, `ProfileSwitcher` unchanged.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the stacked bars (shell bar + per-page `SubHeader` + search field) with one top bar whose content follows the current page, search included.
