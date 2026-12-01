@@ -104,6 +104,15 @@ object HealthData {
             .groupBy { "${it.title}|${Clinical.unit(it)}" }
             .mapValues { (_, list) -> dedupe(list).sortedByDescending { instant(it) ?: Instant.EPOCH } }
 
+    /**
+     * Imported observations of no known type that cannot form a numeric series (a text or coded value, or an activity of
+     * no known type), most recent first: listed apart on the Mesures screen, so they can still be seen and deleted.
+     */
+    fun otherObservations(snapshot: Snapshot, profileId: String): List<Entry> =
+        snapshot.entries.filter { it.profileId == profileId && it.active && it.category in setOf(Category.MEASURE, Category.ACTIVITY) && measureType(it) == null }
+            .filterNot { it.category == Category.MEASURE && Clinical.value(it) != null }
+            .sortedByDescending { instant(it) ?: Instant.EPOCH }
+
     /** One result of one report, with the report it comes from. */
     data class LabPoint(val entry: Entry, val result: ResultInput)
 

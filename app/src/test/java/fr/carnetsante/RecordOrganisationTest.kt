@@ -195,4 +195,19 @@ class RecordOrganisationTest {
         assertEquals(listOf(3.0, 4.5), HealthData.labChart(points, zone).map { it.second.single() })
         assertTrue(HealthData.lastPlottedAlert(points, zone))
     }
+    @Test fun importedObservationsWithoutANumberAreListedApart() {
+        fun observation(id: String, date: String, category: Category = Category.MEASURE, profile: String = "p", value: Pair<String, kotlinx.serialization.json.JsonElement>) =
+            Entry(id = id, profileId = profile, category = category, title = "Observation $id", date = date, source = Source.FHIR, sourceKey = "Observation/$id", resource = buildJsonObject {
+                put("resourceType", "Observation"); put("status", "final"); put("code", buildJsonObject { put("text", "Observation $id") }); put(value.first, value.second)
+            })
+        val text = observation("t", "2026-03-01", value = "valueString" to JsonPrimitive("Peau sèche"))
+        val coded = observation("c", "2026-05-01", value = "valueCodeableConcept" to buildJsonObject { put("text", "Présent") })
+        val activity = observation("a", "2026-04-01", Category.ACTIVITY, value = "valueString" to JsonPrimitive("Marche"))
+        val numeric = observation("n", "2026-06-01", value = "valueQuantity" to buildJsonObject { put("value", 3.2); put("unit", "u") })
+        val other = observation("x", "2026-07-01", profile = "q", value = "valueString" to JsonPrimitive("Autre profil"))
+        val state = Snapshot(profiles = listOf(Profile("p", "Alice"), Profile("q", "Bob")), entries = listOf(text, coded, activity, numeric, other))
+        // Most recent first; the numeric one has its own series, the other profile's stays out.
+        assertEquals(listOf("c", "a", "t"), HealthData.otherObservations(state, "p").map { it.id })
+        assertEquals(listOf("n"), HealthData.otherSeries(state, "p").values.flatten().map { it.id })
+    }
 }

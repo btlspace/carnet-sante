@@ -441,7 +441,11 @@ object Clinical {
         val value = value(entry)
         if (value != null) return "${format(value)} ${unit(entry)}".trim()
         val parts = entry.resource.array("component").mapNotNull { (it as? JsonObject)?.obj("valueQuantity")?.get("value")?.jsonPrimitive?.doubleOrNull }
-        return if (parts.size == 2) "${format(parts[0])} / ${format(parts[1])} mmHg" else ""
+        if (parts.size == 2) return "${format(parts[0])} / ${format(parts[1])} mmHg"
+        // An imported observation may hold a text or a coded value instead of a number.
+        val r = entry.resource
+        val coded = r.obj("valueCodeableConcept")
+        return r.text("valueString").trim().ifEmpty { coded.text("text").ifBlank { coded.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() }.trim() }
     }
     fun format(value: Double): String = java.math.BigDecimal.valueOf(value).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 

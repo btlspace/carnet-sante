@@ -31,4 +31,11 @@ class ClinicalTest {
         val state = Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(first, second), dossiers = listOf(Dossier("k", "p", "Genou")), links = listOf(Link("k", first.id)))
         assertEquals(listOf(first), state.select(Selection("p", from = "2026-11-01", to = "2026-11-30", dossierId = "k", source = Source.MANUAL)))
     }
+    @Test fun anImportedObservationWithATextOrCodedValueIsSummarisedByIt() {
+        fun observation(value: Pair<String, JsonElement>) = Entry(id = "o", profileId = "p", category = Category.MEASURE, title = "Aspect de la peau", date = "2026-11-20", source = Source.FHIR,
+            resource = buildJsonObject { put("resourceType", "Observation"); put("code", buildJsonObject { put("text", "Aspect de la peau") }); put(value.first, value.second) })
+        assertEquals("Sèche", Clinical.summary(observation("valueString" to JsonPrimitive(" Sèche "))))
+        assertEquals("Présent", Clinical.summary(observation("valueCodeableConcept" to buildJsonObject { put("text", "Présent") })))
+        assertEquals("Présent", Clinical.summary(observation("valueCodeableConcept" to buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("display", "Présent") }) } })))
+    }
 }

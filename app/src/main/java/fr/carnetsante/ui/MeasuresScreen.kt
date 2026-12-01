@@ -31,6 +31,8 @@ import java.time.ZoneId
     val vitals = remember(ui.snapshot, ui.selectedProfile) { HealthData.vitalTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
     val activity = remember(ui.snapshot, ui.selectedProfile) { HealthData.activityTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
     val others = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherSeries(ui.snapshot, ui.selectedProfile) }
+    val observations = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherObservations(ui.snapshot, ui.selectedProfile) }
+    var detailId by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = opened != null) { opened = null }
     val target = opened
     val other = target?.takeIf { it.startsWith("other:") }?.let { others[it.removePrefix("other:")] }
@@ -57,12 +59,25 @@ import java.time.ZoneId
             }
             item("activity") { SectionLabel("Activité et sommeil") }
             items(HealthData.activityTypes, key = { it }) { type -> MeasureCard(type, activity[type].orEmpty(), aggregates = linkedTotals(ui, type)) { opened = type } }
+            // Imported observations that have no number to chart: listed here so they can be opened and deleted.
+            if (observations.isNotEmpty()) {
+                item("observations-label") { SectionLabel("Autres observations") }
+                item("observations") {
+                    CarnetCard {
+                        observations.forEachIndexed { index, e ->
+                            if (index > 0) RowDivider()
+                            ListRow(e.title, supporting = listOf(HealthData.summary(e), Dates.display(e.date, short = true)).filter { it.isNotBlank() }.joinToString(" · "), onClick = { detailId = e.id })
+                        }
+                    }
+                }
+            }
             item("note") {
                 Text("Le poids, la taille et l'IMC sont dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages. Les données lues dans Health Connect en double (même mesure écrite par deux applications) ne sont affichées qu'une fois.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             }
         }
     }
+    detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, {}) } }
     if (adding) AddMeasureSheet(onDismiss = { adding = false }) { adding = false; newType = it }
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
