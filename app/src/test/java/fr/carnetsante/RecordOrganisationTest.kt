@@ -34,7 +34,7 @@ class RecordOrganisationTest {
         assertEquals("1 résultat dans une autre unité n'est pas sur la courbe.", HealthData.otherUnitNote(1))
         assertNull(HealthData.otherUnitNote(0))
         assertEquals("Pas de courbe : 2 résultats sont dans une autre unité.", HealthData.otherUnitNote(2, charted = false))
-        assertTrue(HealthData.sameUnit("g / l", "g/L")); assertFalse(HealthData.sameUnit("mg/dL", "g/L"))
+        assertTrue(Units.sameWritten("g / l", "g/L")); assertFalse(Units.sameWritten("mg/dL", "g/L"))
         // A result in another unit that the chart would not show anyway (a comparator) is not counted.
         val bounded = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("Glycémie", "50", "mg/dL", comparator = "<")), lab("2026-01-12", ResultInput("Glycémie", "1", "g/L")))).getValue("a:Glycémie à jeun")
         assertEquals(0, HealthData.labPlot(bounded).otherUnit)
@@ -172,5 +172,27 @@ class RecordOrganisationTest {
         // A normal last plotted point is not painted, even when the excluded latest result is flagged.
         val lowered = lab("2025-09-10", ResultInput("CRP", "2", "mg/L", high = "5"))
         assertFalse(HealthData.lastPlottedAlert(HealthData.labPlot(HealthData.labSeries(listOf(normal, high, lowered, below)).getValue("a:CRP")).points, zone))
+    }
+    @Test fun gigaPerLitreAndGramsPerLitreAreNeverChartedTogether() {
+        // « g/l » and « g/L » are one unit: one series, one curve.
+        val written = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("Glycémie", "0,95", "g/l")), lab("2026-01-12", ResultInput("Glycémie", "1,02", "g/L")))).getValue("a:Glycémie à jeun")
+        assertEquals(2, HealthData.labPlot(written).points.size)
+        assertEquals("+ 0,07 g/L par rapport au 10 janv. 2025", HealthData.labChange(written))
+        // « G/L » (giga per litre) is not « g/L », nor « MU/L » « mU/L »: left out of the chart and of the change.
+        fun point(date: String, value: String, unit: String) = lab(date, ResultInput("Facteur", value, unit)).let { HealthData.LabPoint(it, Clinical.results(it).single()) }
+        val giga = listOf(point("2026-01-12", "250", "g/L"), point("2025-01-10", "240", "G/L"))
+        assertEquals(1, HealthData.labPlot(giga).points.size); assertEquals(1, HealthData.labPlot(giga).otherUnit)
+        assertNull(HealthData.labChange(giga))
+        assertEquals(1, HealthData.labPlot(listOf(point("2026-01-12", "2", "mU/L"), point("2025-01-10", "3", "MU/L"))).points.size)
+    }
+    @Test fun anAbnormalResultOnTheLastChartedDayMarksTheAveragedPoint() {
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        val earlier = lab("2025-01-10", ResultInput("CRP", "3", "mg/L", high = "5"))
+        // Two results the same day, averaged into one point (4,5): one of them is out of range, so the point is marked.
+        val morning = lab("2026-01-10T08:00:00+01:00", ResultInput("CRP", "2", "mg/L", high = "5"))
+        val evening = lab("2026-01-10T18:00:00+01:00", ResultInput("CRP", "7", "mg/L", high = "5"))
+        val points = HealthData.labPlot(HealthData.labSeries(listOf(earlier, morning, evening)).getValue("a:CRP")).points
+        assertEquals(listOf(3.0, 4.5), HealthData.labChart(points, zone).map { it.second.single() })
+        assertTrue(HealthData.lastPlottedAlert(points, zone))
     }
 }

@@ -114,9 +114,9 @@ object HealthData {
     fun analyteKey(r: ResultInput): String {
         val known = (if (r.code.isNotBlank()) Vocabulary.analyteByCode(r.code) else null) ?: Vocabulary.analyte(r.name)
         return when {
-            known != null && (r.unit.trim() in known.units || r.unit.isBlank()) -> "a:" + known.label
-            r.code.isNotBlank() -> "loinc:${r.code}|${r.unit.trim()}"
-            else -> "n:${Vocabulary.key(r.name)}|${r.unit.trim()}"
+            known != null && (known.units.any { Units.sameWritten(it, r.unit) } || r.unit.isBlank()) -> "a:" + known.label
+            r.code.isNotBlank() -> "loinc:${r.code}|${Units.written(r.unit)}"
+            else -> "n:${Vocabulary.key(r.name)}|${Units.written(r.unit)}"
         }
     }
     fun analyteLabel(key: String, points: List<LabPoint>): String = if (key.startsWith("a:")) key.removePrefix("a:") else points.first().result.name
@@ -126,8 +126,6 @@ object HealthData {
         entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } }.groupBy { analyteKey(it.result) }
             .mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
 
-    /** Units compared the way people write them: "g/L", "g/l" and "g / L" are one unit. */
-    fun sameUnit(a: String, b: String): Boolean = a.filterNot { it.isWhitespace() }.equals(b.filterNot { it.isWhitespace() }, ignoreCase = true)
 
     /** What an analyte's chart shows: the results in the latest result's unit, and how many plottable results are in another unit. */
     data class LabPlot(val points: List<LabPoint>, val otherUnit: Int)
@@ -138,7 +136,7 @@ object HealthData {
      */
     fun labPlot(points: List<LabPoint>): LabPlot {
         val unit = points.firstOrNull()?.result?.unit ?: return LabPlot(emptyList(), 0)
-        val (same, other) = points.partition { sameUnit(it.result.unit, unit) }
+        val (same, other) = points.partition { Units.sameWritten(it.result.unit, unit) }
         return LabPlot(same, other.count { it.result.kind == ResultKind.NUMBER && it.result.comparator.isBlank() && it.result.number() != null })
     }
 
@@ -179,7 +177,7 @@ object HealthData {
      */
     fun labChange(points: List<LabPoint>): String? {
         val (last, previous) = points.take(2).takeIf { it.size == 2 } ?: return null
-        if (listOf(last, previous).any { it.result.kind != ResultKind.NUMBER || it.result.comparator.isNotBlank() } || last.result.unit.trim() != previous.result.unit.trim()) return null
+        if (listOf(last, previous).any { it.result.kind != ResultKind.NUMBER || it.result.comparator.isNotBlank() } || !Units.sameWritten(last.result.unit, previous.result.unit)) return null
         val delta = (last.result.number() ?: return null) - (previous.result.number() ?: return null)
         val date = Dates.display(previous.entry.date, short = true).substringBefore(" ·")
         if (number(delta, 3) == "0") return "Inchangé par rapport au $date"

@@ -34,8 +34,11 @@ object Units {
         return if (a.base == b.base) (value * a.factor / b.factor).takeIf { it.isFinite() } else null
     }
 
+    /** Whether two units are written alike: spaces and the litre's case aside, never "G/L" for "g/L" nor "MU/L" for "mU/L". */
+    fun sameWritten(a: String, b: String): Boolean = written(a) == written(b)
+
     /** A unit without spaces and with a litre denominator (L, dL, cL, mL, µL) in upper case: only the litre's case is loose. */
-    private fun written(unit: String): String {
+    fun written(unit: String): String {
         val compact = unit.filterNot { it.isWhitespace() }
         val slash = compact.lastIndexOf('/')
         val per = compact.substring(slash + 1)
