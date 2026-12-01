@@ -363,7 +363,10 @@ object Clinical {
         val value = value(entry)
         if (value != null) return "${format(value)} ${unit(entry)}".trim()
         val parts = entry.resource.array("component").mapNotNull { (it as? JsonObject)?.obj("valueQuantity")?.get("value")?.jsonPrimitive?.doubleOrNull }
-        return if (parts.size == 2) "${format(parts[0])} / ${format(parts[1])} mmHg" else ""
+        if (parts.size == 2) return "${format(parts[0])} / ${format(parts[1])} mmHg"
+        // Observations without a number (a smoking status, a free-text finding) show their coded or text value.
+        if (entry.resource.text("resourceType") != "Observation") return ""
+        return entry.resource.obj("valueCodeableConcept").let { c -> c.text("text").ifBlank { c.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }.ifBlank { entry.resource.text("valueString") }
     }
     fun format(value: Double): String = java.math.BigDecimal.valueOf(value).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 

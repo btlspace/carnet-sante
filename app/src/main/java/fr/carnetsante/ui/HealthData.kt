@@ -135,9 +135,12 @@ object HealthData {
         }
     }
 
-    /** Numeric measures that do not map to a known type (imported FHIR observations), grouped by title and unit. */
+    /**
+     * Measures that do not map to a known type (imported FHIR observations), grouped by title and unit. Observations
+     * without a number (a smoking status) are listed too: this is the only place where they can be opened or deleted.
+     */
     fun otherSeries(snapshot: Snapshot, profileId: String): Map<String, List<Entry>> =
-        snapshot.entries.filter { it.profileId == profileId && it.active && (it.category == Category.MEASURE || it.category == Category.ACTIVITY) && measureType(it) == null && Clinical.value(it) != null }
+        snapshot.entries.filter { it.profileId == profileId && it.active && (it.category == Category.MEASURE || it.category == Category.ACTIVITY) && measureType(it) == null }
             .groupBy { "${it.title}|${Clinical.unit(it)}" }
             .mapValues { (_, list) -> dedupe(list).sortedByDescending { instant(it) ?: Instant.EPOCH } }
 

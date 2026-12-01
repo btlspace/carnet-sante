@@ -38,8 +38,8 @@ object Documents {
         val lines = mutableListOf("CARNET SANTÉ", profile.name, "Synthèse personnelle — ${java.time.LocalDate.now()}", "Les informations conservent leur source ; cette synthèse n'est pas un avis médical.", "")
         state.select(selection).forEach { e ->
             lines += "${e.date.ifBlank { "Date non renseignée" }} · ${e.category.label}"
-            // A report prints each of its results; "13 résultats" alone would leave the measurements out.
-            val results = Clinical.results(e).takeIf { it.size > 1 }
+            // A report prints each of its results, even a single one: the summary alone gives no analyte name or range.
+            val results = Clinical.results(e).takeIf { it.isNotEmpty() && e.resource.text("resourceType") == "DiagnosticReport" }
             lines += if (results == null) "${e.title} ${Clinical.summary(e)}".trim() else e.title
             results?.let { lines += Clinical.resultLines(it).map { line -> "  $line" } }
             Clinical.detailLines(e).forEach { (label, value) -> lines += "$label : $value" }
