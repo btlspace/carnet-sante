@@ -33,9 +33,9 @@ import fr.carnetsante.core.*
 private data class Tab(val title: String, val icon: ImageVector)
 private val tabs = listOf(
     Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
-    Tab("Suivis", Icons.Outlined.FolderOpen), Tab("Profil", Icons.Outlined.AccountCircle),
+    Tab("Journal", Icons.Outlined.Today), Tab("Suivis", Icons.Outlined.FolderOpen), Tab("Profil", Icons.Outlined.AccountCircle),
 )
-private const val PROFILE_TAB = 3
+private const val PROFILE_TAB = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit) {
@@ -85,7 +85,8 @@ private const val PROFILE_TAB = 3
                 when (tab) {
                     0 -> RecordsScreen(ui, vm, onPick)
                     1 -> MeasuresScreen(ui, vm)
-                    2 -> DossiersScreen(ui, vm)
+                    2 -> JournalScreen(ui, vm)
+                    3 -> DossiersScreen(ui, vm)
                     PROFILE_TAB -> ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true })
                 }
             }
@@ -212,6 +213,8 @@ private const val PROFILE_TAB = 3
 @Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
     val type = HealthData.measureType(entry)
+    val journal = entry.category in Journal.categories
+    val mood = Journal.level(entry)
     FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
@@ -222,8 +225,10 @@ private const val PROFILE_TAB = 3
         val (out, within) = results.partition { it.abnormal() }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp)
+            else if (journal) IconBadge(if (mood != null) moodIcon(mood) else entry.category.icon, entry.category.tone(), 52.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (type == null) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                // A mood note is titled "Humeur": the category line above would repeat it.
+                if (type == null && !(journal && entry.title == entry.category.addLabel)) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(entry.title, style = MaterialTheme.typography.headlineMedium)
                 Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (report) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,7 +240,7 @@ private const val PROFILE_TAB = 3
         val value = HealthData.summary(entry)
         if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
-                Text("Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (mood != null) "Ressenti" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.displaySmall)
             }
         }

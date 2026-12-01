@@ -148,3 +148,12 @@ fun measureIcon(type: String): ImageVector = when (type) {
     "Steps", "ExerciseSession" -> Category.VACCINE.tone()
     else -> Category.MEASURE.tone()
 }
+
+/** Face of a mood level, from 1 (very sad) to 5 (joyful); neutral for an unknown level. */
+fun moodIcon(level: Int): ImageVector = when (level) {
+    1 -> Icons.Outlined.SentimentVeryDissatisfied
+    2 -> Icons.Outlined.SentimentDissatisfied
+    4 -> Icons.Outlined.SentimentSatisfied
+    5 -> Icons.Outlined.SentimentVerySatisfied
+    else -> Icons.Outlined.SentimentNeutral
+}
