@@ -61,7 +61,9 @@ class MainActivity : FragmentActivity() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { authenticating = false; vm.unlock() }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.message(errString.toString()) }
         })
-        if (savedInstanceState == null) { handleShare(intent); handleReminder(intent) }
+        // Reopened from the recent apps, the activity gets its first intent again: the share or reminder was already handled then.
+        val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (savedInstanceState == null && !replayed) { handleShare(intent); handleReminder(intent) }
         ReminderNotifications.ensureChannel(this)
         // Also after a force stop, which cancels every alarm.
         lifecycleScope.launch(Dispatchers.IO) { vm.scheduler.apply() }

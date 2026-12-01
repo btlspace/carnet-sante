@@ -10,7 +10,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * What the alarms need while the vault is locked, outside the vault: the [ReminderSchedule]s, the answers given from a
- * notification ([PendingIntake]) and the [ReminderAlarm]s (ids and times only). Nothing else is written here. What is read may
+ * notification ([PendingIntake]) and the [ReminderAlarm]s (ids and times only). Nothing else is written here: schedules are
+ * stored without their profile id, which only the vault needs. What is read may
  * be stale or altered: an unreadable value reads as empty. Writes use `commit()` under one lock for the whole process,
  * since the receivers and the view model write from different threads.
  */
@@ -18,11 +19,12 @@ class ReminderStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("carnet_reminders", Context.MODE_PRIVATE)
 
     fun schedules(): List<ReminderSchedule> = synchronized(LOCK) { read(KEY_SCHEDULES, SCHEDULES) }
-    /** Stores the schedules; true if they differ from the stored ones. */
+    /** Stores the schedules, without their profile id; true if they differ from the stored ones. */
     fun replace(schedules: List<ReminderSchedule>): Boolean {
+        val kept = schedules.map { it.copy(profileId = "") }
         synchronized(LOCK) {
-            if (read(KEY_SCHEDULES, SCHEDULES) == schedules) return false
-            write(KEY_SCHEDULES, SCHEDULES, schedules)
+            if (read(KEY_SCHEDULES, SCHEDULES) == kept) return false
+            write(KEY_SCHEDULES, SCHEDULES, kept)
             return true
         }
     }

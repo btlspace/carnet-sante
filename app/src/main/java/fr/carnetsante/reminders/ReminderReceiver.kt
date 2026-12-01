@@ -4,7 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import fr.carnetsante.core.PendingIntake
+import fr.carnetsante.core.Reminders
 import fr.carnetsante.core.fhirDateTime
+import java.time.Duration
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
@@ -23,7 +26,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 val fresh = intent.getBooleanExtra(EXTRA_SNOOZED, false) || ReminderScheduler(context, store).scheduleNext(id, occurrence)
                 val at = runCatching { OffsetDateTime.parse(occurrence).atZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
                 val schedule = store.schedules().find { it.id == id }
-                if (fresh && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
+                // An alarm delivered long after its dose (the phone was off, Doze) shows nothing, as apply() would not set it.
+                val recent = at != null && at.toInstant() >= Instant.now().minus(Duration.ofHours(Reminders.LATE_HOURS))
+                if (fresh && recent && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
             }
             ACTION_TAKEN, ACTION_SKIPPED -> {
                 store.addPending(PendingIntake(id, occurrence, if (intent.action == ACTION_TAKEN) "completed" else "not-done", fhirDateTime(OffsetDateTime.now())))
