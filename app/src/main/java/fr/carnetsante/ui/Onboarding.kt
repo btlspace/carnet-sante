@@ -34,19 +34,19 @@ import fr.carnetsante.health.HealthChoices
     val step = OnboardingStep.valueOf(stepName)
     var healthAsked by rememberSaveable { mutableStateOf(false) }
     var profileForm by rememberSaveable { mutableStateOf(false) }
-    fun advance() {
-        vm.message(null)
+    // [clear] is false for the automatic advance after a restore, whose confirmation must stay visible.
+    fun advance(clear: Boolean = true) {
+        if (clear) vm.message(null)
         val next = OnboardingFlow.next(steps, step, ui.snapshot.profiles.isNotEmpty())
         if (next == null) vm.onboarding.finish() else stepName = next.name
     }
-    // Going back never reopens the profile step once a profile exists: it would only move forward again.
-    val back = OnboardingFlow.previous(steps, step)?.let { if (it == PROFILE && hasProfile) OnboardingFlow.previous(steps, it) else it }
+    val back = OnboardingFlow.previous(steps, step, hasProfile)
     BackHandler(enabled = back != null) { back?.let { vm.message(null); stepName = it.name } }
-    LaunchedEffect(hasProfile) { if (step == PROFILE && hasProfile) advance() }
+    LaunchedEffect(hasProfile) { if (step == PROFILE && hasProfile) advance(clear = false) }
     val access = ui.reminderAccess
     OnboardingScreen(
         step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message,
-        onNext = ::advance, onSkip = { vm.message(null); vm.onboarding.finish() }, onCreateProfile = { profileForm = true }, onRestore = { onPick("restore") },
+        onNext = { advance() }, onSkip = { vm.message(null); vm.onboarding.finish() }, onCreateProfile = { profileForm = true }, onRestore = { onPick("restore") },
         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms,
         onAllowAllHealth = { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, ui.selectedProfile, vm.health.historyAvailable()), askPermission = true) },
     )
