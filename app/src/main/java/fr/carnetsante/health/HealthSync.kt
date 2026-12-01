@@ -72,11 +72,11 @@ class HealthSync(private val context: Context) {
                     } while (page != null)
                     return out
                 }
-                val result = try { TolerantRead.read(accessibleStart, now, read = ::window) }
+                val result = try { TolerantRead.read(accessibleStart, now, read = { from, to -> window(from, to) }) }
                 catch (e: SecurityException) {
                     if (history || !accessibleStart.isBefore(now.minus(Duration.ofDays(29)))) throw e
                     accessibleStart = now.minus(Duration.ofDays(29))
-                    TolerantRead.read(accessibleStart, now, read = ::window)
+                    TolerantRead.read(accessibleStart, now, read = { from, to -> window(from, to) })
                 }
                 val records = result.items.distinctBy { it.metadata.id }
                 require(records.size <= 100000) { "Historique trop volumineux ; réduisez les types sélectionnés." }
