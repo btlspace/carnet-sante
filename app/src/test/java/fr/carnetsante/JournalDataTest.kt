@@ -28,4 +28,7 @@ class JournalDataTest {
         assertEquals(listOf(LocalDate.parse("2026-11-30") to listOf(3.0), LocalDate.parse("2026-12-01") to listOf(5.0)),
             JournalData.moodPoints(JournalData.moods(snapshot, "p1"), paris))
     }
+    @Test fun nightLabelNamesBothDays() {
+        assertEquals("Nuit du 30/11 au 01/12", JournalData.nightLabel(LocalDate.parse("2026-12-01")))
+    }
 }

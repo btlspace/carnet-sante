@@ -4,6 +4,7 @@ import fr.carnetsante.core.*
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** What the Journal tab shows, computed from the vault. Pure java.time: unit tested on the JVM. */
 object JournalData {
@@ -29,4 +30,9 @@ object JournalData {
 
     /** Label of a mood level ("Content"), or empty for an unknown level. */
     fun levelLabel(level: Int?): String = Vocabulary.moodLevels.find { it.code == level?.toString() }?.label.orEmpty()
+
+    private val dayMonth = DateTimeFormatter.ofPattern("dd/MM")
+
+    /** "Nuit du 30/11 au 01/12": a night is named by the evening before and the wake-up day. */
+    fun nightLabel(wakeDate: LocalDate): String = "Nuit du ${wakeDate.minusDays(1).format(dayMonth)} au ${wakeDate.format(dayMonth)}"
 }

@@ -215,6 +215,9 @@ private const val PROFILE_TAB = 4
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
     val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
+    // A sleep note is named after its night ("Nuit du 30/11 au 01/12") rather than its stored title.
+    val sleep = entry.category == Category.SLEEP
+    val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title) else entry.title
     FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
@@ -227,9 +230,9 @@ private const val PROFILE_TAB = 4
             if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp)
             else if (journal) IconBadge(if (mood != null) moodIcon(mood) else entry.category.icon, entry.category.tone(), 52.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // A mood note is titled "Humeur": the category line above would repeat it.
-                if (type == null && !(journal && entry.title == entry.category.addLabel)) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(entry.title, style = MaterialTheme.typography.headlineMedium)
+                // A mood note is titled "Humeur" and a sleep note names its night under the "Note de sommeil" bar: the category line would repeat it.
+                if (type == null && !(journal && (entry.title == entry.category.addLabel || sleep))) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(title, style = MaterialTheme.typography.headlineMedium)
                 Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (report) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusTag("${results.size} résultat${if (results.size > 1) "s" else ""}")
@@ -240,7 +243,7 @@ private const val PROFILE_TAB = 4
         val value = HealthData.summary(entry)
         if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
-                Text(if (mood != null) "Ressenti" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.displaySmall)
             }
         }

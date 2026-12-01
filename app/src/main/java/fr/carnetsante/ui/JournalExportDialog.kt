@@ -14,11 +14,11 @@ import fr.carnetsante.core.*
 import java.time.LocalDate
 
 /**
- * Export of the journal by period, laid out like [ExportDialog]. The request leaves `profileId` empty: the caller sets the
- * selected profile. [initialFrom] and [initialTo] default to the last 30 days.
+ * Export of the journal of [profileId] by period, laid out like [ExportDialog]. [initialFrom] and [initialTo] default to
+ * the last 30 days.
  */
 @Composable fun JournalExportDialog(
-    profileName: String, available: Set<Category>, busy: Boolean, onDismiss: () -> Unit, onExport: (JournalExportRequest, String) -> Unit,
+    profileId: String, profileName: String, available: Set<Category>, busy: Boolean, onDismiss: () -> Unit, onExport: (JournalExportRequest, String) -> Unit,
     initialFrom: LocalDate = LocalDate.now().minusDays(29), initialTo: LocalDate = LocalDate.now(),
 ) {
     var kinds by remember { mutableStateOf(available) }
@@ -37,7 +37,7 @@ import java.time.LocalDate
             ChipChoice("Regrouper par", granularity.name, Granularity.entries.map { it.name to it.label }) { granularity = Granularity.valueOf(it) }
             DateField("Du", from, { it?.let { day -> from = day } }, short = true)
             DateField("Au", to, { it?.let { day -> to = day } }, short = true)
-            if (!ordered) Notice("La date de début doit précéder la date de fin.", error = true)
+            if (!ordered) Notice("La date de début ne peut pas suivre la date de fin.", error = true)
             Text("Format", style = MaterialTheme.typography.labelLarge)
             Column(Modifier.fillMaxWidth()) {
                 RadioRow("PDF, pour un professionnel", format == "pdf", { format = "pdf" })
@@ -45,6 +45,6 @@ import java.time.LocalDate
             }
             Notice("Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
         }
-    }, confirmButton = { TextButton(enabled = valid, onClick = { onExport(JournalExportRequest("", kinds, granularity, from, to), format) }) { Text("Choisir la destination") } },
+    }, confirmButton = { TextButton(enabled = valid, onClick = { onExport(JournalExportRequest(profileId, kinds, granularity, from, to), format) }) { Text("Choisir la destination") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
 }

@@ -7,8 +7,8 @@ Carnet de santé familial pour **Android 12+**, en français, écrit en Kotlin e
 - Coffre commun protégé par biométrie forte ou code système ; profils parent/enfant séparés.
 - Saisie de mesures, biologie numérique, traitements, prescriptions déclarées, allergies, vaccins, antécédents, consultations et examens.
 - PDF chiffrés, lecteur intégré, classement et dossiers de suivi avec liens multiples.
-- Cinq onglets : **Carnet** (dossier médical par rubrique : consultations, vaccins, allergies, antécédents, traitements, ordonnances, analyses, examens, documents), **Mesures** (une fiche par type avec dernière valeur, courbe, statistiques et historique ; activité et sommeil à part), **Journal** (notes du quotidien : humeur du jour, tendance sur 30 jours et historique), **Suivis** (dossiers de suivi) et **Profil** (identité, poids, taille, IMC, famille, réglages).
-- Journal : humeur (smiley et curseurs), export PDF ou CSV par jour, semaine ou mois.
+- Cinq onglets : **Carnet** (dossier médical par rubrique : consultations, vaccins, allergies, antécédents, traitements, ordonnances, analyses, examens, documents), **Mesures** (une fiche par type avec dernière valeur, courbe, statistiques et historique ; activité et sommeil à part), **Journal** (notes du quotidien : humeur du jour et nuit dernière, tendance sur 30 jours et historiques), **Suivis** (dossiers de suivi) et **Profil** (identité, poids, taille, IMC, famille, réglages).
+- Journal : humeur (smiley et curseurs), notes de sommeil reliées aux nuits Health Connect, export PDF ou CSV par jour, semaine ou mois.
 - Les mesures lues en double dans Health Connect (même mesure écrite par deux applications, séances qui se chevauchent) ne sont affichées qu'une fois ; le coffre conserve tous les enregistrements.
 - Import FHIR R4 JSON avec aperçu et affectation des patients ; export PDF, FHIR/JSON, CSV et ZIP avec pièces jointes.
 - Sauvegarde complète `.csbk` chiffrée par phrase secrète ; restauration sur un autre appareil.

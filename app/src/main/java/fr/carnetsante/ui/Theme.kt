@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +92,17 @@ private fun Category.hue(): Hue = when (this) {
 }
 
 @Composable @ReadOnlyComposable fun Category.tone(): Tone = if (isSystemInDarkTheme()) hue().dark else hue().light
+
+/**
+ * Colours of the sleep stages, in the order deep, light, REM, awake, other: violets from the densest (deep) to the
+ * lightest (light), the tertiary blue for REM, amber for awake and the outline grey for time without stage detail.
+ * Each one reaches 3:1 against the card in both themes; the stages bar also names them, never colour alone.
+ */
+@Composable @ReadOnlyComposable fun sleepStageColors(): List<Color> {
+    val scheme = MaterialTheme.colorScheme
+    return if (isSystemInDarkTheme()) listOf(lerp(Hue.VIOLET.dark.container, Hue.VIOLET.dark.content, 0.4f), Hue.VIOLET.dark.content, scheme.tertiary, Hue.AMBER.dark.content, scheme.outline)
+    else listOf(Hue.VIOLET.light.content, lerp(Hue.VIOLET.light.content, Hue.VIOLET.light.container, 0.45f), scheme.tertiary, lerp(Hue.AMBER.light.content, Hue.AMBER.light.container, 0.3f), scheme.outline)
+}
 
 val Category.icon: ImageVector get() = when (this) {
     Category.MEASURE -> Icons.Outlined.MonitorHeart

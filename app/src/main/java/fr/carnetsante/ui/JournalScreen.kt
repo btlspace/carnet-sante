@@ -19,7 +19,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * The daily journal. Groups keep a stable order: Humeur, then Sommeil and Médicaments (added by their own plans),
+ * The daily journal. Groups keep a stable order: Humeur, Sommeil, then Médicaments (added by its own plan),
  * then Historique, which opens the full list of each kind of note.
  */
 @Composable fun JournalScreen(ui: UiState, vm: CarnetViewModel) {
@@ -29,13 +29,18 @@ import java.time.ZoneId
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    var sleepNote by remember { mutableStateOf<Pair<Entry?, Night?>?>(null) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val moods = remember(ui.snapshot, ui.selectedProfile) { JournalData.moods(ui.snapshot, ui.selectedProfile) }
     val todays = remember(moods) { moods.filter { Periods.localDay(it.date, zone) == today } }
     val points = remember(moods) { JournalData.moodPoints(moods, zone).filter { !it.first.isBefore(today.minusDays(29)) } }
+    val night = remember(ui.snapshot, ui.selectedProfile) { Sleep.night(ui.snapshot, ui.selectedProfile, today, zone) }
+    val sleepNotice = remember(ui.snapshot, ui.selectedProfile) { sleepSourceNotice(ui.snapshot, ui.selectedProfile) }
+    val nightCount = remember(ui.snapshot, ui.selectedProfile) { Sleep.nights(ui.snapshot, ui.selectedProfile, today.minusDays(29), today, zone).size }
     BackHandler(enabled = opened != null) { opened = null }
     if (opened == "mood") MoodHistory(moods, onBack = { opened = null }) { detailId = it }
+    else if (opened == "sleep") SleepHistoryScreen(ui, vm, onBack = { opened = null })
     else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item("title") {
             ScreenTitle("Journal", "Humeur, sommeil et prises au quotidien") {
@@ -44,18 +49,35 @@ import java.time.ZoneId
         }
         item("mood-label") { SectionLabel("Humeur") }
         item("mood") { MoodCard(todays, points, onPick = { if (!ui.busy) { newLevel = it; newMood = true } }) { detailId = it } }
+        item("sleep-label") { SectionLabel("Sommeil") }
+        item("sleep") { NightCard(night, today, ui.busy, onNote = { sleepNote = night?.note to night }) { detailId = it.id } }
+        sleepNotice?.let { text -> item("sleep-notice") { Notice(text) } }
         item("history-label") { SectionLabel("Historique") }
         item("mood-history") {
             NavCard("Historique de l'humeur", if (moods.isEmpty()) "Aucune note pour l'instant" else "${moods.size} note${if (moods.size > 1) "s" else ""}",
                 onClick = { opened = "mood" }, leading = { CategoryBadge(Category.MOOD) })
         }
+        item("sleep-history") {
+            NavCard("Historique du sommeil", if (nightCount == 0) "Aucune nuit sur 30 jours" else "$nightCount nuit${if (nightCount > 1) "s" else ""} sur 30 jours",
+                onClick = { opened = "sleep" }, leading = { CategoryBadge(Category.SLEEP) })
+        }
     }
     if (newMood) MoodForm(null, newLevel, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
-    if (exporting) JournalExportDialog(ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), setOf(Category.MOOD), ui.busy, { exporting = false }, { request, format ->
-        vm.exportJournal(request.copy(profileId = ui.selectedProfile), format); exporting = false
-    })
+    editing?.let { e ->
+        if (e.category == Category.SLEEP) {
+            val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(today)
+            SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
+                onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+        } else MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+    }
+    sleepNote?.let { (prior, last) ->
+        SleepNoteForm(prior, today, last, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = null }) {
+            if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); sleepNote = null
+        }
+    }
+    if (exporting) JournalExportDialog(ui.selectedProfile, ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), setOf(Category.MOOD, Category.SLEEP), ui.busy,
+        { exporting = false }, { request, format -> vm.exportJournal(request, format); exporting = false })
 }
 
 /** Today's mood: the faces to write a note, the notes of the day and the trend of the last 30 days. */
