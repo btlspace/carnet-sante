@@ -328,14 +328,33 @@ object Clinical {
         val q = o["valueQuantity"] as? JsonObject
         val computed = o.array("extension").any { (it as? JsonObject)?.text("url") == COMPUTED_FLAG_EXTENSION }
         return when {
-            q != null -> ResultInput(name, decimal(q.text("value")), q.text("unit"), ResultKind.NUMBER, q.text("comparator"),
-                decimal(range?.obj("low")?.text("value").orEmpty()), decimal(range?.obj("high")?.text("value").orEmpty()), flag, loinc).let { r ->
+            q != null -> run {
+                // A range in another unit than the value is converted when that needs nothing about the analyte; otherwise
+                // it is left out (no inferred flag, no band): its numbers would be read in the value's unit.
+                val bounds = listOf("low", "high").map { key -> range?.obj(key)?.let { bound(it, q) } }
+                val (low, high) = if (bounds.all { it != null }) bounds.map { it.orEmpty() } else listOf("", "")
+                ResultInput(name, decimal(q.text("value")), q.text("unit"), ResultKind.NUMBER, q.text("comparator"), low, high, flag, loinc)
+            }.let { r ->
                 // Marked as computed, or (stored before the mark) the very flag its range gives: not an explicit choice.
                 if (computed || r.flag() == r.copy(interpretation = "").flag()) r.copy(interpretation = "") else r
             }
             "valueCodeableConcept" in o -> ResultInput(name, o.obj("valueCodeableConcept").let { c -> c.text("text").ifBlank { c.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }, kind = ResultKind.QUALITATIVE, interpretation = flag, code = loinc)
             else -> ResultInput(name, o.text("valueString"), kind = ResultKind.TEXT, interpretation = flag, code = loinc)
         }
+    }
+
+    /**
+     * A reference bound as text in the unit of the value [q]: as stored when it has no unit or the value's, converted by
+     * [Units.convert] (written unit, then UCUM code) when it can be, null when it cannot.
+     */
+    private fun bound(b: JsonObject, q: JsonObject): String? {
+        val text = b.text("value")
+        val units = listOf(b.text("unit"), b.text("code")).filter { it.isNotBlank() }
+        if (text.isEmpty() || units.isEmpty()) return decimal(text)
+        val value = text.toDoubleOrNull() ?: return null
+        val targets = listOf(q.text("unit"), q.text("code")).filter { it.isNotBlank() }
+        val converted = units.firstNotNullOfOrNull { from -> targets.firstNotNullOfOrNull { to -> Units.convert(value, from, to) } } ?: return null
+        return if (converted == value) decimal(text) else decimal(java.math.BigDecimal(converted).round(java.math.MathContext(6)).toPlainString())
     }
 
     /** A stored number written back the French way for editing: "13", "1,12" (not "13.0", "1.12"). */

@@ -182,4 +182,36 @@ class StructuredRecordTest {
         assertEquals(Vocabulary.analytes.size, Vocabulary.analytes.map { Vocabulary.key(it.label) }.distinct().size)
         Vocabulary.analytes.forEach { a -> a.units.filter { it.isNotEmpty() }.forEach { u -> assertNotNull(Vocabulary.ucum(u), "${a.label} $u") } }
     }
+
+    private fun imported(value: Double, unit: String, low: Double, high: Double, rangeUnit: String, flag: String = "") = buildJsonObject {
+        put("resourceType", "Observation"); put("code", buildJsonObject { put("text", "Glucose") })
+        put("valueQuantity", buildJsonObject { put("value", value); put("unit", unit) })
+        putJsonArray("referenceRange") { add(buildJsonObject {
+            put("low", buildJsonObject { put("value", low); put("unit", rangeUnit) }); put("high", buildJsonObject { put("value", high); put("unit", rangeUnit) })
+        }) }
+        if (flag.isNotEmpty()) putJsonArray("interpretation") { add(buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("code", flag) }) } }) }
+    }
+
+    @Test fun anImportedRangeInAnotherUnitIsConvertedToTheValueUnit() {
+        // 1 g/L against 70-110 mg/dL: the range read as 0,7-1,1 g/L, so the result is within it, not low.
+        val r = Clinical.result(imported(1.0, "g/L", 70.0, 110.0, "mg/dL"), "")
+        assertEquals("0,7", r.low); assertEquals("1,1", r.high); assertEquals("N", r.flag())
+        val mmol = Clinical.result(imported(5.0, "mmol/L", 3900.0, 5500.0, "µmol/L"), "")
+        assertEquals("3,9", mmol.low); assertEquals("5,5", mmol.high)
+    }
+    @Test fun anImportedRangeInAnUnconvertibleUnitGivesNoInferredFlagNorBand() {
+        // mg/dL to mmol/L needs the molar mass: not done.
+        val r = Clinical.result(imported(5.5, "mmol/L", 70.0, 110.0, "mg/dL"), "")
+        assertEquals("", r.low); assertEquals("", r.high); assertEquals("", r.flag())
+        // "G/L" is giga per litre (cells), not grams.
+        assertEquals("", Clinical.result(imported(1.0, "g/L", 4.0, 10.0, "G/L"), "").low)
+        // The file's own interpretation still shows.
+        assertEquals("H", Clinical.result(imported(5.5, "mmol/L", 70.0, 110.0, "mg/dL", flag = "H"), "").flag())
+    }
+    @Test fun anImportedRangeInTheValueUnitIsKept() {
+        val r = Clinical.result(imported(1.2, "g/L", 0.7, 1.1, "g/l"), "")
+        assertEquals("0,7", r.low); assertEquals("1,1", r.high); assertEquals("H", r.flag())
+        assertEquals(100.0, Units.convert(1.0, "g/L", "mg/dL")!!, 1e-9)
+        assertNull(Units.convert(1.0, "mmol/L", "mg/dL"))
+    }
 }
