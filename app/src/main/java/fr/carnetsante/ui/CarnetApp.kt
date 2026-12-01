@@ -217,6 +217,8 @@ private const val PROFILE_TAB = 4
     val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
     // A sleep note is named after its night ("Nuit du 30/11 au 01/12") rather than its stored title.
     val sleep = entry.category == Category.SLEEP
+    // An intake shows its status alone in the value card; the dose and the rest stay under "Informations".
+    val intake = entry.category == Category.INTAKE
     val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title) else entry.title
     FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
@@ -240,10 +242,10 @@ private const val PROFILE_TAB = 4
                 }
             }
         }
-        val value = HealthData.summary(entry)
+        val value = if (intake) Vocabulary.intakeStatuses.find { it.code == Clinical.details(entry)["intakeStatus"] }?.label.orEmpty() else HealthData.summary(entry)
         if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
-                Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else if (entry.category == Category.INTAKE) "Statut" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else if (intake) "Statut" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.displaySmall)
             }
         }
@@ -255,7 +257,7 @@ private const val PROFILE_TAB = 4
         }
         if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
         Section("Informations") {
-            val lines = Clinical.detailLines(entry) + listOfNotNull(
+            val lines = Clinical.detailLines(entry).filterNot { intake && it.first == "Statut" } + listOfNotNull(
                 if (entry.practitioner.isNotBlank()) "Professionnel" to entry.practitioner else null,
                 "Source" to listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "),
                 if (entry.notes.isNotBlank()) "Notes" to entry.notes else null,

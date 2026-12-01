@@ -71,7 +71,8 @@ object Journal {
 
     /**
      * An intake carries a date and a time. The dose is kept as typed in [DOSE_EXTENSION]; R4 requires a dose or a rate in
-     * any `dosage` (mad-1), so `dosage` is only written when the dose starts with a number ("1 comprimé", "2,5 mL").
+     * any `dosage` (mad-1), so `dosage` is only written for a single number, optionally followed by a unit without digits
+     * ("1 comprimé", "500 mg", "2,5 ml", "2"). "1/2 comprimé", "1 à 2 comprimés" or "2x500 mg" stay in the extension only.
      */
     private fun createIntake(profileId: String, input: ClinicalInput, id: String): Entry {
         val parsed = runCatching { OffsetDateTime.parse(input.date.trim()) }.getOrNull()
@@ -86,7 +87,7 @@ object Journal {
             fhirDateTime(runCatching { OffsetDateTime.parse(s) }.getOrElse { throw IllegalArgumentException("Heure prévue invalide.") })
         }
         val dose = detail("dose")
-        val counted = Regex("^(\\d+(?:[.,]\\d+)?)\\s*(.*)$").find(dose)
+        val counted = Regex("^(\\d+(?:[.,]\\d+)?)(?:\\s*([\\p{L}µ%][^\\d]*))?$").find(dose)
         val resource = buildJsonObject {
             put("resourceType", "MedicationAdministration"); put("id", id)
             if (dose.isNotEmpty() || scheduled != null) putJsonArray("extension") {
@@ -113,15 +114,21 @@ object Journal {
     /** Id of the treatment an intake answers, read from its `MedicationStatement/<id>` reference; null when there is none. */
     fun treatmentId(intake: Entry): String? = if (intake.category != Category.INTAKE) null else intake.resource.array("supportingInformation").mapNotNull { (it as? JsonObject)?.text("reference") }
         .firstNotNullOfOrNull { ref -> ref.removePrefix("MedicationStatement/").takeIf { ref.startsWith("MedicationStatement/") && ID.matches(it) } }
-    /** The treatment an intake answers, looked up in the intake's own profile only (an imported reference may name another profile's entry). */
+    /**
+     * The treatment an intake answers, looked up in the intake's own profile only (an imported reference may name another
+     * profile's entry): by entry id first, then by source key, since an imported treatment gets a new id.
+     */
     fun treatment(snapshot: Snapshot, intake: Entry): Entry? = treatmentId(intake)?.let { id ->
-        snapshot.entries.find { it.id == id && it.profileId == intake.profileId && it.category == Category.TREATMENT }
+        val own = snapshot.entries.filter { it.profileId == intake.profileId && it.category == Category.TREATMENT }
+        own.find { it.id == id } ?: own.find { it.sourceKey == "MedicationStatement/$id" }
     }
     private fun intakeDetails(entry: Entry): Map<String, String> {
         val r = entry.resource
         fun extension(url: String) = r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == url }
         val scheduled = extension(SCHEDULED_EXTENSION)?.text("valueDateTime")?.let { s -> runCatching { fhirDateTime(OffsetDateTime.parse(s)) }.getOrNull() }.orEmpty()
-        return mapOf("dose" to extension(DOSE_EXTENSION)?.text("valueString").orEmpty(), "intakeStatus" to r.text("status").takeIf { s -> Vocabulary.intakeStatuses.any { it.code == s } }.orEmpty(),
+        // A resource from another system has no dose extension: its dosage text is the dose.
+        val dose = extension(DOSE_EXTENSION)?.text("valueString") ?: r.obj("dosage").text("text")
+        return mapOf("dose" to dose, "intakeStatus" to r.text("status").takeIf { s -> Vocabulary.intakeStatuses.any { it.code == s } }.orEmpty(),
             "treatment" to treatmentId(entry).orEmpty(), "scheduled" to scheduled).filterValues { it.isNotEmpty() }
     }
 
