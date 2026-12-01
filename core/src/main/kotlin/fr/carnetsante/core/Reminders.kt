@@ -15,7 +15,11 @@ import java.time.*
  * from (without its label) and [since], the instant from which doses of that schedule count (ISO date-times with offset,
  * or "").
  */
-@Serializable data class ReminderAlarm(val id: String, val armed: String = "", val delivered: String = "", val schedule: ReminderSchedule? = null, val since: String = "")
+@Serializable data class ReminderAlarm(
+    val id: String, val armed: String = "", val delivered: String = "", val schedule: ReminderSchedule? = null, val since: String = "",
+    /** Doses answered in the app (instants only), never armed again; pruned once older than [Reminders.LATE_HOURS]. */
+    val answered: List<String> = emptyList(),
+)
 /** One planned dose of a day, with the intake that answers it, if any. */
 data class Dose(val treatment: Entry, val scheduled: ZonedDateTime, val intake: Entry?)
 
@@ -65,12 +69,28 @@ object Reminders {
      * exist then was not missed. The armed dose is then chosen by [toArm] ("" when there is none).
      */
     fun plan(schedule: ReminderSchedule, stored: ReminderAlarm?, now: ZonedDateTime, answered: Set<Instant> = emptySet()): ReminderAlarm {
+        val inApp = prune(stored?.answered.orEmpty(), now)
         val prior = stored?.schedule
         val same = prior != null && prior.times == schedule.times && prior.start == schedule.start && prior.end == schedule.end
         val old = stored?.since?.let(::instant)
         val since = if (same && old != null) stored.since else if (old != null && old > now.toInstant()) stored.since else fhirDateTime(now.toOffsetDateTime())
-        val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered)
-        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since)
+        val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered + inApp.mapNotNull(::instant))
+        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp)
+    }
+
+    /**
+     * Records that the dose [occurrence] was answered in the app, so that [plan] never arms it again (it may not be the dose
+     * armed now: a later dose answered early, or a late one). Once per instant; [stored] unchanged if unreadable.
+     */
+    fun answer(stored: ReminderAlarm, occurrence: String, now: ZonedDateTime): ReminderAlarm {
+        val at = runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull() ?: return stored
+        val kept = prune(stored.answered, now)
+        return stored.copy(answered = if (kept.any { instant(it) == at.toInstant() }) kept else kept + fhirDateTime(at))
+    }
+    /** The readable answers not older than [LATE_HOURS], the oldest dose [toArm] can still return. */
+    private fun prune(answers: List<String>, now: ZonedDateTime): List<String> {
+        val floor = now.minusHours(LATE_HOURS).toInstant()
+        return answers.filter { text -> instant(text)?.let { it >= floor } == true }
     }
 
     /**

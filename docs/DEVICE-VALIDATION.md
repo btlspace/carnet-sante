@@ -36,6 +36,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] `adb shell run-as fr.carnetsante cat shared_prefs/carnet_reminders.xml` en mode discret : ni nom de médicament ni prénom.
 - [ ] Heure exacte refusée, appli ouverte entre l'heure prévue et l'arrivée tardive du rappel : le rappel arrive quand même.
 - [ ] Rappel manqué téléphone éteint : affiché une seule fois après le redémarrage s'il a moins de 2 heures de retard, sinon pas affiché.
+- [ ] Rappels à 08:00 et 08:30 ; à 07:45, prise de 08:30 notée « Pris » dans le Journal, puis coffre verrouillé : 08:00 sonne, 08:30 ne sonne pas, même après un redémarrage ou un déverrouillage entre les deux.
 - [ ] Autorisation « Alarmes et rappels » retirée : les rappels reprennent (approximatifs) au lancement suivant de l'appli.
 - [ ] Installation neuve sur Android 13+, notifications jamais accordées : dans le Carnet, créer un traitement « Rappel discret » à 08:00. Sous le choix du rappel, l'avis « Les notifications sont désactivées » propose « Autoriser » ; à l'enregistrement, Android demande l'autorisation. Refusée deux fois : l'enregistrement suivant d'un rappel ouvre les réglages de notification de l'appli.
 - [ ] « Plus tard » puis redémarrage du téléphone dans les 10 minutes : noter le comportement (le report n'est pas conservé ; la dose suivante sonne à son heure).

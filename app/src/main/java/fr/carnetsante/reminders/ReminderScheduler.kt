@@ -57,11 +57,16 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         }
     }
 
-    /** A dose answered in the app: if its alarm is the one set (due, or deferred by Android), it no longer goes off. */
+    /**
+     * A dose answered in the app: recorded (instant only) so that it is never armed or shown afterwards, whether it is the
+     * dose armed now (due, or deferred by Android), a later one answered early or a late one; then the alarm is set again.
+     */
     fun answered(id: String, occurrence: String) {
         synchronized(LOCK) {
-            val at = instant(occurrence) ?: return
-            if (store.alarms()[id]?.armed?.let(::instant) == at) scheduleNext(id, occurrence)
+            val schedule = store.schedules().find { it.id == id } ?: return
+            val now = ZonedDateTime.now()
+            val stored = store.alarms()[id]
+            store.setAlarm(arm(schedule, Reminders.answer(stored ?: ReminderAlarm(id), occurrence, now), now))
         }
     }
 

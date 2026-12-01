@@ -259,4 +259,31 @@ class RemindersTest {
         // Edited again with the clock set back: the starting instant stays.
         assertEquals("2026-12-01T10:00:00+01:00", Reminders.plan(day, edited.copy(since = "2026-12-01T10:00:00+01:00"), at("09:00")).since)
     }
+    @Test fun doseAnsweredInTheAppIsNeverArmed() {
+        // 08:00 and 08:30; at 07:45 the 08:30 dose is marked taken in the app, while 08:00 is armed.
+        val close = schedule(listOf("08:00", "08:30"))
+        val answered = Reminders.answer(Reminders.plan(close, known(close), at("07:45")), "2026-12-01T07:30:00Z", at("07:45"))
+        val armed = Reminders.plan(close, answered, at("07:45"))
+        assertEquals(at("08:00"), armedAt(armed))
+        // 08:00 goes off: the next alarm is tomorrow's 08:00, not 08:30, also on later applies (reboot, unlock, time change).
+        var state = Reminders.plan(close, armed.copy(armed = "", delivered = eight), at("08:00"))
+        assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(state))
+        for (time in listOf("08:31", "09:00", "10:00")) { state = Reminders.plan(close, state, at(time)); assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(state), time) }
+    }
+    @Test fun lateDoseAnsweredInTheAppIsNotArmedAgain() {
+        val deferred = Reminders.plan(day, known(armed = eight), at("08:40"))
+        assertEquals(at("08:00"), armedAt(deferred))
+        var state = Reminders.plan(day, Reminders.answer(deferred, eight, at("08:41")), at("08:41"))
+        assertEquals(at("20:00"), armedAt(state))
+        state = Reminders.plan(day, state.copy(since = longAgo, armed = ""), at("09:00"))
+        assertEquals(at("20:00"), armedAt(state))
+    }
+    @Test fun answeredDosesArePruned() {
+        val stored = known().copy(answered = listOf("2026-12-01T06:00:00+01:00", eight, "plus tard", "2026-12-01T20:00:00+01:00"))
+        assertEquals(listOf(eight, "2026-12-01T20:00:00+01:00"), Reminders.plan(day, stored, at("09:00")).answered)
+        assertEquals(listOf("2026-12-01T20:00:00+01:00"), Reminders.plan(day, stored, at("10:01")).answered)
+        // Written once per instant, as ISO with offset and seconds; an unreadable answer is ignored.
+        assertEquals(listOf("2026-12-01T07:00:00Z"), Reminders.answer(known(), "2026-12-01T07:00Z", at("07:00")).let { Reminders.answer(it, eight, at("07:00")) }.answered)
+        assertEquals(known(), Reminders.answer(known(), "demain", at("07:00")))
+    }
 }
