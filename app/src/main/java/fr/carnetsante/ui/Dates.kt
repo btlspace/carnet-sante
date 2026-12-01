@@ -39,6 +39,18 @@ object Dates {
     fun dateTime(date: LocalDate, time: LocalTime, zone: ZoneId = ZoneId.systemDefault()): String =
         LocalDateTime.of(date, time.withSecond(0).withNano(0)).atZone(zone).toOffsetDateTime().let(::fhirDateTime)
 
+    /**
+     * The date a measure is saved with: its stored [prior] date while the date and time fields were not changed ([touched]),
+     * so that a partial date ("2020-05", from earlier versions) or seconds and offset are kept; also when they were changed
+     * back to the stored minute. Otherwise the [day] and [time] chosen.
+     */
+    fun measureDate(prior: String?, day: LocalDate, time: LocalTime, touched: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (prior == null) return dateTime(day, time, zone)
+        if (!touched) return prior
+        val local = if (prior.length > 10) localDateTime(prior, zone) else null
+        return if (local != null && day == local.toLocalDate() && time.withSecond(0).withNano(0) == local.toLocalTime().withSecond(0).withNano(0)) prior else dateTime(day, time, zone)
+    }
+
     /** Local date and time of a FHIR dateTime, as the user would read it on this device. */
     fun localDateTime(value: String, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
         runCatching { OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDateTime() }.getOrNull()

@@ -60,4 +60,20 @@ class DatesAndLockTest {
         assertEquals(60_000L, LockPolicy.onBackground(unlocked = false, opening = true, settingSeconds = 60, systemFlow = false))
         assertEquals(LockPolicy.SYSTEM_FLOW_SECONDS * 1000L, LockPolicy.onBackground(unlocked = true, opening = false, settingSeconds = 0, systemFlow = true))
     }
+    @Test fun aMeasureKeepsItsStoredDateUntilTheDateOrTimeIsChanged() {
+        val today = LocalDate.of(2026, 12, 1); val now = LocalTime.of(10, 15)
+        // A partial date from an earlier version: kept as stored while untouched, today's date-time once changed.
+        for (partial in listOf("2020-05", "2020")) {
+            assertEquals(partial, Dates.measureDate(partial, today, now, touched = false, zone = paris))
+            assertEquals("2026-12-01T10:15:00+01:00", Dates.measureDate(partial, today, now, touched = true, zone = paris))
+        }
+        // A full date-time: kept with its seconds and offset while untouched, or when changed back to the same minute.
+        val full = "2025-03-02T08:30:42Z"
+        assertEquals(full, Dates.measureDate(full, today, now, touched = false, zone = paris))
+        assertEquals(full, Dates.measureDate(full, LocalDate.of(2025, 3, 2), LocalTime.of(9, 30), touched = true, zone = paris))
+        assertEquals("2025-03-02T09:45:00+01:00", Dates.measureDate(full, LocalDate.of(2025, 3, 2), LocalTime.of(9, 45), touched = true, zone = paris))
+        // A new measure: the date-time chosen.
+        assertEquals("2026-12-01T10:15:00+01:00", Dates.measureDate(null, today, now, touched = false, zone = paris))
+        assertEquals("mai 2020", Dates.display("2020-05"))
+    }
 }

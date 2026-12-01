@@ -101,6 +101,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
     var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
     var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
+    // A measure keeps its stored date (even partial, from earlier versions) until its date or time field is changed.
+    var dateTouched by remember { mutableStateOf(false) }
     var precision by remember { mutableStateOf(when (prior?.date?.length) { 4 -> Precision.YEAR; 7 -> Precision.MONTH; else -> Precision.DAY }) }
     var year by remember { mutableStateOf(prior?.date?.takeIf { it.length == 4 || it.length == 7 }?.take(4) ?: LocalDate.now().year.toString()) }
     var month by remember { mutableStateOf(prior?.date?.takeIf { it.length == 7 }?.substring(5, 7)?.toIntOrNull()?.toString() ?: LocalDate.now().monthValue.toString()) }
@@ -125,7 +127,7 @@ private fun practitionerLabel(c: Category) = when (c) {
 
     fun dateValue(): String = when {
         // Untouched dates keep their original text (seconds, offset or partial precision).
-        numeric -> if (prior != null && priorLocal != null && prior.date.length > 10 && day == priorLocal.toLocalDate() && time == priorLocal.toLocalTime().withSecond(0).withNano(0)) prior.date else Dates.dateTime(day, time)
+        numeric -> Dates.measureDate(prior?.date, day, time, dateTouched)
         precision == Precision.YEAR -> year.trim()
         precision == Precision.MONTH -> "${year.trim()}-${month.padStart(2, '0')}"
         prior != null && priorLocal != null && prior.date.length > 10 && day == priorLocal.toLocalDate() -> prior.date
@@ -167,8 +169,10 @@ private fun practitionerLabel(c: Category) = when (c) {
 
         if (numeric) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DateField("Date", day, { if (it != null) day = it }, Modifier.weight(1.5f), short = true)
-                TimeField("Heure", time, { time = it }, Modifier.weight(1f))
+                // A partial stored date has no day or time to show: the fields start from now, and the stored date is said below.
+                val stored = prior?.date?.takeIf { !dateTouched && priorLocal == null && it.isNotBlank() }?.let { "Date enregistrée : ${Dates.display(it)}" }
+                DateField("Date", day, { if (it != null) { day = it; dateTouched = true } }, Modifier.weight(1.5f), supporting = stored, short = true)
+                TimeField("Heure", time, { time = it; dateTouched = true }, Modifier.weight(1f))
             }
         } else if (!partialDate) {
             Column {
