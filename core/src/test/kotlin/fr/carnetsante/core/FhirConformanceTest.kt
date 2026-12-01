@@ -21,7 +21,7 @@ class FhirConformanceTest {
             )),
             ClinicalInput(Category.EXAM, "Échographie abdominale", "2026-10-02", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie."),
                 results = listOf(ResultInput("Taille du foie", "14", "cm"))),
-            ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2025-01-10", details = mapOf("status" to "stopped", "dose" to "1 comprimé", "frequency" to "Le matin", "route" to "Voie orale", "endDate" to "2026-03-01")),
+            ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2025-01-10", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "Le matin", "route" to "Voie orale", "times" to "08:00", "reminder" to "named")),
             ClinicalInput(Category.PRESCRIPTION, "Amoxicilline 1 g", "2026-11-01", practitioner = "Dr Martin", details = mapOf("posology" to "1 comprimé matin et soir pendant 7 jours", "renewals" to "2")),
             ClinicalInput(Category.ALLERGY, "Pénicilline", "2010", details = mapOf("allergyCategory" to "medication", "criticality" to "high", "reaction" to "Urticaire", "verification" to "confirmed")),
             ClinicalInput(Category.VACCINE, "Grippe saisonnière", "2025-10-20", practitioner = "Pharmacie", details = mapOf("doseNumber" to "Rappel", "lot" to "AB123")),

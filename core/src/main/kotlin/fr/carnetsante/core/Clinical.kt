@@ -87,6 +87,7 @@ object Clinical {
             val v = input.details[key]?.trim().orEmpty().ifEmpty { spec.default }
             if (v.isNotEmpty() && spec.kind == FieldKind.CHOICE) require(spec.options.any { it.code == v }) { "${spec.label} : valeur inconnue." }
             if (v.isNotEmpty() && spec.kind == FieldKind.DATE) require(validDate(v)) { "${spec.label} : date invalide." }
+            if (v.isNotEmpty() && spec.kind == FieldKind.TIMES) return normalizeTimes(v)
             return v
         }
         fun label(key: String) = specs.getValue(key).display(detail(key))
@@ -157,11 +158,17 @@ object Clinical {
                     if (end.isNotEmpty()) require(end.take(10) >= input.date.take(minOf(10, end.length))) { "La date de fin précède le début du traitement." }
                     putJsonObject("effectivePeriod") { put("start", input.date); if (end.isNotEmpty()) put("end", end) }
                     val dose = detail("dose"); val frequency = detail("frequency"); val route = detail("route")
-                    if (dose.isNotEmpty() || frequency.isNotEmpty() || route.isNotEmpty()) putJsonArray("dosage") { add(buildJsonObject {
+                    val times = detail("times").split(",").filter { it.isNotEmpty() }; val reminder = detail("reminder")
+                    if (reminder.isNotEmpty() && reminder != "off") require(times.isNotEmpty()) { "Ajoutez au moins une heure de prise pour activer le rappel." }
+                    if (dose.isNotEmpty() || frequency.isNotEmpty() || route.isNotEmpty() || times.isNotEmpty()) putJsonArray("dosage") { add(buildJsonObject {
                         if (dose.isNotEmpty()) put("text", dose)
-                        if (frequency.isNotEmpty()) putJsonObject("timing") { put("code", text(frequency)) }
+                        if (frequency.isNotEmpty() || times.isNotEmpty()) putJsonObject("timing") {
+                            if (frequency.isNotEmpty()) put("code", text(frequency))
+                            if (times.isNotEmpty()) putJsonObject("repeat") { putJsonArray("timeOfDay") { times.forEach { add("$it:00") } } }
+                        }
                         if (route.isNotEmpty()) put("route", text(route))
                     }) }
+                    if (reminder.isNotEmpty() && reminder != "off") putJsonArray("extension") { add(buildJsonObject { put("url", REMINDER_EXTENSION); put("valueCode", reminder) }) }
                 }
                 "MedicationRequest" -> {
                     put("status", "active"); put("intent", "proposal"); put("medicationCodeableConcept", concept); put("authoredOn", input.date)
@@ -218,6 +225,20 @@ object Clinical {
         val normalized = if ("effectivePeriod" in resource && type == "Observation") JsonObject(resource - "effectiveDateTime") else resource
         val measured = input.category in setOf(Category.MEASURE, Category.ACTIVITY)
         return Entry(id, profileId, input.category, input.title.trim(), input.date, input.notes, input.practitioner, resource = normalized, healthType = if (measured) m.type else "")
+    }
+
+    /** Local extension holding a treatment's reminder mode (`on` or `named`); absent when there is no reminder. */
+    const val REMINDER_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/reminder"
+    const val MAX_TIMES = 8
+
+    /** "20:00, 08:00,08:00" becomes "08:00,20:00": HH:MM only, sorted, no duplicate, at most [MAX_TIMES]. */
+    private fun normalizeTimes(text: String): String {
+        val times = text.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { t ->
+            require(Regex("\\d{2}:\\d{2}").matches(t)) { "Heures de prise : format HH:MM." }
+            runCatching { java.time.LocalTime.parse(t) }.getOrElse { throw IllegalArgumentException("Heures de prise : format HH:MM.") }
+        }.distinct().sorted()
+        require(times.size <= MAX_TIMES) { "$MAX_TIMES heures de prise au maximum." }
+        return times.joinToString(",") { "%02d:%02d".format(it.hour, it.minute) }
     }
 
     /** A contained Observation for one result of a report. */
@@ -307,7 +328,9 @@ object Clinical {
             "MedicationStatement" -> {
                 val dosage = r.array("dosage").firstOrNull() as? JsonObject
                 mapOf("status" to r.text("status"), "dose" to dosage?.text("text").orEmpty(), "frequency" to dosage?.obj("timing")?.obj("code")?.text("text").orEmpty(),
-                    "route" to dosage?.obj("route")?.text("text").orEmpty(), "endDate" to r.obj("effectivePeriod").text("end"))
+                    "route" to dosage?.obj("route")?.text("text").orEmpty(), "endDate" to r.obj("effectivePeriod").text("end"),
+                    "times" to dosage?.obj("timing")?.obj("repeat")?.array("timeOfDay").orEmpty().joinToString(",") { it.jsonPrimitive.content.take(5) },
+                    "reminder" to r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == REMINDER_EXTENSION }?.text("valueCode").orEmpty())
             }
             "MedicationRequest" -> mapOf("posology" to (r.array("dosageInstruction").firstOrNull() as? JsonObject)?.text("text").orEmpty(),
                 "renewals" to r.obj("dispenseRequest").text("numberOfRepeatsAllowed"))

@@ -9,9 +9,10 @@ data class Option(val code: String, val label: String)
  * How a field is entered:
  * - [CHOICE]: fixed list, the code is stored (FHIR coded value);
  * - [SUGGEST]: free text with suggestions, so wording stays consistent without forbidding anything else;
- * - [TEXT]: free text; [LONG_TEXT]: several lines; [DATE]: calendar; [SCALE]: slider from 0 to 10, blank when not set.
+ * - [TEXT]: free text; [LONG_TEXT]: several lines; [DATE]: calendar; [SCALE]: slider from 0 to 10, blank when not set;
+ * [TIMES]: times of day, stored as "08:00,20:00" (sorted, no duplicate).
  */
-enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE, SCALE }
+enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE, SCALE, TIMES }
 
 data class FieldSpec(
     val key: String, val label: String, val kind: FieldKind, val options: List<Option> = emptyList(),
@@ -20,6 +21,7 @@ data class FieldSpec(
     fun display(value: String): String = when (kind) {
         FieldKind.CHOICE -> options.find { it.code == value }?.label ?: value
         FieldKind.SCALE -> "$value/10"
+        FieldKind.TIMES -> value.split(",").filter { it.isNotBlank() }.joinToString(" · ") { it.trim() }
         else -> value
     }
 }
@@ -165,6 +167,7 @@ object Vocabulary {
         "Voie orale", "Sublinguale", "Application cutanée", "Patch", "Inhalation", "Pulvérisation nasale", "Collyre", "Gouttes auriculaires",
         "Injection sous-cutanée", "Injection intramusculaire", "Perfusion intraveineuse", "Voie rectale", "Voie vaginale",
     ).map { Option(it, it) }
+    val reminderModes = listOf(Option("off", "Pas de rappel"), Option("on", "Rappel discret"), Option("named", "Rappel avec le nom du médicament"))
     val medicationStatuses = listOf(Option("active", "En cours"), Option("on-hold", "Suspendu"), Option("completed", "Terminé"), Option("stopped", "Arrêté"))
     val renewals = listOf(Option("0", "Non renouvelable")) + (1..12).map { Option("$it", "Renouvelable $it fois") }
     val allergyTypes = listOf(Option("allergy", "Allergie"), Option("intolerance", "Intolérance"))
@@ -212,6 +215,8 @@ object Vocabulary {
             FieldSpec("frequency", "Fréquence", FieldKind.SUGGEST, frequencies),
             FieldSpec("route", "Voie", FieldKind.SUGGEST, routes),
             FieldSpec("endDate", "Date de fin", FieldKind.DATE),
+            FieldSpec("times", "Heures de prise", FieldKind.TIMES, supporting = "Par exemple 08:00 et 20:00"),
+            FieldSpec("reminder", "Rappel quotidien", FieldKind.CHOICE, reminderModes, "off"),
         )
         Category.PRESCRIPTION -> listOf(
             FieldSpec("posology", "Posologie et durée", FieldKind.TEXT, supporting = "Par exemple : 1 comprimé le soir pendant 3 mois"),

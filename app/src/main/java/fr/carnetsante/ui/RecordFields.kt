@@ -43,6 +43,7 @@ import fr.carnetsante.core.*
             FieldKind.TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, supporting = spec.supporting)
             FieldKind.LONG_TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, 3, supporting = spec.supporting)
             FieldKind.SCALE -> ScaleField(spec.label, value, { onChange(spec.key, it) })
+            FieldKind.TIMES -> TimesField(spec.label, value, { onChange(spec.key, it) }, supporting = spec.supporting)
             FieldKind.DATE -> {
                 val partial = value.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
                 DateField(spec.label, Dates.parseDay(value), { onChange(spec.key, it?.toString().orEmpty()) }, allowClear = true, placeholder = "Facultatif",

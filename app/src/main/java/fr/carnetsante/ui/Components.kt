@@ -218,18 +218,47 @@ private object PastOrToday : SelectableDates {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun TimeField(label: String, value: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     PickerField(label, Dates.time(value), "--:--", Icons.Outlined.Schedule, { open = true }, modifier)
-    if (open) {
-        val state = rememberTimePickerState(initialHour = value.hour, initialMinute = value.minute, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { open = false }, title = { Text(label) },
-            text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = state) } },
-            confirmButton = { TextButton(onClick = { onChange(LocalTime.of(state.hour, state.minute)); open = false }) { Text("Valider") } },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Annuler") } },
-        )
+    if (open) TimePickerDialog(label, value, { open = false }) { onChange(it); open = false }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun TimePickerDialog(title: String, initial: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
+    val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text(title) },
+        text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = state) } },
+        confirmButton = { TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) { Text("Valider") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+/**
+ * Times of day of an intake, stored as "08:00,20:00" (sorted, no duplicate, at most 8): one removable chip per time and
+ * an "Ajouter une heure" action that opens the same time picker as [TimeField].
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun TimesField(label: String, value: String, onChange: (String) -> Unit, supporting: String? = null) {
+    val times = value.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    var adding by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            times.forEach { t ->
+                InputChip(
+                    selected = false, onClick = { onChange((times - t).joinToString(",")) }, label = { Text(t) },
+                    trailingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
+                    modifier = Modifier.semantics { contentDescription = "Retirer $t" },
+                )
+            }
+            if (times.size < 8) AssistChip(onClick = { adding = true }, label = { Text("Ajouter une heure") }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) })
+        }
+        supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    if (adding) TimePickerDialog(label, LocalTime.of(8, 0), { adding = false }) { picked ->
+        onChange((times + Dates.time(picked)).distinct().sorted().joinToString(",")); adding = false
     }
 }
 
