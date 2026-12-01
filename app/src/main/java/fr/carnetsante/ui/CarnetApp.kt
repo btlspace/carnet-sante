@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +56,7 @@ private const val JOURNAL_TAB = 2
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val bar = remember { ShellBarState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     // A reminder notification was tapped: its dose is answered from the Journal tab.
     LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; tab = JOURNAL_TAB } }
@@ -61,18 +65,18 @@ private const val JOURNAL_TAB = 2
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
         vm.message(null)
     }
-    Scaffold(
+    // The one top bar: the tab's home, or the last page opened (SubHeader registers it through LocalShellBar).
+    CompositionLocalProvider(LocalShellBar provides bar) { Scaffold(
         topBar = {
-            if (profilePage) Column {
-                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else Column {
-                TopAppBar(
-                    title = {
+            Column {
+                ShellTopBar(
+                    bar,
+                    home = {
                         if (profile != null) ProfileSwitcher(profile) { profileSheet = true }
                         else Text("Carnet Santé", fontWeight = FontWeight.SemiBold)
                     },
-                    actions = { IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") } },
+                    homeActions = { IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") } },
+                    trailing = { if (profile != null) ProfileChip(profile) { profileSheet = true } },
                 )
                 if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
             }
@@ -109,7 +113,7 @@ private const val JOURNAL_TAB = 2
                 }
             }
         }
-    }
+    } }
     if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; profilePage = true }, onSelect = { profileSheet = false; vm.selectProfile(it) },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onEdit = { profileSheet = false; editingProfile = profile; profileForm = true })
@@ -164,14 +168,21 @@ private const val JOURNAL_TAB = 2
         Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Changer de profil, ou ouvrir Profil et réglages", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(profile.name, 36.dp)
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) {
             Text(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Outlined.ExpandMore, null)
     }
+}
+
+/** The profile's avatar, always the last item of the top bar: opens the profile sheet. */
+@Composable private fun ProfileChip(profile: Profile, onClick: () -> Unit) {
+    Box(
+        Modifier.padding(end = 4.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Changer de profil", onClick = onClick)
+            .semantics { contentDescription = "Profil affiché : ${profile.name}" },
+        contentAlignment = Alignment.Center,
+    ) { ProfileAvatar(profile.name, 30.dp) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
