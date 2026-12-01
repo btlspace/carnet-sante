@@ -49,10 +49,13 @@ object JournalData {
     fun intakesOf(snapshot: Snapshot, treatment: Entry): List<Entry> =
         intakes(snapshot, treatment.profileId).filter { Journal.treatment(snapshot, it)?.id == treatment.id }
 
-    fun doseState(dose: Dose, now: ZonedDateTime): DoseState = when {
-        dose.intake != null -> if (Journal.details(dose.intake)["intakeStatus"] == "not-done") DoseState.SKIPPED else DoseState.TAKEN
-        now.toInstant() > dose.scheduled.toInstant() -> DoseState.LATE
-        else -> DoseState.UPCOMING
+    fun doseState(dose: Dose, now: ZonedDateTime): DoseState {
+        val intake = dose.intake
+        return when {
+            intake != null -> if (Journal.details(intake)["intakeStatus"] == "not-done") DoseState.SKIPPED else DoseState.TAKEN
+            now.toInstant() > dose.scheduled.toInstant() -> DoseState.LATE
+            else -> DoseState.UPCOMING
+        }
     }
 
     /**
