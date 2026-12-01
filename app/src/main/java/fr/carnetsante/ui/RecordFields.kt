@@ -53,7 +53,7 @@ import fr.carnetsante.core.*
             FieldKind.DATE -> {
                 val partial = value.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
                 DateField(spec.label, Dates.parseDay(value), { onChange(spec.key, it?.toString().orEmpty()) }, allowClear = true, placeholder = "Facultatif",
-                    supporting = partial?.let { "Date enregistrée : $it" })
+                    pastOnly = !Dates.futureAllowed(category, spec.key), supporting = partial?.let { "Date enregistrée : $it" })
             }
         }
     }

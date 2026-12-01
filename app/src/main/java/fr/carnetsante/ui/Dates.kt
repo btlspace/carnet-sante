@@ -1,5 +1,6 @@
 package fr.carnetsante.ui
 
+import fr.carnetsante.core.Category
 import fr.carnetsante.core.fhirDateTime
 import java.time.Instant
 import java.time.LocalDate
@@ -17,6 +18,12 @@ import java.util.Locale
 /** Conversions between FHIR date strings, picker values and French display text. Pure java.time: unit tested on the JVM. */
 object Dates {
     private val french = Locale.FRENCH
+
+    /**
+     * Whether the date field [key] of a [category] record may be in the future: only a treatment's end date (a course
+     * that ends next week; its reminders stop then). Every other date records something that already happened.
+     */
+    fun futureAllowed(category: Category, key: String): Boolean = category == Category.TREATMENT && key == "endDate"
     private val day = DateTimeFormatter.ofPattern("d MMMM yyyy", french)
     private val shortDay = DateTimeFormatter.ofPattern("d MMM yyyy", french)
     private val month = DateTimeFormatter.ofPattern("MMMM yyyy", french)

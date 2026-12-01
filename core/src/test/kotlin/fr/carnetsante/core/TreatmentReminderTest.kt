@@ -16,6 +16,14 @@ class TreatmentReminderTest {
         assertTrue(Clinical.detailLines(e).contains("Heures de prise" to "08:00 · 20:00"))
         assertEquals("1 comprimé", e.resource.array("dosage")[0].jsonObject.text("text"))
     }
+    @Test fun aCourseCanEndInTheFutureButNotBeforeItStarts() {
+        // A 7-day course: its end is in the future and stops its reminders.
+        val course = treatment(mapOf("endDate" to "2099-01-07", "times" to "08:00", "reminder" to "on"))
+        assertEquals("2099-01-07", Clinical.details(course)["endDate"])
+        assertEquals("2099-01-07", Reminders.schedules(Snapshot(entries = listOf(course))).single().end)
+        val e = assertFailsWith<IllegalArgumentException> { treatment(mapOf("endDate" to "2026-10-31")) }
+        assertEquals("La date de fin précède le début du traitement.", e.message)
+    }
     @Test fun noReminderByDefault() {
         val e = treatment(mapOf("times" to "08:00"))
         assertNull(Clinical.details(e)["reminder"]); assertFalse(e.resource.containsKey("extension"))

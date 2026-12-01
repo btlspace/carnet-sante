@@ -130,4 +130,10 @@ class RecordOrganisationTest {
         val bounded = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("CRP", "3", "mg/L")), lab("2026-01-10", ResultInput("CRP", "0,5", "mg/L", comparator = "<")))).getValue("a:CRP")
         assertNull("a bounded value has no difference", HealthData.labChange(bounded))
     }
+    @Test fun onlyATreatmentEndDateMayBeInTheFuture() {
+        assertTrue(fr.carnetsante.ui.Dates.futureAllowed(Category.TREATMENT, "endDate"))
+        // A condition ends when it is cured: a date already reached, like every other date of a record.
+        assertFalse(fr.carnetsante.ui.Dates.futureAllowed(Category.CONDITION, "endDate"))
+        Vocabulary.fields(Category.PRESCRIPTION).forEach { assertFalse(fr.carnetsante.ui.Dates.futureAllowed(Category.PRESCRIPTION, it.key)) }
+    }
 }
