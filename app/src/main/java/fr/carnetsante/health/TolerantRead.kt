@@ -7,7 +7,7 @@ import java.time.Instant
 object TolerantRead {
     /** [skipped] counts the one-millisecond windows left out; [complete] is false when the read gave up. */
     data class Result<T>(val items: List<T>, val skipped: Int, val complete: Boolean)
-    const val MAX_FAILURES = 200
+    const val MAX_FAILURES = 600
     private val ONE_MILLI = Duration.ofMillis(1)
 
     /** Reads [start, end) with [read]; a window that throws IllegalArgumentException is halved and read again, down to one millisecond, which is skipped. */

@@ -12,8 +12,8 @@ Demande d'Sam (1er décembre 2026), points 1, 2 et 4 :
 
 **Correction.**
 - La lecture complète d'un type passe par une lecture tolérante : si une plage de temps échoue avec `IllegalArgumentException`, elle est coupée en deux et relue, jusqu'à isoler une fenêtre d'une milliseconde qui est sautée. Les autres enregistrements sont importés.
-- Garde-fou : au-delà de 200 lectures en échec pour un type, la lecture de ce type s'arrête ; ce qui a été lu est importé, aucune fiche n'est désactivée et le jeton de changements n'est pas enregistré (nouvel essai à la prochaine synchro).
-- Si `getChanges` échoue avec `IllegalArgumentException`, on bascule sur une lecture complète tolérante, qui repart d'un jeton neuf.
+- Garde-fou : isoler un enregistrement coûte une trentaine de lectures en échec. Au-delà de 600 lectures en échec pour un type (une quinzaine d'enregistrements illisibles), la lecture de ce type s'arrête ; ce qui a été lu est importé et aucune fiche n'est désactivée. Le jeton de changements est enregistré quand même, pour que les synchros suivantes ne relisent pas tout l'historique.
+- Si `getChanges` échoue avec `IllegalArgumentException`, on bascule sur une lecture tolérante limitée aux sept jours qui précèdent la dernière synchro, qui repart d'un jeton neuf : un nouvel enregistrement illisible ne coûte pas une relecture de tout l'historique.
 - Un type en difficulté n'empêche plus les autres : la synchro se termine et le message final dit, par type concerné, « des enregistrements illisibles d'une autre application ont été ignorés » ou « trop d'enregistrements illisibles, lecture partielle ».
 - Les autres exceptions (`SecurityException`, annulation, E/S) gardent leur comportement actuel.
 

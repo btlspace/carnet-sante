@@ -41,10 +41,10 @@ class HealthSync(private val context: Context) {
             val recordType = HealthMapper.types[type] ?: continue
             if (HealthPermission.getReadPermission(recordType) !in granted) continue
             var token = repo.state.value.sync.tokens[type]
-            var fullRead = token == null
+            var fullRead = token == null; var recentOnly = false
             if (token != null) {
                 do {
-                    val changes = try { client.getChanges(token!!) } catch (e: IllegalArgumentException) { fullRead = true; break } // unreadable record written by another app
+                    val changes = try { client.getChanges(token!!) } catch (e: IllegalArgumentException) { fullRead = true; recentOnly = true; break } // unreadable record written by another app
                     if (changes.changesTokenExpired) { fullRead = true; break }
                     repo.update { initial ->
                         require(initial.sync.profileId == config.profileId)
@@ -64,7 +64,8 @@ class HealthSync(private val context: Context) {
             if (fullRead) {
                 // Capture the cursor BEFORE reading; subsequent changes repair the read window race.
                 val nextToken = client.getChangesToken(ChangesTokenRequest(setOf(recordType)))
-                var accessibleStart = start
+                // After a getChanges failure only a recent window is re-read: a new unreadable record must not cost a full-history bisect at every sync.
+                var accessibleStart = if (recentOnly) maxOf(start, (runCatching { Instant.parse(config.lastSync) }.getOrNull() ?: now).minus(Duration.ofDays(7))) else start
                 suspend fun window(from: Instant, to: Instant): List<Record> {
                     val out = mutableListOf<Record>(); var page: String? = null
                     do {
@@ -89,7 +90,7 @@ class HealthSync(private val context: Context) {
                         if (e.profileId == config.profileId && e.source == Source.HEALTH_CONNECT && e.healthType == type && time != null && !time.isBefore(accessibleStart) && time.isBefore(now) && e.sourceKey !in seen) e.copy(active = false) else e
                     })
                     records.forEach { next = upsert(next, it, config.profileId) }
-                    if (result.complete) next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = accessibleStart.toString())) else next
+                    next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly) next.sync.historyStart else accessibleStart.toString()))
                 }
                 if (!result.complete) partialTypes += type else if (result.skipped > 0) skippedTypes += type
             }
