@@ -5,15 +5,15 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import fr.carnetsante.core.ReminderAlarm
 import fr.carnetsante.core.ReminderSchedule
 import fr.carnetsante.core.Reminders
-import fr.carnetsante.core.fhirDateTime
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 
 /**
- * One alarm per treatment (`carnet-reminder://<id>`) for the dose chosen by [Reminders.toArm], and one more for a
+ * One alarm per treatment (`carnet-reminder://<id>`) for the dose chosen by [Reminders.plan], and one more for a
  * « Plus tard » (`carnet-reminder://<id>/snooze`). Exact when the user allows it, otherwise inexact (Android may then
  * deliver it late). An alarm set in the past fires at once: that is how a deferred or missed dose is shown late.
  */
@@ -33,7 +33,7 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
                 cancel(intent(id, snooze = false)); cancel(intent(id, snooze = true))
                 ReminderNotifications.cancelAll(context, id)
             }
-            store.setAlarms(schedules.map { arm(it, armed[it.id] ?: ReminderAlarm(it.id), now) })
+            store.setAlarms(schedules.map { arm(it, armed[it.id], now) })
         }
     }
 
@@ -43,14 +43,16 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
      */
     fun scheduleNext(id: String, delivered: String): Boolean {
         synchronized(LOCK) {
-            val prior = store.alarms()[id] ?: ReminderAlarm(id)
+            val stored = store.alarms()[id]
+            val prior = stored ?: ReminderAlarm(id)
             // Never backwards: a late snooze or a stale intent does not bring back a dose already delivered.
             val at = instant(delivered)
             val fresh = at != null && at > (instant(prior.delivered) ?: Instant.MIN)
             val last = if (fresh) delivered else prior.delivered
             val schedule = store.schedules().find { it.id == id }
             if (schedule == null) { cancel(intent(id, snooze = false)); store.setAlarm(prior.copy(armed = "", delivered = last)); return fresh }
-            store.setAlarm(arm(schedule, prior.copy(armed = "", delivered = last), ZonedDateTime.now()))
+            // Not in the store yet (a stale alarm): stays unknown, so its doses count from now.
+            store.setAlarm(arm(schedule, stored?.copy(armed = "", delivered = last), ZonedDateTime.now()))
             return fresh
         }
     }
@@ -74,16 +76,17 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
 
     fun canExact(): Boolean = alarms?.canScheduleExactAlarms() ?: false
 
-    /** Sets (or cancels) the alarm of [alarm]'s treatment and returns it with the dose now armed. */
-    private fun arm(schedule: ReminderSchedule, alarm: ReminderAlarm, now: ZonedDateTime): ReminderAlarm {
+    /**
+     * Sets (or cancels) the alarm of [schedule] as [Reminders.plan] decides from the [stored] state (null: not in the store)
+     * and returns the state to store.
+     */
+    private fun arm(schedule: ReminderSchedule, stored: ReminderAlarm?, now: ZonedDateTime): ReminderAlarm {
         val answered = store.pending().filter { it.treatmentId == schedule.id }.mapNotNull { instant(it.scheduled) }.toSet()
-        // A schedule not seen before (new, resumed) or edited since its last alarm never fires late.
-        val at = Reminders.toArm(schedule, alarm.armed, alarm.delivered, now, answered, previous = alarm.schedule)
-        val seen = schedule.copy(label = "")
-        if (at == null) { cancel(intent(schedule.id, snooze = false)); return alarm.copy(armed = "", schedule = seen) }
-        val text = fhirDateTime(at.toOffsetDateTime())
-        set(at.toInstant().toEpochMilli(), intent(schedule.id, snooze = false).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, text))
-        return alarm.copy(armed = text, schedule = seen)
+        val state = Reminders.plan(schedule, stored, now, answered)
+        val at = instant(state.armed)
+        if (at == null) cancel(intent(schedule.id, snooze = false))
+        else set(at.toEpochMilli(), intent(schedule.id, snooze = false).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, state.armed))
+        return state
     }
 
     private fun instant(text: String): Instant? = runCatching { OffsetDateTime.parse(text.trim()).toInstant() }.getOrNull()
