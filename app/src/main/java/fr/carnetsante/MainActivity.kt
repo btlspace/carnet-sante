@@ -58,7 +58,11 @@ class MainActivity : FragmentActivity() {
         requestedType = savedInstanceState?.getString("requestedType") ?: "pdf"
         requestedProfile = savedInstanceState?.getString("requestedProfile").orEmpty()
         prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { authenticating = false; vm.unlock() }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                authenticating = false
+                // Arrived after onStop: opening the vault now would leave it open in the background with no lock set. Asked again on return.
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) vm.unlock() else promptOnReturn = true
+            }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.message(errString.toString()) }
         })
         // Reopened from the recent apps, the activity gets its first intent again: the share or reminder was already handled then.
