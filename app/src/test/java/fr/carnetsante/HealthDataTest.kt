@@ -76,6 +76,32 @@ class HealthDataTest {
         assertEquals("45 min", HealthData.display("ExerciseSession", 45.0))
         assertEquals("8 432 pas", HealthData.display("Steps", 8432.0))
     }
+    private fun quantity(type: String, value: Double, unit: String, code: String = ""): Entry {
+        val e = reading(type, "2026-11-17", "1").copy(source = Source.FHIR)
+        val q = JsonObject(buildMap { put("value", JsonPrimitive(value)); if (unit.isNotEmpty()) put("unit", JsonPrimitive(unit)); if (code.isNotEmpty()) put("code", JsonPrimitive(code)) })
+        return e.copy(resource = JsonObject(e.resource + ("valueQuantity" to q)))
+    }
+
+    @Test fun bmiConvertsOnlyUnambiguousUnits() {
+        assertEquals(70.0, HealthData.kilograms(70.0, "kg")!!, 1e-9)
+        assertEquals(70.0, HealthData.kilograms(70_000.0, "g")!!, 1e-9)
+        assertEquals(69.85, HealthData.kilograms(154.0, "lb")!!, 0.01)
+        assertEquals(69.85, HealthData.kilograms(154.0, "[lb_av]")!!, 0.01)
+        assertNull(HealthData.kilograms(154.0, "st"))
+        assertNull(HealthData.kilograms(154.0, ""))
+        assertEquals(175.0, HealthData.centimetres(1.75, "m")!!, 1e-9)
+        assertEquals(175.0, HealthData.centimetres(175.0, " CM ")!!, 1e-9)
+        assertEquals(177.8, HealthData.centimetres(70.0, "[in_i]")!!, 1e-9)
+        assertEquals(177.8, HealthData.centimetres(70.0, "in")!!, 1e-9)
+        assertNull(HealthData.centimetres(5.0, "ft"))
+        // 154 lb and 175 cm: about 22.8, not the 50.3 of raw numbers.
+        assertEquals(22.8, HealthData.bmiFrom(quantity("Weight", 154.0, "lbs", "[lb_av]"), quantity("Height", 175.0, "cm"))!!, 0.05)
+        assertEquals(22.8, HealthData.bmiFrom(quantity("Weight", 69.85, "kg"), quantity("Height", 1.75, "m"))!!, 0.05)
+        assertNull("unknown unit: no BMI", HealthData.bmiFrom(quantity("Weight", 11.0, "st"), quantity("Height", 175.0, "cm")))
+        assertNull(HealthData.bmiFrom(quantity("Weight", 70.0, "kg"), null))
+        assertEquals(22.7, HealthData.bmiFrom(reading("Weight", "2026-11-17", "64.2"), reading("Height", "2026-11-17", "168"))!!, 0.05)
+    }
+
     @Test fun treatmentSubtitleShowsReminderTimes() {
         val t = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00,20:00", "reminder" to "on")))
         assertTrue(HealthData.subtitle(t).contains("Rappel 08:00 · 20:00"))

@@ -286,6 +286,31 @@ object HealthData {
         return weightKg / (m * m)
     }
 
+    private fun unitKey(unit: String) = unit.filterNot { it.isWhitespace() }.lowercase()
+
+    /** A weight in kilograms, from kg, g or pounds (lb, lbs, UCUM [lb_av]); null for any other unit. */
+    fun kilograms(value: Double, unit: String): Double? = when (unitKey(unit)) {
+        "kg" -> value; "g" -> value / 1000.0; "lb", "lbs", "[lb_av]" -> value * 0.45359237
+        else -> null
+    }
+
+    /** A height in centimetres, from cm, m or inches (in, UCUM [in_i]); null for any other unit. */
+    fun centimetres(value: Double, unit: String): Double? = when (unitKey(unit)) {
+        "cm" -> value; "m" -> value * 100.0; "in", "[in_i]" -> value * 2.54
+        else -> null
+    }
+
+    /**
+     * BMI from the latest weight and height readings. Imported readings keep their own unit: only units that convert
+     * without doubt are used (the written unit, else the UCUM code); with any other unit there is no BMI.
+     */
+    fun bmiFrom(weight: Entry?, height: Entry?): Double? {
+        fun units(e: Entry) = listOf(Clinical.unit(e), e.resource.obj("valueQuantity").text("code"))
+        val w = weight?.let { e -> Clinical.value(e)?.let { v -> units(e).firstNotNullOfOrNull { kilograms(v, it) } } }
+        val h = height?.let { e -> Clinical.value(e)?.let { v -> units(e).firstNotNullOfOrNull { centimetres(v, it) } } }
+        return bmi(w, h)
+    }
+
     fun bmiLabel(bmi: Double): String = when {
         bmi < 18.5 -> "Insuffisance pondérale"
         bmi < 25 -> "Corpulence normale"

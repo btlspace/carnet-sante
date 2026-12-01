@@ -61,7 +61,7 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
             SectionLabel("Corps")
             MeasureCard("Weight", weight) { route = "Weight" }
             MeasureCard("Height", height) { route = "Height" }
-            val bmi = HealthData.bmi(weight.firstOrNull()?.let(Clinical::value), height.firstOrNull()?.let(Clinical::value))
+            val bmi = HealthData.bmiFrom(weight.firstOrNull(), height.firstOrNull())
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     IconBadge(Icons.Outlined.Speed, Category.MEASURE.tone())
