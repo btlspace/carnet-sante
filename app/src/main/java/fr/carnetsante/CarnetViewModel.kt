@@ -167,7 +167,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // An answer given in the app removes the reminder still shown for that dose.
         if (entry.category == Category.INTAKE) Journal.details(entry)["scheduled"]?.let { at ->
             Journal.treatment(repo.state.value, entry)?.let { treatment ->
-                withContext(Dispatchers.IO) { scheduler.answered(treatment.id, at); scheduler.cancelSnooze(treatment.id) }
+                withContext(Dispatchers.IO) { scheduler.answered(treatment.id, at); scheduler.cancelSnooze(treatment.id, at) }
                 ReminderNotifications.cancel(context, treatment.id, at)
             }
         }

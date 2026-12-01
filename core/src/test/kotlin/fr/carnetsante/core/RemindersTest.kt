@@ -7,6 +7,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -285,5 +286,17 @@ class RemindersTest {
         // Written once per instant, as ISO with offset and seconds; an unreadable answer is ignored.
         assertEquals(listOf("2026-12-01T07:00:00Z"), Reminders.answer(known(), "2026-12-01T07:00Z", at("07:00")).let { Reminders.answer(it, eight, at("07:00")) }.answered)
         assertEquals(known(), Reminders.answer(known(), "demain", at("07:00")))
+    }
+    @Test fun aSnoozeIsCancelledOnlyByAnAnswerToItsOwnDose() {
+        // « Plus tard » on 08:00, then 08:30 answered in the app: the 08:00 snooze stays.
+        val snoozed = Reminders.snooze(known(), "2026-12-01T07:00:00Z")
+        assertEquals("2026-12-01T07:00:00Z", snoozed.snoozed)
+        assertFalse(Reminders.cancelsSnooze(snoozed, "2026-12-01T08:30:00+01:00"))
+        assertTrue(Reminders.cancelsSnooze(snoozed, eight))
+        assertFalse(Reminders.cancelsSnooze(known(), eight))
+        assertFalse(Reminders.cancelsSnooze(null, eight))
+        assertEquals(known(), Reminders.snooze(known(), "plus tard"))
+        // Kept by the next plan, like the answers.
+        assertEquals(snoozed.snoozed, Reminders.plan(day, snoozed, at("07:10")).snoozed)
     }
 }

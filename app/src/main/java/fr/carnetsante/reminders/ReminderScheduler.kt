@@ -70,14 +70,21 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         }
     }
 
-    /** Shows the dose [occurrence] again in [Reminders.SNOOZE_MINUTES] minutes. */
+    /** Shows the dose [occurrence] again in [Reminders.SNOOZE_MINUTES] minutes, and records which dose it is (instant only). */
     fun snooze(id: String, occurrence: String) {
+        synchronized(LOCK) { store.setAlarm(Reminders.snooze(store.alarms()[id] ?: ReminderAlarm(id), occurrence)) }
         val at = System.currentTimeMillis() + Reminders.SNOOZE_MINUTES * 60_000L
         set(at, intent(id, snooze = true).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, occurrence))
     }
 
-    /** Cancels a « Plus tard » of that treatment, once its dose has been answered in the app. */
-    fun cancelSnooze(id: String) { cancel(intent(id, snooze = true)) }
+    /** Cancels the « Plus tard » of that treatment once [occurrence] is answered in the app, only if it is the snoozed dose. */
+    fun cancelSnooze(id: String, occurrence: String) {
+        synchronized(LOCK) {
+            val stored = store.alarms()[id]
+            if (stored == null || !Reminders.cancelsSnooze(stored, occurrence)) return
+            cancel(intent(id, snooze = true)); store.setAlarm(stored.copy(snoozed = ""))
+        }
+    }
 
     fun canExact(): Boolean = alarms?.canScheduleExactAlarms() ?: false
 

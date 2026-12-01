@@ -19,6 +19,8 @@ import java.time.*
     val id: String, val armed: String = "", val delivered: String = "", val schedule: ReminderSchedule? = null, val since: String = "",
     /** Doses answered in the app (instants only), never armed again; pruned once older than [Reminders.LATE_HOURS]. */
     val answered: List<String> = emptyList(),
+    /** The dose of the pending « Plus tard », if any (instant only): only an answer to that dose cancels it. */
+    val snoozed: String = "",
 )
 /** One planned dose of a day, with the intake that answers it, if any. */
 data class Dose(val treatment: Entry, val scheduled: ZonedDateTime, val intake: Entry?)
@@ -75,7 +77,7 @@ object Reminders {
         val old = stored?.since?.let(::instant)
         val since = if (same && old != null) stored.since else if (old != null && old > now.toInstant()) stored.since else fhirDateTime(now.toOffsetDateTime())
         val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered + inApp.mapNotNull(::instant))
-        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp)
+        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp, stored?.snoozed.orEmpty())
     }
 
     /**
@@ -87,6 +89,16 @@ object Reminders {
         val kept = prune(stored.answered, now)
         return stored.copy(answered = if (kept.any { instant(it) == at.toInstant() }) kept else kept + fhirDateTime(at))
     }
+    /** Records the dose of a « Plus tard » ([stored] unchanged if unreadable): one per treatment, as its alarm. */
+    fun snooze(stored: ReminderAlarm, occurrence: String): ReminderAlarm =
+        runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull()?.let { stored.copy(snoozed = fhirDateTime(it)) } ?: stored
+
+    /** Whether answering [occurrence] cancels the treatment's « Plus tard »: only when it is the snoozed dose. */
+    fun cancelsSnooze(stored: ReminderAlarm?, occurrence: String): Boolean = stored != null && sameDose(stored.snoozed, occurrence)
+
+    /** Two dose times written the same or differently (offsets) for one instant; false when either is unreadable. */
+    fun sameDose(a: String, b: String): Boolean { val x = instant(a); return x != null && x == instant(b) }
+
     /** The readable answers not older than [LATE_HOURS], the oldest dose [toArm] can still return. */
     private fun prune(answers: List<String>, now: ZonedDateTime): List<String> {
         val floor = now.minusHours(LATE_HOURS).toInstant()
