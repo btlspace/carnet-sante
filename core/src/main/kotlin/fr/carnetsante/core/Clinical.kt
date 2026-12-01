@@ -240,6 +240,9 @@ object Clinical {
     fun reportNotes(resource: JsonObject): String = resource.array("extension").mapNotNull { it as? JsonObject }
         .filter { it.text("url") == REPORT_NOTE_EXTENSION }.map { it.text("valueString") }.filter { it.isNotBlank() }.joinToString("\n")
 
+    /** Local extension marking a result's interpretation as computed from its reference range rather than chosen. */
+    const val COMPUTED_FLAG_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/computed-interpretation"
+
     /** Local extension holding a treatment's reminder mode (`on` or `named`); absent when there is no reminder. */
     const val REMINDER_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/reminder"
     const val MAX_TIMES = 8
@@ -296,6 +299,8 @@ object Clinical {
             val flag = r.flag()
             if (flag.isNotEmpty()) {
                 val display = Vocabulary.interpretations.find { it.code == flag }?.label ?: throw IllegalArgumentException("$name : interprétation inconnue.")
+                // Computed from the range, not chosen: read back as such, so that a corrected value is flagged again.
+                if (r.interpretation.isBlank()) putJsonArray("extension") { add(buildJsonObject { put("url", COMPUTED_FLAG_EXTENSION); put("valueBoolean", true) }) }
                 putJsonArray("interpretation") { add(buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("system", INTERPRETATION); put("code", flag); put("display", display) }) }; put("text", display) }) }
             }
         }
@@ -321,9 +326,13 @@ object Clinical {
         val range = o.array("referenceRange").firstOrNull() as? JsonObject
         val flag = o.array("interpretation").firstOrNull()?.jsonObject?.array("coding")?.firstOrNull()?.jsonObject?.text("code").orEmpty()
         val q = o["valueQuantity"] as? JsonObject
+        val computed = o.array("extension").any { (it as? JsonObject)?.text("url") == COMPUTED_FLAG_EXTENSION }
         return when {
             q != null -> ResultInput(name, decimal(q.text("value")), q.text("unit"), ResultKind.NUMBER, q.text("comparator"),
-                decimal(range?.obj("low")?.text("value").orEmpty()), decimal(range?.obj("high")?.text("value").orEmpty()), flag, loinc)
+                decimal(range?.obj("low")?.text("value").orEmpty()), decimal(range?.obj("high")?.text("value").orEmpty()), flag, loinc).let { r ->
+                // Marked as computed, or (stored before the mark) the very flag its range gives: not an explicit choice.
+                if (computed || r.flag() == r.copy(interpretation = "").flag()) r.copy(interpretation = "") else r
+            }
             "valueCodeableConcept" in o -> ResultInput(name, o.obj("valueCodeableConcept").let { c -> c.text("text").ifBlank { c.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }, kind = ResultKind.QUALITATIVE, interpretation = flag, code = loinc)
             else -> ResultInput(name, o.text("valueString"), kind = ResultKind.TEXT, interpretation = flag, code = loinc)
         }

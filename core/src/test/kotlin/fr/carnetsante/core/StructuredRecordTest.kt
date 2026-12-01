@@ -64,6 +64,34 @@ class StructuredRecordTest {
         assertFalse("extension" in Clinical.create("p", ClinicalInput(Category.EXAM, "IRM", "2026-10-02", details = mapOf("conclusion" to "RAS"))).resource)
     }
 
+    @Test fun aComputedFlagIsRecomputedWhenTheValueIsCorrected() {
+        val e = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("TSH", "4", "mUI/L", high = "5"))))
+        val read = Clinical.results(e).single()
+        assertEquals("", read.interpretation, "a flag computed from the range is not an explicit one")
+        assertEquals("N", read.flag())
+        val corrected = Clinical.revise(e, ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(read.copy(value = "6"))))
+        assertEquals("H", Clinical.results(corrected).single().flag())
+        // Still written to FHIR for other readers.
+        assertTrue(corrected.resource.toString().contains("\"code\":\"H\""))
+    }
+
+    @Test fun anExplicitFlagSurvivesAnEditThatKeepsTheNumbers() {
+        val explicit = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(
+            ResultInput("Sérologie", "Positif", kind = ResultKind.QUALITATIVE, interpretation = "A"),
+            ResultInput("Fer", "12", "µmol/L", low = "10", high = "30", interpretation = "L"),
+        )))
+        val read = Clinical.results(explicit)
+        assertEquals(listOf("A", "L"), read.map { it.interpretation })
+        val renamed = Clinical.revise(explicit, ClinicalInput(Category.LAB, "Bilan martial", "2026-11-17", results = read))
+        assertEquals(listOf("A", "L"), Clinical.results(renamed).map { it.flag() })
+        // A report stored before computed flags were marked: a flag that matches its own range is read as computed.
+        val old = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("TSH", "4", "mUI/L", high = "5"))))
+        val contained = JsonArray(old.resource.array("contained").map { JsonObject(it.jsonObject - "extension") })
+        val unmarked = old.copy(resource = JsonObject(old.resource + ("contained" to contained)))
+        assertEquals("N", Clinical.results(unmarked).single().flag())
+        assertEquals("", Clinical.results(unmarked).single().interpretation)
+    }
+
     @Test fun manualLabReportNeedsAtLeastOneResultAndValidRanges() {
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17")) }
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("Fer", "abc")))) }
