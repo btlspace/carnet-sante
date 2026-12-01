@@ -270,6 +270,13 @@ class RemindersTest {
         var state = Reminders.plan(close, armed.copy(armed = "", delivered = eight), at("08:00"))
         assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(state))
         for (time in listOf("08:31", "09:00", "10:00")) { state = Reminders.plan(close, state, at(time)); assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(state), time) }
+        // Only that dose: the next day's 08:30 is armed once its 08:00 has gone off.
+        state = Reminders.plan(close, state.copy(armed = "", delivered = "2026-12-02T08:00:00+01:00"), z("2026-12-02T08:00:00+01:00"))
+        assertEquals(z("2026-12-02T08:30:00+01:00"), armedAt(state))
+        // And only that treatment: another one at 08:00 and 08:30 keeps today's 08:30 after its 08:00.
+        val other = ReminderSchedule("u", "p2", listOf("08:00", "08:30"))
+        val otherState = Reminders.plan(other, ReminderAlarm("u", "", eight, other, longAgo), at("08:00"))
+        assertEquals(at("08:30"), armedAt(otherState))
     }
     @Test fun lateDoseAnsweredInTheAppIsNotArmedAgain() {
         val deferred = Reminders.plan(day, known(armed = eight), at("08:40"))
