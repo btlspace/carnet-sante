@@ -214,7 +214,7 @@ private const val PROFILE_TAB = 4
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
-    val mood = Journal.level(entry)
+    val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
     FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }

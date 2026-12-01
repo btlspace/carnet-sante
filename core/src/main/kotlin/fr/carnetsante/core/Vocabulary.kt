@@ -188,6 +188,7 @@ object Vocabulary {
     // ---- Journal ----
 
     val moodLevels = listOf(Option("1", "Très triste"), Option("2", "Triste"), Option("3", "Neutre"), Option("4", "Content"), Option("5", "Joyeux"))
+    val sleepQualities = listOf(Option("1", "Très mauvaise"), Option("2", "Mauvaise"), Option("3", "Moyenne"), Option("4", "Bonne"), Option("5", "Excellente"))
     val moodFactors = listOf(
         Option("stress", "Stress"), Option("anxiety", "Anxiété"), Option("fatigue", "Fatigue"),
         Option("energy", "Énergie"), Option("boredom", "Ennui"), Option("irritability", "Irritabilité"),

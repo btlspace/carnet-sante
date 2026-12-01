@@ -100,7 +100,7 @@ object Clinical {
             Category.ALLERGY -> "AllergyIntolerance"; Category.VACCINE -> "Immunization"
             Category.CONDITION -> "Condition"; Category.CONSULTATION -> "Encounter"
             Category.DOCUMENT -> "DocumentReference"; Category.OTHER -> "Basic"
-            Category.MOOD -> "Observation" // handled by Journal.create above
+            Category.MOOD, Category.SLEEP -> "Observation" // handled by Journal.create above
         }
         if (input.category == Category.LAB && requireResults) require(results.isNotEmpty()) { "Ajoutez au moins un résultat, ou importez le compte rendu en PDF." }
         val resource = buildJsonObject {

@@ -83,7 +83,7 @@ private enum class Hue(val light: Tone, val dark: Tone) {
 private fun Category.hue(): Hue = when (this) {
     Category.MEASURE, Category.ACTIVITY -> Hue.TEAL
     Category.LAB, Category.EXAM -> Hue.BLUE
-    Category.TREATMENT, Category.PRESCRIPTION -> Hue.VIOLET
+    Category.TREATMENT, Category.PRESCRIPTION, Category.SLEEP -> Hue.VIOLET
     Category.ALLERGY -> Hue.RED
     Category.VACCINE -> Hue.GREEN
     Category.CONDITION, Category.CONSULTATION, Category.MOOD -> Hue.AMBER
@@ -105,6 +105,7 @@ val Category.icon: ImageVector get() = when (this) {
     Category.DOCUMENT -> Icons.Outlined.Description
     Category.ACTIVITY -> Icons.AutoMirrored.Outlined.DirectionsRun
     Category.MOOD -> Icons.Outlined.Mood
+    Category.SLEEP -> Icons.Outlined.Bedtime
     Category.OTHER -> Icons.Outlined.Category
 }
 
@@ -122,6 +123,7 @@ val Category.addLabel: String get() = when (this) {
     Category.DOCUMENT -> "Document"
     Category.ACTIVITY -> "Activité ou sommeil"
     Category.MOOD -> "Humeur"
+    Category.SLEEP -> "Note de sommeil"
     Category.OTHER -> "Autre"
 }
 
