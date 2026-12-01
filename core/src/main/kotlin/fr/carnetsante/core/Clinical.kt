@@ -371,6 +371,19 @@ object Clinical {
         return when { lo != null && hi != null -> "${format(lo)} – ${format(hi)}"; hi != null -> "< ${format(hi)}"; lo != null -> "> ${format(lo)}"; else -> "" }
     }
 
+    /**
+     * One line per result of a report, for the PDF summary where the compact "5 résultats" would hide them:
+     * "  • Ferritine : 250 µg/L (norme 30 – 200 µg/L) · Élevé". Empty for anything but a report.
+     */
+    fun resultLines(entry: Entry): List<String> {
+        if (entry.resource.text("resourceType") != "DiagnosticReport") return emptyList()
+        return results(entry).map { r ->
+            val range = formatRange(r).takeIf { it.isNotEmpty() }?.let { " (norme ${"$it ${r.unit}".trim()})" }.orEmpty()
+            val flag = r.flag().takeIf { r.abnormal() }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
+            "  • ${r.name} : ${formatResult(r)}$range$flag"
+        }
+    }
+
     fun value(entry: Entry): Double? = (entry.resource.obj("valueQuantity")["value"] as? JsonPrimitive)?.doubleOrNull
     fun unit(entry: Entry): String = entry.resource.obj("valueQuantity").text("unit")
     fun summary(entry: Entry): String {

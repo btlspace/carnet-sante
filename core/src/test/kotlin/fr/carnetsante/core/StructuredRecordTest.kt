@@ -37,6 +37,19 @@ class StructuredRecordTest {
         assertEquals("g/dL", obs.obj("valueQuantity").text("code"))
     }
 
+    @Test fun summaryPdfListsEachResultOfAReport() {
+        val e = Clinical.create("p", panel)
+        assertEquals(listOf(
+            "  • hémoglobine : 12,1 g/dL (norme 13 – 17 g/dL) · Bas",
+            "  • Ferritine : 250 µg/L (norme 30 – 200 µg/L) · Élevé",
+            "  • Glycémie à jeun : 5,4 mmol/L",
+            "  • CRP : < 0,5 mg/L (norme < 5 mg/L)",
+            "  • Sérologie : Positif · Anormal",
+        ), Clinical.resultLines(e))
+        // A single value keeps its one line: nothing more to list.
+        assertEquals(emptyList<String>(), Clinical.resultLines(Clinical.create("p", ClinicalInput(Category.MEASURE, "Poids", "2026-11-17", measure = "Weight", value = "64"))))
+    }
+
     @Test fun manualLabReportNeedsAtLeastOneResultAndValidRanges() {
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17")) }
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("Fer", "abc")))) }

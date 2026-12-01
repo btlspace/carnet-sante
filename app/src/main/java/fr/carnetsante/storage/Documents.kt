@@ -40,6 +40,7 @@ object Documents {
         state.select(selection).filter { it.category !in Journal.categories }.forEach { e ->
             lines += "${e.date.ifBlank { "Date non renseignée" }} · ${e.category.label}"
             lines += "${e.title} ${Clinical.summary(e)}".trim()
+            lines += Clinical.resultLines(e)
             if (e.notes.isNotBlank()) lines += e.notes
             if (e.practitioner.isNotBlank()) lines += "Professionnel : ${e.practitioner}"
             lines += "Source : ${e.sourceLabel.ifBlank { e.source.label }}"
