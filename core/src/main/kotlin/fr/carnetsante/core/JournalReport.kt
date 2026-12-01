@@ -6,6 +6,9 @@ import java.util.Locale
 
 data class MoodRow(val period: Period, val count: Int, val average: Double, val min: Int, val max: Int, val factors: Map<String, Double>, val comments: List<String>)
 
+/** One period of sleep: [nights] and the averages count only nights with at least one session; [quality] averages the period's notes. */
+data class SleepRow(val period: Period, val nights: Int, val asleepAverage: Long, val inBedAverage: Long, val asleepTotal: Long, val stages: SleepStages?, val quality: Double?, val comments: List<String>)
+
 data class JournalExportRequest(val profileId: String, val kinds: Set<Category>, val granularity: Granularity, val from: LocalDate, val to: LocalDate)
 
 object JournalReport {
@@ -20,22 +23,53 @@ object JournalReport {
                 val factors = Vocabulary.moodFactors.mapNotNull { f -> items.mapNotNull { Journal.factors(it.second)[f.code] }.takeIf { it.isNotEmpty() }?.let { f.code to it.average() } }.toMap()
                 MoodRow(period, levels.size, levels.average(), levels.min(), levels.max(), factors, items.map { it.second.notes.trim() }.filter { it.isNotEmpty() })
             }
+
+    /** Nights (with a session and/or a quality note) whose wake-up day is in [from, to], grouped by period. Empty periods are omitted; averages are rounded to the minute. */
+    fun sleep(snapshot: Snapshot, profileId: String, granularity: Granularity, from: LocalDate, to: LocalDate, zone: ZoneId): List<SleepRow> =
+        Sleep.nights(snapshot, profileId, from, to, zone).groupBy { Periods.of(it.wakeDate, granularity) }.toSortedMap(compareBy { it.start })
+            .map { (period, all) ->
+                val slept = all.filter { it.sessions.isNotEmpty() }
+                val staged = slept.mapNotNull { it.stages }
+                val stages = if (staged.isEmpty()) null else SleepStages(staged.sumOf { it.deep }, staged.sumOf { it.light }, staged.sumOf { it.rem }, staged.sumOf { it.awake }, staged.sumOf { it.other })
+                fun average(total: Long) = if (slept.isEmpty()) 0L else Math.round(total.toDouble() / slept.size)
+                val asleepTotal = slept.sumOf { it.asleepMinutes }
+                val levels = all.mapNotNull { n -> n.note?.let { Journal.level(it) } }
+                SleepRow(period, slept.size, average(asleepTotal), average(slept.sumOf { it.inBedMinutes }), asleepTotal, stages,
+                    if (levels.isEmpty()) null else levels.average(), all.mapNotNull { it.note?.notes?.trim() }.filter { it.isNotEmpty() })
+            }
 }
 
 object JournalExport {
     private val csvFactorNames = mapOf("stress" to "stress", "anxiety" to "anxiete", "fatigue" to "fatigue", "energy" to "energie", "boredom" to "ennui", "irritability" to "irritabilite")
-    private fun fileName(g: Granularity) = "humeur-" + when (g) { Granularity.DAY -> "jour"; Granularity.WEEK -> "semaine"; Granularity.MONTH -> "mois" } + ".csv"
+    private fun fileName(kind: String, g: Granularity) = "$kind-" + when (g) { Granularity.DAY -> "jour"; Granularity.WEEK -> "semaine"; Granularity.MONTH -> "mois" } + ".csv"
     private fun number(x: Double) = Clinical.format(Math.round(x * 10) / 10.0)
     private fun decimal(x: Double) = "%.1f".format(Locale.ROOT, x)
 
     fun csv(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
-        if (Category.MOOD !in request.kinds) return emptyMap()
+        val out = linkedMapOf<String, String>()
+        if (Category.MOOD in request.kinds) out += mood(snapshot, request, zone)
+        if (Category.SLEEP in request.kinds) out += sleep(snapshot, request, zone)
+        return out
+    }
+
+    private fun mood(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
         val header = listOf("periode", "debut", "fin", "notes", "humeur_moyenne", "humeur_min", "humeur_max") + Vocabulary.moodFactors.map { csvFactorNames.getValue(it.code) } + "commentaires"
         val rows = JournalReport.mood(snapshot, request.profileId, request.granularity, request.from, request.to, zone).map { r ->
             csvLine(listOf(r.period.label, r.period.start.toString(), r.period.end.toString(), "${r.count}", decimal(r.average), "${r.min}", "${r.max}") +
                 Vocabulary.moodFactors.map { f -> r.factors[f.code]?.let(::decimal).orEmpty() } + r.comments.joinToString(" | "))
         }
-        return mapOf(fileName(request.granularity) to (listOf(header.joinToString(",")) + rows).joinToString("\r\n"))
+        return mapOf(fileName("humeur", request.granularity) to (listOf(header.joinToString(",")) + rows).joinToString("\r\n"))
+    }
+
+    private fun sleep(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
+        val header = "periode,debut,fin,nuits,sommeil_moyen_min,au_lit_moyen_min,sommeil_total_min,profond_min,leger_min,paradoxal_min,eveil_min,qualite_moyenne,commentaires"
+        val rows = JournalReport.sleep(snapshot, request.profileId, request.granularity, request.from, request.to, zone).map { r ->
+            val timed = r.nights > 0
+            fun minutes(x: Long?) = if (timed && x != null) "$x" else ""
+            csvLine(listOf(r.period.label, r.period.start.toString(), r.period.end.toString(), "${r.nights}", minutes(r.asleepAverage), minutes(r.inBedAverage), minutes(r.asleepTotal),
+                minutes(r.stages?.deep), minutes(r.stages?.light), minutes(r.stages?.rem), minutes(r.stages?.awake), r.quality?.let(::decimal).orEmpty(), r.comments.joinToString(" | ")))
+        }
+        return mapOf(fileName("sommeil", request.granularity) to (listOf(header) + rows).joinToString("\r\n"))
     }
 
     fun lines(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): List<String> {
@@ -50,6 +84,21 @@ object JournalExport {
                 val range = if (r.count > 1) " (de ${r.min} à ${r.max})" else ""
                 out += "${r.period.label} — humeur moyenne ${number(r.average)}/5$range, ${r.count} ${if (r.count > 1) "notes" else "note"}"
                 if (r.factors.isNotEmpty()) out += Vocabulary.moodFactors.mapNotNull { f -> r.factors[f.code]?.let { "${f.label} ${number(it)}/10" } }.joinToString(" · ")
+                r.comments.forEach { out += "« $it »" }
+            }
+        }
+        if (Category.SLEEP in request.kinds) {
+            if (out.last().isNotEmpty()) out += ""
+            out += "SOMMEIL"
+            val rows = JournalReport.sleep(snapshot, request.profileId, request.granularity, request.from, request.to, zone)
+            if (rows.isEmpty()) out += "Aucune nuit sur la période."
+            rows.forEach { r ->
+                val quality = r.quality?.let { " · qualité ${number(it)}/5" }.orEmpty()
+                if (r.nights == 0) { out += "${r.period.label} — pas de donnée de sommeil$quality" } else {
+                    val bed = if (r.inBedAverage != r.asleepAverage) " (au lit ${Sleep.duration(r.inBedAverage)})" else ""
+                    out += "${r.period.label} — ${Sleep.duration(r.asleepAverage)} de sommeil en moyenne sur ${r.nights} ${if (r.nights > 1) "nuits" else "nuit"}$bed$quality"
+                    r.stages?.let { out += "Profond ${Sleep.duration(it.deep)} · Léger ${Sleep.duration(it.light)} · Paradoxal ${Sleep.duration(it.rem)} · Éveil ${Sleep.duration(it.awake)}" }
+                }
                 r.comments.forEach { out += "« $it »" }
             }
         }
