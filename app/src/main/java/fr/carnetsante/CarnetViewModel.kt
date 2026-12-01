@@ -40,6 +40,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val ui = mutableUi.asStateFlow()
     private val mutableOutput = MutableStateFlow<OutputFile?>(null)
     val output = mutableOutput.asStateFlow()
+    private val mutableHealthRequest = MutableStateFlow<Set<String>?>(null)
+    /** Health Connect permissions to ask for, collected by the activity. */
+    val healthRequest = mutableHealthRequest.asStateFlow()
     private val sessionMutex = Mutex()
     private var repository: VaultRepository? = null
     private var master: ByteArray? = null
@@ -133,7 +136,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
     fun lock() {
-        epoch++; operation?.cancel(); unlocking?.cancel(); collector?.cancel(); prompt = null
+        epoch++; operation?.cancel(); unlocking?.cancel(); collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         val prior = repository; repository = null; master?.fill(0); master = null
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.restoreBytes?.fill(0)
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
@@ -314,13 +317,21 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             staged?.close(); stage?.deleteRecursively()
         }
     }
-    fun configureHealth(config: SyncConfig) = runTask { repo ->
+    fun healthRequestLaunched() { mutableHealthRequest.value = null }
+    /** The permission screen has been answered: exchange right away when the vault is open and linked. */
+    fun healthPermissionsAnswered() {
+        val state = ui.value
+        if (state.unlocked && state.snapshot.sync.profileId.isNotEmpty()) sync() else message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.")
+    }
+    fun configureHealth(config: SyncConfig, askPermission: Boolean = false) = runTask { repo ->
+        var saved = config
         repo.update { old ->
             val changed = old.sync.profileId != config.profileId || old.sync.readTypes != config.readTypes || old.sync.readHistory != config.readHistory
-            old.copy(sync = if (changed) config.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "") else config,
-                pendingDeletes = old.pendingDeletes.filter { it.profileId == config.profileId })
+            saved = if (changed) config.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "") else config
+            old.copy(sync = saved, pendingDeletes = old.pendingDeletes.filter { it.profileId == config.profileId })
         }
-        message("Réglages enregistrés. Autorisez les échanges dans Health Connect.")
+        if (!askPermission || config.profileId.isEmpty()) message("Réglages enregistrés. Autorisez les échanges dans Health Connect.")
+        else health.permissions(saved).let { if (it.isEmpty()) message("Choisissez au moins un type de donnée.") else mutableHealthRequest.value = it }
     }
     fun sync() = runTask { repo -> message(health.sync(repo)) }
     private fun safeError(error: Exception): String = when (error) {

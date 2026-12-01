@@ -3,6 +3,7 @@ package fr.carnetsante
 import org.junit.Assert.*
 import org.junit.Test
 import fr.carnetsante.core.*
+import fr.carnetsante.health.HealthChoices
 import fr.carnetsante.health.HealthMapper
 import androidx.health.connect.client.records.*
 import java.time.Instant
@@ -25,4 +26,5 @@ class HealthMapperTest {
         assertEquals(123.0, record.systolic.inMillimetersOfMercury, 0.01)
         assertEquals(82.0, record.diastolic.inMillimetersOfMercury, 0.01)
     }
+    @Test fun choicesCoverExactlyTheMappedTypes() { assertEquals(HealthMapper.types.keys, HealthChoices.allTypes) }
 }
