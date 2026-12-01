@@ -40,7 +40,11 @@ object HealthData {
         if (entry.healthType.isNotBlank()) return entry.healthType
         if (entry.category != Category.MEASURE && entry.category != Category.ACTIVITY) return null
         val code = runCatching { ((entry.resource["code"] as JsonObject)["coding"] as kotlinx.serialization.json.JsonArray).firstNotNullOf { (it as JsonObject)["code"]?.jsonPrimitive?.content } }.getOrNull()
-        return measures.firstOrNull { it.code == code }?.type
+        val measure = measures.firstOrNull { it.code == code } ?: return null
+        // Values are never converted: an imported weight in pounds is not part of the kg series (it is listed with
+        // the other imported measures, under its own unit).
+        val unit = Clinical.unit(entry).trim()
+        return measure.type.takeIf { unit.isEmpty() || unit == measure.unit || unit == measure.ucum }
     }
 
     fun label(type: String): String = measures.firstOrNull { it.type == type }?.label ?: type
@@ -59,7 +63,9 @@ object HealthData {
         val rank = mapOf(Source.MANUAL to 0, Source.FHIR to 1, Source.HEALTH_CONNECT to 2)
         return entries.groupBy { e ->
             val minute = instant(e)?.truncatedTo(ChronoUnit.MINUTES)?.toString() ?: e.date
-            Triple(measureType(e) ?: "${e.title}|${Clinical.unit(e)}", minute, Clinical.summary(e))
+            // Period readings (steps, sleep) are only the same reading when they cover the same period: two step
+            // intervals starting within one minute are distinct; overlapping ones are left to dedupeIntervals.
+            Triple(measureType(e) ?: "${e.title}|${Clinical.unit(e)}", period(e)?.toString() ?: minute, Clinical.summary(e))
         }.values.map { group -> group.minWith(compareBy<Entry> { rank[it.source] ?: 3 }.thenBy { it.sourceLabel }.thenBy { it.id }) }
     }
 
@@ -125,7 +131,7 @@ object HealthData {
 
     /** Numeric measures that do not map to a known type (imported FHIR observations), grouped by title and unit. */
     fun otherSeries(snapshot: Snapshot, profileId: String): Map<String, List<Entry>> =
-        snapshot.entries.filter { it.profileId == profileId && it.active && it.category == Category.MEASURE && measureType(it) == null && Clinical.value(it) != null }
+        snapshot.entries.filter { it.profileId == profileId && it.active && (it.category == Category.MEASURE || it.category == Category.ACTIVITY) && measureType(it) == null && Clinical.value(it) != null }
             .groupBy { "${it.title}|${Clinical.unit(it)}" }
             .mapValues { (_, list) -> dedupe(list).sortedByDescending { instant(it) ?: Instant.EPOCH } }
 

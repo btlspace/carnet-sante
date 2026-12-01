@@ -76,4 +76,26 @@ class HealthDataTest {
         assertEquals("45 min", HealthData.display("ExerciseSession", 45.0))
         assertEquals("8 432 pas", HealthData.display("Steps", 8432.0))
     }
+
+    @Test fun stepIntervalsStartingInTheSameMinuteAreBothCounted() {
+        val a = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Montre")
+        val b = span("Steps", "2026-11-17T08:00:30+01:00", "2026-11-17T08:01:00+01:00", "10", "Montre")
+        val same = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Téléphone")
+        assertEquals(2, HealthData.series(Snapshot(profiles = listOf(profile), entries = listOf(a, b, same)), "p1", "Steps").size)
+    }
+
+    @Test fun importedMeasuresInAnotherUnitOrOfAnUnknownActivityStayReachable() {
+        fun imported(category: Category, code: String, title: String, value: Double, unit: String) = Entry(id = title, profileId = "p1", category = category, title = title, date = "2026-11-17", source = Source.FHIR,
+            resource = kotlinx.serialization.json.buildJsonObject {
+                put("resourceType", JsonPrimitive("Observation"))
+                put("code", JsonObject(mapOf("coding" to kotlinx.serialization.json.JsonArray(listOf(JsonObject(mapOf("code" to JsonPrimitive(code))))))))
+                put("valueQuantity", JsonObject(mapOf("value" to JsonPrimitive(value), "unit" to JsonPrimitive(unit))))
+            })
+        val pounds = imported(Category.MEASURE, "29463-7", "Poids", 154.0, "lb")
+        val kilos = imported(Category.MEASURE, "29463-7", "Poids kg", 70.0, "kg")
+        val floors = imported(Category.ACTIVITY, "x-floors", "Étages", 12.0, "étages")
+        val snapshot = Snapshot(profiles = listOf(profile), entries = listOf(pounds, kilos, floors))
+        assertEquals(listOf("Poids kg"), HealthData.series(snapshot, "p1", "Weight").map { it.id })
+        assertEquals(setOf("Poids|lb", "Étages|étages"), HealthData.otherSeries(snapshot, "p1").keys)
+    }
 }

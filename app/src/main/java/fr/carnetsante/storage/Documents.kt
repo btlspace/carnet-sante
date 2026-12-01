@@ -42,6 +42,7 @@ object Documents {
             val results = Clinical.results(e).takeIf { it.size > 1 }
             lines += if (results == null) "${e.title} ${Clinical.summary(e)}".trim() else e.title
             results?.let { lines += Clinical.resultLines(it).map { line -> "  $line" } }
+            Clinical.detailLines(e).forEach { (label, value) -> lines += "$label : $value" }
             if (e.notes.isNotBlank()) lines += e.notes
             if (e.practitioner.isNotBlank()) lines += "Professionnel : ${e.practitioner}"
             lines += "Source : ${e.sourceLabel.ifBlank { e.source.label }}"
