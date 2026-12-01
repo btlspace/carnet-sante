@@ -25,7 +25,7 @@ class ShellBarTest {
                 val state = remember { ShellBarState() }
                 CompositionLocalProvider(LocalShellBar provides state) {
                     Column {
-                        ShellTopBar(state, home = { Text("Sam") }, homeActions = { IconButton({}) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") } }, trailing = { Text("pastille") })
+                        ShellTopBar(state, home = { Text("Sam") }, homeActions = { IconButton({}) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") } })
                         content()
                     }
                 }
@@ -40,7 +40,6 @@ class ShellBarTest {
         shell {}
         compose.onNodeWithText("Sam").assertExists()
         compose.onNodeWithContentDescription("Verrouiller le carnet").assertExists()
-        compose.onNodeWithText("pastille").assertExists()
         compose.onNodeWithContentDescription("Retour").assertDoesNotExist()
     }
 
@@ -50,7 +49,6 @@ class ShellBarTest {
         compose.onAllNodesWithText("4 bilans").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Retour").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Ajouter").assertCountEquals(1)
-        compose.onAllNodesWithText("pastille").assertCountEquals(1)
         compose.onNodeWithText("Sam").assertDoesNotExist()
         compose.onNodeWithContentDescription("Verrouiller le carnet").assertDoesNotExist()
     }
@@ -102,7 +100,6 @@ class ShellBarTest {
         var query by mutableStateOf("")
         shell { SearchHeader(query, { query = it }, {}) }
         compose.onNodeWithText("Titre, note, médecin…").assertIsFocused()
-        compose.onNodeWithText("pastille").assertDoesNotExist()
         compose.onNodeWithText("Titre, note, médecin…").performTextInput("bilan")
         compose.runOnIdle { assertEquals("bilan", query) }
         compose.onNodeWithContentDescription("Effacer la recherche").performClick()

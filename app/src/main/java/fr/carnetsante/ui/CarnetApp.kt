@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,8 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,7 +73,6 @@ private const val JOURNAL_TAB = 2
                         else Text("Carnet Santé", fontWeight = FontWeight.SemiBold)
                     },
                     homeActions = { IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") } },
-                    trailing = { if (profile != null) ProfileChip(profile) { profileSheet = true } },
                 )
                 if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
             }
@@ -168,21 +164,14 @@ private const val JOURNAL_TAB = 2
         Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Changer de profil, ou ouvrir Profil et réglages", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        ProfileAvatar(profile.name, 36.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) {
             Text(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Outlined.ExpandMore, null)
     }
-}
-
-/** The profile's avatar, always the last item of the top bar: opens the profile sheet. */
-@Composable private fun ProfileChip(profile: Profile, onClick: () -> Unit) {
-    Box(
-        Modifier.padding(end = 4.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Changer de profil", onClick = onClick)
-            .semantics { contentDescription = "Profil affiché : ${profile.name}" },
-        contentAlignment = Alignment.Center,
-    ) { ProfileAvatar(profile.name, 30.dp) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

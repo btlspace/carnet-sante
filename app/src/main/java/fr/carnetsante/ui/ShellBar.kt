@@ -71,11 +71,11 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
         trailingIcon = if (query.isNotEmpty()) { { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } } } else null)
 }
 
-/** The one top bar of the shell. [home] is the title area of a tab's home, [homeActions] its icons, [trailing] the last item of the bar on a home and on a titled page alike (the profile chip, always at the same place); not shown in search. */
+/** The one top bar of the shell. [home] is the title area of a tab's home, [homeActions] its icons. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun ShellTopBar(state: ShellBarState, home: @Composable () -> Unit, homeActions: @Composable RowScope.() -> Unit, trailing: @Composable () -> Unit = {}) {
+@Composable fun ShellTopBar(state: ShellBarState, home: @Composable () -> Unit, homeActions: @Composable RowScope.() -> Unit) {
     when (val page = state.page) {
-        null -> TopAppBar(title = home, actions = { homeActions(this); trailing() })
+        null -> TopAppBar(title = home, actions = homeActions)
         is TitledPage -> TopAppBar(
             title = {
                 Column {
@@ -84,7 +84,7 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
                 }
             },
             navigationIcon = { BarBack(page.onBack) },
-            actions = { page.actions(this); trailing() },
+            actions = page.actions,
         )
         is SearchPage -> TopAppBar(title = { BarSearchField(page) }, navigationIcon = { BarBack(page.onBack) })
     }
