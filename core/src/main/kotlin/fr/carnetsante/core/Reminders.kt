@@ -98,11 +98,13 @@ object Reminders {
     }
     /**
      * The row kept for a treatment that has no schedule in the store (its reminder off, or not stored yet) while it still
-     * holds answers given in the app: no alarm, only those answers, so that a reminder switched on afterwards does not
-     * notify a dose already answered. Null when there is nothing left to remember.
+     * holds answers given in the app: only those answers (and [ReminderAlarm.seen]), so that a reminder switched on afterwards
+     * does not notify a dose already answered. No alarm, no schedule and no [ReminderAlarm.since]: [plan] then treats the
+     * treatment as new and counts doses from the moment it is switched on again, so a dose that passed while it was off is
+     * not notified. Null when there is nothing left to remember.
      */
     fun unscheduled(stored: ReminderAlarm, now: ZonedDateTime): ReminderAlarm? =
-        prune(stored.answered, now, stored.seen).takeIf { it.isNotEmpty() }?.let { stored.copy(armed = "", answered = it) }
+        prune(stored.answered, now, stored.seen).takeIf { it.isNotEmpty() }?.let { ReminderAlarm(stored.id, answered = it, seen = stored.seen) }
 
     /**
      * Whether the dose [occurrence] of [treatmentId] was already answered, in the app ([stored] answers) or from a

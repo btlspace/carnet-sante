@@ -341,4 +341,17 @@ class RemindersTest {
         // The newest instant seen never moves back.
         assertEquals("2026-12-01T10:01:00+01:00", Reminders.plan(day, state, at("08:30")).seen)
     }
+    @Test fun aReminderSwitchedOffThenOnDoesNotNotifyADoseThatPassedMeanwhile() {
+        val hourly = schedule(listOf("08:00", "09:00"))
+        // 08:05: 08:00 answered in the app; 08:10: reminder off (row kept for its answer); 09:30: on again, same times.
+        val answered = Reminders.plan(hourly, Reminders.answer(Reminders.plan(hourly, known(hourly), at("07:50")), eight, at("08:05")), at("08:05"))
+        val off = Reminders.unscheduled(answered, at("08:10"))
+        assertNotNull(off)
+        assertNull(off.schedule); assertEquals("", off.since)
+        assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(Reminders.plan(hourly, off, at("09:30"))))
+        // An answered dose still to come is not notified after the reminder is back.
+        val early = Reminders.answer(Reminders.plan(hourly, known(hourly), at("07:50")), "2026-12-01T09:00:00+01:00", at("08:05"))
+        val back = Reminders.plan(hourly, Reminders.unscheduled(early, at("08:10")), at("08:20"))
+        assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(back))
+    }
 }
