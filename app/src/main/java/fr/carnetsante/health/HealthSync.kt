@@ -38,6 +38,7 @@ class HealthSync(private val context: Context) {
             currentCoroutineContext().ensureActive()
             val recordType = HealthMapper.types[type] ?: continue
             if (HealthPermission.getReadPermission(recordType) !in granted) continue
+            if (type in DailySummary.types) { readDaily(client, repo, config, type, history, start, now); continue }
             var token = repo.state.value.sync.tokens[type]
             var fullRead = token == null
             if (token != null) {
@@ -127,5 +128,32 @@ class HealthSync(private val context: Context) {
         val prior = state.entries.find { it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.sourceKey == record.metadata.id }
         val entry = HealthMapper.fromRecord(record, profile).copy(id = prior?.id ?: newId())
         return state.copy(entries = state.entries.filterNot { it.id == entry.id } + entry)
+    }
+    /** Steps and heart rate: one summary per local day, aggregated by Health Connect, instead of every record and sample. */
+    private suspend fun readDaily(client: HealthConnectClient, repo: VaultRepository, config: SyncConfig, type: String, history: Boolean, start: Instant, now: Instant) {
+        val zone = ZoneId.systemDefault()
+        var from = DailySummary.firstDay(config.lastSync, start, now, zone)
+        val to = now.atZone(zone).toLocalDate()
+        if (!from.atStartOfDay(zone).toInstant().isBefore(now)) return
+        val metrics = if (type == "Steps") setOf(StepsRecord.COUNT_TOTAL) else setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX)
+        fun request(day: LocalDate) = AggregateGroupByPeriodRequest(metrics, TimeRangeFilter.between(day.atStartOfDay(), LocalDateTime.ofInstant(now, zone)), Period.ofDays(1))
+        val groups = try { client.aggregateGroupByPeriod(request(from)) }
+        catch (e: SecurityException) {
+            val allowed = now.minus(Duration.ofDays(29)).atZone(zone).toLocalDate()
+            if (history || !from.isBefore(allowed)) throw e
+            from = allowed
+            client.aggregateGroupByPeriod(request(from))
+        }
+        currentCoroutineContext().ensureActive()
+        val values = groups.mapNotNull { group ->
+            val day = group.startTime.toLocalDate()
+            if (type == "Steps") group.result[StepsRecord.COUNT_TOTAL]?.let { DailyValue(type, day, it.toDouble()) }
+            else group.result[HeartRateRecord.BPM_AVG]?.let { DailyValue(type, day, it.toDouble(), group.result[HeartRateRecord.BPM_MIN]?.toDouble(), group.result[HeartRateRecord.BPM_MAX]?.toDouble()) }
+        }
+        repo.update { initial ->
+            require(initial.sync.profileId == config.profileId)
+            val next = DailySummary.merge(initial, config.profileId, type, from, to, values, zone, now)
+            next.copy(sync = next.sync.copy(tokens = next.sync.tokens - type))
+        }
     }
 }
