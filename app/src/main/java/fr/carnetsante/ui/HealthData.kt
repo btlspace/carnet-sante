@@ -198,11 +198,13 @@ object HealthData {
 
     /**
      * The most recent lab report with results, when some of them are out of range, and how many. An older abnormal
-     * report is no longer flagged once a newer report exists.
+     * report is no longer flagged once a newer report exists. An imported report's results include its separate
+     * referenced observations, as on its details screen.
      */
     fun latestAbnormalReport(snapshot: Snapshot, profileId: String): Pair<Entry, Int>? {
-        val last = records(snapshot, profileId, Category.LAB).firstOrNull { Clinical.results(it).isNotEmpty() } ?: return null
-        val abnormal = Clinical.results(last).count { it.abnormal() }
+        fun results(report: Entry) = Clinical.results(report) + referencedResults(snapshot, report).flatMap { Clinical.results(it) }
+        val (last, found) = records(snapshot, profileId, Category.LAB).asSequence().map { it to results(it) }.firstOrNull { it.second.isNotEmpty() } ?: return null
+        val abnormal = found.count { it.abnormal() }
         return if (abnormal > 0) last to abnormal else null
     }
 

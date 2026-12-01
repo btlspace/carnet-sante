@@ -60,6 +60,31 @@ class RecordOrganisationTest {
         assertEquals(1, HealthData.labSeries(state.entries).getValue("a:TSH").size)
     }
 
+    private fun importedReport(id: String, date: String, value: Double, high: Double): List<Entry> {
+        val obs = Entry(id = "o$id", profileId = "p", category = Category.LAB, title = "TSH", date = date, source = Source.FHIR, sourceKey = "Observation/x$id", resource = buildJsonObject {
+            put("resourceType", "Observation"); put("status", "final"); put("code", buildJsonObject { put("text", "TSH") })
+            put("valueQuantity", buildJsonObject { put("value", value); put("unit", "mUI/L") })
+            putJsonArray("referenceRange") { add(buildJsonObject { put("low", buildJsonObject { put("value", 0.4); put("unit", "mUI/L") }); put("high", buildJsonObject { put("value", high); put("unit", "mUI/L") }) }) }
+        })
+        val report = Entry(id = "r$id", profileId = "p", category = Category.LAB, title = "Bilan thyroïdien", date = date, source = Source.FHIR, sourceKey = "DiagnosticReport/y$id", resource = buildJsonObject {
+            put("resourceType", "DiagnosticReport"); put("status", "final"); put("code", buildJsonObject { put("text", "Bilan thyroïdien") })
+            putJsonArray("result") { add(buildJsonObject { put("reference", "Observation/x$id") }) }
+        })
+        return listOf(obs, report)
+    }
+
+    @Test fun anImportedReportCountsItsReferencedResultsForTheAlert() {
+        // An abnormal imported report whose results are separate observations raises the alert.
+        val abnormal = importedReport("1", "2026-01-01", 6.2, 4.0)
+        val state = Snapshot(profiles = listOf(Profile("p", "Alice")), entries = abnormal)
+        assertEquals("r1" to 1, HealthData.latestAbnormalReport(state, "p")?.let { it.first.id to it.second })
+        // A newer normal imported report clears an older abnormal one, imported or entered by hand.
+        val manual = lab("2025-11-05", ResultInput("Glycémie à jeun", "1,12", "g/L", low = "0,7", high = "1,05"))
+        val normal = importedReport("2", "2026-06-01", 2.1, 4.0)
+        assertNull(HealthData.latestAbnormalReport(state.copy(entries = abnormal + manual + normal), "p"))
+        assertNull(HealthData.latestAbnormalReport(state.copy(entries = listOf(manual) + normal), "p"))
+    }
+
     @Test fun currentTreatmentsAllergiesAndHistoryComeFirst() {
         val stopped = Clinical.create("p", ClinicalInput(Category.TREATMENT, "A", "2024-01-01", details = mapOf("status" to "stopped")))
         val current = Clinical.create("p", ClinicalInput(Category.TREATMENT, "B", "2025-01-01", details = mapOf("dose" to "1 comprimé", "frequency" to "Le soir")))
