@@ -31,6 +31,13 @@ Les métadonnées et contenus externes des DocumentReference sont conservés. Le
 
 Les séries irrégulières de fréquence cardiaque et les phases de sommeil Health Connect conservent leurs détails source dans une extension nommée `https://carnet.invalid/fhir/StructureDefinition/health-connect-record`. Cette extension applicative est conservée mais n'est pas présentée comme un profil standard national.
 
+Notes du journal (système local `https://carnet.invalid/fhir/CodeSystem/journal`, catégorie `survey`) :
+
+- Humeur : `code` `mood`, `effectiveDateTime` date et heure avec décalage, `valueInteger` de 1 (très triste) à 5 (joyeux). Chaque curseur renseigné est un `component` du même système, codé `stress`, `anxiety`, `fatigue`, `energy`, `boredom` ou `irritability`, avec un `valueInteger` de 0 à 10 ; un curseur non renseigné n'a pas de `component`.
+- Note de sommeil : `code` `sleep-quality`, `effectiveDateTime` réduit à la date du réveil (`AAAA-MM-JJ`, sans heure), `valueInteger` de 1 (très mauvaise) à 5 (excellente).
+
+Les heures de prise d'un traitement sont écrites dans `dosage[0].timing.repeat.timeOfDay` (`HH:MM:SS`, triées, sans doublon, 8 au maximum) ; le texte de fréquence reste dans `dosage[0].timing.code.text`.
+
 Extensions locales des traitements et des prises (applicatives, non présentées comme un profil standard) :
 
 | Extension | Porte sur | Valeur |

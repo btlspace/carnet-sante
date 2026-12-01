@@ -23,6 +23,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 13. Journal → Exporter, humeur, par semaine, PDF puis CSV : fichiers enregistrés, contenu conforme à l'écran ; les périodes sans donnée sont omises, et seule une plage sans aucune donnée affiche « Aucune note… ».
 14. Journal → Exporter avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
 15. Profil associé à Health Connect avec lecture du sommeil, nuit écrite par une montre avec phases : la carte Nuit dernière affiche durée et phases après synchronisation ; une note s'enregistre et ressort dans l'export Sommeil par semaine.
+16. Journal → Nouvelle humeur : toucher une seule fois le curseur Stress (non renseigné) vers 7 sans glisser : la valeur affichée et enregistrée est 7, pas 0. Toucher tout à gauche : 0.
 
 ## Rappels de médicaments
 - [ ] Traitement en cours, rappel discret à H+2 min, écran éteint : notification « Rappel de prise · Prévue à HH:MM », aucun nom visible sur l'écran verrouillé.
@@ -36,6 +37,10 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] Heure exacte refusée, appli ouverte entre l'heure prévue et l'arrivée tardive du rappel : le rappel arrive quand même.
 - [ ] Rappel manqué téléphone éteint : affiché une seule fois après le redémarrage s'il a moins de 2 heures de retard, sinon pas affiché.
 - [ ] Autorisation « Alarmes et rappels » retirée : les rappels reprennent (approximatifs) au lancement suivant de l'appli.
+- [ ] Installation neuve sur Android 13+, notifications jamais accordées : dans le Carnet, créer un traitement « Rappel discret » à 08:00. Sous le choix du rappel, l'avis « Les notifications sont désactivées » propose « Autoriser » ; à l'enregistrement, Android demande l'autorisation. Refusée deux fois : l'enregistrement suivant d'un rappel ouvre les réglages de notification de l'appli.
+- [ ] « Plus tard » puis redémarrage du téléphone dans les 10 minutes : noter le comportement (le report n'est pas conservé ; la dose suivante sonne à son heure).
+- [ ] Redémarrage sans déverrouiller le téléphone (démarrage direct) : aucun plantage ; les rappels sont reprogrammés après le premier déverrouillage du téléphone.
+- [ ] Rappel touché, puis appli rouverte depuis les applications récentes : la fenêtre de prise ne s'affiche pas une seconde fois.
 
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`
