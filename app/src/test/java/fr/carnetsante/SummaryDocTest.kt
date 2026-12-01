@@ -1,0 +1,75 @@
+package fr.carnetsante
+
+import fr.carnetsante.core.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.LocalDate
+
+class SummaryDocTest {
+    private val today = LocalDate.of(2026, 12, 1)
+    private val alice = Profile("a", "Alice Martin", birthDate = "1980-03-12")
+    private val lou = Profile("b", "Lou")
+    private fun make(category: Category, title: String, date: String, details: Map<String, String> = emptyMap(), results: List<ResultInput> = emptyList(), profile: String = "a") =
+        Clinical.create(profile, ClinicalInput(category, title, date, details = details, results = results))
+    private fun state(vararg entries: Entry) = Snapshot(profiles = listOf(alice, lou), entries = entries.toList())
+    private fun blocks(state: Snapshot, selection: Selection = Selection("a")) = SummaryDoc.blocks(state, selection, today)
+    private fun headings(blocks: List<PdfBlock>) = blocks.filterIsInstance<PdfBlock.Heading>().map { it.text }
+    /** The blocks under [heading], up to the next heading. */
+    private fun section(blocks: List<PdfBlock>, heading: String) = blocks.dropWhile { it != PdfBlock.Heading(heading) }.drop(1).takeWhile { it !is PdfBlock.Heading }
+    private fun text(blocks: List<PdfBlock>) = blocks.joinToString("\n") { b ->
+        when (b) { is PdfBlock.Title -> b.text; is PdfBlock.Heading -> b.text; is PdfBlock.Text -> b.text; is PdfBlock.Row -> "${b.label} ${b.value}"; PdfBlock.Space -> "" }
+    }
+    private val emptyProfile = state()
+
+    @Test fun sectionsComeInTheFixedOrderEvenWhenEmpty() {
+        assertEquals(listOf("ALLERGIES", "TRAITEMENTS EN COURS", "ANTÉCÉDENTS", "DERNIER BILAN BIOLOGIQUE", "VACCINATIONS", "DÉTAIL"), headings(blocks(emptyProfile)))
+        assertTrue(PdfBlock.Text("Aucune allergie renseignée.", muted = true) in blocks(emptyProfile))
+        assertEquals(
+            listOf(PdfBlock.Title("CARNET SANTÉ — SYNTHÈSE"), PdfBlock.Text("Alice Martin", bold = true), PdfBlock.Text("Né(e) le 12/03/1980 · 46 ans"),
+                PdfBlock.Text("Synthèse du 01/12/2026. Informations saisies par le patient ou importées ; ce document n'est pas un avis médical.", muted = true)),
+            blocks(emptyProfile).take(4),
+        )
+    }
+
+    @Test fun allergiesAndAbnormalResultsAreBold() {
+        val allergy = make(Category.ALLERGY, "Pénicilline", "2010", mapOf("allergyCategory" to "medication", "reaction" to "Urticaire"))
+        val lab = make(Category.LAB, "Bilan sanguin", "2026-11-10", results = listOf(ResultInput("Ferritine", "250", "µg/L", low = "30", high = "200"), ResultInput("Glycémie", "0,9", "g/L", low = "0,7", high = "1,1")))
+        val all = blocks(state(allergy, lab))
+        val rows = all.takeWhile { it != PdfBlock.Heading("DÉTAIL") }.filterIsInstance<PdfBlock.Row>()
+        assertTrue(rows.single { it.label == "Pénicilline" }.bold)
+        val ferritin = rows.single { it.label == "Ferritine" }
+        assertTrue(ferritin.bold); assertTrue("normes :" in ferritin.value)
+        assertEquals("250 µg/L (normes : 30 – 200 µg/L)", ferritin.value)
+        assertTrue(rows.none { it.label == "Glycémie" })
+        assertEquals(PdfBlock.Text("Bilan sanguin · 10 nov. 2026"), section(all, "DERNIER BILAN BIOLOGIQUE").first())
+    }
+
+    @Test fun stoppedTreatmentIsNotListedAsCurrent() {
+        val stopped = make(Category.TREATMENT, "Amoxicilline", "2026-10-01", mapOf("status" to "stopped"))
+        val current = make(Category.TREATMENT, "Lévothyroxine", "2020-01-01", mapOf("status" to "active", "dose" to "75 µg"))
+        val treatments = section(blocks(state(stopped, current)), "TRAITEMENTS EN COURS")
+        assertEquals(listOf(PdfBlock.Row("Lévothyroxine", "75 µg")), treatments)
+    }
+
+    @Test fun olderAbnormalReportIsNotShownOnceANewerReportExists() {
+        val old = make(Category.LAB, "Ancien bilan", "2025-03-01", results = listOf(ResultInput("Ferritine", "250", "µg/L", low = "30", high = "200")))
+        val newer = make(Category.LAB, "Bilan récent", "2026-11-10", results = listOf(ResultInput("Ferritine", "90", "µg/L", low = "30", high = "200")))
+        assertEquals(listOf(PdfBlock.Text("Bilan récent · 10 nov. 2026"), PdfBlock.Text("Aucun résultat hors normes.", muted = true)), section(blocks(state(old, newer)), "DERNIER BILAN BIOLOGIQUE"))
+        assertEquals(listOf(PdfBlock.Text("Aucun bilan renseigné.", muted = true)), section(blocks(emptyProfile), "DERNIER BILAN BIOLOGIQUE"))
+    }
+
+    @Test fun journalNotesAndOtherProfilesStayOut() {
+        val mood = Clinical.create("a", ClinicalInput(Category.MOOD, "Humeur", "2026-12-01T09:00:00+01:00", notes = "Journée difficile", value = "3", details = mapOf("stress" to "7")))
+        val other = make(Category.ALLERGY, "Arachide", "2015", profile = "b")
+        val all = text(blocks(state(mood, other)))
+        assertFalse("Journée difficile" in all); assertFalse("Arachide" in all)
+    }
+
+    @Test fun inactiveEntriesStayOut() {
+        val inactive = make(Category.ALLERGY, "Latex", "2012").copy(active = false)
+        val vaccine = make(Category.VACCINE, "Grippe saisonnière", "2025-10-20", mapOf("doseNumber" to "Rappel"))
+        val all = blocks(state(inactive, vaccine))
+        assertFalse("Latex" in text(all))
+        assertEquals(listOf(PdfBlock.Row("Grippe saisonnière", "20 oct. 2025")), section(all, "VACCINATIONS"))
+    }
+}

@@ -75,7 +75,7 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
 }
 
 private val exportFormats = listOf(
-    Triple("pdf", "PDF de synthèse", "Lisible et imprimable, avec l'index des documents."),
+    Triple("pdf", "PDF de synthèse", "Une page pour le médecin : allergies, traitements, antécédents, biologie hors normes, vaccins, puis le détail."),
     Triple("zip", "Archive ZIP complète", "FHIR, tableaux CSV et PDF originaux."),
     Triple("json", "FHIR R4 (JSON)", "Pour un autre logiciel de santé."),
     Triple("csv", "Tableaux CSV", "Pour un tableur ; une archive si plusieurs rubriques."),
