@@ -202,8 +202,9 @@ class RemindersTest {
     }
     @Test fun removedTimeIsNotKept() {
         assertEquals(z("2026-12-01T09:00:00+01:00"), Reminders.toArm(schedule(listOf("09:00", "20:00")), eight, lastEvening, z("2026-12-01T07:00:00+01:00")))
-        // The time moved from 08:30 to 08:00: the 08:30 alarm goes, the missed 08:00 dose is shown late instead.
-        assertEquals(z(eight), Reminders.toArm(day, "2026-12-01T08:30:00+01:00", lastEvening, z("2026-12-01T08:40:00+01:00")))
+        // The time moved from 08:30 to 08:00 at 08:40: the 08:30 alarm goes, and 08:00, which did not exist, is not shown late.
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "2026-12-01T08:30:00+01:00", lastEvening, z("2026-12-01T08:40:00+01:00"),
+            previous = schedule(listOf("08:30", "20:00"))))
     }
     @Test fun endedTreatmentGivesNull() {
         assertNull(Reminders.toArm(schedule(listOf("08:00", "20:00"), end = "2026-11-30"), "", lastEvening, z("2026-12-01T09:00:00+01:00")))
@@ -216,5 +217,20 @@ class RemindersTest {
     }
     @Test fun unreadableStoredTimesAreIgnored() {
         assertEquals(z(eight), Reminders.toArm(day, "bientôt", "hier", z("2026-12-01T07:00:00+01:00")))
+    }
+    @Test fun timeAddedBeforeTheArmedDoseFiresAtItsTime() {
+        val noon = schedule(listOf("08:00", "12:00", "20:00"))
+        assertEquals(z("2026-12-01T12:00:00+01:00"), Reminders.toArm(noon, "2026-12-01T20:00:00+01:00", eight, z("2026-12-01T09:00:00+01:00"), previous = day))
+    }
+    @Test fun timeAddedInThePastDoesNotFireToday() {
+        val added = schedule(listOf("08:00", "08:30", "20:00"))
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(added, "2026-12-01T20:00:00+01:00", eight, z("2026-12-01T09:00:00+01:00"), previous = day))
+        // Start moved earlier to today: today's 08:00 did not exist.
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T09:00:00+01:00"), previous = schedule(listOf("08:00", "20:00"), start = "2026-12-02")))
+    }
+    @Test fun newOrResumedScheduleArmsAfterNow() {
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T09:00:00+01:00"), previous = null))
+        // Suspended after 08:00 was delivered and answered, then resumed: its stored alarm is gone, 08:00 is not shown again.
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T08:30:00+01:00"), previous = null))
     }
 }

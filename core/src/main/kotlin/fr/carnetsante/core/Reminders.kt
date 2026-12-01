@@ -52,21 +52,26 @@ object Reminders {
     }
 
     /**
-     * The dose whose alarm to set, in [now]'s zone. The [armed] dose is kept while it has not been [delivered], is still a dose of
-     * the schedule and is at most [LATE_HOURS] old: an alarm deferred by Android, or due while the phone was off, is shown late.
-     * Otherwise the latest dose missed since the last delivery and at most [LATE_HOURS] old (one late dose, not all of them),
-     * else the next one. Never a dose already delivered or in [answered]. [armed] and [delivered] are ISO date-times with
-     * offset or "" (unreadable counts as "").
+     * The dose whose alarm to set, in [now]'s zone. The [armed] dose, once due, is kept while it has not been [delivered], is
+     * still a dose of the schedule and is at most [LATE_HOURS] old: an alarm deferred by Android, or due while the phone was
+     * off, is shown late. Otherwise, if the schedule is the one armed last time ([previous]: same times and days), the latest
+     * dose missed since the last delivery and at most [LATE_HOURS] old (one late dose, not all of them); else the next one.
+     * A new, resumed or edited schedule ([previous] null or different) never fires late: a dose that did not exist was not
+     * missed. Never a dose already delivered or in [answered]. Two close doses may still come one after the other: a kept
+     * deferred dose, then the next one if it is already due. [armed] and [delivered] are ISO date-times with offset or ""
+     * (unreadable counts as "").
      */
-    fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, now: ZonedDateTime, answered: Set<Instant> = emptySet()): ZonedDateTime? {
+    fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, now: ZonedDateTime, answered: Set<Instant> = emptySet(),
+              previous: ReminderSchedule? = schedule): ZonedDateTime? {
         val zone = now.zone; val floor = now.minusHours(LATE_HOURS).toInstant(); val done = instant(delivered)
         fun open(at: Instant) = at !in answered && (done == null || at > done)
         instant(armed)?.let { at ->
             val inZone = at.atZone(zone)
-            if (open(at) && at >= floor && doses(schedule, inZone.toLocalDate(), zone).any { it.toInstant() == at }) return inZone
+            if (at <= now.toInstant() && open(at) && at >= floor && doses(schedule, inZone.toLocalDate(), zone).any { it.toInstant() == at }) return inZone
         }
+        val same = previous != null && previous.times == schedule.times && previous.start == schedule.start && previous.end == schedule.end
         var day = floor.atZone(zone).toLocalDate(); var late: ZonedDateTime? = null
-        while (day <= now.toLocalDate()) {
+        while (same && day <= now.toLocalDate()) {
             doses(schedule, day, zone).lastOrNull { val at = it.toInstant(); at >= floor && at <= now.toInstant() && open(at) }?.let { late = it }
             day = day.plusDays(1)
         }
