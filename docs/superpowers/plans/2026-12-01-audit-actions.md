@@ -18,7 +18,7 @@
 | 2 | Validation sur téléphone | Revient à Sam ; la tâche 8 lance les tests sur émulateur à chaque PR et complète `docs/DEVICE-VALIDATION.md` |
 | 3 | Écritures ciblées | Tâche 2 |
 | 4 | Onglets Mesures / Journal / Suivis | Tâche 9 (choix d'Sam du 1er décembre : 3 onglets, les dossiers dans Carnet) ; à exécuter avant la tâche 8 |
-| 5 | Synthèse PDF pour le médecin | Tâche 6 |
+| 5 | Synthèse PDF pour le médecin | Tâche 6, avec le choix des rubriques et de la période demandé par Sam le 1er décembre |
 | 6 | Volume Health Connect | Tâche 5 |
 | 7 | Exports : pièces jointes sélectionnées | Tâche 1 |
 | 8 | Sauvegarde en flux | Tâche 3 |
@@ -384,7 +384,71 @@ fun blocksPdf(blocks: List<PdfBlock>): ByteArray
 - [ ] **Step 3: Implement** `SummaryDoc.kt`. **Run** — Expected: PASS.
 - [ ] **Step 4: Implement `blocksPdf`** et brancher `summaryPdf`. Ajouter le test instrumenté `summaryPdfRendersEverySection` : `Documents.summaryPdf` sur un profil de 60 fiches commence par `%PDF` et fait plus d'une page (`PdfRenderer.pageCount >= 2`).
 - [ ] **Step 5:** dans `ui/ExchangeDialogs.kt`, le détail du format `pdf` devient `"Une page pour le médecin : allergies, traitements, antécédents, biologie hors normes, vaccins, puis le détail."`
-- [ ] **Step 6: Commit** `feat: structured summary PDF for the doctor, with fixed sections and out-of-range results in bold`, pousser, lire la CI.
+- [ ] **Step 6: Commit** `feat: structured summary PDF for the doctor, with fixed sections and out-of-range results in bold`.
+
+**Complément demandé par Sam le 1er décembre (« l'utilisateur ne peut pas choisir les données à exporter ni la période ») — étapes 7 à 10.**
+
+**Files (complément):**
+- Modify: `core/src/main/kotlin/fr/carnetsante/core/Model.kt` (`Selection`, `Snapshot.select` : une ligne chacun), `app/src/main/java/fr/carnetsante/SummaryDoc.kt`, `app/src/main/java/fr/carnetsante/ui/ExchangeDialogs.kt` (`ExportDialog`), ses deux appelants `ui/SettingsScreen.kt` et `ui/RecordsScreen.kt`
+- Create: `app/src/main/java/fr/carnetsante/ExportChoice.kt` (pur ; à ajouter à `pureMain` du harnais)
+- Test: `core/src/test/kotlin/fr/carnetsante/core/ExportSelectionTest.kt`, `app/src/test/java/fr/carnetsante/ExportChoiceTest.kt`, `app/src/test/java/fr/carnetsante/SummaryDocTest.kt`
+
+**Interfaces (complément):**
+- `Selection` reçoit un dernier champ `val categories: Set<Category>? = null` (`null` = toutes) ; `select` garde une fiche si `categories == null || e.category in categories`, en plus du filtre `category` existant.
+- Produces:
+
+```kotlin
+enum class ExportPeriod(val label: String) { ALL("Toute la période"), MONTHS_3("3 derniers mois"), MONTHS_12("12 derniers mois"), CUSTOM("Dates personnalisées") }
+object ExportChoice {
+    /** Categories the profile has active entries in, in the order of the Carnet screen; journal categories excluded for the PDF only. */
+    fun available(state: Snapshot, profileId: String, format: String): List<Category>
+    /** from/to (ISO days, "" = open) of a period; CUSTOM uses [from]/[to]; null when CUSTOM dates are missing or reversed. */
+    fun bounds(period: ExportPeriod, today: LocalDate, from: LocalDate?, to: LocalDate?): Pair<String, String>?
+    fun selection(profileId: String, chosen: Set<Category>, available: List<Category>, bounds: Pair<String, String>): Selection
+    fun periodLine(bounds: Pair<String, String>): String
+}
+```
+
+  `ExportDialog(profileId: String, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", onExport: (format: String, selection: Selection, password: CharArray) -> Unit)` : le dialogue construit la sélection ; les deux appelants passent `vm.export(format, selection, password)`.
+
+**Règles :**
+- `bounds` : `ALL` → `"" to ""` ; `MONTHS_3` → `today.minusMonths(3)` à `today` ; `MONTHS_12` → `today.minusMonths(12)` à `today` ; `CUSTOM` → les deux dates, l'une pouvant manquer (borne ouverte) ; `null` si `from > to`.
+- `selection` : `categories = null` quand tout ce qui est disponible est coché (les fiches d'une catégorie apparue entre-temps restent incluses), sinon l'ensemble coché.
+- `periodLine` : `"Toute la période"`, `"Du 01/09/2026 au 01/12/2026"`, `"Depuis le 01/09/2026"`, `"Jusqu'au 01/12/2026"`.
+- `SummaryDoc.blocks` : une section de la première page (allergies, traitements, antécédents, biologie, vaccinations) n'apparaît que si sa catégorie est dans la sélection ; son contenu ne suit pas la période (c'est l'état actuel), sauf le dernier bilan biologique, pris dans la période. Le détail suit catégories et période. Sous la ligne « Synthèse du … », ajouter `Text("Détail : " + periodLine(...), muted = true)` quand une période est choisie, et `Text("Rubriques : Allergies, Traitements", muted = true)` (libellés `Category.label`, dans l'ordre) quand tout n'est pas coché.
+- La sauvegarde chiffrée ignore ces choix (tout le coffre) : les contrôles « Données » et « Période » sont masqués pour ce format.
+
+**Dialogue** (même fichier, mêmes composants) : `ExportDialog` devient un `FullScreenDialog("Exporter", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valide, onConfirm = …)` avec trois `Section` : « Format » (les `RadioRow` actuels), « Données » (une `CheckRow` « Tout sélectionner » puis une `CheckRow` par catégorie de `available`, avec en `supporting` le nombre d'éléments, par exemple `"12 éléments"`), « Période » (`ChoiceField` sur `ExportPeriod`, et deux `DateField` « Du » / « Au » seulement pour `CUSTOM`). En bas, le compteur existant (`"<nom> · N élément(s) sélectionné(s)"`, recalculé sur la sélection), puis la `Notice` ou les champs de phrase secrète actuels. `valide` exige en plus au moins une catégorie cochée et des bornes non nulles ; sinon afficher `Notice("Choisissez au moins une rubrique et une période valide.", error = true)`.
+
+- [ ] **Step 7: Write the failing tests.**
+
+```kotlin
+// ExportSelectionTest (core)
+@Test fun categoriesSetNarrowsTheSelection() {
+    assertEquals(setOf(Category.LAB), state.select(Selection("a", categories = setOf(Category.LAB))).map { it.category }.toSet())
+    assertEquals(state.select(Selection("a")), state.select(Selection("a", categories = null)))
+}
+// ExportChoiceTest (today = 2026-12-01)
+@Test fun presetPeriods() {
+    assertEquals("" to "", bounds(ExportPeriod.ALL, today, null, null))
+    assertEquals("2026-09-01" to "2026-12-01", bounds(ExportPeriod.MONTHS_3, today, null, null))
+    assertEquals("2025-12-01" to "2026-12-01", bounds(ExportPeriod.MONTHS_12, today, null, null))
+}
+@Test fun customPeriodMayBeOpenButNotReversed() {
+    assertEquals("2026-01-10" to "", bounds(ExportPeriod.CUSTOM, today, LocalDate.of(2026, 1, 10), null))
+    assertNull(bounds(ExportPeriod.CUSTOM, today, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 4, 1)))
+}
+@Test fun everythingCheckedMeansNoCategoryFilter() { /* selection(...).categories == null; one unchecked → the checked set */ }
+@Test fun pdfOffersNoJournalCategory() { /* available(state, "a", "pdf") has no MOOD/SLEEP/INTAKE; available(state, "a", "csv") has MOOD when a mood note exists; categories without active entry are absent */ }
+@Test fun periodLines() { /* the four strings above */ }
+// SummaryDocTest
+@Test fun uncheckedCategoryHasNoSectionAndNoDetail() { /* categories = {ALLERGY, TREATMENT}: headings are ALLERGIES, TRAITEMENTS EN COURS, DÉTAIL; a "Rubriques : Allergies, Traitements" line exists */ }
+@Test fun periodLimitsTheDetailButNotCurrentTreatments() { /* a treatment started in 2020 stays under TRAITEMENTS EN COURS with from = 2026-09-01 but is absent from DÉTAIL; "Détail : Du 01/09/2026 au 01/12/2026" present */ }
+```
+
+- [ ] **Step 8: Run** `:core:test --tests 'fr.carnetsante.core.ExportSelectionTest'` et `:applogic:test` — Expected: FAIL (compilation). **Implement** `Selection.categories`, `ExportChoice.kt`, les règles de `SummaryDoc`. **Run** — Expected: PASS, suites entières comprises.
+- [ ] **Step 9: Rebuild `ExportDialog`** comme décrit, et adapter ses deux appelants (`SettingsScreen`, et `RecordsScreen` où il s'ouvre depuis le bouton d'export et depuis la carte de sauvegarde de la tâche 4).
+- [ ] **Step 10: Commit** `feat: choose the categories and the period of an export`, pousser, lire la CI.
 
 ### Task 7: Humeur ↔ médicaments dans l'export du Journal (audit n° 12)
 
