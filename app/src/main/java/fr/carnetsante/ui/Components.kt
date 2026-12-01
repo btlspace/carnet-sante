@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import fr.carnetsante.core.Category
+import fr.carnetsante.core.Clinical
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -253,7 +254,7 @@ private object PastOrToday : SelectableDates {
                     modifier = Modifier.semantics { contentDescription = "Retirer $t" },
                 )
             }
-            if (times.size < 8) AssistChip(onClick = { adding = true }, label = { Text("Ajouter une heure") }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) })
+            if (times.size < Clinical.MAX_TIMES) AssistChip(onClick = { adding = true }, label = { Text("Ajouter une heure") }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) })
         }
         supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }

@@ -36,4 +36,30 @@ class TreatmentReminderTest {
         assertFailsWith<IllegalArgumentException> { treatment(mapOf("times" to (0..8).joinToString(",") { "0$it:00" })) }
         assertFailsWith<IllegalArgumentException> { treatment(mapOf("reminder" to "named")) }
     }
+
+    private fun foreign(timeOfDay: String, reminder: String? = null): Entry {
+        val base = treatment(emptyMap()).resource
+        val dosage = buildJsonObject { put("text", "1 comprimé"); putJsonObject("timing") { putJsonObject("repeat") { put("timeOfDay", Json.parseToJsonElement(timeOfDay)) } } }
+        val resource = JsonObject(base + ("dosage" to JsonArray(listOf(dosage))) +
+            (if (reminder == null) emptyMap() else mapOf("extension" to Json.parseToJsonElement("""[{"url":"${Clinical.REMINDER_EXTENSION}","valueCode":"$reminder"}]"""))))
+        return Entry("f", "p1", Category.TREATMENT, "Foreign", "2026-11-01", resource = resource)
+    }
+    private fun assertSavable(e: Entry) = Clinical.revise(e, ClinicalInput(Category.TREATMENT, e.title, e.date, details = Clinical.details(e)))
+
+    @Test fun foreignTimesAreReadBackTolerantly() {
+        val e = foreign("""["20:00:00", "8:00:00", "08:00:00.5", "08:30:00", 5, {"a":1}, "x", "25:00:00", null, "08:00:00"]""")
+        assertEquals("08:00,08:30,20:00", Clinical.details(e)["times"]); assertSavable(e)
+    }
+    @Test fun foreignResourceWithTooManyTimesIsCapped() {
+        val e = foreign((0..11).joinToString(",", "[", "]") { "\"%02d:00:00\"".format(it) })
+        assertEquals(8, Clinical.details(e)["times"]!!.split(",").size); assertSavable(e)
+    }
+    @Test fun foreignTimeOfDayThatIsNotAnArrayDoesNotThrow() {
+        val e = foreign("\"08:00:00\""); assertNull(Clinical.details(e)["times"]); assertSavable(e)
+    }
+    @Test fun unknownReminderCodeReadsAsNoReminder() {
+        val e = foreign("""["08:00:00"]""", "yes")
+        assertNull(Clinical.details(e)["reminder"]); assertSavable(e)
+        assertEquals("on", Clinical.details(foreign("""["08:00:00"]""", "on"))["reminder"])
+    }
 }
