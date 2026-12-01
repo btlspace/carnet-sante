@@ -39,8 +39,7 @@ object Documents {
         val lines = mutableListOf("CARNET SANTÉ", profile.name, "Synthèse personnelle — ${java.time.LocalDate.now()}", "Les informations conservent leur source ; cette synthèse n'est pas un avis médical.", "")
         state.select(selection).filter { it.category !in Journal.categories }.forEach { e ->
             lines += "${e.date.ifBlank { "Date non renseignée" }} · ${e.category.label}"
-            lines += "${e.title} ${Clinical.summary(e)}".trim()
-            lines += Clinical.resultLines(e)
+            lines += Clinical.summaryLines(e)
             if (e.notes.isNotBlank()) lines += e.notes
             if (e.practitioner.isNotBlank()) lines += "Professionnel : ${e.practitioner}"
             lines += "Source : ${e.sourceLabel.ifBlank { e.source.label }}"

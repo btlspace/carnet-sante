@@ -405,6 +405,12 @@ object Clinical {
         }
     }
 
+    /** The lines of a record in the PDF summary: its title and value, or its title then one line per result of a report. */
+    fun summaryLines(entry: Entry): List<String> {
+        val results = resultLines(entry)
+        return if (results.isEmpty()) listOf("${entry.title} ${summary(entry)}".trim()) else listOf(entry.title.trim()) + results
+    }
+
     fun value(entry: Entry): Double? = (entry.resource.obj("valueQuantity")["value"] as? JsonPrimitive)?.doubleOrNull
     fun unit(entry: Entry): String = entry.resource.obj("valueQuantity").text("unit")
     fun summary(entry: Entry): String {

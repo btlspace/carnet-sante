@@ -92,6 +92,13 @@ class StructuredRecordTest {
         assertEquals("", Clinical.results(unmarked).single().interpretation)
     }
 
+    @Test fun aReportWithOneResultIsPrintedOnce() {
+        val single = Clinical.create("p", ClinicalInput(Category.LAB, "Ferritine", "2026-11-17", results = listOf(ResultInput("Ferritine", "250", "µg/L", low = "30", high = "200"))))
+        assertEquals(listOf("Ferritine", "  • Ferritine : 250 µg/L (norme 30 – 200 µg/L) · Élevé"), Clinical.summaryLines(single))
+        val weight = Clinical.create("p", ClinicalInput(Category.MEASURE, "Poids", "2026-11-17", measure = "Weight", value = "64"))
+        assertEquals(listOf("Poids 64 kg"), Clinical.summaryLines(weight))
+    }
+
     @Test fun manualLabReportNeedsAtLeastOneResultAndValidRanges() {
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17")) }
         assertFailsWith<IllegalArgumentException> { Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("Fer", "abc")))) }
