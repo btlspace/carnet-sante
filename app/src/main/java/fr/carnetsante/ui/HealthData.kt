@@ -333,6 +333,9 @@ object HealthData {
         return if (values.any { it == null }) emptyList() else values.filterNotNull()
     }
 
+    /** Whether a reading is already in the app's unit for its type: its values need no conversion (and none is missing). */
+    fun inAppUnitAsIs(entry: Entry): Boolean = values(entry).let { it.isNotEmpty() && it == rawValues(entry) }
+
     /** Readings that have a value but in a unit that cannot be converted: they are not charted nor counted in statistics. */
     fun unplotted(entries: List<Entry>): Int = entries.count { rawValues(it).isNotEmpty() && values(it).isEmpty() }
 

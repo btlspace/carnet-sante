@@ -138,6 +138,11 @@ class HealthDataTest {
         assertEquals("98,6 °F", HealthData.summary(fahrenheit))
         // The app's own readings are unchanged.
         assertEquals(listOf(120.0, 80.0), HealthData.values(reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")))
+        // Only a reading already in the app's unit shows a change from the previous one.
+        assertTrue(HealthData.inAppUnitAsIs(celsius))
+        assertFalse(HealthData.inAppUnitAsIs(fahrenheit))
+        assertFalse(HealthData.inAppUnitAsIs(kelvin))
+        assertTrue(HealthData.inAppUnitAsIs(reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")))
     }
 
     @Test fun treatmentSubtitleShowsReminderTimes() {

@@ -126,7 +126,6 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     val sum = HealthData.summed(measureType)
     val allPoints = remember(entries) { HealthData.chartPoints(entries, zone, sum) }
     // Readings in a unit that cannot be converted to this type's unit stay in the history but out of the chart.
-    val unplotted = remember(entries) { HealthData.unplottedNote(HealthData.unplotted(entries)) }
     var period by rememberSaveable(title) {
         // Start on the shortest period that still shows a line.
         mutableLongStateOf(periods.firstOrNull { (days, _) -> days > 0 && allPoints.count { !it.first.isBefore(today.minusDays(days)) } >= 2 }?.first ?: 0L)
@@ -141,6 +140,8 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     val from = if (period == 0L) null else today.minusDays(period)
     val points = allPoints.filter { from == null || !it.first.isBefore(from) }
     val inPeriod = entries.filter { e -> from == null || (HealthData.instant(e)?.atZone(zone)?.toLocalDate()?.isBefore(from) == false) }
+    // Counted over the period shown, as the chart and statistics it refers to.
+    val unplotted = HealthData.unplottedNote(HealthData.unplotted(inPeriod))
     // Steps come as many small intervals: they are listed as daily totals rather than one row per record.
     val daily = measureType == "Steps"
     fun bare(v: Double, decimals: Int = 2) = HealthData.display(measureType, v, unit, bare = true, decimals = decimals)
@@ -229,7 +230,8 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
 
 @Composable private fun LastValueCard(entries: List<Entry>, type: String?, unit: String, icon: ImageVector, tone: Tone, now: Latest?) {
     val last = entries.first()
-    val previous = HealthData.values(last).takeIf { it.isNotEmpty() }?.let { now -> entries.drop(1).firstOrNull { HealthData.values(it).size == now.size } }
+    // A change only between two readings in the app's unit: the card shows the reading in its own unit.
+    val previous = last.takeIf { HealthData.inAppUnitAsIs(it) }?.let { l -> entries.drop(1).firstOrNull { HealthData.values(it).size == HealthData.values(l).size } }?.takeIf { HealthData.inAppUnitAsIs(it) }
     val label = when {
         type == "Steps" -> now?.date ?: "Dernier jour"
         type == "SleepSession" -> "Dernière nuit"
