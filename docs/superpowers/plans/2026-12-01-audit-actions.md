@@ -17,7 +17,7 @@
 | 1 | Rappel de sauvegarde | Tâche 4 |
 | 2 | Validation sur téléphone | Revient à Sam ; la tâche 8 lance les tests sur émulateur à chaque PR et complète `docs/DEVICE-VALIDATION.md` |
 | 3 | Écritures ciblées | Tâche 2 |
-| 4 | Onglets Mesures / Journal / Suivis | **Non** : choix d'Sam attendu (carte de décision), plan séparé ensuite |
+| 4 | Onglets Mesures / Journal / Suivis | Tâche 9 (choix d'Sam du 1er décembre : 3 onglets, les dossiers dans Carnet) ; à exécuter avant la tâche 8 |
 | 5 | Synthèse PDF pour le médecin | Tâche 6 |
 | 6 | Volume Health Connect | Tâche 5 |
 | 7 | Exports : pièces jointes sélectionnées | Tâche 1 |
@@ -436,3 +436,20 @@ fun moodAndIntakes(snapshot: Snapshot, profileId: String, granularity: Granulari
 - [ ] **Step 3:** `docs/DEVICE-VALIDATION.md`, nouvelle section « Audit du 1er décembre » avec des cases à cocher : carte de sauvegarde (apparition sur un carnet neuf, « Plus tard », disparition après une sauvegarde enregistrée, maintien si le sélecteur est annulé) ; sauvegarde puis restauration d'un carnet avec plusieurs PDF ; restauration d'un `.csbk` fait avec une version précédente ; saisie d'une humeur avec plusieurs milliers de mesures (réponse immédiate) ; première synchronisation Health Connect après mise à jour (une fiche de pas et une de fréquence cardiaque par jour, anciennes fiches retirées) ; synthèse PDF ouverte dans un lecteur ; export du Journal humeur + prises.
 - [ ] **Step 4:** `docs/PROGRESS.md` : une entrée datée du 1er décembre 2026 qui liste les actions faites et celles reportées (onglets, vaccins, formatage, targetSdk 36), avec le lien vers ce plan.
 - [ ] **Step 5: Commit** `ci: add Dependabot and run emulator tests on every pull request; docs: device checklist for the audit actions`, pousser, lire la CI, y compris le job `device`. Si un test sur émulateur échoue, le diagnostiquer (superpowers:systematic-debugging) ; ne jamais désactiver un test pour obtenir une CI verte.
+
+### Task 9: Trois onglets — les dossiers de suivi dans Carnet (audit n° 4)
+
+Choix d'Sam (1er décembre 2026) : trois onglets `Carnet`, `Mesures`, `Journal`. Les dossiers de suivi deviennent une carte dans Carnet, comme le Répertoire de la PR #6. Mesures = ce qui se mesure ; Journal = ce que l'on ressent et ce que l'on prend. **À exécuter avant la tâche 8**, dont la documentation la mentionne.
+
+**Files:**
+- Modify: `app/src/main/java/fr/carnetsante/ui/CarnetApp.kt` (liste `tabs`, `when (tab)`, texte de `EntryDetails`), `ui/RecordsScreen.kt`, `ui/DossiersScreen.kt` (signature + en-tête), `ui/MeasuresScreen.kt` et `ui/JournalScreen.kt` (sous-titre de `ScreenTitle` uniquement)
+
+**Interfaces:**
+- Produces: `@Composable fun DossiersScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, onBack: () -> Unit)`.
+
+- [ ] **Step 1: `CarnetApp`.** `tabs` = `Carnet`, `Mesures`, `Journal` (icônes inchangées) ; `JOURNAL_TAB` reste `2` ; retirer la branche `3 -> DossiersScreen(...)`. Un index d'onglet restauré hors de `tabs.indices` affiche déjà Carnet : ne rien ajouter. Dans `EntryDetails`, le texte devient `"Créez un dossier depuis Carnet, carte « Dossiers de suivi », pour y regrouper cet élément."`
+- [ ] **Step 2: `RecordsScreen`.** Un état `var dossiers by rememberSaveable { mutableStateOf(false) }` ; `BackHandler` activé aussi quand `dossiers` (ordre : recherche, puis dossiers, puis catégorie) ; branche `dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })` dans le `when`. `summaryItems` reçoit un paramètre `onDossiers: () -> Unit` placé juste après `onCategory`, et se termine par deux éléments : `item("dossiers-label") { SectionLabel("Dossiers de suivi") }` puis `item("dossiers") { CarnetCard { ListRow("Dossiers de suivi", supporting = <texte>, onClick = onDossiers, leading = { IconBadge(Icons.Outlined.FolderOpen, <ton>) }) } }`. Texte : `"Aucun dossier"`, `"1 dossier"`, `"3 dossiers"` (dossiers du profil affiché). Ton : celui que `DossiersScreen` utilise pour ses pastilles de dossier (tertiaire) s'il existe en `Tone`, sinon le ton neutre de `IconBadge`.
+- [ ] **Step 3: `DossiersScreen`.** Nouveau paramètre `onBack`. À la liste des dossiers (aucun dossier ouvert), l'en-tête « Suivis » est remplacé par `SubHeader("Dossiers de suivi", onBack, subtitle = "Reliez les étapes d'un même suivi : rendez-vous, documents et résultats.")`, placé au-dessus de la liste comme dans `SettingsScreen` ; `BackHandler` : un dossier ouvert se referme d'abord, sinon `onBack`. Le reste de l'écran ne change pas.
+- [ ] **Step 4: Sous-titres.** `MeasuresScreen` : `ScreenTitle("Mesures", "Ce qui se mesure : tension, poids, activité, sommeil")`. `JournalScreen` : `ScreenTitle("Journal", "Ce que vous ressentez et ce que vous prenez")`. Ne toucher à aucune autre ligne de ces deux fichiers.
+- [ ] **Step 5: Verify by reading.** Aucun texte de l'application ne mentionne plus « onglet Suivis » (`grep -rn "Suivis" app/src/main`), et chaque appel de `DossiersScreen` et de `summaryItems` passe ses nouveaux paramètres. Ces fichiers ne se compilent pas ici : relire chaque signature appelée.
+- [ ] **Step 6: Commit** `feat: three tabs, with follow-up folders reached from a card in Carnet`, pousser, lire la CI.
