@@ -49,6 +49,14 @@ class VaultChangesTest {
         val c = state.copy(pendingDeletes = listOf(PendingDelete("a", "Weight", "e1"))).changesFrom(state)
         assertTrue(c.settings); assertFalse(c.isEmpty); assertTrue(c.entries.isEmpty && c.addedLinks.isEmpty())
     }
+    @Test fun revisedProfileAndDocumentAreUpsertedNotDeleted() {
+        val alice = Profile("a", "Alice Martin", birthDate = "1980-02-03"); val docA = state.documents[0].copy(name = "bilan.pdf")
+        val next = state.copy(profiles = state.profiles.map { if (it.id == "a") alice else it }, documents = state.documents.map { if (it.id == "doc-a") docA else it })
+        val c = next.changesFrom(state)
+        assertEquals(listOf(alice), c.profiles.upserts); assertTrue(c.profiles.deletes.isEmpty())
+        assertEquals(listOf(docA), c.documents.upserts); assertTrue(c.documents.deletes.isEmpty())
+        assertTrue(c.entries.isEmpty && c.dossiers.isEmpty && c.addedLinks.isEmpty() && c.removedLinks.isEmpty() && !c.settings)
+    }
     @Test fun changesReproduceTheNewSnapshot() {
         // one entry revised, one deleted with its link, one added, a dossier renamed, a profile deleted with all it owns, sync.lastSync changed
         val next = state.deleteProfile("b").deleteEntry("e2")

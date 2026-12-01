@@ -33,10 +33,10 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("DELETE FROM documents") suspend fun clearDocuments()
     @Query("DELETE FROM dossiers") suspend fun clearDossiers()
     @Query("DELETE FROM links") suspend fun clearLinks()
-    @Upsert suspend fun upsertProfiles(rows: List<ProfileRow>)
-    @Upsert suspend fun upsertEntries(rows: List<EntryRow>)
-    @Upsert suspend fun upsertDocuments(rows: List<DocumentRow>)
-    @Upsert suspend fun upsertDossiers(rows: List<DossierRow>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertProfiles(rows: List<ProfileRow>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertEntries(rows: List<EntryRow>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDocuments(rows: List<DocumentRow>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDossiers(rows: List<DossierRow>)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addLinks(rows: List<LinkRow>)
     @Delete suspend fun removeLinks(rows: List<LinkRow>)
     @Query("DELETE FROM profiles WHERE id IN (:ids)") suspend fun deleteProfiles(ids: List<String>)
@@ -75,7 +75,7 @@ abstract class VaultDatabase : RoomDatabase() {
         dao.links(state.links.map { LinkRow(it.dossierId, it.entryId) })
         dao.settings(SettingsRow(sync = json.encodeToString(state.sync), deletes = json.encodeToString(state.pendingDeletes)))
     }
-    /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. */
+    /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. A replaced row gets a new rowid, so it is read back last. */
     suspend fun write(old: Snapshot, next: Snapshot) = withTransaction {
         val c = next.changesFrom(old); if (c.isEmpty) return@withTransaction
         val dao = dao()
