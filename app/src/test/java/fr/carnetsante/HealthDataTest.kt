@@ -53,6 +53,18 @@ class HealthDataTest {
         assertEquals(LocalDate.of(2026, 11, 17), HealthData.chartPoints(listOf(night), paris, sum = true).single().first)
     }
 
+    @Test fun aDayOfStepsOpensOnItsEntriesWhenOneWasEnteredByHand() {
+        val morning = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T09:00:00+01:00", "1200", "Pixel")
+        val typo = span("Steps", "2026-11-17T12:00:00+01:00", "2026-11-17T13:00:00+01:00", "80000", "").copy(source = Source.MANUAL)
+        val nextDay = span("Steps", "2026-11-18T08:00:00+01:00", "2026-11-18T09:00:00+01:00", "900", "Pixel")
+        val entries = listOf(nextDay, typo, morning)
+        assertEquals(setOf(LocalDate.of(2026, 11, 17)), HealthData.editableDays(entries, paris))
+        assertEquals(listOf(typo, morning), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 17), paris))
+        assertEquals(listOf(nextDay), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 18), paris))
+        // The same days as the daily totals.
+        assertEquals(HealthData.chartPoints(entries, paris, sum = true).map { it.first }.toSet(), entries.mapNotNull { HealthData.day(it, paris) }.toSet())
+    }
+
     @Test fun dailyMeanKeepsBloodPressureAsTwoLines() {
         val a = reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")
         val b = reading("BloodPressure", "2026-11-17T20:00:00+01:00", "130", second = "90")

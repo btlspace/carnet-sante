@@ -323,13 +323,23 @@ object HealthData {
         ?: entry.resource["component"].let { it as? kotlinx.serialization.json.JsonArray }.orEmpty()
             .mapNotNull { ((it as? JsonObject)?.get("valueQuantity") as? JsonObject)?.get("value")?.jsonPrimitive?.content?.toDoubleOrNull() }
 
+    /** The day a reading counts for in daily points and totals. A night counts for the day you wake up. */
+    fun day(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): LocalDate? =
+        ((if (measureType(entry) == "SleepSession") period(entry)?.second else null) ?: instant(entry))?.atZone(zone)?.toLocalDate()
+
+    /** The readings behind one daily point or total, most recent first. */
+    fun dayEntries(entries: List<Entry>, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Entry> =
+        entries.filter { day(it, zone) == day }.sortedByDescending { instant(it) ?: Instant.EPOCH }
+
+    /** Days with a reading entered by hand: their total opens on its readings, so that a wrong count can be corrected or removed. */
+    fun editableDays(entries: List<Entry>, zone: ZoneId = ZoneId.systemDefault()): Set<LocalDate> =
+        entries.filter { it.source == Source.MANUAL }.mapNotNull { day(it, zone) }.toSet()
+
     /** One point per day (mean of the day's readings, or their total with [sum]), so dense series such as watch heart rate stay readable. */
     fun chartPoints(entries: List<Entry>, zone: ZoneId = ZoneId.systemDefault(), sum: Boolean = false): List<Pair<LocalDate, List<Double>>> {
         val points = entries.mapNotNull { e ->
             val v = values(e).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            // A night counts for the day you wake up.
-            val t = (if (measureType(e) == "SleepSession") period(e)?.second else null) ?: instant(e) ?: return@mapNotNull null
-            t.atZone(zone).toLocalDate() to v
+            (day(e, zone) ?: return@mapNotNull null) to v
         }
         val width = points.minOfOrNull { it.second.size } ?: return emptyList()
         return points.groupBy { it.first }.map { (day, list) -> day to (0 until width).map { i -> list.map { it.second[i] }.let { v -> if (sum) v.sum() else v.average() } } }.sortedBy { it.first }

@@ -133,6 +133,9 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var adding by remember { mutableStateOf(false) }
+    // A day of steps opened on its readings, when one of them was entered by hand.
+    var openedDay by rememberSaveable(title) { mutableStateOf<String?>(null) }
+    BackHandler(enabled = openedDay != null) { openedDay = null }
     val from = if (period == 0L) null else today.minusDays(period)
     val points = allPoints.filter { from == null || !it.first.isBefore(from) }
     val inPeriod = entries.filter { e -> from == null || (HealthData.instant(e)?.atZone(zone)?.toLocalDate()?.isBefore(from) == false) }
@@ -141,7 +144,17 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     fun bare(v: Double, decimals: Int = 2) = HealthData.display(measureType, v, unit, bare = true, decimals = decimals)
     val count = if (daily) allPoints.size else entries.size
     val noun = when (measureType) { "Steps" -> "jour"; "SleepSession" -> "nuit"; "ExerciseSession" -> "séance"; else -> "mesure" }
-    Column(Modifier.fillMaxSize()) {
+    val editableDays = remember(entries) { if (daily) HealthData.editableDays(entries, zone) else emptySet() }
+    val day = openedDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    if (day != null) Column(Modifier.fillMaxSize()) {
+        val readings = HealthData.dayEntries(entries, day, zone)
+        SubHeader(Dates.display(day.toString()), { openedDay = null }, subtitle = allPoints.find { it.first == day }?.let { "Total : ${HealthData.display(measureType, it.second.first())}" })
+        if (readings.isEmpty()) EmptyState("Aucune mesure ce jour", "Les mesures de ce jour ont été supprimées.", icon)
+        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item("label") { SectionLabel("Mesures du jour") }
+            items(readings, key = { it.id }) { e -> ReadingRow(e) { detailId = e.id } }
+        }
+    } else Column(Modifier.fillMaxSize()) {
         SubHeader(title, onBack, subtitle = if (entries.isEmpty()) null else "$count $noun${if (count > 1) "s" else ""}") {
             if (measureType != null) IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter : $title") }
         }
@@ -192,7 +205,9 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                 }
             }
             item("history") { SectionLabel("Historique") }
-            if (daily) items(points.reversed(), key = { "d-" + it.first }) { (day, values) -> DayRow(day, HealthData.display(measureType, values.first())) }
+            if (daily) items(points.reversed(), key = { "d-" + it.first }) { (day, values) ->
+                DayRow(day, HealthData.display(measureType, values.first()), onClick = if (day in editableDays) { { openedDay = day.toString() } } else null)
+            }
             else {
                 val rows = inPeriod.take(shown)
                 items(rows, key = { it.id }) { e -> ReadingRow(e) { detailId = e.id } }
@@ -235,13 +250,20 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     }
 }
 
-@Composable private fun DayRow(day: LocalDate, value: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Dates.display(day.toString()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+/** A daily total. With [onClick] (a day with a reading entered by hand), it opens the day's readings. */
+@Composable private fun DayRow(day: LocalDate, value: String, onClick: (() -> Unit)? = null) {
+    val content: @Composable () -> Unit = {
+        Row(Modifier.padding(start = 16.dp, end = if (onClick != null) 8.dp else 16.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(Dates.display(day.toString()), style = MaterialTheme.typography.bodyLarge)
+                if (onClick != null) Text("Avec une saisie manuelle", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            if (onClick != null) Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    if (onClick != null) Surface(onClick = onClick, color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(), content = content)
+    else Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(), content = content)
 }
 
 @Composable private fun StatTile(label: String, value: String, modifier: Modifier) {
