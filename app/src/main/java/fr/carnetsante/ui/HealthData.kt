@@ -69,6 +69,12 @@ object HealthData {
         }.values.map { group -> group.minWith(compareBy<Entry> { rank[it.source] ?: 3 }.thenBy { it.sourceLabel }.thenBy { it.id }) }
     }
 
+    /** Whether the last Health Connect synchronisation ([lastSync], an ISO instant) happened on the current local day. */
+    fun syncedToday(lastSync: String, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Boolean {
+        val at = runCatching { Instant.parse(lastSync) }.getOrNull() ?: runCatching { OffsetDateTime.parse(lastSync).toInstant() }.getOrNull() ?: return false
+        return at.atZone(zone).toLocalDate() == today
+    }
+
     /** Start and end of a reading that covers a period (steps, sleep, exercise), or null for a point reading. */
     fun period(entry: Entry): Pair<Instant, Instant>? {
         val p = entry.resource["effectivePeriod"] as? JsonObject ?: return null

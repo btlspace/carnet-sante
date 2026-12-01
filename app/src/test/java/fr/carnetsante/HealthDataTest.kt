@@ -98,4 +98,11 @@ class HealthDataTest {
         assertEquals(listOf("Poids kg"), HealthData.series(snapshot, "p1", "Weight").map { it.id })
         assertEquals(setOf("Poids|lb", "Étages|étages"), HealthData.otherSeries(snapshot, "p1").keys)
     }
+
+    @Test fun aDayTotalSynchronisedYesterdayIsNotTodays() {
+        val today = LocalDate.of(2026, 12, 2)
+        assertTrue(HealthData.syncedToday("2026-12-01T23:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("2026-12-01T21:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("", today, paris))
+    }
 }

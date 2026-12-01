@@ -19,7 +19,7 @@ class FhirConformanceTest {
                 ResultInput("Sérologie toxoplasmose", "Négatif", kind = ResultKind.QUALITATIVE, interpretation = "N"),
                 ResultInput("Aspect du sérum", "Limpide", kind = ResultKind.TEXT),
             )),
-            ClinicalInput(Category.EXAM, "Échographie abdominale", "2026-10-02", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie."),
+            ClinicalInput(Category.EXAM, "Échographie abdominale", "2026-10-02", "À refaire dans un an", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie."),
                 results = listOf(ResultInput("Taille du foie", "14", "cm"))),
             ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2025-01-10", details = mapOf("status" to "stopped", "dose" to "1 comprimé", "frequency" to "Le matin", "route" to "Voie orale", "endDate" to "2026-03-01")),
             ClinicalInput(Category.PRESCRIPTION, "Amoxicilline 1 g", "2026-11-01", practitioner = "Dr Martin", details = mapOf("posology" to "1 comprimé matin et soir pendant 7 jours", "renewals" to "2")),

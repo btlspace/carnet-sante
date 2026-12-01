@@ -48,6 +48,7 @@ data class ClinicalInput(
 )
 
 private const val INTERPRETATION = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+const val REPORT_NOTE = "https://carnet.invalid/fhir/StructureDefinition/report-note"
 private const val SECTION = "http://terminology.hl7.org/CodeSystem/v2-0074"
 private val comparators = setOf("<", "<=", ">=", ">")
 
@@ -148,6 +149,9 @@ object Clinical {
                     // R4 reports have no note: the lab's comment or the exam conclusion goes to conclusion.
                     val conclusion = if (lab) input.notes.trim() else detail("conclusion")
                     if (conclusion.isNotEmpty()) put("conclusion", conclusion)
+                    // An exam keeps its own notes next to the conclusion. R4 has no DiagnosticReport.note (R5 does):
+                    // the notes travel in an extension of this app so that an export and re-import keeps them.
+                    if (!lab && input.notes.isNotBlank()) putJsonArray("extension") { add(buildJsonObject { put("url", REPORT_NOTE); putJsonObject("valueAnnotation") { put("text", input.notes.trim()) } }) }
                 }
                 "MedicationStatement" -> {
                     put("status", detail("status")); put("medicationCodeableConcept", concept)

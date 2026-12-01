@@ -73,7 +73,9 @@ import java.time.ZoneId
 private fun linkedTotals(ui: UiState, type: String): Map<String, Double> {
     if (ui.snapshot.sync.profileId != ui.selectedProfile) return emptyMap()
     val prefix = when (type) { "Steps" -> "steps_"; "SleepSession" -> "sleep_"; else -> return emptyMap() }
-    return ui.snapshot.sync.aggregates.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    val totals = ui.snapshot.sync.aggregates.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    // The day total is only "today's" when the last synchronisation happened today; otherwise the dated readings are used.
+    return if (HealthData.syncedToday(ui.snapshot.sync.lastSync)) totals else totals - "day"
 }
 
 /** Latest value of a type: today's or the last day's total for steps and activity, otherwise the last reading. */
@@ -131,6 +133,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     }
     var shown by rememberSaveable(title) { mutableIntStateOf(50) }
     var detailId by remember { mutableStateOf<String?>(null) }
+    var openDay by remember { mutableStateOf<LocalDate?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var adding by remember { mutableStateOf(false) }
     val from = if (period == 0L) null else today.minusDays(period)
@@ -192,7 +195,11 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                 }
             }
             item("history") { SectionLabel("Historique") }
-            if (daily) items(points.reversed(), key = { "d-" + it.first }) { (day, values) -> DayRow(day, HealthData.display(measureType, values.first())) }
+            // A day opens its records, so that a step count entered by mistake can be corrected or deleted.
+            if (daily) points.reversed().forEach { (day, values) ->
+                item("d-$day") { DayRow(day, HealthData.display(measureType, values.first()), openDay == day) { openDay = if (openDay == day) null else day } }
+                if (openDay == day) items(entries.filter { HealthData.instant(it)?.atZone(zone)?.toLocalDate() == day }, key = { it.id }) { e -> ReadingRow(e) { detailId = e.id } }
+            }
             else {
                 val rows = inPeriod.take(shown)
                 items(rows, key = { it.id }) { e -> ReadingRow(e) { detailId = e.id } }
@@ -235,11 +242,12 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     }
 }
 
-@Composable private fun DayRow(day: LocalDate, value: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun DayRow(day: LocalDate, value: String, open: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(Dates.display(day.toString()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (open) "Masquer les relevés du jour" else "Voir les relevés du jour", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
