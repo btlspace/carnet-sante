@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- Mêmes contraintes globales que le plan 1/3 (base de branche, SDK, aucune dépendance nouvelle, coffre sans migration, CI GitHub pour la vérification, commits en anglais).
+- Mêmes contraintes globales que le plan 1/3 (base de branche, SDK, aucune dépendance nouvelle, coffre sans migration, CI GitHub pour la vérification, commits en anglais), y compris sa section « Design ».
 - Une nuit est rattachée à la **date locale de fin** de la session (le réveil) ; libellé `"Nuit du 30/11 au 01/12"`.
 - Sources de nuits : entrées actives du profil dont le type de mesure est `SleepSession` (Health Connect, FHIR ou saisie manuelle), dédupliquées par `Readings.dedupeIntervals`.
 - Phases Health Connect (`SleepSessionRecord.STAGE_TYPE_*`) lues dans l'extension `health-connect-record` déjà écrite par `HealthMapper.fromRecord` : `5` profond, `4` léger, `6` paradoxal, `1`/`3`/`7` éveil, `0`/`2` autre.
@@ -40,7 +40,7 @@
 - Modify: `core/src/main/kotlin/fr/carnetsante/core/Journal.kt` (`categories`, `create`, `summary`)
 - Modify: `core/src/main/kotlin/fr/carnetsante/core/Clinical.kt` (`when` exhaustif : `Category.SLEEP -> "Observation"`)
 - Modify: `core/src/main/kotlin/fr/carnetsante/core/Fhir.kt` (`category`)
-- Modify: `app/src/main/java/fr/carnetsante/ui/Theme.kt` (`SLEEP` → `Hue.VIOLET`, `Icons.Outlined.Bedtime`, « Note de sommeil »)
+- Modify: `app/src/main/java/fr/carnetsante/ui/Theme.kt` (`SLEEP` → `Hue.VIOLET`, `Icons.Outlined.Bedtime`, « Note de sommeil » : mêmes teinte et icône que la mesure Sommeil de l'écran Mesures)
 - Test: `core/src/test/kotlin/fr/carnetsante/core/JournalSleepNoteTest.kt`
 - Modify test: `core/src/test/kotlin/fr/carnetsante/core/FhirConformanceTest.kt`
 
@@ -214,7 +214,7 @@ git commit -m "feat: group sleep sessions into nights with stages"
   - `data class SleepRow(val period: Period, val nights: Int, val asleepAverage: Long, val inBedAverage: Long, val asleepTotal: Long, val stages: SleepStages?, val quality: Double?, val comments: List<String>)` — `nights` et moyennes ne comptent que les nuits avec au moins une session ; `quality` = moyenne des notes de la période ; `stages` = somme des phases des nuits qui en ont.
   - `fun JournalReport.sleep(snapshot: Snapshot, profileId: String, granularity: Granularity, from: LocalDate, to: LocalDate, zone: ZoneId): List<SleepRow>`
   - `JournalExport.csv` : fichier `sommeil-<jour|semaine|mois>.csv` quand `Category.SLEEP in request.kinds`, en-tête `periode,debut,fin,nuits,sommeil_moyen_min,au_lit_moyen_min,sommeil_total_min,profond_min,leger_min,paradoxal_min,eveil_min,qualite_moyenne,commentaires`.
-  - `JournalExport.lines` : section `"SOMMEIL"` après `"HUMEUR"` ; ligne de période `"<libellé> — 7 h 50 de sommeil en moyenne sur 2 nuits (au lit 8 h 00) · qualité 3/5"`, puis `"Profond 1 h 00 · Léger 5 h 20 · Paradoxal 1 h 30 · Éveil 10 min"` si des phases existent, puis les commentaires entre « » ; sans ligne : `"Aucune nuit sur la période."`.
+  - `JournalExport.lines` : section `"SOMMEIL"` après `"HUMEUR"` ; ligne de période `"<libellé> — 7 h 50 de sommeil en moyenne sur 2 nuits (au lit 8 h 00) · qualité 3/5"` (« sur 1 nuit » au singulier ; « (au lit …) » omis quand il égale le sommeil ; « · qualité … » omis sans note), puis `"Profond 1 h 00 · Léger 5 h 20 · Paradoxal 1 h 30 · Éveil 10 min"` si des phases existent, puis les commentaires entre « » ; période qui n'a que des notes : `"<libellé> — pas de donnée de sommeil · qualité 2/5"` ; sans ligne : `"Aucune nuit sur la période."`. Dans le CSV, une période sans session laisse vides les colonnes de durée et de phases (jamais 0).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -244,6 +244,12 @@ class SleepReportTest {
         val lines = JournalExport.lines(state, request, paris)
         assertTrue(lines.indexOf("HUMEUR") < lines.indexOf("SOMMEIL"))
         assertTrue(lines.any { it.startsWith("Semaine du 30/11/2026 — 7 h 30 de sommeil en moyenne sur 2 nuits") })
+    }
+    @Test fun noteOnlyPeriodIsWrittenWithoutDuration() {
+        val request = JournalExportRequest("p1", setOf(Category.SLEEP), Granularity.DAY, d("2026-12-03"), d("2026-12-03"))
+        assertTrue(JournalExport.lines(state, request, paris).contains("03/12/2026 — pas de donnée de sommeil · qualité 2/5"))
+        val row = JournalExport.csv(state, request, paris).getValue("sommeil-jour.csv").lines()[1]
+        assertEquals("\"03/12/2026\",\"2026-12-03\",\"2026-12-03\",\"0\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2.0\",\"Insomnie\"", row)
     }
     @Test fun emptyRangeSaysSo() {
         val request = JournalExportRequest("p1", setOf(Category.SLEEP), Granularity.MONTH, d("2027-01-01"), d("2027-01-31"))
@@ -280,6 +286,8 @@ git commit -m "feat: summarise sleep by day, week or month"
 **Files:**
 - Create: `app/src/main/java/fr/carnetsante/ui/SleepNoteForm.kt`
 - Create: `app/src/main/java/fr/carnetsante/ui/SleepViews.kt` (`SleepStagesBar`, `NightCard`, `SleepHistoryScreen`)
+- Modify: `app/src/main/java/fr/carnetsante/ui/Theme.kt` (`sleepStageColors()`)
+- Modify: `app/src/main/java/fr/carnetsante/ui/CarnetApp.kt` (`EntryDetails` d'une note de sommeil)
 - Modify: `app/src/main/java/fr/carnetsante/ui/JournalScreen.kt` (carte, historique, `available` de l'export)
 - Modify: `app/src/main/java/fr/carnetsante/ui/JournalData.kt` (`nightLabel`)
 - Test: `app/src/test/java/fr/carnetsante/JournalDataTest.kt`
@@ -291,7 +299,8 @@ git commit -m "feat: summarise sleep by day, week or month"
 - Produces:
   - `fun JournalData.nightLabel(wakeDate: LocalDate): String` → `"Nuit du 30/11 au 01/12"`.
   - `@Composable fun SleepNoteForm(prior: Entry?, wakeDate: LocalDate, night: Night?, noteFor: (LocalDate) -> Entry?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit)`.
-  - `@Composable fun SleepStagesBar(stages: SleepStages, modifier: Modifier = Modifier)` : barre horizontale proportionnelle (profond, léger, paradoxal, éveil, autre) et légende avec `Sleep.duration` ; description d'accessibilité reprenant la légende.
+  - `@Composable @ReadOnlyComposable fun sleepStageColors(): List<Color>` dans `Theme.kt` (profond, léger, paradoxal, éveil, autre), en thème clair et sombre, seul endroit où ces couleurs sont écrites : une gamme de violets du plus dense (profond) au plus clair (léger), le bleu `tertiary` pour le paradoxal, l'ambre pour l'éveil, `outline` pour « autre » ; chaque couleur à 3:1 au moins contre le fond de carte dans les deux thèmes.
+  - `@Composable fun SleepStagesBar(stages: SleepStages, modifier: Modifier = Modifier)` : barre horizontale proportionnelle de 10 dp de haut aux extrémités arrondies (profond, léger, paradoxal, éveil, autre, 2 dp d'écart entre segments) et, dessous, légende en `FlowRow` : pastille de couleur, nom et durée (`Sleep.duration`) pour chaque phase non nulle, en `bodySmall` ; description d'accessibilité de la barre reprenant la légende.
   - `@Composable fun SleepHistoryScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit)`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -328,9 +337,10 @@ Expected: FAIL at compilation, `Unresolved reference 'nightLabel'`.
 - [ ] **Step 3: Implement**
 
 - `SleepNoteForm` : `FullScreenDialog` « Ma nuit » ; `DateField` « Date du réveil » (sous-titre `nightLabel`) ; résumé en lecture seule de `night` (sommeil, temps au lit, `SleepStagesBar`, sources) ou « Aucune donnée de sommeil pour cette nuit. » ; `ChipChoice` « Qualité de la nuit » sur `Vocabulary.sleepQualities` ; champ « Commentaire » (3 lignes). Si la date choisie a déjà une note autre que `prior` (`noteFor`), refuser avec « Une note existe déjà pour cette nuit : modifiez-la depuis l'historique. ». Valider avec `Clinical.create("preview", input)`.
-- `JournalScreen`, carte « Nuit dernière » (réveil aujourd'hui) : sommeil en grand (`Sleep.duration(asleepMinutes)`), « au lit 8 h 00 », `SleepStagesBar` si phases, qualité notée ; bouton « Noter ma nuit » ou « Modifier ma note » (`prior = night.note`). Sous la carte, un `Notice` selon `Sleep.source` : `NOT_LINKED` « Associez ce profil à Health Connect (Profil → Réglages) pour retrouver les nuits de votre téléphone ou de votre montre. », `OTHER_PROFILE` « Health Connect est associé à <nom>. », `NOT_READ` « Activez la lecture du sommeil dans les réglages Health Connect du carnet. » ; rien pour `HEALTH_CONNECT`.
+- `JournalScreen`, sous `SectionLabel("Sommeil")`, carte « Nuit dernière » (réveil aujourd'hui) : en tête `IconBadge(Icons.Outlined.Bedtime, Category.SLEEP.tone())`, titre `nightLabel`, sommeil en grand (`Sleep.duration(asleepMinutes)`, `headlineMedium`), « au lit 8 h 00 » en complément, `SleepStagesBar` si phases, qualité notée en `StatusTag` (« Bonne », ton neutre) suivie du début du commentaire ; sans session, le texte « Aucune donnée de sommeil pour cette nuit. » remplace la durée (jamais « 0 min ») ; `OutlinedButton` « Noter ma nuit » ou `TextButton` « Modifier ma note » (`prior = night.note`). Sous la carte, un `Notice` selon `Sleep.source` : `NOT_LINKED` « Associez ce profil à Health Connect (Profil → Réglages) pour retrouver les nuits de votre téléphone ou de votre montre. », `OTHER_PROFILE` « Health Connect est associé à <nom>. », `NOT_READ` « Activez la lecture du sommeil dans les réglages Health Connect du carnet. » ; rien pour `HEALTH_CONNECT`.
 - `SleepHistoryScreen` : `SubHeader("Sommeil", onBack)` ; 30 dernières nuits (`Sleep.nights(today − 29, today)`, plus récentes d'abord) : `nightLabel`, sommeil, qualité, début du commentaire ; un toucher ouvre `SleepNoteForm` de cette nuit. `NavCard` « Historique du sommeil » sur l'écran Journal.
 - `JournalExportDialog` : `available = setOf(Category.MOOD, Category.SLEEP)`.
+- `EntryDetails` d'une note de sommeil : titre `nightLabel` de sa date au lieu de « Nuit », carte de valeur intitulée « Qualité de la nuit ».
 - `README.md` : compléter la ligne Journal (« notes de sommeil reliées aux nuits Health Connect ») ; `docs/DEVICE-VALIDATION.md` : « Profil associé à Health Connect avec lecture du sommeil, nuit écrite par une montre avec phases : la carte Nuit dernière affiche durée et phases après synchronisation ; une note s'enregistre et ressort dans l'export Sommeil par semaine. ».
 
 - [ ] **Step 4: Run tests to verify they pass**

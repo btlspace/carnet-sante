@@ -14,7 +14,9 @@
 
 ## Global Constraints
 
-- Mêmes contraintes globales que le plan 1/3 (base de branche, SDK, aucune dépendance nouvelle, coffre sans migration, CI GitHub, commits en anglais).
+- Mêmes contraintes globales que le plan 1/3 (base de branche, SDK, aucune dépendance nouvelle, coffre sans migration, CI GitHub, commits en anglais), y compris sa section « Design » et l'écriture des dates-heures par `fhirDateTime`.
+- Ce qui est écrit hors du coffre peut être altéré ou périmé : sa lecture ne doit jamais empêcher d'ouvrir le coffre (réponse illisible ignorée, erreur d'intégration signalée par un message sans bloquer le déverrouillage).
+- Un instant prévu se compare par sa valeur (`Instant`), jamais par son texte.
 - Rappels uniquement quotidiens, 1 à 8 heures par jour au format `HH:MM`, pour un traitement actif (`Entry.active`) au statut `active` (« En cours »), du jour de début au jour de fin inclus (date partielle de fin : dernier jour du mois ou de l'année).
 - Modes de rappel (`details["reminder"]`) : `off` « Pas de rappel » (défaut), `on` « Rappel discret », `named` « Rappel avec le nom du médicament ».
 - Hors du coffre (`SharedPreferences` `carnet_reminders`, sauvegarde Android déjà désactivée) on n'écrit que : identifiant opaque du traitement et du profil, heures, dates de début et de fin, réponses en attente (identifiant, heure prévue, réponse, heure de réponse) et, en mode `named` seulement, le libellé `"Prénom · médicament · dose"`.
@@ -47,7 +49,7 @@
 **Interfaces:**
 - Consumes: `Clinical.create`, `Clinical.details`, `TimeField` (sélecteur d'heure existant).
 - Produces:
-  - `FieldKind.TIMES` ; valeur normalisée `"08:00,20:00"` (triée, sans doublon).
+  - `FieldKind.TIMES` ; valeur normalisée `"08:00,20:00"` (triée, sans doublon) ; `FieldSpec.display("08:00,20:00") == "08:00 · 20:00"`.
   - `Vocabulary.reminderModes: List<Option>` ; `fields(TREATMENT)` se termine par `FieldSpec("times", "Heures de prise", FieldKind.TIMES, supporting = "Par exemple 08:00 et 20:00")` et `FieldSpec("reminder", "Rappel quotidien", FieldKind.CHOICE, reminderModes, "off")`.
   - `MedicationStatement.dosage[0].timing.repeat.timeOfDay = ["08:00:00", "20:00:00"]` ; extension racine `reminder` quand le mode n'est pas `off`.
   - `Clinical.details(treatment)` renvoie `"times"` et `"reminder"` (absent si `off`).
@@ -65,6 +67,7 @@ class TreatmentReminderTest {
         val repeat = e.resource.array("dosage")[0].jsonObject.obj("timing").obj("repeat")
         assertEquals(listOf("08:00:00", "20:00:00"), repeat.array("timeOfDay").map { it.jsonPrimitive.content })
         assertEquals("08:00,20:00", Clinical.details(e)["times"]); assertEquals("on", Clinical.details(e)["reminder"])
+        assertTrue(Clinical.detailLines(e).contains("Heures de prise" to "08:00 · 20:00"))
     }
     @Test fun noReminderByDefault() {
         val e = treatment(mapOf("times" to "08:00"))
@@ -90,7 +93,7 @@ Expected: FAIL (`timeOfDay` absent, aucune erreur levée pour `8h`).
 
 - `detail()` de `Clinical.create` : pour `TIMES`, découper sur `,`, `trim`, `LocalTime.parse` au format `HH:mm` (« Heures de prise : format HH:MM. »), dédupliquer, trier, au plus 8 (« 8 heures de prise au maximum. »).
 - Branche `MedicationStatement` : le `dosage` est écrit dès que dose, fréquence, voie ou heures existent ; `timing` peut porter `code` et `repeat`. Mode différent de `off` sans heure : « Ajoutez au moins une heure de prise pour activer le rappel. ».
-- `TimesField` : libellé, une `InputChip` par heure (« 08:00 », icône de suppression avec description « Retirer 08:00 »), une `AssistChip` « Ajouter une heure » qui ouvre le sélecteur d'heure de `TimeField` ; texte d'aide `supporting` dessous.
+- `TimesField` : même mise en page que `ChipChoice` (libellé `labelLarge`, puis `FlowRow`) : une `InputChip` par heure (« 08:00 », icône de suppression avec description « Retirer 08:00 »), une `AssistChip` « Ajouter une heure » (`Icons.Outlined.Add`) qui ouvre le même sélecteur d'heure que `TimeField` (extraire le dialogue en `TimePickerDialog` privé partagé) ; texte d'aide `supporting` dessous en `bodySmall`. `DetailFields` : `FieldKind.TIMES -> TimesField(...)`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -113,7 +116,9 @@ git commit -m "feat: record intake times and a reminder mode on treatments"
 - Modify: `core/src/main/kotlin/fr/carnetsante/core/Vocabulary.kt` (`FieldKind.HIDDEN`, `intakeStatuses`, `fields(INTAKE)`)
 - Modify: `core/src/main/kotlin/fr/carnetsante/core/Journal.kt` (branche `INTAKE`)
 - Modify: `core/src/main/kotlin/fr/carnetsante/core/Clinical.kt` (`when` exhaustif : `Category.INTAKE -> "MedicationAdministration"`)
-- Modify: `core/src/main/kotlin/fr/carnetsante/core/Fhir.kt` (`category`, liste des types dont `subject` est réécrit dans `export`)
+- Modify: `core/src/main/kotlin/fr/carnetsante/core/Fhir.kt` (`category`, liste des types dont `subject` est réécrit dans `export`, `known`, `validateRequiredFields`)
+- Modify: `core/src/main/kotlin/fr/carnetsante/core/Clinical.kt` (`detailLines` ignore les champs `HIDDEN`)
+- Modify: `docs/FHIR.md`
 - Modify: `app/src/main/java/fr/carnetsante/ui/Theme.kt` (`INTAKE` → `Hue.VIOLET`, `Icons.Outlined.TaskAlt`, « Prise de médicament »)
 - Modify: `app/src/main/java/fr/carnetsante/ui/RecordFields.kt` (`FieldKind.HIDDEN -> Unit`)
 - Test: `core/src/test/kotlin/fr/carnetsante/core/IntakeTest.kt`
@@ -126,7 +131,11 @@ git commit -m "feat: record intake times and a reminder mode on treatments"
   - `Vocabulary.intakeStatuses` ; `fields(INTAKE)` = `dose` (TEXT), `intakeStatus` (CHOICE, défaut `completed`), `treatment` (HIDDEN), `scheduled` (HIDDEN).
   - Saisie : `ClinicalInput(Category.INTAKE, "<médicament>", "<date-heure avec décalage>", notes, details = mapOf("dose" to …, "intakeStatus" to …, "treatment" to "<id>", "scheduled" to "<date-heure>"))`.
   - `Journal.details(intake)` relit ces quatre clés ; `Journal.summary(intake)` = `"Prise · 1 comprimé"` ou `"Non prise"`.
-  - `Snapshot.validate()` refuse une prise liée à un traitement d'un autre profil (« Prise liée au traitement d'un autre profil. ») ; une référence vers un traitement supprimé reste permise (l'historique est conservé).
+  - `Snapshot.validate()` refuse une prise **saisie dans l'application** (`Source.MANUAL`) liée à un traitement d'un autre profil (« Prise liée au traitement d'un autre profil. ») ; une référence vers un traitement supprimé reste permise (l'historique est conservé). Une prise importée (`Source.FHIR`) garde la référence de son fichier, qui peut par hasard désigner une entrée d'un autre profil du coffre (export d'un profil réimporté dans un autre) : elle n'est pas refusée.
+  - `fun Journal.treatment(snapshot: Snapshot, intake: Entry): Entry?` : le traitement lié, cherché par identifiant **dans le même profil** uniquement ; c'est le seul chemin utilisé par les rapports, les écrans et les rappels pour suivre le lien.
+  - Dose : FHIR R4 impose `dosage.dose` ou `dosage.rate[x]` dès que `dosage` existe (invariant `mad-1`). La dose saisie est donc toujours gardée telle quelle dans l'extension `https://carnet.invalid/fhir/StructureDefinition/intake-dose` (`valueString`), seule source relue par `Journal.details` ; et quand elle commence par un nombre (« 1 comprimé », « 2,5 mL »), `dosage` est aussi écrit avec `text` et `dose` (`value`, `unit` = le reste du texte, omis s'il est vide).
+  - `Clinical.detailLines` et la recherche n'affichent pas les champs `HIDDEN` (identifiant du traitement, heure prévue brute).
+  - `Fhir.known` contient `MedicationAdministration` ; `validateRequiredFields` exige pour ce type `status`, un médicament et `effectiveDateTime` ou `effectivePeriod`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -152,6 +161,22 @@ class IntakeTest {
     @Test fun intakeCannotPointToAnotherProfilesTreatment() {
         val profiles = listOf(Profile("p1", "Sam"), Profile("p2", "Lou"))
         assertFailsWith<IllegalArgumentException> { Snapshot(profiles = profiles, entries = listOf(treatment, intake("p2"))).validate() }
+        // An imported intake keeps the reference of its file: it is not followed across profiles, and not refused.
+        val imported = intake("p2").copy(source = Source.FHIR, sourceKey = "MedicationAdministration/x")
+        val state = Snapshot(profiles = profiles, entries = listOf(treatment, imported)).validate()
+        assertNull(Journal.treatment(state, imported))
+        assertEquals(treatment.id, Journal.treatment(Snapshot(profiles = profiles, entries = listOf(treatment, intake())), intake())?.id)
+    }
+    @Test fun doseIsKeptAsTypedAndStructuredWhenItStartsWithANumber() {
+        val counted = intake(details = mapOf("dose" to "2,5 mL")).resource
+        assertEquals("2,5 mL", counted.obj("dosage").text("text")); assertEquals("mL", counted.obj("dosage").obj("dose").text("unit"))
+        assertEquals(2.5, counted.obj("dosage").obj("dose")["value"]!!.jsonPrimitive.double, 0.001)
+        val worded = intake(details = mapOf("dose" to "une cuillère"))
+        assertFalse(worded.resource.containsKey("dosage")); assertEquals("une cuillère", Clinical.details(worded)["dose"])
+        assertEquals("Prise · une cuillère", Clinical.summary(worded))
+    }
+    @Test fun hiddenFieldsAreNotShown() {
+        assertEquals(listOf("Dose" to "1 comprimé", "Statut" to "Prise"), Clinical.detailLines(intake()))
     }
     @Test fun exportingIntakesBringsTheirTreatmentAndRoundTrips() {
         val state = Snapshot(profiles = listOf(Profile("p1", "Sam")), entries = listOf(treatment, intake()))
@@ -172,7 +197,7 @@ Expected: FAIL at compilation, `Unresolved reference 'INTAKE'`.
 
 - [ ] **Step 3: Implement**
 
-Branche `INTAKE` de `Journal.create` : date lisible par `OffsetDateTime.parse` (« Indiquez l'heure de la prise. ») ; `intakeStatus` dans `intakeStatuses` ; `treatment` vide ou conforme à `[A-Za-z0-9.-]{1,64}` ; `scheduled` vide ou `OffsetDateTime` valide. Ressource : `status`, `medicationCodeableConcept.text`, `subject`, `effectiveDateTime`, `dosage.text` si dose, `supportingInformation` si traitement, extension `scheduled-time` si heure prévue, `note` si commentaire.
+Branche `INTAKE` de `Journal.create` : date lisible par `OffsetDateTime.parse` (« Indiquez l'heure de la prise. ») ; `intakeStatus` dans `intakeStatuses` ; `treatment` vide ou conforme à `[A-Za-z0-9.-]{1,64}` ; `scheduled` vide ou `OffsetDateTime` valide. Ressource : `status`, `medicationCodeableConcept.text`, `subject`, `effectiveDateTime`, extension `intake-dose` si dose (et `dosage` avec `text` et `dose` quand la dose commence par un nombre), `supportingInformation` si traitement, extension `scheduled-time` si heure prévue, `note` si commentaire. `fields(INTAKE)` : `intakeStatus` porte le libellé « Statut ». `docs/FHIR.md` : ajouter « Prise de médicament | MedicationAdministration » et les extensions `reminder`, `scheduled-time`, `intake-dose`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -182,7 +207,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add core app/src/main/java/fr/carnetsante/ui/Theme.kt app/src/main/java/fr/carnetsante/ui/RecordFields.kt
+git add core docs/FHIR.md app/src/main/java/fr/carnetsante/ui/Theme.kt app/src/main/java/fr/carnetsante/ui/RecordFields.kt
 git commit -m "feat: store medication intakes as MedicationAdministration"
 ```
 
@@ -203,8 +228,9 @@ git commit -m "feat: store medication intakes as MedicationAdministration"
   - `object Reminders { const val SNOOZE_MINUTES = 10L; fun schedules(snapshot: Snapshot): List<ReminderSchedule>; fun next(schedule: ReminderSchedule, after: ZonedDateTime): ZonedDateTime?; fun dueOn(snapshot: Snapshot, profileId: String, day: LocalDate, zone: ZoneId): List<Dose>; fun merge(snapshot: Snapshot, pending: List<PendingIntake>): Snapshot }`
   - `schedules` : triés par `id` ; `label` = `"<prénom> · <titre> · <dose>"` (dose omise si vide) en mode `named`, `""` sinon.
   - `next` : première occurrence strictement après `after`, dans le fuseau de `after`, construite avec `ZonedDateTime.of(jour, heure, zone)` (un trou d'heure d'été décale vers l'avant, un recouvrement garde le premier décalage) ; `null` après `end`.
-  - `dueOn` : doses du jour pour les traitements qui ont un rappel (mode `on` ou `named`) et couvrent ce jour, triées par heure puis titre ; `intake` = prise active du même traitement dont `scheduled` désigne le même instant.
-  - `merge` : ignore un traitement inconnu, un statut inconnu et une réponse déjà intégrée (même traitement, même instant prévu, y compris deux fois dans `pending`) ; crée la prise avec `notes = "Réponse au rappel"`, la dose actuelle du traitement et la date décrite dans les contraintes globales.
+  - `schedules` : `start` = jour de début du traitement (date partielle : premier jour du mois ou de l'année) ; `end` = jour de fin (date partielle : dernier jour du mois ou de l'année).
+  - `dueOn` : doses du jour pour les traitements qui ont un rappel (mode `on` ou `named`) et couvrent ce jour, triées par heure puis titre ; `intake` = prise active du même traitement (`Journal.treatment`) dont `scheduled` désigne le même instant.
+  - `merge` : ignore un traitement inconnu, un statut inconnu, une date illisible (`scheduled` ou `recordedAt`) et une réponse déjà intégrée (même traitement, même instant prévu, y compris deux fois dans `pending`) ; ne lève jamais d'exception pour une réponse invalide ; crée la prise avec `notes = "Réponse au rappel"`, la dose actuelle du traitement et la date décrite dans les contraintes globales (écrite par `fhirDateTime`).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -253,6 +279,17 @@ class RemindersTest {
         val skipped = Reminders.merge(state(treatment("a")), listOf(p.copy(status = "not-done"))).entries.single { it.category == Category.INTAKE }
         assertEquals("2026-12-01T08:00:00+01:00", skipped.date)
     }
+    @Test fun unreadableAnswersAreDroppedWithoutFailing() {
+        val bad = listOf(PendingIntake("a", "demain", "completed", "2026-12-01T08:07:00+01:00"), PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", ""),
+            PendingIntake("a", "2026-12-01T08:00:00+01:00", "peut-être", "2026-12-01T08:07:00+01:00"))
+        assertEquals(state(treatment("a")), Reminders.merge(state(treatment("a")), bad))
+    }
+    @Test fun sameInstantWrittenDifferentlyIsOneDose() {
+        val p = PendingIntake("a", "2026-12-01T08:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
+        val merged = Reminders.merge(state(treatment("a")), listOf(p, p.copy(scheduled = "2026-12-01T07:00:00Z")))
+        assertEquals(1, merged.entries.count { it.category == Category.INTAKE })
+        assertNotNull(Reminders.dueOn(merged, "p2", LocalDate.parse("2026-12-01"), paris)[0].intake)
+    }
     @Test fun dueOnMarksAnsweredDoses() {
         val p = PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:07:00+01:00")
         val doses = Reminders.dueOn(Reminders.merge(state(treatment("a")), listOf(p)), "p2", LocalDate.parse("2026-12-01"), paris)
@@ -269,7 +306,7 @@ Expected: FAIL at compilation, `Unresolved reference 'Reminders'`.
 
 - [ ] **Step 3: Implement `Reminders`**
 
-`next` parcourt les jours de `max(after.toLocalDate(), start)` jusqu'à `after.toLocalDate() + 2` (ou `end` s'il est plus proche) et renvoie le premier candidat `> after`. `merge` traite les réponses une à une sur l'instantané en cours de construction, puis appelle `validate()`.
+`next` parcourt les jours à partir de `premier = max(after.toLocalDate(), start)` jusqu'à `premier + 2` (ou `end` s'il est plus proche) et renvoie le premier candidat `> after` (un début dans le futur donne donc la première heure de ce jour-là). `merge` traite les réponses une à une sur l'instantané en cours de construction, puis appelle `validate()`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -359,7 +396,7 @@ git commit -m "feat: summarise medication intakes by day, week or month"
 - Modify: `app/src/main/AndroidManifest.xml`
 - Modify: `app/src/main/java/fr/carnetsante/CarnetViewModel.kt` (`UiState.reminderPrompt`, synchronisation, intégration des réponses)
 - Modify: `app/src/main/java/fr/carnetsante/MainActivity.kt` (intention de rappel, permission de notification, réglage des alarmes exactes)
-- Modify: `app/src/main/java/fr/carnetsante/ui/CarnetApp.kt`, `ProfileScreen.kt`, `SettingsScreen.kt` (paramètre `onReminderSettings`, section « Rappels de médicaments »)
+- Modify: `app/src/main/java/fr/carnetsante/ui/CarnetApp.kt`, `ProfileScreen.kt`, `SettingsScreen.kt` (paramètres `onAllowNotifications` et `onAllowExactAlarms`, section « Rappels de médicaments »)
 - Modify: `docs/DEVICE-VALIDATION.md`
 
 **Interfaces:**
@@ -371,7 +408,9 @@ git commit -m "feat: summarise medication intakes by day, week or month"
   - `ReminderReceiver` (non exporté) : actions `fr.carnetsante.reminder.FIRE`, `.TAKEN`, `.SKIPPED`, `.SNOOZE` ; extras `id`, `occurrence` (ISO), `snoozed`.
   - `ReminderBootReceiver` (exporté) : `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED`, `AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` → `ReminderScheduler.apply()`.
   - `const val ACTION_OPEN_REMINDER = "fr.carnetsante.OPEN_REMINDER"` (intention d'activité de la notification).
-  - `data class ReminderPrompt(val treatmentId: String, val occurrence: String)` ; `UiState.reminderPrompt: ReminderPrompt? = null` ; `CarnetViewModel.openReminder(treatmentId: String, occurrence: String)`, `dismissReminderPrompt()`, `resumed()` ; `val reminders: ReminderStore`, `val scheduler: ReminderScheduler`.
+  - Dans `CarnetViewModel.kt`, à côté de `UiState` : `data class ReminderPrompt(val treatmentId: String, val occurrence: String)` et `data class ReminderAccess(val notifications: Boolean = true, val exactAlarms: Boolean = true)` ; `UiState.reminderPrompt: ReminderPrompt? = null`, `UiState.reminderAccess: ReminderAccess = ReminderAccess()` (relu à chaque `resumed()` et au déverrouillage ; les écrans ne lisent jamais eux-mêmes les permissions) ; `CarnetViewModel.openReminder(treatmentId: String, occurrence: String)`, `dismissReminderPrompt()`, `resumed()` ; `val reminders: ReminderStore`, `val scheduler: ReminderScheduler`.
+  - `CarnetApp(…, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit)`, transmis à `ProfileScreen` puis `SettingsScreen` (et à `JournalScreen` en tâche 6).
+  - Identifiant de notification : `(id + Instant de l'occurrence en secondes).hashCode()`, pour qu'une même échéance écrite différemment désigne la même notification.
 
 - [ ] **Step 1: Write the device checklist (the failing check for this task)**
 
@@ -391,12 +430,13 @@ Les classes de cette tâche n'ont pas de logique propre testable sur la JVM : la
 - `ReminderReceiver.onReceive` : `FIRE` → retrouver le calendrier ; s'il existe encore, afficher la notification ; si `snoozed` est faux, `scheduleNext(id, occurrence)`. `TAKEN`/`SKIPPED` → `addPending(PendingIntake(id, occurrence, "completed"|"not-done", maintenant ISO avec décalage))` puis `cancel`. `SNOOZE` → `snooze(id, occurrence)` puis `cancel`.
 - Notification : `NotificationCompat`, catégorie `CATEGORY_REMINDER`, priorité haute, `setAutoCancel(true)`, `VISIBILITY_PRIVATE` avec version publique ; titre = `label` ou « Rappel de prise » ; texte « Prévue à HH:MM » ; trois actions en `PendingIntent.getBroadcast` vers `ReminderReceiver` ; toucher = `PendingIntent.getActivity` vers `MainActivity` avec `ACTION_OPEN_REMINDER` (pas de trampoline par un receveur) ; toutes les `PendingIntent` en `FLAG_IMMUTABLE`, données d'intention distinctes par action. Ne rien poster si `enabled()` est faux.
 - `CarnetViewModel` :
-  - Dans `unlock()`, sous `sessionMutex` juste après `repo.open()` : intégrer `reminders.pending()` avec `repo.update { Reminders.merge(it, pending) }` puis `removePending(pending)` (pas de `runTask`, qui serait ignoré pendant la synchronisation Health Connect qui suit).
+  - Dans `unlock()`, sous `sessionMutex` juste après `repo.open()` : intégrer `reminders.pending()` avec `repo.update { Reminders.merge(it, pending) }` puis `removePending(pending)` (pas de `runTask`, qui serait ignoré pendant la synchronisation Health Connect qui suit). Cette intégration est enveloppée : si elle échoue, le coffre s'ouvre quand même, les réponses restent en attente et un message le dit (« Les réponses aux rappels n'ont pas pu être enregistrées. »).
+  - Dans `saveEntry`, après l'écriture d'une prise liée à un traitement avec une heure prévue : `ReminderNotifications.cancel(...)` de cette échéance, pour qu'une réponse donnée dans l'appli retire la notification encore affichée.
   - Dans le collecteur de `observe(repo)` : `if (reminders.replace(Reminders.schedules(snapshot))) scheduler.apply()` hors du thread principal. Le verrouillage ne modifie pas les calendriers ; une restauration ou une suppression de profil les recalcule par ce même chemin.
   - `resumed()` : si le coffre est ouvert et que des réponses attendent, les intégrer par `runTask`.
   - `openReminder` : mémorise l'invite comme `input` l'est pour un fichier ; appliquée immédiatement si le coffre est ouvert, sinon après le déverrouillage (après la réinitialisation de `UiState`), en sélectionnant le profil du traitement.
 - `MainActivity` : `ReminderNotifications.ensureChannel(this)` et `vm.scheduler.apply()` dans `onCreate` (couvre un arrêt forcé) ; `handleReminder(intent)` dans `onCreate` et `onNewIntent` ; `vm.resumed()` dans `onResume` ; lanceur `ActivityResultContracts.RequestPermission()` pour `POST_NOTIFICATIONS` (Android 13+) et intention `Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` (`package:` + nom du paquet) ; `systemFlow = true` avant chaque lancement, comme pour Health Connect.
-- `SettingsScreen`, section « Rappels de médicaments » : « Notifications » autorisées ou refusées (bouton « Autoriser ») ; « Heure exacte » autorisée ou « approximative, quelques minutes de décalage possibles » (bouton « Autoriser ») ; texte « Les rappels sont discrets par défaut. Choisissez « Rappel avec le nom du médicament » sur un traitement pour afficher son nom ; ce nom est alors conservé hors du coffre. ».
+- `SettingsScreen`, `Section("Rappels de médicaments")`, construite comme les sections voisines à partir de `ui.reminderAccess` : une `ListRow` « Notifications » (complément « Autorisées » ou « Refusées : les rappels ne s'affichent pas ») et une `ListRow` « Heure exacte » (« Autorisée » ou « Approximative : quelques minutes de décalage possibles »), chacune avec un `TextButton` « Autoriser » en fin de ligne quand l'accès manque, séparées par `RowDivider` ; puis le texte en `bodySmall` « Les rappels sont discrets par défaut. Choisissez « Rappel avec le nom du médicament » sur un traitement pour afficher son nom ; ce nom est alors conservé hors du coffre. ».
 
 - [ ] **Step 3: Verify**
 
@@ -428,8 +468,8 @@ git commit -m "feat: daily medication reminders with notification answers"
 - Consumes: `Reminders.dueOn`, `Dose`, `Vocabulary.intakeStatuses`, `HealthData.current(snapshot, profileId, Category.TREATMENT)`, `SuggestField`, `ChipChoice`, `DateField`, `TimeField`, `vm.saveEntry`, `UiState.reminderPrompt`.
 - Produces:
   - `enum class DoseState { TAKEN, SKIPPED, LATE, UPCOMING }` ; `fun JournalData.doseState(dose: Dose, now: ZonedDateTime): DoseState` (`LATE` = sans réponse et heure passée).
-  - `fun JournalData.intakes(snapshot: Snapshot, profileId: String): List<Entry>` (actives, plus récentes d'abord) ; `fun JournalData.intakesOf(snapshot: Snapshot, treatmentId: String): List<Entry>`.
-  - `fun JournalData.doseInput(dose: Dose, status: String, at: String): ClinicalInput` — saisie d'une réponse depuis l'appli, mêmes champs que `Reminders.merge`.
+  - `fun JournalData.intakes(snapshot: Snapshot, profileId: String): List<Entry>` (actives, plus récentes d'abord) ; `fun JournalData.intakesOf(snapshot: Snapshot, treatment: Entry): List<Entry>` (prises actives du même profil liées à ce traitement, plus récentes d'abord).
+  - `fun JournalData.doseInput(dose: Dose, status: String, at: String): ClinicalInput` — saisie d'une réponse depuis l'appli, mêmes champs que `Reminders.merge` (datée de `at` pour `completed`, de l'heure prévue pour `not-done`).
   - `@Composable fun IntakeForm(prior: Entry?, treatments: List<Entry>, preset: Entry?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit)`.
   - `@Composable fun ReminderPromptDialog(prompt: ReminderPrompt, ui: UiState, vm: CarnetViewModel)`.
 
@@ -480,10 +520,10 @@ Expected: FAIL at compilation, `Unresolved reference 'doseState'`.
 
 - [ ] **Step 3: Implement**
 
-- Carte « Prises du jour » de `JournalScreen` : une `DoseRow` par `Reminders.dueOn(…, aujourd'hui)` : heure, médicament et dose, état (`StatusTag` « Prise à 08:03 », « Non prise », « À confirmer » en ton d'alerte, « À venir ») et, sans réponse, boutons « Pris » et « Pas pris » qui appellent `vm.saveEntry(JournalData.doseInput(...))` ; bouton « Prise ponctuelle » qui ouvre `IntakeForm` ; sans traitement à rappel, texte « Ajoutez des heures de prise à un traitement en cours pour recevoir un rappel. ».
+- Sous `SectionLabel("Médicaments")`, carte « Prises du jour » de `JournalScreen` : une `DoseRow` par `Reminders.dueOn(…, aujourd'hui)`, séparées par `RowDivider` : heure en tête (`titleMedium`, chiffres tabulaires), médicament et dose, état en `StatusTag` (« Prise à 08:03 » ton actif avec `Icons.Outlined.Check`, « Non prise » ton neutre, « À confirmer » ton d'alerte avec `Icons.Outlined.PriorityHigh`, « À venir » ton neutre) et, sans réponse et une fois l'heure passée ou à moins d'une heure, une ligne d'actions `Button` « Pris » et `OutlinedButton` « Pas pris » qui appellent `vm.saveEntry(JournalData.doseInput(...))` ; en pied de carte, `TextButton` « Noter une prise ponctuelle » (`Icons.Outlined.Add`) qui ouvre `IntakeForm` ; sans traitement à rappel, texte « Ajoutez des heures de prise à un traitement en cours pour recevoir un rappel. » en `bodyMedium` `onSurfaceVariant`. Quand des rappels existent et que `ui.reminderAccess.notifications` est faux, un `Notice` au-dessus de la carte : « Les notifications sont désactivées : les rappels ne s'afficheront pas. » avec un `TextButton` « Autoriser » (`onAllowNotifications`).
 - `IntakeForm` : `SuggestField` « Médicament » proposant les traitements en cours (en choisir un remplit la dose et lie la prise) ; `Field` « Dose » ; `ChipChoice` « Statut » ; `DateField` + `TimeField` (maintenant par défaut) ; « Commentaire » ; `preset` pré-remplit à partir d'un traitement ; validation par `Clinical.create("preview", …)`.
 - `ReminderPromptDialog` : titre « Prise de HH:MM », texte « <médicament> · <dose> » ; boutons « Pris maintenant », « Pas pris », « Plus tard » (ferme) ; « Ce traitement n'existe plus. » si l'id est inconnu. `CarnetApp` bascule sur l'onglet Journal quand `ui.reminderPrompt` n'est pas nul.
-- `EntryDetails` d'un traitement : section « Prises » (5 dernières, `JournalData.intakesOf`) et `ActionItem` « Noter une prise » qui ouvre `IntakeForm(preset = entry)`.
+- `EntryDetails` d'un traitement : `Section("Prises")` (5 dernières, `JournalData.intakesOf`, une `ListRow` par prise : date et heure, état) et `ActionItem` « Noter une prise » qui ouvre `IntakeForm(preset = entry)`. `EntryDetails` d'une prise : carte de valeur intitulée « Statut ».
 - `IntakeHistoryScreen` : prises groupées par jour, `FilterChip` par médicament ; un toucher ouvre `EntryDetails`, « Modifier » ouvre `IntakeForm(prior)`. `NavCard` « Historique des prises » sur l'écran Journal.
 - `JournalExportDialog` : `available` contient `INTAKE`.
 - `README.md` : « Prises de médicaments ponctuelles ou en réponse à un rappel quotidien discret ; export par période. ».
