@@ -54,7 +54,7 @@ import java.time.ZoneId
     CarnetCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Comment allez-vous aujourd'hui ?", style = MaterialTheme.typography.titleMedium)
-            MoodPicker(null, onPick)
+            MoodPicker(null, onPick, showPrompt = false)
         }
         todays.forEach { e -> RowDivider(); MoodRow(e) { onOpen(e.id) } }
         if (points.size >= 2) {

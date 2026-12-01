@@ -22,9 +22,10 @@ import java.time.LocalTime
 
 /**
  * Five faces from "Très triste" to "Joyeux". The chosen one carries a ring and its label below the row, so the
- * choice never rests on colour alone.
+ * choice never rests on colour alone. Without [showPrompt] nothing is shown below the row until a face is chosen,
+ * for a card whose title already asks the question.
  */
-@Composable fun MoodPicker(selected: Int?, onPick: (Int) -> Unit) {
+@Composable fun MoodPicker(selected: Int?, onPick: (Int) -> Unit, showPrompt: Boolean = true) {
     val tone = Category.MOOD.tone()
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -43,7 +44,7 @@ import java.time.LocalTime
             }
         }
         if (selected != null) Text(JournalData.levelLabel(selected), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        else Text("Comment vous sentez-vous ?", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        else if (showPrompt) Text("Comment vous sentez-vous ?", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -68,7 +69,7 @@ import java.time.LocalTime
 
     FullScreenDialog(if (prior == null) "Nouvelle humeur" else "Modifier l'humeur", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
-        CarnetCard { Box(Modifier.padding(16.dp)) { MoodPicker(level) { level = it; error = "" } } }
+        CarnetCard { Box(Modifier.padding(16.dp)) { MoodPicker(level, { level = it; error = "" }) } }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField("Date", day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1.5f), short = true)
             TimeField("Heure", time, { time = it; error = "" }, Modifier.weight(1f))
