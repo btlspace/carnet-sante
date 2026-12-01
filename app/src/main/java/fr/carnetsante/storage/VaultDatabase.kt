@@ -33,6 +33,16 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("DELETE FROM documents") suspend fun clearDocuments()
     @Query("DELETE FROM dossiers") suspend fun clearDossiers()
     @Query("DELETE FROM links") suspend fun clearLinks()
+    @Upsert suspend fun upsertProfiles(rows: List<ProfileRow>)
+    @Upsert suspend fun upsertEntries(rows: List<EntryRow>)
+    @Upsert suspend fun upsertDocuments(rows: List<DocumentRow>)
+    @Upsert suspend fun upsertDossiers(rows: List<DossierRow>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addLinks(rows: List<LinkRow>)
+    @Delete suspend fun removeLinks(rows: List<LinkRow>)
+    @Query("DELETE FROM profiles WHERE id IN (:ids)") suspend fun deleteProfiles(ids: List<String>)
+    @Query("DELETE FROM entries WHERE id IN (:ids)") suspend fun deleteEntries(ids: List<String>)
+    @Query("DELETE FROM documents WHERE id IN (:ids)") suspend fun deleteDocuments(ids: List<String>)
+    @Query("DELETE FROM dossiers WHERE id IN (:ids)") suspend fun deleteDossiers(ids: List<String>)
 }
 @Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class], version = 1, exportSchema = false)
 abstract class VaultDatabase : RoomDatabase() {
@@ -64,5 +74,19 @@ abstract class VaultDatabase : RoomDatabase() {
         dao.dossiers(state.dossiers.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
         dao.links(state.links.map { LinkRow(it.dossierId, it.entryId) })
         dao.settings(SettingsRow(sync = json.encodeToString(state.sync), deletes = json.encodeToString(state.pendingDeletes)))
+    }
+    /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. */
+    suspend fun write(old: Snapshot, next: Snapshot) = withTransaction {
+        val c = next.changesFrom(old); if (c.isEmpty) return@withTransaction
+        val dao = dao()
+        if (c.removedLinks.isNotEmpty()) dao.removeLinks(c.removedLinks.map { LinkRow(it.dossierId, it.entryId) })
+        c.entries.deletes.chunked(500).forEach { dao.deleteEntries(it) }; c.documents.deletes.chunked(500).forEach { dao.deleteDocuments(it) }
+        c.dossiers.deletes.chunked(500).forEach { dao.deleteDossiers(it) }; c.profiles.deletes.chunked(500).forEach { dao.deleteProfiles(it) }
+        if (c.profiles.upserts.isNotEmpty()) dao.upsertProfiles(c.profiles.upserts.map { ProfileRow(it.id, json.encodeToString(it)) })
+        if (c.entries.upserts.isNotEmpty()) dao.upsertEntries(c.entries.upserts.map { EntryRow(it.id, it.profileId, it.sourceKey, json.encodeToString(it)) })
+        if (c.documents.upserts.isNotEmpty()) dao.upsertDocuments(c.documents.upserts.map { DocumentRow(it.id, it.profileId, json.encodeToString(it)) })
+        if (c.dossiers.upserts.isNotEmpty()) dao.upsertDossiers(c.dossiers.upserts.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
+        if (c.addedLinks.isNotEmpty()) dao.addLinks(c.addedLinks.map { LinkRow(it.dossierId, it.entryId) })
+        if (c.settings) dao.settings(SettingsRow(sync = json.encodeToString(next.sync), deletes = json.encodeToString(next.pendingDeletes)))
     }
 }

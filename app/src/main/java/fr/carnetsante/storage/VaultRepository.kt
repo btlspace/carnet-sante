@@ -26,7 +26,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     suspend fun update(transform: (Snapshot) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
         val next = transform(mutableState.value).validate()
-        db.write(next); mutableState.value = next; cleanOrphans()
+        db.write(mutableState.value, next); mutableState.value = next; cleanOrphans()
     } }
     suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database)
@@ -35,7 +35,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             val bytes = preview.binaries.values.first { Crypto.sha256(it) == d.sha256 }
             writeDocument(d.id, bytes)
         }
-        db.write(next); mutableState.value = next; cleanOrphans()
+        db.write(mutableState.value, next); mutableState.value = next; cleanOrphans()
     } }
     suspend fun addPdf(profileId: String, input: ClinicalInput, filename: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database); checkPdf(bytes)
@@ -47,7 +47,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val entry = documentEntry.copy(category = input.category, attachmentIds = listOf(doc.id), resource = kotlinx.serialization.json.JsonObject(documentEntry.resource + ("type" to kotlinx.serialization.json.buildJsonObject { put("text", kotlinx.serialization.json.JsonPrimitive(input.category.label)) })))
         if (prior == null) writeDocument(doc.id, bytes)
         val next = state.copy(entries = state.entries + entry, documents = if (prior == null) state.documents + doc else state.documents).validate()
-        db.write(next); mutableState.value = next
+        db.write(state, next); mutableState.value = next
     } }
     suspend fun readDocument(id: String, profileId: String): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database); val document = mutableState.value.documents.single { it.id == id && it.profileId == profileId }
