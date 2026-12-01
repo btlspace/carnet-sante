@@ -35,6 +35,8 @@ class TreatmentReminderTest {
         assertFailsWith<IllegalArgumentException> { treatment(mapOf("times" to "25:00")) }
         assertFailsWith<IllegalArgumentException> { treatment(mapOf("times" to (0..8).joinToString(",") { "0$it:00" })) }
         assertFailsWith<IllegalArgumentException> { treatment(mapOf("reminder" to "named")) }
+        assertFailsWith<IllegalArgumentException> { treatment(mapOf("reminder" to "on")) }
+        assertFailsWith<IllegalArgumentException> { treatment(mapOf("reminder" to "on", "times" to " ")) }
     }
 
     private fun foreign(timeOfDay: String, reminder: String? = null): Entry {
