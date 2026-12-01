@@ -127,6 +127,33 @@ object HealthData {
         entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } }.groupBy { analyteKey(it.result) }
             .mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
 
+    /** Units compared the way people write them: "g/L", "g/l" and "g / L" are one unit. */
+    fun sameUnit(a: String, b: String): Boolean = a.filterNot { it.isWhitespace() }.equals(b.filterNot { it.isWhitespace() }, ignoreCase = true)
+
+    /** What an analyte's chart shows: the results in the latest result's unit, and how many plottable results are in another unit. */
+    data class LabPlot(val points: List<LabPoint>, val otherUnit: Int)
+
+    /**
+     * Values are never converted: 1 g/L and 100 mg/dL on one line would draw a false trend. The chart and its reference
+     * band keep the results in the unit of the latest one ([points] are most recent first); the history still lists all.
+     */
+    fun labPlot(points: List<LabPoint>): LabPlot {
+        val unit = points.firstOrNull()?.result?.unit ?: return LabPlot(emptyList(), 0)
+        val (same, other) = points.partition { sameUnit(it.result.unit, unit) }
+        return LabPlot(same, other.count { it.result.kind == ResultKind.NUMBER && it.result.comparator.isBlank() && it.result.number() != null })
+    }
+
+    /**
+     * "2 résultats dans une autre unité ne sont pas sur la courbe.", or null when there is none. Without a curve
+     * ([charted] false: fewer than two days in the latest unit), says why there is none.
+     */
+    fun otherUnitNote(count: Int, charted: Boolean = true): String? = when {
+        count <= 0 -> null
+        !charted -> "Pas de courbe : ${if (count == 1) "1 résultat est" else "$count résultats sont"} dans une autre unité."
+        count == 1 -> "1 résultat dans une autre unité n'est pas sur la courbe."
+        else -> "$count résultats dans une autre unité ne sont pas sur la courbe."
+    }
+
     /** One point per day for the numeric results of an analyte (comparators such as "< 0,5" are left out of the chart). */
     fun labChart(points: List<LabPoint>, zone: ZoneId = ZoneId.systemDefault()): List<Pair<LocalDate, List<Double>>> =
         points.filter { it.result.kind == ResultKind.NUMBER && it.result.comparator.isBlank() }.mapNotNull { p ->

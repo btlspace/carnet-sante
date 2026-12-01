@@ -257,7 +257,10 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     val last = points.first()
-    val chart = remember(points) { HealthData.labChart(points) }
+    // Only the latest result's unit is charted: values are never converted.
+    val plot = remember(points) { HealthData.labPlot(points) }
+    val chart = remember(plot) { HealthData.labChart(plot.points) }
+    val otherUnit = HealthData.otherUnitNote(plot.otherUnit)
     val unit = last.result.unit
     fun day(p: HealthData.LabPoint) = Dates.display(p.entry.date, short = true).substringBefore(" ·")
     Column(Modifier.fillMaxSize()) {
@@ -275,6 +278,7 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
                         RangeBar(last.result, Modifier.padding(vertical = 4.dp))
                         Clinical.formatRange(last.result).takeIf { it.isNotEmpty() }?.let { Text("Norme du laboratoire : $it $unit".trim(), style = MaterialTheme.typography.bodyLarge) }
                         HealthData.labChange(points)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (chart.size < 2) HealthData.otherUnitNote(plot.otherUnit, charted = false)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
@@ -289,6 +293,7 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
                             Box(Modifier.size(width = 16.dp, height = 10.dp).clip(MaterialTheme.shapes.extraSmall).background(rangeBandColor().copy(alpha = 0.35f)))
                             Text("Zone dans les normes du laboratoire", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        otherUnit?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }

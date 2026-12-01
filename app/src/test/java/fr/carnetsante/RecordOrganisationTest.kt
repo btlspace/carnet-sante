@@ -20,6 +20,26 @@ class RecordOrganisationTest {
         assertEquals(2, HealthData.labChart(glucose).size)
     }
 
+    @Test fun chartKeepsOnlyTheLatestResultsUnitWithoutConverting() {
+        val points = HealthData.labSeries(listOf(
+            lab("2024-03-01", ResultInput("Glycémie", "100", "mg/dL")), lab("2025-01-10", ResultInput("Glycémie", "0,95", " g/L")),
+            lab("2025-06-10", ResultInput("Glycémie", "98", "mg/dL")), lab("2026-01-12", ResultInput("Glycémie", "1,02", "g/L", low = "0,7", high = "1,1")),
+        )).getValue("a:Glycémie à jeun")
+        assertEquals("one series in the history, every unit kept", 4, points.size)
+        val plot = HealthData.labPlot(points)
+        assertEquals(listOf("1,02", "0,95"), plot.points.map { it.result.value })
+        assertEquals(2, plot.otherUnit)
+        assertEquals(listOf(0.95, 1.02), HealthData.labChart(plot.points).map { it.second.single() })
+        assertEquals("2 résultats dans une autre unité ne sont pas sur la courbe.", HealthData.otherUnitNote(plot.otherUnit))
+        assertEquals("1 résultat dans une autre unité n'est pas sur la courbe.", HealthData.otherUnitNote(1))
+        assertNull(HealthData.otherUnitNote(0))
+        assertEquals("Pas de courbe : 2 résultats sont dans une autre unité.", HealthData.otherUnitNote(2, charted = false))
+        assertTrue(HealthData.sameUnit("g / l", "g/L")); assertFalse(HealthData.sameUnit("mg/dL", "g/L"))
+        // A result in another unit that the chart would not show anyway (a comparator) is not counted.
+        val bounded = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("Glycémie", "50", "mg/dL", comparator = "<")), lab("2026-01-12", ResultInput("Glycémie", "1", "g/L")))).getValue("a:Glycémie à jeun")
+        assertEquals(0, HealthData.labPlot(bounded).otherUnit)
+    }
+
     @Test fun resultsWithAComparatorStayInHistoryButNotInTheChart() {
         val points = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("CRP", "3", "mg/L")), lab("2026-01-10", ResultInput("CRP", "0,5", "mg/L", comparator = "<")))).getValue("a:CRP")
         assertEquals(2, points.size)
