@@ -125,6 +125,8 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     val today = LocalDate.now(zone)
     val sum = HealthData.summed(measureType)
     val allPoints = remember(entries) { HealthData.chartPoints(entries, zone, sum) }
+    // Readings in a unit that cannot be converted to this type's unit stay in the history but out of the chart.
+    val unplotted = remember(entries) { HealthData.unplottedNote(HealthData.unplotted(entries)) }
     var period by rememberSaveable(title) {
         // Start on the shortest period that still shows a line.
         mutableLongStateOf(periods.firstOrNull { (days, _) -> days > 0 && allPoints.count { !it.first.isBefore(today.minusDays(days)) } >= 2 }?.first ?: 0L)
@@ -186,12 +188,13 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else {
-                            Text(if (measureType == "SleepSession") "Durée par nuit" else if (sum) "Total par jour" else if (points.size < inPeriod.size) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (measureType == "SleepSession") "Durée par nuit" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             LineChart(points, if (measureType == "Steps") "pas" else unit, format = { bare(it, 1) })
                             if (points.first().second.size == 2) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Legend("Systolique", MaterialTheme.colorScheme.primary); Legend("Diastolique", MaterialTheme.colorScheme.tertiary)
                             }
                         }
+                        unplotted?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
@@ -226,7 +229,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
 
 @Composable private fun LastValueCard(entries: List<Entry>, type: String?, unit: String, icon: ImageVector, tone: Tone, now: Latest?) {
     val last = entries.first()
-    val previous = entries.drop(1).firstOrNull { HealthData.values(it).size == HealthData.values(last).size }
+    val previous = HealthData.values(last).takeIf { it.isNotEmpty() }?.let { now -> entries.drop(1).firstOrNull { HealthData.values(it).size == now.size } }
     val label = when {
         type == "Steps" -> now?.date ?: "Dernier jour"
         type == "SleepSession" -> "Dernière nuit"

@@ -88,8 +88,8 @@ class HealthDataTest {
         assertEquals("45 min", HealthData.display("ExerciseSession", 45.0))
         assertEquals("8 432 pas", HealthData.display("Steps", 8432.0))
     }
-    private fun quantity(type: String, value: Double, unit: String, code: String = ""): Entry {
-        val e = reading(type, "2026-11-17", "1").copy(source = Source.FHIR)
+    private fun quantity(type: String, value: Double, unit: String, code: String = "", date: String = "2026-11-17"): Entry {
+        val e = reading(type, date, "1").copy(source = Source.FHIR)
         val q = JsonObject(buildMap { put("value", JsonPrimitive(value)); if (unit.isNotEmpty()) put("unit", JsonPrimitive(unit)); if (code.isNotEmpty()) put("code", JsonPrimitive(code)) })
         return e.copy(resource = JsonObject(e.resource + ("valueQuantity" to q)))
     }
@@ -112,6 +112,32 @@ class HealthDataTest {
         assertNull("unknown unit: no BMI", HealthData.bmiFrom(quantity("Weight", 11.0, "st"), quantity("Height", 175.0, "cm")))
         assertNull(HealthData.bmiFrom(quantity("Weight", 70.0, "kg"), null))
         assertEquals(22.7, HealthData.bmiFrom(reading("Weight", "2026-11-17", "64.2"), reading("Height", "2026-11-17", "168"))!!, 0.05)
+    }
+
+    @Test fun measuresInAnotherUnitAreConvertedOrLeftOutOfTheChart() {
+        assertEquals(37.0, HealthData.inAppUnit("BodyTemperature", 98.6, "[degF]")!!, 0.001)
+        assertEquals(37.0, HealthData.inAppUnit("BodyTemperature", 37.0, "Cel")!!, 0.001)
+        assertEquals(100.0, HealthData.inAppUnit("BloodGlucose", 1.0, "g/L")!!, 0.001)
+        assertEquals(99.1, HealthData.inAppUnit("BloodGlucose", 5.5, "mmol/L")!!, 0.1)
+        assertEquals(69.85, HealthData.inAppUnit("Weight", 154.0, "lb")!!, 0.01)
+        assertEquals(175.0, HealthData.inAppUnit("Height", 1.75, "m")!!, 0.001)
+        assertEquals(72.0, HealthData.inAppUnit("HeartRate", 72.0, "/min")!!, 0.001)
+        assertEquals(90.0, HealthData.inAppUnit("SleepSession", 1.5, "h")!!, 0.001)
+        assertNull(HealthData.inAppUnit("BodyTemperature", 310.0, "K"))
+        assertNull(HealthData.inAppUnit("HeartRate", 72.0, ""))
+        val celsius = quantity("BodyTemperature", 37.0, "°C", "Cel", "2026-11-17T08:00:00+01:00")
+        val fahrenheit = quantity("BodyTemperature", 98.6, "°F", "[degF]", "2026-11-17T20:00:00+01:00")
+        val kelvin = quantity("BodyTemperature", 310.0, "K", "K", "2026-11-18T08:00:00+01:00")
+        // One point for the 17th at 37 °C, not the mean of 37 and 98.6; the kelvin reading is left out and counted.
+        assertEquals(listOf(LocalDate.of(2026, 11, 17) to listOf(37.0)), HealthData.chartPoints(listOf(celsius, fahrenheit, kelvin), paris).map { it.first to it.second.map { v -> Math.round(v * 10) / 10.0 } })
+        assertEquals(1, HealthData.unplotted(listOf(celsius, fahrenheit, kelvin)))
+        assertEquals("1 mesure dans une autre unité n'est ni sur la courbe ni dans les statistiques.", HealthData.unplottedNote(1))
+        assertEquals("3 mesures dans une autre unité ne sont ni sur la courbe ni dans les statistiques.", HealthData.unplottedNote(3))
+        assertNull(HealthData.unplottedNote(0))
+        // The reading itself keeps its own unit.
+        assertEquals("98,6 °F", HealthData.summary(fahrenheit))
+        // The app's own readings are unchanged.
+        assertEquals(listOf(120.0, 80.0), HealthData.values(reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")))
     }
 
     @Test fun treatmentSubtitleShowsReminderTimes() {

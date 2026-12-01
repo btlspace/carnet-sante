@@ -2,7 +2,6 @@ package fr.carnetsante.ui
 
 import fr.carnetsante.core.*
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -91,7 +90,7 @@ object HealthData {
     fun summary(entry: Entry): String {
         val type = measureType(entry)
         val value = Clinical.value(entry)
-        val parts = values(entry)
+        val parts = rawValues(entry)
         return when {
             value != null -> display(type, value, Clinical.unit(entry))
             parts.size == 2 -> "${number(parts[0])} / ${number(parts[1])} mmHg"
@@ -318,10 +317,54 @@ object HealthData {
         else -> "Obésité"
     }
 
-    /** Numeric values of a reading: one value, or systolic and diastolic for blood pressure. */
-    fun values(entry: Entry): List<Double> = Clinical.value(entry)?.let { listOf(it) }
-        ?: entry.resource["component"].let { it as? kotlinx.serialization.json.JsonArray }.orEmpty()
-            .mapNotNull { ((it as? JsonObject)?.get("valueQuantity") as? JsonObject)?.get("value")?.jsonPrimitive?.content?.toDoubleOrNull() }
+    /** Numeric values of a reading as recorded, in its own unit: one value, or systolic and diastolic for blood pressure. */
+    private fun rawValues(entry: Entry): List<Double> = quantities(entry).mapNotNull { it.text("value").toDoubleOrNull() }
+    private fun quantities(entry: Entry): List<JsonObject> = (entry.resource["valueQuantity"] as? JsonObject)?.let { listOf(it) }
+        ?: entry.resource.array("component").mapNotNull { (it as? JsonObject)?.get("valueQuantity") as? JsonObject }
+
+    /**
+     * Numeric values of a reading in the app's unit for its type (what charts and statistics use): converted when the
+     * unit is unambiguous, empty when a value is in a unit that cannot be converted. Imported readings keep their own
+     * unit in the vault and in their own line.
+     */
+    fun values(entry: Entry): List<Double> {
+        val type = measureType(entry)
+        val values = quantities(entry).map { q -> q.text("value").toDoubleOrNull()?.let { v -> listOf(q.text("unit"), q.text("code")).firstNotNullOfOrNull { inAppUnit(type, v, it) } } }
+        return if (values.any { it == null }) emptyList() else values.filterNotNull()
+    }
+
+    /** Readings that have a value but in a unit that cannot be converted: they are not charted nor counted in statistics. */
+    fun unplotted(entries: List<Entry>): Int = entries.count { rawValues(it).isNotEmpty() && values(it).isEmpty() }
+
+    /** "2 mesures dans une autre unité ne sont ni sur la courbe ni dans les statistiques.", or null when there is none. */
+    fun unplottedNote(count: Int): String? = when {
+        count <= 0 -> null
+        count == 1 -> "1 mesure dans une autre unité n'est ni sur la courbe ni dans les statistiques."
+        else -> "$count mesures dans une autre unité ne sont ni sur la courbe ni dans les statistiques."
+    }
+
+    /**
+     * A value of a [type] of measure in the app's unit for that type (kg, cm, °C, mg/dL, bpm, %, mmHg, pas, minutes), from
+     * a unit that converts without doubt (the written unit or its UCUM code); null for any other unit. Types the app does
+     * not know ([type] null) keep their value: they are grouped by unit.
+     */
+    fun inAppUnit(type: String?, value: Double, unit: String): Double? {
+        val u = unitKey(unit)
+        return when (type) {
+            null -> value
+            "Weight" -> kilograms(value, unit)
+            "Height" -> centimetres(value, unit)
+            "BodyTemperature" -> when (u) { "°c", "cel", "c", "degc" -> value; "°f", "[degf]", "f", "degf" -> (value - 32) * 5 / 9; else -> null }
+            // Glucose only: mmol/L converts with its molar mass (180,16 g/mol).
+            "BloodGlucose" -> when (u) { "mg/dl" -> value; "g/l" -> value * 100; "mmol/l" -> value * 18.016; else -> null }
+            "HeartRate" -> value.takeIf { u in setOf("bpm", "/min", "1/min", "{beats}/min", "beats/min", "beats/minute", "battements/min") }
+            "OxygenSaturation" -> value.takeIf { u == "%" }
+            "BloodPressure" -> value.takeIf { u in setOf("mmhg", "mm[hg]") }
+            "Steps" -> value.takeIf { u in setOf("", "pas", "{steps}", "steps", "{step}") }
+            "SleepSession", "ExerciseSession" -> when (u) { "min" -> value; "h" -> value * 60; "s" -> value / 60; else -> null }
+            else -> null
+        }
+    }
 
     /** The day a reading counts for in daily points and totals. A night counts for the day you wake up. */
     fun day(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): LocalDate? =
