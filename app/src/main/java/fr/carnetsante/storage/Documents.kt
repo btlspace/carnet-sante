@@ -32,6 +32,19 @@ object Documents {
             out.toByteArray()
         } ?: throw IOException("Fichier inaccessible.")
     }
+    /** Copies the picked file to [target] without holding it in memory; at most [limit] bytes, otherwise [target] is deleted. */
+    fun copy(context: Context, uri: Uri, target: File, limit: Long) {
+        require(uri.scheme == "content") { "Sélectionnez un fichier avec le sélecteur Android." }
+        target.parentFile!!.mkdirs()
+        try {
+            (context.contentResolver.openInputStream(uri) ?: throw IOException("Fichier inaccessible.")).use { input ->
+                FileOutputStream(target).use { out ->
+                    val buffer = ByteArray(64 * 1024); var total = 0L
+                    while (true) { val count = input.read(buffer); if (count < 0) break; total += count; require(total <= limit) { "Fichier trop volumineux." }; out.write(buffer, 0, count) }
+                }
+            }
+        } catch (e: Exception) { target.delete(); throw e }
+    }
     fun name(context: Context, uri: Uri): String = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.substringAfterLast('/')?.take(150) ?: "Document.pdf"
     /** Carnet summary. Journal notes stay out of it: they have their own export by period. */
     fun summaryPdf(state: Snapshot, selection: Selection): ByteArray {

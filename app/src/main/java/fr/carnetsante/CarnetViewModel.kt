@@ -26,7 +26,7 @@ data class ReminderAccess(val notifications: Boolean = true, val exactAlarms: Bo
 data class UiState(
     val unlocked: Boolean = false, val busy: Boolean = false, val snapshot: Snapshot = Snapshot(),
     val selectedProfile: String = "", val message: String? = null, val preview: ImportPreview? = null,
-    val pendingPdf: PendingPdf? = null, val viewer: File? = null, val restoreBytes: ByteArray? = null,
+    val pendingPdf: PendingPdf? = null, val viewer: File? = null, val restoreFile: File? = null,
     val reminderPrompt: ReminderPrompt? = null, val reminderAccess: ReminderAccess = ReminderAccess(),
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
@@ -76,7 +76,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     val selected = ui.value.selectedProfile.takeIf { id -> repo.state.value.profiles.any { it.id == id } } ?: repo.state.value.profiles.firstOrNull()?.id.orEmpty()
                     mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess())
                     observe(repo)
-                    withContext(Dispatchers.IO) { keys.cleanStaging() }
+                    withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively() }
                     opened = true
                 }
             } catch (e: CancellationException) { throw e }
@@ -135,9 +135,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun lock() {
         epoch++; operation?.cancel(); unlocking?.cancel(); collector?.cancel(); prompt = null
         val prior = repository; repository = null; master?.fill(0); master = null
-        ui.value.pendingPdf?.bytes?.fill(0); ui.value.restoreBytes?.fill(0)
+        ui.value.pendingPdf?.bytes?.fill(0)
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
-        viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively() } } }
+        viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively() } } }
     }
     private fun runTask(block: suspend (VaultRepository) -> Unit) {
         val repo = repository ?: return
@@ -195,12 +195,19 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 mutableUi.update { it.copy(preview = preview) }
             }
             "restore" -> {
-                val data = withContext(Dispatchers.IO) { Documents.read(context, uri, Archives.MAX_ARCHIVE + 52) }
-                mutableUi.update { it.copy(restoreBytes = data) }
+                val file = File(context.cacheDir, "restore/${newId()}.csbk")
+                withContext(Dispatchers.IO) { Documents.copy(context, uri, file, Archives.MAX_FILE) }
+                val prior = ui.value.restoreFile
+                mutableUi.update { it.copy(restoreFile = file) }
+                if (prior != null) withContext(Dispatchers.IO) { prior.delete() }
             }
         }
     }
-    fun discardImport() { ui.value.pendingPdf?.bytes?.fill(0); ui.value.restoreBytes?.fill(0); mutableUi.update { it.copy(pendingPdf = null, preview = null, restoreBytes = null) } }
+    fun discardImport() {
+        ui.value.pendingPdf?.bytes?.fill(0); val restoreFile = ui.value.restoreFile
+        mutableUi.update { it.copy(pendingPdf = null, preview = null, restoreFile = null) }
+        if (restoreFile != null) viewModelScope.launch(Dispatchers.IO + NonCancellable) { restoreFile.delete() }
+    }
     fun savePdf(input: ClinicalInput) = runTask { repo ->
         val pdf = ui.value.pendingPdf ?: return@runTask
         repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
@@ -230,19 +237,23 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         try {
             val state = repo.state.value
             val csvTables = if (format == "csv") Exports.csv(state, selection) else emptyMap()
-            val bytes = withContext(Dispatchers.IO) {
-                when (format) {
-                    "pdf" -> Documents.summaryPdf(state, selection)
-                    "json" -> Fhir.export(state, selection, repo.documents(state.attachmentIds(selection))).toString().toByteArray()
-                    "zip" -> Exports.zip(state, selection, repo.documents(state.attachmentIds(selection)))
-                    "csv" -> if (csvTables.size == 1) csvTables.values.single().toByteArray() else zipFiles(csvTables.mapValues { it.value.toByteArray() })
-                    "backup" -> Archives.backup(state, repo.allDocuments(), password)
-                    else -> error("Format inconnu")
-                }
-            }
             val extension = when (format) { "backup" -> "csbk"; "csv" -> if (csvTables.size == 1) "csv" else "zip"; else -> format }
             val filename = "carnet-${if (format == "backup") "sauvegarde" else format}-${LocalDate.now()}.$extension"
-            publish(bytes, filename, when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" })
+            val mime = when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" }
+            // The backup is written frame by frame straight into the cache file: the vault is never held whole in memory.
+            if (format == "backup") publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password) } } }
+            else {
+                val bytes = withContext(Dispatchers.IO) {
+                    when (format) {
+                        "pdf" -> Documents.summaryPdf(state, selection)
+                        "json" -> Fhir.export(state, selection, repo.documents(state.attachmentIds(selection))).toString().toByteArray()
+                        "zip" -> Exports.zip(state, selection, repo.documents(state.attachmentIds(selection)))
+                        "csv" -> if (csvTables.size == 1) csvTables.values.single().toByteArray() else zipFiles(csvTables.mapValues { it.value.toByteArray() })
+                        else -> error("Format inconnu")
+                    }
+                }
+                publish(bytes, filename, mime)
+            }
         } finally { password.fill('\u0000') }
     }
     /** Mood (and later sleep and doses) of the period, as one PDF or as CSV: one file for one kind of note, a ZIP for several. */
@@ -261,9 +272,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** Writes [bytes] to a private cache file, hands it to the file picker and deletes it after 10 minutes. [bytes] are wiped. */
     private suspend fun publish(bytes: ByteArray, filename: String, mime: String) {
+        try { publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.writeBytes(bytes) } } } finally { bytes.fill(0) }
+    }
+    /** Lets [write] fill a private cache file, hands it to the file picker and deletes it after 10 minutes, or at once on failure. */
+    private suspend fun publish(filename: String, mime: String, write: suspend (File) -> Unit) {
         val file = File(context.cacheDir, "exports/${newId()}/$filename")
         try {
-            try { withContext(Dispatchers.IO) { file.parentFile!!.mkdirs(); file.writeBytes(bytes) } } finally { bytes.fill(0) }
+            withContext(Dispatchers.IO) { file.parentFile!!.mkdirs() }
+            write(file)
             val output = OutputFile(file, mime)
             pendingOutput = output; mutableOutput.value = output
             viewModelScope.launch { delay(10 * 60 * 1000L); withContext(Dispatchers.IO) { file.parentFile?.deleteRecursively() } }
@@ -289,21 +305,23 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val restoreEpoch = epoch
         var staged: VaultRepository? = null
         var stage: File? = null
+        var data: File? = null
         try {
-            val data = ui.value.restoreBytes ?: return@runTask
-            val restored = withContext(Dispatchers.Default) { Archives.restore(data, password) }
+            val source = ui.value.restoreFile ?: return@runTask
+            data = source
             sessionMutex.withLock {
                 val key = master?.copyOf() ?: error("Coffre verrouillé.")
                 try {
                     stage = keys.staging(); staged = VaultRepository(context, stage!!, key); staged!!.open()
-                    staged!!.stage(SyncPolicy.afterRestore(restored.snapshot), restored.documents)
+                    // Read, verified and written one document at a time: a wrong passphrase or an altered file stops before the pointer moves.
+                    staged!!.stageFrom { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onDocument)) } }
                     currentCoroutineContext().ensureActive()
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {
                         keys.activate(stage!!); collector?.cancel(); old.close()
                         if (restoreEpoch == epoch && ui.value.unlocked) {
                             repository = staged; observe(staged!!)
-                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreBytes = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = "Sauvegarde restaurée. Réassociez Health Connect avant de synchroniser.") }
+                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = "Sauvegarde restaurée. Réassociez Health Connect avant de synchroniser.") }
                         } else staged!!.close()
                     }
                     staged = null; stage = null
@@ -312,6 +330,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         } finally {
             password.fill('\u0000')
             staged?.close(); stage?.deleteRecursively()
+            // Kept after a failure (another passphrase can be tried); gone once restored, discarded or locked.
+            data?.let { file -> if (ui.value.restoreFile != file) withContext(NonCancellable + Dispatchers.IO) { file.delete() } }
         }
     }
     fun configureHealth(config: SyncConfig) = runTask { repo ->
