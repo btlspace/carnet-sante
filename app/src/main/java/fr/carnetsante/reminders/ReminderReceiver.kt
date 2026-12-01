@@ -19,11 +19,11 @@ class ReminderReceiver : BroadcastReceiver() {
         val store = ReminderStore(context)
         when (intent.action) {
             ACTION_FIRE -> {
-                // Recorded as delivered first, so that an apply() meanwhile cannot set this dose again.
-                if (!intent.getBooleanExtra(EXTRA_SNOOZED, false)) ReminderScheduler(context, store).scheduleNext(id, occurrence)
+                // Recorded as delivered first, so that an apply() meanwhile cannot set this dose again; a repeated alarm shows nothing.
+                val fresh = intent.getBooleanExtra(EXTRA_SNOOZED, false) || ReminderScheduler(context, store).scheduleNext(id, occurrence)
                 val at = runCatching { OffsetDateTime.parse(occurrence).atZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
                 val schedule = store.schedules().find { it.id == id }
-                if (schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
+                if (fresh && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
             }
             ACTION_TAKEN, ACTION_SKIPPED -> {
                 store.addPending(PendingIntake(id, occurrence, if (intent.action == ACTION_TAKEN) "completed" else "not-done", fhirDateTime(OffsetDateTime.now())))

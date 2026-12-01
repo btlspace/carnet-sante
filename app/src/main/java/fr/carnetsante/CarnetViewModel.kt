@@ -162,7 +162,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         repo.update { it.copy(entries = it.entries.filterNot { e -> e.id == entry.id } + entry) }
         // An answer given in the app removes the reminder still shown for that dose.
         if (entry.category == Category.INTAKE) Journal.details(entry)["scheduled"]?.let { at ->
-            Journal.treatment(repo.state.value, entry)?.let { ReminderNotifications.cancel(context, it.id, at); scheduler.cancelSnooze(it.id) }
+            Journal.treatment(repo.state.value, entry)?.let { treatment ->
+                ReminderNotifications.cancel(context, treatment.id, at)
+                withContext(Dispatchers.IO) { scheduler.cancelSnooze(treatment.id); scheduler.answered(treatment.id, at) }
+            }
         }
     }
     fun deleteEntry(id: String, published: Boolean) = runTask { it.update { s -> s.deleteEntry(id, published) } }

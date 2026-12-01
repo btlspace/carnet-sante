@@ -37,16 +37,29 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         }
     }
 
-    /** After the alarm of [delivered] went off: records it and sets the alarm of the following dose. */
-    fun scheduleNext(id: String, delivered: String) {
+    /**
+     * After the alarm of [delivered] went off: records it and sets the alarm of the following dose. False when that dose was
+     * already delivered (a repeated alarm), which must then not be shown again.
+     */
+    fun scheduleNext(id: String, delivered: String): Boolean {
         synchronized(LOCK) {
             val prior = store.alarms()[id] ?: ReminderAlarm(id)
             // Never backwards: a late snooze or a stale intent does not bring back a dose already delivered.
             val at = instant(delivered)
-            val last = if (at != null && at > (instant(prior.delivered) ?: Instant.MIN)) delivered else prior.delivered
+            val fresh = at != null && at > (instant(prior.delivered) ?: Instant.MIN)
+            val last = if (fresh) delivered else prior.delivered
             val schedule = store.schedules().find { it.id == id }
-            if (schedule == null) { cancel(intent(id, snooze = false)); store.setAlarm(prior.copy(armed = "", delivered = last)); return }
+            if (schedule == null) { cancel(intent(id, snooze = false)); store.setAlarm(prior.copy(armed = "", delivered = last)); return fresh }
             store.setAlarm(arm(schedule, prior.copy(armed = "", delivered = last), ZonedDateTime.now()))
+            return fresh
+        }
+    }
+
+    /** A dose answered in the app: if its alarm is the one set (due, or deferred by Android), it no longer goes off. */
+    fun answered(id: String, occurrence: String) {
+        synchronized(LOCK) {
+            val at = instant(occurrence) ?: return
+            if (store.alarms()[id]?.armed?.let(::instant) == at) scheduleNext(id, occurrence)
         }
     }
 
@@ -64,11 +77,13 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
     /** Sets (or cancels) the alarm of [alarm]'s treatment and returns it with the dose now armed. */
     private fun arm(schedule: ReminderSchedule, alarm: ReminderAlarm, now: ZonedDateTime): ReminderAlarm {
         val answered = store.pending().filter { it.treatmentId == schedule.id }.mapNotNull { instant(it.scheduled) }.toSet()
-        val at = Reminders.toArm(schedule, alarm.armed, alarm.delivered, now, answered)
-        if (at == null) { cancel(intent(schedule.id, snooze = false)); return alarm.copy(armed = "") }
+        // A schedule not seen before (new, resumed) or edited since its last alarm never fires late.
+        val at = Reminders.toArm(schedule, alarm.armed, alarm.delivered, now, answered, previous = alarm.schedule)
+        val seen = schedule.copy(label = "")
+        if (at == null) { cancel(intent(schedule.id, snooze = false)); return alarm.copy(armed = "", schedule = seen) }
         val text = fhirDateTime(at.toOffsetDateTime())
         set(at.toInstant().toEpochMilli(), intent(schedule.id, snooze = false).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, text))
-        return alarm.copy(armed = text)
+        return alarm.copy(armed = text, schedule = seen)
     }
 
     private fun instant(text: String): Instant? = runCatching { OffsetDateTime.parse(text.trim()).toInstant() }.getOrNull()

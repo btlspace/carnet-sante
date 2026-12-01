@@ -8,8 +8,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-/** A treatment's alarm: the dose it is set for and the last dose delivered (ISO date-times with offset, or ""). */
-@Serializable data class ReminderAlarm(val id: String, val armed: String = "", val delivered: String = "")
+/**
+ * A treatment's alarm: the dose it is set for, the last dose delivered (ISO date-times with offset, or "") and the schedule
+ * it was set from, without its label (null for a treatment not seen yet).
+ */
+@Serializable data class ReminderAlarm(val id: String, val armed: String = "", val delivered: String = "", val schedule: ReminderSchedule? = null)
 
 /**
  * What the alarms need while the vault is locked, outside the vault: the [ReminderSchedule]s, the answers given from a
