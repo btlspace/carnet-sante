@@ -161,4 +161,16 @@ class RecordOrganisationTest {
         assertFalse(fr.carnetsante.ui.Dates.futureAllowed(Category.CONDITION, "endDate"))
         Vocabulary.fields(Category.PRESCRIPTION).forEach { assertFalse(fr.carnetsante.ui.Dates.futureAllowed(Category.PRESCRIPTION, it.key)) }
     }
+    @Test fun theChartMarksItsLastPointFromTheResultsItShows() {
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        val normal = lab("2025-01-10", ResultInput("CRP", "3", "mg/L", high = "5"))
+        val high = lab("2025-06-10", ResultInput("CRP", "8", "mg/L", high = "5"))
+        // The latest result, « < 1 », is not on the chart: the last plotted point is 8, out of range.
+        val below = lab("2026-01-10", ResultInput("CRP", "1", "mg/L", comparator = "<", high = "5", interpretation = "L"))
+        val plotted = HealthData.labPlot(HealthData.labSeries(listOf(normal, high, below)).getValue("a:CRP")).points
+        assertTrue(HealthData.lastPlottedAlert(plotted, zone))
+        // A normal last plotted point is not painted, even when the excluded latest result is flagged.
+        val lowered = lab("2025-09-10", ResultInput("CRP", "2", "mg/L", high = "5"))
+        assertFalse(HealthData.lastPlottedAlert(HealthData.labPlot(HealthData.labSeries(listOf(normal, high, lowered, below)).getValue("a:CRP")).points, zone))
+    }
 }

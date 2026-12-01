@@ -155,11 +155,23 @@ object HealthData {
 
     /** One point per day for the numeric results of an analyte (comparators such as "< 0,5" are left out of the chart). */
     fun labChart(points: List<LabPoint>, zone: ZoneId = ZoneId.systemDefault()): List<Pair<LocalDate, List<Double>>> =
-        points.filter { it.result.kind == ResultKind.NUMBER && it.result.comparator.isBlank() }.mapNotNull { p ->
-            val v = p.result.number() ?: return@mapNotNull null
-            val day = instant(p.entry)?.atZone(zone)?.toLocalDate() ?: return@mapNotNull null
-            day to v
-        }.groupBy { it.first }.map { (day, list) -> day to listOf(list.map { it.second }.average()) }.sortedBy { it.first }
+        charted(points, zone).groupBy({ it.first }, { it.second.result.number()!! }).map { (day, list) -> day to listOf(list.average()) }.sortedBy { it.first }
+
+    /**
+     * Whether the chart's last point is out of range: one of the results it stands for (the latest charted day) is
+     * abnormal. A latest result left out of the chart (« < 1 », no number) does not colour another point.
+     */
+    fun lastPlottedAlert(points: List<LabPoint>, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+        val charted = charted(points, zone)
+        val day = charted.maxOfOrNull { it.first } ?: return false
+        return charted.any { it.first == day && it.second.result.abnormal() }
+    }
+
+    /** The results a lab chart draws, with their day: plain numbers (no comparator) that have a date. */
+    private fun charted(points: List<LabPoint>, zone: ZoneId): List<Pair<LocalDate, LabPoint>> =
+        points.filter { it.result.kind == ResultKind.NUMBER && it.result.comparator.isBlank() && it.result.number() != null }.mapNotNull { p ->
+            instant(p.entry)?.atZone(zone)?.toLocalDate()?.let { it to p }
+        }
 
     /**
      * "+ 0,10 g/L par rapport au 5 nov. 2025": change between the two latest numeric results of an analyte, when both

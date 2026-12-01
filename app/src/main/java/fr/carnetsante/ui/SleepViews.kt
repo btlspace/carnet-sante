@@ -108,16 +108,17 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
 }
 
 /**
- * The last 30 nights, most recent first: duration, quality and the start of the comment. A tap opens the note of that night
- * in its form, or in its details when it was imported (an imported note cannot be edited).
+ * The last 30 nights, most recent first: duration, quality and the start of the comment. A tap on a night with a note opens
+ * its details, as for mood and intake notes: edit (a note written in the app) and delete from there. A night without a
+ * note opens the form to write one.
  */
 @Composable fun SleepHistoryScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val nights = remember(ui.snapshot, ui.selectedProfile) { Sleep.nights(ui.snapshot, ui.selectedProfile, today.minusDays(29), today, zone).reversed() }
     var target by remember { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
-    var imported by remember { mutableStateOf<String?>(null) }
-    fun open(day: LocalDate, night: Night?) { val note = night?.note; if (note != null && note.source != Source.MANUAL) imported = note.id else target = day to night }
+    var detail by remember { mutableStateOf<Pair<LocalDate, String>?>(null) }
+    fun open(day: LocalDate, night: Night?) { val note = night?.note; if (note != null) detail = day to note.id else target = day to night }
     Column(Modifier.fillMaxSize()) {
         SubHeader("Sommeil", onBack, subtitle = "30 dernières nuits") {
             IconButton(onClick = { open(today, nights.find { it.wakeDate == today }) }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une nuit") }
@@ -136,7 +137,11 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
             }
         }
     }
-    imported?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { imported = null }, {}) } }
+    detail?.let { (day, id) ->
+        ui.snapshot.entries.find { it.id == id }?.let { entry ->
+            EntryDetails(entry, ui, vm, { detail = null }, { detail = null; target = day to Sleep.night(ui.snapshot, ui.selectedProfile, day, zone) })
+        }
+    }
     target?.let { (day, night) ->
         val prior = night?.note
         SleepNoteForm(prior, day, night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { target = null }) {

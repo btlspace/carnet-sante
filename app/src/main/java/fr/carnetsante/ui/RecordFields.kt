@@ -260,6 +260,7 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
     // Only the latest result's unit is charted: values are never converted.
     val plot = remember(points) { HealthData.labPlot(points) }
     val chart = remember(plot) { HealthData.labChart(plot.points) }
+    val lastAlert = remember(plot) { HealthData.lastPlottedAlert(plot.points) }
     val otherUnit = HealthData.otherUnitNote(plot.otherUnit)
     val unit = last.result.unit
     fun day(p: HealthData.LabPoint) = Dates.display(p.entry.date, short = true).substringBefore(" ·")
@@ -288,7 +289,7 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
                         Text("Évolution", style = MaterialTheme.typography.titleMedium)
                         val low = last.result.low.replace(',', '.').toDoubleOrNull(); val high = last.result.high.replace(',', '.').toDoubleOrNull()
                         LineChart(chart, unit, format = { HealthData.number(it, 2) }, band = if (low != null || high != null) low to high else null,
-                            lineColor = MaterialTheme.colorScheme.onSurface, lastAlert = last.result.abnormal())
+                            lineColor = MaterialTheme.colorScheme.onSurface, lastAlert = lastAlert)
                         if (low != null || high != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(width = 16.dp, height = 10.dp).clip(MaterialTheme.shapes.extraSmall).background(rangeBandColor().copy(alpha = 0.35f)))
                             Text("Zone dans les normes du laboratoire", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
