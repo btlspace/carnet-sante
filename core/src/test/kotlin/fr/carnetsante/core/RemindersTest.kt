@@ -324,4 +324,14 @@ class RemindersTest {
         assertFalse(Reminders.alreadyAnswered(known(), fromNotification, "t", "2026-12-01T20:00:00+01:00"))
         assertFalse(Reminders.alreadyAnswered(null, emptyList(), "t", eight))
     }
+    @Test fun aClockSetBackDoesNotBringBackAPrunedAnswer() {
+        // 08:00 answered in the app at 07:55; its answer is pruned at 10:01; then the clock is set back to 08:30.
+        var state = Reminders.plan(day, Reminders.answer(Reminders.plan(day, known(), at("07:50")), eight, at("07:55")), at("07:55"))
+        assertEquals(at("20:00"), armedAt(state))
+        state = Reminders.plan(day, state, at("10:01"))
+        assertEquals(emptyList(), state.answered)
+        for (time in listOf("08:30", "08:05", "07:30")) assertEquals(at("20:00"), armedAt(Reminders.plan(day, state, at(time))), time)
+        // The newest instant seen never moves back.
+        assertEquals("2026-12-01T10:01:00+01:00", Reminders.plan(day, state, at("08:30")).seen)
+    }
 }

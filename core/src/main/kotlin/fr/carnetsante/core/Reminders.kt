@@ -21,6 +21,11 @@ import java.time.*
     val answered: List<String> = emptyList(),
     /** The dose of the pending « Plus tard », if any (instant only): only an answer to that dose cancels it. */
     val snoozed: String = "",
+    /**
+     * The newest "now" this row was planned or answered at: answers are pruned and late doses chosen against it, so that a
+     * clock set back cannot bring back a dose whose answer was already pruned.
+     */
+    val seen: String = "",
 )
 /** One planned dose of a day, with the intake that answers it, if any. */
 data class Dose(val treatment: Entry, val scheduled: ZonedDateTime, val intake: Entry?)
@@ -71,13 +76,14 @@ object Reminders {
      * exist then was not missed. The armed dose is then chosen by [toArm] ("" when there is none).
      */
     fun plan(schedule: ReminderSchedule, stored: ReminderAlarm?, now: ZonedDateTime, answered: Set<Instant> = emptySet()): ReminderAlarm {
-        val inApp = prune(stored?.answered.orEmpty(), now)
+        val seen = seen(stored?.seen.orEmpty(), now)
+        val inApp = prune(stored?.answered.orEmpty(), now, seen)
         val prior = stored?.schedule
         val same = prior != null && prior.times == schedule.times && prior.start == schedule.start && prior.end == schedule.end
         val old = stored?.since?.let(::instant)
         val since = if (same && old != null) stored.since else if (old != null && old > now.toInstant()) stored.since else fhirDateTime(now.toOffsetDateTime())
-        val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered + inApp.mapNotNull(::instant))
-        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp, stored?.snoozed.orEmpty())
+        val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered + inApp.mapNotNull(::instant), seen)
+        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp, stored?.snoozed.orEmpty(), seen)
     }
 
     /**
@@ -86,8 +92,9 @@ object Reminders {
      */
     fun answer(stored: ReminderAlarm, occurrence: String, now: ZonedDateTime): ReminderAlarm {
         val at = runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull() ?: return stored
-        val kept = prune(stored.answered, now)
-        return stored.copy(answered = if (kept.any { instant(it) == at.toInstant() }) kept else kept + fhirDateTime(at))
+        val seen = seen(stored.seen, now)
+        val kept = prune(stored.answered, now, seen)
+        return stored.copy(answered = if (kept.any { instant(it) == at.toInstant() }) kept else kept + fhirDateTime(at), seen = seen)
     }
     /**
      * The row kept for a treatment that has no schedule in the store (its reminder off, or not stored yet) while it still
@@ -95,7 +102,7 @@ object Reminders {
      * notify a dose already answered. Null when there is nothing left to remember.
      */
     fun unscheduled(stored: ReminderAlarm, now: ZonedDateTime): ReminderAlarm? =
-        prune(stored.answered, now).takeIf { it.isNotEmpty() }?.let { stored.copy(armed = "", answered = it) }
+        prune(stored.answered, now, stored.seen).takeIf { it.isNotEmpty() }?.let { stored.copy(armed = "", answered = it) }
 
     /**
      * Whether the dose [occurrence] of [treatmentId] was already answered, in the app ([stored] answers) or from a
@@ -114,24 +121,29 @@ object Reminders {
     /** Two dose times written the same or differently (offsets) for one instant; false when either is unreadable. */
     fun sameDose(a: String, b: String): Boolean { val x = instant(a); return x != null && x == instant(b) }
 
-    /** The readable answers not older than [LATE_HOURS], the oldest dose [toArm] can still return. */
-    private fun prune(answers: List<String>, now: ZonedDateTime): List<String> {
-        val floor = now.minusHours(LATE_HOURS).toInstant()
+    /** The readable answers not older than [LATE_HOURS] before [now] or [seen] if later: the oldest dose [toArm] can still return. */
+    private fun prune(answers: List<String>, now: ZonedDateTime, seen: String): List<String> {
+        val floor = floor(now, seen)
         return answers.filter { text -> instant(text)?.let { it >= floor } == true }
     }
+    /** [now] or the stored [seen] instant, whichever is later, as stored text: it never moves back. */
+    private fun seen(seen: String, now: ZonedDateTime): String = instant(seen)?.takeIf { it > now.toInstant() }?.let { seen } ?: fhirDateTime(now.toOffsetDateTime())
+    private fun floor(now: ZonedDateTime, seen: String): Instant = listOfNotNull(now.toInstant(), instant(seen)).max().minus(Duration.ofHours(LATE_HOURS))
 
     /**
      * The dose whose alarm to set, in [now]'s zone: only a dose strictly after both [delivered] and [since], not in
      * [answered]. The [armed] dose, once due, is kept while it is still a dose of the schedule and at most [LATE_HOURS] old:
      * an alarm deferred by Android, or due while the phone was off, is shown late. Otherwise the latest such dose missed in
      * the last [LATE_HOURS] (one late dose, not all of them), else the next one. Two close doses may still come one after the
-     * other: a kept deferred dose, then the next one if it is already due. Times are ISO date-times with offset or ""
+     * other: a kept deferred dose, then the next one if it is already due. [seen], the newest "now" already planned at,
+     * moves the [LATE_HOURS] floor forward when the clock was set back. Times are ISO date-times with offset or ""
      * (unreadable counts as "").
      */
-    fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, since: String, now: ZonedDateTime, answered: Set<Instant> = emptySet()): ZonedDateTime? {
-        val zone = now.zone; val floor = now.minusHours(LATE_HOURS).toInstant()
+    fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, since: String, now: ZonedDateTime, answered: Set<Instant> = emptySet(), seen: String = ""): ZonedDateTime? {
+        // With the clock set back, nothing older than LATE_HOURS before the newest instant seen comes back.
+        val zone = now.zone; val floor = floor(now, seen)
         val after = listOfNotNull(instant(delivered), instant(since)).maxOrNull()
-        fun open(at: Instant) = at !in answered && (after == null || at > after)
+        fun open(at: Instant) = at !in answered && at >= floor && (after == null || at > after)
         instant(armed)?.let { at ->
             val inZone = at.atZone(zone)
             if (at <= now.toInstant() && open(at) && at >= floor && doses(schedule, inZone.toLocalDate(), zone).any { it.toInstant() == at }) return inZone
@@ -142,7 +154,7 @@ object Reminders {
             day = day.plusDays(1)
         }
         late?.let { return it }
-        var next = next(schedule, now)
+        var next = next(schedule, if (floor > now.toInstant()) floor.atZone(zone) else now)
         repeat(64) { val at = next ?: return null; if (open(at.toInstant())) return at; next = next(schedule, at) }
         return null
     }
