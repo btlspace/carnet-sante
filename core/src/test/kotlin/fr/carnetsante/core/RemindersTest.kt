@@ -1,5 +1,6 @@
 package fr.carnetsante.core
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -179,5 +180,41 @@ class RemindersTest {
         assertEquals(1000, added.size); assertTrue(added.all { it.category == Category.INTAKE })
         assertEquals(900, added.count { it.date == "2026-12-01T08:10:00+01:00" }); assertEquals(100, added.count { it.date == "2026-12-01T08:05:00+01:00" })
         assertEquals(2000, doses!!.size); assertEquals(1000, doses!!.count { it.intake != null })
+    }
+
+    // Alarm to set: armed "2026-12-01T08:00:00+01:00", nothing delivered yet unless said.
+    private val day = schedule(listOf("08:00", "20:00"))
+    private val eight = "2026-12-01T08:00:00+01:00"
+    private val lastEvening = "2026-11-30T20:00:00+01:00"
+    @Test fun deferredAlarmIsKept() {
+        assertEquals(z(eight), Reminders.toArm(day, eight, lastEvening, z("2026-12-01T08:40:00+01:00")))
+        assertEquals(z(eight), Reminders.toArm(day, "2026-12-01T07:00:00Z", lastEvening, z("2026-12-01T08:40:00+01:00")))
+    }
+    @Test fun rebootAfterAMissedDoseShowsItLateOnce() {
+        assertEquals(z(eight), Reminders.toArm(day, "", lastEvening, z("2026-12-01T09:00:00+01:00")))
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", eight, z("2026-12-01T09:00:00+01:00")))
+        // Several missed doses: only the latest one is shown late.
+        assertEquals(z(eight), Reminders.toArm(schedule(listOf("07:00", "08:00", "20:00")), "", lastEvening, z("2026-12-01T08:30:00+01:00")))
+    }
+    @Test fun doseOlderThanTwoHoursIsSkipped() {
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, eight, lastEvening, z("2026-12-01T10:01:00+01:00")))
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, "", "", z("2026-12-01T10:01:00+01:00")))
+    }
+    @Test fun removedTimeIsNotKept() {
+        assertEquals(z("2026-12-01T09:00:00+01:00"), Reminders.toArm(schedule(listOf("09:00", "20:00")), eight, lastEvening, z("2026-12-01T07:00:00+01:00")))
+        // The time moved from 08:30 to 08:00: the 08:30 alarm goes, the missed 08:00 dose is shown late instead.
+        assertEquals(z(eight), Reminders.toArm(day, "2026-12-01T08:30:00+01:00", lastEvening, z("2026-12-01T08:40:00+01:00")))
+    }
+    @Test fun endedTreatmentGivesNull() {
+        assertNull(Reminders.toArm(schedule(listOf("08:00", "20:00"), end = "2026-11-30"), "", lastEvening, z("2026-12-01T09:00:00+01:00")))
+        assertNull(Reminders.toArm(schedule(listOf("08:00", "20:00"), end = "2026-11-30"), "2026-12-01T08:00:00+01:00", lastEvening, z("2026-12-01T08:10:00+01:00")))
+    }
+    @Test fun alreadyDeliveredOrAnsweredMovesOn() {
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, eight, eight, z("2026-12-01T08:00:30+01:00")))
+        assertEquals(z("2026-12-01T20:00:00+01:00"), Reminders.toArm(day, eight, lastEvening, z("2026-12-01T08:40:00+01:00"), setOf(Instant.parse("2026-12-01T07:00:00Z"))))
+        assertEquals(z("2026-12-02T08:00:00+01:00"), Reminders.toArm(day, "", eight, z("2026-12-01T09:00:00+01:00"), setOf(Instant.parse("2026-12-01T19:00:00Z"))))
+    }
+    @Test fun unreadableStoredTimesAreIgnored() {
+        assertEquals(z(eight), Reminders.toArm(day, "bientôt", "hier", z("2026-12-01T07:00:00+01:00")))
     }
 }

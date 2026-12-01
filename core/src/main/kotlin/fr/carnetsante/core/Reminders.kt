@@ -20,6 +20,8 @@ data class Dose(val treatment: Entry, val scheduled: ZonedDateTime, val intake: 
  */
 object Reminders {
     const val SNOOZE_MINUTES = 10L
+    /** How late a missed reminder may still be shown. */
+    const val LATE_HOURS = 2L
     private val MODES = setOf("on", "named")
 
     fun schedules(snapshot: Snapshot): List<ReminderSchedule> = snapshot.entries.mapNotNull { e ->
@@ -48,6 +50,32 @@ object Reminders {
         }
         return null
     }
+
+    /**
+     * The dose whose alarm to set, in [now]'s zone. The [armed] dose is kept while it has not been [delivered], is still a dose of
+     * the schedule and is at most [LATE_HOURS] old: an alarm deferred by Android, or due while the phone was off, is shown late.
+     * Otherwise the latest dose missed since the last delivery and at most [LATE_HOURS] old (one late dose, not all of them),
+     * else the next one. Never a dose already delivered or in [answered]. [armed] and [delivered] are ISO date-times with
+     * offset or "" (unreadable counts as "").
+     */
+    fun toArm(schedule: ReminderSchedule, armed: String, delivered: String, now: ZonedDateTime, answered: Set<Instant> = emptySet()): ZonedDateTime? {
+        val zone = now.zone; val floor = now.minusHours(LATE_HOURS).toInstant(); val done = instant(delivered)
+        fun open(at: Instant) = at !in answered && (done == null || at > done)
+        instant(armed)?.let { at ->
+            val inZone = at.atZone(zone)
+            if (open(at) && at >= floor && doses(schedule, inZone.toLocalDate(), zone).any { it.toInstant() == at }) return inZone
+        }
+        var day = floor.atZone(zone).toLocalDate(); var late: ZonedDateTime? = null
+        while (day <= now.toLocalDate()) {
+            doses(schedule, day, zone).lastOrNull { val at = it.toInstant(); at >= floor && at <= now.toInstant() && open(at) }?.let { late = it }
+            day = day.plusDays(1)
+        }
+        late?.let { return it }
+        var next = next(schedule, now)
+        repeat(64) { val at = next ?: return null; if (open(at.toInstant())) return at; next = next(schedule, at) }
+        return null
+    }
+    private fun instant(text: String): Instant? = runCatching { OffsetDateTime.parse(text.trim()).toInstant() }.getOrNull()
 
     /** The doses of [day] for the profile's reminded treatments, by time then title, each with its active intake. */
     fun dueOn(snapshot: Snapshot, profileId: String, day: LocalDate, zone: ZoneId): List<Dose> {
