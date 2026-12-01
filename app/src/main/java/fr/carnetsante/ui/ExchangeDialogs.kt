@@ -82,8 +82,8 @@ private val exportFormats = listOf(
     Triple("backup", "Sauvegarde chiffrée (.csbk)", "Tout le coffre, pour restaurer sur un autre téléphone."),
 )
 
-@Composable fun ExportDialog(selection: Selection, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, onExport: (String, CharArray) -> Unit) {
-    var format by remember { mutableStateOf("pdf") }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
+@Composable fun ExportDialog(selection: Selection, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", onExport: (String, CharArray) -> Unit) {
+    var format by remember { mutableStateOf(initialFormat) }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
     val backup = format == "backup"
     val valid = !busy && (!backup || (secret.length >= 12 && secret == repeat)) && (backup || snapshot.profiles.any { it.id == selection.profileId })
     // The PDF leaves the journal notes out (they have their own export): the count says what the file will hold.

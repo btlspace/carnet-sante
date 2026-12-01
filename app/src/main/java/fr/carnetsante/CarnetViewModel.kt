@@ -18,7 +18,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
-data class OutputFile(val file: File, val mime: String)
+data class OutputFile(val file: File, val mime: String, val backup: Boolean = false)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
 /** What Android allows for reminders, read by the view model: the screens never read permissions themselves. */
@@ -34,6 +34,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val keys = VaultKeys(application)
     val health = HealthSync(application)
     val lockSettings = LockSettings(application)
+    val backups = BackupStore(application)
     val reminders = ReminderStore(application)
     val scheduler = ReminderScheduler(application, reminders)
     private val mutableUi = MutableStateFlow(UiState())
@@ -156,6 +157,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
         repo.update { it.copy(profiles = it.profiles.filterNot { p -> p.id == profile.id } + profile) }
+        backups.update(BackupPolicy::changed)
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
     fun deleteProfile(id: String) = runTask { it.update { s -> s.deleteProfile(id) } }
@@ -164,6 +166,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
         val entry = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
         repo.update { it.copy(entries = it.entries.filterNot { e -> e.id == entry.id } + entry) }
+        backups.update(BackupPolicy::changed)
         // An answer given in the app removes the reminder still shown for that dose.
         if (entry.category == Category.INTAKE) Journal.details(entry)["scheduled"]?.let { at ->
             Journal.treatment(repo.state.value, entry)?.let { treatment ->
@@ -172,8 +175,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-    fun deleteEntry(id: String, published: Boolean) = runTask { it.update { s -> s.deleteEntry(id, published) } }
-    fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) } }
+    fun deleteEntry(id: String, published: Boolean) = runTask { repo -> repo.update { s -> s.deleteEntry(id, published) }; backups.update(BackupPolicy::changed) }
+    fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; backups.update(BackupPolicy::changed) }
     fun deleteDossier(id: String) = runTask { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() } }
     fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) } }
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
@@ -211,6 +214,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun savePdf(input: ClinicalInput) = runTask { repo ->
         val pdf = ui.value.pendingPdf ?: return@runTask
         repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
+        backups.update(BackupPolicy::changed)
         pdf.bytes.fill(0); mutableUi.update { it.copy(pendingPdf = null) }
     }
     fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask { repo ->
@@ -220,6 +224,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Preview the complete operation before changing the repository, including newly created profiles.
         Fhir.apply(repo.state.value.copy(profiles = repo.state.value.profiles + newProfiles.values), preview, resolved, replace)
         repo.import(preview, resolved, replace, newProfiles.values.toList())
+        backups.update(BackupPolicy::changed)
         mutableUi.update { it.copy(preview = null, message = "Import FHIR terminé.") }
     }
     fun viewDocument(id: String, profileId: String) = runTask { repo ->
@@ -241,7 +246,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             val filename = "carnet-${if (format == "backup") "sauvegarde" else format}-${LocalDate.now()}.$extension"
             val mime = when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" }
             // The backup is written frame by frame straight into the cache file: the vault is never held whole in memory.
-            if (format == "backup") publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password) } } }
+            if (format == "backup") publish(filename, mime, backup = true) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password) } } }
             else {
                 val bytes = withContext(Dispatchers.IO) {
                     when (format) {
@@ -275,27 +280,31 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         try { publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.writeBytes(bytes) } } } finally { bytes.fill(0) }
     }
     /** Lets [write] fill a private cache file, hands it to the file picker and deletes it after 10 minutes, or at once on failure. */
-    private suspend fun publish(filename: String, mime: String, write: suspend (File) -> Unit) {
+    private suspend fun publish(filename: String, mime: String, backup: Boolean = false, write: suspend (File) -> Unit) {
         val file = File(context.cacheDir, "exports/${newId()}/$filename")
         try {
             withContext(Dispatchers.IO) { file.parentFile!!.mkdirs() }
             write(file)
-            val output = OutputFile(file, mime)
+            val output = OutputFile(file, mime, backup)
             pendingOutput = output; mutableOutput.value = output
             viewModelScope.launch { delay(10 * 60 * 1000L); withContext(Dispatchers.IO) { file.parentFile?.deleteRecursively() } }
         } finally {
             if (pendingOutput?.file != file) withContext(NonCancellable + Dispatchers.IO) { file.parentFile?.deleteRecursively() }
         }
     }
+    fun snoozeBackup() { backups.update { BackupPolicy.snoozed(it, LocalDate.now()) } }
     fun outputLaunched() { mutableOutput.value = null }
     fun saveOutput(uri: Uri?) {
         val output = pendingOutput ?: return; pendingOutput = null
         viewModelScope.launch {
             try {
+                var written = false
                 if (uri != null) withContext(Dispatchers.IO) {
                     require(System.currentTimeMillis() - output.file.lastModified() < 10 * 60 * 1000) { "L'export a expiré. Recommencez depuis le carnet." }
                     context.contentResolver.openOutputStream(uri, "wt")?.use { sink -> output.file.inputStream().use { it.copyTo(sink) } } ?: error("Destination inaccessible.")
+                    written = true
                 }
+                backups.update { BackupPolicy.afterOutput(it, output.backup, saved = uri != null && written, LocalDate.now()) }
                 message(if (uri == null) "Export annulé." else "Fichier enregistré.")
             } catch (e: Exception) { message("Enregistrement impossible. Vérifiez la destination.") }
             finally { withContext(Dispatchers.IO) { output.file.parentFile?.deleteRecursively() } }
@@ -321,6 +330,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                         keys.activate(stage!!); collector?.cancel(); old.close()
                         if (restoreEpoch == epoch && ui.value.unlocked) {
                             repository = staged; observe(staged!!)
+                            // The restored file is a backup of exactly this content.
+                            backups.update { BackupPolicy.afterOutput(it, backup = true, saved = true, LocalDate.now()) }
                             mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = "Sauvegarde restaurée. Réassociez Health Connect avant de synchroniser.") }
                         } else staged!!.close()
                     }

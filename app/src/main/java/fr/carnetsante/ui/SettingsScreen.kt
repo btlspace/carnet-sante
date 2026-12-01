@@ -54,6 +54,9 @@ import fr.carnetsante.core.*
             }
     
             Section("Données") {
+                val backup by vm.backups.state.collectAsStateWithLifecycle()
+                ListRow("Sauvegarde chiffrée", strong = false, leading = { SettingIcon(Icons.Outlined.Shield) }, supporting = BackupPolicy.lastLabel(backup, java.time.LocalDate.now()))
+                RowDivider()
                 ActionItem(Icons.Outlined.IosShare, "Exporter ou sauvegarder", "PDF, FHIR, CSV, ZIP ou sauvegarde chiffrée", enabled = !ui.busy) { export = true }
                 ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
                 ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
