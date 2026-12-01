@@ -35,6 +35,7 @@ private val tabs = listOf(
     Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
     Tab("Journal", Icons.Outlined.Today), Tab("Suivis", Icons.Outlined.FolderOpen), Tab("Profil", Icons.Outlined.AccountCircle),
 )
+private const val JOURNAL_TAB = 2
 private const val PROFILE_TAB = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +51,8 @@ private const val PROFILE_TAB = 4
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
+    // A reminder notification was tapped: its dose is answered from the Journal tab.
+    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) tab = JOURNAL_TAB }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -88,7 +91,7 @@ private const val PROFILE_TAB = 4
                 when (tab) {
                     0 -> RecordsScreen(ui, vm, onPick)
                     1 -> MeasuresScreen(ui, vm)
-                    2 -> JournalScreen(ui, vm)
+                    JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
                     3 -> DossiersScreen(ui, vm)
                     PROFILE_TAB -> ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
                         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms)
@@ -104,6 +107,7 @@ private const val PROFILE_TAB = 4
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir) }
     if (ui.restoreBytes != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
+    ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
 
 @Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit) {
@@ -214,8 +218,12 @@ private const val PROFILE_TAB = 4
     }
 }
 
+/** How many intakes a treatment's details show before « Voir les N prises ». */
+private const val RECENT_INTAKES = 5
+
 @Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
+    var noteIntake by remember { mutableStateOf(false) }; var allIntakes by remember { mutableStateOf(false) }
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
     val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
@@ -268,6 +276,14 @@ private const val PROFILE_TAB = 4
             )
             lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) }
         }
+        if (entry.category == Category.TREATMENT) Section("Prises") {
+            val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
+            (if (allIntakes) intakes else intakes.take(RECENT_INTAKES)).forEach { e -> ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false,
+                trailing = { if (Journal.details(e)["intakeStatus"] == "not-done") StatusTag("Non prise") else StatusTag("Prise", TagTone.ACTIVE, Icons.Outlined.Check) }); RowDivider() }
+            if (intakes.isEmpty()) { Text("Aucune prise notée pour ce traitement.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)); RowDivider() }
+            if (intakes.size > RECENT_INTAKES) { ActionItem(Icons.Outlined.History, if (allIntakes) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises") { allIntakes = !allIntakes }; RowDivider() }
+            ActionItem(Icons.Outlined.Add, "Noter une prise", enabled = !ui.busy) { noteIntake = true }
+        }
         if (entry.attachmentIds.isNotEmpty()) Section("Documents") {
             entry.attachmentIds.forEach { id ->
                 val name = ui.snapshot.documents.find { it.id == id }?.name ?: "Document"
@@ -288,6 +304,7 @@ private const val PROFILE_TAB = 4
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp))
         }
     }
+    if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }) { vm.saveEntry(it); noteIntake = false }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, icon = { Icon(Icons.Outlined.DeleteOutline, null) }, title = { Text("Supprimer cet élément ?") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("L'élément et ses liens seront retirés du carnet.")

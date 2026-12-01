@@ -76,4 +76,12 @@ class HealthDataTest {
         assertEquals("45 min", HealthData.display("ExerciseSession", 45.0))
         assertEquals("8 432 pas", HealthData.display("Steps", 8432.0))
     }
+    @Test fun treatmentSubtitleShowsReminderTimes() {
+        val t = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00,20:00", "reminder" to "on")))
+        assertTrue(HealthData.subtitle(t).contains("Rappel 08:00 · 20:00"))
+        val off = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00", "reminder" to "off")))
+        assertFalse(HealthData.subtitle(off).contains("Rappel"))
+        val paused = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "on-hold", "times" to "08:00", "reminder" to "on")))
+        assertFalse(HealthData.subtitle(paused).contains("Rappel"))
+    }
 }

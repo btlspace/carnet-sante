@@ -4,11 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -17,12 +20,13 @@ import fr.carnetsante.*
 import fr.carnetsante.core.*
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
- * The daily journal. Groups keep a stable order: Humeur, Sommeil, then Médicaments (added by its own plan),
- * then Historique, which opens the full list of each kind of note.
+ * The daily journal. Groups keep a stable order: Humeur, Sommeil, Médicaments, then Historique, which opens the full
+ * list of each kind of note. [onAllowNotifications] asks Android again when reminders exist but notifications are off.
  */
-@Composable fun JournalScreen(ui: UiState, vm: CarnetViewModel) {
+@Composable fun JournalScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var newMood by remember { mutableStateOf(false) }
     var newLevel by remember { mutableStateOf<Int?>(null) }
@@ -30,6 +34,7 @@ import java.time.ZoneId
     var editing by remember { mutableStateOf<Entry?>(null) }
     var exporting by remember { mutableStateOf(false) }
     var sleepNote by remember { mutableStateOf<Pair<Entry?, Night?>?>(null) }
+    var newIntake by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val moods = remember(ui.snapshot, ui.selectedProfile) { JournalData.moods(ui.snapshot, ui.selectedProfile) }
@@ -38,9 +43,16 @@ import java.time.ZoneId
     val night = remember(ui.snapshot, ui.selectedProfile) { Sleep.night(ui.snapshot, ui.selectedProfile, today, zone) }
     val sleepNotice = remember(ui.snapshot, ui.selectedProfile) { sleepSourceNotice(ui.snapshot, ui.selectedProfile) }
     val nightCount = remember(ui.snapshot, ui.selectedProfile) { Sleep.nights(ui.snapshot, ui.selectedProfile, today.minusDays(29), today, zone).size }
+    val doses = remember(ui.snapshot, ui.selectedProfile, today) { Reminders.dueOn(ui.snapshot, ui.selectedProfile, today, zone) }
+    val intakes = remember(ui.snapshot, ui.selectedProfile) { JournalData.intakes(ui.snapshot, ui.selectedProfile) }
+    // Intakes of today that answer none of today's doses: written by hand, or for another day's dose.
+    val oneOffs = remember(intakes, doses, today) { val answers = doses.mapNotNull { it.intake?.id }.toSet(); intakes.filter { it.id !in answers && Periods.localDay(it.date, zone) == today } }
+    val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
+    val reminded = remember(ui.snapshot, ui.selectedProfile) { Reminders.schedules(ui.snapshot).any { it.profileId == ui.selectedProfile } }
     BackHandler(enabled = opened != null) { opened = null }
     if (opened == "mood") MoodHistory(moods, onBack = { opened = null }) { detailId = it }
     else if (opened == "sleep") SleepHistoryScreen(ui, vm, onBack = { opened = null })
+    else if (opened == "intake") IntakeHistoryScreen(ui, onBack = { opened = null }, onAdd = { newIntake = true }) { detailId = it }
     else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item("title") {
             ScreenTitle("Journal", "Humeur, sommeil et prises au quotidien") {
@@ -52,6 +64,17 @@ import java.time.ZoneId
         item("sleep-label") { SectionLabel("Sommeil") }
         item("sleep") { NightCard(night, today, ui.busy, onNote = { sleepNote = night?.note to night }) { detailId = it.id } }
         sleepNotice?.let { text -> item("sleep-notice") { Notice(text) } }
+        item("intake-label") { SectionLabel("Médicaments") }
+        if (reminded && !ui.reminderAccess.notifications) item("intake-notice") {
+            Column {
+                Notice("Les notifications sont désactivées : les rappels ne s'afficheront pas.", icon = Icons.Outlined.NotificationsOff)
+                TextButton(onClick = onAllowNotifications, modifier = Modifier.align(Alignment.End)) { Text("Autoriser") }
+            }
+        }
+        item("intake") {
+            IntakeCard(doses, oneOffs, ZonedDateTime.now(zone), ui.busy, onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },
+                onAdd = { newIntake = true }) { detailId = it.id }
+        }
         item("history-label") { SectionLabel("Historique") }
         item("mood-history") {
             NavCard("Historique de l'humeur", if (moods.isEmpty()) "Aucune note pour l'instant" else "${moods.size} note${if (moods.size > 1) "s" else ""}",
@@ -61,6 +84,10 @@ import java.time.ZoneId
             NavCard("Historique du sommeil", if (nightCount == 0) "Aucune nuit sur 30 jours" else "$nightCount nuit${if (nightCount > 1) "s" else ""} sur 30 jours",
                 onClick = { opened = "sleep" }, leading = { CategoryBadge(Category.SLEEP) })
         }
+        item("intake-history") {
+            NavCard("Historique des prises", if (intakes.isEmpty()) "Aucune prise pour l'instant" else "${intakes.size} prise${if (intakes.size > 1) "s" else ""}",
+                onClick = { opened = "intake" }, leading = { CategoryBadge(Category.INTAKE) })
+        }
     }
     if (newMood) MoodForm(null, newLevel, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
@@ -69,14 +96,16 @@ import java.time.ZoneId
             val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(today)
             SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
                 onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
-        } else MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+        } else if (e.category == Category.INTAKE) IntakeForm(e, treatments, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+        else MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
     }
     sleepNote?.let { (prior, last) ->
         SleepNoteForm(prior, today, last, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = null }) {
             if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); sleepNote = null
         }
     }
-    if (exporting) JournalExportDialog(ui.selectedProfile, ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), setOf(Category.MOOD, Category.SLEEP), ui.busy,
+    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
+    if (exporting) JournalExportDialog(ui.selectedProfile, ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), setOf(Category.MOOD, Category.SLEEP, Category.INTAKE), ui.busy,
         { exporting = false }, { request, format -> vm.exportJournal(request, format); exporting = false })
 }
 
@@ -96,6 +125,30 @@ import java.time.ZoneId
                 Text("30 derniers jours", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Sparkline(points, Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = description }, color = Category.MOOD.tone().content)
             }
+        }
+    }
+}
+
+/**
+ * Today's doses of the treatments with a reminder, then the intakes of the day written by hand, and the action to write
+ * one. Without any reminder, a sentence says how to get one.
+ */
+@Composable private fun IntakeCard(doses: List<Dose>, oneOffs: List<Entry>, now: ZonedDateTime, busy: Boolean, onAnswer: (Dose, String) -> Unit, onAdd: () -> Unit, onOpen: (Entry) -> Unit) {
+    CarnetCard {
+        val answered = doses.count { it.intake != null }
+        ListRow("Prises du jour", supporting = if (doses.isEmpty()) null else "$answered notée${if (answered > 1) "s" else ""} sur ${doses.size}",
+            leading = { IconBadge(Category.INTAKE.icon, Category.INTAKE.tone()) })
+        if (doses.isEmpty()) Text("Ajoutez des heures de prise à un traitement en cours pour recevoir un rappel.", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+        // Doses and intakes written by hand, in the order of the day.
+        val rows = doses.map { it.scheduled.toInstant() to (it as Any) } + oneOffs.map { (HealthData.instant(it) ?: java.time.Instant.EPOCH) to (it as Any) }
+        rows.sortedBy { it.first }.forEach { (_, row) ->
+            RowDivider()
+            if (row is Dose) DoseRow(row, now, busy, onAnswer = { onAnswer(row, it) }, onOpen = onOpen) else (row as Entry).let { e -> IntakeRow(e) { onOpen(e) } }
+        }
+        RowDivider()
+        TextButton(onClick = onAdd, enabled = !busy, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Noter une prise ponctuelle")
         }
     }
 }

@@ -3,8 +3,13 @@ package fr.carnetsante.ui
 import fr.carnetsante.core.*
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+
+/** Where a planned dose stands: answered (taken or not), or unanswered and its time passed ([LATE]) or not yet ([UPCOMING]). */
+enum class DoseState { TAKEN, SKIPPED, LATE, UPCOMING }
 
 /** What the Journal tab shows, computed from the vault. Pure java.time: unit tested on the JVM. */
 object JournalData {
@@ -35,4 +40,39 @@ object JournalData {
 
     /** "Nuit du 30/11 au 01/12": a night is named by the evening before and the wake-up day. */
     fun nightLabel(wakeDate: LocalDate): String = "Nuit du ${wakeDate.minusDays(1).format(dayMonth)} au ${wakeDate.format(dayMonth)}"
+    /** Active intakes of a profile, most recent first. */
+    fun intakes(snapshot: Snapshot, profileId: String): List<Entry> =
+        snapshot.entries.filter { it.profileId == profileId && it.active && it.category == Category.INTAKE }
+            .sortedByDescending { HealthData.instant(it) ?: Instant.EPOCH }
+
+    /** Active intakes linked to [treatment] (same profile, by id or source key as [Journal.treatment]), most recent first. */
+    fun intakesOf(snapshot: Snapshot, treatment: Entry): List<Entry> =
+        intakes(snapshot, treatment.profileId).filter { Journal.treatment(snapshot, it)?.id == treatment.id }
+
+    fun doseState(dose: Dose, now: ZonedDateTime): DoseState = when {
+        dose.intake != null -> if (Journal.details(dose.intake)["intakeStatus"] == "not-done") DoseState.SKIPPED else DoseState.TAKEN
+        now.toInstant() > dose.scheduled.toInstant() -> DoseState.LATE
+        else -> DoseState.UPCOMING
+    }
+
+    /**
+     * An answer to [dose] given in the app, with the fields of a reminder answer ([Reminders.merge]): taken is dated [at]
+     * (an ISO date-time with offset), not taken is dated when planned.
+     */
+    fun doseInput(dose: Dose, status: String, at: String): ClinicalInput {
+        val scheduled = fhirDateTime(dose.scheduled.toOffsetDateTime())
+        val details = mapOf("intakeStatus" to status, "treatment" to dose.treatment.id, "scheduled" to scheduled, "dose" to Clinical.details(dose.treatment)["dose"].orEmpty())
+        val date = if (status == "completed") fhirDateTime(OffsetDateTime.parse(at)) else scheduled
+        return ClinicalInput(Category.INTAKE, dose.treatment.title, date, details = details)
+    }
+
+    /**
+     * The doses a reminder prompt is about: the dose of [treatmentId] planned at [occurrence] (compared as an instant), or,
+     * when the occurrence matches none of [doses] (another day, unreadable), every dose of that treatment in [doses].
+     */
+    fun promptDoses(doses: List<Dose>, treatmentId: String, occurrence: String): List<Dose> {
+        val own = doses.filter { it.treatment.id == treatmentId }
+        val at = runCatching { OffsetDateTime.parse(occurrence.trim()).toInstant() }.getOrNull()
+        return own.filter { it.scheduled.toInstant() == at }.ifEmpty { own }
+    }
 }

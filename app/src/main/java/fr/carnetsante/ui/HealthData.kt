@@ -228,13 +228,19 @@ object HealthData {
         else -> null
     }
 
+    /** "Rappel 08:00 · 20:00" for a treatment « En cours » with a reminder and times; null otherwise. */
+    private fun reminderLine(d: Map<String, String>): String? {
+        val times = d["times"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.sorted()
+        return if (d["status"] == "active" && d["reminder"] in setOf("on", "named") && times.isNotEmpty()) "Rappel ${times.joinToString(" · ")}" else null
+    }
+
     /** The one or two details worth showing in a list, under the title. */
     fun subtitle(entry: Entry): String {
         val d = Clinical.details(entry)
         fun label(key: String) = Vocabulary.fields(entry.category).find { it.key == key }?.let { spec -> d[key]?.let(spec::display) }
         val parts = when (entry.category) {
             Category.CONSULTATION -> listOf(d["specialty"], label("setting").takeIf { d["setting"] != "AMB" }, d["reason"])
-            Category.TREATMENT -> listOf(d["dose"], d["frequency"], label("status").takeIf { d["status"] != "active" })
+            Category.TREATMENT -> listOf(d["dose"], d["frequency"], label("status").takeIf { d["status"] != "active" }, reminderLine(d))
             Category.PRESCRIPTION -> listOf(d["posology"])
             Category.ALLERGY -> listOf(label("allergyCategory"), d["reaction"], "Gravité élevée".takeIf { d["criticality"] == "high" })
             Category.VACCINE -> listOf(d["doseNumber"])
