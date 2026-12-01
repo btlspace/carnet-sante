@@ -24,7 +24,7 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
 /** Who the record is for: identity, body metrics (weight, height, BMI), family members and the app settings. */
 @Composable fun ProfileScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit,
-    onPrivacy: () -> Unit, onEditProfile: (Profile?) -> Unit,
+    onPrivacy: () -> Unit, onEditProfile: (Profile?) -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit,
 ) {
     var route by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
@@ -33,7 +33,7 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
     val weight = remember(ui.snapshot, ui.selectedProfile) { HealthData.series(ui.snapshot, ui.selectedProfile, "Weight") }
     val height = remember(ui.snapshot, ui.selectedProfile) { HealthData.series(ui.snapshot, ui.selectedProfile, "Height") }
     when (val r = route) {
-        "settings" -> { SettingsScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onBack = { route = null }); return }
+        "settings" -> { SettingsScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { route = null }); return }
         "Weight", "Height" -> {
             SeriesScreen(HealthData.label(r), if (r == "Weight") "kg" else "cm", if (r == "Weight") weight else height, ui, vm, onBack = { route = null },
                 icon = measureIcon(r), tone = measureTone(r), measureType = r)

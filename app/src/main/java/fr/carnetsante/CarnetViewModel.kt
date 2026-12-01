@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import fr.carnetsante.core.*
 import fr.carnetsante.storage.*
 import fr.carnetsante.health.*
+import fr.carnetsante.reminders.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -17,16 +18,23 @@ import java.time.ZoneId
 
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
 data class OutputFile(val file: File, val mime: String)
+/** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
+data class ReminderPrompt(val treatmentId: String, val occurrence: String)
+/** What Android allows for reminders, read by the view model: the screens never read permissions themselves. */
+data class ReminderAccess(val notifications: Boolean = true, val exactAlarms: Boolean = true)
 data class UiState(
     val unlocked: Boolean = false, val busy: Boolean = false, val snapshot: Snapshot = Snapshot(),
     val selectedProfile: String = "", val message: String? = null, val preview: ImportPreview? = null,
-    val pendingPdf: PendingPdf? = null, val viewer: File? = null, val restoreBytes: ByteArray? = null
+    val pendingPdf: PendingPdf? = null, val viewer: File? = null, val restoreBytes: ByteArray? = null,
+    val reminderPrompt: ReminderPrompt? = null, val reminderAccess: ReminderAccess = ReminderAccess(),
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
     val keys = VaultKeys(application)
     val health = HealthSync(application)
     val lockSettings = LockSettings(application)
+    val reminders = ReminderStore(application)
+    val scheduler = ReminderScheduler(application, reminders)
     private val mutableUi = MutableStateFlow(UiState())
     val ui = mutableUi.asStateFlow()
     private val mutableOutput = MutableStateFlow<OutputFile?>(null)
@@ -38,6 +46,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var operation: Job? = null
     private var epoch = 0
     private var input: Triple<Uri, String, String>? = null
+    private var prompt: ReminderPrompt? = null
     private var pendingOutput: OutputFile? = null
     private var viewerClosed: CompletableDeferred<Unit>? = null
 
@@ -56,8 +65,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     try { repo.open() } catch (e: Exception) { secret.fill(0); repo.close(); throw e }
                     if (expected != epoch) { secret.fill(0); repo.close(); return@withLock }
                     master = secret; repository = repo
+                    // After the assignment, so that a lock during the merge closes this repository.
+                    val merged = mergeAnswers(repo)
+                    if (expected != epoch) return@withLock
                     val selected = ui.value.selectedProfile.takeIf { id -> repo.state.value.profiles.any { it.id == id } } ?: repo.state.value.profiles.firstOrNull()?.id.orEmpty()
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected)
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(),
+                        message = if (merged) null else ANSWERS_FAILED)
                     observe(repo)
                     withContext(Dispatchers.IO) { keys.cleanStaging() }
                     opened = true
@@ -66,6 +79,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             catch (e: Exception) { if (expected == epoch) message("Impossible d'ouvrir le coffre. ${safeError(e)}") }
             finally { if (expected == epoch) mutableUi.update { it.copy(busy = false) } }
             if (opened && expected == epoch) {
+                prompt?.let(::showPrompt)
                 val pending = input; input = null
                 if (pending != null) consumeInput(pending) else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
             }
@@ -73,10 +87,43 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     private fun observe(repo: VaultRepository) {
         collector?.cancel()
-        collector = viewModelScope.launch { repo.state.collect { snapshot -> if (repository === repo && ui.value.unlocked) mutableUi.update { current ->
-            current.copy(snapshot = snapshot, selectedProfile = current.selectedProfile.takeIf { id -> snapshot.profiles.any { it.id == id } } ?: snapshot.profiles.firstOrNull()?.id.orEmpty())
+        collector = viewModelScope.launch { repo.state.collect { snapshot -> if (repository === repo && ui.value.unlocked) {
+            mutableUi.update { current ->
+                current.copy(snapshot = snapshot, selectedProfile = current.selectedProfile.takeIf { id -> snapshot.profiles.any { it.id == id } } ?: snapshot.profiles.firstOrNull()?.id.orEmpty())
+            }
+            // In order and to the end: the stored schedules and the alarms must not part.
+            withContext(Dispatchers.Default + NonCancellable) {
+                try { if (reminders.replace(Reminders.schedules(snapshot))) scheduler.apply() } catch (e: Exception) { /* kept until the next change */ }
+            }
         } } }
     }
+    /** Adds the answers given from notifications while locked. False if they could not be written: they then stay queued. */
+    private suspend fun mergeAnswers(repo: VaultRepository): Boolean = try {
+        val pending = withContext(Dispatchers.IO) { reminders.pending() }
+        if (pending.isNotEmpty()) {
+            repo.update { Reminders.merge(it, pending, ZoneId.systemDefault()) }
+            // Only the answers that this persisted merge has seen: one given meanwhile waits for the next.
+            withContext(Dispatchers.IO) { reminders.removePending(pending) }
+        }
+        true
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+    private fun reminderAccess() = ReminderAccess(ReminderNotifications.enabled(context), scheduler.canExact())
+    /** Called when the activity comes back: permissions may have changed, and answers may have been given meanwhile. */
+    fun resumed() {
+        mutableUi.update { it.copy(reminderAccess = reminderAccess()) }
+        if (ui.value.unlocked && !ui.value.busy && reminders.pending().isNotEmpty()) runTask { repo -> if (!mergeAnswers(repo)) message(ANSWERS_FAILED) }
+    }
+    /** From a reminder notification: shown now if the vault is open, otherwise after the unlock, on the treatment's profile. */
+    fun openReminder(treatmentId: String, occurrence: String) {
+        val request = ReminderPrompt(treatmentId, occurrence)
+        if (ui.value.unlocked) showPrompt(request) else prompt = request
+    }
+    private fun showPrompt(request: ReminderPrompt) {
+        prompt = null
+        val treatment = ui.value.snapshot.entries.find { it.id == request.treatmentId && it.category == Category.TREATMENT } ?: return
+        mutableUi.update { it.copy(reminderPrompt = request, selectedProfile = treatment.profileId, viewer = null) }
+    }
+    fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
     fun lock() {
         epoch++; operation?.cancel(); collector?.cancel()
         val prior = repository; repository = null; master?.fill(0); master = null
@@ -109,6 +156,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
         val entry = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
         repo.update { it.copy(entries = it.entries.filterNot { e -> e.id == entry.id } + entry) }
+        // An answer given in the app removes the reminder still shown for that dose.
+        if (entry.category == Category.INTAKE) Journal.details(entry)["scheduled"]?.let { at ->
+            Journal.treatment(repo.state.value, entry)?.let { ReminderNotifications.cancel(context, it.id, at) }
+        }
     }
     fun deleteEntry(id: String, published: Boolean) = runTask { it.update { s -> s.deleteEntry(id, published) } }
     fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) } }
@@ -269,5 +320,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         is IllegalArgumentException -> error.message?.take(240) ?: "Données invalides."
         else -> "L'opération n'a pas pu aboutir. Vérifiez le fichier, l'espace disponible et les autorisations."
     }
+    private companion object { const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées." }
     override fun onCleared() { master?.fill(0); super.onCleared() }
 }

@@ -38,7 +38,10 @@ private val tabs = listOf(
 private const val PROFILE_TAB = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun CarnetApp(vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit) {
+@Composable fun CarnetApp(
+    vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
+    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit,
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -87,7 +90,8 @@ private const val PROFILE_TAB = 4
                     1 -> MeasuresScreen(ui, vm)
                     2 -> JournalScreen(ui, vm)
                     3 -> DossiersScreen(ui, vm)
-                    PROFILE_TAB -> ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true })
+                    PROFILE_TAB -> ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
+                        onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms)
                 }
             }
         }

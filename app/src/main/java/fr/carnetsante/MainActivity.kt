@@ -1,13 +1,17 @@
 package fr.carnetsante
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContract
@@ -21,7 +25,11 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import fr.carnetsante.reminders.ACTION_OPEN_REMINDER
+import fr.carnetsante.reminders.ReminderNotifications
+import fr.carnetsante.reminders.ReminderReceiver
 import fr.carnetsante.ui.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
@@ -34,6 +42,11 @@ class MainActivity : FragmentActivity() {
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
     }) { vm.saveOutput(it) }
     private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.") }
+    // Refused again, or refused for good (no dialog shown): Android's notification settings are the only way left.
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) openNotificationSettings()
+        vm.resumed()
+    }
     private var authenticating = false
     private lateinit var prompt: BiometricPrompt
     // Background lock: a grace period instead of locking on every onStop (file picker, app switch, rotation).
@@ -52,7 +65,10 @@ class MainActivity : FragmentActivity() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { authenticating = false; vm.unlock() }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.message(errString.toString()) }
         })
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) { handleShare(intent); handleReminder(intent) }
+        ReminderNotifications.ensureChannel(this)
+        // Also after a force stop, which cancels every alarm.
+        lifecycleScope.launch(Dispatchers.IO) { vm.scheduler.apply() }
         setContent {
             CarnetTheme {
                 CarnetApp(vm, onUnlock = ::authenticate, onPick = { type ->
@@ -70,6 +86,16 @@ class MainActivity : FragmentActivity() {
                 }, onPrivacy = {
                     systemFlow = true
                     startActivity(Intent(this, PrivacyActivity::class.java))
+                }, onAllowNotifications = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        systemFlow = true
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else openNotificationSettings()
+                }, onAllowExactAlarms = {
+                    systemFlow = true
+                    runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
+                        .onFailure { systemFlow = false; vm.message("Autorisez « Alarmes et rappels » pour Carnet Santé dans les réglages Android.") }
                 })
             }
         }
@@ -93,7 +119,19 @@ class MainActivity : FragmentActivity() {
             if (uri != null) vm.receiveInput(uri, "pdf")
         }
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleShare(intent) }
+    /** A touched reminder notification: the dose is shown once the vault is open. */
+    private fun handleReminder(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN_REMINDER) return
+        val id = intent.getStringExtra(ReminderReceiver.EXTRA_ID) ?: return
+        val occurrence = intent.getStringExtra(ReminderReceiver.EXTRA_OCCURRENCE) ?: return
+        vm.openReminder(id, occurrence)
+    }
+    private fun openNotificationSettings() {
+        systemFlow = true
+        runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+            .onFailure { systemFlow = false; vm.message("Autorisez les notifications de Carnet Santé dans les réglages Android.") }
+    }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleShare(intent); handleReminder(intent) }
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("requestedType", requestedType); outState.putString("requestedProfile", requestedProfile); super.onSaveInstanceState(outState) }
     override fun onStart() {
         // Checked before super.onStart(), which delivers pending picker results to the view model.
@@ -104,6 +142,7 @@ class MainActivity : FragmentActivity() {
     }
     override fun onResume() {
         super.onResume()
+        vm.resumed()
         if (promptOnReturn && !vm.ui.value.unlocked) { promptOnReturn = false; window.decorView.post { if (!vm.ui.value.unlocked) authenticate() } }
         else promptOnReturn = false
     }

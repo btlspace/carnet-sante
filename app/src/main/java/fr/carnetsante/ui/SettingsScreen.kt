@@ -19,7 +19,7 @@ import fr.carnetsante.core.*
 
 @Composable fun SettingsScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onPermission: () -> Unit, onHealthSettings: () -> Unit,
-    onPrivacy: () -> Unit, onBack: () -> Unit,
+    onPrivacy: () -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onBack: () -> Unit,
 ) {
     var export by remember { mutableStateOf(false) }
     var config by remember(ui.snapshot.sync) { mutableStateOf(ui.snapshot.sync) }
@@ -37,6 +37,17 @@ import fr.carnetsante.core.*
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", "Le déverrouillage Android sera demandé", onClick = vm::lock)
+            }
+    
+            Section("Rappels de médicaments") {
+                val access = ui.reminderAccess
+                ListRow("Notifications", strong = false, supporting = if (access.notifications) "Autorisées" else "Refusées : les rappels ne s'affichent pas",
+                    trailing = if (access.notifications) null else { { TextButton(onClick = onAllowNotifications) { Text("Autoriser") } } })
+                RowDivider()
+                ListRow("Heure exacte", strong = false, supporting = if (access.exactAlarms) "Autorisée" else "Approximative : quelques minutes de décalage possibles",
+                    trailing = if (access.exactAlarms) null else { { TextButton(onClick = onAllowExactAlarms) { Text("Autoriser") } } })
+                Text("Les rappels sont discrets par défaut. Choisissez « Rappel avec le nom du médicament » sur un traitement pour afficher son nom ; ce nom est alors conservé hors du coffre.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
     
             Section("Données") {
