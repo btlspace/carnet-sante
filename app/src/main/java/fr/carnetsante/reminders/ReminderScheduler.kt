@@ -23,7 +23,7 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
 
     /**
      * Sets the alarm of every stored schedule, keeping a dose armed but not delivered yet, and cancels the alarms and
-     * notifications of the treatments that are gone.
+     * notifications of the treatments that are gone, and the notifications of doses a schedule no longer has.
      */
     fun apply(now: ZonedDateTime = ZonedDateTime.now()) {
         synchronized(LOCK) {
@@ -33,8 +33,11 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
                 cancel(intent(id, snooze = false)); cancel(intent(id, snooze = true))
                 ReminderNotifications.cancelAll(context, id)
             }
+            // A notification on screen for a dose the schedule no longer has (its time changed) goes: its answer would be dropped.
+            schedules.forEach { s -> Reminders.outdated(s, ReminderNotifications.shown(context, s.id), now.zone).forEach { ReminderNotifications.cancel(context, s.id, it) } }
             // A treatment without schedule keeps only its answers given in the app, for a reminder switched on afterwards.
-            store.setAlarms(schedules.map { arm(it, armed[it.id], now) } + (armed - ids).values.mapNotNull { Reminders.unscheduled(it, now) })
+            // A « Plus tard » pending through a restart (which clears alarms) is set again, or shown if its time passed meanwhile.
+            store.setAlarms(schedules.map { arm(it, armed[it.id]?.let { a -> restoreSnooze(it, a, now) }, now) } + (armed - ids).values.mapNotNull { Reminders.unscheduled(it, now) })
         }
     }
 
@@ -73,11 +76,19 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         }
     }
 
-    /** Shows the dose [occurrence] again in [Reminders.SNOOZE_MINUTES] minutes, and records which dose it is (instant only). */
+    /**
+     * Shows the dose [occurrence] again in [Reminders.SNOOZE_MINUTES] minutes, and records which dose it is (instant only)
+     * and when, so that [apply] can set it again after a restart.
+     */
     fun snooze(id: String, occurrence: String) {
-        synchronized(LOCK) { store.setAlarm(Reminders.snooze(store.alarms()[id] ?: ReminderAlarm(id), occurrence)) }
-        val at = System.currentTimeMillis() + Reminders.SNOOZE_MINUTES * 60_000L
-        set(at, intent(id, snooze = true).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, occurrence))
+        val now = ZonedDateTime.now()
+        synchronized(LOCK) { store.setAlarm(Reminders.snooze(store.alarms()[id] ?: ReminderAlarm(id), occurrence, now)) }
+        set(now.plusMinutes(Reminders.SNOOZE_MINUTES).toInstant().toEpochMilli(), intent(id, snooze = true).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, occurrence))
+    }
+
+    /** The « Plus tard » went off: nothing left for [apply] to restore. */
+    fun snoozeFired(id: String) {
+        synchronized(LOCK) { store.alarms()[id]?.takeIf { it.snoozeUntil.isNotEmpty() }?.let { store.setAlarm(it.copy(snoozeUntil = "")) } }
     }
 
     /** Cancels the « Plus tard » of that treatment once [occurrence] is answered in the app, only if it is the snoozed dose. */
@@ -85,7 +96,7 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         synchronized(LOCK) {
             val stored = store.alarms()[id]
             if (stored == null || !Reminders.cancelsSnooze(stored, occurrence)) return
-            cancel(intent(id, snooze = true)); store.setAlarm(stored.copy(snoozed = ""))
+            cancel(intent(id, snooze = true)); store.setAlarm(stored.copy(snoozed = "", snoozeUntil = ""))
         }
     }
 
@@ -102,6 +113,16 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         if (at == null) cancel(intent(schedule.id, snooze = false))
         else set(at.toEpochMilli(), intent(schedule.id, snooze = false).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, state.armed))
         return state
+    }
+
+    /** Sets the pending « Plus tard » of [stored] again, or shows it now, as [Reminders.snoozeStep] decides; returns the state to store. */
+    private fun restoreSnooze(schedule: ReminderSchedule, stored: ReminderAlarm, now: ZonedDateTime): ReminderAlarm {
+        if (stored.snoozeUntil.isEmpty()) return stored
+        val step = Reminders.snoozeStep(stored, schedule, store.pending(), now)
+        step.armAt?.let { set(it.toEpochMilli(), intent(schedule.id, snooze = true).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, stored.snoozed)); return stored }
+        cancel(intent(schedule.id, snooze = true))
+        if (step.show) runCatching { OffsetDateTime.parse(stored.snoozed).atZoneSameInstant(now.zone) }.getOrNull()?.let { ReminderNotifications.show(context, schedule, it) }
+        return stored.copy(snoozeUntil = "")
     }
 
     private fun instant(text: String): Instant? = runCatching { OffsetDateTime.parse(text.trim()).toInstant() }.getOrNull()

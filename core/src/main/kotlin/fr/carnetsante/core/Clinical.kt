@@ -26,7 +26,7 @@ data class ResultInput(
 ) {
     fun isBlank() = name.isBlank() && value.isBlank()
     fun number(): Double? = value.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() }
-    /** N, L, H or A; blank when nothing can be said. */
+    /** N, L, H or A (or, imported, the critical LL, HH, AA, kept as they are); blank when nothing can be said. */
     fun flag(): String {
         if (interpretation.isNotBlank()) return interpretation
         val v = number() ?: return ""
@@ -34,8 +34,12 @@ data class ResultInput(
         val lo = low.replace(',', '.').toDoubleOrNull(); val hi = high.replace(',', '.').toDoubleOrNull()
         return when { lo == null && hi == null -> ""; lo != null && v < lo -> "L"; hi != null && v > hi -> "H"; else -> "N" }
     }
-    fun abnormal() = flag() in setOf("L", "H", "A")
+    /** Out of range, critical codes included. */
+    fun abnormal() = flag() in ABNORMAL_FLAGS
 }
+
+/** Interpretation codes of an out-of-range result: low, high, abnormal and their critical forms (HL7 v3). */
+val ABNORMAL_FLAGS = setOf("L", "H", "A", "LL", "HH", "AA")
 
 data class ClinicalInput(
     val category: Category, val title: String, val date: String, val notes: String = "", val practitioner: String = "",
@@ -236,9 +240,13 @@ object Clinical {
      */
     const val REPORT_NOTE_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/report-note"
 
-    /** Notes of a report written with [REPORT_NOTE_EXTENSION], blank when there are none. */
+    /**
+     * Notes of a report written with [REPORT_NOTE_EXTENSION], blank when there are none. Written as `valueString`; a
+     * `valueAnnotation` (written by another build of the app) is read too, so that its notes are not lost.
+     */
     fun reportNotes(resource: JsonObject): String = resource.array("extension").mapNotNull { it as? JsonObject }
-        .filter { it.text("url") == REPORT_NOTE_EXTENSION }.map { it.text("valueString") }.filter { it.isNotBlank() }.joinToString("\n")
+        .filter { it.text("url") == REPORT_NOTE_EXTENSION }.map { it.text("valueString").ifBlank { it.obj("valueAnnotation").text("text") } }
+        .filter { it.isNotBlank() }.joinToString("\n")
 
     /** Local extension marking a result's interpretation as computed from its reference range rather than chosen. */
     const val COMPUTED_FLAG_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/computed-interpretation"
@@ -405,6 +413,12 @@ object Clinical {
         }
         else -> r.value
     }
+    /** One printable line per result of a report: "Glycémie à jeun : 1,12 g/L (norme 0,7 – 1,05) · Élevé". */
+    fun resultLines(results: List<ResultInput>): List<String> = results.map { r ->
+        val range = formatRange(r).let { if (it.isEmpty()) "" else " (norme $it${if (r.unit.isBlank()) "" else " ${r.unit}"})" }
+        val flag = r.flag().takeIf { r.abnormal() }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
+        "${r.name} : ${formatResult(r)}$range$flag"
+    }
     /** "3,5 – 5,0" or "< 5,0", blank without a reference range. */
     fun formatRange(r: ResultInput): String {
         val lo = r.low.replace(',', '.').toDoubleOrNull(); val hi = r.high.replace(',', '.').toDoubleOrNull()
@@ -415,14 +429,8 @@ object Clinical {
      * One line per result of a report, for the PDF summary where the compact "5 résultats" would hide them:
      * "  • Ferritine : 250 µg/L (norme 30 – 200 µg/L) · Élevé". Empty for anything but a report.
      */
-    fun resultLines(entry: Entry): List<String> {
-        if (entry.resource.text("resourceType") != "DiagnosticReport") return emptyList()
-        return results(entry).map { r ->
-            val range = formatRange(r).takeIf { it.isNotEmpty() }?.let { " (norme ${"$it ${r.unit}".trim()})" }.orEmpty()
-            val flag = r.flag().takeIf { r.abnormal() }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
-            "  • ${r.name} : ${formatResult(r)}$range$flag"
-        }
-    }
+    fun resultLines(entry: Entry): List<String> =
+        if (entry.resource.text("resourceType") != "DiagnosticReport") emptyList() else resultLines(results(entry)).map { "  • $it" }
 
     /** The lines of a record in the PDF summary: its title and value, or its title then one line per result of a report. */
     fun summaryLines(entry: Entry): List<String> {
@@ -431,6 +439,21 @@ object Clinical {
     }
 
     fun value(entry: Entry): Double? = (entry.resource.obj("valueQuantity")["value"] as? JsonPrimitive)?.doubleOrNull
+
+    /** LOINC codes of the systolic and diastolic components of a blood pressure, in the order they are read. */
+    private val PRESSURE_CODES = listOf("8480-6", "8462-4")
+
+    /**
+     * The quantities of an observation's components, in the order they are read: systolic then diastolic when both are
+     * coded (an imported observation may list diastolic first), array order otherwise.
+     */
+    fun componentQuantities(entry: Entry): List<JsonObject> {
+        val components = entry.resource.array("component").mapNotNull { it as? JsonObject }
+        fun code(c: JsonObject) = c.obj("code").array("coding").mapNotNull { (it as? JsonObject)?.text("code") }
+        val pressure = PRESSURE_CODES.map { code -> components.find { code in code(it) } }
+        val ordered = if (pressure.all { it != null }) pressure.filterNotNull() else components
+        return ordered.mapNotNull { it["valueQuantity"] as? JsonObject }
+    }
     fun unit(entry: Entry): String = entry.resource.obj("valueQuantity").text("unit")
     fun summary(entry: Entry): String {
         if (entry.category in Journal.categories) return Journal.summary(entry)
@@ -440,7 +463,7 @@ object Clinical {
         }
         val value = value(entry)
         if (value != null) return "${format(value)} ${unit(entry)}".trim()
-        val parts = entry.resource.array("component").mapNotNull { (it as? JsonObject)?.obj("valueQuantity")?.get("value")?.jsonPrimitive?.doubleOrNull }
+        val parts = componentQuantities(entry).mapNotNull { (it["value"] as? JsonPrimitive)?.doubleOrNull }
         if (parts.size == 2) return "${format(parts[0])} / ${format(parts[1])} mmHg"
         // An imported observation may hold a text or a coded value instead of a number.
         val r = entry.resource

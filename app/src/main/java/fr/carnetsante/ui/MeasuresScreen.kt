@@ -88,7 +88,9 @@ import java.time.ZoneId
 private fun linkedTotals(ui: UiState, type: String): Map<String, Double> {
     if (ui.snapshot.sync.profileId != ui.selectedProfile) return emptyMap()
     val prefix = when (type) { "Steps" -> "steps_"; "SleepSession" -> "sleep_"; else -> return emptyMap() }
-    return ui.snapshot.sync.aggregates.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    val totals = ui.snapshot.sync.aggregates.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    // The day total is only "today's" when the last synchronisation happened today; otherwise the dated readings are used.
+    return if (HealthData.syncedToday(ui.snapshot.sync.lastSync)) totals else totals - "day"
 }
 
 /** Latest value of a type: today's or the last day's total for steps and activity, otherwise the last reading. */
@@ -270,13 +272,13 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     }
 }
 
-/** A daily total. With [onClick] (a day with a reading entered by hand), it opens the day's readings. */
+/** A daily total. With [onClick] (a day with a reading entered by hand or imported from a file), it opens the day's readings. */
 @Composable private fun DayRow(day: LocalDate, value: String, onClick: (() -> Unit)? = null) {
     val content: @Composable () -> Unit = {
         Row(Modifier.padding(start = 16.dp, end = if (onClick != null) 8.dp else 16.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(Dates.display(day.toString()), style = MaterialTheme.typography.bodyLarge)
-                if (onClick != null) Text("Avec une saisie manuelle", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (onClick != null) Text("Avec un relevé saisi ou importé", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             if (onClick != null) Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

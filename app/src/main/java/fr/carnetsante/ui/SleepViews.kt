@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,22 +109,27 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
 }
 
 /**
- * The last 30 nights, most recent first: duration, quality and the start of the comment. A tap on a night with a note opens
- * its details, as for mood and intake notes: edit (a note written in the app) and delete from there. A night without a
- * note opens the form to write one.
+ * The last 30 nights, most recent first: duration, quality and the start of the comment, and a last row that goes further back
+ * while older nights exist. A tap on a night with a note opens its details, as for mood and intake notes: edit (a note written
+ * in the app) and delete from there. A night without a note opens the form to write one.
  */
 @Composable fun SleepHistoryScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val nights = remember(ui.snapshot, ui.selectedProfile) { Sleep.nights(ui.snapshot, ui.selectedProfile, today.minusDays(29), today, zone).reversed() }
+    val start = today.minusDays(JournalData.SLEEP_PERIOD - 1)
+    // Kept across rotation as text ("" for the last 30 nights, so that the window follows the day).
+    var fromText by rememberSaveable { mutableStateOf("") }
+    val from = runCatching { LocalDate.parse(fromText) }.getOrNull() ?: start
+    val window = remember(ui.snapshot, ui.selectedProfile, from) { JournalData.sleepWindow(ui.snapshot, ui.selectedProfile, from, today, zone) }
+    val nights = window.nights
     var target by remember { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
     var detail by remember { mutableStateOf<Pair<LocalDate, String>?>(null) }
     fun open(day: LocalDate, night: Night?) { val note = night?.note; if (note != null) detail = day to note.id else target = day to night }
     Column(Modifier.fillMaxSize()) {
-        SubHeader("Sommeil", onBack, subtitle = "30 dernières nuits") {
+        SubHeader("Sommeil", onBack, subtitle = if (from == start) "30 dernières nuits" else "Depuis le ${Dates.display(from.toString())}") {
             IconButton(onClick = { open(today, nights.find { it.wakeDate == today }) }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une nuit") }
         }
-        if (nights.isEmpty()) EmptyState("Aucune nuit pour l'instant", "Notez votre nuit depuis l'onglet Journal ou associez ce profil à Health Connect pour retrouver les nuits de votre téléphone.", Icons.Outlined.Bedtime)
+        if (nights.isEmpty() && window.older == null) EmptyState("Aucune nuit pour l'instant", "Notez votre nuit depuis l'onglet Journal ou associez ce profil à Health Connect pour retrouver les nuits de votre téléphone.", Icons.Outlined.Bedtime)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("nights") {
                 CarnetCard {
@@ -132,6 +138,10 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
                         val supporting = listOf(quality(night.note), night.note?.notes.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Aucune note" }
                         ListRow(JournalData.nightLabel(night.wakeDate), supporting = supporting, onClick = { open(night.wakeDate, night) },
                             trailing = if (night.sessions.isEmpty()) null else { { ValueText(Sleep.duration(night.asleepMinutes)) } })
+                    }
+                    window.older?.let { older ->
+                        if (nights.isNotEmpty()) RowDivider()
+                        ListRow("Voir les nuits plus anciennes", supporting = "Jusqu'au ${Dates.display(older.toString())}", strong = false, onClick = { fromText = older.toString() })
                     }
                 }
             }

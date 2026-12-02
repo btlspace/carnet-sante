@@ -308,8 +308,8 @@ private const val RECENT_INTAKES = 5
                 ActionItem(Icons.Outlined.PictureAsPdf, name, "Ouvrir dans le lecteur sécurisé", enabled = !ui.busy) { vm.viewDocument(id, entry.profileId) }
             }
         }
-        if (HealthData.isRecord(entry)) Section("Dossiers de suivi") {
-            val folders = ui.snapshot.dossiers.filter { it.profileId == entry.profileId }
+        val folders = HealthData.dossierChoices(ui.snapshot, entry)
+        if (HealthData.isRecord(entry) || folders.isNotEmpty()) Section("Dossiers de suivi") {
             if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Suivis pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
         }

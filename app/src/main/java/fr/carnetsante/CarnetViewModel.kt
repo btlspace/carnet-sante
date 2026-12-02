@@ -133,7 +133,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private fun showPrompt(request: ReminderPrompt) {
         prompt = null
         val treatment = ui.value.snapshot.entries.find { it.id == request.treatmentId && it.category == Category.TREATMENT } ?: return
-        mutableUi.update { it.copy(reminderPrompt = request, selectedProfile = treatment.profileId, viewer = null) }
+        mutableUi.update { it.copy(reminderPrompt = request, selectedProfile = treatment.profileId) }
+        // The open PDF gives way to the prompt: closed so that viewDocument() ends and the app is no longer busy.
+        closeViewer()
     }
     fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
     fun lock() {
@@ -155,7 +157,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             finally { if (expected == epoch) mutableUi.update { it.copy(busy = false) } }
         }
     }
-    fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id, viewer = null) } }
+    fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id) }; closeViewer() }
     fun saveProfile(profile: Profile) = runTask { repo ->
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
@@ -229,6 +231,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         } finally { viewerClosed = null; mutableUi.update { it.copy(viewer = null) } }
     }
+    /** Closes the PDF viewer, if open, and ends the viewDocument() task waiting on it (never `viewer = null` alone). */
     fun closeViewer() { mutableUi.update { it.copy(viewer = null) }; viewerClosed?.complete(Unit) }
     fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) = runTask { repo ->
         try {

@@ -61,6 +61,10 @@ class HealthDataTest {
         assertEquals(setOf(LocalDate.of(2026, 11, 17)), HealthData.editableDays(entries, paris))
         assertEquals(listOf(typo, morning), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 17), paris))
         assertEquals(listOf(nextDay), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 18), paris))
+        // A day with a reading imported from a FHIR file (deletable) opens too; Health Connect alone does not.
+        val imported = span("Steps", "2026-11-19T08:00:00+01:00", "2026-11-19T09:00:00+01:00", "700", "").copy(source = Source.FHIR)
+        val healthConnectOnly = span("Steps", "2026-11-20T08:00:00+01:00", "2026-11-20T09:00:00+01:00", "500", "Pixel")
+        assertEquals(setOf(LocalDate.of(2026, 11, 17), LocalDate.of(2026, 11, 19)), HealthData.editableDays(entries + imported + healthConnectOnly, paris))
         // The same days as the daily totals.
         assertEquals(HealthData.chartPoints(entries, paris, sum = true).map { it.first }.toSet(), entries.mapNotNull { HealthData.day(it, paris) }.toSet())
     }
@@ -70,6 +74,21 @@ class HealthDataTest {
         val b = reading("BloodPressure", "2026-11-17T20:00:00+01:00", "130", second = "90")
         assertEquals(listOf(125.0, 85.0), HealthData.chartPoints(listOf(a, b), paris).single().second)
         assertEquals("120 / 80 mmHg", HealthData.summary(a))
+    }
+
+    @Test fun anImportedPressureListingDiastolicFirstIsReadSystolicFirst() {
+        val manual = reading("BloodPressure", "2026-11-17T08:00:00+01:00", "130", second = "90")
+        val reversed = reading("BloodPressure", "2026-11-17T20:00:00+01:00", "120", second = "80").let { e ->
+            e.copy(source = Source.FHIR, resource = JsonObject(e.resource + ("component" to kotlinx.serialization.json.JsonArray(e.resource.array("component").reversed()))))
+        }
+        assertEquals("8462-4", reversed.resource.array("component").first().let { it as JsonObject }.obj("code").array("coding").first().let { it as JsonObject }.text("code"))
+        assertEquals(listOf(120.0, 80.0), HealthData.values(reversed))
+        assertEquals(listOf(125.0, 85.0), HealthData.chartPoints(listOf(manual, reversed), paris).single().second)
+        assertEquals("120 / 80 mmHg", HealthData.summary(reversed))
+        // Without codes, the array order is all there is.
+        val uncoded = reversed.copy(resource = JsonObject(reversed.resource + ("component" to kotlinx.serialization.json.JsonArray(
+            reversed.resource.array("component").map { JsonObject((it as JsonObject) - "code") }))))
+        assertEquals(listOf(80.0, 120.0), HealthData.values(uncoded))
     }
 
     @Test fun importedObservationIsRecognisedByLoincCode() {
@@ -152,5 +171,56 @@ class HealthDataTest {
         assertFalse(HealthData.subtitle(off).contains("Rappel"))
         val paused = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "on-hold", "times" to "08:00", "reminder" to "on")))
         assertFalse(HealthData.subtitle(paused).contains("Rappel"))
+    }
+
+    @Test fun stepIntervalsStartingInTheSameMinuteAreBothCounted() {
+        val a = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Montre")
+        val b = span("Steps", "2026-11-17T08:00:30+01:00", "2026-11-17T08:01:00+01:00", "10", "Montre")
+        val same = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Téléphone")
+        assertEquals(2, HealthData.series(Snapshot(profiles = listOf(profile), entries = listOf(a, b, same)), "p1", "Steps").size)
+    }
+
+    @Test fun importedMeasuresInAnotherUnitOrOfAnUnknownActivityStayReachable() {
+        fun imported(category: Category, code: String, title: String, value: Double, unit: String) = Entry(id = title, profileId = "p1", category = category, title = title, date = "2026-11-17", source = Source.FHIR,
+            resource = kotlinx.serialization.json.buildJsonObject {
+                put("resourceType", JsonPrimitive("Observation"))
+                put("code", JsonObject(mapOf("coding" to kotlinx.serialization.json.JsonArray(listOf(JsonObject(mapOf("code" to JsonPrimitive(code))))))))
+                put("valueQuantity", JsonObject(mapOf("value" to JsonPrimitive(value), "unit" to JsonPrimitive(unit))))
+            })
+        val pounds = imported(Category.MEASURE, "29463-7", "Poids", 154.0, "lb")
+        val kilos = imported(Category.MEASURE, "29463-7", "Poids kg", 70.0, "kg")
+        val floors = imported(Category.ACTIVITY, "x-floors", "Étages", 12.0, "étages")
+        val smoking = Entry(id = "Tabac", profileId = "p1", category = Category.MEASURE, title = "Tabac", date = "2026-11-17", source = Source.FHIR, resource = kotlinx.serialization.json.buildJsonObject {
+            put("resourceType", JsonPrimitive("Observation")); put("valueCodeableConcept", JsonObject(mapOf("text" to JsonPrimitive("Ancien fumeur"))))
+        })
+        val snapshot = Snapshot(profiles = listOf(profile), entries = listOf(pounds, kilos, floors, smoking))
+        // Merge with PR #3: the weight in pounds stays in the Weight series, converted to kg (never mixed raw).
+        assertEquals(setOf("Poids", "Poids kg"), HealthData.series(snapshot, "p1", "Weight").map { it.id }.toSet())
+        assertEquals(69.85, HealthData.values(pounds).single(), 0.01)
+        assertEquals(setOf("Étages|étages"), HealthData.otherSeries(snapshot, "p1").keys)
+        // Merge with PR #3 (second pass): an observation without a number is listed under « Autres observations », not as a series.
+        assertEquals(listOf("Tabac"), HealthData.otherObservations(snapshot, "p1").map { it.id })
+        assertEquals("Ancien fumeur", HealthData.summary(smoking))
+    }
+
+    @Test fun aDayTotalSynchronisedYesterdayIsNotTodays() {
+        val today = LocalDate.of(2026, 12, 2)
+        assertTrue(HealthData.syncedToday("2026-12-01T23:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("2026-12-01T21:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("", today, paris))
+    }
+    @Test fun aMeasureLinkedBeforeTheFilterCanStillBeUnlinked() {
+        val visit = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Cardiologue", "2026-11-10"))
+        val weight = reading("Weight", "2026-11-12T08:00:00+01:00", "70")
+        val pulse = reading("HeartRate", "2026-11-13T08:00:00+01:00", "62")
+        val follow = Dossier("d1", "p1", "Suivi cardio"); val other = Dossier("d2", "p1", "Bilan annuel")
+        // The weight was linked to d1 before measures were filtered out of dossiers.
+        val s = Snapshot(profiles = listOf(profile), entries = listOf(visit, weight, pulse), dossiers = listOf(follow, other), links = listOf(Link("d1", weight.id)))
+        assertEquals(listOf(weight.id, visit.id), HealthData.linkCandidates(s, "p1", "d1").map { it.id })
+        assertEquals(listOf(visit.id), HealthData.linkCandidates(s, "p1", "d2").map { it.id })
+        // Its details keep the dossier it is in, to unlink it, and offer no other.
+        assertEquals(listOf("d1"), HealthData.dossierChoices(s, weight).map { it.id })
+        assertEquals(emptyList<Dossier>(), HealthData.dossierChoices(s, pulse))
+        assertEquals(listOf("d1", "d2"), HealthData.dossierChoices(s, visit).map { it.id })
     }
 }
