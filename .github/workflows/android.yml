@@ -227,6 +227,12 @@ jobs:
           arch: x86_64
           profile: pixel_2
           script: ./gradlew :app:connectedDebugAndroidTest
+      - name: Print failing device tests
+        if: failure()
+        run: |
+          # The report artifact is not always reachable: the failures are also written to the log.
+          grep -rhE -A12 '<testcase|<failure' app/build/outputs/androidTest-results/connected/ --include='*.xml' \
+            | grep -B1 -A12 '<failure' | head -n 300 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
