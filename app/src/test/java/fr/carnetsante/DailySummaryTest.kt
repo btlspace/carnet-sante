@@ -30,15 +30,17 @@ class DailySummaryTest {
         assertEquals("daily:Steps:2026-11-30", e.sourceKey)
         assertEquals(Source.HEALTH_CONNECT, e.source)
         assertEquals("Pas", e.title)
-        assertEquals("2026-11-29T23:00:00Z", e.date)
-        assertEquals("2026-11-29T23:00:00Z", e.resource.obj("effectivePeriod").text("start"))
-        assertEquals("2026-11-30T23:00:00Z", e.resource.obj("effectivePeriod").text("end"))
+        assertEquals("2026-11-30T00:00:00+01:00", e.date)
+        // The entry is filed under its local day, which the export period filter reads from the date.
+        assertEquals("2026-11-30", e.date.take(10))
+        assertEquals("2026-11-30T00:00:00+01:00", e.resource.obj("effectivePeriod").text("start"))
+        assertEquals("2026-12-01T00:00:00+01:00", e.resource.obj("effectivePeriod").text("end"))
         assertTrue(e.resource.toString().contains("\"activity\""))
         assertEquals("{\"daily\":true}", extension(e))
     }
     @Test fun todayEndsNow() {
         val e = DailySummary.entry(steps(LocalDate.of(2026, 12, 1), 1200.0), "p1", zone, now)
-        assertEquals("2026-12-01T10:00:00Z", e.resource.obj("effectivePeriod").text("end"))
+        assertEquals("2026-12-01T11:00:00+01:00", e.resource.obj("effectivePeriod").text("end"))
     }
     @Test fun heartRateKeepsAverageMinAndMaxButNoSamples() {
         val e = DailySummary.entry(DailyValue("HeartRate", nov30, 64.0, 48.0, 131.0), "p1", zone, now)

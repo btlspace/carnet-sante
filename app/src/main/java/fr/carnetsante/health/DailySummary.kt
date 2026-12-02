@@ -17,12 +17,14 @@ object DailySummary {
         require(v.type in types)
         val m = measures.single { it.type == v.type }
         val activity = v.type == "Steps"
-        val start = v.day.atStartOfDay(zone).toInstant(); val end = minOf(v.day.plusDays(1).atStartOfDay(zone).toInstant(), now)
+        // Written with the local offset, like the other entries: a UTC instant would file the day under the day before, east of UTC.
+        val start = fhirDateTime(v.day.atStartOfDay(zone).toOffsetDateTime())
+        val end = fhirDateTime(minOf(v.day.plusDays(1).atStartOfDay(zone).toInstant(), now).atZone(zone).toOffsetDateTime())
         val resource = buildJsonObject {
             put("resourceType", "Observation"); put("status", "final"); put("code", coding("http://loinc.org", m.code, m.label))
             putJsonObject("subject") { put("reference", "Patient/$profileId") }
             putJsonArray("category") { add(coding("http://terminology.hl7.org/CodeSystem/observation-category", if (activity) "activity" else "vital-signs")) }
-            putJsonObject("effectivePeriod") { put("start", start.toString()); put("end", end.toString()) }
+            putJsonObject("effectivePeriod") { put("start", start); put("end", end) }
             putJsonObject("valueQuantity") { put("value", v.value); put("unit", m.unit); put("system", "http://unitsofmeasure.org"); put("code", m.ucum) }
             putJsonArray("extension") {
                 add(buildJsonObject {
@@ -32,7 +34,7 @@ object DailySummary {
             }
         }
         return Entry(id = id, profileId = profileId, category = if (activity) Category.ACTIVITY else Category.MEASURE,
-            title = if (activity) m.label else "Fréquence cardiaque (moyenne)", date = start.toString(),
+            title = if (activity) m.label else "Fréquence cardiaque (moyenne)", date = start,
             source = Source.HEALTH_CONNECT, sourceKey = sourceKey(v.type, v.day), sourceLabel = "Health Connect", resource = resource, healthType = v.type)
     }
 
