@@ -45,6 +45,8 @@ private const val JOURNAL_TAB = 2
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
+    val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
+    if (!onboarded && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // The profile page (identity, body metrics, family, settings): opened from the profile sheet, full screen, without tabs.
     var profilePage by rememberSaveable { mutableStateOf(false) }

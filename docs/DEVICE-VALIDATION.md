@@ -47,6 +47,18 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] Rappel touché, puis appli rouverte depuis les applications récentes : la fenêtre de prise ne s'affiche pas une seconde fois.
 - [ ] Heure du téléphone avancée d'un jour, un rappel reçu et noté « Pris », puis heure remise à l'heure exacte : les rappels reprennent dès la dose suivante. Heure reculée de moins de 3 heures : aucune dose déjà notée ou déjà notifiée ne revient. Fenêtre silencieuse attendue au pire : aucun rappel pendant 3 heures (`Reminders.AHEAD_HOURS`) après un recul d'un peu moins de 3 heures. Après un recul de plus de 3 heures, une dose déjà notée ou déjà notifiée sous la mauvaise heure peut être rappelée une seconde fois (attendu).
 
+## Synchro Health Connect et premier lancement (1er décembre)
+- [ ] Synchro Health Connect sur le téléphone où « startTime must be before endTime » apparaissait : la synchro se termine sans erreur, et tout message final est lisible.
+- [ ] Une fiche importée affiche le nom de l'application dans « Source » (et non le nom de paquet) ; les anciennes fiches sont renommées après une synchro.
+- [ ] Installation neuve : les quatre étapes du parcours s'affichent dans l'ordre. « Passer » ferme le parcours, qui ne revient pas au lancement suivant.
+- [ ] « Tout autoriser » ouvre l'écran Health Connect d'Android, puis lance la synchro après la réponse.
+- [ ] Refus de tout dans l'écran d'Android : pas de plantage, message clair.
+- [ ] « Revoir la présentation » relance le parcours sans l'étape profil.
+- [ ] Réglages : « Tout sélectionner » coche chaque colonne ; « Enregistrer et autoriser » ouvre l'écran d'Android.
+- [ ] Carnet déjà associé à un profil : « Revoir la présentation » depuis un autre profil puis « Tout autoriser » : l'association Health Connect reste sur le premier profil.
+- [ ] Retour arrière pendant le parcours : l'étape précédente revient.
+- [ ] Rotation de l'écran sur chaque étape du parcours : mise en page correcte, aucune étape perdue.
+
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`
 

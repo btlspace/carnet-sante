@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
 import fr.carnetsante.core.*
+import fr.carnetsante.health.HealthChoices
 
 @Composable fun SettingsScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onPermission: () -> Unit, onHealthSettings: () -> Unit,
@@ -69,6 +70,15 @@ import fr.carnetsante.core.*
                             Text("Lire", Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                             Text("Écrire", Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                         }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tout sélectionner", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                                Checkbox(HealthChoices.allSelected(config, read = true), { config = HealthChoices.setAll(config, read = true, checked = it) })
+                            }
+                            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                                Checkbox(HealthChoices.allSelected(config, read = false), { config = HealthChoices.setAll(config, read = false, checked = it) })
+                            }
+                        }
                         measures.forEach { m ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(m.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -83,8 +93,8 @@ import fr.carnetsante.core.*
                         CheckRow("Demander l'historique étendu", config.readHistory, { config = config.copy(readHistory = it) }, enabled = vm.health.historyAvailable(),
                             supporting = "Sinon, la première lecture est limitée à la période autorisée par Android. Aucune lecture en arrière-plan.")
                     }
-                    Button(onClick = { vm.configureHealth(if (config.profileId.isEmpty()) SyncConfig() else config) }, enabled = !ui.busy && config != ui.snapshot.sync, modifier = Modifier.fillMaxWidth()) {
-                        Text("Enregistrer ces réglages")
+                    Button(onClick = { vm.configureHealth(if (config.profileId.isEmpty()) SyncConfig() else config, askPermission = config.profileId.isNotEmpty()) }, enabled = !ui.busy && config != ui.snapshot.sync, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (config.profileId.isNotEmpty()) "Enregistrer et autoriser" else "Enregistrer ces réglages")
                     }
                 }
                 HorizontalDivider()
@@ -95,6 +105,7 @@ import fr.carnetsante.core.*
     
             Section("À propos") {
                 ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité et utilisation des données", onClick = onPrivacy)
+                ActionItem(Icons.Outlined.Explore, "Revoir la présentation", "Bienvenue, rappels et Health Connect") { vm.onboarding.restart() }
                 Text("Carnet Santé ${BuildConfig.VERSION_NAME} · Données chiffrées sur ce téléphone, sans compte ni serveur.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
