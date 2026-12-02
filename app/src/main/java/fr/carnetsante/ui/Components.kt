@@ -181,7 +181,8 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
     ExposedDropdownMenuBox(expanded = expanded && shown.isNotEmpty(), onExpandedChange = { expanded = it }, modifier = modifier) {
         OutlinedTextField(
             value = value, onValueChange = { onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) },
+            // No arrow when there is nothing to offer: it would open nothing.
+            trailingIcon = if (suggestions.isEmpty()) null else { { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) } },
             // [onNext] turns the keyboard's action into « Suivant »: a field inside a chain of fields (the results editor).
             keyboardOptions = if (onNext != null) KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next) else KeyboardOptions(keyboardType = keyboard),
             keyboardActions = if (onNext != null) KeyboardActions(onNext = { expanded = false; onNext() }) else KeyboardActions.Default,

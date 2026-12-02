@@ -45,10 +45,32 @@ class ResultsEditorTest {
         }
         compose.runOnIdle { assertEquals(3, results.size); assertTrue(results[2].isBlank()) }
         waitForFocus("result-2-name")
-        compose.onNodeWithTag("result-2-name").performTextInput("TSH")
+        // The name field stays open and keeps the keyboard while the name is typed, letter after letter.
+        compose.onNodeWithTag("result-2-name").performTextInput("T")
+        compose.onNodeWithTag("result-2-name").assertIsFocused().performTextInput("SH")
+        compose.onNodeWithTag("result-2-name").assertIsFocused()
         compose.onNodeWithTag("result-2-name").performImeAction()
         waitForFocus("result-2-value")
         compose.runOnIdle { assertEquals("TSH", results[2].name) }
+        // Once named, the row shows its name as text again.
+        compose.onNodeWithTag("result-2-name").assertDoesNotExist()
+    }
+
+    @Test fun aRowAddedWithTheButtonKeepsItsNameFieldWhileTyping() {
+        show(listOf(ResultInput("Ferritine", "250", "µg/L")))
+        compose.onNodeWithText("Ajouter une analyse").performClick()
+        waitForFocus("result-1-name")
+        compose.onNodeWithTag("result-1-name").performTextInput("C")
+        compose.onNodeWithTag("result-1-name").assertIsFocused().performTextInput("RP")
+        compose.onNodeWithTag("result-1-name").performImeAction()
+        waitForFocus("result-1-value")
+        compose.runOnIdle { assertEquals("CRP", results[1].name) }
+        // Removing the first row hands nothing to the second: it keeps its name and its boxes, now first.
+        compose.onNodeWithContentDescription("Options : Ferritine").performClick()
+        compose.onNodeWithText("Supprimer").performClick()
+        compose.runOnIdle { assertEquals(listOf("CRP"), results.map { it.name }) }
+        compose.onNodeWithTag("result-0-name").assertDoesNotExist()
+        compose.onNodeWithTag("result-0-value").assertExists()
     }
 
     @Test fun boxesHaveTheSameHeight() {
