@@ -111,4 +111,16 @@ class CoreTest {
         assertEquals(result.entries.single().version, result.entries.single().publishedVersion)
         assertEquals("", result.sync.profileId)
     }
+    @Test fun aNonPdfBinaryLinkedFromAReportIsKeptAndExportedAgain() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"p","name":[{"text":"Alice"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"r","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/p"},"presentedForm":[{"contentType":"image/png","url":"Binary/img","title":"Cliché"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}}]}"""
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent)), Fhir.preview(raw), mapOf("Patient/p" to "parent"))
+        // Kept as its own record, like a Binary nothing links to, instead of being dropped.
+        val image = state.entries.single { it.resource.text("resourceType") == "Binary" }
+        assertEquals("iVBORw0KGgo=", image.resource.text("data"))
+        val bundle = Fhir.export(state, Selection("parent")).toString()
+        assertTrue(bundle.contains("iVBORw0KGgo="))
+        assertTrue(bundle.contains("Binary/${image.id}"))
+    }
 }

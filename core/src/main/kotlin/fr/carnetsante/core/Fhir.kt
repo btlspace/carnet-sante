@@ -114,7 +114,9 @@ object Fhir {
         require(mapping.values.distinct().size == mapping.values.size) { "Deux patients ne peuvent pas être fusionnés dans un même profil lors de cet import." }
         val entries = state.entries.toMutableList(); val documents = state.documents.toMutableList(); val dossiers = state.dossiers.toMutableList(); val links = state.links.toMutableList()
         val conflicts = mutableListOf<String>()
-        val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.toSet()
+        // A Binary an attachment links to is stored once, as the attachment's document, only when it became one (a PDF);
+        // any other linked Binary (an image…) is kept as its own record, like a Binary nothing links to.
+        val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.filter { it in preview.binaries }.toSet()
         preview.resources.filterNot { it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
             targets.forEach { profile ->
