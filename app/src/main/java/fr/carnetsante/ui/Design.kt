@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.carnetsante.core.Clinical
 import fr.carnetsante.core.ResultInput
+import fr.carnetsante.core.Vocabulary
 import java.util.Locale
 
 /*
@@ -107,15 +108,17 @@ enum class TagTone { ALERT, ACTIVE, NEUTRAL }
 }
 
 /** Tag of an HL7 flag: Élevé, Bas or Anormal. Results within range show nothing unless [showNormal]. */
+private fun interpretationLabel(code: String) = Vocabulary.interpretations.first { it.code == code }.label
+
 @Composable fun FlagTag(flag: String, modifier: Modifier = Modifier, showNormal: Boolean = false) {
     when (flag) {
         "H" -> StatusTag("Élevé", TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
         "L" -> StatusTag("Bas", TagTone.ALERT, Icons.Outlined.ArrowDownward, modifier)
         "A" -> StatusTag("Anormal", TagTone.ALERT, Icons.Outlined.PriorityHigh, modifier)
-        // Critical codes from an imported file keep their own wording.
-        "HH" -> StatusTag("Très élevé", TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
-        "LL" -> StatusTag("Très bas", TagTone.ALERT, Icons.Outlined.ArrowDownward, modifier)
-        "AA" -> StatusTag("Anormal (critique)", TagTone.ALERT, Icons.Outlined.PriorityHigh, modifier)
+        // Critical codes from an imported file keep their own wording, the same as in the PDF (Vocabulary.interpretations).
+        "HH" -> StatusTag(interpretationLabel("HH"), TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
+        "LL" -> StatusTag(interpretationLabel("LL"), TagTone.ALERT, Icons.Outlined.ArrowDownward, modifier)
+        "AA" -> StatusTag(interpretationLabel("AA"), TagTone.ALERT, Icons.Outlined.PriorityHigh, modifier)
         "N" -> if (showNormal) StatusTag("Dans les normes", TagTone.ACTIVE, Icons.Outlined.Check, modifier)
     }
 }
