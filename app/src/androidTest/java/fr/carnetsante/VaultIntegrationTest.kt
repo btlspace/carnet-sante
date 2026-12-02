@@ -90,6 +90,43 @@ class VaultIntegrationTest {
             third.close()
         } finally { root.deleteRecursively(); key.fill(0) }
     }
+    /**
+     * Every kind of data, written by the targeted write one change at a time, reads back the same after the vault is closed:
+     * profiles, records, a PDF, dossiers and links, directory cards, Health Connect settings and pending deletions.
+     */
+    @Test fun everyKindOfDataSurvivesReopen() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }
+        val key = Crypto.randomKey()
+        try {
+            val repo = VaultRepository(context, root, key)
+            repo.open()
+            repo.update { it.copy(profiles = listOf(Profile("adult", "Adult"), Profile("child", "Child"))) }
+            repo.update { s -> s.copy(profiles = s.profiles.map { if (it.id == "adult") it.copy(name = "Adulte", birthDate = "1980-03-12") else it }) }
+            repo.update { it.copy(entries = it.entries + Clinical.create("adult", ClinicalInput(Category.ALLERGY, "Pénicilline", "2010"), id = "allergy")) }
+            repo.update { it.copy(entries = it.entries + Clinical.create("child", ClinicalInput(Category.VACCINE, "ROR", "2025-10-20"), id = "vaccine")) }
+            repo.addPdf("adult", ClinicalInput(Category.EXAM, "Radio", "2026-11-02"), "radio.pdf", "%PDF-1.4\n%%EOF\n".toByteArray())
+            repo.update { it.copy(dossiers = it.dossiers + Dossier("d1", "adult", "Genou")) }
+            repo.update { it.link("d1", "allergy") }
+            repo.update { Directory.save(it, DirectoryItem("p1", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405")) }
+            repo.update { Directory.save(it, DirectoryItem("m1", DirectoryKind.MEDICATION, "Doliprane", profileId = "adult", form = "comprimé",
+                stock = listOf(StockEvent("s1", "2026-12-01T08:00:00+01:00", 16.0)))) }
+            repo.update { it.copy(sync = it.sync.copy(profileId = "adult", readTypes = setOf("Weight"), lastSync = "2026-12-01T08:00:00Z")) }
+            repo.update { it.copy(pendingDeletes = listOf(PendingDelete("adult", "Weight", "old"))) }
+            val before = repo.state.value
+            repo.close()
+            val reopened = VaultRepository(context, root, key)
+            reopened.open()
+            val after = reopened.state.value
+            assertEquals(before.profiles.toSet(), after.profiles.toSet()); assertEquals(before.entries.toSet(), after.entries.toSet())
+            assertEquals(before.documents.toSet(), after.documents.toSet()); assertEquals(before.dossiers.toSet(), after.dossiers.toSet())
+            assertEquals(before.links.toSet(), after.links.toSet()); assertEquals(before.directory.toSet(), after.directory.toSet())
+            assertEquals(before.sync, after.sync); assertEquals(before.pendingDeletes, after.pendingDeletes)
+            val pdf = after.documents.single()
+            assertEquals("%PDF-1.4\n%%EOF\n", reopened.readDocument(pdf.id, "adult").decodeToString())
+            reopened.close()
+        } finally { root.deleteRecursively(); key.fill(0) }
+    }
     @Test fun targetedWritesSurviveReopen() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }
