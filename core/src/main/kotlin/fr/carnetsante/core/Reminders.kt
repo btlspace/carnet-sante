@@ -232,6 +232,12 @@ object Reminders {
     fun isDose(schedule: ReminderSchedule, occurrence: String, zone: ZoneId): Boolean =
         runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull()?.let { isDose(schedule, it, zone) } == true
 
+    /**
+     * Of the doses [shown] in notifications of [schedule] (ISO date-times with offset), those it no longer has ([isDose]):
+     * their notifications are removed when the schedule changes, since an answer to them would be dropped.
+     */
+    fun outdated(schedule: ReminderSchedule, shown: List<String>, zone: ZoneId): List<String> = shown.filterNot { isDose(schedule, it, zone) }
+
     private fun isDose(schedule: ReminderSchedule, scheduled: OffsetDateTime, zone: ZoneId): Boolean {
         val at = scheduled.toInstant()
         val inZone = doses(schedule, scheduled.atZoneSameInstant(zone).toLocalDate(), zone).any { it.toInstant() == at }

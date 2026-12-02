@@ -23,7 +23,7 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
 
     /**
      * Sets the alarm of every stored schedule, keeping a dose armed but not delivered yet, and cancels the alarms and
-     * notifications of the treatments that are gone.
+     * notifications of the treatments that are gone, and the notifications of doses a schedule no longer has.
      */
     fun apply(now: ZonedDateTime = ZonedDateTime.now()) {
         synchronized(LOCK) {
@@ -33,6 +33,8 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
                 cancel(intent(id, snooze = false)); cancel(intent(id, snooze = true))
                 ReminderNotifications.cancelAll(context, id)
             }
+            // A notification on screen for a dose the schedule no longer has (its time changed) goes: its answer would be dropped.
+            schedules.forEach { s -> Reminders.outdated(s, ReminderNotifications.shown(context, s.id), now.zone).forEach { ReminderNotifications.cancel(context, s.id, it) } }
             // A treatment without schedule keeps only its answers given in the app, for a reminder switched on afterwards.
             store.setAlarms(schedules.map { arm(it, armed[it.id], now) } + (armed - ids).values.mapNotNull { Reminders.unscheduled(it, now) })
         }

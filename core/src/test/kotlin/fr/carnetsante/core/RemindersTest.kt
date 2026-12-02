@@ -380,4 +380,11 @@ class RemindersTest {
         val s = state(treatment("a", times = "09:00"))
         assertEquals(s, Reminders.merge(s, listOf(PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:12:00+01:00")), paris))
     }
+    @Test fun shownRemindersOfAChangedTimeAreOutdated() {
+        // 08:00 and 20:00 on screen, then the times changed to 09:00 and 20:00: only the 08:00 notification goes.
+        val moved = Reminders.schedules(state(treatment("a", times = "09:00,20:00"))).single()
+        val shown = listOf("2026-12-01T08:00:00+01:00", "2026-11-30T20:00:00+01:00")
+        assertEquals(listOf("2026-12-01T08:00:00+01:00"), Reminders.outdated(moved, shown, paris))
+        assertEquals(emptyList(), Reminders.outdated(moved, listOf("2026-11-30T20:00:00+01:00"), paris))
+    }
 }
