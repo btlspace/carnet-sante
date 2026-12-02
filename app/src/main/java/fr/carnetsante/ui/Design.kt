@@ -109,9 +109,9 @@ enum class TagTone { CRITICAL, ALERT, ACTIVE, NEUTRAL }
     }
 }
 
-/** Tag of an HL7 flag: Élevé, Bas or Anormal. Results within range show nothing unless [showNormal]. */
 private fun interpretationLabel(code: String) = Vocabulary.interpretations.first { it.code == code }.label
 
+/** Tag of an HL7 flag: Élevé, Bas or Anormal, and Très élevé, Très bas or Anormal on the solid fill when critical. Results within range show nothing unless [showNormal]. */
 @Composable fun FlagTag(flag: String, modifier: Modifier = Modifier, showNormal: Boolean = false) {
     when (flag) {
         "H" -> StatusTag("Élevé", TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
