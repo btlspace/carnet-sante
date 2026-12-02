@@ -159,7 +159,7 @@ import java.time.ZonedDateTime
 }
 
 /** One mood note: its face, its level, then the time and the factors that were set. */
-@Composable private fun MoodRow(entry: Entry, onClick: () -> Unit) {
+@Composable internal fun MoodRow(entry: Entry, onClick: () -> Unit) {
     val level = Journal.level(entry)
     val time = Dates.localDateTime(entry.date)?.toLocalTime()?.let(Dates::time).orEmpty()
     ListRow(JournalData.levelLabel(level), supporting = listOf(time, JournalData.factorsLine(entry)).filter { it.isNotBlank() }.joinToString(" · "), onClick = onClick,

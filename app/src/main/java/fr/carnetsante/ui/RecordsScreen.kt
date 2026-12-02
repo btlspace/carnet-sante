@@ -322,12 +322,13 @@ private fun emptyText(category: Category) = when (category) {
     else -> "Rien dans cette rubrique pour l'instant."
 }
 
+/** What can be added to the record: a PDF, then each category. Without [showPdf], for Accueil, neither the PDF card nor the sentence about measures. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit) {
+@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au carnet", style = MaterialTheme.typography.titleLarge)
-            CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
+            if (showPdf) CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Icon(Icons.Outlined.UploadFile, null, Modifier.size(32.dp))
                     Column(Modifier.weight(1f)) {
@@ -348,7 +349,7 @@ private fun emptyText(category: Category) = when (category) {
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Text("Les mesures (tension, glycémie…) se saisissent dans l'onglet Mesures, le poids et la taille dans votre profil (touchez votre nom en haut de l'écran, puis Profil et réglages).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (showPdf) Text("Les mesures (tension, glycémie…) se saisissent dans l'onglet Mesures, le poids et la taille dans votre profil (touchez votre nom en haut de l'écran, puis Profil et réglages).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

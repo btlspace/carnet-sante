@@ -1,0 +1,317 @@
+package fr.carnetsante.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.carnetsante.*
+import fr.carnetsante.core.*
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/**
+ * Everything the page draws, built once per snapshot and minute. [backup] gives the wording of a backup alert; [showMood] and
+ * [showNight] switch the mood and the night of « Aujourd'hui » off (for an animal profile).
+ */
+data class HomeModel(val greeting: String, val date: String, val alerts: List<HomeAlert>, val doses: List<Dose>, val oneOffs: List<Entry>,
+    val moods: List<Entry>, val night: Night?, val wakeDate: LocalDate, val tiles: List<HomeTile>, val now: ZonedDateTime,
+    val showMood: Boolean = true, val showNight: Boolean = true, val backup: BackupState = BackupState())
+
+/** What the page asks for; every callback is a plain lambda so the content can be tested without a view model. */
+class HomeActions(val onAlert: (HomeAlert) -> Unit, val onAllowNotifications: () -> Unit, val onBackupLater: () -> Unit,
+    val onAnswer: (Dose, String) -> Unit, val onOpenEntry: (String) -> Unit, val onMood: (Int) -> Unit, val onNightNote: () -> Unit,
+    val onAddIntake: () -> Unit, val onAddMeasure: () -> Unit, val onAddDocument: () -> Unit, val onAddOther: () -> Unit,
+    val onTile: (String) -> Unit, val onAllTracking: () -> Unit)
+
+/** The model of Accueil for [profileId] at [now]: greeting, alerts, today's doses, moods and night, and the tiles. */
+private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime, zone: ZoneId, notificationsOn: Boolean, backup: BackupState): HomeModel {
+    val today = now.toLocalDate()
+    val advice = BackupPolicy.advice(backup, today, snapshot.profiles.isNotEmpty())
+    val doses = Reminders.dueOn(snapshot, profileId, today, zone)
+    // Intakes of today that answer none of today's doses: written by hand, or for another day's dose.
+    val answers = doses.mapNotNull { it.intake?.id }.toSet()
+    val oneOffs = JournalData.intakes(snapshot, profileId).filter { it.id !in answers && Periods.localDay(it.date, zone) == today }
+    return HomeModel(
+        greeting = HomeData.greeting(snapshot.profiles.find { it.id == profileId }?.name.orEmpty()), date = Dates.display(today.toString()),
+        alerts = HomeData.alerts(snapshot, profileId, today, zone, notificationsOn, advice), doses = doses, oneOffs = oneOffs,
+        moods = JournalData.moodsOn(snapshot, profileId, today, zone), night = Sleep.night(snapshot, profileId, today, zone), wakeDate = today,
+        tiles = HomeData.tiles(snapshot, profileId, today, zone), now = now, backup = backup,
+    )
+}
+
+/**
+ * Accueil: today. What needs attention, what there is to do today and the common additions, without changing tab. It owns
+ * the forms and dialogs these open; [onPick] opens the PDF picker, [onOpenSeries] a measure's series in Suivi, [onTracking]
+ * the Suivi tab.
+ */
+@Composable fun HomeScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onOpenSeries: (String) -> Unit, onTracking: () -> Unit) {
+    var newMood by remember { mutableStateOf<Int?>(null) }
+    var sleepNote by remember { mutableStateOf(false) }
+    var newIntake by remember { mutableStateOf(false) }
+    var addingMeasure by remember { mutableStateOf(false) }
+    var newType by remember { mutableStateOf<String?>(null) }
+    var addingOther by remember { mutableStateOf(false) }
+    var newEntry by remember { mutableStateOf<Category?>(null) }
+    var detailId by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Entry?>(null) }
+    var openedKey by remember { mutableStateOf<String?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    val zone = ZoneId.systemDefault()
+    // Ticks on each minute: « À venir » turns into « À confirmer » on time, and the page moves to the new day after midnight.
+    val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
+    val today = now.toLocalDate()
+    val backup by vm.backups.state.collectAsStateWithLifecycle()
+    val notificationsOn = ui.reminderAccess.notifications
+    val model = remember(ui.snapshot, ui.selectedProfile, now, backup, notificationsOn) { homeModel(ui.snapshot, ui.selectedProfile, now, zone, notificationsOn, backup) }
+    val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
+    val actions = HomeActions(
+        onAlert = { alert ->
+            when (alert) {
+                is HomeAlert.LowStock -> openedKey = alert.card.key
+                is HomeAlert.AbnormalReport -> detailId = alert.report.id
+                is HomeAlert.Booster -> detailId = alert.due.entry.id
+                HomeAlert.NotificationsOff -> onAllowNotifications()
+                is HomeAlert.Backup -> exporting = true
+            }
+        },
+        onAllowNotifications = onAllowNotifications, onBackupLater = vm::snoozeBackup,
+        onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },
+        onOpenEntry = { detailId = it }, onMood = { newMood = it }, onNightNote = { sleepNote = true },
+        onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { addingOther = true },
+        onTile = onOpenSeries, onAllTracking = onTracking,
+    )
+    HomeContent(model, ui.busy, actions)
+
+    newMood?.let { level -> MoodForm(null, level, onDismiss = { newMood = null }) { vm.saveEntry(it); newMood = null } }
+    if (sleepNote) {
+        val prior = model.night?.note
+        SleepNoteForm(prior, today, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
+            if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); sleepNote = false
+        }
+    }
+    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
+    if (addingMeasure) AddMeasureSheet(onDismiss = { addingMeasure = false }) { addingMeasure = false; newType = it }
+    newType?.let { type ->
+        EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
+    }
+    if (addingOther) AddRecordSheet(onDismiss = { addingOther = false }, onPdf = { addingOther = false; onPick("pdf") }, onCategory = { addingOther = false; newEntry = it }, showPdf = false)
+    newEntry?.let { c ->
+        EntryForm(null, c, onDismiss = { newEntry = null }, notificationsOff = !notificationsOn, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); newEntry = null }
+    }
+    detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
+    editing?.let { e ->
+        when (e.category) {
+            Category.SLEEP -> {
+                val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(today)
+                SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
+                    onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            }
+            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            Category.MOOD -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            // A report or a vaccine opened from « À surveiller ».
+            else -> EntryForm(e, onDismiss = { editing = null }, notificationsOff = !notificationsOn, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editing = null }
+        }
+    }
+    // Found again after each change: a rename or a merge gives the card another key. While a save is running the card may
+    // have no key yet: the last one shown stays open meanwhile.
+    val lastCard = remember { arrayOfNulls<DirectoryCard>(1) }
+    openedKey?.let { key ->
+        (Directory.cards(ui.snapshot, DirectoryKind.MEDICATION, ui.selectedProfile).find { it.key == key }?.also { lastCard[0] = it } ?: lastCard[0]?.takeIf { ui.busy })
+            ?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) }
+    }
+    if (exporting) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, initialFormat = "backup") { format, selection, password ->
+        vm.export(format, selection, password); exporting = false
+    }
+}
+
+/** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
+@Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions) {
+    val intakes = model.doses.isNotEmpty() || model.oneOffs.isNotEmpty()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item("greeting") { HomeGreeting(model.greeting, model.date) }
+        if (model.alerts.isNotEmpty()) item("alerts") { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) }
+        if (intakes || model.showMood || model.showNight) item("today") { HomeToday(model, busy, actions) }
+        item("add") { HomeAdd(busy, actions) }
+        if (model.tiles.isNotEmpty()) item("tiles") { HomeTiles(model.tiles, actions) }
+    }
+}
+
+/** « Bonjour Sam » and the date in full. */
+@Composable private fun HomeGreeting(greeting: String, date: String) {
+    Column(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)) {
+        Text(greeting, style = MaterialTheme.typography.headlineMedium)
+        Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** « 12 mars 2026 » from a stored date, without its time. */
+private fun alertDay(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
+
+/** The icon of an alert, on a light circle of the alert card. */
+@Composable private fun AlertBadge(icon: ImageVector) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** One row of « À surveiller »: what it says and where a tap leads. */
+@Composable private fun AlertRow(alert: HomeAlert, backup: BackupState, today: LocalDate, actions: HomeActions) {
+    val open = { actions.onAlert(alert) }
+    when (alert) {
+        is HomeAlert.LowStock -> {
+            val (card, stock) = alert.card to alert.stock
+            ListRow(if (stock.remaining <= 0.0) "${card.name} épuisé" else "${card.name} bientôt à court", supporting = stockLine(card, stock), onClick = open, chevron = true,
+                leading = { AlertBadge(Icons.Outlined.Inventory2) })
+        }
+        is HomeAlert.AbnormalReport -> ListRow(if (alert.count > 1) "${alert.count} résultats hors normes" else "1 résultat hors normes",
+            supporting = "${alert.report.title} · ${alertDay(alert.report)}", onClick = open, chevron = true, leading = { AlertBadge(Icons.Outlined.ArrowUpward) })
+        is HomeAlert.Booster -> ListRow(alert.due.entry.title, supporting = boosterText(alert.due, today), onClick = open, chevron = true,
+            leading = { AlertBadge(Category.VACCINE.icon) })
+        HomeAlert.NotificationsOff -> ListRow("Les notifications sont désactivées", supporting = "Les rappels ne s'afficheront pas", onClick = open, chevron = true,
+            leading = { AlertBadge(Icons.Outlined.NotificationsOff) }, trailing = { TextButton(onClick = actions.onAllowNotifications) { Text("Autoriser") } })
+        is HomeAlert.Backup -> ListRow(BackupPolicy.title(backup, alert.advice, today), supporting = BackupPolicy.text(backup, alert.advice), onClick = open, chevron = true,
+            leading = { AlertBadge(Icons.Outlined.Shield) }, trailing = { TextButton(onClick = actions.onBackupLater) { Text("Plus tard") } })
+    }
+}
+
+/** « À surveiller »: one card, one row per alert; beyond [HomeData.ALERT_ROWS], a last row shows the others in place. */
+@Composable private fun HomeAlerts(alerts: List<HomeAlert>, backup: BackupState, today: LocalDate, actions: HomeActions) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded || alerts.size <= HomeData.ALERT_ROWS) alerts else alerts.take(HomeData.ALERT_ROWS)
+    val hidden = alerts.size - shown.size
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("À surveiller")
+        CarnetCard(color = MaterialTheme.colorScheme.errorContainer, border = false) {
+            shown.forEachIndexed { index, alert -> if (index > 0) RowDivider(); AlertRow(alert, backup, today, actions) }
+            if (hidden > 0) {
+                RowDivider()
+                ListRow(if (hidden == 1) "Voir l'autre" else "Voir les $hidden autres", strong = false, onClick = { expanded = true }, chevron = true)
+            }
+        }
+    }
+}
+
+/**
+ * « Aujourd'hui »: the doses and the intakes of the day, the mood faces and today's notes, and last night. Each block is
+ * absent on its own: no dose nor intake today, or [HomeModel.showMood] / [HomeModel.showNight] off.
+ */
+@Composable private fun HomeToday(model: HomeModel, busy: Boolean, actions: HomeActions) {
+    // Doses and intakes written by hand, in the order of the day.
+    val rows = model.doses.map { it.scheduled.toInstant() to (it as Any) } + model.oneOffs.map { (HealthData.instant(it) ?: java.time.Instant.EPOCH) to (it as Any) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("Aujourd'hui")
+        CarnetCard {
+            // A divider before each block but the first.
+            var drawn = false
+            rows.sortedBy { it.first }.forEach { (_, row) ->
+                if (drawn) RowDivider(); drawn = true
+                if (row is Dose) DoseRow(row, model.now, busy, onAnswer = { actions.onAnswer(row, it) }, onOpen = { actions.onOpenEntry(it.id) })
+                else (row as Entry).let { e -> IntakeRow(e) { actions.onOpenEntry(e.id) } }
+            }
+            if (model.showMood) {
+                if (drawn) RowDivider(); drawn = true
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("Comment allez-vous aujourd'hui ?", style = MaterialTheme.typography.titleMedium)
+                    MoodPicker(null, { if (!busy) actions.onMood(it) }, showPrompt = false)
+                }
+                model.moods.forEach { e -> RowDivider(); MoodRow(e) { actions.onOpenEntry(e.id) } }
+            }
+            if (model.showNight) {
+                if (drawn) RowDivider(); drawn = true
+                NightRow(model.night, busy, actions)
+            }
+        }
+    }
+}
+
+/** Last night as one row: its duration when known, then the note, or « Noter ma nuit » to write it. */
+@Composable private fun NightRow(night: Night?, busy: Boolean, actions: HomeActions) {
+    val note = night?.note
+    val title = if (night != null && night.sessions.isNotEmpty()) "Nuit dernière · ${Sleep.duration(night.asleepMinutes)}" else "Nuit dernière"
+    val supporting = if (note == null) "Noter ma nuit" else listOf(Journal.summary(note), note.notes).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Voir ma note" }
+    ListRow(title, supporting = supporting, chevron = true, leading = { IconBadge(Icons.Outlined.Bedtime, Category.SLEEP.tone()) },
+        onClick = { if (note != null) actions.onOpenEntry(note.id) else if (!busy) actions.onNightNote() })
+}
+
+/** « Ajouter »: four buttons on one row, disabled while a task runs. */
+@Composable private fun HomeAdd(busy: Boolean, actions: HomeActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("Ajouter")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AddButton("Une prise", Icons.Outlined.Medication, !busy, Modifier.weight(1f), actions.onAddIntake)
+            AddButton("Une mesure", Icons.Outlined.MonitorHeart, !busy, Modifier.weight(1f), actions.onAddMeasure)
+            AddButton("Un document", Icons.Outlined.UploadFile, !busy, Modifier.weight(1f), actions.onAddDocument)
+            AddButton("Autre", Icons.Outlined.Add, !busy, Modifier.weight(1f), actions.onAddOther)
+        }
+    }
+}
+
+/** One button of « Ajouter »: the icon in a primary circle, the label under it. */
+@Composable private fun AddButton(label: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    CarnetCard(modifier) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 96.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(if (enabled) scheme.primary else scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant)
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** « En un coup d'œil »: « Tout le suivi » on the label, then the tiles two per row. */
+@Composable private fun HomeTiles(tiles: List<HomeTile>, actions: HomeActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("En un coup d'œil", Modifier.weight(1f))
+            TextButton(onClick = actions.onAllTracking) { Text("Tout le suivi") }
+        }
+        tiles.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { tile -> TileCard(tile, Modifier.weight(1f)) { actions.onTile(tile.type) } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** A tile: label and date, the last value, and the 30-day sparkline when there are two points. Read as « label, value, date ». */
+@Composable private fun TileCard(tile: HomeTile, modifier: Modifier, onClick: () -> Unit) {
+    val label = HealthData.label(tile.type)
+    val description = "$label, ${tile.value}, ${tile.date}"
+    CarnetCard(modifier, onClick = onClick) {
+        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("$label · ${tile.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (tile.points.size >= 2) Sparkline(tile.points, Modifier.fillMaxWidth().height(28.dp).padding(top = 4.dp), color = measureTone(tile.type).content)
+        }
+    }
+}
