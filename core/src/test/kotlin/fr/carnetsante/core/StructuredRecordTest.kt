@@ -267,6 +267,13 @@ class StructuredRecordTest {
         assertTrue(csv[1].contains("\"Bilan — Troponine\",\"\",\"0,0004\",\"µg/L\""), csv[1])
         assertTrue(csv[2].contains("\"Bilan — Glycémie\",\"\",\"1,23456\",\"g/L\""), csv[2])
         assertTrue(csv[3].contains("\"Bilan — CRP\",\"<\",\"0,5\",\"mg/L\""), csv[3])
+        // A single imported lab observation: same columns, same number format, no scientific notation.
+        fun observation(id: String, value: Double, comparator: String) = Entry(id = id, profileId = "p", category = Category.LAB, title = "Observation $id", date = "2026-11-18", source = Source.FHIR,
+            resource = buildJsonObject { put("resourceType", "Observation"); put("status", "final"); put("code", buildJsonObject { put("text", "Observation $id") })
+                put("valueQuantity", buildJsonObject { put("value", value); put("unit", "mg/L"); if (comparator.isNotEmpty()) put("comparator", comparator) }) })
+        val single = Exports.csv(Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(observation("crp", 0.5, "<"), observation("tiny", 0.0004, ""))), Selection("p")).getValue("lab.csv").lines()
+        assertTrue(single.any { it.contains("\"Observation crp\",\"<\",\"0,5\",\"mg/L\"") }, single.toString())
+        assertTrue(single.any { it.contains("\"Observation tiny\",\"\",\"0,0004\",\"mg/L\"") }, single.toString())
     }
     @Test fun criticalFlagsCountAsAbnormalAndKeepTheirCode() {
         fun withFlag(code: String) = Clinical.result(buildJsonObject {
