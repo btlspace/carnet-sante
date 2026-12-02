@@ -38,3 +38,40 @@
 
 - User configured the four signing secrets in GitHub environment `dev`. Run 44187519239 failed with “Secrets de signature manquants” because the release job did not select an environment.
 - Bound only the release job to `environment: dev`; main-only and successful-build guards remain in place. Updated the setup script and configuration documentation to use the same environment. No signing values were changed or read.
+
+## Interface et ergonomie — 2026-11-18
+
+- User request: date picker for birth dates, a less constraining lock (no relock when switching apps or importing a document), and a general UI/UX overhaul.
+- Lock: replaced the unconditional lock in `onStop` with a configurable grace period (immediate, 1, 5 or 15 min; 5 min by default, stored in plain preferences because it must be readable while locked). File pickers, export destination, Health Connect screens and the privacy page always get at least 5 min. Rotation no longer locks. Expiry is re-checked on return in case the timer was frozen; biometric prompt reopens automatically after an automatic lock.
+- Dates: Material date and time pickers replace every typed ISO date (birth date, entries, PDF classification, journal filters). Measures build the FHIR dateTime from the local date, time and device offset; other entries choose day, month or year precision. Untouched dates keep their original text on edit. Decimal commas are accepted.
+- UI: complete light/dark colour schemes (the Material defaults were lavender), category icons and colours, profile switcher in the top bar with a bottom sheet, “Ajouter” button with a category sheet, month-grouped journal with quick category chips, full-screen forms and details, Snackbar messages, regrouped settings, clearer trends and PDF viewer.
+- Verification: the Android SDK and Google Maven are unreachable from this session. The UI sources were compiled against Compose Multiplatform 1.8.2 (same Material 3 API level as the BOM) and rendered to screenshots for visual review; date and lock logic are covered by new JVM tests (`DatesAndLockTest`). The authoritative Android build, lint and tests run in GitHub Actions on the pull request, which now also publishes a test APK.
+
+## Organisation façon application santé — 2026-11-18
+
+- User request: view data of the same type together (like Health Connect medical records or OpenVitals), keep sport sessions out of the medical record, stop showing Health Connect duplicates, and move weight and height to the profile. "Une véritable app fonctionnelle et pas un fouillis fourre-tout."
+- Navigation was then Carnet / Mesures / Suivis / Profil (since 2026-12-01 it is Carnet / Mesures / Journal / Suivis, and the profile page opens from the name at the top of the screen, then « Profil et réglages »). The single mixed journal, the floating "Ajouter" button and the Tendances tab are gone.
+- Carnet: one card per medical category (care, then results and documents) with count and last date; each opens a list grouped by year. Lab results also get a per-analyte view with a chart. Search covers medical records only. Measures, activity and sport never appear there.
+- Mesures: vital signs by type (tension, fréquence cardiaque, glycémie, SpO₂, température) with last value and 30-day sparkline, then imported numeric observations, then activity and sleep. Each type opens a screen with last value and change, period selector (30 days, 6 months, 1 year, all), daily chart, min/mean/max and history. Steps are shown as daily totals (and Health Connect's own totals for today, 7 and 30 days); nights count for the wake-up day.
+- Profil (now the « Profil et réglages » page, no longer a tab): identity, weight, height and BMI (each opening its history), family members, settings, privacy, lock, profile deletion. Settings became a sub-screen of the profile.
+- Duplicates (`HealthData`): point readings of one type at the same minute with the same value are shown once (manual entry, then FHIR, then Health Connect); period readings (steps, sleep, exercise) that mostly overlap a longer one are dropped. Display only: the vault keeps every record, so sync and export are unchanged. Linking to a follow-up folder now lists medical records only.
+- Verification: same approach as above (Compose Multiplatform compile and rendered screenshots, JVM tests). New `HealthDataTest` covers duplicate readings, overlapping sessions, daily sums, blood-pressure means, LOINC recognition, BMI and formatting.
+
+
+## Catégories, types de données et listes — 2026-11-19
+
+- User request: review categories, data types and drop-down lists, and allow several measurements of different kinds on one record (a blood test with many results).
+- Lab reports are now FHIR `DiagnosticReport`s with contained `Observation`s: number (unit, comparator), qualitative or text, lab reference range, automatic or chosen flag. Catalogue of common analytes with LOINC codes and synonyms (`Vocabulary`), ten panel templates, per-analyte follow-up across reports. LOINC is only set when the unit matches the analyte's kind.
+- Each record category has its own fields with drop-down lists or suggestions (`Vocabulary.fields`), mapped to standard R4 elements. Older single-value lab observations and Procedure exams stay readable and convert on edit; no migration.
+- Carnet reorganised: medical profile, consultations and results, documents. Treatments, allergies and history listed current first.
+- A lab/exam PDF becomes a structured report when results or details are added; exported as `presentedForm` and re-imported as the attachment.
+- Verification: 49 JVM tests including HAPI R4 validation of every category with its new fields; Android build, lint and unit tests green in GitHub Actions; desktop Compose renders reviewed.
+
+## Nouveau système de design et vue Historique — 2026-12-01
+
+- User request: implement the validated design mockup, and add a timeline view for vaccinations, consultations, reports and the rest.
+- Design system (`Theme.kt`, `Fonts.kt`, `Design.kt`): pale green-grey ground, white bordered cards, pine green accent, rust for out-of-range values (always with a word and an icon), Figtree variable font with tabular figures (OFL licence in `docs/licenses`), 12 and 20 dp radii. Shared pieces: `CarnetCard`, `SectionLabel`, `ListRow`, `StatusTag`, `FlagTag`, `RangeBar`.
+- Carnet: Résumé / Historique switch. Résumé shows "L'essentiel" (current allergies, treatments, history), an alert when the latest lab report has out-of-range results, and a grid of categories. Historique is a timeline of every medical record by year, most recent first, with category filter chips.
+- Biology: "Par analyse / Par bilan", out-of-range analytes first with their position against the lab range. Analyte screen with latest value, change since the previous result, chart with the normal band, history. Report details list out-of-range results first.
+- Forms: filled "Enregistrer" button, chips for short choice lists, compact result rows that expand for details, exact date by default with "Je ne connais que le mois ou l'année".
+- Verification: 4 new JVM tests in `RecordOrganisationTest` (range position, timeline, summary, change between results); 13 screens rendered with desktop Compose and reviewed against the mockup; Android build, lint and tests run in GitHub Actions on the pull request.

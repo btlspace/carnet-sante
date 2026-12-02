@@ -1,7 +1,9 @@
 package fr.carnetsante.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,194 +11,322 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Input
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
 import fr.carnetsante.core.*
 
+private data class Tab(val title: String, val icon: ImageVector)
+private val tabs = listOf(
+    Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
+    Tab("Journal", Icons.Outlined.Today), Tab("Suivis", Icons.Outlined.FolderOpen),
+)
+private const val JOURNAL_TAB = 2
+
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun CarnetApp(vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit) {
+@Composable fun CarnetApp(
+    vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
+    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit,
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    if (!ui.unlocked) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().padding(28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Spacer(Modifier.height(48.dp))
-                Icon(Icons.Outlined.HealthAndSafety, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Votre santé,\nà vos côtés.", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                Text("Carnet Santé", style = MaterialTheme.typography.titleLarge)
-                Text("Vos documents, vos mesures et les suivis de votre famille, réunis dans un coffre sur ce téléphone.", style = MaterialTheme.typography.bodyLarge)
-                Card { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Privé, par nature", style = MaterialTheme.typography.titleMedium)
-                    Text("Données chiffrées · Sans compte · Disponible hors ligne")
-                    Text("Le code ou la biométrie Android ouvre tous les profils de ce coffre.", style = MaterialTheme.typography.bodySmall)
-                } }
-                Button(onClick = onUnlock, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Outlined.LockOpen, null); Spacer(Modifier.width(10.dp)); Text("Ouvrir mon carnet") }
-                if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                ui.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        }
-        return
-    }
-    var tab by remember { mutableIntStateOf(0) }
-    var profilesMenu by remember { mutableStateOf(false) }
+    if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The profile page (identity, body metrics, family, settings): opened from the profile sheet, full screen, without tabs.
+    var profilePage by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = profilePage) { profilePage = false }
+    var profileSheet by remember { mutableStateOf(false) }
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
+    val snackbar = remember { SnackbarHostState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
-    val titles = listOf("Carnet", "Dossiers", "Tendances", "Réglages")
-    val icons = listOf(Icons.Outlined.MedicalInformation, Icons.Outlined.FolderOpen, Icons.Outlined.ShowChart, Icons.Outlined.Settings)
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("Carnet Santé", fontWeight = FontWeight.SemiBold) }, actions = {
-            IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le coffre") }
-        })
-    }, bottomBar = {
-        NavigationBar { titles.forEachIndexed { index, title -> NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Icon(icons[index], null) }, label = { Text(title) }) } }
-    }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    FilledTonalButton(onClick = { profilesMenu = true }) { Icon(Icons.Outlined.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text(profile?.name ?: "Choisir un profil"); Icon(Icons.Outlined.ExpandMore, null) }
-                    DropdownMenu(expanded = profilesMenu, onDismissRequest = { profilesMenu = false }) {
-                        ui.snapshot.profiles.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { profilesMenu = false; vm.selectProfile(p.id) }) }
-                        HorizontalDivider()
-                        DropdownMenuItem(text = { Text("Ajouter un profil") }, onClick = { profilesMenu = false; editingProfile = null; profileForm = true })
-                        if (profile != null) DropdownMenuItem(text = { Text("Modifier ce profil") }, onClick = { profilesMenu = false; editingProfile = profile; profileForm = true })
+    // A reminder notification was tapped: its dose is answered from the Journal tab.
+    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; tab = JOURNAL_TAB } }
+    LaunchedEffect(ui.message) {
+        val message = ui.message ?: return@LaunchedEffect
+        snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
+        vm.message(null)
+    }
+    Scaffold(
+        topBar = {
+            if (profilePage) Column {
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else Column {
+                TopAppBar(
+                    title = {
+                        if (profile != null) ProfileSwitcher(profile) { profileSheet = true }
+                        else Text("Carnet Santé", fontWeight = FontWeight.SemiBold)
+                    },
+                    actions = { IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") } },
+                )
+                if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+            }
+        },
+        bottomBar = {
+            if (!profilePage) NavigationBar {
+                tabs.forEachIndexed { index, item ->
+                    NavigationBarItem(selected = tab == index || (index == 0 && tab !in tabs.indices), onClick = { tab = index }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            if (profilePage) key(ui.selectedProfile) {
+                ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
+                    onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms, onBack = { profilePage = false })
+            } else if (profile == null) {
+                // Without a profile, the page still leads to the settings: restoring a backup, importing.
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                    EmptyState("Bienvenue dans votre carnet", "Commencez par votre profil, puis ajoutez ceux des membres de votre famille.", Icons.Outlined.FamilyRestroom) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { editingProfile = null; profileForm = true }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
+                            OutlinedButton(onClick = { profilePage = true }) { Icon(Icons.Outlined.Settings, null); Spacer(Modifier.width(8.dp)); Text("Réglages et sauvegardes") }
+                        }
                     }
-                }
-                Text("COFFRE LOCAL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            }
-            if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
-            ui.message?.let { message ->
-                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(message, Modifier.weight(1f).padding(vertical = 10.dp), style = MaterialTheme.typography.bodySmall)
-                    IconButton(onClick = { vm.message(null) }) { Icon(Icons.Outlined.Close, "Fermer le message") }
-                }
-            }
-            if (profile == null && tab != 3) {
-                EmptyState("Bienvenue dans votre carnet", "Créez votre profil, puis ceux des membres de votre famille.") {
-                    Button(onClick = { editingProfile = null; profileForm = true }) { Text("Créer un profil") }
                 }
             } else key(ui.selectedProfile, tab) {
                 when (tab) {
-                    0 -> JournalScreen(ui, vm, onPick)
-                    1 -> DossiersScreen(ui, vm)
-                    2 -> TrendsScreen(ui)
-                    3 -> SettingsScreen(ui, vm, onPick, onHealthPermission, onHealthSettings)
+                    1 -> MeasuresScreen(ui, vm)
+                    JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
+                    3 -> DossiersScreen(ui, vm, onAllowNotifications)
+                    else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                 }
             }
         }
     }
+    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; profilePage = true }, onSelect = { profileSheet = false; vm.selectProfile(it) },
+        onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
+        onEdit = { profileSheet = false; editingProfile = profile; profileForm = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
-    ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.single { it.id == pending.profileId }.name, vm::discardImport, vm::savePdf) }
+    ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir) }
     if (ui.restoreBytes != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
+    ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
 
-@Composable fun EmptyState(title: String, text: String, action: @Composable () -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Icon(Icons.Outlined.Spa, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(title, style = MaterialTheme.typography.headlineSmall)
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        action()
-    }
-}
-
-@Composable fun JournalScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, fixedDossier: String? = null) {
-    var search by remember { mutableStateOf("") }; var category by remember { mutableStateOf<Category?>(null) }
-    var source by remember { mutableStateOf<Source?>(null) }; var from by remember { mutableStateOf("") }; var to by remember { mutableStateOf("") }
-    var filters by remember { mutableStateOf(false) }; var groups by remember { mutableStateOf(false) }
-    var form by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<Entry?>(null) }
-    var detailId by remember { mutableStateOf<String?>(null) }; var exporting by remember { mutableStateOf(false) }
-    val selection = Selection(ui.selectedProfile, category, from, to, fixedDossier, source, search)
-    val entries = ui.snapshot.select(selection)
-    Column {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(if (fixedDossier == null) "Le fil de votre santé" else "Éléments du dossier", style = MaterialTheme.typography.headlineSmall); Text("${entries.size} élément${if (entries.size > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall) }
-            IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter la sélection") }
-        }
-        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp), placeholder = { Text("Rechercher dans le carnet") }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true)
-        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = filters, onClick = { filters = !filters }, label = { Text("Filtres") }, leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp)) })
-            FilterChip(selected = groups, onClick = { groups = !groups }, label = { Text("Par rubrique") })
-        }
-        if (filters) Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceField("Rubrique", category?.name ?: "all", listOf("all" to "Toutes les rubriques") + Category.entries.map { it.name to it.label }) { category = if (it == "all") null else Category.valueOf(it) }
-            ChoiceField("Source", source?.name ?: "all", listOf("all" to "Toutes les sources") + Source.entries.map { it.name to it.label }) { source = if (it == "all") null else Source.valueOf(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { Field("Du (AAAA-MM-JJ)", from, { from = it }) }; Box(Modifier.weight(1f)) { Field("Au (AAAA-MM-JJ)", to, { to = it }) }
+@Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Spacer(Modifier.height(32.dp))
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.HealthAndSafety, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { editing = null; form = true }, enabled = !ui.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.Add, null); Text("Saisie") }
-            OutlinedButton(onClick = { onPick("pdf") }, enabled = !ui.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.AttachFile, null); Text("PDF") }
-        }
-        if (entries.isEmpty()) EmptyState("Votre histoire de santé commence ici", "Ajoutez une mesure, un événement ou un document. Vous pourrez ensuite les réunir dans un dossier de suivi.")
-        else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (groups) {
-                entries.groupBy { it.category }.forEach { (cat, records) ->
-                    item("header-${cat.name}") { Text(cat.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
-                    items(records, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
+            Text("Carnet Santé", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+            Text("Documents, mesures et suivis de toute la famille, réunis dans un coffre sur ce téléphone.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder()) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    LockFeature(Icons.Outlined.EnhancedEncryption, "Données chiffrées", "Rien ne quitte le téléphone sans votre accord.")
+                    LockFeature(Icons.Outlined.CloudOff, "Sans compte ni serveur", "Fonctionne entièrement hors ligne.")
+                    LockFeature(Icons.Outlined.Fingerprint, "Votre empreinte ou votre code", "Le déverrouillage Android ouvre tous les profils.")
                 }
-            } else items(entries, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onUnlock, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.Outlined.LockOpen, null); Spacer(Modifier.width(10.dp)); Text("Ouvrir mon carnet", style = MaterialTheme.typography.titleMedium)
+            }
+            if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            ui.message?.let { Notice(it, error = true) }
         }
     }
-    if (form) EntryForm(editing, onDismiss = { form = false }) { vm.saveEntry(it, editing); form = false }
-    detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null; form = true }) } }
-    if (exporting) ExportDialog(selection, ui.snapshot, ui.busy, { exporting = false }) { format, password -> vm.export(format, selection, password); exporting = false }
 }
 
-@Composable fun EntryCard(entry: Entry, links: Int, onClick: () -> Unit) {
-    Card(onClick = onClick, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (entry.attachmentIds.isNotEmpty()) Icons.Outlined.Description else Icons.Outlined.FavoriteBorder, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(entry.title, style = MaterialTheme.typography.titleMedium)
-                Text("${entry.date.take(16).replace('T', ' ')} · ${entry.category.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val value = Clinical.summary(entry)
-                if (value.isNotBlank()) Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                Text(entry.source.label + if (links > 0) " · $links dossier(s)" else "", style = MaterialTheme.typography.labelSmall)
+@Composable private fun LockFeature(icon: ImageVector, title: String, text: String) {
+    ListItem(
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
+        supportingContent = { Text(text) },
+        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+    )
+}
+
+@Composable private fun ProfileSwitcher(profile: Profile, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Changer de profil, ou ouvrir Profil et réglages", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ProfileAvatar(profile.name, 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Outlined.ExpandMore, null)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onEdit: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            // What the Profil tab used to show: identity, weight, height and BMI, family, settings.
+            ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.let { current ->
+                ActionItem(Icons.Outlined.ManageAccounts, "Profil et réglages", current.name, onClick = onOpenProfile)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
             }
-            Icon(Icons.Outlined.ChevronRight, null)
+            Text("Profils du carnet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            ui.snapshot.profiles.sortedBy { it.name.lowercase() }.forEach { p ->
+                val selected = p.id == ui.selectedProfile
+                ListItem(
+                    headlineContent = { Text(p.name, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+                    supportingContent = {
+                        val count = ui.snapshot.entries.count { it.profileId == p.id && it.active }
+                        Text(listOf(Dates.age(p.birthDate), "$count élément${if (count > 1) "s" else ""}").filter { it.isNotEmpty() }.joinToString(" · "))
+                    },
+                    leadingContent = { ProfileAvatar(p.name) },
+                    trailingContent = if (selected) { { Icon(Icons.Outlined.CheckCircle, "Profil affiché", tint = MaterialTheme.colorScheme.primary) } } else null,
+                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.clickable(role = Role.Button) { onSelect(p.id) }.padding(horizontal = 8.dp),
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            if (ui.snapshot.profiles.any { it.id == ui.selectedProfile }) ActionItem(Icons.Outlined.Edit, "Modifier ce profil", onClick = onEdit)
+            ActionItem(Icons.Outlined.PersonAdd, "Ajouter un membre de la famille", onClick = onAdd)
         }
     }
 }
+
+@Composable fun EntryCard(entry: Entry, links: Int, showCategory: Boolean = true, onClick: () -> Unit) {
+    CarnetCard(onClick = onClick) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Inside a category every badge would be the same: it is only shown in mixed lists.
+            if (showCategory) { CategoryBadge(entry.category); Spacer(Modifier.width(14.dp)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val detail = HealthData.subtitle(entry)
+                Text(listOf(Dates.display(entry.date, short = true), detail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val meta = buildList {
+                    if (showCategory) add(entry.category.label)
+                    if (entry.attachmentIds.isNotEmpty()) add("PDF")
+                    if (links > 0) add("$links dossier${if (links > 1) "s" else ""}")
+                    if (entry.source != Source.MANUAL) add(entry.source.label)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (entry.attachmentIds.isNotEmpty()) Icon(Icons.Outlined.AttachFile, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!entry.active) Text("Supprimé à la source", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            val value = HealthData.summary(entry)
+            if (value.isNotBlank()) Text(value, style = if (value.length > 9) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp).widthIn(max = 128.dp))
+        }
+    }
+}
+
+/** How many intakes a treatment's details show before « Voir les N prises ». */
+private const val RECENT_INTAKES = 5
 
 @Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(entry.title) }, text = {
-        Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(entry.date.ifBlank { "Date non renseignée" }); Text(Clinical.summary(entry), style = MaterialTheme.typography.headlineSmall)
-            Text("${entry.source.label} · ${entry.sourceLabel}", style = MaterialTheme.typography.bodySmall)
-            if (!entry.active) Text("Supprimé à la source — historique conservé", color = MaterialTheme.colorScheme.error)
-            if (entry.practitioner.isNotBlank()) Text(entry.practitioner)
-            if (entry.notes.isNotBlank()) Text(entry.notes)
-            entry.attachmentIds.forEach { id -> OutlinedButton(onClick = { vm.viewDocument(id, entry.profileId) }, enabled = !ui.busy) { Icon(Icons.Outlined.PictureAsPdf, null); Text(ui.snapshot.documents.single { it.id == id }.name) } }
-            Text("Dossiers de suivi", style = MaterialTheme.typography.titleSmall)
-            val folders = ui.snapshot.dossiers.filter { it.profileId == entry.profileId }
-            if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Dossiers.", style = MaterialTheme.typography.bodySmall)
-            folders.forEach { d -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = Link(d.id, entry.id) in ui.snapshot.links, onCheckedChange = { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy)
-                Text(d.title)
-            } }
-            TextButton(onClick = { raw = !raw }) { Text(if (raw) "Masquer les données structurées" else "Voir la ressource FHIR") }
-            if (raw) Text(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), entry.resource), style = MaterialTheme.typography.bodySmall)
-            if (entry.source == Source.MANUAL) OutlinedButton(onClick = onEdit, enabled = !ui.busy) { Text("Modifier") }
-            TextButton(onClick = { confirm = true }, enabled = !ui.busy) { Text("Supprimer du carnet", color = MaterialTheme.colorScheme.error) }
+    var noteIntake by remember { mutableStateOf(false) }; var allIntakes by remember { mutableStateOf(false) }
+    val type = HealthData.measureType(entry)
+    val journal = entry.category in Journal.categories
+    val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
+    // A sleep note is named after its night ("Nuit du 30/11 au 01/12") rather than its stored title.
+    val sleep = entry.category == Category.SLEEP
+    // An intake shows its status alone in the value card; the dose and the rest stay under "Informations".
+    val intake = entry.category == Category.INTAKE
+    val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title) else entry.title
+    FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
+        if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
+        IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
+    }) {
+        val results = Clinical.results(entry)
+        val nested = if (entry.resource.text("resourceType") == "DiagnosticReport") HealthData.referencedResults(ui.snapshot, entry) else emptyList()
+        val report = results.size > 1 || (results.size == 1 && entry.resource.text("resourceType") == "DiagnosticReport")
+        val (out, within) = results.partition { it.abnormal() }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp)
+            else if (journal) IconBadge(if (mood != null) moodIcon(mood) else entry.category.icon, entry.category.tone(), 52.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // A mood note is titled "Humeur" and a sleep note names its night under the "Note de sommeil" bar: the category line would repeat it.
+                if (type == null && !(journal && (entry.title == entry.category.addLabel || sleep))) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(title, style = MaterialTheme.typography.headlineMedium)
+                Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (report) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusTag("${results.size} résultat${if (results.size > 1) "s" else ""}")
+                    if (out.isNotEmpty()) StatusTag("${out.size} hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward)
+                }
+            }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } })
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Supprimer cet élément ?") }, text = {
-        Column {
+        val value = if (intake) Vocabulary.intakeStatuses.find { it.code == Clinical.details(entry)["intakeStatus"] }?.label ?: "Statut inconnu" else HealthData.summary(entry)
+        if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
+            Column(Modifier.padding(16.dp)) {
+                Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else if (intake) "Statut" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.displaySmall)
+            }
+        }
+        if (!entry.active) Notice("Supprimé à la source : l'historique est conservé dans le carnet.", error = true)
+        if (report) {
+            // What is out of range comes first, placed against the laboratory's range.
+            if (out.isNotEmpty()) Section("Hors normes") { out.forEachIndexed { index, r -> if (index > 0) RowDivider(); ResultHighlight(r) } }
+            if (within.isNotEmpty()) Section(if (out.isEmpty()) "Résultats" else if (within.all { it.flag() == "N" }) "Dans les normes" else "Autres résultats") { ResultsTable(within) }
+        }
+        if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
+        Section("Informations") {
+            val lines = Clinical.detailLines(entry).filterNot { intake && it.first == "Statut" } + listOfNotNull(
+                if (entry.practitioner.isNotBlank()) "Professionnel" to entry.practitioner else null,
+                "Source" to listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                if (entry.notes.isNotBlank()) "Notes" to entry.notes else null,
+            )
+            lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) }
+        }
+        if (entry.category == Category.TREATMENT) Section("Prises") {
+            val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
+            (if (allIntakes) intakes else intakes.take(RECENT_INTAKES)).forEach { e -> ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false,
+                trailing = { IntakeTag(e) }); RowDivider() }
+            if (intakes.isEmpty()) { Text("Aucune prise notée pour ce traitement.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)); RowDivider() }
+            if (intakes.size > RECENT_INTAKES) { ActionItem(Icons.Outlined.History, if (allIntakes) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises") { allIntakes = !allIntakes }; RowDivider() }
+            ActionItem(Icons.Outlined.Add, "Noter une prise", enabled = !ui.busy) { noteIntake = true }
+        }
+        if (entry.attachmentIds.isNotEmpty()) Section("Documents") {
+            entry.attachmentIds.forEach { id ->
+                val name = ui.snapshot.documents.find { it.id == id }?.name ?: "Document"
+                ActionItem(Icons.Outlined.PictureAsPdf, name, "Ouvrir dans le lecteur sécurisé", enabled = !ui.busy) { vm.viewDocument(id, entry.profileId) }
+            }
+        }
+        val folders = HealthData.dossierChoices(ui.snapshot, entry)
+        if (HealthData.isRecord(entry) || folders.isNotEmpty()) Section("Dossiers de suivi") {
+            if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Suivis pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
+        }
+        TextButton(onClick = { raw = !raw }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+            Icon(Icons.Outlined.Code, null); Spacer(Modifier.width(8.dp))
+            Text(if (raw) "Masquer les données techniques" else "Voir les données techniques (FHIR)")
+        }
+        if (raw) Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+            Text(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), entry.resource),
+                style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp))
+        }
+    }
+    if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }) { vm.saveEntry(it); noteIntake = false }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, icon = { Icon(Icons.Outlined.DeleteOutline, null) }, title = { Text("Supprimer cet élément ?") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("L'élément et ses liens seront retirés du carnet.")
-            if (entry.source == Source.MANUAL && entry.publishedVersion > 0 && entry.publishedId.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(removeHealth, { removeHealth = it }); Text("Supprimer aussi la mesure publiée dans Health Connect.")
-            } else if (entry.source == Source.HEALTH_CONNECT) Text("La source Health Connect est conservée ; une lecture complète pourra l'importer à nouveau.")
+            if (entry.source == Source.MANUAL && entry.publishedVersion > 0 && entry.publishedId.isNotBlank()) CheckRow("Supprimer aussi la mesure publiée dans Health Connect", removeHealth, { removeHealth = it })
+            else if (entry.source == Source.HEALTH_CONNECT) Text("La source Health Connect est conservée ; une lecture complète pourra l'importer à nouveau.", style = MaterialTheme.typography.bodySmall)
         }
-    }, confirmButton = { TextButton(onClick = { vm.deleteEntry(entry.id, removeHealth); onDismiss() }) { Text("Supprimer") } }, dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } })
+    }, confirmButton = { TextButton(onClick = { vm.deleteEntry(entry.id, removeHealth); onDismiss() }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } })
 }

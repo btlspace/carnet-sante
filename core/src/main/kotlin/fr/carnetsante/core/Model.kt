@@ -7,11 +7,13 @@ import java.util.UUID
 
 val json = Json { ignoreUnknownKeys = false; encodeDefaults = true }
 fun newId(): String = UUID.randomUUID().toString()
+/** FHIR `dateTime` with seconds: [OffsetDateTime.toString] drops zero seconds ("08:00"), which the type does not allow. */
+fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
 @Serializable enum class Category(val label: String) {
     MEASURE("Mesures"), LAB("Biologie"), TREATMENT("Traitements"), PRESCRIPTION("Ordonnances"),
     ALLERGY("Allergies"), VACCINE("Vaccinations"), CONDITION("Antécédents"), CONSULTATION("Consultations"),
-    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), OTHER("Autres ressources")
+    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), INTAKE("Prises de médicaments"), OTHER("Autres ressources")
 }
 @Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }
 @Serializable data class Profile(val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown")
@@ -52,6 +54,8 @@ fun Snapshot.validate(): Snapshot {
     require(entries.all { e -> e.attachmentIds.all { docs[it]?.profileId == e.profileId } }) { "Pièce jointe d'un autre profil." }
     require(entries.all { e -> e.attachmentReferences.values.all { it in e.attachmentIds } }) { "Référence de pièce jointe invalide." }
     require(links.distinct().size == links.size && links.all { records[it.entryId] != null && folders[it.dossierId]?.profileId == records[it.entryId]?.profileId }) { "Lien entre profils interdit." }
+    // An imported intake keeps its file's reference, which may by chance name an entry of another profile: only intakes entered here are checked.
+    require(entries.all { e -> e.category != Category.INTAKE || e.source != Source.MANUAL || Journal.treatmentId(e)?.let { records[it] }?.let { it.profileId == e.profileId } ?: true }) { "Prise liée au traitement d'un autre profil." }
     require(sync.profileId.isEmpty() || sync.profileId in patients)
     return this
 }
@@ -61,7 +65,7 @@ fun Snapshot.select(s: Selection): List<Entry> {
         e.profileId == s.profileId && (s.includeInactive || e.active) && (s.category == null || e.category == s.category) &&
             (s.source == null || s.source == e.source) && (linked == null || e.id in linked) &&
             (s.from.isEmpty() || e.date.take(10) >= s.from) && (s.to.isEmpty() || e.date.take(10) <= s.to) &&
-            (s.query.isBlank() || "${e.title} ${e.notes} ${e.practitioner} ${e.sourceLabel}".contains(s.query, ignoreCase = true))
+            (s.query.isBlank() || Clinical.searchText(e).contains(s.query, ignoreCase = true))
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 }
 fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (links + Link(dossierId, entryId)).distinct()).validate()

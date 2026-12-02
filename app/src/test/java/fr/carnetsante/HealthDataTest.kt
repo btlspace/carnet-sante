@@ -1,0 +1,226 @@
+package fr.carnetsante
+
+import fr.carnetsante.core.*
+import fr.carnetsante.ui.HealthData
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+class HealthDataTest {
+    private val paris = ZoneId.of("Europe/Paris")
+    private val profile = Profile("p1", "Camille")
+
+    private fun reading(type: String, date: String, value: String, app: String = "", second: String = "", source: Source = Source.HEALTH_CONNECT): Entry {
+        val category = if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE
+        val e = Clinical.create("p1", ClinicalInput(category, HealthData.label(type), date, measure = type, value = value, secondValue = second))
+        return e.copy(source = source, sourceLabel = app, sourceKey = "$app|$date|$type")
+    }
+
+    private fun span(type: String, start: String, end: String, value: String, app: String): Entry {
+        val e = reading(type, start, value, app, second = if (type == "Steps") "60" else "")
+        val period = JsonObject(mapOf("start" to JsonPrimitive(start), "end" to JsonPrimitive(end)))
+        return e.copy(resource = JsonObject(e.resource - "effectivePeriod" + ("effectivePeriod" to period)))
+    }
+
+    @Test fun sameReadingFromTwoAppsIsShownOnce() {
+        val a = reading("HeartRate", "2026-11-17T07:30:12+01:00", "62", "Samsung Health")
+        val b = reading("HeartRate", "2026-11-17T07:30:48+01:00", "62", "Google Fit")
+        val c = reading("HeartRate", "2026-11-17T07:30:48+01:00", "63", "Google Fit")
+        val manual = reading("HeartRate", "2026-11-17T07:30:00+01:00", "62", source = Source.MANUAL)
+        val shown = HealthData.series(Snapshot(profiles = listOf(profile), entries = listOf(a, b, c, manual)), "p1", "HeartRate")
+        assertEquals(2, shown.size)
+        assertTrue("manual entry is preferred", manual in shown)
+        assertTrue(c in shown)
+    }
+
+    @Test fun overlappingSessionsFromTwoAppsAreShownOnce() {
+        val watch = span("SleepSession", "2026-11-16T23:10:00+01:00", "2026-11-17T07:10:00+01:00", "480", "Montre")
+        val phone = span("SleepSession", "2026-11-17T00:05:00+01:00", "2026-11-17T06:55:00+01:00", "410", "Téléphone")
+        val nap = span("SleepSession", "2026-11-17T14:00:00+01:00", "2026-11-17T14:30:00+01:00", "30", "Téléphone")
+        val shown = HealthData.series(Snapshot(profiles = listOf(profile), entries = listOf(phone, watch, nap)), "p1", "SleepSession")
+        assertEquals(listOf(nap, watch), shown)
+    }
+
+    @Test fun stepsAreSummedPerDayAndNightsCountForTheWakeUpDay() {
+        val morning = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T09:00:00+01:00", "1200", "Pixel")
+        val evening = span("Steps", "2026-11-17T18:00:00+01:00", "2026-11-17T19:00:00+01:00", "800", "Pixel")
+        val points = HealthData.chartPoints(listOf(morning, evening), paris, sum = true)
+        assertEquals(listOf(LocalDate.of(2026, 11, 17) to listOf(2000.0)), points)
+        val night = span("SleepSession", "2026-11-16T23:10:00+01:00", "2026-11-17T07:10:00+01:00", "480", "Montre")
+        assertEquals(LocalDate.of(2026, 11, 17), HealthData.chartPoints(listOf(night), paris, sum = true).single().first)
+    }
+
+    @Test fun aDayOfStepsOpensOnItsEntriesWhenOneWasEnteredByHand() {
+        val morning = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T09:00:00+01:00", "1200", "Pixel")
+        val typo = span("Steps", "2026-11-17T12:00:00+01:00", "2026-11-17T13:00:00+01:00", "80000", "").copy(source = Source.MANUAL)
+        val nextDay = span("Steps", "2026-11-18T08:00:00+01:00", "2026-11-18T09:00:00+01:00", "900", "Pixel")
+        val entries = listOf(nextDay, typo, morning)
+        assertEquals(setOf(LocalDate.of(2026, 11, 17)), HealthData.editableDays(entries, paris))
+        assertEquals(listOf(typo, morning), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 17), paris))
+        assertEquals(listOf(nextDay), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 18), paris))
+        // A day with a reading imported from a FHIR file (deletable) opens too; Health Connect alone does not.
+        val imported = span("Steps", "2026-11-19T08:00:00+01:00", "2026-11-19T09:00:00+01:00", "700", "").copy(source = Source.FHIR)
+        val healthConnectOnly = span("Steps", "2026-11-20T08:00:00+01:00", "2026-11-20T09:00:00+01:00", "500", "Pixel")
+        assertEquals(setOf(LocalDate.of(2026, 11, 17), LocalDate.of(2026, 11, 19)), HealthData.editableDays(entries + imported + healthConnectOnly, paris))
+        // The same days as the daily totals.
+        assertEquals(HealthData.chartPoints(entries, paris, sum = true).map { it.first }.toSet(), entries.mapNotNull { HealthData.day(it, paris) }.toSet())
+    }
+
+    @Test fun dailyMeanKeepsBloodPressureAsTwoLines() {
+        val a = reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")
+        val b = reading("BloodPressure", "2026-11-17T20:00:00+01:00", "130", second = "90")
+        assertEquals(listOf(125.0, 85.0), HealthData.chartPoints(listOf(a, b), paris).single().second)
+        assertEquals("120 / 80 mmHg", HealthData.summary(a))
+    }
+
+    @Test fun anImportedPressureListingDiastolicFirstIsReadSystolicFirst() {
+        val manual = reading("BloodPressure", "2026-11-17T08:00:00+01:00", "130", second = "90")
+        val reversed = reading("BloodPressure", "2026-11-17T20:00:00+01:00", "120", second = "80").let { e ->
+            e.copy(source = Source.FHIR, resource = JsonObject(e.resource + ("component" to kotlinx.serialization.json.JsonArray(e.resource.array("component").reversed()))))
+        }
+        assertEquals("8462-4", reversed.resource.array("component").first().let { it as JsonObject }.obj("code").array("coding").first().let { it as JsonObject }.text("code"))
+        assertEquals(listOf(120.0, 80.0), HealthData.values(reversed))
+        assertEquals(listOf(125.0, 85.0), HealthData.chartPoints(listOf(manual, reversed), paris).single().second)
+        assertEquals("120 / 80 mmHg", HealthData.summary(reversed))
+        // Without codes, the array order is all there is.
+        val uncoded = reversed.copy(resource = JsonObject(reversed.resource + ("component" to kotlinx.serialization.json.JsonArray(
+            reversed.resource.array("component").map { JsonObject((it as JsonObject) - "code") }))))
+        assertEquals(listOf(80.0, 120.0), HealthData.values(uncoded))
+    }
+
+    @Test fun importedObservationIsRecognisedByLoincCode() {
+        val e = reading("Weight", "2026-11-17", "64.2").copy(healthType = "", source = Source.FHIR)
+        assertEquals("Weight", HealthData.measureType(e))
+        assertFalse(HealthData.isRecord(e))
+        assertTrue(HealthData.isRecord(Clinical.create("p1", ClinicalInput(Category.VACCINE, "Grippe", "2026-10-28"))))
+    }
+
+    @Test fun bodyMetricsAndFormatting() {
+        assertEquals(22.7, HealthData.bmi(64.2, 168.0)!!, 0.05)
+        assertNull(HealthData.bmi(64.2, null))
+        assertEquals("Corpulence normale", HealthData.bmiLabel(22.7))
+        assertEquals("64,2 kg", HealthData.display("Weight", 64.20, "kg"))
+        assertEquals("7 h 05", HealthData.display("SleepSession", 425.0))
+        assertEquals("45 min", HealthData.display("ExerciseSession", 45.0))
+        assertEquals("8 432 pas", HealthData.display("Steps", 8432.0))
+    }
+    private fun quantity(type: String, value: Double, unit: String, code: String = "", date: String = "2026-11-17"): Entry {
+        val e = reading(type, date, "1").copy(source = Source.FHIR)
+        val q = JsonObject(buildMap { put("value", JsonPrimitive(value)); if (unit.isNotEmpty()) put("unit", JsonPrimitive(unit)); if (code.isNotEmpty()) put("code", JsonPrimitive(code)) })
+        return e.copy(resource = JsonObject(e.resource + ("valueQuantity" to q)))
+    }
+
+    @Test fun bmiConvertsOnlyUnambiguousUnits() {
+        assertEquals(70.0, HealthData.kilograms(70.0, "kg")!!, 1e-9)
+        assertEquals(70.0, HealthData.kilograms(70_000.0, "g")!!, 1e-9)
+        assertEquals(69.85, HealthData.kilograms(154.0, "lb")!!, 0.01)
+        assertEquals(69.85, HealthData.kilograms(154.0, "[lb_av]")!!, 0.01)
+        assertNull(HealthData.kilograms(154.0, "st"))
+        assertNull(HealthData.kilograms(154.0, ""))
+        assertEquals(175.0, HealthData.centimetres(1.75, "m")!!, 1e-9)
+        assertEquals(175.0, HealthData.centimetres(175.0, " CM ")!!, 1e-9)
+        assertEquals(177.8, HealthData.centimetres(70.0, "[in_i]")!!, 1e-9)
+        assertEquals(177.8, HealthData.centimetres(70.0, "in")!!, 1e-9)
+        assertNull(HealthData.centimetres(5.0, "ft"))
+        // 154 lb and 175 cm: about 22.8, not the 50.3 of raw numbers.
+        assertEquals(22.8, HealthData.bmiFrom(quantity("Weight", 154.0, "lbs", "[lb_av]"), quantity("Height", 175.0, "cm"))!!, 0.05)
+        assertEquals(22.8, HealthData.bmiFrom(quantity("Weight", 69.85, "kg"), quantity("Height", 1.75, "m"))!!, 0.05)
+        assertNull("unknown unit: no BMI", HealthData.bmiFrom(quantity("Weight", 11.0, "st"), quantity("Height", 175.0, "cm")))
+        assertNull(HealthData.bmiFrom(quantity("Weight", 70.0, "kg"), null))
+        assertEquals(22.7, HealthData.bmiFrom(reading("Weight", "2026-11-17", "64.2"), reading("Height", "2026-11-17", "168"))!!, 0.05)
+    }
+
+    @Test fun measuresInAnotherUnitAreConvertedOrLeftOutOfTheChart() {
+        assertEquals(37.0, HealthData.inAppUnit("BodyTemperature", 98.6, "[degF]")!!, 0.001)
+        assertEquals(37.0, HealthData.inAppUnit("BodyTemperature", 37.0, "Cel")!!, 0.001)
+        assertEquals(100.0, HealthData.inAppUnit("BloodGlucose", 1.0, "g/L")!!, 0.001)
+        assertEquals(99.1, HealthData.inAppUnit("BloodGlucose", 5.5, "mmol/L")!!, 0.1)
+        assertEquals(69.85, HealthData.inAppUnit("Weight", 154.0, "lb")!!, 0.01)
+        assertEquals(175.0, HealthData.inAppUnit("Height", 1.75, "m")!!, 0.001)
+        assertEquals(72.0, HealthData.inAppUnit("HeartRate", 72.0, "/min")!!, 0.001)
+        assertEquals(90.0, HealthData.inAppUnit("SleepSession", 1.5, "h")!!, 0.001)
+        assertNull(HealthData.inAppUnit("BodyTemperature", 310.0, "K"))
+        assertNull(HealthData.inAppUnit("HeartRate", 72.0, ""))
+        val celsius = quantity("BodyTemperature", 37.0, "°C", "Cel", "2026-11-17T08:00:00+01:00")
+        val fahrenheit = quantity("BodyTemperature", 98.6, "°F", "[degF]", "2026-11-17T20:00:00+01:00")
+        val kelvin = quantity("BodyTemperature", 310.0, "K", "K", "2026-11-18T08:00:00+01:00")
+        // One point for the 17th at 37 °C, not the mean of 37 and 98.6; the kelvin reading is left out and counted.
+        assertEquals(listOf(LocalDate.of(2026, 11, 17) to listOf(37.0)), HealthData.chartPoints(listOf(celsius, fahrenheit, kelvin), paris).map { it.first to it.second.map { v -> Math.round(v * 10) / 10.0 } })
+        assertEquals(1, HealthData.unplotted(listOf(celsius, fahrenheit, kelvin)))
+        assertEquals("1 mesure dans une autre unité n'est ni sur la courbe ni dans les statistiques.", HealthData.unplottedNote(1))
+        assertEquals("3 mesures dans une autre unité ne sont ni sur la courbe ni dans les statistiques.", HealthData.unplottedNote(3))
+        assertNull(HealthData.unplottedNote(0))
+        // The reading itself keeps its own unit.
+        assertEquals("98,6 °F", HealthData.summary(fahrenheit))
+        // The app's own readings are unchanged.
+        assertEquals(listOf(120.0, 80.0), HealthData.values(reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")))
+        // Only a reading already in the app's unit shows a change from the previous one.
+        assertTrue(HealthData.inAppUnitAsIs(celsius))
+        assertFalse(HealthData.inAppUnitAsIs(fahrenheit))
+        assertFalse(HealthData.inAppUnitAsIs(kelvin))
+        assertTrue(HealthData.inAppUnitAsIs(reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")))
+    }
+
+    @Test fun treatmentSubtitleShowsReminderTimes() {
+        val t = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00,20:00", "reminder" to "on")))
+        assertTrue(HealthData.subtitle(t).contains("Rappel 08:00 · 20:00"))
+        val off = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00", "reminder" to "off")))
+        assertFalse(HealthData.subtitle(off).contains("Rappel"))
+        val paused = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "on-hold", "times" to "08:00", "reminder" to "on")))
+        assertFalse(HealthData.subtitle(paused).contains("Rappel"))
+    }
+
+    @Test fun stepIntervalsStartingInTheSameMinuteAreBothCounted() {
+        val a = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Montre")
+        val b = span("Steps", "2026-11-17T08:00:30+01:00", "2026-11-17T08:01:00+01:00", "10", "Montre")
+        val same = span("Steps", "2026-11-17T08:00:00+01:00", "2026-11-17T08:00:30+01:00", "10", "Téléphone")
+        assertEquals(2, HealthData.series(Snapshot(profiles = listOf(profile), entries = listOf(a, b, same)), "p1", "Steps").size)
+    }
+
+    @Test fun importedMeasuresInAnotherUnitOrOfAnUnknownActivityStayReachable() {
+        fun imported(category: Category, code: String, title: String, value: Double, unit: String) = Entry(id = title, profileId = "p1", category = category, title = title, date = "2026-11-17", source = Source.FHIR,
+            resource = kotlinx.serialization.json.buildJsonObject {
+                put("resourceType", JsonPrimitive("Observation"))
+                put("code", JsonObject(mapOf("coding" to kotlinx.serialization.json.JsonArray(listOf(JsonObject(mapOf("code" to JsonPrimitive(code))))))))
+                put("valueQuantity", JsonObject(mapOf("value" to JsonPrimitive(value), "unit" to JsonPrimitive(unit))))
+            })
+        val pounds = imported(Category.MEASURE, "29463-7", "Poids", 154.0, "lb")
+        val kilos = imported(Category.MEASURE, "29463-7", "Poids kg", 70.0, "kg")
+        val floors = imported(Category.ACTIVITY, "x-floors", "Étages", 12.0, "étages")
+        val smoking = Entry(id = "Tabac", profileId = "p1", category = Category.MEASURE, title = "Tabac", date = "2026-11-17", source = Source.FHIR, resource = kotlinx.serialization.json.buildJsonObject {
+            put("resourceType", JsonPrimitive("Observation")); put("valueCodeableConcept", JsonObject(mapOf("text" to JsonPrimitive("Ancien fumeur"))))
+        })
+        val snapshot = Snapshot(profiles = listOf(profile), entries = listOf(pounds, kilos, floors, smoking))
+        // Merge with PR #3: the weight in pounds stays in the Weight series, converted to kg (never mixed raw).
+        assertEquals(setOf("Poids", "Poids kg"), HealthData.series(snapshot, "p1", "Weight").map { it.id }.toSet())
+        assertEquals(69.85, HealthData.values(pounds).single(), 0.01)
+        assertEquals(setOf("Étages|étages"), HealthData.otherSeries(snapshot, "p1").keys)
+        // Merge with PR #3 (second pass): an observation without a number is listed under « Autres observations », not as a series.
+        assertEquals(listOf("Tabac"), HealthData.otherObservations(snapshot, "p1").map { it.id })
+        assertEquals("Ancien fumeur", HealthData.summary(smoking))
+    }
+
+    @Test fun aDayTotalSynchronisedYesterdayIsNotTodays() {
+        val today = LocalDate.of(2026, 12, 2)
+        assertTrue(HealthData.syncedToday("2026-12-01T23:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("2026-12-01T21:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("", today, paris))
+    }
+    @Test fun aMeasureLinkedBeforeTheFilterCanStillBeUnlinked() {
+        val visit = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Cardiologue", "2026-11-10"))
+        val weight = reading("Weight", "2026-11-12T08:00:00+01:00", "70")
+        val pulse = reading("HeartRate", "2026-11-13T08:00:00+01:00", "62")
+        val follow = Dossier("d1", "p1", "Suivi cardio"); val other = Dossier("d2", "p1", "Bilan annuel")
+        // The weight was linked to d1 before measures were filtered out of dossiers.
+        val s = Snapshot(profiles = listOf(profile), entries = listOf(visit, weight, pulse), dossiers = listOf(follow, other), links = listOf(Link("d1", weight.id)))
+        assertEquals(listOf(weight.id, visit.id), HealthData.linkCandidates(s, "p1", "d1").map { it.id })
+        assertEquals(listOf(visit.id), HealthData.linkCandidates(s, "p1", "d2").map { it.id })
+        // Its details keep the dossier it is in, to unlink it, and offer no other.
+        assertEquals(listOf("d1"), HealthData.dossierChoices(s, weight).map { it.id })
+        assertEquals(emptyList<Dossier>(), HealthData.dossierChoices(s, pulse))
+        assertEquals(listOf("d1", "d2"), HealthData.dossierChoices(s, visit).map { it.id })
+    }
+}

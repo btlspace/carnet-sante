@@ -6,13 +6,24 @@ import kotlinx.serialization.json.*
 import java.io.*
 import java.util.zip.*
 
+/** One CSV line: every cell quoted, quotes doubled, formula prefixes neutralised for spreadsheets. */
+fun csvLine(values: List<String>): String = values.joinToString(",") { v ->
+    val safe = if (v.trimStart().firstOrNull() in listOf('=', '+', '-', '@', '\t', '\r', '\n')) "'$v" else v
+    "\"${safe.replace("\"", "\"\"")}\""
+}
+
 object Exports {
     fun csv(state: Snapshot, selection: Selection): Map<String, String> = state.select(selection).groupBy { it.category }.map { (category, entries) ->
-        fun cell(v: String): String {
-            val safe = if (v.trimStart().firstOrNull() in listOf('=', '+', '-', '@', '\t', '\r', '\n')) "'$v" else v
-            return "\"${safe.replace("\"", "\"\"")}\""
-        }
-        "${category.name.lowercase()}.csv" to (listOf("id,date,titre,valeur,unite,source,notes") + entries.map { e -> listOf(e.id, e.date, e.title, Clinical.value(e)?.toString().orEmpty(), Clinical.unit(e), e.sourceLabel.ifBlank { e.source.label }, e.notes).joinToString(",", transform = ::cell) }).joinToString("\r\n")
+        "${category.name.lowercase()}.csv" to (listOf("id,date,titre,comparateur,valeur,unite,source,notes") + entries.flatMap { e ->
+            // A report gives one line per result, so a spreadsheet can follow each analyte; a single lab observation gives
+            // its one result the same way (comparator apart, number as stored).
+            val report = e.resource.text("resourceType") == "DiagnosticReport"
+            val results = if (report || e.category == Category.LAB) Clinical.results(e) else emptyList()
+            val source = e.sourceLabel.ifBlank { e.source.label }
+            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, "", Clinical.value(e)?.toString() ?: Journal.level(e)?.toString() ?: (if (e.category == Category.INTAKE) Journal.summary(e) else ""), Clinical.unit(e), source, e.notes))
+            // The stored value as written (never rounded for display), and its comparator ("<", "≥"…) in its own column.
+            else results.map { r -> listOf(e.id, e.date, if (report) "${e.title} — ${r.name}" else e.title, r.comparator, r.value.trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
+        }.map(::csvLine)).joinToString("\r\n")
     }.toMap()
     fun zip(state: Snapshot, selection: Selection, documents: Map<String, ByteArray>): ByteArray {
         val selected = state.select(selection); val docIds = selected.flatMap { it.attachmentIds }.toSet()

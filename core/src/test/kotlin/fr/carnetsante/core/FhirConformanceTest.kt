@@ -8,10 +8,34 @@ import kotlin.test.assertTrue
 class FhirConformanceTest {
     @Test fun manualClinicalBundleConformsToOfficialR4BaseDefinitions() {
         val p = Profile("patient-1", "Patient fictif", "1980-01-01")
-        val entries = Category.entries.filter { it !in setOf(Category.DOCUMENT, Category.OTHER, Category.ACTIVITY) }.map { category ->
+        val entries = Category.entries.filter { it !in setOf(Category.DOCUMENT, Category.OTHER, Category.ACTIVITY) && it !in Journal.categories }.map { category ->
             Clinical.create(p.id, ClinicalInput(category, "Exemple ${category.label}", "2026-11-17T09:30:00+01:00", value = "70", unit = "kg"))
         }
-        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = entries), Selection(p.id))
+        val detailed = listOf(
+            ClinicalInput(Category.LAB, "Bilan annuel", "2026-11-17", "Prélèvement à jeun", "Laboratoire du centre", results = listOf(
+                ResultInput("Hémoglobine", "13,2", "g/dL", low = "13", high = "17"),
+                ResultInput("CRP", "0.5", "mg/L", comparator = "<", high = "5"),
+                ResultInput("Glycémie à jeun", "5,4", "mmol/L"),
+                ResultInput("Sérologie toxoplasmose", "Négatif", kind = ResultKind.QUALITATIVE, interpretation = "N"),
+                ResultInput("Aspect du sérum", "Limpide", kind = ResultKind.TEXT),
+            )),
+            ClinicalInput(Category.EXAM, "Échographie abdominale", "2026-10-02", "À jeun depuis la veille.", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie."),
+                results = listOf(ResultInput("Taille du foie", "14", "cm"))),
+            ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2025-01-10", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "Le matin", "route" to "Voie orale", "times" to "08:00", "reminder" to "named")),
+            ClinicalInput(Category.TREATMENT, "Amoxicilline 1 g", "2026-11-01", details = mapOf("status" to "completed", "dose" to "1 comprimé", "endDate" to "2026-11-08", "times" to "08:00,20:00")),
+            ClinicalInput(Category.PRESCRIPTION, "Amoxicilline 1 g", "2026-11-01", practitioner = "Dr Martin", details = mapOf("posology" to "1 comprimé matin et soir pendant 7 jours", "renewals" to "2")),
+            ClinicalInput(Category.ALLERGY, "Pénicilline", "2010", details = mapOf("allergyCategory" to "medication", "criticality" to "high", "reaction" to "Urticaire", "verification" to "confirmed")),
+            ClinicalInput(Category.VACCINE, "Grippe saisonnière", "2025-10-20", practitioner = "Pharmacie", details = mapOf("doseNumber" to "Rappel", "lot" to "AB123")),
+            ClinicalInput(Category.CONDITION, "Appendicectomie", "1998-06", details = mapOf("conditionKind" to "surgery", "clinicalStatus" to "resolved", "endDate" to "1998-07")),
+            ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand", details = mapOf("specialty" to "Cardiologue", "setting" to "VR", "reason" to "Palpitations")),
+            ClinicalInput(Category.MOOD, "Humeur", "2026-11-17T21:00:00+01:00", "Bonne soirée", value = "4", details = mapOf("stress" to "2", "energy" to "6")),
+            ClinicalInput(Category.SLEEP, "Nuit", "2026-11-17", "Plusieurs réveils", value = "2"),
+            ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-11-17T08:04:00+01:00", "Avant le café", details = mapOf("dose" to "1 comprimé", "treatment" to "levothyrox", "scheduled" to "2026-11-17T08:00:00+01:00")),
+            ClinicalInput(Category.INTAKE, "Sirop", "2026-11-17T20:00:00+01:00", details = mapOf("dose" to "une cuillère", "intakeStatus" to "not-done")),
+        ).map { if (it.category == Category.TREATMENT && it.details["reminder"] == "named") Clinical.create(p.id, it, id = "levothyrox") else Clinical.create(p.id, it) }
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = entries + detailed), Selection(p.id))
+        assertTrue(bundle.toString().contains("\"effectivePeriod\":{\"start\":\"2026-11-01\",\"end\":\"2026-11-08\"}"), "a treatment with an end date is validated")
+        assertTrue(bundle.toString().contains("À jeun depuis la veille."), "the notes of an exam are validated")
         val context = FhirContext.forR4()
         val validator = context.newValidator().registerValidatorModule(FhirInstanceValidator(context))
         val result = validator.validateWithResult(bundle.toString())

@@ -1,0 +1,91 @@
+package fr.carnetsante.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import fr.carnetsante.core.*
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * Five faces from "Très triste" to "Joyeux". The chosen one carries a ring and its label below the row, so the
+ * choice never rests on colour alone. Without [showPrompt] nothing is shown below the row until a face is chosen,
+ * for a card whose title already asks the question.
+ */
+@Composable fun MoodPicker(selected: Int?, onPick: (Int) -> Unit, showPrompt: Boolean = true) {
+    val tone = Category.MOOD.tone()
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Vocabulary.moodLevels.forEach { option ->
+                val level = option.code.toInt(); val chosen = level == selected
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(if (chosen) tone.container else scheme.surfaceContainerHigh)
+                        .then(if (chosen) Modifier.border(2.dp, scheme.primary, CircleShape) else Modifier)
+                        .selectable(selected = chosen, role = Role.RadioButton, onClick = { onPick(level) })
+                        .semantics { contentDescription = option.label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(moodIcon(level), null, Modifier.size(28.dp), tint = if (chosen) tone.content else scheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (selected != null) Text(JournalData.levelLabel(selected), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        else if (showPrompt) Text("Comment vous sentez-vous ?", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+/** A mood note: the face, when, the factors that matter today (each optional) and a comment. */
+@Composable fun MoodForm(prior: Entry?, initialLevel: Int?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
+    var level by remember { mutableStateOf(prior?.let(Journal::level) ?: initialLevel) }
+    val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
+    var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
+    var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
+    var factors by remember { mutableStateOf(prior?.let(Journal::details).orEmpty()) }
+    var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
+    var error by remember { mutableStateOf("") }
+
+    // An untouched date keeps its original text.
+    fun dateValue(): String =
+        if (prior != null && priorLocal != null && day == priorLocal.toLocalDate() && time == priorLocal.toLocalTime().withSecond(0).withNano(0)) prior.date else Dates.dateTime(day, time)
+    fun save() {
+        val chosen = level ?: run { error = "Choisissez une humeur."; return }
+        val input = ClinicalInput(Category.MOOD, prior?.title?.ifBlank { null } ?: "Humeur", dateValue(), notes = note.trim(), value = chosen.toString(), details = factors.filterValues { it.isNotBlank() })
+        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
+    }
+
+    FullScreenDialog(if (prior == null) "Nouvelle humeur" else "Modifier l'humeur", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        if (error.isNotEmpty()) Notice(error, error = true)
+        CarnetCard { Box(Modifier.padding(16.dp)) { MoodPicker(level, { level = it; error = "" }) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DateField("Date", day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1.5f), short = true)
+            TimeField("Heure", time, { time = it; error = "" }, Modifier.weight(1f))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel("Ce qui pèse ou porte")
+            CarnetCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Facultatif : ne réglez que ce qui compte aujourd'hui.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Vocabulary.fields(Category.MOOD).forEachIndexed { index, spec ->
+                        if (index > 0) RowDivider()
+                        ScaleField(spec.label, factors[spec.key].orEmpty(), { factors = factors + (spec.key to it); error = "" })
+                    }
+                }
+            }
+        }
+        Field("Commentaire", note, { note = it; error = "" }, 3)
+    }
+}

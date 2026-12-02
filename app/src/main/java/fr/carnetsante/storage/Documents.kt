@@ -33,18 +33,25 @@ object Documents {
         } ?: throw IOException("Fichier inaccessible.")
     }
     fun name(context: Context, uri: Uri): String = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.substringAfterLast('/')?.take(150) ?: "Document.pdf"
+    /** Carnet summary. Journal notes stay out of it: they have their own export by period. */
     fun summaryPdf(state: Snapshot, selection: Selection): ByteArray {
         val profile = state.profiles.single { it.id == selection.profileId }
         val lines = mutableListOf("CARNET SANTÉ", profile.name, "Synthèse personnelle — ${java.time.LocalDate.now()}", "Les informations conservent leur source ; cette synthèse n'est pas un avis médical.", "")
-        state.select(selection).forEach { e ->
+        state.select(selection).filter { it.category !in Journal.categories }.forEach { e ->
             lines += "${e.date.ifBlank { "Date non renseignée" }} · ${e.category.label}"
-            lines += "${e.title} ${Clinical.summary(e)}".trim()
+            // A report prints each of its results ("13 résultats" alone would leave them out), then each record its details.
+            lines += Clinical.summaryLines(e)
+            Clinical.detailLines(e).forEach { (label, value) -> lines += "$label : $value" }
             if (e.notes.isNotBlank()) lines += e.notes
             if (e.practitioner.isNotBlank()) lines += "Professionnel : ${e.practitioner}"
             lines += "Source : ${e.sourceLabel.ifBlank { e.source.label }}"
             e.attachmentIds.forEach { id -> lines += "Pièce jointe : ${state.documents.single { it.id == id }.name} (original dans l'export ZIP)" }
             lines += ""
         }
+        return textPdf(lines)
+    }
+    /** A4 pages of plain text, wrapped to the page width, with a page footer. */
+    fun textPdf(lines: List<String>): ByteArray {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f; color = Color.BLACK }
         val wrapped = lines.flatMap { line ->
             val result = mutableListOf<String>()

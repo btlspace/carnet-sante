@@ -111,4 +111,57 @@ class CoreTest {
         assertEquals(result.entries.single().version, result.entries.single().publishedVersion)
         assertEquals("", result.sync.profileId)
     }
+    @Test fun aNonPdfBinaryLinkedFromAReportIsKeptAndExportedAgain() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"p","name":[{"text":"Alice"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"r","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/p"},"presentedForm":[{"contentType":"image/png","url":"Binary/img","title":"Cliché"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}}]}"""
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent)), Fhir.preview(raw), mapOf("Patient/p" to "parent"))
+        // Kept as its own record, like a Binary nothing links to, instead of being dropped.
+        val image = state.entries.single { it.resource.text("resourceType") == "Binary" }
+        assertEquals("iVBORw0KGgo=", image.resource.text("data"))
+        val bundle = Fhir.export(state, Selection("parent")).toString()
+        assertTrue(bundle.contains("iVBORw0KGgo="))
+        assertTrue(bundle.contains("Binary/${image.id}"))
+    }
+    @Test fun aLinkedImageGoesOnlyToThePatientWhoseReportLinksIt() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"r","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"Observation","id":"o","status":"final","code":{"text":"Poids"},"subject":{"reference":"Patient/b"},"valueQuantity":{"value":20,"unit":"kg"}}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}},""" +
+            """{"resource":{"resourceType":"Binary","id":"loose","contentType":"text/plain","data":"aGk="}}]}"""
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent, child)), Fhir.preview(raw), mapOf("Patient/a" to "parent", "Patient/b" to "child"))
+        assertEquals(listOf("parent"), state.entries.filter { it.sourceKey == "Binary/img" }.map { it.profileId })
+        // A Binary nothing links to is unchanged: it still goes to every mapped profile.
+        assertEquals(setOf("parent", "child"), state.entries.filter { it.sourceKey == "Binary/loose" }.map { it.profileId }.toSet())
+    }
+    @Test fun aBinaryLinkedFromTwoPatientsIsRefused() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"ra","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"rb","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/b"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}}]}"""
+        val e = assertFailsWith<IllegalArgumentException> { Fhir.preview(raw) }
+        assertEquals("Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils.", e.message)
+    }
+    @Test fun aPdfLinkedFromTwoPatientsReportsGoesToEachProfile() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"ra","status":"final","code":{"text":"Bilan"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"application/pdf","url":"Binary/pdf"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"rb","status":"final","code":{"text":"Bilan"},"subject":{"reference":"Patient/b"},"presentedForm":[{"contentType":"application/pdf","url":"Binary/pdf"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"pdf","contentType":"application/pdf","data":"JVBERi0xLjQK"}}]}"""
+        // A PDF becomes each linking profile's own document: nothing of one patient lands in the other's record.
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent, child)), Fhir.preview(raw), mapOf("Patient/a" to "parent", "Patient/b" to "child"))
+        assertEquals(setOf("parent", "child"), state.documents.map { it.profileId }.toSet())
+        state.entries.filter { it.category == Category.LAB }.forEach { report ->
+            assertEquals(state.documents.single { it.profileId == report.profileId }.id, report.attachmentIds.single())
+        }
+        assertTrue(state.entries.none { it.resource.text("resourceType") == "Binary" })
+    }
+    @Test fun aPressureListingDiastolicFirstReadsSystolicFirst() {
+        val e = Clinical.create("p", ClinicalInput(Category.MEASURE, "Tension", "2026-11-17T08:00:00+01:00", measure = "BloodPressure", value = "120", secondValue = "80"))
+        val reversed = e.copy(resource = JsonObject(e.resource + ("component" to JsonArray(e.resource.array("component").reversed()))))
+        assertEquals("120 / 80 mmHg", Clinical.summary(reversed))
+        assertEquals(listOf("120", "80"), Clinical.componentQuantities(reversed).map { it.text("value").removeSuffix(".0") })
+    }
 }

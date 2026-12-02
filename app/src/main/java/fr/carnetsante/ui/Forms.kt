@@ -1,101 +1,230 @@
 package fr.carnetsante.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.*
 import kotlinx.serialization.json.*
-import java.time.OffsetDateTime
-import java.time.temporal.ChronoUnit
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 
-@Composable fun ChoiceField(label: String, selected: String, options: List<Pair<String, String>>, onSelect: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(options.find { it.first == selected }?.second ?: "Choisir") }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (id, name) -> DropdownMenuItem(text = { Text(name) }, onClick = { expanded = false; onSelect(id) }) }
-        }
-    }
-}
-@Composable fun Field(label: String, value: String, onChange: (String) -> Unit, lines: Int = 1) {
-    OutlinedTextField(value = value, onValueChange = onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines, modifier = Modifier.fillMaxWidth())
-}
+private val sexes = listOf("unknown" to "Non renseigné", "female" to "Féminin", "male" to "Masculin", "other" to "Autre")
+
 @Composable fun ProfileForm(prior: Profile?, onDismiss: () -> Unit, onSave: (Profile) -> Unit) {
     var name by remember { mutableStateOf(prior?.name.orEmpty()) }
-    var birth by remember { mutableStateOf(prior?.birthDate.orEmpty()) }
+    // Birth dates may be partial in imported FHIR files; only a full date can be shown in the calendar.
+    var birth by remember { mutableStateOf(prior?.birthDate?.let(Dates::parseDay)) }
+    val partialBirth = prior?.birthDate?.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
     var gender by remember { mutableStateOf(prior?.gender ?: "unknown") }
     var error by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (prior == null) "Nouveau profil" else "Modifier le profil") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field("Nom ou prénom", name, { name = it }); Field("Naissance (AAAA-MM-JJ, facultatif)", birth, { birth = it })
-            ChoiceField("Sexe administratif FHIR", gender, listOf("unknown" to "Non renseigné", "female" to "Féminin", "male" to "Masculin", "other" to "Autre")) { gender = it }
-            Text("Ce profil partage le verrouillage du coffre familial.", style = MaterialTheme.typography.bodySmall)
-            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+    fun save() {
+        if (name.isBlank()) { error = "Indiquez un nom ou un prénom."; return }
+        onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), gender))
+    }
+    FullScreenDialog(if (prior == null) "Nouveau profil" else "Modifier le profil", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            ProfileAvatar(name.ifBlank { "?" }, 64.dp)
+            Column {
+                Text(name.ifBlank { "Nouveau membre" }, style = MaterialTheme.typography.titleLarge)
+                Text(birth?.let { "${Dates.age(it.toString())} · né(e) le ${Dates.display(it.toString())}" } ?: "Date de naissance facultative",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-    }, confirmButton = { TextButton(onClick = {
-        if (name.isBlank() || (birth.isNotBlank() && (!validDate(birth) || birth.length > 10))) error = "Vérifiez le nom et la date de naissance."
-        else onSave(Profile(prior?.id ?: newId(), name.trim(), birth, gender))
-    }) { Text("Enregistrer") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
+        Field("Nom ou prénom", name, { name = it; error = "" })
+        DateField("Date de naissance", birth, { birth = it }, allowClear = true,
+            supporting = partialBirth?.let { "Date importée incomplète ($it) : choisissez une date pour la préciser." } ?: "Dans le calendrier, touchez le mois et l'année en haut pour changer d'année, ou le crayon pour saisir la date.")
+        ChoiceField("Sexe (facultatif)", gender, sexes) { gender = it }
+        Notice("Tous les profils de ce téléphone s'ouvrent avec le même déverrouillage.")
+        if (error.isNotEmpty()) Notice(error, error = true)
+    }
 }
-@Composable fun EntryForm(prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
-    var category by remember { mutableStateOf(prior?.category ?: initialCategory) }
+
+private enum class Precision(val label: String) { DAY("Jour exact"), MONTH("Mois"), YEAR("Année") }
+private val monthNames = Month.entries.map { m -> m.value.toString() to m.getDisplayName(TextStyle.FULL_STANDALONE, Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) } }
+
+/** Wording of the main fields for each category, so a form reads like the paper it replaces. */
+private fun titleLabel(c: Category) = when (c) {
+    Category.LAB -> "Nom du bilan"
+    Category.EXAM -> "Intitulé (ex. IRM du genou droit)"
+    Category.TREATMENT -> "Médicament (nom et dosage)"
+    Category.PRESCRIPTION -> "Médicament ou objet de l'ordonnance"
+    Category.ALLERGY -> "Allergène (ex. pénicilline, arachide)"
+    Category.VACCINE -> "Vaccin"
+    Category.CONDITION -> "Antécédent (ex. asthme, appendicectomie)"
+    Category.CONSULTATION -> "Objet (facultatif)"
+    else -> "Titre"
+}
+private fun dateLabel(c: Category) = when (c) {
+    Category.TREATMENT -> "Début du traitement"; Category.ALLERGY -> "Découverte"; Category.CONDITION -> "Début"
+    Category.VACCINE -> "Date d'injection"; Category.LAB -> "Date du prélèvement"; Category.PRESCRIPTION -> "Date de l'ordonnance"
+    else -> "Date"
+}
+/** Title of the form: it names what is being added or changed, so no separate heading is needed. */
+private fun formTitle(c: Category, new: Boolean) = when (c) {
+    Category.LAB -> if (new) "Nouveau bilan" else "Modifier le bilan"
+    Category.TREATMENT -> if (new) "Nouveau traitement" else "Modifier le traitement"
+    Category.PRESCRIPTION -> if (new) "Nouvelle ordonnance" else "Modifier l'ordonnance"
+    Category.ALLERGY -> if (new) "Nouvelle allergie" else "Modifier l'allergie"
+    Category.VACCINE -> if (new) "Nouveau vaccin" else "Modifier le vaccin"
+    Category.CONDITION -> if (new) "Nouvel antécédent" else "Modifier l'antécédent"
+    Category.CONSULTATION -> if (new) "Nouvelle consultation" else "Modifier la consultation"
+    Category.EXAM -> if (new) "Nouvel examen" else "Modifier l'examen"
+    Category.DOCUMENT -> "Modifier le document"
+    else -> if (new) "Nouvelle saisie" else "Modifier"
+}
+/** Records whose date is often remembered only roughly: the precision choice is shown straight away. */
+private val roughlyDated = setOf(Category.ALLERGY, Category.CONDITION, Category.VACCINE)
+private fun practitionerLabel(c: Category) = when (c) {
+    Category.LAB -> "Laboratoire (facultatif)"; Category.EXAM -> "Centre ou praticien (facultatif)"; Category.PRESCRIPTION -> "Prescripteur (facultatif)"
+    Category.VACCINE -> "Vacciné par (facultatif)"; Category.TREATMENT -> "Prescrit par (facultatif)"
+    else -> "Professionnel (facultatif)"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The form of a record. When notifications are off ([notificationsOff]), a treatment whose reminder is chosen says so under
+ * the choice, and saving one whose reminder was just switched on calls [onAllowNotifications] to ask Android.
+ */
+@Composable fun EntryForm(
+    prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
+    notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, onSave: (ClinicalInput) -> Unit,
+) {
+    val category = prior?.category ?: initialCategory
     var title by remember { mutableStateOf(prior?.title.orEmpty()) }
-    var date by remember { mutableStateOf(prior?.date ?: OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString()) }
+    val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
+    var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
+    var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
+    // A measure keeps its stored date (even partial, from earlier versions) until its date or time field is changed.
+    var dateTouched by remember { mutableStateOf(false) }
+    var precision by remember { mutableStateOf(when (prior?.date?.length) { 4 -> Precision.YEAR; 7 -> Precision.MONTH; else -> Precision.DAY }) }
+    var year by remember { mutableStateOf(prior?.date?.takeIf { it.length == 4 || it.length == 7 }?.take(4) ?: LocalDate.now().year.toString()) }
+    var month by remember { mutableStateOf(prior?.date?.takeIf { it.length == 7 }?.substring(5, 7)?.toIntOrNull()?.toString() ?: LocalDate.now().monthValue.toString()) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var professional by remember { mutableStateOf(prior?.practitioner.orEmpty()) }
-    var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: "Weight") }
-    var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: it.resource.array("component").firstOrNull()?.jsonObject?.obj("valueQuantity")?.text("value") }.orEmpty()) }
-    var second by remember { mutableStateOf(prior?.resource?.array("component")?.getOrNull(1)?.jsonObject?.obj("valueQuantity")?.text("value").orEmpty()) }
-    var unit by remember { mutableStateOf(prior?.let { Clinical.unit(it) }.orEmpty()) }
-    var low by remember { mutableStateOf(prior?.resource?.array("referenceRange")?.firstOrNull()?.jsonObject?.obj("low")?.text("value").orEmpty()) }
-    var high by remember { mutableStateOf(prior?.resource?.array("referenceRange")?.firstOrNull()?.jsonObject?.obj("high")?.text("value").orEmpty()) }
+    var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
+    var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty()) }
+    var second by remember { mutableStateOf(prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty()) }
+    var details by remember { mutableStateOf(prior?.let(Clinical::details).orEmpty()) }
+    var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by remember { mutableStateOf("") }
+    // A blood test or a consultation has a known day: the month/year choice stays one tap away instead of on top.
+    var partialDate by remember { mutableStateOf(precision != Precision.DAY || category in roughlyDated) }
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
-    val numeric = !document && category in setOf(Category.MEASURE, Category.ACTIVITY, Category.LAB)
+    // Lab and exam reports imported as PDF can receive their results; other documents keep title, date and notes.
+    val reportFields = category in setOf(Category.LAB, Category.EXAM)
+    val structured = !document || reportFields
+    val numeric = !document && category in setOf(Category.MEASURE, Category.ACTIVITY)
     val metric = measures.single { it.type == measure }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (prior == null) "Ajouter au carnet" else "Modifier la saisie") }, text = {
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (prior == null) ChoiceField("Rubrique", category.name, Category.entries.filter { it !in setOf(Category.DOCUMENT, Category.OTHER) }.map { it.name to it.label }) { category = Category.valueOf(it); if (category == Category.ACTIVITY) measure = "Steps" }
-            if (!document && category in setOf(Category.MEASURE, Category.ACTIVITY)) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) { measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label }
-            Field("Titre", title, { title = it })
-            Field(if (numeric) "Date, heure et fuseau (ex. 2026-11-17T09:00:00+01:00)" else "Date (AAAA, AAAA-MM ou AAAA-MM-JJ)", date, { date = it })
-            if (numeric) {
-                Field(if (category == Category.LAB) "Valeur" else if (measure == "BloodPressure") "Systolique (mmHg)" else "Valeur (${metric.unit})", value, { value = it })
-                if (measure == "BloodPressure" && category != Category.LAB) Field("Diastolique (mmHg)", second, { second = it })
-                if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it })
-                if (category == Category.LAB) {
-                    Field("Unité indiquée par le laboratoire", unit, { unit = it })
-                    Field("Référence basse (facultatif)", low, { low = it }); Field("Référence haute (facultatif)", high, { high = it })
+    // A measure opened from its own screen needs no category, type, title or practitioner.
+    val quick = fixedMeasure != null || (prior != null && numeric)
+
+    fun dateValue(): String = when {
+        // Untouched dates keep their original text (seconds, offset or partial precision).
+        numeric -> Dates.measureDate(prior?.date, day, time, dateTouched)
+        precision == Precision.YEAR -> year.trim()
+        precision == Precision.MONTH -> "${year.trim()}-${month.padStart(2, '0')}"
+        prior != null && priorLocal != null && prior.date.length > 10 && day == priorLocal.toLocalDate() -> prior.date
+        else -> day.toString()
+    }
+    fun defaultTitle(): String = when (category) {
+        Category.CONSULTATION -> details["specialty"]?.takeIf { it.isNotBlank() }?.let { "Consultation · $it" } ?: "Consultation"
+        Category.EXAM -> details["examType"].orEmpty()
+        Category.LAB -> results.singleOrNull { !it.isBlank() }?.name.orEmpty().ifBlank { "Bilan biologique" }
+        else -> if (numeric) metric.label else ""
+    }
+    fun save() {
+        val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate" else details
+        val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
+            details = if (structured) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList())
+        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie."; return }
+        onSave(input)
+        val switchedOn = category == Category.TREATMENT && input.details["reminder"] in Reminders.MODES && prior?.let { Clinical.details(it)["reminder"] } !in Reminders.MODES
+        if (notificationsOff && switchedOn) onAllowNotifications()
+    }
+
+    FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" } else formTitle(category, prior == null), onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        if (numeric) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CategoryBadge(category, 44.dp)
+            Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
+        }
+        // Shown at the top: long forms (a full blood count) would otherwise hide it below the fold.
+        if (error.isNotEmpty()) Notice(error, error = true)
+        if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
+            measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
+        }
+        val suggestions = Vocabulary.titleSuggestions(category)
+        when {
+            numeric && quick && measure != "ExerciseSession" -> {}
+            numeric -> Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
+            suggestions.isNotEmpty() && !document -> SuggestField(titleLabel(category), title, { title = it; error = "" }, suggestions)
+            else -> Field(if (document) "Titre du document" else titleLabel(category), title, { title = it; error = "" })
+        }
+
+        if (numeric) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // A partial stored date has no day or time to show: the fields start from now, and the stored date is said below.
+                val stored = prior?.date?.takeIf { !dateTouched && priorLocal == null && it.isNotBlank() }?.let { "Date enregistrée : ${Dates.display(it)}" }
+                DateField("Date", day, { if (it != null) { day = it; dateTouched = true } }, Modifier.weight(1.5f), supporting = stored, short = true)
+                TimeField("Heure", time, { time = it; dateTouched = true }, Modifier.weight(1f))
+            }
+        } else if (!partialDate) {
+            Column {
+                DateField(dateLabel(category), day, { if (it != null) day = it })
+                TextButton(onClick = { partialDate = true }) { Text("Je ne connais que le mois ou l'année") }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(dateLabel(category), style = MaterialTheme.typography.labelLarge)
+                Text("Indiquez seulement ce dont vous êtes sûr.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                Precision.entries.forEachIndexed { index, p ->
+                    SegmentedButton(selected = precision == p, onClick = { precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }
                 }
             }
-            Field("Professionnel (facultatif)", professional, { professional = it })
-            Field("Notes, posologie déclarée ou contexte", note, { note = it }, 3)
-            if (category == Category.PRESCRIPTION) Text("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.", style = MaterialTheme.typography.bodySmall)
-            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+            when (precision) {
+                Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it })
+                Precision.MONTH -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it }
+                    Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
+                }
+                Precision.YEAR -> Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, keyboard = KeyboardType.Number)
+            }
         }
-    }, confirmButton = { TextButton(onClick = {
-        val input = ClinicalInput(category, title.ifBlank { if (numeric && category != Category.LAB) metric.label else "" }, date, note, professional, measure, value, second, unit, low, high)
-        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
-    }) { Text("Enregistrer") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
+
+        if (numeric) {
+            if (measure == "BloodPressure") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Field("Systolique (mmHg)", value, { value = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                Field("Diastolique (mmHg)", second, { second = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+            } else Field(if (measure in setOf("SleepSession", "ExerciseSession")) "Durée (minutes)" else "Valeur (${metric.unit})", value, { value = it }, keyboard = KeyboardType.Decimal)
+            if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
+        }
+        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications) { key, v -> details = details + (key to v); error = "" }
+        if (reportFields) ResultsEditor(category, results) { results = it; error = "" }
+        if (!quick) Field(practitionerLabel(category), professional, { professional = it })
+        Field(when (category) {
+            Category.TREATMENT, Category.PRESCRIPTION -> "Notes (conseils, effets ressentis…)"
+            Category.LAB -> "Commentaire du laboratoire ou notes"
+            else -> "Notes (facultatif)"
+        }, note, { note = it }, 3)
+        if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
+    }
 }
+
 @Composable fun DossierForm(prior: Dossier?, profileId: String, onDismiss: () -> Unit, onSave: (Dossier) -> Unit) {
     var title by remember { mutableStateOf(prior?.title.orEmpty()) }; var notes by remember { mutableStateOf(prior?.notes.orEmpty()) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (prior == null) "Nouveau dossier de suivi" else "Modifier le dossier") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field("Titre — ex. Genou droit", title, { title = it }); Field("Contexte et notes", notes, { notes = it }, 3)
-            Text("Rassemblez consultations, examens, résultats et documents sans les dupliquer.", style = MaterialTheme.typography.bodySmall)
+            Field("Titre", title, { title = it }, supporting = "Par exemple : Genou droit, Bilan annuel")
+            Field("Contexte et notes", notes, { notes = it }, 3)
+            Text("Rassemblez consultations, examens, résultats et documents sans les dupliquer.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Dossier(prior?.id ?: newId(), profileId, title.trim(), notes)) }) { Text("Enregistrer") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
-}
-@Composable fun Confirm(title: String, text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) }, confirmButton = { TextButton(onClick = onConfirm) { Text("Confirmer") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
-}
-@Composable fun SecretField(secret: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value = secret, onValueChange = onChange, label = { Text("Phrase secrète") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
 }

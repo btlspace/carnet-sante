@@ -30,15 +30,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Calculate APK checksum
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         working-directory: app/build/outputs/apk/debug
         run: sha256sum app-debug.apk > SHA256SUMS
       - name: Publish installable APK
         id: apk
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: carnet-sante-debug-${{ github.run_number }}
+          name: carnet-sante-debug-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_number }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS
@@ -46,7 +46,7 @@ jobs:
           retention-days: 30
           compression-level: 0
       - name: Link APK in build summary
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         env:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |

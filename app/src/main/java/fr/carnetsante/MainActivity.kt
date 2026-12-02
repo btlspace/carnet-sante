@@ -1,10 +1,17 @@
 package fr.carnetsante
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContract
@@ -18,47 +25,90 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import fr.carnetsante.reminders.ACTION_OPEN_REMINDER
+import fr.carnetsante.reminders.ReminderNotifications
+import fr.carnetsante.reminders.ReminderReceiver
 import fr.carnetsante.ui.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     private val vm: CarnetViewModel by viewModels()
     private var requestedType = "pdf"
     private var requestedProfile = ""
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.receiveInput(uri, requestedType, requestedProfile) }
+    // Each result ends the system flow it was launched for: a dialog that leaves the activity started (the notification
+    // permission) never goes through onStart, so its exemption from the lock delay would otherwise last until the next one.
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> systemFlow = false; if (uri != null) vm.receiveInput(uri, requestedType, requestedProfile) }
     private val saver = registerForActivityResult(object : ActivityResultContract<Pair<String, String>, Uri?>() {
         override fun createIntent(context: Context, input: Pair<String, String>): Intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.second).putExtra(Intent.EXTRA_TITLE, input.first)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
-    }) { vm.saveOutput(it) }
-    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.") }
+    }) { systemFlow = false; vm.saveOutput(it) }
+    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { systemFlow = false; vm.message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.") }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { systemFlow = false; vm.resumed() }
     private var authenticating = false
     private lateinit var prompt: BiometricPrompt
+    // Background lock: a grace period instead of locking on every onStop (file picker, app switch, rotation).
+    private val lockHandler = Handler(Looper.getMainLooper())
+    private val lockRunnable = Runnable { lockNow() }
+    private var backgroundAt = 0L
+    private var graceMillis = 0L
+    private var systemFlow = false
+    private var promptOnReturn = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         requestedType = savedInstanceState?.getString("requestedType") ?: "pdf"
         requestedProfile = savedInstanceState?.getString("requestedProfile").orEmpty()
         prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { authenticating = false; vm.unlock() }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                authenticating = false
+                // Arrived after onStop: opening the vault now would leave it open in the background with no lock set. Asked again on return.
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) vm.unlock() else promptOnReturn = true
+            }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.message(errString.toString()) }
         })
-        if (savedInstanceState == null) handleShare(intent)
+        // Reopened from the recent apps, the activity gets its first intent again: the share or reminder was already handled then.
+        val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (savedInstanceState == null && !replayed) { handleShare(intent); handleReminder(intent) }
+        ReminderNotifications.ensureChannel(this)
+        // Also after a force stop, which cancels every alarm.
+        lifecycleScope.launch(Dispatchers.IO) { vm.scheduler.apply() }
         setContent {
             CarnetTheme {
                 CarnetApp(vm, onUnlock = ::authenticate, onPick = { type ->
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
+                    systemFlow = true
                     picker.launch(when (type) { "pdf" -> arrayOf("application/pdf"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
                 }, onHealthPermission = {
-                    runCatching { healthPermissions.launch(vm.health.permissions(vm.ui.value.snapshot.sync)) }.onFailure { vm.message("Health Connect n'est pas disponible sur cet appareil.") }
+                    systemFlow = true
+                    runCatching { healthPermissions.launch(vm.health.permissions(vm.ui.value.snapshot.sync)) }.onFailure { systemFlow = false; vm.message("Health Connect n'est pas disponible sur cet appareil.") }
                 }, onHealthSettings = {
                     val intent = if (vm.health.available()) androidx.health.connect.client.HealthConnectClient.getHealthConnectManageDataIntent(this)
                     else Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"))
-                    runCatching { startActivity(intent) }.onFailure { vm.message("Ouvrez Health Connect depuis les réglages Android.") }
+                    systemFlow = true
+                    runCatching { startActivity(intent) }.onFailure { systemFlow = false; vm.message("Ouvrez Health Connect depuis les réglages Android.") }
+                }, onPrivacy = {
+                    systemFlow = true
+                    startActivity(Intent(this, PrivacyActivity::class.java))
+                }, onAllowNotifications = {
+                    // Android shows the dialog unless it was refused for good: asked before and no rationale. Then only its settings can allow it.
+                    val prefs = getSharedPreferences("carnet_settings", Context.MODE_PRIVATE)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                        (!prefs.getBoolean(NOTIFICATIONS_ASKED, false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+                        prefs.edit().putBoolean(NOTIFICATIONS_ASKED, true).apply()
+                        systemFlow = true
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else openNotificationSettings()
+                }, onAllowExactAlarms = {
+                    systemFlow = true
+                    runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
+                        .onFailure { systemFlow = false; vm.message("Autorisez « Alarmes et rappels » pour Carnet Santé dans les réglages Android.") }
                 })
             }
         }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.output.collect { output ->
-            if (output != null) { vm.outputLaunched(); saver.launch(output.file.name to output.mime) }
+            if (output != null) { vm.outputLaunched(); systemFlow = true; saver.launch(output.file.name to output.mime) }
         } } }
     }
     private fun authenticate() {
@@ -77,7 +127,56 @@ class MainActivity : FragmentActivity() {
             if (uri != null) vm.receiveInput(uri, "pdf")
         }
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleShare(intent) }
+    /** A touched reminder notification: the dose is shown once the vault is open. */
+    private fun handleReminder(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN_REMINDER) return
+        val id = intent.getStringExtra(ReminderReceiver.EXTRA_ID) ?: return
+        val occurrence = intent.getStringExtra(ReminderReceiver.EXTRA_OCCURRENCE) ?: return
+        vm.openReminder(id, occurrence)
+    }
+    private fun openNotificationSettings() {
+        systemFlow = true
+        runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+            .onFailure { systemFlow = false; vm.message("Autorisez les notifications de Carnet Santé dans les réglages Android.") }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Delivered before onStart: lock first if the grace period has run out, so that the reminder waits for the next unlock.
+        if (LockPolicy.expired(backgroundAt, SystemClock.elapsedRealtime(), graceMillis)) lockNow()
+        handleShare(intent); handleReminder(intent)
+    }
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("requestedType", requestedType); outState.putString("requestedProfile", requestedProfile); super.onSaveInstanceState(outState) }
-    override fun onStop() { vm.lock(); super.onStop() }
+    override fun onStart() {
+        // Checked before super.onStart(), which delivers pending picker results to the view model.
+        lockHandler.removeCallbacks(lockRunnable)
+        if (LockPolicy.expired(backgroundAt, SystemClock.elapsedRealtime(), graceMillis)) lockNow()
+        backgroundAt = 0L; systemFlow = false
+        super.onStart()
+    }
+    override fun onResume() {
+        super.onResume()
+        vm.resumed()
+        if (promptOnReturn && !vm.ui.value.unlocked) { promptOnReturn = false; window.decorView.post { if (!vm.ui.value.unlocked) authenticate() } }
+        else promptOnReturn = false
+    }
+    override fun onStop() {
+        // A rotation keeps the same view model and session: no reason to lock. An unlock in flight follows the same policy.
+        val grace = if (isChangingConfigurations) null else LockPolicy.onBackground(vm.ui.value.unlocked, vm.opening, vm.lockSettings.delaySeconds.value, systemFlow)
+        if (grace != null) {
+            backgroundAt = SystemClock.elapsedRealtime(); graceMillis = grace
+            if (graceMillis == 0L) lockNow() else lockHandler.postDelayed(lockRunnable, graceMillis)
+        }
+        super.onStop()
+    }
+    override fun onDestroy() {
+        lockHandler.removeCallbacks(lockRunnable)
+        if (isFinishing) vm.lock()
+        super.onDestroy()
+    }
+    private companion object { const val NOTIFICATIONS_ASKED = "notifications_asked" }
+    private fun lockNow() {
+        lockHandler.removeCallbacks(lockRunnable)
+        // Also cancels an unlock still opening the vault.
+        if (vm.ui.value.unlocked || vm.opening) { vm.lock(); promptOnReturn = true }
+    }
 }
