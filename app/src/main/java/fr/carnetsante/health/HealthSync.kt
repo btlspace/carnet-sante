@@ -6,8 +6,10 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.*
 import androidx.health.connect.client.changes.*
+import androidx.health.connect.client.aggregate.AggregationResultGroupedByPeriod
 import androidx.health.connect.client.time.TimeRangeFilter
 import fr.carnetsante.core.*
 import fr.carnetsante.storage.VaultRepository
@@ -46,6 +48,7 @@ class HealthSync(private val context: Context) {
             currentCoroutineContext().ensureActive()
             val recordType = HealthMapper.types[type] ?: continue
             if (HealthPermission.getReadPermission(recordType) !in granted) continue
+            if (type in DailySummary.types) { readDaily(client, repo, config, type, history, start, now); continue }
             var token = repo.state.value.sync.tokens[type]
             var fullRead = token == null; var recentOnly = false
             if (token != null) {
@@ -156,5 +159,42 @@ class HealthSync(private val context: Context) {
         val prior = state.entries.find { it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.sourceKey == record.metadata.id }
         val entry = HealthMapper.fromRecord(record, profile).copy(id = prior?.id ?: newId(), sourceLabel = SourceNames.label(record.metadata.dataOrigin.packageName, ::appLabel))
         return state.copy(entries = state.entries.filterNot { it.id == entry.id } + entry)
+    }
+    /**
+     * Steps and heart rate: one summary per local day, aggregated by Health Connect, instead of every record and sample.
+     * Steps written by this app are subtracted; the heart rate average, minimum and maximum include the records this app published.
+     */
+    private suspend fun readDaily(client: HealthConnectClient, repo: VaultRepository, config: SyncConfig, type: String, history: Boolean, start: Instant, now: Instant) {
+        val zone = ZoneId.systemDefault()
+        val lastSync = if (DailySummary.needsFullRead(repo.state.value, config.profileId, type)) "" else config.lastSync
+        var from = DailySummary.firstDay(lastSync, start, now, zone)
+        val to = now.atZone(zone).toLocalDate()
+        if (!from.atStartOfDay(zone).toInstant().isBefore(now)) return
+        val steps = type == "Steps"
+        val metrics = if (steps) setOf(StepsRecord.COUNT_TOTAL) else setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX)
+        fun request(day: LocalDate, origins: Set<DataOrigin> = emptySet()) =
+            AggregateGroupByPeriodRequest(metrics, TimeRangeFilter.between(day.atStartOfDay(), LocalDateTime.ofInstant(now, zone)), java.time.Period.ofDays(1), origins)
+        val groups = try { client.aggregateGroupByPeriod(request(from)) }
+        catch (e: SecurityException) {
+            val allowed = now.minus(Duration.ofDays(29)).atZone(zone).toLocalDate()
+            if (history || !from.isBefore(allowed)) throw e
+            from = allowed
+            client.aggregateGroupByPeriod(request(from))
+        }
+        currentCoroutineContext().ensureActive()
+        fun stepsOf(list: List<AggregationResultGroupedByPeriod>) = list.mapNotNull { group -> group.result[StepsRecord.COUNT_TOTAL]?.let { DailyValue(type, group.startTime.toLocalDate(), it.toDouble()) } }
+        val all = if (steps) stepsOf(groups) else emptyList<DailyValue>()
+        val values = if (steps) DailySummary.withoutOwn(all, stepsOf(client.aggregateGroupByPeriod(request(from, setOf(DataOrigin(context.packageName))))))
+        else groups.mapNotNull { group ->
+            group.result[HeartRateRecord.BPM_AVG]?.let { DailyValue(type, group.startTime.toLocalDate(), it.toDouble(), group.result[HeartRateRecord.BPM_MIN]?.toDouble(), group.result[HeartRateRecord.BPM_MAX]?.toDouble()) }
+        }
+        // Days that this app's own steps alone made: their summary goes. A day Health Connect returned nothing for keeps its entries.
+        val cleared = all.map { it.day }.toSet() - values.map { it.day }.toSet()
+        val first = from
+        repo.update { initial ->
+            require(initial.sync.profileId == config.profileId)
+            val next = DailySummary.merge(initial, config.profileId, type, first, to, values, cleared, zone, now)
+            next.copy(sync = next.sync.copy(tokens = next.sync.tokens - type))
+        }
     }
 }

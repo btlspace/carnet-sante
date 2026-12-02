@@ -45,7 +45,7 @@ import java.time.ZoneId
         }
         else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("title") {
-                ScreenTitle("Mesures", "Signes vitaux et activité, par type") {
+                ScreenTitle("Mesures", "Ce qui se mesure : tension, poids, activité, sommeil") {
                     IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter une mesure") }
                 }
             }

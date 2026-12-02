@@ -34,7 +34,7 @@ import fr.carnetsante.core.*
 private data class Tab(val title: String, val icon: ImageVector)
 private val tabs = listOf(
     Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
-    Tab("Journal", Icons.Outlined.Today), Tab("Suivis", Icons.Outlined.FolderOpen),
+    Tab("Journal", Icons.Outlined.Today),
 )
 private const val JOURNAL_TAB = 2
 
@@ -106,7 +106,6 @@ private const val JOURNAL_TAB = 2
                 when (tab) {
                     1 -> MeasuresScreen(ui, vm)
                     JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
-                    3 -> DossiersScreen(ui, vm, onAllowNotifications)
                     else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                 }
             }
@@ -118,7 +117,7 @@ private const val JOURNAL_TAB = 2
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir) }
-    if (ui.restoreBytes != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
+    if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
@@ -310,7 +309,7 @@ private const val RECENT_INTAKES = 5
         }
         val folders = HealthData.dossierChoices(ui.snapshot, entry)
         if (HealthData.isRecord(entry) || folders.isNotEmpty()) Section("Dossiers de suivi") {
-            if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Suivis pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            if (folders.isEmpty()) Text("Créez un dossier depuis Carnet, carte « Dossiers de suivi », pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
         }
         TextButton(onClick = { raw = !raw }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {

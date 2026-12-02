@@ -67,14 +67,13 @@ object HealthMapper {
             if (record is BloodPressureRecord) putJsonArray("component") {
                 listOf("8480-6" to record.systolic.inMillimetersOfMercury, "8462-4" to record.diastolic.inMillimetersOfMercury).forEach { (code, v) -> add(buildJsonObject { put("code", coding("http://loinc.org", code)); put("valueQuantity", quantity(v)) }) }
             }
-            // Preserve irregular samples, sleep staging and source metadata in a namespaced extension.
+            // Preserve sleep staging and source metadata in a namespaced extension; heart rate samples are not kept (see DailySummary).
             putJsonArray("extension") {
                 add(buildJsonObject {
                     put("url", "https://carnet.invalid/fhir/StructureDefinition/health-connect-record")
                     put("valueString", buildJsonObject {
                         put("id", record.metadata.id); put("origin", record.metadata.dataOrigin.packageName); put("lastModified", record.metadata.lastModifiedTime.toString())
                         put("recordingMethod", record.metadata.recordingMethod)
-                        if (record is HeartRateRecord) putJsonArray("samples") { record.samples.forEach { s -> add(buildJsonObject { put("time", s.time.toString()); put("bpm", s.beatsPerMinute) }) } }
                         if (record is SleepSessionRecord) putJsonArray("stages") { record.stages.forEach { s -> add(buildJsonObject { put("start", s.startTime.toString()); put("end", s.endTime.toString()); put("stage", s.stage) }) } }
                         if (record is ExerciseSessionRecord) put("exerciseType", record.exerciseType)
                     }.toString())

@@ -1,5 +1,6 @@
 package fr.carnetsante.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,23 +19,18 @@ import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
 
-@Composable fun DossiersScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}) {
+@Composable fun DossiersScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, onBack: () -> Unit) {
     var form by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<Dossier?>(null) }
     var opened by remember { mutableStateOf<String?>(null) }; var linking by remember { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
     var editingEntry by remember { mutableStateOf<Entry?>(null) }; var exporting by remember { mutableStateOf(false) }
     val dossiers = ui.snapshot.dossiers.filter { it.profileId == ui.selectedProfile }.sortedBy { it.title.lowercase() }
     val folder = dossiers.find { it.id == opened }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    BackHandler { if (folder != null) opened = null else onBack() }
+    Column(Modifier.fillMaxSize()) {
+    if (folder == null) SubHeader("Dossiers de suivi", onBack, subtitle = "Rendez-vous, documents et résultats d'un même suivi.")
+    LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (folder == null) {
-            item("header") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Suivis", style = MaterialTheme.typography.headlineSmall)
-                        Text("Reliez les étapes d'un même suivi : rendez-vous, documents et résultats.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
             if (dossiers.isEmpty()) item("empty") {
                 EmptyState("Un suivi, une vue d'ensemble", "Créez par exemple « Genou droit » ou « Bilan annuel », puis liez-y les éléments du carnet.", Icons.Outlined.FolderOpen) {
                     Button(onClick = { editing = null; form = true }, enabled = !ui.busy) { Icon(Icons.Outlined.CreateNewFolder, null); Spacer(Modifier.width(8.dp)); Text("Créer un dossier") }
@@ -83,6 +79,7 @@ import fr.carnetsante.core.*
             items(linked, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detail = e.id } }
         }
     }
+    }
     if (form) DossierForm(editing, ui.selectedProfile, { form = false }) { vm.saveDossier(it); form = false }
     if (linking && folder != null) FullScreenDialog("Lier à « ${folder.title} »", { linking = false }, confirmLabel = "Terminer", onConfirm = { linking = false }) {
         val candidates = HealthData.linkCandidates(ui.snapshot, ui.selectedProfile, folder.id)
@@ -110,5 +107,5 @@ import fr.carnetsante.core.*
     }
     detail?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { detail = null }, { editingEntry = e; detail = null }) } }
     editingEntry?.let { e -> EntryForm(e, onDismiss = { editingEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editingEntry = null } }
-    if (exporting && folder != null) ExportDialog(Selection(ui.selectedProfile, dossierId = folder.id), ui.snapshot, ui.busy, { exporting = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile, dossierId = folder.id), password); exporting = false }
+    if (exporting && folder != null) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id) { format, selection, password -> vm.export(format, selection, password); exporting = false }
 }

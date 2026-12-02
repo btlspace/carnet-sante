@@ -55,6 +55,9 @@ import fr.carnetsante.health.HealthChoices
             }
     
             Section("Données") {
+                val backup by vm.backups.state.collectAsStateWithLifecycle()
+                ListRow("Sauvegarde chiffrée", strong = false, leading = { SettingIcon(Icons.Outlined.Shield) }, supporting = BackupPolicy.lastLabel(backup, java.time.LocalDate.now()))
+                RowDivider()
                 ActionItem(Icons.Outlined.IosShare, "Exporter ou sauvegarder", "PDF, FHIR, CSV, ZIP ou sauvegarde chiffrée", enabled = !ui.busy) { export = true }
                 ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
                 ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
@@ -112,7 +115,7 @@ import fr.carnetsante.health.HealthChoices
             Spacer(Modifier.height(16.dp))
         }
     }
-    if (export) ExportDialog(Selection(ui.selectedProfile), ui.snapshot, ui.busy, { export = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile), password); export = false }
+    if (export) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { export = false }) { format, selection, password -> vm.export(format, selection, password); export = false }
 }
 
 /** Leading icon of a [ListRow] placed like the icon of an [ActionItem] beside it. */

@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.carnetsante.ExportChoice
+import fr.carnetsante.ExportPeriod
 import fr.carnetsante.PendingPdf
 import fr.carnetsante.core.*
 import java.time.LocalDate
@@ -75,40 +77,84 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
 }
 
 private val exportFormats = listOf(
-    Triple("pdf", "PDF de synthèse", "Lisible et imprimable, avec l'index des documents."),
+    Triple("pdf", "PDF de synthèse", "Une page pour le médecin : allergies, traitements, antécédents, biologie hors normes, vaccins, puis le détail."),
     Triple("zip", "Archive ZIP complète", "FHIR, tableaux CSV et PDF originaux."),
     Triple("json", "FHIR R4 (JSON)", "Pour un autre logiciel de santé."),
     Triple("csv", "Tableaux CSV", "Pour un tableur ; une archive si plusieurs rubriques."),
     Triple("backup", "Sauvegarde chiffrée (.csbk)", "Tout le coffre, pour restaurer sur un autre téléphone."),
 )
 
-@Composable fun ExportDialog(selection: Selection, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, onExport: (String, CharArray) -> Unit) {
-    var format by remember { mutableStateOf("pdf") }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
+private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément${if (n > 1) "s" else ""}"
+
+/**
+ * Export of the carnet of [profileId]: the format, then which categories and which period (the encrypted backup ignores
+ * both: it holds the whole vault). [dossierId] limits the export to the records of one dossier. The dialog builds the
+ * [Selection] handed to [onExport].
+ */
+@Composable fun ExportDialog(
+    profileId: String, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", dossierId: String? = null,
+    onExport: (format: String, selection: Selection, password: CharArray) -> Unit,
+) {
+    var format by remember { mutableStateOf(initialFormat) }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
+    // Unchecked rather than checked categories: a category offered later (another format) starts checked.
+    var unchecked by remember { mutableStateOf(emptySet<Category>()) }
+    var period by remember { mutableStateOf(ExportPeriod.ALL) }; var from by remember { mutableStateOf<LocalDate?>(null) }; var to by remember { mutableStateOf<LocalDate?>(null) }
     val backup = format == "backup"
-    val valid = !busy && (!backup || (secret.length >= 12 && secret == repeat)) && (backup || snapshot.profiles.any { it.id == selection.profileId })
-    // The PDF leaves the journal notes out (they have their own export): the count says what the file will hold.
-    val selected = snapshot.select(selection).let { all -> if (format == "pdf") all.filter { it.category !in Journal.categories } else all }
-    AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Outlined.IosShare, null) }, title = { Text("Exporter") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (backup) "Tout le coffre : ${snapshot.profiles.size} profil${if (snapshot.profiles.size > 1) "s" else ""}, documents et liens."
-                else "${snapshot.profiles.find { it.id == selection.profileId }?.name.orEmpty()} · ${selected.size} élément(s) sélectionné(s)",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            exportFormats.forEach { (id, label, detail) -> RadioRow(label, format == id, { format = id }, detail) }
-            if (backup) {
-                SecretField(secret, { secret = it })
-                SecretField(repeat, { repeat = it }, label = "Confirmer la phrase secrète")
-                val hint = when {
-                    secret.isNotEmpty() && secret.length < 12 -> "Encore ${12 - secret.length} caractère(s) au minimum."
-                    repeat.isNotEmpty() && repeat != secret -> "Les deux phrases ne correspondent pas."
-                    else -> "Au moins 12 caractères. Sans cette phrase, la sauvegarde est irrécupérable."
-                }
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = if (secret.isNotEmpty() && !valid && !busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-            } else Notice("Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
+    val profileName = snapshot.profiles.find { it.id == profileId }?.name
+    val inDossier = dossierId?.let { id -> snapshot.select(Selection(profileId, dossierId = id)).map { it.category }.toSet() }
+    val available = ExportChoice.available(snapshot, profileId, format).filter { inDossier == null || it in inDossier }
+    val chosen = available.filterNot { it in unchecked }.toSet()
+    val bounds = ExportChoice.bounds(period, LocalDate.now(), from, to)
+    val selection = bounds?.let { ExportChoice.selection(profileId, chosen, available, it).copy(dossierId = dossierId) }
+    val choiceValid = chosen.isNotEmpty() && selection != null
+    val valid = !busy && (if (backup) secret.length >= 12 && secret == repeat else profileName != null && choiceValid)
+    // Counts follow the period; the PDF leaves the journal notes out (they have their own export): the total says what the file will hold.
+    val counts = snapshot.select(Selection(profileId, dossierId = dossierId, from = bounds?.first.orEmpty(), to = bounds?.second.orEmpty())).groupingBy { it.category }.eachCount()
+    val selected = selection?.let { snapshot.select(it) }.orEmpty().let { all -> if (format == "pdf") all.filter { it.category !in Journal.categories } else all }
+    FullScreenDialog("Exporter", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valid, onConfirm = {
+        val chosenSelection = if (backup) Selection(profileId) else selection
+        if (valid && chosenSelection != null) { onExport(format, chosenSelection, secret.toCharArray()); secret = ""; repeat = "" }
+    }) {
+        Section("Format") {
+            Column(Modifier.padding(vertical = 4.dp)) { exportFormats.forEach { (id, label, detail) -> RadioRow(label, format == id, { format = id }, detail) } }
         }
-    }, confirmButton = { TextButton(enabled = valid, onClick = { onExport(format, secret.toCharArray()); secret = ""; repeat = "" }) { Text("Choisir la destination") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
+        if (!backup) {
+            Section("Données") {
+                if (available.isEmpty()) Text("Aucun élément à exporter.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                else Column(Modifier.padding(vertical = 4.dp)) {
+                    CheckRow("Tout sélectionner", chosen.size == available.size, { on -> unchecked = if (on) emptySet() else available.toSet() })
+                    available.forEach { c -> CheckRow(c.label, c in chosen, { on -> unchecked = if (on) unchecked - c else unchecked + c }, supporting = elements(counts[c] ?: 0)) }
+                }
+            }
+            Section("Période") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ChoiceField("Période", period.name, ExportPeriod.entries.map { it.name to it.label }) { period = ExportPeriod.valueOf(it) }
+                    if (period == ExportPeriod.CUSTOM) {
+                        DateField("Du", from, { from = it }, allowClear = true, short = true)
+                        DateField("Au", to, { to = it }, allowClear = true, short = true)
+                    }
+                }
+            }
+        }
+        Text(
+            if (backup) "Tout le coffre : ${snapshot.profiles.size} profil${if (snapshot.profiles.size > 1) "s" else ""}, documents et liens."
+            else "${profileName.orEmpty()} · ${selected.size} élément(s) sélectionné(s)",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (backup) {
+            SecretField(secret, { secret = it })
+            SecretField(repeat, { repeat = it }, label = "Confirmer la phrase secrète")
+            val hint = when {
+                secret.isNotEmpty() && secret.length < 12 -> "Encore ${12 - secret.length} caractère(s) au minimum."
+                repeat.isNotEmpty() && repeat != secret -> "Les deux phrases ne correspondent pas."
+                else -> "Au moins 12 caractères. Sans cette phrase, la sauvegarde est irrécupérable."
+            }
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = if (secret.isNotEmpty() && !valid && !busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            if (available.isNotEmpty() && !choiceValid) Notice("Choisissez au moins une rubrique et une période valide.", error = true)
+            Notice("Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
+        }
+    }
 }
 
 @Composable fun RestoreDialog(busy: Boolean, onDismiss: () -> Unit, onRestore: (CharArray) -> Unit) {

@@ -57,7 +57,7 @@ import java.time.ZonedDateTime
     else if (opened == "intake") IntakeHistoryScreen(ui, onBack = { opened = null }, onAdd = { newIntake = true }) { detailId = it }
     else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item("title") {
-            ScreenTitle("Journal", "Humeur, sommeil et prises au quotidien") {
+            ScreenTitle("Journal", "Ce que vous ressentez et ce que vous prenez") {
                 IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le journal") }
             }
         }

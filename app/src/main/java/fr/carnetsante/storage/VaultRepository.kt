@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 
 class VaultRepository(private val context: Context, val root: File, master: ByteArray) {
     private val dbKey = Crypto.derive(master, "database")
@@ -26,7 +27,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     suspend fun update(transform: (Snapshot) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
         val next = transform(mutableState.value).validate()
-        db.write(next); mutableState.value = next; cleanOrphans()
+        db.write(mutableState.value, next); mutableState.value = next; cleanOrphans()
     } }
     suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database)
@@ -35,7 +36,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             val bytes = preview.binaries.values.first { Crypto.sha256(it) == d.sha256 }
             writeDocument(d.id, bytes)
         }
-        db.write(next); mutableState.value = next; cleanOrphans()
+        db.write(mutableState.value, next); mutableState.value = next; cleanOrphans()
     } }
     suspend fun addPdf(profileId: String, input: ClinicalInput, filename: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database); checkPdf(bytes)
@@ -47,25 +48,35 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val entry = documentEntry.copy(category = input.category, attachmentIds = listOf(doc.id), resource = kotlinx.serialization.json.JsonObject(documentEntry.resource + ("type" to kotlinx.serialization.json.buildJsonObject { put("text", kotlinx.serialization.json.JsonPrimitive(input.category.label)) })))
         if (prior == null) writeDocument(doc.id, bytes)
         val next = state.copy(entries = state.entries + entry, documents = if (prior == null) state.documents + doc else state.documents).validate()
-        db.write(next); mutableState.value = next
+        db.write(state, next); mutableState.value = next
     } }
     suspend fun readDocument(id: String, profileId: String): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
-        checkNotNull(database); val document = mutableState.value.documents.single { it.id == id && it.profileId == profileId }
-        val bytes = Crypto.decrypt(fileKey, File(root, "documents/$id.enc").readBytes(), "document/$id")
-        require(Crypto.sha256(bytes) == document.sha256 && bytes.size.toLong() == document.size) { "Pièce jointe corrompue." }; bytes
+        checkNotNull(database); decryptDocument(mutableState.value.documents.single { it.id == id && it.profileId == profileId })
     } }
-    suspend fun allDocuments(): Map<String, ByteArray> {
-        val docs = state.value.documents
+    suspend fun documents(ids: Set<String>): Map<String, ByteArray> {
+        val docs = state.value.documents.filter { it.id in ids }
         return docs.associate { it.id to readDocument(it.id, it.profileId) }
     }
-    suspend fun stage(snapshot: Snapshot, docs: Map<String, ByteArray>) = withContext(Dispatchers.IO) { mutex.withLock {
-        snapshot.validate(); checkNotNull(database)
-        snapshot.documents.forEach { d -> val bytes = docs.getValue(d.id); require(Crypto.sha256(bytes) == d.sha256); writeDocument(d.id, bytes) }
+    /** Writes an encrypted backup of the whole vault to [out] (not closed), one document in clear at a time. */
+    suspend fun backupTo(out: OutputStream, password: CharArray) = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        Archives.backup(mutableState.value, { d -> decryptDocument(d) }, password, out)
+    } }
+    /** Fills this new vault from [load], which hands over each verified document as it is read; each one is written, then wiped. */
+    suspend fun stageFrom(load: (onDocument: (Document, ByteArray) -> Unit) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database)
+        val snapshot = load { d, bytes -> try { writeDocument(d.id, bytes) } finally { bytes.fill(0) } }.validate()
         database!!.write(snapshot); mutableState.value = snapshot
     } }
     suspend fun close() = withContext(Dispatchers.IO + NonCancellable) { mutex.withLock {
         database?.close(); database = null; mutableState.value = Snapshot(); dbKey.fill(0); fileKey.fill(0)
     } }
+    /** Clear bytes of [document], checked against its size and hash. The caller holds [mutex] (it is not reentrant). */
+    private fun decryptDocument(document: Document): ByteArray {
+        val bytes = Crypto.decrypt(fileKey, File(root, "documents/${document.id}.enc").readBytes(), "document/${document.id}")
+        if (Crypto.sha256(bytes) != document.sha256 || bytes.size.toLong() != document.size) { bytes.fill(0); throw IllegalArgumentException("Pièce jointe corrompue.") }
+        return bytes
+    }
     private fun writeDocument(id: String, bytes: ByteArray) {
         require(id.matches(Regex("[A-Za-z0-9.-]{1,64}")))
         val file = File(root, "documents/$id.enc"); file.parentFile!!.mkdirs()

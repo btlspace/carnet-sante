@@ -12,6 +12,11 @@ data class SleepRow(val period: Period, val nights: Int, val asleepAverage: Long
 /** One period of intakes of one medication: only answers that were recorded are counted, never doses that were merely scheduled. */
 data class IntakeRow(val period: Period, val medication: String, val taken: Int, val skipped: Int)
 
+/** One period of one medication beside the mood of the same period. [moodAverage] is null when the period has no mood note. */
+data class MoodIntakeRow(val period: Period, val medication: String, val taken: Int, val skipped: Int, val moodAverage: Double?, val moodCount: Int) {
+    val adherence: Int get() = Math.round(100.0 * taken / (taken + skipped)).toInt()
+}
+
 data class JournalExportRequest(val profileId: String, val kinds: Set<Category>, val granularity: Granularity, val from: LocalDate, val to: LocalDate)
 
 object JournalReport {
@@ -53,6 +58,12 @@ object JournalReport {
             .sortedBy { it.first.start }.groupBy { it.first to it.second.lowercase() }
             .map { (key, items) -> IntakeRow(key.first, items.first().second, items.count { it.third }, items.count { !it.third }) }
             .sortedWith(compareBy({ it.period.start }, { it.medication.lowercase() }, { it.medication }))
+
+    /** The rows of [intakes], each completed with the mood average and note count of its period; a period with mood but no intake has no row. */
+    fun moodAndIntakes(snapshot: Snapshot, profileId: String, granularity: Granularity, from: LocalDate, to: LocalDate, zone: ZoneId): List<MoodIntakeRow> {
+        val moods = mood(snapshot, profileId, granularity, from, to, zone).associateBy { it.period }
+        return intakes(snapshot, profileId, granularity, from, to, zone).map { r -> val m = moods[r.period]; MoodIntakeRow(r.period, r.medication, r.taken, r.skipped, m?.average, m?.count ?: 0) }
+    }
 }
 
 object JournalExport {
@@ -66,7 +77,15 @@ object JournalExport {
         if (Category.MOOD in request.kinds) out += mood(snapshot, request, zone)
         if (Category.SLEEP in request.kinds) out += sleep(snapshot, request, zone)
         if (Category.INTAKE in request.kinds) out += intakes(snapshot, request, zone)
+        if (Category.MOOD in request.kinds && Category.INTAKE in request.kinds) out += moodAndIntakes(snapshot, request, zone)
         return out
+    }
+
+    private fun moodAndIntakes(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
+        val rows = JournalReport.moodAndIntakes(snapshot, request.profileId, request.granularity, request.from, request.to, zone).map { r ->
+            csvLine(listOf(r.period.label, r.period.start.toString(), r.period.end.toString(), r.medication, "${r.taken}", "${r.skipped}", "${r.adherence}", r.moodAverage?.let(::decimal).orEmpty(), "${r.moodCount}"))
+        }
+        return if (rows.isEmpty()) emptyMap() else mapOf(fileName("humeur-prises", request.granularity) to (listOf("periode,debut,fin,medicament,prises,non_prises,observance_pct,humeur_moyenne,notes_humeur") + rows).joinToString("\r\n"))
     }
 
     private fun intakes(snapshot: Snapshot, request: JournalExportRequest, zone: ZoneId): Map<String, String> {
@@ -132,6 +151,19 @@ object JournalExport {
             val rows = JournalReport.intakes(snapshot, request.profileId, request.granularity, request.from, request.to, zone)
             if (rows.isEmpty()) out += "Aucune prise sur la période."
             rows.forEach { r -> out += "${r.period.label} — ${r.medication} : ${r.taken} ${if (r.taken > 1) "prises" else "prise"}, ${r.skipped} ${if (r.skipped > 1) "non prises" else "non prise"}" }
+        }
+        if (Category.MOOD in request.kinds && Category.INTAKE in request.kinds) {
+            val rows = JournalReport.moodAndIntakes(snapshot, request.profileId, request.granularity, request.from, request.to, zone)
+            if (rows.isNotEmpty()) {
+                if (out.last().isNotEmpty()) out += ""
+                out += "HUMEUR ET MÉDICAMENTS"
+                rows.forEach { r ->
+                    val mood = r.moodAverage?.let { "humeur moyenne ${number(it)}/5 (${r.moodCount} ${if (r.moodCount > 1) "notes" else "note"})" } ?: "pas de note d'humeur"
+                    val total = r.taken + r.skipped
+                    out += "${r.period.label} — ${r.medication} : ${r.taken} ${if (r.taken > 1) "prises" else "prise"} sur $total (${r.adherence} %) · $mood"
+                }
+                out += "Lecture côte à côte : ce tableau ne prouve aucun lien de cause à effet."
+            }
         }
         return out
     }

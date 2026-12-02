@@ -41,7 +41,7 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
     val links: List<Link> = emptyList(), val sync: SyncConfig = SyncConfig(),
     val pendingDeletes: List<PendingDelete> = emptyList()
 )
-data class Selection(val profileId: String, val category: Category? = null, val from: String = "", val to: String = "", val dossierId: String? = null, val source: Source? = null, val query: String = "", val includeInactive: Boolean = false)
+data class Selection(val profileId: String, val category: Category? = null, val from: String = "", val to: String = "", val dossierId: String? = null, val source: Source? = null, val query: String = "", val includeInactive: Boolean = false, val categories: Set<Category>? = null)
 
 fun Snapshot.validate(): Snapshot {
     require(version == 1) { "Version de sauvegarde non prise en charge." }
@@ -63,10 +63,26 @@ fun Snapshot.select(s: Selection): List<Entry> {
     val linked = s.dossierId?.let { id -> links.filter { it.dossierId == id }.map { it.entryId }.toSet() }
     return entries.filter { e ->
         e.profileId == s.profileId && (s.includeInactive || e.active) && (s.category == null || e.category == s.category) &&
+            (s.categories == null || e.category in s.categories) &&
             (s.source == null || s.source == e.source) && (linked == null || e.id in linked) &&
             (s.from.isEmpty() || e.date.take(10) >= s.from) && (s.to.isEmpty() || e.date.take(10) <= s.to) &&
             (s.query.isBlank() || Clinical.searchText(e).contains(s.query, ignoreCase = true))
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+}
+/** PDFs that [Fhir.export] needs for [selection]: those of the selected entries and of the entries they reference, by the same aliases. */
+fun Snapshot.attachmentIds(selection: Selection): Set<String> {
+    val aliases = mutableMapOf<String, Entry>()
+    entries.filter { it.profileId == selection.profileId }.forEach { e ->
+        if (e.sourceKey.isNotEmpty()) aliases[e.sourceKey] = e
+        val type = e.resource.text("resourceType"); aliases["$type/${e.id}"] = e
+        if (e.resource.text("id").isNotEmpty()) aliases.putIfAbsent("$type/${e.resource.text("id")}", e)
+    }
+    val selected = select(selection).toMutableList()
+    var index = 0
+    while (index < selected.size) {
+        Fhir.references(selected[index++].resource).mapNotNull { aliases[it] }.forEach { dependency -> if (selected.none { it.id == dependency.id }) selected += dependency }
+    }
+    return selected.flatMap { it.attachmentIds }.toSet()
 }
 fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (links + Link(dossierId, entryId)).distinct()).validate()
 fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot {

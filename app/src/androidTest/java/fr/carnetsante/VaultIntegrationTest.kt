@@ -27,6 +27,25 @@ class VaultIntegrationTest {
         job.cancelAndJoin()
         assertFalse(file.exists())
     }
+    @Test fun summaryPdfRendersEverySection() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entries = (1..60).map { i ->
+            val input = when (i % 4) {
+                0 -> ClinicalInput(Category.ALLERGY, "Allergie $i", "2010", details = mapOf("reaction" to "Urticaire"))
+                1 -> ClinicalInput(Category.TREATMENT, "Traitement $i", "2026-01-01", details = mapOf("status" to "active", "dose" to "1 comprimé"))
+                2 -> ClinicalInput(Category.LAB, "Bilan $i", "2026-%02d-10".format(i % 12 + 1), results = listOf(ResultInput("Ferritine", "250", "µg/L", low = "30", high = "200")))
+                else -> ClinicalInput(Category.VACCINE, "Vaccin $i", "2025-10-20")
+            }
+            Clinical.create("p", input, id = "e$i")
+        }
+        val state = Snapshot(profiles = listOf(Profile("p", "Camille", birthDate = "1980-03-12")), entries = entries)
+        val bytes = Documents.summaryPdf(state, Selection("p"))
+        assertEquals("%PDF", String(bytes, 0, 4, Charsets.ISO_8859_1))
+        val file = File(context.cacheDir, "summary-test-${System.nanoTime()}.pdf").apply { writeBytes(bytes) }
+        try {
+            android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)).use { assertTrue(it.pageCount >= 2) }
+        } finally { file.delete() }
+    }
     @Test fun encryptedRepositoryRoundTripAndProfileIsolation() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }
@@ -42,6 +61,33 @@ class VaultIntegrationTest {
             assertEquals(2, reopened.state.value.profiles.size)
             reopened.update { it.deleteProfile("adult") }
             assertEquals("Child", reopened.state.value.profiles.single().name)
+            reopened.close()
+        } finally { root.deleteRecursively(); key.fill(0) }
+    }
+    @Test fun targetedWritesSurviveReopen() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }
+        val key = Crypto.randomKey()
+        fun entry(id: String, title: String) = Entry(id = id, profileId = "adult", category = Category.MEASURE, title = title, date = "2026-11-17",
+            resource = kotlinx.serialization.json.buildJsonObject { put("resourceType", kotlinx.serialization.json.JsonPrimitive("Observation")) })
+        try {
+            val repo = VaultRepository(context, root, key)
+            repo.open()
+            repo.update { it.copy(profiles = listOf(Profile("adult", "Adult"), Profile("child", "Child")), entries = listOf(entry("e1", "Poids"), entry("e2", "Tension")),
+                dossiers = listOf(Dossier("d1", "adult", "Suivi")), links = listOf(Link("d1", "e1"), Link("d1", "e2"))) }
+            repo.update { it.copy(entries = it.entries + entry("e3", "Pouls")) }
+            repo.update { s -> s.copy(entries = s.entries.map { if (it.id == "e1") it.copy(title = "Poids révisé", version = 2) else it }) }
+            repo.update { it.deleteEntry("e2") }
+            repo.update { it.copy(sync = it.sync.copy(lastSync = "2026-12-01T08:00:00Z")) }
+            val before = repo.state.value
+            repo.close()
+            val reopened = VaultRepository(context, root, key)
+            reopened.open()
+            val after = reopened.state.value
+            assertEquals(before.entries.toSet(), after.entries.toSet()); assertEquals(before.links.toSet(), after.links.toSet())
+            assertEquals(before.dossiers.toSet(), after.dossiers.toSet()); assertEquals(before.profiles.toSet(), after.profiles.toSet())
+            assertEquals(before.sync, after.sync)
+            assertEquals(setOf(Link("d1", "e1")), after.links.toSet()); assertEquals("Poids révisé", after.entries.single { it.id == "e1" }.title)
             reopened.close()
         } finally { root.deleteRecursively(); key.fill(0) }
     }

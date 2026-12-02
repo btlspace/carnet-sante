@@ -69,6 +69,16 @@ class HealthDataTest {
         assertEquals(HealthData.chartPoints(entries, paris, sum = true).map { it.first }.toSet(), entries.mapNotNull { HealthData.day(it, paris) }.toSet())
     }
 
+    @Test fun stepsEnteredByHandStayBesideTheDailySummary() {
+        val day = LocalDate.of(2026, 11, 17)
+        val summary = fr.carnetsante.health.DailySummary.entry(fr.carnetsante.health.DailyValue("Steps", day, 3000.0), "p1", paris, java.time.Instant.parse("2026-12-01T10:00:00Z"))
+        val manual = span("Steps", "2026-11-17T12:00:00+01:00", "2026-11-17T13:00:00+01:00", "2000", "").copy(source = Source.MANUAL)
+        val shown = HealthData.series(Snapshot(profiles = listOf(profile), entries = listOf(summary, manual)), "p1", "Steps")
+        assertEquals(setOf(summary, manual), shown.toSet())
+        assertEquals(listOf(day to listOf(5000.0)), HealthData.chartPoints(shown, paris, sum = true))
+        assertEquals(setOf(day), HealthData.editableDays(shown, paris))
+    }
+
     @Test fun dailyMeanKeepsBloodPressureAsTwoLines() {
         val a = reading("BloodPressure", "2026-11-17T08:00:00+01:00", "120", second = "80")
         val b = reading("BloodPressure", "2026-11-17T20:00:00+01:00", "130", second = "90")

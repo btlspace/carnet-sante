@@ -61,7 +61,7 @@ class IntakeReportTest {
         val all = JournalExportRequest("p1", setOf(Category.MOOD, Category.SLEEP, Category.INTAKE), Granularity.DAY, d("2026-12-01"), d("2026-12-01"))
         val lines = JournalExport.lines(state, all, paris)
         assertTrue(lines.indexOf("SOMMEIL") < lines.indexOf("PRISES DE MÉDICAMENTS")); assertEquals("", lines[lines.indexOf("PRISES DE MÉDICAMENTS") - 1])
-        assertEquals(setOf("humeur-jour.csv", "sommeil-jour.csv", "prises-jour.csv"), JournalExport.csv(state, all, paris).keys)
+        assertEquals(setOf("humeur-jour.csv", "sommeil-jour.csv", "prises-jour.csv", "humeur-prises-jour.csv"), JournalExport.csv(state, all, paris).keys)
         val moodSleep = all.copy(kinds = setOf(Category.MOOD, Category.SLEEP))
         assertEquals(lines.take(lines.indexOf("PRISES DE MÉDICAMENTS") - 1), JournalExport.lines(state, moodSleep, paris))
     }

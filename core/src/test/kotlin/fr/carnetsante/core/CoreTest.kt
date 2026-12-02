@@ -73,16 +73,17 @@ class CoreTest {
     }
     @Test fun archiveRequiresPasswordAndDetectsTampering() {
         val state = Snapshot(profiles = listOf(parent), entries = listOf(entry()))
-        val encrypted = Archives.backup(state, emptyMap(), "une longue phrase secrète".toCharArray())
+        val encrypted = java.io.ByteArrayOutputStream().also { Archives.backup(state, { error("no document") }, "une longue phrase secrète".toCharArray(), it) }.toByteArray()
+        fun restore(bytes: ByteArray, password: String) = Archives.restore(bytes.inputStream(), password.toCharArray()) { _, _ -> error("no document") }
         assertFalse(encrypted.toString(Charsets.ISO_8859_1).contains("Alice"))
-        assertEquals(state, Archives.restore(encrypted, "une longue phrase secrète".toCharArray()).snapshot)
-        assertFails { Archives.restore(encrypted, "un autre secret".toCharArray()) }
+        assertEquals(state, restore(encrypted, "une longue phrase secrète"))
+        assertFails { restore(encrypted, "un autre secret") }
         encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
-        assertFails { Archives.restore(encrypted, "une longue phrase secrète".toCharArray()) }
+        assertFails { restore(encrypted, "une longue phrase secrète") }
     }
     @Test fun backupRejectsMissingOrMismatchedDocuments() {
         val state = Snapshot(profiles = listOf(parent), documents = listOf(Document("pdf", "parent", "r.pdf", "wrong", 3)))
-        assertFailsWith<IllegalArgumentException> { Archives.backup(state, mapOf("pdf" to byteArrayOf(1, 2, 3)), "longue phrase test".toCharArray()) }
+        assertFailsWith<IllegalArgumentException> { Archives.backup(state, { byteArrayOf(1, 2, 3) }, "longue phrase test".toCharArray(), java.io.ByteArrayOutputStream()) }
     }
     @Test fun ciphertextIsBoundToItsDocumentId() {
         val key = Crypto.randomKey()

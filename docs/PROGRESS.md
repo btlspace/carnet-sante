@@ -50,7 +50,7 @@
 ## Organisation façon application santé — 2026-11-18
 
 - User request: view data of the same type together (like Health Connect medical records or OpenVitals), keep sport sessions out of the medical record, stop showing Health Connect duplicates, and move weight and height to the profile. "Une véritable app fonctionnelle et pas un fouillis fourre-tout."
-- Navigation was then Carnet / Mesures / Suivis / Profil (since 2026-12-01 it is Carnet / Mesures / Journal / Suivis, and the profile page opens from the name at the top of the screen, then « Profil et réglages »). The single mixed journal, the floating "Ajouter" button and the Tendances tab are gone.
+- Navigation was then Carnet / Mesures / Suivis / Profil (since 2026-12-01 it is Carnet / Mesures / Journal, with the follow-up folders reached from a card in Carnet, and the profile page opens from the name at the top of the screen, then « Profil et réglages »). The single mixed journal, the floating "Ajouter" button and the Tendances tab are gone.
 - Carnet: one card per medical category (care, then results and documents) with count and last date; each opens a list grouped by year. Lab results also get a per-analyte view with a chart. Search covers medical records only. Measures, activity and sport never appear there.
 - Mesures: vital signs by type (tension, fréquence cardiaque, glycémie, SpO₂, température) with last value and 30-day sparkline, then imported numeric observations, then activity and sleep. Each type opens a screen with last value and change, period selector (30 days, 6 months, 1 year, all), daily chart, min/mean/max and history. Steps are shown as daily totals (and Health Connect's own totals for today, 7 and 30 days); nights count for the wake-up day.
 - Profil (now the « Profil et réglages » page, no longer a tab): identity, weight, height and BMI (each opening its history), family members, settings, privacy, lock, profile deletion. Settings became a sub-screen of the profile.
@@ -66,6 +66,28 @@
 - Carnet reorganised: medical profile, consultations and results, documents. Treatments, allergies and history listed current first.
 - A lab/exam PDF becomes a structured report when results or details are added; exported as `presentedForm` and re-imported as the attachment.
 - Verification: 49 JVM tests including HAPI R4 validation of every category with its new fields; Android build, lint and unit tests green in GitHub Actions; desktop Compose renders reviewed.
+
+## Actions de l'audit — 2026-12-01
+
+Plan : [superpowers/plans/2026-12-01-audit-actions.md](superpowers/plans/2026-12-01-audit-actions.md) ; audit : [superpowers/specs/2026-12-01-audit-carnet-sante.md](superpowers/specs/2026-12-01-audit-carnet-sante.md).
+
+Faites :
+- Exports : pièces jointes sélectionnées, choix des rubriques et de la période dans une boîte plein écran.
+- Écritures ciblées dans le coffre (seules les lignes modifiées) ; test instrumenté `targetedWritesSurviveReopen`.
+- Sauvegarde en flux `CSBK0002` (`CSBK0001` toujours restaurable) ; carte de rappel de sauvegarde dans le Carnet et date de la dernière sauvegarde dans les réglages.
+- Health Connect : un résumé par jour pour les pas et la fréquence cardiaque, relecture de l'historique autorisé à la mise à jour, pas de l'application elle-même soustraits.
+- Synthèse PDF structurée pour le médecin, limitée au dossier lorsqu'elle en vient ; test instrumenté `summaryPdfRendersEverySection`.
+- Export du Journal « humeur-prises » : humeur et observance côte à côte.
+- Navigation à trois onglets (Carnet, Mesures, Journal) ; les dossiers de suivi s'ouvrent depuis une carte du Carnet.
+- CI : Dependabot mensuel (Gradle et GitHub Actions) et tests sur émulateur à chaque pull request.
+- Validation sur appareil : cases à cocher ajoutées à `docs/DEVICE-VALIDATION.md` (« Audit du 1er décembre »), à exécuter par Sam.
+
+Reportées :
+- Reformatage automatique du code : après la fusion des PR #5 et #6, pour ne pas les mettre en conflit.
+- Rappels de vaccins : touchent le formulaire des vaccins, que la PR #6 modifie ; après sa fusion.
+- `targetSdk` 36 : sans effet hors Google Play, à valider d'abord sur téléphone ; reste à 35.
+- Fiche urgence : « à discuter » dans l'audit.
+- Limites Health Connect connues, à valider sur appareil : premier import d'un long historique, historique refusé, écart de pas et de fréquence cardiaque avec l'application Health Connect, relecture complète d'un type sans donnée à chaque synchronisation, verrouillage pendant une copie de sauvegarde.
 
 ## Nouveau système de design et vue Historique — 2026-12-01
 
