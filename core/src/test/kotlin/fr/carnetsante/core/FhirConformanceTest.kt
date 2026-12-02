@@ -62,4 +62,24 @@ class FhirConformanceTest {
         val result = validator.validateWithResult(bundle.toString())
         assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
     }
+    @Test fun consultationPdfExportsAsRelatedDocumentReference() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val pdf = "%PDF-1.4\ncompte rendu".toByteArray()
+        val doc = Document("doc-1", p.id, "compte-rendu.pdf", Crypto.sha256(pdf), pdf.size.toLong())
+        val visit = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand", details = mapOf("reason" to "Palpitations")), id = "visit")
+            .copy(attachmentIds = listOf(doc.id))
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = listOf(visit), documents = listOf(doc)), Selection(p.id), mapOf(doc.id to pdf))
+        val resources = bundle.array("entry").map { it.jsonObject.obj("resource") }
+        val reference = resources.single { it.text("resourceType") == "DocumentReference" }
+        assertEquals("visit-doc-1", reference.text("id"))
+        assertEquals("current", reference.text("status"))
+        assertEquals("Patient/${p.id}", reference.obj("subject").text("reference"))
+        val attachment = reference.array("content").single().jsonObject.obj("attachment")
+        assertEquals(listOf("application/pdf", "Binary/doc-1", "compte-rendu.pdf", pdf.size.toString()), listOf("contentType", "url", "title", "size").map { attachment.text(it) })
+        assertEquals("Encounter/visit", reference.obj("context").array("related").single().jsonObject.text("reference"))
+        assertEquals(1, resources.count { it.text("resourceType") == "Binary" && it.text("id") == "doc-1" })
+        val context = FhirContext.forR4()
+        val result = context.newValidator().registerValidatorModule(FhirInstanceValidator(context)).validateWithResult(bundle.toString())
+        assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
+    }
 }

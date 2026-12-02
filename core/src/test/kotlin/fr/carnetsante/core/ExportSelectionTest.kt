@@ -53,4 +53,51 @@ class ExportSelectionTest {
         assertEquals(setOf(Category.LAB), state.select(Selection("a", categories = setOf(Category.LAB))).map { it.category }.toSet())
         assertEquals(state.select(Selection("a")), state.select(Selection("a", categories = null)))
     }
+    @Test fun roundTripReattachesPdfWithoutDuplicate() {
+        val pdf = "%PDF-1.4\nordonnance".toByteArray()
+        val visit = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand")).copy(attachmentIds = listOf("doc-visit"))
+        val vault = state.copy(entries = state.entries + visit, documents = state.documents + doc("doc-visit", "a", pdf)).validate()
+        val bundle = Fhir.export(vault, Selection("a"), mapOf("doc-a" to pdfA, "doc-visit" to pdf))
+        fun reimport(into: Snapshot): Snapshot {
+            val preview = Fhir.preview(bundle.toString())
+            return Fhir.apply(into, preview, mapOf(preview.patients.single().key to "a")).validate()
+        }
+        // Into an empty vault: the consultation comes back with its PDF, and no document record is made of it.
+        val fresh = reimport(Snapshot(profiles = listOf(a)))
+        val encounter = fresh.entries.single { it.resource.text("resourceType") == "Encounter" }
+        assertTrue(fresh.entries.none { it.resource.text("resourceType") == "DocumentReference" })
+        assertEquals(listOf(Crypto.sha256(pdf)), encounter.attachmentIds.map { id -> fresh.documents.single { it.id == id }.sha256 })
+        assertEquals(2, fresh.documents.size)
+        // Into the vault it came from: the PDF already stored is reused, not stored twice.
+        val same = reimport(vault)
+        val again = same.entries.single { it.resource.text("resourceType") == "Encounter" && it.source == Source.FHIR }
+        assertEquals(listOf("doc-visit"), again.attachmentIds)
+        assertEquals(vault.documents, same.documents)
+        assertTrue(same.entries.none { it.resource.text("resourceType") == "DocumentReference" })
+        // Exported again, the reimported consultation still carries its PDF.
+        val twice = Fhir.export(fresh, Selection("a"), fresh.documents.associate { it.id to if (it.sha256 == Crypto.sha256(pdf)) pdf else pdfA })
+        val related = twice.array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "DocumentReference" }
+        assertEquals("Encounter/${encounter.id}", related.obj("context").array("related").single().jsonObject.text("reference"))
+    }
+    @Test fun relatedDocumentWithoutItsRecordStaysADocument() {
+        val pdf = "%PDF-1.4\nexterne".toByteArray()
+        val raw = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                add(buildJsonObject { putJsonObject("resource") { put("resourceType", "Patient"); put("id", "p"); putJsonArray("name") { add(buildJsonObject { put("text", "Alice") }) } } })
+                add(buildJsonObject { putJsonObject("resource") {
+                    put("resourceType", "DocumentReference"); put("id", "scan-doc-1"); put("status", "current")
+                    putJsonObject("subject") { put("reference", "Patient/p") }
+                    putJsonArray("content") { add(buildJsonObject { putJsonObject("attachment") { put("contentType", "application/pdf"); put("url", "Binary/b1"); put("title", "scan.pdf") } }) }
+                    putJsonObject("context") { putJsonArray("related") { add(buildJsonObject { put("reference", "Encounter/absent") }) } }
+                } })
+                add(buildJsonObject { putJsonObject("resource") { put("resourceType", "Binary"); put("id", "b1"); put("contentType", "application/pdf"); put("data", java.util.Base64.getEncoder().encodeToString(pdf)) } })
+            }
+        }
+        val preview = Fhir.preview(raw.toString())
+        val imported = Fhir.apply(Snapshot(profiles = listOf(a)), preview, mapOf("Patient/p" to "a")).validate()
+        val scan = imported.entries.single()
+        assertEquals("DocumentReference", scan.resource.text("resourceType"))
+        assertEquals(1, scan.attachmentIds.size)
+    }
 }
