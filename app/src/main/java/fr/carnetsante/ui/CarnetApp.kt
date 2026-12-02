@@ -103,7 +103,7 @@ private const val JOURNAL_TAB = 2
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot), Directory.medicationNames(ui.snapshot, ui.selectedProfile)) }
+        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
         CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },

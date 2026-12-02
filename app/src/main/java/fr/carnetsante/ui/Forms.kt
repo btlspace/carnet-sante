@@ -220,7 +220,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
         if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications) { key, v -> details = details + (key to v); error = "" }
-        if (reportFields) ResultsEditor(category, results) { results = it; error = "" }
+        // An exam offers the names of the measurements already entered in this profile's exams.
+        if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
         // A prescription reads like the paper: date, prescriber, then one card per medication.
         if (!quick) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
         if (prescription) {

@@ -287,6 +287,15 @@ object HealthData {
         return snapshot.entries.filter { it.profileId == report.profileId && it.id != report.id && (it.sourceKey in refs || "${it.resource.text("resourceType")}/${it.id}" in refs) }
     }
 
+    /**
+     * Names of the measurements already entered in the profile's exams, offered when naming a new one: most used first,
+     * ties most recent first. Accents and case do not make two names; the most recent spelling is kept.
+     */
+    fun examMeasureNames(snapshot: Snapshot, profileId: String): List<String> =
+        snapshot.entries.filter { it.profileId == profileId && it.active && it.category == Category.EXAM }.sortedByDescending { it.date }
+            .flatMap { e -> Clinical.results(e).map { it.name.trim() } }.filter { Vocabulary.key(it).isNotEmpty() }
+            .groupBy { Vocabulary.key(it) }.values.sortedByDescending { it.size }.map { it.first() }
+
     fun records(snapshot: Snapshot, profileId: String, category: Category): List<Entry> {
         val list = snapshot.entries.filter { it.profileId == profileId && it.active && it.category == category }
         val nested = if (category == Category.LAB || category == Category.EXAM) list.filter { it.resource.text("resourceType") == "DiagnosticReport" }.flatMap { referencedResults(snapshot, it) }.map { it.id }.toSet() else emptySet()

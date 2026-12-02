@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -168,7 +170,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SuggestField(
     label: String, value: String, onChange: (String) -> Unit, suggestions: List<String>, modifier: Modifier = Modifier,
-    supporting: String? = null, keyboard: KeyboardType = KeyboardType.Text,
+    supporting: String? = null, keyboard: KeyboardType = KeyboardType.Text, fieldModifier: Modifier = Modifier, onNext: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val typed = fr.carnetsante.core.Vocabulary.key(value)
@@ -180,8 +182,11 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
         OutlinedTextField(
             value = value, onValueChange = { onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) },
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard), supportingText = supporting?.let { { Text(it) } },
-            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
+            // [onNext] turns the keyboard's action into « Suivant »: a field inside a chain of fields (the results editor).
+            keyboardOptions = if (onNext != null) KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next) else KeyboardOptions(keyboardType = keyboard),
+            keyboardActions = if (onNext != null) KeyboardActions(onNext = { expanded = false; onNext() }) else KeyboardActions.Default,
+            supportingText = supporting?.let { { Text(it) } },
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth().then(fieldModifier),
         )
         ExposedDropdownMenu(expanded = expanded && shown.isNotEmpty(), onDismissRequest = { expanded = false }) {
             shown.forEach { option ->

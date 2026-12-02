@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
@@ -14,11 +15,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,17 +88,42 @@ import fr.carnetsante.core.*
     }
 }
 
-private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=" to "≥", ">" to ">")
+/** Gap between the four boxes of a result, and between the column headings above them. */
+private val boxGap = 6.dp
+
+/** The boxes of a result, in the order « Suivant » visits them after the name. */
+private class ResultFocus { val name = FocusRequester(); val value = FocusRequester(); val unit = FocusRequester(); val low = FocusRequester(); val high = FocusRequester() }
 
 /**
- * Results of a lab report or measurements of an exam. Each line shows its name, value and unit; the rest (kind of
- * value, comparator, the lab's reference range, removal) opens on demand, so a full blood count stays short.
+ * Results of a lab report or measurements of an exam, as an aligned table: the column headings once, then for each
+ * result its name (tap to rename), its flag and a ⋮ menu, and below four boxes of the same size (value, unit, lowest and
+ * highest of the range). « Suivant » on the keyboard goes from box to box, then to the next result; on the last box of
+ * the last result it adds one and places the cursor on its name. [suggestions] are the names offered for an exam's
+ * measurements; a lab report offers the known analytes.
  */
-@Composable fun ResultsEditor(category: Category, results: List<ResultInput>, onChange: (List<ResultInput>) -> Unit) {
+@Composable fun ResultsEditor(category: Category, results: List<ResultInput>, onChange: (List<ResultInput>) -> Unit, suggestions: List<String> = emptyList()) {
     val lab = category == Category.LAB
-    val names = remember { Vocabulary.analytes.map { it.label } }
-    // Lines without a name start open: there is nothing to show collapsed.
-    var open by remember { mutableStateOf(results.indices.filter { results[it].name.isBlank() }.toSet()) }
+    val names = remember(lab, suggestions) { if (lab) Vocabulary.analytes.map { it.label } else suggestions }
+    // One set of focus requesters per row position; rows are drawn by position, so they follow the list as it changes.
+    val requesters = remember { mutableMapOf<Int, ResultFocus>() }
+    fun focusOf(index: Int) = requesters.getOrPut(index) { ResultFocus() }
+    // The row whose name is being edited; a row without a name always shows its name field.
+    var renaming by remember { mutableStateOf<Int?>(null) }
+    // A row just added (or being renamed) whose name field takes the cursor once it is composed.
+    var nameToFocus by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(nameToFocus) {
+        val index = nameToFocus ?: return@LaunchedEffect
+        // The field scrolls itself into view above the keyboard when it takes the focus.
+        runCatching { focusOf(index).name.requestFocus() }
+        nameToFocus = null
+    }
+    fun addRow() { onChange(results + ResultInput("")); nameToFocus = results.size }
+    /** After the last box of row [index]: the next row (its name if it has none yet), or a new row. */
+    fun after(index: Int) {
+        val next = results.getOrNull(index + 1) ?: return addRow()
+        if (next.name.isBlank()) focusOf(index + 1).name.requestFocus() else focusOf(index + 1).value.requestFocus()
+    }
+
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(if (lab) "Résultats" + (if (results.size > 1) " · ${results.size}" else "") else "Mesures relevées (facultatif)", style = MaterialTheme.typography.titleLarge)
@@ -102,24 +132,32 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
         if (lab) PanelMenu { panel ->
             val present = results.map { Vocabulary.key(it.name) }.toSet()
             val added = panel.analytes.filter { Vocabulary.key(it) !in present }.mapNotNull(Vocabulary::analyte).map { ResultInput(it.label, unit = it.unit, code = it.code) }
-            onChange(results.filterNot { it.isBlank() } + added); open = emptySet()
+            onChange(results.filterNot { it.isBlank() } + added); renaming = null
         }
     }
     if (results.isNotEmpty()) CarnetCard {
+        // Headings of the four boxes, with the same weights and gaps so that each one sits above its column.
+        if (results.any { it.kind == ResultKind.NUMBER }) Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(boxGap)) {
+            listOf("Valeur", "Unité", "Norme min", "Norme max").forEach {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp))
+            }
+        }
         results.forEachIndexed { index, r ->
             if (index > 0) RowDivider()
-            ResultRow(r, if (lab) names else emptyList(), lab, expanded = index in open,
-                onToggle = { open = if (index in open) open - index else open + index },
+            ResultRow(index, r, lab, names, focusOf(index), naming = r.name.isBlank() || renaming == index,
                 onChange = { next -> onChange(results.toMutableList().also { it[index] = next }) },
-                onRemove = {
-                    onChange(results.toMutableList().also { it.removeAt(index) })
-                    open = open.filter { it != index }.map { if (it > index) it - 1 else it }.toSet()
-                })
+                onRename = { renaming = index; nameToFocus = index },
+                onNamed = { if (renaming == index) renaming = null },
+                onNext = { after(index) },
+                onRemove = { onChange(results.toMutableList().also { it.removeAt(index) }); renaming = null })
         }
     }
-    OutlinedButton(onClick = { onChange(results + ResultInput("")); open = open + results.size }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+    OutlinedButton(onClick = { addRow() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (lab) "Ajouter une analyse" else "Ajouter une mesure")
     }
+    if (results.isNotEmpty()) Text("⋮ : changer le nom, passer en « positif / négatif » ou en texte, supprimer la ligne.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable private fun PanelMenu(onPick: (Panel) -> Unit) {
@@ -135,84 +173,111 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ResultRow(r: ResultInput, names: List<String>, lab: Boolean, expanded: Boolean, onToggle: () -> Unit, onChange: (ResultInput) -> Unit, onRemove: () -> Unit) {
-    val analyte = Vocabulary.analyte(r.name)
-    val noun = if (lab) "analyse" else "mesure"
-    val range = Clinical.formatRange(r)
-    if (!expanded) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier.weight(1f).clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClickLabel = "Modifier le détail", onClick = onToggle).heightIn(min = 52.dp).padding(end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-            ) {
-                Text(r.name.ifBlank { "Sans nom" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                when {
-                    r.abnormal() -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FlagTag(r.flag())
-                        if (range.isNotEmpty()) Text("norme $range", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
-                    range.isNotEmpty() -> Text("Norme : $range", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    r.kind == ResultKind.NUMBER -> Text("Normes à compléter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    else -> Text(r.kind.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-            }
+private val comparatorSymbols = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", ">" to ">")
+
+/**
+ * One result: its name, flag and menu, then its boxes. A number has four boxes of the same width and height; a
+ * positive/negative or text result has one full-width box.
+ */
+@Composable private fun ResultRow(
+    index: Int, r: ResultInput, lab: Boolean, names: List<String>, focus: ResultFocus, naming: Boolean,
+    onChange: (ResultInput) -> Unit, onRename: () -> Unit, onNamed: () -> Unit, onNext: () -> Unit, onRemove: () -> Unit,
+) {
+    val title = r.name.ifBlank { if (lab) "cette analyse" else "cette mesure" }
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (naming) {
+                // Leaving the name field ends the renaming; a row without a name keeps its field.
+                val hadFocus = remember { booleanArrayOf(false) }
+                SuggestField(if (lab) "Analyse" else "Mesure", r.name, { name ->
+                    // Picking a known analyte fills its usual unit, unless the lab printed another one already.
+                    val known = if (lab) Vocabulary.analyte(name) else null
+                    onChange(if (lab) r.copy(name = name, code = known?.code.orEmpty(), unit = if (known != null && r.unit.isBlank()) known.unit else r.unit) else r.copy(name = name))
+                }, names, Modifier.weight(1f).padding(top = 8.dp, bottom = 4.dp),
+                    fieldModifier = Modifier.focusRequester(focus.name).testTag("result-$index-name").onFocusChanged { state ->
+                        if (state.isFocused) hadFocus[0] = true else if (hadFocus[0]) { hadFocus[0] = false; onNamed() }
+                    },
+                    onNext = { focus.value.requestFocus(); onNamed() })
+            } else Text(
+                r.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClickLabel = "Renommer", onClick = onRename)
+                    .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
+            )
+            FlagTag(r.flag(), showNormal = true)
+            // Shifted onto the card's margin so that the dots line up with the right edge of the boxes.
+            ResultMenu(r, title, onRename, onChange, onRemove, Modifier.offset(x = 12.dp))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(boxGap)) {
             if (r.kind == ResultKind.NUMBER) {
-                OutlinedTextField(
-                    value = r.value, onValueChange = { onChange(r.copy(value = it)) }, singleLine = true, shape = MaterialTheme.shapes.small,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.End),
-                    prefix = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", ">" to ">")[r.comparator]?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.width(92.dp).semantics { contentDescription = "${r.name}, valeur${if (r.unit.isNotBlank()) " en ${r.unit}" else ""}" },
-                )
-                Text(r.unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(46.dp).padding(start = 6.dp))
-            } else Text(r.value.ifBlank { "À saisir" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (r.value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else if (r.abnormal()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.widthIn(max = 138.dp))
-            IconButton(onClick = onToggle) { Icon(Icons.Outlined.ExpandMore, "Afficher le détail : ${r.name.ifBlank { "cette $noun" }}") }
+                ResultBox(r.value, { onChange(r.copy(value = it)) }, focus.value, "result-$index-value", "$title, valeur", KeyboardType.Decimal, numeric = true,
+                    prefix = comparatorSymbols[r.comparator]) { focus.unit.requestFocus() }
+                ResultBox(r.unit, { onChange(r.copy(unit = it)) }, focus.unit, "result-$index-unit", "$title, unité", KeyboardType.Text, numeric = false) { focus.low.requestFocus() }
+                ResultBox(r.low, { onChange(r.copy(low = it)) }, focus.low, "result-$index-low", "$title, norme min", KeyboardType.Decimal, numeric = true) { focus.high.requestFocus() }
+                ResultBox(r.high, { onChange(r.copy(high = it)) }, focus.high, "result-$index-high", "$title, norme max", KeyboardType.Decimal, numeric = true, onNext = onNext)
+            } else ResultBox(r.value, { onChange(r.copy(value = it)) }, focus.value, "result-$index-value", "$title, résultat", KeyboardType.Text, numeric = false, onNext = onNext)
         }
-        return
     }
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val nameLabel = if (lab) "Analyse" else "Mesure"
-            if (names.isEmpty()) Field(nameLabel, r.name, { onChange(r.copy(name = it)) }, modifier = Modifier.weight(1f))
-            else SuggestField(nameLabel, r.name, { name ->
-                // Picking a known analyte fills its usual unit, unless the lab printed another one already.
-                val known = Vocabulary.analyte(name)
-                onChange(r.copy(name = name, code = known?.code.orEmpty(), unit = if (known != null && r.unit.isBlank()) known.unit else r.unit))
-            }, names, Modifier.weight(1f))
-            IconButton(onClick = onToggle) { Icon(Icons.Outlined.ExpandLess, "Masquer le détail : ${r.name.ifBlank { "cette $noun" }}") }
-        }
-        Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ResultKind.entries.forEachIndexed { i, k ->
-                    SegmentedButton(selected = r.kind == k, onClick = { onChange(r.copy(kind = k, comparator = if (k == ResultKind.NUMBER) r.comparator else "", value = if (k == r.kind) r.value else "")) },
-                        shape = SegmentedButtonDefaults.itemShape(i, ResultKind.entries.size), label = { Text(k.label) })
+}
+
+/**
+ * A box of the results table. Every box has the same text style, no label and a single line, so that all of them share
+ * one height; their width comes from the row's weights. A comparator (« < 0,5 ») is shown before the value.
+ */
+@Composable private fun RowScope.ResultBox(
+    value: String, onChange: (String) -> Unit, requester: FocusRequester, tag: String, description: String, keyboard: KeyboardType, numeric: Boolean,
+    prefix: String? = null, onNext: () -> Unit,
+) {
+    val style = MaterialTheme.typography.bodyMedium
+    OutlinedTextField(
+        value = value, onValueChange = onChange, singleLine = true, shape = MaterialTheme.shapes.small,
+        textStyle = style.copy(textAlign = if (numeric) TextAlign.End else TextAlign.Start),
+        prefix = prefix?.let { { Text(it, style = style) } },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { onNext() }),
+        modifier = Modifier.weight(1f).focusRequester(requester).testTag(tag).semantics { contentDescription = description },
+    )
+}
+
+private val comparatorChoices = listOf("<" to "Valeur inférieure à…", ">" to "Valeur supérieure à…", "" to "Valeur exacte")
+private val kindChoices = listOf(ResultKind.NUMBER to "Nombre", ResultKind.QUALITATIVE to "Positif / négatif", ResultKind.TEXT to "Texte")
+
+/** ⋮ of a result: rename, comparator of a number, kind of value, interpretation of a non-number, removal. */
+@Composable private fun ResultMenu(r: ResultInput, title: String, onRename: () -> Unit, onChange: (ResultInput) -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val checked: @Composable () -> Unit = { Icon(Icons.Outlined.Check, "Choisi") }
+    Box(modifier) {
+        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, "Options : $title") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Renommer") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { open = false; onRename() })
+            if (r.kind == ResultKind.NUMBER) {
+                HorizontalDivider()
+                // « ≤ » and « ≥ » (imported, or typed) count as « inférieure » and « supérieure »: choosing them again keeps them.
+                val current = r.comparator.take(1)
+                comparatorChoices.forEach { (code, label) ->
+                    DropdownMenuItem(text = { Text(label) }, trailingIcon = if (current == code) checked else null,
+                        onClick = { open = false; if (current != code) onChange(r.copy(comparator = code)) })
                 }
             }
-            when (r.kind) {
-                ResultKind.NUMBER -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChoiceField("", r.comparator, comparatorOptions, Modifier.width(84.dp)) { onChange(r.copy(comparator = it)) }
-                        Field("Valeur", r.value, { onChange(r.copy(value = it)) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                        SuggestField("Unité", r.unit, { onChange(r.copy(unit = it)) }, (analyte?.units.orEmpty() + Vocabulary.labUnits).distinct().filter { it.isNotEmpty() }, Modifier.weight(1.1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Field("Norme basse", r.low, { onChange(r.copy(low = it)) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                        Field("Norme haute", r.high, { onChange(r.copy(high = it)) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                    }
-                    FlagBadge(r.flag())
-                }
-                ResultKind.QUALITATIVE, ResultKind.TEXT -> {
-                    if (r.kind == ResultKind.QUALITATIVE) SuggestField("Résultat", r.value, { onChange(r.copy(value = it)) }, Vocabulary.qualitativeValues)
-                    else Field("Résultat", r.value, { onChange(r.copy(value = it)) }, 2)
-                    ChoiceField("Interprétation", r.interpretation, Vocabulary.interpretations.filter { it.code in setOf("", "N", "A") }.map { it.code to it.label }) { onChange(r.copy(interpretation = it)) }
+            HorizontalDivider()
+            kindChoices.forEach { (kind, label) ->
+                DropdownMenuItem(text = { Text(label) }, trailingIcon = if (r.kind == kind) checked else null, onClick = {
+                    open = false
+                    // A number's flag comes from its range; a comparator only qualifies a number.
+                    if (kind != r.kind) onChange(r.copy(kind = kind, comparator = if (kind == ResultKind.NUMBER) r.comparator else "", interpretation = if (kind == ResultKind.NUMBER) "" else r.interpretation))
+                })
+            }
+            if (r.kind != ResultKind.NUMBER) {
+                HorizontalDivider()
+                Text("Interprétation", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                Vocabulary.interpretations.filter { it.code in setOf("", "N", "A") }.forEach { option ->
+                    DropdownMenuItem(text = { Text(option.label) }, trailingIcon = if (r.interpretation == option.code) checked else null,
+                        onClick = { open = false; onChange(r.copy(interpretation = option.code)) })
                 }
             }
-            TextButton(onClick = onRemove, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Retirer cette $noun")
-            }
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text("Supprimer") }, leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null) },
+                colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error),
+                onClick = { open = false; onRemove() })
         }
     }
 }

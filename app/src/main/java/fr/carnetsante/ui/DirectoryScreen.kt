@@ -23,8 +23,8 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
-/** Names offered while typing a practitioner or a medication, from the directory: provided once by [CarnetApp]. */
-data class DirectoryNames(val practitioners: List<String> = emptyList(), val medications: List<String> = emptyList())
+/** Names offered while typing, provided once by [CarnetApp]: the directory's practitioners and medications, and the measurements already entered in the profile's exams. */
+data class DirectoryNames(val practitioners: List<String> = emptyList(), val medications: List<String> = emptyList(), val examMeasures: List<String> = emptyList())
 val LocalDirectoryNames = staticCompositionLocalOf { DirectoryNames() }
 
 val DirectoryKind.icon: ImageVector get() = when (this) {

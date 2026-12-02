@@ -273,4 +273,18 @@ class HealthDataTest {
         assertEquals("45 min", HealthData.summary(session("Yoga", "{}")))
         assertEquals("2 h 30 · 1\u00A0234 kcal", HealthData.summary(session("Rando", """{"activeCalories":0.0,"totalCalories":1234.0,"distance":0.0}""", minutes = "150")))
     }
+
+    @Test fun examMeasureNamesAreTheProfilesMostUsed() {
+        fun exam(id: String, date: String, profileId: String, vararg names: String) =
+            Clinical.create(profileId, ClinicalInput(Category.EXAM, "Échographie thyroïdienne", date, results = names.map { ResultInput(it, "12", "mm") })).copy(id = id)
+        val older = exam("e1", "2026-01-10", "p1", "Volume thyroïdien", "Nodule")
+        val newer = exam("e2", "2026-09-03", "p1", "volume thyroidien", "Lobe droit")
+        val removed = exam("e3", "2026-10-01", "p1", "Lobe gauche").copy(active = false)
+        val otherProfile = exam("e4", "2026-10-02", "p2", "Tour de taille")
+        val lab = Clinical.create("p1", ClinicalInput(Category.LAB, "Bilan", "2026-02-01", results = listOf(ResultInput("Ferritine", "250", "µg/L"))))
+        val snapshot = Snapshot(profiles = listOf(profile), entries = listOf(older, newer, removed, otherProfile, lab))
+        // Accents and case do not make two names; the most recent spelling is kept; ties stay most recent first.
+        assertEquals(listOf("volume thyroidien", "Lobe droit", "Nodule"), HealthData.examMeasureNames(snapshot, "p1"))
+        assertEquals(emptyList<String>(), HealthData.examMeasureNames(snapshot, "p3"))
+    }
 }
