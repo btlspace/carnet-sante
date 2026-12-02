@@ -43,6 +43,23 @@ object JournalData {
 
     /** "Nuit du 30/11 au 01/12": a night is named by the evening before and the wake-up day. */
     fun nightLabel(wakeDate: LocalDate): String = "Nuit du ${wakeDate.minusDays(1).format(dayMonth)} au ${wakeDate.format(dayMonth)}"
+
+    /** Nights of the sleep history from a start day to today, most recent first, and the start that shows older ones (null when none is older). */
+    data class SleepWindow(val nights: List<Night>, val older: LocalDate?)
+
+    /** Days the sleep history goes back on first opening, and each further step. */
+    const val SLEEP_PERIOD = 30L
+
+    /**
+     * The sleep history from [from] to [today]. Sleep notes are not records (no search, no folder), so this is their only way
+     * back: [SleepWindow.older] goes a further [SLEEP_PERIOD] days back, or straight to the next older night when that period is empty.
+     */
+    fun sleepWindow(snapshot: Snapshot, profileId: String, from: LocalDate, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): SleepWindow {
+        val all = Sleep.nights(snapshot, profileId, LocalDate.MIN, today, zone)
+        val next = all.lastOrNull { it.wakeDate < from }?.wakeDate
+        return SleepWindow(all.filter { it.wakeDate >= from }.reversed(), next?.let { minOf(from.minusDays(SLEEP_PERIOD), it) })
+    }
+
     /** Active intakes of a profile, most recent first. */
     fun intakes(snapshot: Snapshot, profileId: String): List<Entry> =
         snapshot.entries.filter { it.profileId == profileId && it.active && it.category == Category.INTAKE }
