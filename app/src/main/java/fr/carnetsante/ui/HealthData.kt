@@ -287,6 +287,15 @@ object HealthData {
         return snapshot.entries.filter { it.profileId == report.profileId && it.id != report.id && (it.sourceKey in refs || "${it.resource.text("resourceType")}/${it.id}" in refs) }
     }
 
+    /**
+     * Names of the measurements already entered in the profile's exams, offered when naming a new one: most used first,
+     * ties most recent first. Accents and case do not make two names; the most recent spelling is kept.
+     */
+    fun examMeasureNames(snapshot: Snapshot, profileId: String): List<String> =
+        snapshot.entries.filter { it.profileId == profileId && it.active && it.category == Category.EXAM }.sortedByDescending { it.date }
+            .flatMap { e -> Clinical.results(e).map { it.name.trim() } }.filter { Vocabulary.key(it).isNotEmpty() }
+            .groupBy { Vocabulary.key(it) }.values.sortedByDescending { it.size }.map { it.first() }
+
     fun records(snapshot: Snapshot, profileId: String, category: Category): List<Entry> {
         val list = snapshot.entries.filter { it.profileId == profileId && it.active && it.category == category }
         val nested = if (category == Category.LAB || category == Category.EXAM) list.filter { it.resource.text("resourceType") == "DiagnosticReport" }.flatMap { referencedResults(snapshot, it) }.map { it.id }.toSet() else emptySet()
@@ -371,7 +380,10 @@ object HealthData {
         val parts = when (entry.category) {
             Category.CONSULTATION -> listOf(d["specialty"], label("setting").takeIf { d["setting"] != "AMB" }, d["reason"])
             Category.TREATMENT -> listOf(d["dose"], d["frequency"], label("status").takeIf { d["status"] != "active" }, reminderLine(d))
-            Category.PRESCRIPTION -> listOf(d["posology"])
+            // Several medications are counted (the title names them); a single one shows its dose, frequency and duration.
+            Category.PRESCRIPTION -> Prescriptions.lines(entry).let { lines ->
+                if (lines.size > 1) listOf("${lines.size} médicaments") else lines.flatMap { listOf(it.dose, it.frequency, it.duration) }
+            }
             Category.ALLERGY -> listOf(label("allergyCategory"), d["reaction"], "Gravité élevée".takeIf { d["criticality"] == "high" })
             Category.VACCINE -> listOf(d["doseNumber"])
             Category.CONDITION -> listOf(label("conditionKind").takeIf { d["conditionKind"] != "disease" }, label("clinicalStatus").takeIf { d["clinicalStatus"] != "active" })

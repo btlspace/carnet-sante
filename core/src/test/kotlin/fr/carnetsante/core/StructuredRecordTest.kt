@@ -259,6 +259,28 @@ class StructuredRecordTest {
         val exam = Clinical.create("p", ClinicalInput(Category.EXAM, "Échographie", "2026-10-02", "À refaire", details = mapOf("examType" to "Échographie")))
         assertEquals("À refaire", exam.resource.array("extension").single().jsonObject.text("valueString"))
     }
+    @Test fun valueTextWithComparatorIsParsed() {
+        fun saved(r: ResultInput) = Clinical.results(Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(r)))).single()
+        val crp = saved(ResultInput("CRP", "<0.5", "mg/L"))
+        assertEquals("<", crp.comparator); assertEquals(0.5, crp.number())
+        val le = saved(ResultInput("CRP", "≤ 0,5"))
+        assertEquals("<=", le.comparator); assertEquals(0.5, le.number())
+        val gt = saved(ResultInput("X", "> 1000"))
+        assertEquals(">", gt.comparator); assertEquals(1000.0, gt.number())
+        assertEquals(">=", saved(ResultInput("X", ">=3")).comparator)
+        assertEquals(">=", saved(ResultInput("X", "≥3")).comparator)
+        // A comparator already set is left alone; text and qualitative results are never rewritten.
+        assertEquals("<", saved(ResultInput("CRP", "0,5", "mg/L", comparator = "<")).comparator)
+        val text = ResultInput("Aspect", "<b>", kind = ResultKind.TEXT)
+        assertEquals(text, text.normalized())
+        // Un-normalized text still reads as a number and, like a comparator result, carries no flag.
+        val raw = ResultInput("CRP", "<0,5", "mg/L", high = "5")
+        assertEquals(0.5, raw.number()); assertEquals("", raw.flag())
+        assertEquals("N", ResultInput("CRP", "0,5", high = "5").flag())
+        // Revising goes through create, so it normalizes too.
+        val doc = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("CRP", "1"))))
+        assertEquals("<", Clinical.results(Clinical.revise(doc, ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(ResultInput("CRP", "<1"))))).single().comparator)
+    }
     @Test fun reportCsvKeepsTheStoredNumberAndTheComparatorApart() {
         val e = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(
             ResultInput("Troponine", "0,0004", "µg/L"), ResultInput("Glycémie", "1,23456", "g/L"), ResultInput("CRP", "0,5", "mg/L", comparator = "<"))))

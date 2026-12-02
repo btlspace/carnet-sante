@@ -167,13 +167,14 @@ object Vocabulary {
         "1 fois par jour", "Le matin", "Le midi", "Le soir", "Au coucher", "Matin et soir", "3 fois par jour", "4 fois par jour",
         "1 jour sur 2", "1 fois par semaine", "1 fois par mois", "Si besoin",
     ).map { Option(it, it) }
+    /** Renewals of a prescription line: none, then 1 to 12 times (short labels: the field is narrow on a phone). */
+    val renewals = listOf(Option("0", "Aucun")) + (1..12).map { Option("$it", "$it fois") }
     val routes = listOf(
         "Voie orale", "Sublinguale", "Application cutanée", "Patch", "Inhalation", "Pulvérisation nasale", "Collyre", "Gouttes auriculaires",
         "Injection sous-cutanée", "Injection intramusculaire", "Perfusion intraveineuse", "Voie rectale", "Voie vaginale",
     ).map { Option(it, it) }
     val reminderModes = listOf(Option("off", "Pas de rappel"), Option("on", "Rappel discret"), Option("named", "Rappel avec le nom du médicament"))
     val medicationStatuses = listOf(Option("active", "En cours"), Option("on-hold", "Suspendu"), Option("completed", "Terminé"), Option("stopped", "Arrêté"))
-    val renewals = listOf(Option("0", "Non renouvelable")) + (1..12).map { Option("$it", "Renouvelable $it fois") }
     val allergyTypes = listOf(Option("allergy", "Allergie"), Option("intolerance", "Intolérance"))
     val allergyCategories = listOf(Option("medication", "Médicament"), Option("food", "Aliment"), Option("environment", "Environnement (pollen, acariens, animaux…)"), Option("biologic", "Produit biologique (vaccin, sang…)"))
     val criticalities = listOf(Option("low", "Faible"), Option("high", "Élevée (réaction grave possible)"), Option("unable-to-assess", "Inconnue"))
@@ -223,11 +224,7 @@ object Vocabulary {
             FieldSpec("times", "Heures de prise", FieldKind.TIMES, supporting = "Par exemple 08:00 et 20:00"),
             FieldSpec("reminder", "Rappel quotidien", FieldKind.CHOICE, reminderModes, "off"),
         )
-        Category.PRESCRIPTION -> listOf(
-            FieldSpec("posology", "Posologie et durée", FieldKind.TEXT, supporting = "Par exemple : 1 comprimé le soir pendant 3 mois"),
-            FieldSpec("renewals", "Renouvellement", FieldKind.CHOICE, renewals, "0"),
-            FieldSpec("medications", "Autres médicaments de l'ordonnance", FieldKind.NAMES, supporting = "Chacun apparaît sur sa fiche du répertoire."),
-        )
+        Category.PRESCRIPTION -> emptyList() // lines are edited as PrescriptionLine, see Prescriptions
         Category.ALLERGY -> listOf(
             FieldSpec("allergyType", "Nature", FieldKind.CHOICE, allergyTypes, "allergy"),
             FieldSpec("allergyCategory", "Type d'allergène", FieldKind.CHOICE, allergyCategories),

@@ -109,7 +109,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile)) }
+        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
         CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
@@ -267,7 +267,7 @@ private const val RECENT_INTAKES = 5
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
     var noteIntake by remember { mutableStateOf(false) }; var allIntakes by remember { mutableStateOf(false) }
     var openedCard by remember { mutableStateOf<String?>(null) }
-    var newTreatment by remember { mutableStateOf<String?>(null) }
+    var newTreatment by remember { mutableStateOf<PrescriptionLine?>(null) }
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
     val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
@@ -314,6 +314,8 @@ private const val RECENT_INTAKES = 5
             if (within.isNotEmpty()) Section(if (out.isEmpty()) "Résultats" else if (within.all { it.flag() == "N" }) "Dans les normes" else "Autres résultats") { ResultsTable(within) }
         }
         if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
+        val prescribed = remember(entry) { if (entry.category == Category.PRESCRIPTION && entry.resource.text("resourceType") == "MedicationRequest") Prescriptions.lines(entry) else emptyList() }
+        if (prescribed.isNotEmpty()) Section("Médicaments · ${prescribed.size}") { PrescriptionLinesList(prescribed) }
         Section("Informations") {
             val lines = Clinical.detailLines(entry).filterNot { intake && it.first == "Statut" } + listOfNotNull(
                 if (entry.practitioner.isNotBlank()) "Professionnel" to entry.practitioner else null,
@@ -328,10 +330,7 @@ private const val RECENT_INTAKES = 5
         val untreated = remember(ui.snapshot, entry) {
             if (entry.category != Category.PRESCRIPTION || entry.source != Source.MANUAL) emptyList() else {
                 val current = HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT).map { Directory.key(it.title) }.toSet()
-                val lines = Clinical.prescribed(entry.resource)
-                // With other lines, the title may only name the prescription (« Ordonnance du 12/11 »): kept when it is a known medication.
-                (listOf(entry.title).filter { lines.isEmpty() || Directory.find(ui.snapshot, DirectoryKind.MEDICATION, entry.profileId, it) != null } + lines)
-                    .filter { Directory.key(it) !in current }
+                Prescriptions.lines(entry).filter { Directory.key(it.medication) !in current }.distinctBy { Directory.key(it.medication) }
             }
         }
         if (linkedCards.isNotEmpty() || untreated.isNotEmpty()) Section("Liens") {
@@ -341,7 +340,7 @@ private const val RECENT_INTAKES = 5
                 ListRow(c.name, overline = c.kind.label, supporting = if (others == 0) "Fiche du répertoire" else "Fiche du répertoire · $others autre${if (others > 1) "s" else ""} élément${if (others > 1) "s" else ""}",
                     onClick = { openedCard = c.key }, leading = { IconBadge(c.kind.icon, c.kind.tone()) })
             }
-            untreated.forEach { name -> if (linkedCards.isNotEmpty() || name != untreated.first()) RowDivider(); ActionItem(Icons.Outlined.Medication, "Créer le traitement", name, enabled = !ui.busy) { newTreatment = name } }
+            untreated.forEachIndexed { index, line -> if (linkedCards.isNotEmpty() || index > 0) RowDivider(); ActionItem(Icons.Outlined.Medication, "Créer le traitement", line.medication, enabled = !ui.busy) { newTreatment = line } }
         }
         if (entry.category == Category.TREATMENT) Section("Prises") {
             val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
@@ -371,8 +370,9 @@ private const val RECENT_INTAKES = 5
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp))
         }
     }
-    newTreatment?.let { name ->
-        EntryForm(null, Category.TREATMENT, onDismiss = { newTreatment = null }, notificationsOff = !ui.reminderAccess.notifications, initialTitle = name, initialPractitioner = entry.practitioner) {
+    newTreatment?.let { line ->
+        // Prefilled from the line: medication, dose, frequency, the prescription's date and, when the duration reads, the end date.
+        EntryForm(null, Category.TREATMENT, onDismiss = { newTreatment = null }, notificationsOff = !ui.reminderAccess.notifications, initialInput = Prescriptions.treatmentInput(entry, line)) {
             vm.saveEntry(it); newTreatment = null
         }
     }

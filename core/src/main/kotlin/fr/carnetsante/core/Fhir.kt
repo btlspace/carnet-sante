@@ -243,17 +243,19 @@ object Fhir {
                 })))
             }
             // A prescription of several medications: one MedicationRequest per line, grouped by the prescription's id.
-            val lines = if (type == "MedicationRequest") Clinical.prescribed(r) else emptyList()
-            if (lines.isNotEmpty()) {
-                val others = r.array("extension").filterNot { (it as? JsonObject)?.text("url") == Clinical.PRESCRIBED_EXTENSION }
-                r = JsonObject((r - "extension") + (if (others.isEmpty()) emptyMap() else mapOf("extension" to JsonArray(others))) +
-                    ("groupIdentifier" to buildJsonObject { put("system", "https://carnet.invalid/fhir/prescription"); put("value", e.id) }))
-                lines.forEachIndexed { index, name ->
-                    output += JsonObject((r - "dosageInstruction" - "dispenseRequest") + mapOf(
-                        "id" to JsonPrimitive("${e.id}-${index + 1}"), "medicationCodeableConcept" to buildJsonObject { put("text", name) }))
+            // Line 1 stays the main resource; each other line carries only its own rules, never those of line 1.
+            val lines = if (type == "MedicationRequest") Prescriptions.lines(e) else emptyList()
+            if (lines.size > 1) {
+                val shared = r.array("extension").filterNot { (it as? JsonObject)?.text("url") in setOf(Clinical.PRESCRIBED_EXTENSION, Prescriptions.DURATION_EXTENSION) }
+                val group = buildJsonObject { put("system", "https://carnet.invalid/fhir/prescription"); put("value", e.id) }
+                val base = JsonObject(r - "contained" - "extension" - "dosageInstruction" - "dispenseRequest" - "medicationCodeableConcept" - "medicationReference" + ("groupIdentifier" to group))
+                fun request(id: String, line: PrescriptionLine): JsonObject {
+                    val own = buildJsonObject { Prescriptions.write(this, line) }
+                    val extension = shared + own.array("extension")
+                    return JsonObject(base + own + ("id" to JsonPrimitive(id)) + (if (extension.isEmpty()) emptyMap() else mapOf("extension" to JsonArray(extension))))
                 }
-            }
-            output += r
+                lines.forEachIndexed { index, line -> output += request(if (index == 0) e.id else "${e.id}-${index + 1}", line) }
+            } else output += r
             output += buildJsonObject {
                 put("resourceType", "Provenance"); put("id", "source-${e.id}")
                 putJsonArray("target") { add(buildJsonObject { put("reference", "$type/${e.id}") }) }

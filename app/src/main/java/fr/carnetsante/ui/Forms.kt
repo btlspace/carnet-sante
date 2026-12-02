@@ -100,7 +100,7 @@ private fun titleLabel(c: Category) = when (c) {
     Category.LAB -> "Nom du bilan"
     Category.EXAM -> "Intitulé (ex. IRM du genou droit)"
     Category.TREATMENT -> "Médicament (nom et dosage)"
-    Category.PRESCRIPTION -> "Médicament ou objet de l'ordonnance"
+    Category.PRESCRIPTION -> "Intitulé (facultatif)"
     Category.ALLERGY -> "Allergène (ex. pénicilline, arachide)"
     Category.VACCINE -> "Vaccin"
     Category.CONDITION -> "Antécédent (ex. asthme, appendicectomie)"
@@ -140,31 +140,39 @@ private fun practitionerLabel(c: Category) = when (c) {
  */
 @Composable fun EntryForm(
     prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
-    notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, initialTitle: String = "", initialPractitioner: String = "", onSave: (ClinicalInput) -> Unit,
+    notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, initialTitle: String = "", initialPractitioner: String = "",
+    initialInput: ClinicalInput? = null, onSave: (ClinicalInput) -> Unit,
 ) {
-    val category = prior?.category ?: initialCategory
-    var title by remember { mutableStateOf(prior?.title ?: initialTitle) }
+    val category = prior?.category ?: initialInput?.category ?: initialCategory
+    // A prescription's lines; an older one reads back as lines too (its posology becomes the first dose).
+    var lines by remember { mutableStateOf(if (category != Category.PRESCRIPTION) emptyList() else prior?.let(Prescriptions::lines)?.ifEmpty { null } ?: listOf(PrescriptionLine(""))) }
+    // A generated prescription title (« Ordonnance · A, B ») is left blank, so that it follows the lines again.
+    var title by remember { mutableStateOf(prior?.title?.takeUnless { category == Category.PRESCRIPTION && it == Prescriptions.defaultTitle(lines) } ?: initialInput?.title ?: initialTitle) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
-    var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
+    var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: initialInput?.date?.let(Dates::parseDay) ?: LocalDate.now()) }
     var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
     // A measure keeps its stored date (even partial, from earlier versions) until its date or time field is changed.
     var dateTouched by remember { mutableStateOf(false) }
-    var precision by remember { mutableStateOf(when (prior?.date?.length) { 4 -> Precision.YEAR; 7 -> Precision.MONTH; else -> Precision.DAY }) }
+    // The stored date, or the one given to prefill a new record (a treatment created from a prescription dated « 2026-11 »).
+    val startDate = prior?.date ?: initialInput?.date
+    var precision by remember { mutableStateOf(when (startDate?.trim()?.length) { 4 -> Precision.YEAR; 7 -> Precision.MONTH; else -> Precision.DAY }) }
     // Switching an exact old date to « Mois » or « Année » keeps its month and year, not today's.
-    val priorMonth = remember(prior) { Dates.monthYear(prior?.date, LocalDate.now()) }
+    val priorMonth = remember(prior) { Dates.monthYear(startDate, LocalDate.now()) }
     var year by remember { mutableStateOf(priorMonth.year.toString()) }
     var month by remember { mutableStateOf(priorMonth.monthValue.toString()) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var professional by remember { mutableStateOf(prior?.practitioner ?: initialPractitioner) }
+    var professional by remember { mutableStateOf(prior?.practitioner ?: initialInput?.practitioner ?: initialPractitioner) }
     var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
     var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty()) }
     var second by remember { mutableStateOf(prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty()) }
-    var details by remember { mutableStateOf(prior?.let(Clinical::details).orEmpty()) }
+    var details by remember { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
     var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by remember { mutableStateOf("") }
     // A blood test or a consultation has a known day: the month/year choice stays one tap away instead of on top.
     var partialDate by remember { mutableStateOf(precision != Precision.DAY || category in roughlyDated) }
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
+    // A prescription is written line by line; one imported as a PDF keeps title, date and notes.
+    val prescription = category == Category.PRESCRIPTION && !document
     // Lab and exam reports imported as PDF can receive their results; other documents keep title, date and notes.
     val reportFields = category in setOf(Category.LAB, Category.EXAM)
     val structured = !document || reportFields
@@ -190,7 +198,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     fun save() {
         val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate" else details
         val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
-            details = if (structured) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList())
+            details = if (structured && !prescription) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList(),
+            lines = if (prescription) lines else emptyList())
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie."; return }
         onSave(input)
         val switchedOn = (category == Category.TREATMENT && input.details["reminder"] in Reminders.MODES && prior?.let { Clinical.details(it)["reminder"] } !in Reminders.MODES) ||
@@ -209,10 +218,11 @@ private fun practitionerLabel(c: Category) = when (c) {
             measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
         val names = LocalDirectoryNames.current
-        // A treatment or a prescription names a medication: those of the directory are offered.
-        val suggestions = Vocabulary.titleSuggestions(category) + if (category == Category.TREATMENT || category == Category.PRESCRIPTION) names.medications else emptyList()
+        // A treatment names a medication (a prescription, in each of its lines): those of the directory are offered.
+        val suggestions = Vocabulary.titleSuggestions(category) + if (category == Category.TREATMENT) names.medications else emptyList()
         when {
             numeric && quick && measure != "ExerciseSession" -> {}
+            prescription -> {} // its title is optional and comes after the medications
             numeric -> Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
             suggestions.isNotEmpty() && !document -> SuggestField(titleLabel(category), title, { title = it; error = "" }, suggestions)
             else -> Field(if (document) "Titre du document" else titleLabel(category), title, { title = it; error = "" })
@@ -258,8 +268,15 @@ private fun practitionerLabel(c: Category) = when (c) {
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
         if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications) { key, v -> details = details + (key to v); error = "" }
-        if (reportFields) ResultsEditor(category, results) { results = it; error = "" }
+        // An exam offers the names of the measurements already entered in this profile's exams.
+        if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
+        // A prescription reads like the paper: date, prescriber, then one card per medication.
         if (!quick) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
+        if (prescription) {
+            PrescriptionLinesEditor(lines, names.medications) { lines = it; error = "" }
+            // A fixed hint: the field keeps its height while typing.
+            Field("Intitulé (facultatif)", title, { title = it; error = "" }, supporting = "Si vide : « Ordonnance · » et les médicaments")
+        }
         Field(when (category) {
             Category.TREATMENT, Category.PRESCRIPTION -> "Notes (conseils, effets ressentis…)"
             Category.LAB -> "Commentaire du laboratoire ou notes"
