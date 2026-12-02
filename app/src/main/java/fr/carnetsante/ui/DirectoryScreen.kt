@@ -183,8 +183,10 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             if (lines.isEmpty()) CompleteCard(card.kind, ui.busy) { editing = true }
             else Section("Coordonnées") { lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) } }
             if (card.kind == DirectoryKind.ORGANIZATION) {
-                val staff = Directory.cards(ui.snapshot, DirectoryKind.PRACTITIONER, ui.selectedProfile).filter { p -> p.item?.organization?.let { Directory.key(it) in Directory.keys(base) } == true }
-                if (staff.isNotEmpty()) Section(DirectoryKind.PRACTITIONER.plural(card.animal)) { staff.forEachIndexed { index, p -> if (index > 0) RowDivider(); ListRow(p.name, supporting = p.item?.specialty, strong = false) } }
+                // The practitioners of the facility's own side (people or animals).
+                val staff = ui.snapshot.directory.filter { p -> p.kind == DirectoryKind.PRACTITIONER && p.animal == card.animal && p.organization.isNotBlank() && Directory.key(p.organization) in Directory.keys(base) }
+                    .sortedBy { Vocabulary.key(it.name) }
+                if (staff.isNotEmpty()) Section(DirectoryKind.PRACTITIONER.plural(card.animal)) { staff.forEachIndexed { index, p -> if (index > 0) RowDivider(); ListRow(p.name, supporting = p.specialty.ifBlank { null }, strong = false) } }
             }
         } else {
             Section("Stock") {

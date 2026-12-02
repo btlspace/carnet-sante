@@ -46,12 +46,12 @@ import fr.carnetsante.health.HealthChoices
     val access = ui.reminderAccess
     // Replaying the tour must not move an existing Health Connect link to the profile on screen.
     // An animal's carnet is never linked: the first person's is offered instead.
-    val healthProfile = ui.snapshot.sync.profileId.ifEmpty { ui.snapshot.profiles.find { it.id == ui.selectedProfile && !it.animal }?.id ?: ui.snapshot.profiles.firstOrNull { !it.animal }?.id ?: ui.selectedProfile }
+    val healthProfile = ui.snapshot.sync.profileId.ifEmpty { ui.snapshot.profiles.find { it.id == ui.selectedProfile && !it.animal }?.id ?: ui.snapshot.profiles.firstOrNull { !it.animal }?.id.orEmpty() }
     OnboardingScreen(
         step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == healthProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message, syncing = ui.syncing,
         onNext = { advance() }, onSkip = { vm.message(null); vm.onboarding.finish() }, onCreateProfile = { profileForm = true }, onRestore = { onPick("restore") },
         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms,
-        onAllowAllHealth = { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) },
+        onAllowAllHealth = { if (healthProfile.isEmpty()) vm.message("Health Connect s'associe au carnet d'une personne : créez d'abord le vôtre.") else { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) } },
     )
     if (profileForm) ProfileForm(null, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)

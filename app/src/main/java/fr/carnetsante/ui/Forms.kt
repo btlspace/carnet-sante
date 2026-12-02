@@ -64,7 +64,7 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
         if (animal) Text("Un animal a ses propres médicaments et ses propres soignants (vétérinaires, cliniques), séparés de ceux des personnes.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Field(if (animal) "Nom" else "Nom ou prénom", name, { name = it; error = "" })
-        if (animal) SuggestField("Espèce (facultatif)", kindOf, { kindOf = it }, species)
+        if (animal) SuggestField("Espèce (facultatif)", kindOf, { kindOf = it.take(80) }, species)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Icône", style = MaterialTheme.typography.labelLarge)
             val offered = (if (animal) animalIcons else humanIcons).let { if (icon.isNotEmpty() && icon !in it) listOf(icon) + it else it }

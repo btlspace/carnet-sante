@@ -168,7 +168,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun saveProfile(profile: Profile) = runTask { repo ->
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
-        repo.update { it.copy(profiles = it.profiles.filterNot { p -> p.id == profile.id } + profile) }
+        repo.update { it.putProfile(profile) }
         backups.update(BackupPolicy::changed)
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }

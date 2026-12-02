@@ -186,7 +186,7 @@ object Directory {
         }
         require(snapshot.directory.none { it.kind == DirectoryKind.MEDICATION && it.animal }) { "Fiche invalide." }
         // One card per name in a group: practitioners and facilities together (the people's, the animals'), each profile's medications.
-        snapshot.directory.groupBy { if (it.kind == DirectoryKind.MEDICATION) it.profileId else if (it.animal) "animal" else "" }.values.forEach { group ->
+        snapshot.directory.groupBy { if (it.kind == DirectoryKind.MEDICATION) it.profileId else if (it.animal) ":animal" else "" }.values.forEach { group ->
             val names = group.flatMap { keys(it) }
             val clash = names.groupingBy { it }.eachCount().filterValues { it > 1 }.keys.firstOrNull()
             require(clash == null) { "Une fiche porte déjà ce nom : ${group.first { clash in keys(it) }.name}." }

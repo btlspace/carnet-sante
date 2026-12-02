@@ -111,11 +111,31 @@ fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot
     val used = remaining.flatMap { it.attachmentIds }.toSet()
     return copy(entries = remaining, links = links.filterNot { it.entryId == id }, documents = documents.filter { it.id in used }, pendingDeletes = pending).validate()
 }
+/**
+ * Adds or replaces [profile]. An animal's carnet is never linked to Health Connect: the link of a person who becomes an
+ * animal is removed. When the kind changes, the stored practitioner and facility cards named only by this profile's
+ * records move with it to its new side, unless that side already has a card of the same name.
+ */
+fun Snapshot.putProfile(profile: Profile): Snapshot {
+    val prior = profiles.find { it.id == profile.id }
+    val moving = if (prior == null || prior.animal == profile.animal) emptySet() else {
+        val taken = directory.filter { it.kind != DirectoryKind.MEDICATION && it.animal == profile.animal }.flatMap { Directory.keys(it) }.toSet()
+        listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION).flatMap { Directory.cards(this, it, prior.id) }
+            .filter { c -> c.item != null && c.entries.isNotEmpty() && c.entries.all { it.profileId == prior.id } && Directory.keys(c.item).none { it in taken } }
+            .map { it.item!!.id }.toSet()
+    }
+    return copy(
+        profiles = profiles.filterNot { it.id == profile.id } + profile,
+        sync = if (profile.animal && sync.profileId == profile.id) SyncConfig() else sync,
+        directory = directory.map { if (it.id in moving) it.copy(animal = profile.animal) else it },
+    ).validate()
+}
 fun Snapshot.deleteProfile(id: String): Snapshot = copy(
     profiles = profiles.filterNot { it.id == id }, entries = entries.filterNot { it.profileId == id }, documents = documents.filterNot { it.profileId == id },
     dossiers = dossiers.filterNot { it.profileId == id }, links = links.filter { l -> entries.any { it.id == l.entryId && it.profileId != id } },
     sync = if (sync.profileId == id) SyncConfig() else sync, pendingDeletes = pendingDeletes.filterNot { it.profileId == id },
-    directory = directory.filterNot { it.profileId == id },
+    // The animals' practitioners and facilities go with the last animal: no screen would show them any more.
+    directory = directory.filterNot { it.profileId == id || (it.animal && profiles.none { p -> p.animal && p.id != id }) },
 ).validate()
 fun validDate(value: String): Boolean = runCatching {
     when (value.length) { 4 -> Year.parse(value); 7 -> YearMonth.parse(value); 10 -> LocalDate.parse(value); else -> OffsetDateTime.parse(value) }

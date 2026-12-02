@@ -86,4 +86,25 @@ class AnimalProfileTest {
         val human = Fhir.preview(Fhir.export(snapshot, Selection("p1")).toString()).patients.single()
         assertFalse(human.animal)
     }
+
+    @Test fun aProfileThatChangesKindTakesItsOwnCardsAlong() {
+        var s = Directory.save(snapshot, DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Dr Martin", profileId = "p1", phone = "0102030405"))
+        val lou = Profile("p3", "Lou chat")
+        s = s.copy(profiles = s.profiles + lou, entries = s.entries + record("p3", "Dr Garnier")).validate()
+        s = Directory.save(s, DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Dr Garnier", profileId = "p3", phone = "0600000000"))
+        s = s.copy(sync = SyncConfig(profileId = "p3")).validate()
+        s = s.putProfile(lou.copy(kind = ProfileKind.ANIMAL))
+        assertEquals("", s.sync.profileId, "an animal is unlinked from Health Connect")
+        assertTrue(s.directory.single { it.name == "Dr Garnier" }.animal, "a card only this profile uses moves with it")
+        assertFalse(s.directory.single { it.name == "Dr Martin" }.animal, "a card other people use stays")
+        assertEquals("0600000000", Directory.cards(s, DirectoryKind.PRACTITIONER, "p3").single { it.name == "Dr Garnier" }.item?.phone)
+    }
+
+    @Test fun theAnimalsCardsGoWithTheLastAnimal() {
+        var s = Directory.save(snapshot, DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Dr Vétérinaire Roux", profileId = "a1", phone = "0102030405"))
+        s = s.deleteProfile("a1")
+        assertTrue(s.directory.any { it.animal }, "Mina still has her veterinarian")
+        s = s.deleteProfile("a2")
+        assertTrue(s.directory.none { it.animal })
+    }
 }
