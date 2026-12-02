@@ -34,7 +34,9 @@ object SummaryDoc {
         if (period != ("" to "")) out += PdfBlock.Text("Détail : ${ExportChoice.periodLine(period)}", muted = true)
         // A dossier's PDF holds only the entries linked to it, first-page sections included (the link rule of Snapshot.select).
         val linked = selection.dossierId?.let { folder -> state.links.filter { it.dossierId == folder }.map { it.entryId }.toSet() }
-        fun records(c: Category) = HealthData.records(state, id, c).filter { linked == null || it.id in linked }
+        // Restricted before reports take in their results: a linked result stays on its own unless its report is linked too.
+        val linkedState = if (linked == null) state else state.copy(entries = state.entries.filter { it.id in linked })
+        fun records(c: Category) = HealthData.records(linkedState, id, c)
         fun current(c: Category) = HealthData.current(state, id, c).filter { linked == null || it.id in linked }
         // Listed: the chosen categories the PDF can hold (a section, or entries of the profile), journal notes excepted.
         val held = state.entries.filter { it.profileId == id && it.active }.map { it.category }.toSet() + listOf(Category.ALLERGY, Category.TREATMENT, Category.CONDITION, Category.LAB, Category.VACCINE)
@@ -60,7 +62,7 @@ object SummaryDoc {
             if (index > 0) out += PdfBlock.Space
             out += PdfBlock.Text("${Dates.display(e.date, short = true)} · ${e.category.label}", bold = true)
             Clinical.summaryLines(e).forEach { out += PdfBlock.Text(it) }
-            // An exam's outcome is its conclusion; a lab report's conclusion is already its notes.
+            // Category fields such as an exam's conclusion (a lab report's conclusion is already its notes).
             Clinical.detailLines(e).forEach { (label, value) -> out += PdfBlock.Text("$label : $value") }
             if (e.notes.isNotBlank()) out += PdfBlock.Text(e.notes)
             if (e.practitioner.isNotBlank()) out += PdfBlock.Text("Professionnel : ${e.practitioner}")
@@ -72,11 +74,12 @@ object SummaryDoc {
 
     /** The most recent of [reports] with results (own and referenced, as [HealthData.latestAbnormalReport]) and its out-of-range results; empty without one. */
     private fun labBlocks(state: Snapshot, reports: List<Entry>): List<PdfBlock> {
-        val (report, results) = reports.asSequence().map { it to Clinical.results(it) + HealthData.referencedResults(state, it).flatMap { r -> Clinical.results(r) } }
-            .firstOrNull { it.second.isNotEmpty() } ?: return emptyList()
+        val (report, results) = reports.asSequence().map { it to HealthData.reportResults(state, it) }.firstOrNull { it.second.isNotEmpty() } ?: return emptyList()
         val abnormal = results.filter { it.abnormal() }.map { r ->
             val range = Clinical.formatRange(r).takeIf { it.isNotEmpty() }?.let { " (normes : ${"$it ${r.unit}".trim()})" }.orEmpty()
-            PdfBlock.Row(r.name, "${Clinical.formatResult(r)}$range", bold = true)
+            // The flag's wording, so that a critical result (HH, LL, AA) or a flagged qualitative value reads as such.
+            val flag = Vocabulary.interpretations.find { it.code == r.flag() }?.label?.let { " · $it" }.orEmpty()
+            PdfBlock.Row(r.name, "${Clinical.formatResult(r)}$range$flag", bold = true)
         }
         return listOf(PdfBlock.Text("${report.title} · ${day(report).ifBlank { "Date non renseignée" }}")) + abnormal.ifEmpty { listOf(PdfBlock.Text("Aucun résultat hors normes.", muted = true)) }
     }

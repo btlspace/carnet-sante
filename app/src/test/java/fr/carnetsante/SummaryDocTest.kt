@@ -1,6 +1,7 @@
 package fr.carnetsante
 
 import fr.carnetsante.core.*
+import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -47,7 +48,7 @@ class SummaryDocTest {
         assertTrue(rows.single { it.label == "Pénicilline" }.bold)
         val ferritin = rows.single { it.label == "Ferritine" }
         assertTrue(ferritin.bold); assertTrue("normes :" in ferritin.value)
-        assertEquals("250 µg/L (normes : 30 – 200 µg/L)", ferritin.value)
+        assertEquals("250 µg/L (normes : 30 – 200 µg/L) · Élevé", ferritin.value)
         assertTrue(rows.none { it.label == "Glycémie" })
         assertEquals(PdfBlock.Text("Bilan sanguin · 10 nov. 2026"), section(all, "DERNIER BILAN BIOLOGIQUE").first())
     }
@@ -120,6 +121,30 @@ class SummaryDocTest {
         assertFalse("Asthme" in text(all)); assertFalse("Pénicilline" in text(all))
         assertTrue("Consultation cardiologie" in text(section(all, "DÉTAIL")))
         assertEquals(listOf(PdfBlock.Text("Aucune allergie renseignée.", muted = true)), section(all, "ALLERGIES"))
+    }
+
+    @Test fun dossierShowsALinkedResultWhoseReportIsNotLinked() {
+        val source = make(Category.LAB, "Source", "2026-11-10", results = listOf(ResultInput("Potassium", "6,8", "mmol/L", low = "3,5", high = "5,0", interpretation = "HH")))
+        val observation = source.resource.array("contained").single().jsonObject
+        val potassium = Entry(id = "k1", profileId = "a", category = Category.LAB, title = "Potassium", date = "2026-11-10", resource = JsonObject(observation + ("id" to JsonPrimitive("k1"))))
+        val report = Entry(id = "r1", profileId = "a", category = Category.LAB, title = "Bilan ionique", date = "2026-11-10", resource = buildJsonObject {
+            put("resourceType", "DiagnosticReport"); put("status", "final"); putJsonObject("code") { put("text", "Bilan ionique") }
+            putJsonArray("result") { add(buildJsonObject { put("reference", "Observation/k1") }) }
+        })
+        val folder = Dossier("d1", "a", "Néphrologie")
+        val inFolder = state(potassium, report).copy(dossiers = listOf(folder), links = listOf(Link("d1", "k1")))
+        val lab = section(blocks(inFolder, Selection("a", dossierId = "d1")), "DERNIER BILAN BIOLOGIQUE")
+        assertEquals(listOf(PdfBlock.Text("Potassium · 10 nov. 2026"), PdfBlock.Row("Potassium", "6,8 mmol/L (normes : 3,5 – 5 mmol/L) · Très élevé (critique)", bold = true)), lab)
+        // Without a dossier the result stays under its report.
+        assertEquals(PdfBlock.Text("Bilan ionique · 10 nov. 2026"), section(blocks(state(potassium, report)), "DERNIER BILAN BIOLOGIQUE").first())
+    }
+
+    @Test fun criticalFlagsAreWrittenInTheLabRows() {
+        val lab = make(Category.LAB, "Bilan", "2026-11-10", results = listOf(
+            ResultInput("Potassium", "6,8", "mmol/L", low = "3,5", high = "5,0", interpretation = "HH"),
+            ResultInput("Antigène", "Positif", kind = ResultKind.QUALITATIVE, interpretation = "AA")))
+        val rows = section(blocks(state(lab)), "DERNIER BILAN BIOLOGIQUE").filterIsInstance<PdfBlock.Row>()
+        assertEquals(listOf(PdfBlock.Row("Potassium", "6,8 mmol/L (normes : 3,5 – 5 mmol/L) · Très élevé (critique)", bold = true), PdfBlock.Row("Antigène", "Positif · Anormal (critique)", bold = true)), rows)
     }
 
     @Test fun labReportsOutsideThePeriodAreNamedAsSuch() {
