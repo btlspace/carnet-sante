@@ -21,11 +21,18 @@ object Prescriptions {
     /** Local extension holding the duration of a line (a MedicationRequest has no field for it). */
     const val DURATION_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/prescription-duration"
 
-    /** The lines of a prescription, in order; blank ones are dropped. */
+    private val lineId = Regex("""l\d+""")
+
+    /**
+     * The lines of a prescription, in order; blank ones are dropped. Only a prescription written in the app has lines in
+     * `contained` (ids `l2`, `l3`...): an imported request keeps its contained resources as they are, so that it is shown
+     * and exported with its own data.
+     */
     fun lines(entry: Entry): List<PrescriptionLine> {
         val r = entry.resource
         val first = read(r).let { if (it.medication.isBlank()) it.copy(medication = entry.title) else it }
-        val contained = r.array("contained").mapNotNull { it as? JsonObject }.filter { it.text("resourceType") == "MedicationRequest" }.map(::read)
+        val contained = if (entry.source != Source.MANUAL) emptyList() else r.array("contained").mapNotNull { it as? JsonObject }
+            .filter { it.text("resourceType") == "MedicationRequest" && lineId.matches(it.text("id")) }.map(::read)
         val legacy = Clinical.prescribed(r).map { PrescriptionLine(it) }
         return (listOf(first) + contained + legacy).filterNot { it.isBlank() }
     }

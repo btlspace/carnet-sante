@@ -94,6 +94,34 @@ class PrescriptionLinesTest {
         assertEquals(listOf("1 fois par jour", "3 fois par jour maximum", ""), requests.map { it.array("dosageInstruction").single().jsonObject.obj("timing").obj("code").text("text") })
     }
 
+    /** A MedicationRequest from another system, with its own contained request and a coded, structured dosage. */
+    private fun importedWithContained(): Entry {
+        val resource = Json.parseToJsonElement("""
+            {"resourceType":"MedicationRequest","id":"ext","status":"active","intent":"order","authoredOn":"2026-10-01",
+             "contained":[{"resourceType":"MedicationRequest","id":"prev","status":"completed","intent":"order",
+                           "medicationCodeableConcept":{"text":"Ancien traitement"}}],
+             "priorPrescription":{"reference":"#prev"},
+             "medicationCodeableConcept":{"coding":[{"system":"http://snomed.info/sct","code":"387517004","display":"Paracetamol"}],"text":"Paracétamol 500 mg"},
+             "dosageInstruction":[{"text":"1 comprimé 3 fois par jour","route":{"text":"orale"},
+                                   "timing":{"repeat":{"frequency":3,"period":1,"periodUnit":"d"}},
+                                   "doseAndRate":[{"doseQuantity":{"value":1,"unit":"comprimé"}}]}],
+             "dispenseRequest":{"quantity":{"value":30,"unit":"comprimé"},"numberOfRepeatsAllowed":1}}
+        """.trimIndent()).jsonObject
+        return Entry(id = "ext", profileId = "p", category = Category.PRESCRIPTION, title = "Paracétamol 500 mg", date = "2026-10-01",
+            source = Source.FHIR, sourceKey = "MedicationRequest/ext", sourceLabel = "FHIR R4", resource = resource)
+    }
+
+    @Test fun importedRequestWithContainedRequestIsReadAndExportedUnchanged() {
+        val e = importedWithContained()
+        // Its contained request is not one of the app's lines: the prescription shows its own medication only.
+        assertEquals(listOf("Paracétamol 500 mg"), Prescriptions.lines(e).map { it.medication })
+        val exported = exported(e).single()
+        assertEquals("ext", exported.text("id"))
+        assertFalse(exported.containsKey("groupIdentifier"))
+        for (key in listOf("contained", "priorPrescription", "medicationCodeableConcept", "dosageInstruction", "dispenseRequest", "intent", "authoredOn"))
+            assertEquals(e.resource[key], exported[key], key)
+    }
+
     @Test fun legacyPrescriptionStillExportsOneRequestPerName() {
         val requests = exported(legacy())
         assertEquals(listOf("old", "old-2"), requests.map { it.text("id") })
