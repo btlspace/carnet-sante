@@ -123,4 +123,16 @@ class CoreTest {
         assertTrue(bundle.contains("iVBORw0KGgo="))
         assertTrue(bundle.contains("Binary/${image.id}"))
     }
+    @Test fun aLinkedImageGoesOnlyToThePatientWhoseReportLinksIt() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"r","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"Observation","id":"o","status":"final","code":{"text":"Poids"},"subject":{"reference":"Patient/b"},"valueQuantity":{"value":20,"unit":"kg"}}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}},""" +
+            """{"resource":{"resourceType":"Binary","id":"loose","contentType":"text/plain","data":"aGk="}}]}"""
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent, child)), Fhir.preview(raw), mapOf("Patient/a" to "parent", "Patient/b" to "child"))
+        assertEquals(listOf("parent"), state.entries.filter { it.sourceKey == "Binary/img" }.map { it.profileId })
+        // A Binary nothing links to is unchanged: it still goes to every mapped profile.
+        assertEquals(setOf("parent", "child"), state.entries.filter { it.sourceKey == "Binary/loose" }.map { it.profileId }.toSet())
+    }
 }

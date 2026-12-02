@@ -66,6 +66,13 @@ object Fhir {
         }
         require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 }) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
         if (patients.isEmpty()) patients["unassigned"] = ImportPatient("unassigned", "Patient à associer")
+        // A Binary an attachment links to belongs to the patient of the resource(s) linking to it: ownership does not flow
+        // from a report to its Binary otherwise, and an image of one patient must not land in every profile.
+        val linkOwners = mutableMapOf<String, MutableSet<String>>()
+        resources.forEach { (key, r) ->
+            val linker = owners.getValue(key)
+            attachments(r).map { resolve(it.text("url")) }.filter { resources[it]?.text("resourceType") == "Binary" }.forEach { linkOwners.getOrPut(it) { mutableSetOf() }.addAll(linker) }
+        }
         val warnings = mutableListOf<String>()
         val binaries = mutableMapOf<String, ByteArray>()
         resources.filterValues { it.text("resourceType") == "Binary" }.forEach { (key, r) ->
@@ -103,7 +110,7 @@ object Fhir {
                 }
                 r = JsonObject(r + ("presentedForm" to JsonArray(forms)))
             }
-            val patient = owners.getValue(key).singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
+            val patient = owners.getValue(key).singleOrNull() ?: linkOwners[key]?.singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
             require(patient.isNotEmpty() || r.text("resourceType") in shared || r.text("resourceType") == "Binary") { "Patient indéterminé pour $key dans ce dossier multipatient." }
             ImportResource(key, rewrite(r) { aliases[it] ?: it }, patient)
         }
