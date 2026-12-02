@@ -5,7 +5,9 @@ import org.hl7.fhir.common.hapi.validation.validator.FhirInstanceValidator
 import org.junit.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlin.test.assertFalse
 
 class FhirConformanceTest {
     @Test fun manualClinicalBundleConformsToOfficialR4BaseDefinitions() {
@@ -81,5 +83,59 @@ class FhirConformanceTest {
         val context = FhirContext.forR4()
         val result = context.newValidator().registerValidatorModule(FhirInstanceValidator(context)).validateWithResult(bundle.toString())
         assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
+    }
+    private fun assertValid(bundle: JsonObject) {
+        val context = FhirContext.forR4()
+        val result = context.newValidator().registerValidatorModule(FhirInstanceValidator(context)).validateWithResult(bundle.toString())
+        assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
+    }
+    private fun JsonObject.resources() = array("entry").map { it.jsonObject.obj("resource") }
+    private fun JsonObject.relatedRecords() = array("extension").map { it.jsonObject }.filter { it.text("url") == Fhir.RELATED_RECORD }.map { it.obj("valueReference").text("reference") }
+    @Test fun consultationLinkExportsAsEncounterReference() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val pdf = "%PDF-1.4\nordonnance scannée".toByteArray()
+        val scan = Document("doc-1", p.id, "scan.pdf", Crypto.sha256(pdf), pdf.size.toLong())
+        val visit = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand"), id = "visit")
+        // The link is stored on either side: the record that is not the consultation always points to it.
+        val prescription = Clinical.create(p.id, ClinicalInput(Category.PRESCRIPTION, "", "2026-11-03", lines = listOf(PrescriptionLine("Lévothyrox 75 µg", "1 comprimé"), PrescriptionLine("Vitamine D"))), id = "ord")
+            .copy(related = listOf("visit"))
+        val lab = Clinical.create(p.id, ClinicalInput(Category.LAB, "Bilan", "2026-11-03", results = listOf(ResultInput("CRP", "0.5", "mg/L"))), id = "lab")
+        val treatment = Clinical.create(p.id, ClinicalInput(Category.TREATMENT, "Amoxicilline 1 g", "2026-11-03", details = mapOf("status" to "active", "dose" to "1 comprimé")), id = "treatment")
+        val vaccine = Clinical.create(p.id, ClinicalInput(Category.VACCINE, "Grippe", "2026-11-03"), id = "vaccine")
+        val condition = Clinical.create(p.id, ClinicalInput(Category.CONDITION, "Hypertension", "2026-11-03"), id = "condition")
+        val measure = Clinical.create(p.id, ClinicalInput(Category.MEASURE, "Poids", "2026-11-03T09:30:00+01:00", value = "70", unit = "kg"), id = "measure")
+        val document = Clinical.create(p.id, ClinicalInput(Category.DOCUMENT, "Courrier", "2026-11-03"), id = "letter").copy(attachmentIds = listOf(scan.id), related = listOf("visit"))
+        val linkedVisit = visit.copy(related = listOf("lab", "treatment", "vaccine", "condition", "measure"))
+        val state = Snapshot(profiles = listOf(p), entries = listOf(linkedVisit, prescription, lab, treatment, vaccine, condition, measure, document), documents = listOf(scan)).validate()
+        val bundle = Fhir.export(state, Selection(p.id), mapOf(scan.id to pdf))
+        val byId = bundle.resources().associateBy { it.text("id") }
+        listOf("ord", "lab", "vaccine", "condition", "measure").forEach { assertEquals("Encounter/visit", byId.getValue(it).obj("encounter").text("reference"), it) }
+        assertEquals("Encounter/visit", byId.getValue("treatment").obj("context").text("reference"))
+        assertEquals(listOf("Encounter/visit"), byId.getValue("letter").obj("context").array("encounter").map { it.jsonObject.text("reference") })
+        // A prescription of several lines is linked through its first line only.
+        assertFalse(byId.getValue("ord-2").containsKey("encounter"))
+        assertTrue(bundle.resources().none { it.relatedRecords().isNotEmpty() }, "a link to a consultation needs no extension")
+        assertValid(bundle)
+    }
+    @Test fun otherLinksExportAsExtension() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val visit = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03"), id = "visit")
+        val followUp = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Contrôle", "2026-11-20"), id = "follow-up").copy(related = listOf("visit"))
+        val prescription = Clinical.create(p.id, ClinicalInput(Category.PRESCRIPTION, "", "2026-11-03", lines = listOf(PrescriptionLine("Lévothyrox 75 µg"), PrescriptionLine("Vitamine D"))), id = "ord")
+        val lab = Clinical.create(p.id, ClinicalInput(Category.LAB, "Bilan", "2026-11-03", results = listOf(ResultInput("CRP", "0.5", "mg/L"))), id = "lab").copy(related = listOf("ord", "old"))
+        val old = Clinical.create(p.id, ClinicalInput(Category.EXAM, "Radio", "2020-01-01"), id = "old")
+        // A second consultation linked to a record that already points to one: the link goes to the extension.
+        val measure = Clinical.create(p.id, ClinicalInput(Category.MEASURE, "Poids", "2026-11-03T09:30:00+01:00", value = "70", unit = "kg"), id = "measure").copy(related = listOf("visit", "follow-up"))
+        val state = Snapshot(profiles = listOf(p), entries = listOf(visit, followUp, prescription, lab, old, measure)).validate()
+        val bundle = Fhir.export(state, Selection(p.id, from = "2026-11-01"), emptyMap())
+        val byId = bundle.resources().associateBy { it.text("id") }
+        assertEquals(listOf("Encounter/visit"), byId.getValue("follow-up").relatedRecords(), "two consultations are linked through the extension")
+        // Only links whose two records are exported: the old exam is outside the selection.
+        assertEquals(listOf("MedicationRequest/ord"), byId.getValue("lab").relatedRecords())
+        assertFalse(byId.getValue("lab").containsKey("encounter"))
+        assertTrue(byId.getValue("ord").relatedRecords().isEmpty() && byId.getValue("ord-2").relatedRecords().isEmpty(), "the link is written on the side that holds it")
+        assertEquals("Encounter/visit", byId.getValue("measure").obj("encounter").text("reference"))
+        assertEquals(listOf("Encounter/follow-up"), byId.getValue("measure").relatedRecords())
+        assertValid(bundle)
     }
 }

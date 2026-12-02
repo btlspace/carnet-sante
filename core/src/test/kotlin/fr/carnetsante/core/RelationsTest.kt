@@ -117,4 +117,55 @@ class RelationsTest {
         assertEquals(listOf("o1"), read.entries.single { it.id == "c1" }.related)
         assertSame(state, state.withoutDanglingRelations())
     }
+    private fun bundle(vararg resources: String) =
+        """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"p","name":[{"text":"Alice"}]}},""" +
+            resources.joinToString(",") { """{"resource":$it}""" } + "]}"
+    private fun extension(reference: String) = """{"url":"${Fhir.RELATED_RECORD}","valueReference":{"reference":"$reference"}}"""
+    private fun Snapshot.imported(key: String) = entries.single { it.source == Source.FHIR && it.sourceKey == key }
+    /** Each link of the imported records, as the pair of their FHIR keys. */
+    private fun Snapshot.importedLinks() = entries.filter { it.source == Source.FHIR }.flatMap { e -> e.related.map { setOf(e.sourceKey, entries.single { o -> o.id == it }.sourceKey) } }.toSet()
+    @Test fun importDropsRelationToMissingRecord() {
+        val visit = """{"resourceType":"Encounter","id":"visit","status":"finished","class":{"code":"AMB"},"subject":{"reference":"Patient/p"}}"""
+        val request = """{"resourceType":"MedicationRequest","id":"ord","status":"active","intent":"order","medicationCodeableConcept":{"text":"Lévothyrox"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"}}"""
+        // A reference to a later line of a prescription links the prescription, that is its line 1.
+        val line2 = """{"resourceType":"MedicationRequest","id":"ord-2","status":"active","intent":"order","medicationCodeableConcept":{"text":"Vitamine D"},"subject":{"reference":"Patient/p"},"groupIdentifier":{"system":"https://carnet.invalid/fhir/prescription","value":"ord"}}"""
+        val dose = """{"resourceType":"Observation","id":"dose","status":"final","code":{"text":"TSH"},"subject":{"reference":"Patient/p"},"extension":[${extension("MedicationRequest/ord-2")}]}"""
+        // Records the file does not hold, itself, the patient, and malformed references: none becomes a link, none crashes.
+        val weight = """{"resourceType":"Observation","id":"o","status":"final","code":{"text":"Poids"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/absent"},
+            "extension":[${extension("MedicationRequest/absent")},${extension("Observation/o")},${extension("Patient/p")},${extension("")},{"url":"${Fhir.RELATED_RECORD}","valueReference":"Encounter/visit"},
+            {"url":"${Fhir.RELATED_RECORD}","valueReference":{"reference":12}},{"url":"${Fhir.RELATED_RECORD}","valueReference":{"reference":{"x":1}}},{"url":"${Fhir.RELATED_RECORD}"},"texte",12]}"""
+        val malformed = listOf(""""encounter":"Encounter/visit"""", """"encounter":[{"reference":"Encounter/visit"}]""", """"context":{"encounter":"Encounter/visit"}""", """"extension":{"url":"${Fhir.RELATED_RECORD}"}""")
+            .mapIndexed { n, field -> """{"resourceType":"Observation","id":"m$n","status":"final","code":{"text":"Tension"},"subject":{"reference":"Patient/p"},$field}""" }
+        val raw = bundle(visit, request, line2, dose, weight, *malformed.toTypedArray())
+        val next = Fhir.apply(state, Fhir.preview(raw), mapOf("Patient/p" to "a")).validate()
+        assertEquals(setOf(setOf("Encounter/visit", "MedicationRequest/ord"), setOf("Observation/dose", "MedicationRequest/ord")), next.importedLinks())
+        assertEquals(listOf("MedicationRequest/ord"), next.relatedTo(next.imported("Encounter/visit").id).map { it.sourceKey })
+    }
+    @Test fun linkRoundTrips() {
+        val p = Profile("a", "Alice")
+        val visit = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03"), id = "visit").copy(related = listOf("lab"))
+        val followUp = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Contrôle", "2026-11-20"), id = "follow-up").copy(related = listOf("visit"))
+        val prescription = Clinical.create("a", ClinicalInput(Category.PRESCRIPTION, "", "2026-11-03", lines = listOf(PrescriptionLine("Lévothyrox 75 µg"), PrescriptionLine("Vitamine D"))), id = "ord")
+            .copy(related = listOf("visit"))
+        val lab = Clinical.create("a", ClinicalInput(Category.LAB, "Bilan", "2026-11-03", results = listOf(ResultInput("CRP", "0.5", "mg/L"))), id = "lab").copy(related = listOf("ord"))
+        val source = Snapshot(profiles = listOf(p), entries = listOf(visit, followUp, prescription, lab)).validate()
+        val raw = Fhir.export(source, Selection("a")).toString()
+        val expected = setOf(setOf("Encounter/visit", "DiagnosticReport/lab"), setOf("Encounter/follow-up", "Encounter/visit"),
+            setOf("MedicationRequest/ord", "Encounter/visit"), setOf("DiagnosticReport/lab", "MedicationRequest/ord"))
+        val empty = Snapshot(profiles = listOf(p))
+        val first = Fhir.apply(empty, Fhir.preview(raw), mapOf("Patient/${p.id}" to "a")).validate()
+        assertEquals(expected, first.importedLinks())
+        // Importing the same file again changes nothing, with or without replacing.
+        assertEquals(first, Fhir.apply(first, Fhir.preview(raw), mapOf("Patient/${p.id}" to "a")))
+        assertEquals(first, Fhir.apply(first, Fhir.preview(raw), mapOf("Patient/${p.id}" to "a"), replaceConflicts = true))
+        // Exported again from the vault it came into, the links come back the same.
+        val again = Fhir.apply(empty, Fhir.preview(Fhir.export(first, Selection("a")).toString()), mapOf("Patient/${p.id}" to "a")).validate()
+        val firstKeys = first.entries.associate { "${it.resource.text("resourceType")}/${it.id}" to it.sourceKey }
+        assertEquals(expected, again.importedLinks().map { pair -> pair.map { firstKeys.getValue(it) }.toSet() }.toSet())
+        // A link added here meanwhile is kept, a link of the file already held the other way is not stored twice.
+        val ordId = first.imported("MedicationRequest/ord").id; val visitId = first.imported("Encounter/visit").id
+        val edited = first.unrelate(ordId, visitId).relate(visitId, ordId).relate(first.imported("MedicationRequest/ord-2").id, visitId)
+        val reimported = Fhir.apply(edited, Fhir.preview(raw.replace("Suivi annuel", "Suivi")), mapOf("Patient/${p.id}" to "a"), replaceConflicts = true).validate()
+        assertEquals(expected + setOf(setOf("MedicationRequest/ord-2", "Encounter/visit")), reimported.importedLinks())
+    }
 }
