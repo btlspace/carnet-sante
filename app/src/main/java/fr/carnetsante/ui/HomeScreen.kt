@@ -127,7 +127,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     }
     if (addingOther) AddRecordSheet(onDismiss = { addingOther = false }, onPdf = { addingOther = false; onPick("pdf") }, onCategory = { addingOther = false; newEntry = it }, showPdf = false)
     newEntry?.let { c ->
-        EntryForm(null, c, onDismiss = { newEntry = null }, notificationsOff = !notificationsOn, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); newEntry = null }
+        VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications)
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
     editing?.let { e ->
@@ -140,7 +140,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
             Category.MOOD -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
             // A report or a vaccine opened from « À surveiller ».
-            else -> EntryForm(e, onDismiss = { editing = null }, notificationsOff = !notificationsOn, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editing = null }
+            else -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications)
         }
     }
     // Found again after each change: a rename or a merge gives the card another key. While a save is running the card may
