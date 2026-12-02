@@ -60,7 +60,7 @@ private fun clockRange(period: Pair<java.time.Instant, java.time.Instant>?, zone
                             val minutes = period?.let { Duration.between(it.first, it.second).toMinutes() }
                             ListRow(clockRange(period, zone).ifEmpty { Dates.display(session.date, short = true) }, supporting = session.sourceLabel.ifBlank { session.source.label },
                                 strong = false, onClick = { detailId = session.id },
-                                trailing = minutes?.let { m -> { ValueText(Sleep.duration(m)) } })
+                                trailing = if (minutes == null) null else { { ValueText(Sleep.duration(minutes)) } })
                         }
                     }
                 }
