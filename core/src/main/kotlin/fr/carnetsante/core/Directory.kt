@@ -16,8 +16,9 @@ import kotlin.math.floor
 /**
  * The details of a directory card. A card exists as soon as its name is written in a record: this item only stores what
  * was added to it. Records are matched by name ([Directory.key] of [name] or of one of its [aliases], kept on a rename or a
- * merge), so no record is rewritten. Practitioners and facilities are shared by the family ([profileId] empty);
- * a medication belongs to one profile, whose intakes count down its stock.
+ * merge), so no record is rewritten. Practitioners and facilities are shared by the family ([profileId] empty): the people's
+ * on one side, the animals' ([animal], their veterinarians) on the other. A medication belongs to one profile, whose intakes
+ * count down its stock.
  */
 @Serializable data class DirectoryItem(
     val id: String = newId(), val kind: DirectoryKind, val name: String, val profileId: String = "",
@@ -30,11 +31,13 @@ import kotlin.math.floor
     /** Medication: one of [Directory.forms] (comprimé, gélule…), the unit of the stock. */
     val form: String = "",
     val notes: String = "", val alertDays: Int = Directory.DEFAULT_ALERT_DAYS, val stock: List<StockEvent> = emptyList(),
+    /** Practitioner or facility of the animals' carnets (a veterinarian, a veterinary clinic), apart from the people's. */
+    val animal: Boolean = false,
 )
 
 /** A card of the directory: its name, the stored details if any, and the records that name it. */
-data class DirectoryCard(val kind: DirectoryKind, val name: String, val item: DirectoryItem?, val entries: List<Entry>, val profileId: String = "") {
-    val key: String get() = item?.id ?: "${kind.name}:${profileId}:${Directory.key(name)}"
+data class DirectoryCard(val kind: DirectoryKind, val name: String, val item: DirectoryItem?, val entries: List<Entry>, val profileId: String = "", val animal: Boolean = false) {
+    val key: String get() = item?.id ?: "${kind.name}:${profileId}:${if (animal) "animal:" else ""}${Directory.key(name)}"
 }
 
 /**
@@ -47,7 +50,7 @@ data class StockStatus(val remaining: Double, val counted: String, val perDay: D
 
 object Directory {
     const val DEFAULT_ALERT_DAYS = 7
-    val organizationTypes = listOf("Hôpital", "Clinique", "Cabinet médical", "Centre de santé", "Laboratoire", "Imagerie médicale", "Pharmacie", "Autre").map { Option(it, it) }
+    val organizationTypes = listOf("Hôpital", "Clinique", "Cabinet médical", "Centre de santé", "Laboratoire", "Imagerie médicale", "Pharmacie", "Clinique vétérinaire", "Autre").map { Option(it, it) }
     val forms = listOf(Option("comprimé", "Comprimés"), Option("gélule", "Gélules"), Option("sachet", "Sachets"), Option("dose", "Doses"),
         Option("bouffée", "Bouffées"), Option("ml", "Millilitres"), Option("goutte", "Gouttes"), Option("patch", "Patchs"), Option("ampoule", "Ampoules"))
     private val titles = Regex("^(dr|docteur|doctoresse|pr|professeur|mme|madame|m|monsieur|mr)\\s+")
@@ -74,14 +77,17 @@ object Directory {
 
     /**
      * Cards of [kind]: stored items and names written in records, each once. Practitioners and facilities come from all
-     * profiles; medications from [profileId]'s records only. Most used first, then by name.
+     * the people's profiles, or from all the animals' when [profileId] is an animal's; medications from [profileId]'s
+     * records only. Most used first, then by name.
      */
     fun cards(snapshot: Snapshot, kind: DirectoryKind, profileId: String): List<DirectoryCard> {
         val medication = kind == DirectoryKind.MEDICATION
-        val stored = snapshot.directory.filter { if (medication) it.kind == kind && it.profileId == profileId else it.kind != DirectoryKind.MEDICATION }
+        val animal = !medication && snapshot.isAnimal(profileId)
+        val animals = snapshot.profiles.filter { it.animal }.map { it.id }.toSet()
+        val stored = snapshot.directory.filter { if (medication) it.kind == kind && it.profileId == profileId else it.kind != DirectoryKind.MEDICATION && it.animal == animal }
         val owners = stored.flatMap { item -> keys(item).map { it to item } }.toMap()
         val byItem = mutableMapOf<String, MutableList<Entry>>(); val loose = linkedMapOf<String, MutableList<Pair<Entry, String>>>()
-        snapshot.entries.filter { !medication || it.profileId == profileId }.forEach { e ->
+        snapshot.entries.filter { if (medication) it.profileId == profileId else (it.profileId in animals) == animal }.forEach { e ->
             named(e, medication).forEach { name ->
                 val k = key(name)
                 if (k.isNotEmpty()) {
@@ -93,14 +99,14 @@ object Directory {
         // A prescription joins the card of the medication it names, but alone it makes no card: its title may name
         // something else (« Kinésithérapie », « Ordonnance du 12/11 »).
         if (medication) loose.entries.removeIf { (_, list) -> list.all { it.first.category == Category.PRESCRIPTION } }
-        val fromItems = stored.filter { it.kind == kind }.map { DirectoryCard(kind, it.name, it, sorted(byItem[it.id].orEmpty()), it.profileId) }
+        val fromItems = stored.filter { it.kind == kind }.map { DirectoryCard(kind, it.name, it, sorted(byItem[it.id].orEmpty()), it.profileId, animal) }
         val fromRecords = loose.values.mapNotNull { list ->
             // The spelling used most often, the most recent one on a tie; a medication as its treatments and intakes spell it.
             val naming = list.filterNot { it.first.category == Category.PRESCRIPTION }.ifEmpty { list }
             val name = naming.sortedWith(compareByDescending<Pair<Entry, String>> { it.first.date }.thenBy { it.first.id }).groupingBy { it.second }.eachCount().maxBy { it.value }.key
             val entries = list.map { it.first }.distinctBy { it.id }
             val k = if (medication) kind else guessKind(name, entries.map { it.category }.toSet())
-            if (k == kind) DirectoryCard(kind, name, null, sorted(entries), if (medication) profileId else "") else null
+            if (k == kind) DirectoryCard(kind, name, null, sorted(entries), if (medication) profileId else "", animal) else null
         }
         return (fromItems + fromRecords).sortedWith(compareByDescending<DirectoryCard> { it.entries.size }.thenBy { Vocabulary.key(it.name) })
     }
@@ -120,21 +126,27 @@ object Directory {
     fun medicationsOf(snapshot: Snapshot, entry: Entry): List<DirectoryCard> =
         Clinical.medications(entry).mapNotNull { find(snapshot, DirectoryKind.MEDICATION, entry.profileId, it) }.distinctBy { it.key }
 
-    /** Names offered while typing a practitioner or a facility: every card, most used first. */
-    fun practitionerNames(snapshot: Snapshot): List<String> =
-        (cards(snapshot, DirectoryKind.PRACTITIONER, "") + cards(snapshot, DirectoryKind.ORGANIZATION, "")).sortedByDescending { it.entries.size }.map { it.name }
+    /** Names offered to [profileId] while typing a practitioner or a facility: every card of its side (people or animals), most used first. */
+    fun practitionerNames(snapshot: Snapshot, profileId: String): List<String> =
+        (cards(snapshot, DirectoryKind.PRACTITIONER, profileId) + cards(snapshot, DirectoryKind.ORGANIZATION, profileId)).sortedByDescending { it.entries.size }.map { it.name }
     /** Medication names offered to [profileId]. */
     fun medicationNames(snapshot: Snapshot, profileId: String): List<String> = cards(snapshot, DirectoryKind.MEDICATION, profileId).map { it.name }
 
     /**
      * Stores [item] (new, or replacing the stored item of the same id). A new name keeps the former one as an alias, so the
      * records written with it stay on the card. Refused when another card of the group already answers to one of its names.
+     * A practitioner or a facility given with a [DirectoryItem.profileId] joins that profile's side (people or animals).
      */
     fun save(snapshot: Snapshot, item: DirectoryItem, formerName: String = ""): Snapshot {
         val prior = snapshot.directory.find { it.id == item.id }
         val former = listOfNotNull(prior?.name, formerName.takeIf { it.isNotBlank() })
         val aliases = (item.aliases + former).filter { key(it).isNotEmpty() && key(it) != key(item.name) }.distinctBy(::key)
-        val next = clean(item.copy(aliases = aliases))
+        val animal = when {
+            item.kind == DirectoryKind.MEDICATION -> false
+            item.profileId.isNotEmpty() -> snapshot.isAnimal(item.profileId)
+            else -> prior?.animal ?: item.animal
+        }
+        val next = clean(item.copy(aliases = aliases, animal = animal))
         return snapshot.copy(directory = snapshot.directory.filterNot { it.id == item.id } + next).validate()
     }
     /** Removes the stored details of a card. Records keep their text, so a name still written in one stays listed. */
@@ -172,8 +184,9 @@ object Directory {
             require(item.stock.all { it.quantity.isFinite() && it.quantity >= 0 && it.quantity <= 100000 && runCatching { OffsetDateTime.parse(it.date) }.isSuccess }) { "Stock invalide." }
             require(item.email.isEmpty() || item.email.matches(Regex("[^@\\s]+@[^@\\s]+"))) { "Adresse e-mail invalide." }
         }
-        // One card per name in a group: practitioners and facilities together, each profile's medications.
-        snapshot.directory.groupBy { if (it.kind == DirectoryKind.MEDICATION) it.profileId else "" }.values.forEach { group ->
+        require(snapshot.directory.none { it.kind == DirectoryKind.MEDICATION && it.animal }) { "Fiche invalide." }
+        // One card per name in a group: practitioners and facilities together (the people's, the animals'), each profile's medications.
+        snapshot.directory.groupBy { if (it.kind == DirectoryKind.MEDICATION) it.profileId else if (it.animal) ":animal" else "" }.values.forEach { group ->
             val names = group.flatMap { keys(it) }
             val clash = names.groupingBy { it }.eachCount().filterValues { it > 1 }.keys.firstOrNull()
             require(clash == null) { "Une fiche porte déjà ce nom : ${group.first { clash in keys(it) }.name}." }

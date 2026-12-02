@@ -20,6 +20,7 @@ import fr.carnetsante.*
 import fr.carnetsante.core.*
 
 private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "other" to "Autre")
+private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
 
 /**
  * « Profil et réglages », opened from the profile sheet (touch the name at the top of the screen): who the record is
@@ -50,13 +51,14 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
             if (profile != null) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        ProfileAvatar(profile.name, 64.dp)
+                        ProfileAvatar(profile, 64.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(profile.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val facts = listOfNotNull(
+                                profile.species.takeIf { profile.animal && it.isNotBlank() },
                                 Dates.age(profile.birthDate).ifEmpty { null },
                                 profile.birthDate.takeIf { it.isNotBlank() }?.let { "${when (profile.gender) { "female" -> "Née"; "male" -> "Né"; else -> "Naissance :" }} ${if (it.length == 10) "le " else "en "}${Dates.display(it)}".replace(": le ", ": ").replace(": en ", ": ") },
-                                sexLabels[profile.gender],
+                                (if (profile.animal) animalSexLabels else sexLabels)[profile.gender],
                             )
                             Text(facts.joinToString(" · ").ifEmpty { "Date de naissance non renseignée" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -68,7 +70,8 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
                 MeasureCard("Weight", weight) { route = "Weight" }
                 MeasureCard("Height", height) { route = "Height" }
                 val bmi = HealthData.bmiFrom(weight.firstOrNull(), height.firstOrNull())
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                // The body mass index is a human measure.
+                if (!profile.animal) Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         IconBadge(Icons.Outlined.Speed, Category.MEASURE.tone())
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -92,14 +95,14 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
                 others.forEach { p ->
                     ListItem(
                         headlineContent = { Text(p.name) },
-                        supportingContent = { Text(Dates.age(p.birthDate).ifEmpty { "Afficher ce profil" }) },
-                        leadingContent = { ProfileAvatar(p.name) },
+                        supportingContent = { Text(listOf(p.species.takeIf { p.animal }.orEmpty(), Dates.age(p.birthDate)).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Afficher ce profil" }) },
+                        leadingContent = { ProfileAvatar(p) },
                         trailingContent = { Icon(Icons.Outlined.SwapHoriz, "Afficher ce profil") },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Afficher ce profil") { vm.selectProfile(p.id) },
                     )
                 }
-                ActionItem(Icons.Outlined.PersonAdd, "Ajouter un membre de la famille", "Un carnet séparé pour chaque personne", enabled = !ui.busy) { onEditProfile(null) }
+                ActionItem(Icons.Outlined.PersonAdd, "Ajouter un profil", "Un carnet séparé pour chaque personne ou animal", enabled = !ui.busy) { onEditProfile(null) }
             }
 
             Section("Application", Modifier.padding(top = 14.dp)) {

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -34,10 +35,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import fr.carnetsante.core.Category
 import fr.carnetsante.core.Clinical
+import fr.carnetsante.core.Profile
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -330,11 +333,15 @@ private object PastOrToday : SelectableDates {
 fun initials(name: String): String =
     name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
 
-@Composable fun ProfileAvatar(name: String, size: Dp = 40.dp, container: Color = MaterialTheme.colorScheme.primaryContainer, content: Color = MaterialTheme.colorScheme.onPrimaryContainer) {
+@Composable fun ProfileAvatar(name: String, size: Dp = 40.dp, container: Color = MaterialTheme.colorScheme.primaryContainer, content: Color = MaterialTheme.colorScheme.onPrimaryContainer, icon: String = "") {
     Box(Modifier.size(size).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
-        Text(initials(name), color = content, style = if (size >= 56.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        // An emoji chosen for the profile, drawn at about half the circle; the initials otherwise.
+        if (icon.isNotBlank()) Text(icon, fontSize = (size.value * 0.52f).sp, lineHeight = (size.value * 0.6f).sp, modifier = Modifier.clearAndSetSemantics { })
+        else Text(initials(name), color = content, style = if (size >= 56.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     }
 }
+/** The avatar of [profile]: its icon, or its initials. */
+@Composable fun ProfileAvatar(profile: Profile, size: Dp = 40.dp) = ProfileAvatar(profile.name, size, icon = profile.icon)
 
 /** Titled group of settings or details. */
 @Composable fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

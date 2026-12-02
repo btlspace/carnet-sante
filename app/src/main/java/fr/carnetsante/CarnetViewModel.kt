@@ -168,7 +168,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun saveProfile(profile: Profile) = runTask { repo ->
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
-        repo.update { it.copy(profiles = it.profiles.filterNot { p -> p.id == profile.id } + profile) }
+        repo.update { it.putProfile(profile) }
         backups.update(BackupPolicy::changed)
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
@@ -235,7 +235,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask { repo ->
         val preview = ui.value.preview ?: return@runTask
-        val newProfiles = preview.patients.filter { mapping[it.key] == "new" }.associate { it.key to Profile(name = it.name, birthDate = it.birthDate, gender = it.gender) }
+        val newProfiles = preview.patients.filter { mapping[it.key] == "new" }.associate { it.key to Profile(name = it.name, birthDate = it.birthDate, gender = it.gender, kind = if (it.animal) ProfileKind.ANIMAL else ProfileKind.HUMAN, species = it.species) }
         val resolved = mapping.mapValues { (k, v) -> newProfiles[k]?.id ?: v }
         // Preview the complete operation before changing the repository, including newly created profiles.
         Fhir.apply(repo.state.value.copy(profiles = repo.state.value.profiles + newProfiles.values), preview, resolved, replace)
