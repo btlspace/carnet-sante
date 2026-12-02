@@ -29,7 +29,7 @@ private const val NO_DETAIL = "Aucune donnée détaillée pour cette journée da
     val zone = ZoneId.systemDefault()
     var result by remember(day) { mutableStateOf<Result<List<HeartPoint>>?>(null) }
     // Read again when the profile or the lock changes: the answer depends on them.
-    LaunchedEffect(day, ui.selectedProfile, ui.unlocked) { result = vm.heartRateDay(day) }
+    LaunchedEffect(day, ui.selectedProfile, ui.unlocked) { result = null; result = vm.heartRateDay(day) }
     Column(Modifier.fillMaxSize()) {
         SubHeader(Dates.display(day.toString()), onBack, subtitle = "Fréquence cardiaque")
         val loaded = result
