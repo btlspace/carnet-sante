@@ -102,7 +102,7 @@ Unchanged, minus the backup card and the boosters card that moved to Accueil. Th
 ### Meeting the other work
 
 - **Low-stock alert (other thread, PR #29).** That work adds `ui/StockAlertCard.kt` (`StockAlert.of`, `LowStockAlertCard`) at the top of Carnet › Résumé, meant to move here. If it is merged when this is built, its alert becomes the first rows of « À surveiller » (its wording and threshold win) and leaves the Carnet summary; otherwise Accueil lists low stocks from the existing `lowStocks`. Alerts are built as a list of one sealed type in `HomeData.kt`; the other thread refines the stock entry (threshold, wording, « bientôt à court ») there. Whichever merges second adapts to the first.
-- **Profile icon and « animal » profiles (other thread).** Accueil uses the shared avatar and takes no decision on what an animal profile shows. Each section of Accueil and each card of « Au quotidien » is its own composable with a single condition deciding its presence, so that thread can switch sections off per kind of profile.
+- **Profile icon and « animal » profiles (other thread).** Agreed with that thread on 2026-12-02: for an animal profile, Accueil hides the mood and the night in « Aujourd'hui » and Suivi hides the Humeur and Sommeil cards; alerts, intakes, additions and measures stay. Each section of Accueil and each card of « Au quotidien » is its own composable with a single condition deciding its presence, so that thread can switch sections off per kind of profile.
 
 ### Tests
 
