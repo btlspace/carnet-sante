@@ -53,7 +53,7 @@ import fr.carnetsante.health.HealthChoices
         onAllowAllHealth = { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) },
     )
     if (profileForm) ProfileForm(null, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
-    if (ui.restoreBytes != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
+    if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
 }
 
 /** Stateless page of one step. */
