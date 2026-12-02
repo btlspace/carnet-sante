@@ -1,12 +1,16 @@
 package fr.carnetsante.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fr.carnetsante.core.*
 import kotlinx.serialization.json.*
 import java.time.LocalDate
@@ -16,34 +20,76 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private val sexes = listOf("unknown" to "Non renseigné", "female" to "Féminin", "male" to "Masculin", "other" to "Autre")
+private val animalSexes = listOf("unknown" to "Non renseigné", "female" to "Femelle", "male" to "Mâle")
+/** Icons offered for a profile, the first ones fitting its kind; "" keeps the initials. */
+private val humanIcons = listOf("👩", "👨", "🧑", "👧", "👦", "👶", "👵", "👴", "🙂", "❤️", "⭐", "🌸")
+private val animalIcons = listOf("🐶", "🐱", "🐰", "🐹", "🐭", "🐴", "🐦", "🦜", "🐠", "🐢", "🦎", "🐷", "🐑", "🐐", "🐔", "🐾")
+private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster", "Furet", "Cheval", "Oiseau", "Poisson", "Reptile", "Rongeur")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun ProfileForm(prior: Profile?, onDismiss: () -> Unit, onSave: (Profile) -> Unit) {
     var name by remember { mutableStateOf(prior?.name.orEmpty()) }
     // Birth dates may be partial in imported FHIR files; only a full date can be shown in the calendar.
     var birth by remember { mutableStateOf(prior?.birthDate?.let(Dates::parseDay)) }
     val partialBirth = prior?.birthDate?.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
     var gender by remember { mutableStateOf(prior?.gender ?: "unknown") }
+    var kind by remember { mutableStateOf(prior?.kind ?: ProfileKind.HUMAN) }
+    var icon by remember { mutableStateOf(prior?.icon.orEmpty()) }
+    var kindOf by remember { mutableStateOf(prior?.species.orEmpty()) }
     var error by remember { mutableStateOf("") }
+    val animal = kind == ProfileKind.ANIMAL
     fun save() {
-        if (name.isBlank()) { error = "Indiquez un nom ou un prénom."; return }
-        onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), gender))
+        if (name.isBlank()) { error = if (animal) "Indiquez son nom." else "Indiquez un nom ou un prénom."; return }
+        val sex = if (animal && gender == "other") "unknown" else gender
+        onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), sex, kind, icon, if (animal) kindOf.trim() else ""))
     }
     FullScreenDialog(if (prior == null) "Nouveau profil" else "Modifier le profil", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            ProfileAvatar(name.ifBlank { "?" }, 64.dp)
+            ProfileAvatar(name.ifBlank { "?" }, 64.dp, icon = icon)
             Column {
-                Text(name.ifBlank { "Nouveau membre" }, style = MaterialTheme.typography.titleLarge)
+                Text(name.ifBlank { if (animal) "Nouvel animal" else "Nouveau membre" }, style = MaterialTheme.typography.titleLarge)
                 Text(birth?.let { "${Dates.age(it.toString())} · né(e) le ${Dates.display(it.toString())}" } ?: "Date de naissance facultative",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Field("Nom ou prénom", name, { name = it; error = "" })
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            ProfileKind.entries.forEachIndexed { index, k ->
+                SegmentedButton(selected = kind == k, onClick = {
+                    // The suggested icons follow the kind: an icon of the other list is dropped, a chosen one of the same list kept.
+                    if (k != kind && icon in (if (k == ProfileKind.ANIMAL) humanIcons else animalIcons)) icon = ""
+                    kind = k
+                }, shape = SegmentedButtonDefaults.itemShape(index, ProfileKind.entries.size)) { Text(k.label) }
+            }
+        }
+        if (animal) Text("Un animal a ses propres médicaments et ses propres soignants (vétérinaires, cliniques), séparés de ceux des personnes.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Field(if (animal) "Nom" else "Nom ou prénom", name, { name = it; error = "" })
+        if (animal) SuggestField("Espèce (facultatif)", kindOf, { kindOf = it.take(80) }, species)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Icône", style = MaterialTheme.typography.labelLarge)
+            val offered = (if (animal) animalIcons else humanIcons).let { if (icon.isNotEmpty() && icon !in it) listOf(icon) + it else it }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconChoice(icon.isEmpty(), "Initiales", { icon = "" }) { Text(initials(name.ifBlank { "?" }), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                offered.forEach { e -> IconChoice(icon == e, e, { icon = e }) { Text(e, fontSize = 24.sp) } }
+            }
+        }
         DateField("Date de naissance", birth, { birth = it }, allowClear = true,
             supporting = partialBirth?.let { "Date importée incomplète ($it) : choisissez une date pour la préciser." } ?: "Dans le calendrier, touchez le mois et l'année en haut pour changer d'année, ou le crayon pour saisir la date.")
-        ChoiceField("Sexe (facultatif)", gender, sexes) { gender = it }
+        ChoiceField("Sexe (facultatif)", if (animal && gender == "other") "unknown" else gender, if (animal) animalSexes else sexes) { gender = it }
         Notice("Tous les profils de ce téléphone s'ouvrent avec le même déverrouillage.")
         if (error.isNotEmpty()) Notice(error, error = true)
     }
+}
+
+/** One icon of [ProfileForm]: a circle, outlined when chosen. */
+@Composable private fun IconChoice(selected: Boolean, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape, border = border,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        modifier = Modifier.size(48.dp).selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label },
+    ) { Box(contentAlignment = Alignment.Center) { content() } }
 }
 
 private enum class Precision(val label: String) { DAY("Jour exact"), MONTH("Mois"), YEAR("Année") }

@@ -109,7 +109,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot), Directory.medicationNames(ui.snapshot, ui.selectedProfile)) }
+        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile)) }
         CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
@@ -190,7 +190,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Changer de profil, ou ouvrir Profil et réglages", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(profile.name, 36.dp)
+        ProfileAvatar(profile, 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) {
             Text(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -218,7 +218,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                         val count = ui.snapshot.entries.count { it.profileId == p.id && it.active }
                         Text(listOf(Dates.age(p.birthDate), "$count élément${if (count > 1) "s" else ""}").filter { it.isNotEmpty() }.joinToString(" · "))
                     },
-                    leadingContent = { ProfileAvatar(p.name) },
+                    leadingContent = { ProfileAvatar(p) },
                     trailingContent = if (selected) { { Icon(Icons.Outlined.CheckCircle, "Profil affiché", tint = MaterialTheme.colorScheme.primary) } } else null,
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(role = Role.Button) { onSelect(p.id) }.padding(horizontal = 8.dp),
@@ -226,7 +226,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             if (ui.snapshot.profiles.any { it.id == ui.selectedProfile }) ActionItem(Icons.Outlined.Edit, "Modifier ce profil", onClick = onEdit)
-            ActionItem(Icons.Outlined.PersonAdd, "Ajouter un membre de la famille", onClick = onAdd)
+            ActionItem(Icons.Outlined.PersonAdd, "Ajouter un profil (personne ou animal)", onClick = onAdd)
         }
     }
 }

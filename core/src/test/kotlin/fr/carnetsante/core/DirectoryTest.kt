@@ -22,7 +22,7 @@ class DirectoryTest {
         assertEquals(listOf("Dr Martin"), people.map { it.name }, "Dr Martin and docteur martin are one card, shared by the family")
         assertEquals(2, people.single().entries.size)
         assertEquals(listOf("Biolab", "Laboratoire Marceau"), Directory.cards(s, DirectoryKind.ORGANIZATION, "p1").map { it.name }.sorted(), "a laboratory is a facility")
-        assertEquals(listOf("Dr Martin", "Biolab", "Laboratoire Marceau").sorted(), Directory.practitionerNames(s).sorted())
+        assertEquals(listOf("Dr Martin", "Biolab", "Laboratoire Marceau").sorted(), Directory.practitionerNames(s, "p1").sorted())
     }
 
     @Test fun storedDetailsFollowTheNameAndItsAliases() {
