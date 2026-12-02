@@ -27,7 +27,7 @@ import java.time.LocalDate
     var format by remember { mutableStateOf("pdf") }
     val ordered = !from.isAfter(to)
     val valid = !busy && kinds.isNotEmpty() && ordered
-    AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Outlined.IosShare, null) }, title = { Text("Exporter le journal") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Outlined.IosShare, null) }, title = { Text("Exporter l'humeur, le sommeil et les prises") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(profileName, style = MaterialTheme.typography.bodyMedium)
             Text("Contenu", style = MaterialTheme.typography.labelLarge)

@@ -2,6 +2,8 @@ package fr.carnetsante.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -21,72 +23,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-/**
- * Measures by type, as in a health app: one card per vital sign with its last value and trend, then activity.
- * Each card opens the full history of that type. Weight and height live on the profile.
- */
-@Composable fun MeasuresScreen(ui: UiState, vm: CarnetViewModel) {
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    var adding by remember { mutableStateOf(false) }
-    var newType by remember { mutableStateOf<String?>(null) }
-    val vitals = remember(ui.snapshot, ui.selectedProfile) { HealthData.vitalTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
-    val activity = remember(ui.snapshot, ui.selectedProfile) { HealthData.activityTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
-    val others = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherSeries(ui.snapshot, ui.selectedProfile) }
-    val observations = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherObservations(ui.snapshot, ui.selectedProfile) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    BackHandler(enabled = opened != null) { opened = null }
-    val target = opened
-    val other = target?.takeIf { it.startsWith("other:") }?.let { others[it.removePrefix("other:")] }
-    when {
-        other != null -> SeriesScreen(other.first().title, Clinical.unit(other.first()), other, ui, vm, onBack = { opened = null }, icon = Icons.Outlined.Straighten, tone = Category.MEASURE.tone())
-        target != null && !target.startsWith("other:") -> {
-            val list = vitals[target] ?: activity[target] ?: HealthData.series(ui.snapshot, ui.selectedProfile, target)
-            SeriesScreen(HealthData.label(target), measures.firstOrNull { it.type == target }?.unit.orEmpty(), list, ui, vm, onBack = { opened = null },
-                icon = measureIcon(target), tone = measureTone(target), measureType = target)
-        }
-        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item("title") {
-                ScreenTitle("Mesures", "Ce qui se mesure : tension, poids, activité, sommeil") {
-                    IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter une mesure") }
-                }
-            }
-            item("vitals") { SectionLabel("Signes vitaux") }
-            items(HealthData.vitalTypes, key = { it }) { type -> MeasureCard(type, vitals[type].orEmpty()) { opened = type } }
-            if (others.isNotEmpty()) {
-                item("others") { SectionLabel("Autres mesures importées") }
-                items(others.entries.sortedBy { it.value.first().title.lowercase() }, key = { "o-" + it.key }) { (key, list) ->
-                    MeasureCard(null, list, title = list.first().title, icon = Icons.Outlined.Straighten) { opened = "other:$key" }
-                }
-            }
-            item("activity") { SectionLabel("Activité et sommeil") }
-            items(HealthData.activityTypes, key = { it }) { type -> MeasureCard(type, activity[type].orEmpty(), aggregates = linkedTotals(ui, type)) { opened = type } }
-            // Imported observations that have no number to chart: listed here so they can be opened and deleted.
-            if (observations.isNotEmpty()) {
-                item("observations-label") { SectionLabel("Autres observations") }
-                item("observations") {
-                    CarnetCard {
-                        observations.forEachIndexed { index, e ->
-                            if (index > 0) RowDivider()
-                            ListRow(e.title, supporting = listOf(HealthData.summary(e), Dates.display(e.date, short = true)).filter { it.isNotBlank() }.joinToString(" · "), onClick = { detailId = e.id })
-                        }
-                    }
-                }
-            }
-            item("note") {
-                Text("Le poids, la taille et l'IMC sont dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages. Les données lues dans Health Connect en double (même mesure écrite par deux applications) ne sont affichées qu'une fois.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-            }
-        }
-    }
-    detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, {}) } }
-    if (adding) AddMeasureSheet(onDismiss = { adding = false }) { adding = false; newType = it }
-    newType?.let { type ->
-        EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
-    }
-}
-
 /** Totals computed by Health Connect for the linked profile (today, 7 and 30 days), when available. */
-private fun linkedTotals(ui: UiState, type: String): Map<String, Double> {
+internal fun linkedTotals(ui: UiState, type: String): Map<String, Double> {
     if (ui.snapshot.sync.profileId != ui.selectedProfile) return emptyMap()
     val prefix = when (type) { "Steps" -> "steps_"; "SleepSession" -> "sleep_"; else -> return emptyMap() }
     val totals = ui.snapshot.sync.aggregates.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
@@ -120,16 +58,23 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
     val tone = if (type != null) measureTone(type) else Category.MEASURE.tone()
     val points = remember(list) { HealthData.chartPoints(list.take(2000), sum = HealthData.summed(type)).takeLast(30) }
     val now = latest(type, list, points, aggregates)
+    TrendCard(title, now?.value ?: "Aucune mesure", now?.date, icon, tone, points, empty = now == null, onClick = onClick)
+}
+
+/**
+ * The layout of an overview card: badge, small title, value (muted when [empty]) with its supporting line, and the sparkline
+ * of [points] when there are two of them.
+ */
+@Composable internal fun TrendCard(title: String, value: String, supporting: String?, icon: ImageVector, tone: Tone, points: List<Pair<LocalDate, List<Double>>>,
+                                   empty: Boolean = false, onClick: () -> Unit) {
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             IconBadge(icon, tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (now == null) Text("Aucune mesure", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else {
-                    Text(now.value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text(now.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                if (empty) Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (points.size > 1) Sparkline(points, Modifier.width(76.dp).height(28.dp), color = tone.content)
             Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -379,23 +324,30 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddMeasureSheet(onDismiss: () -> Unit, onType: (String) -> Unit) {
+@Composable internal fun AddMeasureSheet(onDismiss: () -> Unit, onType: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter une mesure", style = MaterialTheme.typography.titleLarge)
-            (HealthData.vitalTypes + HealthData.activityTypes).chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { type ->
-                        Surface(onClick = { onType(type) }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                IconBadge(measureIcon(type), measureTone(type), 36.dp); Text(HealthData.label(type), style = MaterialTheme.typography.bodyLarge)
-                            }
+            MeasureTypeGrid(onType)
+        }
+    }
+}
+
+/** The measure types that can be entered by hand, two per row (a tap gives the type), then where weight and height are entered. */
+@Composable internal fun MeasureTypeGrid(onType: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        (HealthData.vitalTypes + HealthData.activityTypes).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { type ->
+                    Surface(onClick = { onType(type) }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            IconBadge(measureIcon(type), measureTone(type), 36.dp); Text(HealthData.label(type), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-            Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

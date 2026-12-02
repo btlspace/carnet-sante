@@ -196,7 +196,7 @@ private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "pri
         SubHeader("Prises", onBack, subtitle = if (all.isEmpty()) null else "${all.size} prise${if (all.size > 1) "s" else ""}") {
             IconButton(onClick = onAdd, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une prise") }
         }
-        if (all.isEmpty()) EmptyState("Aucune prise pour l'instant", "Notez une prise depuis l'onglet Journal ou répondez à un rappel de traitement.", Category.INTAKE.icon)
+        if (all.isEmpty()) EmptyState("Aucune prise pour l'instant", "Notez une prise depuis l'Accueil ou répondez à un rappel de traitement.", Category.INTAKE.icon)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (names.size > 1) item("filters") {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

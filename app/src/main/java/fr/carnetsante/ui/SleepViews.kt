@@ -2,14 +2,12 @@ package fr.carnetsante.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,10 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -75,31 +71,6 @@ import java.time.ZoneId
 /** Quality label of a sleep note ("Bonne"), or empty. */
 private fun quality(note: Entry?): String = note?.let(Journal::summary).orEmpty()
 
-/**
- * Last night on the Journal tab: what the phone recorded and the note of the night. [onOpenNote] shows the saved note,
- * [onNote] writes it, or edits it when it was written in the app (an imported note keeps its source).
- */
-@Composable fun NightCard(night: Night?, wakeDate: LocalDate, busy: Boolean, onNote: () -> Unit, onOpenNote: (Entry) -> Unit) {
-    val note = night?.note
-    CarnetCard {
-        ListRow(JournalData.nightLabel(wakeDate), overline = "Nuit dernière", leading = { IconBadge(Icons.Outlined.Bedtime, Category.SLEEP.tone()) })
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { NightSummary(night) }
-        RowDivider()
-        if (note == null) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Comment avez-vous dormi ?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onNote, enabled = !busy) { Text("Noter ma nuit") }
-        } else Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = "Voir la note", onClick = { onOpenNote(note) }).padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatusTag(quality(note))
-                Text(note.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (note.source == Source.MANUAL) TextButton(onClick = onNote, enabled = !busy) { Text("Modifier ma note") }
-        }
-    }
-}
-
 /** Where the night of a profile comes from, when it does not come from Health Connect; null when nothing needs saying. */
 fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sleep.source(snapshot, profileId)) {
     SleepSource.NOT_LINKED -> "Pour retrouver les nuits de votre téléphone ou de votre montre, associez ce profil à Health Connect : touchez votre nom en haut de l'écran, puis Profil et réglages, puis Réglages."
@@ -111,9 +82,10 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
 /**
  * The last 30 nights, most recent first: duration, quality and the start of the comment, and a last row that goes further back
  * while older nights exist. A tap on a night with a note opens its details, as for mood and intake notes: edit (a note written
- * in the app) and delete from there. A night without a note opens the form to write one.
+ * in the app) and delete from there. A night without a note opens the form to write one. With [onDurations], a first card
+ * opens the curve of the measured nights; where the nights come from, when not from Health Connect, is said under the header.
  */
-@Composable fun SleepHistoryScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
+@Composable fun SleepHistoryScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit, onDurations: (() -> Unit)? = null) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val start = today.minusDays(JournalData.SLEEP_PERIOD - 1)
@@ -124,14 +96,22 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
     val nights = window.nights
     var target by remember { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
     var detail by remember { mutableStateOf<Pair<LocalDate, String>?>(null) }
+    val notice = remember(ui.snapshot, ui.selectedProfile) { sleepSourceNotice(ui.snapshot, ui.selectedProfile) }
     fun open(day: LocalDate, night: Night?) { val note = night?.note; if (note != null) detail = day to note.id else target = day to night }
     Column(Modifier.fillMaxSize()) {
         SubHeader("Sommeil", onBack, subtitle = if (from == start) "30 dernières nuits" else "Depuis le ${Dates.display(from.toString())}") {
             IconButton(onClick = { open(today, nights.find { it.wakeDate == today }) }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une nuit") }
         }
-        if (nights.isEmpty() && window.older == null) EmptyState("Aucune nuit pour l'instant", "Notez votre nuit depuis l'onglet Journal ou associez ce profil à Health Connect pour retrouver les nuits de votre téléphone.", Icons.Outlined.Bedtime)
+        notice?.let { text -> Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) { Notice(text) } }
+        val empty = nights.isEmpty() && window.older == null
+        val emptyState: @Composable () -> Unit = {
+            EmptyState("Aucune nuit pour l'instant", "Notez votre nuit depuis l'Accueil ou associez ce profil à Health Connect pour retrouver les nuits de votre téléphone.", Icons.Outlined.Bedtime)
+        }
+        if (empty && onDurations == null) emptyState()
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item("nights") {
+            onDurations?.let { onClick -> item("durations") { NavCard("Durées et moyennes", "Courbe des nuits mesurées", onClick = onClick, leading = { CategoryBadge(Category.SLEEP) }) } }
+            if (empty) item("empty") { emptyState() }
+            else item("nights") {
                 CarnetCard {
                     nights.forEachIndexed { index, night ->
                         if (index > 0) RowDivider()

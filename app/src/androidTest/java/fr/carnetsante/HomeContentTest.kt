@@ -1,0 +1,115 @@
+package fr.carnetsante
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import fr.carnetsante.core.*
+import fr.carnetsante.ui.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+class HomeContentTest {
+    @get:Rule val compose = createComposeRule()
+
+    /** Every callback the page made, in order, as « name » or « name:argument ». */
+    private val calls = mutableListOf<String>()
+    private var answered: Pair<Dose, String>? = null
+    private var alerted: HomeAlert? = null
+    private val actions = HomeActions(
+        onAlert = { alerted = it; calls += "alert" }, onAllowNotifications = { calls += "allow" }, onBackupLater = { calls += "later" },
+        onAnswer = { dose, status -> answered = dose to status; calls += "answer" }, onOpenEntry = { calls += "open:$it" }, onMood = { calls += "mood:$it" },
+        onNightNote = { calls += "night" }, onAddIntake = { calls += "intake" }, onAddMeasure = { calls += "measure" }, onAddDocument = { calls += "document" },
+        onAddOther = { calls += "other" }, onTile = { calls += "tile:$it" }, onAllTracking = { calls += "tracking" },
+    )
+
+    private fun model(alerts: List<HomeAlert> = emptyList(), doses: List<Dose> = emptyList(), tiles: List<HomeTile> = emptyList(), now: ZonedDateTime = ZonedDateTime.now(),
+                      showMood: Boolean = true, showNight: Boolean = true) =
+        HomeModel("Bonjour Sam", "Mercredi 2 décembre", alerts, doses, emptyList(), emptyList(), null, now.toLocalDate(), tiles, now, showMood = showMood, showNight = showNight)
+
+    private fun show(model: HomeModel) = compose.setContent { CarnetTheme { HomeContent(model, false, actions) } }
+
+    private fun lowStock(name: String, remaining: Double = 5.0) =
+        HomeAlert.LowStock(DirectoryCard(DirectoryKind.MEDICATION, name, null, emptyList(), "p1"), StockStatus(remaining, "2026-12-01", 1.0, 5, 0, true))
+
+    @Test fun emptyProfileShowsOnlyGreetingTodayAndAdd() {
+        show(model())
+        compose.onNodeWithText("Bonjour Sam").assertExists()
+        compose.onNodeWithText("Comment allez-vous aujourd'hui ?").assertExists()
+        compose.onNodeWithText("Une prise").assertExists()
+        compose.onNodeWithText("À surveiller", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("En un coup d'œil", ignoreCase = true).assertDoesNotExist()
+    }
+
+    @Test fun answeringADoseCallsBack() {
+        val now = ZonedDateTime.now()
+        val treatment = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyrox", "2026-11-01", details = mapOf("status" to "active", "dose" to "1 comprimé")))
+        val dose = Dose(treatment, now.minusHours(1), null)
+        show(model(doses = listOf(dose), now = now))
+        compose.onNodeWithText("Pris").performClick()
+        compose.runOnIdle { assertEquals(dose to "completed", answered) }
+    }
+
+    @Test fun pickingAFaceCallsBack() {
+        show(model())
+        compose.onNodeWithContentDescription("Content").performClick()
+        compose.runOnIdle { assertEquals(listOf("mood:4"), calls) }
+    }
+
+    @Test fun lowStockAlertOpens() {
+        val alert = lowStock("Lévothyrox")
+        show(model(alerts = listOf(alert)))
+        compose.onNodeWithText("environ 5 jours", substring = true).assertExists()
+        compose.onNodeWithText("Lévothyrox bientôt épuisé").assertExists().performClick()
+        compose.runOnIdle { assertEquals(alert, alerted) }
+    }
+
+    @Test fun emptyStockSaysSo() {
+        show(model(alerts = listOf(lowStock("Doliprane", remaining = 0.0)), showMood = false, showNight = false))
+        compose.onNodeWithText("Doliprane épuisé").assertExists()
+        compose.onNodeWithText("Épuisé").assertExists()
+    }
+
+    @Test fun extraAlertsExpand() {
+        show(model(alerts = (1..7).map { lowStock("Médicament $it") }, showMood = false, showNight = false))
+        compose.onAllNodesWithText("Médicament ", substring = true).assertCountEquals(4)
+        compose.onNodeWithText("Médicament 7 bientôt épuisé").assertDoesNotExist()
+        compose.onNodeWithText("Voir les 3 autres").performClick()
+        compose.onNodeWithText("Médicament 7 bientôt épuisé").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Médicament ", substring = true).assertCountEquals(7)
+    }
+
+    @Test fun singleExtraAlertIsSingular() {
+        show(model(alerts = (1..5).map { lowStock("Médicament $it") }, showMood = false, showNight = false))
+        compose.onNodeWithText("Voir l'autre").assertExists()
+        compose.onNodeWithText("Voir les", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun hiddenMoodAndNightWithoutDosesHidesToday() {
+        show(model(showMood = false, showNight = false))
+        compose.onNodeWithText("Aujourd'hui", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Une prise").assertExists()
+    }
+
+    @Test fun nightRowWithoutNoteAsksForOne() {
+        show(model(showMood = false))
+        compose.onNodeWithText("Noter ma nuit").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("night"), calls) }
+    }
+
+    @Test fun addButtonsCallBack() {
+        show(model(showMood = false, showNight = false))
+        listOf("Une prise", "Une mesure", "Un document", "Autre").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
+        compose.runOnIdle { assertEquals(listOf("intake", "measure", "document", "other"), calls) }
+    }
+
+    @Test fun tileOpensItsSeries() {
+        val today = LocalDate.now()
+        val tile = HomeTile("BloodPressure", "125/80 mmHg", "Aujourd'hui", listOf(today.minusDays(1) to listOf(124.0, 79.0), today to listOf(125.0, 80.0)))
+        show(model(tiles = listOf(tile), showMood = false, showNight = false))
+        compose.onNodeWithContentDescription("${HealthData.label("BloodPressure")}, 125/80 mmHg, Aujourd'hui").performClick()
+        compose.onNodeWithText("Tout le suivi").performClick()
+        compose.runOnIdle { assertEquals(listOf("tile:BloodPressure", "tracking"), calls) }
+    }
+}
