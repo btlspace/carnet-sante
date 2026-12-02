@@ -14,12 +14,13 @@ fun csvLine(values: List<String>): String = values.joinToString(",") { v ->
 
 object Exports {
     fun csv(state: Snapshot, selection: Selection): Map<String, String> = state.select(selection).groupBy { it.category }.map { (category, entries) ->
-        "${category.name.lowercase()}.csv" to (listOf("id,date,titre,valeur,unite,source,notes") + entries.flatMap { e ->
+        "${category.name.lowercase()}.csv" to (listOf("id,date,titre,comparateur,valeur,unite,source,notes") + entries.flatMap { e ->
             // A report gives one line per result, so a spreadsheet can follow each analyte.
             val results = if (e.resource.text("resourceType") == "DiagnosticReport") Clinical.results(e) else emptyList()
             val source = e.sourceLabel.ifBlank { e.source.label }
-            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, Clinical.value(e)?.toString() ?: Journal.level(e)?.toString() ?: (if (e.category == Category.INTAKE) Journal.summary(e) else ""), Clinical.unit(e), source, e.notes))
-            else results.map { r -> listOf(e.id, e.date, "${e.title} — ${r.name}", Clinical.formatResult(r).removeSuffix(r.unit).trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
+            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, "", Clinical.value(e)?.toString() ?: Journal.level(e)?.toString() ?: (if (e.category == Category.INTAKE) Journal.summary(e) else ""), Clinical.unit(e), source, e.notes))
+            // The stored value as written (never rounded for display), and its comparator ("<", "≥"…) in its own column.
+            else results.map { r -> listOf(e.id, e.date, "${e.title} — ${r.name}", r.comparator, r.value.trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
         }.map(::csvLine)).joinToString("\r\n")
     }.toMap()
     fun zip(state: Snapshot, selection: Selection, documents: Map<String, ByteArray>): ByteArray {

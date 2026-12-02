@@ -259,4 +259,13 @@ class StructuredRecordTest {
         val exam = Clinical.create("p", ClinicalInput(Category.EXAM, "Échographie", "2026-10-02", "À refaire", details = mapOf("examType" to "Échographie")))
         assertEquals("À refaire", exam.resource.array("extension").single().jsonObject.text("valueString"))
     }
+    @Test fun reportCsvKeepsTheStoredNumberAndTheComparatorApart() {
+        val e = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(
+            ResultInput("Troponine", "0,0004", "µg/L"), ResultInput("Glycémie", "1,23456", "g/L"), ResultInput("CRP", "0,5", "mg/L", comparator = "<"))))
+        val csv = Exports.csv(Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(e)), Selection("p")).getValue("lab.csv").lines()
+        assertEquals("id,date,titre,comparateur,valeur,unite,source,notes", csv[0])
+        assertTrue(csv[1].contains("\"Bilan — Troponine\",\"\",\"0,0004\",\"µg/L\""), csv[1])
+        assertTrue(csv[2].contains("\"Bilan — Glycémie\",\"\",\"1,23456\",\"g/L\""), csv[2])
+        assertTrue(csv[3].contains("\"Bilan — CRP\",\"<\",\"0,5\",\"mg/L\""), csv[3])
+    }
 }
