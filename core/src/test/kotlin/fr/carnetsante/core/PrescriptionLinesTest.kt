@@ -144,4 +144,11 @@ class PrescriptionLinesTest {
         val bare = Prescriptions.treatmentInput(e, PrescriptionLine("Vitamine D"))
         assertEquals(emptyMap(), bare.details)
     }
+
+    @Test fun renewalChoicesGoFromNoneToTwelve() {
+        assertEquals(13, Vocabulary.renewals.size)
+        assertEquals(Option("0", "Non renouvelable"), Vocabulary.renewals.first())
+        assertEquals(Option("1", "1 fois"), Vocabulary.renewals[1])
+        assertEquals(Option("12", "12 fois"), Vocabulary.renewals.last())
+    }
 }

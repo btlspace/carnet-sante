@@ -371,7 +371,10 @@ object HealthData {
         val parts = when (entry.category) {
             Category.CONSULTATION -> listOf(d["specialty"], label("setting").takeIf { d["setting"] != "AMB" }, d["reason"])
             Category.TREATMENT -> listOf(d["dose"], d["frequency"], label("status").takeIf { d["status"] != "active" }, reminderLine(d))
-            Category.PRESCRIPTION -> listOf(d["posology"])
+            // Several medications are counted (the title names them); a single one shows its dose, frequency and duration.
+            Category.PRESCRIPTION -> Prescriptions.lines(entry).let { lines ->
+                if (lines.size > 1) listOf("${lines.size} médicaments") else lines.flatMap { listOf(it.dose, it.frequency, it.duration) }
+            }
             Category.ALLERGY -> listOf(label("allergyCategory"), d["reaction"], "Gravité élevée".takeIf { d["criticality"] == "high" })
             Category.VACCINE -> listOf(d["doseNumber"])
             Category.CONDITION -> listOf(label("conditionKind").takeIf { d["conditionKind"] != "disease" }, label("clinicalStatus").takeIf { d["clinicalStatus"] != "active" })
