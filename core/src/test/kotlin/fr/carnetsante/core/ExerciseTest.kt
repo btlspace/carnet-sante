@@ -1,0 +1,46 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.json.*
+import org.junit.Test
+import kotlin.test.*
+
+class ExerciseTest {
+    private fun session(start: String, minutes: Int, title: String = "Course") =
+        Clinical.create("p1", ClinicalInput(Category.ACTIVITY, title, start, measure = "ExerciseSession", value = "$minutes"))
+    private fun period(e: Entry, start: String, end: String) =
+        e.copy(resource = JsonObject(e.resource + ("effectivePeriod" to buildJsonObject { put("start", start); put("end", end) })))
+    private fun ext(e: Entry, payload: JsonObject) =
+        e.copy(resource = JsonObject(e.resource + ("extension" to JsonArray(listOf(buildJsonObject {
+            put("url", "https://carnet.invalid/fhir/StructureDefinition/health-connect-record"); put("valueString", payload.toString()) })))))
+    private fun typed(type: Int, start: String, end: String, title: String = "Séance") =
+        ext(period(session(start, 1, title), start, end), buildJsonObject { put("exerciseType", type) })
+
+    @Test fun detailsReadTypeAndMetrics() {
+        val e = ext(period(session("2026-12-01T10:00:00Z", 45), "2026-12-01T10:00:00Z", "2026-12-01T10:45:00Z"),
+            Json.parseToJsonElement("""{"exerciseType":56,"activeCalories":312.4,"distance":5230.0,"metrics":true}""").jsonObject)
+        val d = Exercise.details(e)
+        assertEquals(56, d.type); assertEquals(312.4, d.calories); assertEquals(5230.0, d.distanceMeters); assertTrue(d.measured); assertEquals(45, d.minutes)
+    }
+    @Test fun detailsWithoutExtensionAreEmpty() {
+        val d = Exercise.details(session("2026-12-01T10:00:00Z", 30))
+        assertNull(d.type); assertNull(d.calories); assertFalse(d.measured)
+    }
+    @Test fun withMetricsKeepsStagesAndType() {
+        val e = ext(session("2026-12-01T10:00:00Z", 30), Json.parseToJsonElement("""{"exerciseType":8,"stages":[1]}""").jsonObject)
+        val d = Exercise.details(Exercise.withMetrics(e, null, 400.0, 3000.0))
+        assertEquals(8, d.type); assertNull(d.activeCalories); assertEquals(400.0, d.calories); assertEquals(3000.0, d.distanceMeters); assertTrue(d.measured)
+        assertTrue(Sleep.stages(Exercise.withMetrics(e, 1.0, null, null)).isEmpty()); // stages entries are not valid stage objects, but the key survives
+        val plain = Exercise.withMetrics(session("2026-12-01T10:00:00Z", 30), 10.0, null, null)
+        assertEquals(10.0, Exercise.details(plain).calories)
+    }
+    @Test fun statsCountAndShare() {
+        val s = Exercise.stats(listOf(typed(56, "2026-12-01T10:00:00Z", "2026-12-01T10:30:00Z"), typed(56, "2026-12-02T10:00:00Z", "2026-12-02T10:40:00Z"),
+            typed(74, "2026-12-03T10:00:00Z", "2026-12-03T10:50:00Z")), 14)
+        assertEquals(3, s.sessions); assertEquals(120, s.minutes); assertEquals(TypeShare56, s.byType.first()); assertEquals(50, s.byType[1].minutes); assertEquals(1.5, s.perWeek)
+    }
+    @Test fun statsWithoutCaloriesIsNull() {
+        val s = Exercise.stats(listOf(typed(56, "2026-12-01T10:00:00Z", "2026-12-01T10:30:00Z")), 7)
+        assertNull(s.calories); assertNull(s.distanceMeters)
+    }
+    private companion object { val TypeShare56 = Exercise.TypeShare(56, 2, 70) }
+}

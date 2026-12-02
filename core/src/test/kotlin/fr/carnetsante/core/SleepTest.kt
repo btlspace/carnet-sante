@@ -65,4 +65,31 @@ class SleepTest {
         assertEquals(SleepSource.HEALTH_CONNECT, Sleep.source(state(sync = SyncConfig(profileId = "p1", readTypes = setOf("SleepSession"))), "p1"))
     }
     @Test fun durationsReadLikeTheApp() { assertEquals("7 h 12", Sleep.duration(432)); assertEquals("45 min", Sleep.duration(45)) }
+
+    @Test fun hypnogramFollowsStages() {
+        val s = withStages(session("2026-11-30T23:00:00+01:00", 480),
+            Triple("2026-11-30T21:00:00Z", "2026-11-30T22:10:00Z", 1), Triple("2026-11-30T22:10:00Z", "2026-11-30T23:10:00Z", 5), Triple("2026-11-30T23:10:00Z", "2026-12-01T06:00:00Z", 6))
+        val seg = Sleep.hypnogram(Sleep.nights(state(s), "p1", d("2026-12-01"), d("2026-12-01"), paris).single())
+        assertEquals(listOf(SleepLevel.AWAKE, SleepLevel.DEEP, SleepLevel.REM), seg.map { it.level })
+        assertEquals(java.time.Instant.parse("2026-11-30T22:00:00Z"), seg.first().start)
+        assertEquals(java.time.Instant.parse("2026-12-01T06:00:00Z"), seg.last().end)
+    }
+    @Test fun hypnogramWithoutStagesIsUnknown() {
+        val seg = Sleep.hypnogram(Sleep.nights(state(session("2026-11-30T23:00:00+01:00", 420, Source.MANUAL)), "p1", d("2026-12-01"), d("2026-12-01"), paris).single())
+        assertEquals(1, seg.size); assertEquals(SleepLevel.UNKNOWN, seg.single().level)
+    }
+    @Test fun statsAverageBedtimeAcrossMidnight() {
+        val n = Sleep.nights(state(session("2026-11-30T22:30:00+01:00", 480), session("2026-12-02T00:30:00+01:00", 420, app = "x")), "p1", d("2026-12-01"), d("2026-12-02"), paris)
+        val st = Sleep.stats(n, paris)
+        assertEquals(2, st.nights); assertEquals(23 * 60 + 30, st.bedtimeMinute); assertEquals(450, st.asleepMinutes)
+        assertEquals(7 * 60, st.wakeMinute)
+    }
+    @Test fun statsPercentsOnlyFromStagedNights() {
+        val staged = withStages(session("2026-11-30T23:00:00+01:00", 480), Triple("2026-11-30T22:00:00Z", "2026-11-30T23:00:00Z", 5), Triple("2026-11-30T23:00:00Z", "2026-12-01T04:00:00Z", 4), Triple("2026-12-01T04:00:00Z", "2026-12-01T06:00:00Z", 6))
+        val plain = session("2026-12-01T23:00:00+01:00", 420, Source.MANUAL)
+        val st = Sleep.stats(Sleep.nights(state(staged, plain), "p1", d("2026-12-01"), d("2026-12-02"), paris), paris)
+        assertEquals(2, st.nights); assertEquals(12, st.deepPercent); assertEquals(25, st.remPercent)
+        val none = Sleep.stats(Sleep.nights(state(plain), "p1", d("2026-12-02"), d("2026-12-02"), paris), paris)
+        assertNull(none.deepPercent); assertNull(none.remPercent)
+    }
 }

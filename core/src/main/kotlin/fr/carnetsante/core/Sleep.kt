@@ -1,6 +1,7 @@
 package fr.carnetsante.core
 
 import kotlinx.serialization.json.*
+import kotlin.math.roundToInt
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -11,6 +12,15 @@ data class SleepStages(val deep: Long, val light: Long, val rem: Long, val awake
 
 /** One night, attached to its wake-up date: the deduplicated sleep sessions that end that day and the sleep quality note, if any. */
 data class Night(val wakeDate: LocalDate, val sessions: List<Entry>, val inBedMinutes: Long, val asleepMinutes: Long, val stages: SleepStages?, val note: Entry?)
+
+/** Stage of a hypnogram segment. */
+enum class SleepLevel { AWAKE, REM, LIGHT, DEEP, UNKNOWN }
+
+/** One stretch of a night spent in a single [SleepLevel]. */
+data class SleepSegment(val start: Instant, val end: Instant, val level: SleepLevel)
+
+/** Averages over several nights; bedtime and wake time are minutes after local midnight, percents are shares of sleep time. */
+data class SleepStats(val nights: Int, val asleepMinutes: Long, val bedtimeMinute: Int?, val wakeMinute: Int?, val deepPercent: Int?, val remPercent: Int?)
 
 /** Why a profile has, or has no, sleep data from the phone. */
 enum class SleepSource { HEALTH_CONNECT, NOT_READ, OTHER_PROFILE, NOT_LINKED }
@@ -67,6 +77,34 @@ object Sleep {
         fun min(x: Long) = x / 60
         val stages = if (staged) SleepStages(min(deep), min(light), min(rem), min(awake), min(other)) else null
         return Night(day, sessions, min(inBed), min(asleep), stages, note)
+    }
+
+    private fun level(kind: Int) = when (kind) { 1, 3, 7 -> SleepLevel.AWAKE; 6 -> SleepLevel.REM; 4 -> SleepLevel.LIGHT; 5 -> SleepLevel.DEEP; else -> SleepLevel.UNKNOWN }
+
+    /** Stage segments of a night, clipped to their session and sorted by start; a session without stages is one UNKNOWN segment. */
+    fun hypnogram(night: Night): List<SleepSegment> = night.sessions.flatMap { s ->
+        val (start, end) = Readings.period(s) ?: return@flatMap emptyList<SleepSegment>()
+        val own = stages(s)
+        if (own.isEmpty()) listOf(SleepSegment(start, end, SleepLevel.UNKNOWN))
+        else own.mapNotNull { (a, b, kind) -> val x = maxOf(a, start); val y = minOf(b, end); if (y > x) SleepSegment(x, y, level(kind)) else null }
+    }.sortedBy { it.start }
+
+    /** Averages over [nights]; clock times are averaged on a clock shifted by 12 h so that 22:30 and 00:30 give 23:30. */
+    fun stats(nights: List<Night>, zone: ZoneId): SleepStats {
+        val withSessions = nights.filter { it.sessions.isNotEmpty() }
+        fun clock(pick: (Pair<Instant, Instant>) -> Instant, first: Boolean): Int? {
+            val minutes = withSessions.mapNotNull { n ->
+                val periods = n.sessions.mapNotNull { Readings.period(it) }
+                val p = (if (first) periods.minByOrNull { it.first } else periods.maxByOrNull { it.second }) ?: return@mapNotNull null
+                val t = pick(p).atZone(zone); (t.hour * 60 + t.minute + 720) % 1440
+            }
+            return if (minutes.isEmpty()) null else (minutes.average().roundToInt() - 720 + 1440) % 1440
+        }
+        val staged = nights.mapNotNull { it.stages }
+        val sleep = staged.sumOf { it.deep + it.light + it.rem }
+        fun percent(part: Long) = if (sleep > 0) (part * 100 / sleep).toInt() else null
+        return SleepStats(withSessions.size, if (withSessions.isEmpty()) 0 else withSessions.sumOf { it.asleepMinutes } / withSessions.size,
+            clock({ it.first }, true), clock({ it.second }, false), percent(staged.sumOf { it.deep }), percent(staged.sumOf { it.rem }))
     }
 
     /** What the screens say about where sleep data comes from for a profile. */
