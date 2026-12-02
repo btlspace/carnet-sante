@@ -1,5 +1,7 @@
 package fr.carnetsante.ui
 
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -38,12 +42,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Full-screen form or detail page, used instead of cramped alert dialogs for anything longer than two fields. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable fun FullScreenDialog(
     title: String, onDismiss: () -> Unit, confirmLabel: String? = null, confirmEnabled: Boolean = true, onConfirm: () -> Unit = {},
     dismissible: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = { if (dismissible) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        KeyboardFirstBack { if (dismissible) onDismiss() }
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
@@ -60,13 +65,39 @@ import java.time.LocalTime
             },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
+            // The keyboard is part of safeDrawing: the scrolling area ends above it, so the focused field can be scrolled into view.
             Column(
-                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
             )
         }
     }
 }
+
+/**
+ * Back while the keyboard is open only closes the keyboard: some devices hand that back press to the dialog too,
+ * which then left the form. The press is also kept when it arrives just after the keyboard went away by itself.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun KeyboardFirstBack(onBack: () -> Unit) {
+    val imeVisible = WindowInsets.isImeVisible
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    // Plain holder written right after composition: the back press can come in the same frame as the keyboard leaving.
+    val tracker = remember { KeyboardTracker() }
+    SideEffect {
+        if (tracker.wasVisible && !imeVisible) tracker.hiddenAt = SystemClock.uptimeMillis()
+        tracker.wasVisible = imeVisible
+    }
+    BackHandler {
+        if (imeVisible || SystemClock.uptimeMillis() - tracker.hiddenAt < KEYBOARD_BACK_GRACE_MS) { keyboard?.hide(); focus.clearFocus(force = true) }
+        else onBack()
+    }
+}
+
+private class KeyboardTracker { var wasVisible = false; var hiddenAt = Long.MIN_VALUE / 2 }
+
+private const val KEYBOARD_BACK_GRACE_MS = 400L
 
 @Composable fun Field(
     label: String, value: String, onChange: (String) -> Unit, lines: Int = 1, modifier: Modifier = Modifier,
@@ -116,7 +147,7 @@ import java.time.LocalTime
         OutlinedTextField(
             value = options.find { it.first == selected }?.second ?: "Choisir", onValueChange = {}, readOnly = true, singleLine = true,
             label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (id, name) ->
@@ -150,7 +181,7 @@ import java.time.LocalTime
             value = value, onValueChange = { onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) },
             keyboardOptions = KeyboardOptions(keyboardType = keyboard), supportingText = supporting?.let { { Text(it) } },
-            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable).fillMaxWidth(),
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded && shown.isNotEmpty(), onDismissRequest = { expanded = false }) {
             shown.forEach { option ->
