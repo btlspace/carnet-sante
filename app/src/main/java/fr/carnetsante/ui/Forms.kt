@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.carnetsante.PendingPdf
 import fr.carnetsante.core.*
 import kotlinx.serialization.json.*
 import java.time.LocalDate
@@ -141,7 +142,8 @@ private fun practitionerLabel(c: Category) = when (c) {
 @Composable fun EntryForm(
     prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
     notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, initialTitle: String = "", initialPractitioner: String = "",
-    initialInput: ClinicalInput? = null, onSave: (ClinicalInput) -> Unit,
+    initialInput: ClinicalInput? = null, pdfs: List<PendingPdf> = emptyList(), onPickPdf: () -> Unit = {}, onDropPdf: (Int) -> Unit = {},
+    onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
     // A prescription's lines; an older one reads back as lines too (its posology becomes the first dose).
@@ -280,6 +282,11 @@ private fun practitionerLabel(c: Category) = when (c) {
             Category.LAB -> "Commentaire du laboratoire ou notes"
             else -> "Notes (facultatif)"
         }, note, { note = it }, 3)
+        // Any record may keep its PDFs (chosen here, saved with it); saving never depends on them.
+        if (HealthData.isRecord(category) && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Document", style = MaterialTheme.typography.labelLarge)
+            AttachmentSection(pdfs.map { it.name to it.bytes.size.toLong() }, onAdd = onPickPdf, onRemove = onDropPdf)
+        }
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
     }
 }

@@ -265,7 +265,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editingEntry = entry; detailId = null }) } }
     editingEntry?.let { e ->
         if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editingEntry = null }) { vm.saveEntry(it, e); editingEntry = null }
-        else EntryForm(e, onDismiss = { editingEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editingEntry = null }
+        else VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications)
     }
 }
 

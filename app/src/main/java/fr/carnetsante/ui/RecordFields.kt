@@ -427,7 +427,7 @@ private val kindChoices = listOf(ResultKind.NUMBER to "Nombre", ResultKind.QUALI
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }) }
 }
 
 /**

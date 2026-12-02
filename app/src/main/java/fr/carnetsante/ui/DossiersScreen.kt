@@ -101,6 +101,6 @@ import fr.carnetsante.core.*
         vm.deleteDossier(folder.id); deleting = false; opened = null
     }
     detail?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { detail = null }, { editingEntry = e; detail = null }) } }
-    editingEntry?.let { e -> EntryForm(e, onDismiss = { editingEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editingEntry = null } }
+    editingEntry?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications) }
     if (exporting && folder != null) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id) { format, selection, password -> vm.export(format, selection, password); exporting = false }
 }

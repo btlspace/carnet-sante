@@ -21,7 +21,7 @@ import fr.carnetsante.core.*
     var category by remember { mutableStateOf<Category?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
-    val results = ui.snapshot.select(Selection(ui.selectedProfile, category, query = query)).filter(HealthData::isRecord)
+    val results = ui.snapshot.select(Selection(ui.selectedProfile, category, query = query)).filter { HealthData.isRecord(it) }
     val available = HealthData.recordCategories.filter { c -> ui.snapshot.entries.any { it.profileId == ui.selectedProfile && it.active && it.category == c } }
     Column(Modifier.fillMaxSize()) {
         SearchHeader(query, { query = it }, onBack)
@@ -34,5 +34,5 @@ import fr.carnetsante.core.*
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
 }

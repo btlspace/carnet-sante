@@ -1,5 +1,8 @@
 package fr.carnetsante
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.*
 import fr.carnetsante.ui.*
@@ -23,5 +26,39 @@ class EntryFormTest {
             assertEquals(72.5, Clinical.value(record)!!, 0.001)
             assertEquals("adult", record.profileId)
         }
+    }
+
+    @Test fun savesWithoutPdf() {
+        var saved: ClinicalInput? = null
+        compose.setContent { CarnetTheme { EntryForm(null, Category.CONSULTATION, onDismiss = {}, onSave = { saved = it }) } }
+        // The PDF row is offered and said optional; saving does not wait for it.
+        compose.onNodeWithText("Joindre un PDF").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Facultatif").assertExists()
+        compose.onNodeWithText("Enregistrer").assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertNotNull(saved)
+            assertEquals("Consultation", Clinical.create("adult", saved!!).title)
+        }
+    }
+
+    @Test fun pdfRowShowsChosenFile() {
+        var pdfs by mutableStateOf(emptyList<PendingPdf>())
+        var picks = 0
+        compose.setContent {
+            CarnetTheme {
+                EntryForm(null, Category.PRESCRIPTION, onDismiss = {}, pdfs = pdfs,
+                    onPickPdf = { picks++; pdfs = pdfs + PendingPdf("ordonnance.pdf", ByteArray(1_258_291), "adult") },
+                    onDropPdf = { index -> pdfs = pdfs.filterIndexed { i, _ -> i != index } }, onSave = {})
+            }
+        }
+        compose.onNodeWithText("Joindre un PDF").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, picks) }
+        // The chosen file: its name, its size, and ✕ to take it back.
+        compose.onNodeWithText("ordonnance.pdf").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1,2 Mo").assertIsDisplayed()
+        compose.onNodeWithText("Facultatif").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Retirer ordonnance.pdf").performClick()
+        compose.onNodeWithText("ordonnance.pdf").assertDoesNotExist()
+        compose.onNodeWithText("Facultatif").assertExists()
     }
 }

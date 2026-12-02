@@ -38,7 +38,8 @@ object HealthData {
     /** Categories offered in the "add" sheet (documents come from a PDF). */
     val addableCategories = profileCategories + careCategories
 
-    fun isRecord(entry: Entry): Boolean = entry.category in recordCategories
+    fun isRecord(entry: Entry): Boolean = isRecord(entry.category)
+    fun isRecord(category: Category): Boolean = category in recordCategories
 
     /**
      * What the « Lier des éléments » dialog of a dossier offers, most recent first: the profile's active records, and whatever
