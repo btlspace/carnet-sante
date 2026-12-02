@@ -1,0 +1,52 @@
+name: Proposer une fonctionnalité
+description: Une idée de nouvelle fonction ou d'amélioration.
+title: "[Idée] "
+labels: ["fonctionnalité", "à trier"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Décrivez d'abord le **besoin**, avant la solution. Vérifiez qu'une issue semblable n'existe pas déjà.
+
+        Carnet Santé reste **local, sans compte, sans serveur et sans accès réseau** : une proposition qui demande Internet, un compte ou un service tiers sera refusée.
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin
+      description: Quelle situation vivez-vous ? Qu'est-ce qui manque ou gêne aujourd'hui ?
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Proposition
+      description: Ce que l'application pourrait faire. Une esquisse ou une maquette sans données réelles est bienvenue.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives envisagées
+      description: Autres solutions, contournements actuels. Facultatif.
+  - type: dropdown
+    id: domaine
+    attributes:
+      label: Domaine
+      options:
+        - Carnet et dossier médical
+        - Mesures et Health Connect
+        - Journal (humeur, sommeil)
+        - Traitements, prises et rappels
+        - Export, import, sauvegarde
+        - Sécurité et confidentialité
+        - Interface et accessibilité
+        - Autre
+    validations:
+      required: true
+  - type: checkboxes
+    id: confidentialite
+    attributes:
+      label: Confidentialité
+      options:
+        - label: Cette proposition ne contient aucune donnée de santé réelle.
+          required: true

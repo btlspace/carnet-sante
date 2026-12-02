@@ -85,4 +85,18 @@ Voir [la matrice de validation sur appareil](docs/DEVICE-VALIDATION.md) et [le r
 
 ## Organisation
 
-`core/` : modèle, invariants de profils, FHIR, chiffrement et archives. `app/` : stockage Android, Health Connect, cycle de vie et interface Compose. [Conception approuvée](docs/superpowers/specs/2026-11-17-carnet-sante-design.md).
+`core/` : modèle, invariants de profils, FHIR, chiffrement et archives. `app/` : stockage Android, Health Connect, cycle de vie et interface Compose. [Conception approuvée](docs/superpowers/specs/2026-11-17-carnet-sante-design.md). Le design de l'interface suit la [maquette Carnet santé](https://claude.ai/artifact/TXag93ZaG17q4B87c4oLPt) (privée), source de vérité décrite dans [AGENTS.md](AGENTS.md).
+
+## Confidentialité
+
+Ce que l'application fait des données, permission par permission : [PRIVACY.md](PRIVACY.md). La même politique est résumée dans l'application, écran **Confidentialité**.
+
+Carnet Santé aide à garder une trace ; il ne pose pas de diagnostic et ne remplace pas l'avis d'un professionnel de santé.
+
+## Contribuer
+
+Les issues passent par des modèles (bug, idée, tâche technique). Avant une PR, lire [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUCT.md). Une faille de sécurité se signale en privé : [SECURITY.md](SECURITY.md). Les agents suivent en plus [AGENTS.md](AGENTS.md).
+
+## Licence
+
+Carnet Santé est un logiciel libre sous licence **GNU GPL version 3 ou ultérieure** (`GPL-3.0-or-later`), voir [LICENSE](LICENSE). La police Figtree est sous licence SIL Open Font License ([docs/licenses/Figtree-OFL.txt](docs/licenses/Figtree-OFL.txt)).

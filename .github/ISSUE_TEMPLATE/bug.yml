@@ -1,0 +1,105 @@
+name: Signaler un bug
+description: Quelque chose ne marche pas comme prévu dans l'application.
+title: "[Bug] "
+labels: ["bug", "à trier"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler ce problème.
+
+        **Ne joignez aucune donnée de santé réelle** : ni mesure, ni nom de médicament réel, ni sauvegarde `.csbk`, ni export, ni capture d'écran montrant des données réelles. Reproduisez le problème avec un profil d'essai si possible.
+
+        Pour une faille de sécurité, n'ouvrez pas d'issue : suivez [SECURITY.md](https://github.com/btlspace/carnet-sante/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Version de l'application
+      description: Visible dans Réglages, par exemple 0.1.0-main.140.
+    validations:
+      required: true
+  - type: dropdown
+    id: canal
+    attributes:
+      label: Canal d'installation
+      options:
+        - F-Droid (dépôt officiel)
+        - Dépôt F-Droid du développeur
+        - Google Play
+        - APK des GitHub Releases
+        - APK debug (fr.carnetsante.debug)
+        - Je ne sais pas
+    validations:
+      required: true
+  - type: input
+    id: appareil
+    attributes:
+      label: Téléphone
+      description: Marque et modèle.
+      placeholder: Pixel 8, Samsung Galaxy A54…
+    validations:
+      required: true
+  - type: dropdown
+    id: android
+    attributes:
+      label: Version d'Android
+      options:
+        - Android 12
+        - Android 13
+        - Android 14
+        - Android 15
+        - Android 16 ou plus récent
+    validations:
+      required: true
+  - type: dropdown
+    id: health-connect
+    attributes:
+      label: Health Connect
+      options:
+        - Non utilisé
+        - Utilisé, sans lien avec le problème
+        - Utilisé, le problème le concerne
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Ce qui se passe, en une ou deux phrases.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Ouvrir…
+        2. Toucher…
+        3. Constater…
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: obtenu
+    attributes:
+      label: Résultat obtenu
+      description: Message d'erreur exact, fermeture de l'application…
+    validations:
+      required: true
+  - type: textarea
+    id: complements
+    attributes:
+      label: Compléments
+      description: Captures ou journaux, **sans aucune donnée réelle**. Facultatif.
+  - type: checkboxes
+    id: confidentialite
+    attributes:
+      label: Confidentialité
+      options:
+        - label: Ce signalement ne contient aucune donnée de santé réelle, la mienne ou celle d'un proche.
+          required: true

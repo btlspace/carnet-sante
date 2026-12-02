@@ -1,0 +1,35 @@
+name: Synchroniser les étiquettes
+on:
+  push:
+    branches: [main]
+    paths: [.github/labels.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  labels:
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      # Lecture du format fixe de labels.yml (name, color, description par
+      # entrée) sans yq, absent du runner auto-hébergé.
+      - name: Créer ou mettre à jour les étiquettes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          awk '
+            function unquote(v) { gsub(/^"|"$/, "", v); return v }
+            /^- name: / { name = substr($0, 9) }
+            /^  color: / { color = unquote(substr($0, 10)) }
+            /^  description: / { print name "\t" color "\t" substr($0, 16) }
+          ' .github/labels.yml > "$RUNNER_TEMP/labels.tsv"
+          test -s "$RUNNER_TEMP/labels.tsv"
+          while IFS=$'\t' read -r name color description; do
+            gh label create "$name" --color "$color" --description "$description" --force
+          done < "$RUNNER_TEMP/labels.tsv"
