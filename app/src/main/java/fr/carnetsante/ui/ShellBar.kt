@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,12 +113,15 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
 @Composable private fun BarSearchField(page: SearchPage) {
     val focus = remember { FocusRequester() }
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    val keyboard = LocalSoftwareKeyboardController.current
     TextField(
         value = page.query, onValueChange = page.onQueryChange, modifier = Modifier.fillMaxWidth().padding(end = 8.dp).focusRequester(focus),
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = { Text(page.placeholder, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = RoundedCornerShape(28.dp),
         colors = TextFieldDefaults.colors(focusedContainerColor = container, unfocusedContainerColor = container, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // Results are live: the keyboard's search key only gets the keyboard out of their way.
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
         trailingIcon = if (page.query.isNotEmpty()) { { IconButton(onClick = { page.onQueryChange("") }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } } } else null,
     )
     LaunchedEffect(Unit) { focus.requestFocus() }

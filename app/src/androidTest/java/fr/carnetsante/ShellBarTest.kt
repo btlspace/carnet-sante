@@ -79,6 +79,7 @@ class ShellBarTest {
         open = false
         compose.onNodeWithText("Sam").assertExists()
         compose.onNodeWithText("Biologie").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ajouter").assertDoesNotExist()
     }
 
     @Test fun aNestedPageWinsThenGivesBack() {
