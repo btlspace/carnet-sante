@@ -135,4 +135,13 @@ class CoreTest {
         // A Binary nothing links to is unchanged: it still goes to every mapped profile.
         assertEquals(setOf("parent", "child"), state.entries.filter { it.sourceKey == "Binary/loose" }.map { it.profileId }.toSet())
     }
+    @Test fun aBinaryLinkedFromTwoPatientsIsRefused() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"ra","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"rb","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/b"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}}]}"""
+        val e = assertFailsWith<IllegalArgumentException> { Fhir.preview(raw) }
+        assertEquals("Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils.", e.message)
+    }
 }

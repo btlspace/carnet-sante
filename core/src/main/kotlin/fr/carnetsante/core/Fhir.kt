@@ -64,8 +64,6 @@ object Fhir {
                 }
             }
         }
-        require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 }) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
-        if (patients.isEmpty()) patients["unassigned"] = ImportPatient("unassigned", "Patient à associer")
         // A Binary an attachment links to belongs to the patient of the resource(s) linking to it: ownership does not flow
         // from a report to its Binary otherwise, and an image of one patient must not land in every profile.
         val linkOwners = mutableMapOf<String, MutableSet<String>>()
@@ -73,6 +71,9 @@ object Fhir {
             val linker = owners.getValue(key)
             attachments(r).map { resolve(it.text("url")) }.filter { resources[it]?.text("resourceType") == "Binary" }.forEach { linkOwners.getOrPut(it) { mutableSetOf() }.addAll(linker) }
         }
+        // A Binary linked from two patients' resources would mix their records: refused like any resource of two patients.
+        require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 } && linkOwners.values.all { it.size <= 1 }) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
+        if (patients.isEmpty()) patients["unassigned"] = ImportPatient("unassigned", "Patient à associer")
         val warnings = mutableListOf<String>()
         val binaries = mutableMapOf<String, ByteArray>()
         resources.filterValues { it.text("resourceType") == "Binary" }.forEach { (key, r) ->
