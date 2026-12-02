@@ -32,6 +32,7 @@ import fr.carnetsante.core.*
  */
 @Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit = {}) {
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var directoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
     var dossiers by rememberSaveable { mutableStateOf(false) }
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -41,10 +42,12 @@ import fr.carnetsante.core.*
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
+    val directory = directoryName?.let { DirectoryKind.valueOf(it) }
     val backup by vm.backups.state.collectAsStateWithLifecycle()
-    BackHandler(enabled = category != null || dossiers) { if (dossiers) dossiers = false else categoryName = null }
+    BackHandler(enabled = category != null || dossiers || directory != null) { if (dossiers) dossiers = false else if (directory != null) directoryName = null else categoryName = null }
     when {
         dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })
+        directory != null -> DirectoryListScreen(ui, vm, directory, onBack = { directoryName = null }, onAllowNotifications)
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
             // The bottom padding leaves the last card clear of the "Ajouter" button.
@@ -61,7 +64,7 @@ import fr.carnetsante.core.*
                     }
                 }
                 if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
-                else summaryItems(ui, vm, backup, { exportFormat = "backup" }, { categoryName = it.name }, { dossiers = true }) { detailId = it }
+                else summaryItems(ui, vm, backup, { exportFormat = "backup" }, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
             }
             ExtendedFloatingActionButton(
                 onClick = { if (!ui.busy) adding = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
@@ -80,7 +83,7 @@ import fr.carnetsante.core.*
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
 private fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
 
-private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onOpen: (String) -> Unit) {
+private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onOpen: (String) -> Unit) {
     val today = LocalDate.now(); val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
     if (advice != BackupAdvice.NONE) item("backup") { BackupCard(backup, advice, today, onBackup, onLater = vm::snoozeBackup) }
     item("essentials") {
@@ -123,6 +126,8 @@ private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup:
         val scheme = MaterialTheme.colorScheme
         CarnetCard { ListRow("Dossiers de suivi", supporting = count(ui.snapshot.dossiers.count { it.profileId == ui.selectedProfile }, "dossier", "dossiers"), onClick = onDossiers, leading = { IconBadge(Icons.Outlined.FolderOpen, Tone(scheme.tertiaryContainer, scheme.onTertiaryContainer)) }) }
     }
+    item("directory-label") { SectionLabel("Répertoire") }
+    item("directory") { DirectoryEntryCard(ui, onDirectory) }
 }
 
 /** One line of "L'essentiel": what is current in a category, or that nothing is recorded. Always opens the category. */

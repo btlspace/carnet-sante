@@ -94,7 +94,8 @@ private const val JOURNAL_TAB = 2
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot), Directory.medicationNames(ui.snapshot, ui.selectedProfile)) }
+        CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
                     onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms, onBack = { profilePage = false })
@@ -116,7 +117,7 @@ private const val JOURNAL_TAB = 2
                     else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                 }
             }
-        }
+        } }
     } }
     if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; searching = false; profilePage = true }, onSelect = { profileSheet = false; searching = false; vm.selectProfile(it) },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
@@ -248,6 +249,8 @@ private const val RECENT_INTAKES = 5
 @Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
     var noteIntake by remember { mutableStateOf(false) }; var allIntakes by remember { mutableStateOf(false) }
+    var openedCard by remember { mutableStateOf<String?>(null) }
+    var newTreatment by remember { mutableStateOf<String?>(null) }
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
     val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
@@ -300,6 +303,27 @@ private const val RECENT_INTAKES = 5
             )
             lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) }
         }
+        // The directory cards this record names: its practitioner or facility, its medication.
+        val linkedCards = remember(ui.snapshot, entry) { listOfNotNull(Directory.practitionerOf(ui.snapshot, entry)) + Directory.medicationsOf(ui.snapshot, entry) }
+        // A prescription offers a treatment for each medication it names that has none in progress.
+        val untreated = remember(ui.snapshot, entry) {
+            if (entry.category != Category.PRESCRIPTION || entry.source != Source.MANUAL) emptyList() else {
+                val current = HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT).map { Directory.key(it.title) }.toSet()
+                val lines = Clinical.prescribed(entry.resource)
+                // With other lines, the title may only name the prescription (« Ordonnance du 12/11 »): kept when it is a known medication.
+                (listOf(entry.title).filter { lines.isEmpty() || Directory.find(ui.snapshot, DirectoryKind.MEDICATION, entry.profileId, it) != null } + lines)
+                    .filter { Directory.key(it) !in current }
+            }
+        }
+        if (linkedCards.isNotEmpty() || untreated.isNotEmpty()) Section("Liens") {
+            linkedCards.forEachIndexed { index, c ->
+                if (index > 0) RowDivider()
+                val others = c.entries.count { it.id != entry.id }
+                ListRow(c.name, overline = c.kind.label, supporting = if (others == 0) "Fiche du répertoire" else "Fiche du répertoire · $others autre${if (others > 1) "s" else ""} élément${if (others > 1) "s" else ""}",
+                    onClick = { openedCard = c.key }, leading = { IconBadge(c.kind.icon, c.kind.tone()) })
+            }
+            untreated.forEach { name -> if (linkedCards.isNotEmpty() || name != untreated.first()) RowDivider(); ActionItem(Icons.Outlined.Medication, "Créer le traitement", name, enabled = !ui.busy) { newTreatment = name } }
+        }
         if (entry.category == Category.TREATMENT) Section("Prises") {
             val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
             (if (allIntakes) intakes else intakes.take(RECENT_INTAKES)).forEach { e -> ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false,
@@ -327,6 +351,15 @@ private const val RECENT_INTAKES = 5
             Text(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), entry.resource),
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp))
         }
+    }
+    newTreatment?.let { name ->
+        EntryForm(null, Category.TREATMENT, onDismiss = { newTreatment = null }, notificationsOff = !ui.reminderAccess.notifications, initialTitle = name, initialPractitioner = entry.practitioner) {
+            vm.saveEntry(it); newTreatment = null
+        }
+    }
+    openedCard?.let { key ->
+        (listOfNotNull(Directory.practitionerOf(ui.snapshot, entry)) + Directory.medicationsOf(ui.snapshot, entry)).find { it.key == key }
+            ?.let { c -> DirectoryDetails(c, ui, vm, onDismiss = { openedCard = null }, onAllowNotifications = {}, onKey = { openedCard = it }) }
     }
     if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }) { vm.saveEntry(it); noteIntake = false }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, icon = { Icon(Icons.Outlined.DeleteOutline, null) }, title = { Text("Supprimer cet élément ?") }, text = {

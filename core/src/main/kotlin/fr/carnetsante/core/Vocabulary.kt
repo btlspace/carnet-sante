@@ -13,7 +13,8 @@ data class Option(val code: String, val label: String)
  * [TIMES]: times of day, stored as "08:00,20:00" (sorted, no duplicate);
  * [HIDDEN]: set by the app (a linked id, a raw date-time), never entered nor shown.
  */
-enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE, SCALE, TIMES, HIDDEN }
+/** [NAMES]: several names, one per line (the other medications of a prescription). */
+enum class FieldKind { CHOICE, SUGGEST, TEXT, LONG_TEXT, DATE, SCALE, TIMES, HIDDEN, NAMES }
 
 data class FieldSpec(
     val key: String, val label: String, val kind: FieldKind, val options: List<Option> = emptyList(),
@@ -23,6 +24,7 @@ data class FieldSpec(
         FieldKind.CHOICE -> options.find { it.code == value }?.label ?: value
         FieldKind.SCALE -> "$value/10"
         FieldKind.TIMES -> value.split(",").filter { it.isNotBlank() }.joinToString(" · ") { it.trim() }
+        FieldKind.NAMES -> value.lines().filter { it.isNotBlank() }.joinToString(" · ") { it.trim() }
         else -> value
     }
 }
@@ -224,6 +226,7 @@ object Vocabulary {
         Category.PRESCRIPTION -> listOf(
             FieldSpec("posology", "Posologie et durée", FieldKind.TEXT, supporting = "Par exemple : 1 comprimé le soir pendant 3 mois"),
             FieldSpec("renewals", "Renouvellement", FieldKind.CHOICE, renewals, "0"),
+            FieldSpec("medications", "Autres médicaments de l'ordonnance", FieldKind.NAMES, supporting = "Chacun apparaît sur sa fiche du répertoire."),
         )
         Category.ALLERGY -> listOf(
             FieldSpec("allergyType", "Nature", FieldKind.CHOICE, allergyTypes, "allergy"),

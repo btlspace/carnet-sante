@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -69,6 +70,11 @@ import java.time.ZonedDateTime
         item("intake-label") { SectionLabel("Médicaments") }
         if (reminded && !ui.reminderAccess.notifications) item("intake-notice") {
             Notice("Les notifications sont désactivées : les rappels ne s'afficheront pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
+        }
+        val low = lowStocks(ui.snapshot, ui.selectedProfile)
+        if (low.isNotEmpty()) item("stock-notice") {
+            Notice("Stock bas : " + low.joinToString(" ; ") { (card, stock) -> "${card.name} (${stockLine(card, stock)})" } +
+                ". Pensez à le renouveler, puis ajoutez la boîte dans Carnet › Répertoire.", error = true, icon = Icons.Outlined.Inventory2)
         }
         item("intake") {
             IntakeCard(doses, oneOffs, now, ui.busy, onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },

@@ -185,6 +185,8 @@ object Fhir {
             put("gender", profile.gender)
         }
         val usedDocuments = selected.flatMap { it.attachmentIds }.toSet()
+        val cardsByName = state.directory.filter { it.kind != DirectoryKind.MEDICATION }.flatMap { item -> Directory.keys(item).map { it to item } }.toMap()
+        val usedCards = linkedSetOf<DirectoryItem>()
         selected.forEach { e ->
             var r = rewrite(e.resource) { ref ->
                 when {
@@ -194,6 +196,11 @@ object Fhir {
                 }
             }
             r = JsonObject(r + ("id" to JsonPrimitive(e.id)))
+            // A practitioner or facility with a card is exported with its details, and the record points to it.
+            cardsByName[Directory.key(e.practitioner)]?.takeIf { e.practitioner.isNotBlank() }?.let { item ->
+                val linked = Directory.reference(r, e.practitioner, item)
+                if (linked != r) { r = linked; usedCards += item }
+            }
             val type = r.text("resourceType")
             val patientField = if (type in setOf("AllergyIntolerance", "Immunization")) "patient" else "subject"
             if (type in setOf("Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "MedicationAdministration", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "List", "Basic")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
@@ -223,6 +230,17 @@ object Fhir {
                     buildJsonObject { put("contentType", "application/pdf"); put("url", "Binary/$id"); put("title", doc.name); put("size", doc.size) }
                 })))
             }
+            // A prescription of several medications: one MedicationRequest per line, grouped by the prescription's id.
+            val lines = if (type == "MedicationRequest") Clinical.prescribed(r) else emptyList()
+            if (lines.isNotEmpty()) {
+                val others = r.array("extension").filterNot { (it as? JsonObject)?.text("url") == Clinical.PRESCRIBED_EXTENSION }
+                r = JsonObject((r - "extension") + (if (others.isEmpty()) emptyMap() else mapOf("extension" to JsonArray(others))) +
+                    ("groupIdentifier" to buildJsonObject { put("system", "https://carnet.invalid/fhir/prescription"); put("value", e.id) }))
+                lines.forEachIndexed { index, name ->
+                    output += JsonObject((r - "dosageInstruction" - "dispenseRequest") + mapOf(
+                        "id" to JsonPrimitive("${e.id}-${index + 1}"), "medicationCodeableConcept" to buildJsonObject { put("text", name) }))
+                }
+            }
             output += r
             output += buildJsonObject {
                 put("resourceType", "Provenance"); put("id", "source-${e.id}")
@@ -231,6 +249,7 @@ object Fhir {
                 putJsonArray("agent") { add(buildJsonObject { putJsonObject("who") { put("display", e.sourceLabel.ifBlank { e.source.label }) } }) }
             }
         }
+        usedCards.forEach { item -> Directory.resource(item)?.let { output += it } }
         usedDocuments.forEach { id ->
             val bytes = pdfs[id] ?: throw IllegalArgumentException("PDF manquant pour l'export : $id")
             output += buildJsonObject { put("resourceType", "Binary"); put("id", id); put("contentType", "application/pdf"); put("data", Base64.getEncoder().encodeToString(bytes)) }

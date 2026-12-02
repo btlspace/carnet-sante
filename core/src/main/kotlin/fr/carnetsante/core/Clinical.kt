@@ -92,6 +92,7 @@ object Clinical {
             if (v.isNotEmpty() && spec.kind == FieldKind.CHOICE) require(spec.options.any { it.code == v }) { "${spec.label} : valeur inconnue." }
             if (v.isNotEmpty() && spec.kind == FieldKind.DATE) require(validDate(v)) { "${spec.label} : date invalide." }
             if (v.isNotEmpty() && spec.kind == FieldKind.TIMES) return normalizeTimes(v)
+            if (spec.kind == FieldKind.NAMES) return v.lines().map { it.trim() }.filter { it.isNotEmpty() && Vocabulary.key(it) != Vocabulary.key(input.title) }.distinctBy { Vocabulary.key(it) }.joinToString("\n")
             return v
         }
         fun label(key: String) = specs.getValue(key).display(detail(key))
@@ -182,6 +183,10 @@ object Clinical {
                     if (input.practitioner.isNotBlank()) putJsonObject("requester") { put("display", input.practitioner.trim()) }
                     detail("posology").takeIf { it.isNotEmpty() }?.let { p -> putJsonArray("dosageInstruction") { add(buildJsonObject { put("text", p) }) } }
                     detail("renewals").toIntOrNull()?.let { n -> putJsonObject("dispenseRequest") { put("numberOfRepeatsAllowed", n) } }
+                    // The other lines of the prescription; the export writes each one as its own MedicationRequest of the same group.
+                    detail("medications").lines().filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { names ->
+                        putJsonArray("extension") { names.forEach { n -> add(buildJsonObject { put("url", PRESCRIBED_EXTENSION); put("valueString", n) }) } }
+                    }
                 }
                 "AllergyIntolerance" -> {
                     val status = detail("clinicalStatus")
@@ -253,6 +258,7 @@ object Clinical {
 
     /** Local extension holding a treatment's reminder mode (`on` or `named`); absent when there is no reminder. */
     const val REMINDER_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/reminder"
+    const val PRESCRIBED_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/prescribed-medication"
     const val MAX_TIMES = 8
 
     /** "20:00, 08:00,08:00" becomes "08:00,20:00": HH:MM only, sorted, no duplicate, at most [MAX_TIMES]. */
@@ -385,7 +391,7 @@ object Clinical {
                     "times" to foreignTimes(dosage?.obj("timing")?.obj("repeat")?.array("timeOfDay")),
                     "reminder" to r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == REMINDER_EXTENSION }?.text("valueCode").orEmpty().takeIf { it == "on" || it == "named" }.orEmpty())
             }
-            "MedicationRequest" -> mapOf("posology" to (r.array("dosageInstruction").firstOrNull() as? JsonObject)?.text("text").orEmpty(),
+            "MedicationRequest" -> mapOf("medications" to prescribed(r).joinToString("\n"), "posology" to (r.array("dosageInstruction").firstOrNull() as? JsonObject)?.text("text").orEmpty(),
                 "renewals" to r.obj("dispenseRequest").text("numberOfRepeatsAllowed"))
             "AllergyIntolerance" -> mapOf("allergyType" to r.text("type"), "allergyCategory" to (r.array("category").firstOrNull() as? JsonPrimitive)?.contentOrNull.orEmpty(),
                 "reaction" to (r.array("reaction").firstOrNull() as? JsonObject)?.array("manifestation")?.firstOrNull()?.jsonObject?.text("text").orEmpty(),
@@ -398,6 +404,15 @@ object Clinical {
         }
         return values.filterValues { it.isNotBlank() }
     }
+
+    /** The other medications of a prescription, written in [PRESCRIBED_EXTENSION]. */
+    fun prescribed(r: JsonObject): List<String> = r.array("extension").mapNotNull { it as? JsonObject }.filter { it.text("url") == PRESCRIBED_EXTENSION }.map { it.text("valueString") }.filter { it.isNotBlank() }
+    /** Every medication a record names: the title of a treatment or an intake, and every line of a prescription. */
+    fun medications(entry: Entry): List<String> = when (entry.category) {
+        Category.TREATMENT, Category.INTAKE -> listOf(entry.title)
+        Category.PRESCRIPTION -> listOf(entry.title) + prescribed(entry.resource)
+        else -> emptyList()
+    }.filter { it.isNotBlank() }
 
     /** Readable "label : value" pairs of the details, in form order. */
     fun detailLines(entry: Entry): List<Pair<String, String>> {

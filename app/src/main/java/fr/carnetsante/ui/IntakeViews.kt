@@ -109,7 +109,7 @@ internal fun nowDateTime(): String = Dates.dateTime(LocalDate.now(), LocalTime.n
             val match = if (prior == null) candidates.find { it.title == text.trim() } else null
             if (match != null && match.id != linked?.id) Clinical.details(match)["dose"]?.let { dose = it }
             title = text; error = ""
-        }, candidates.map { it.title }.distinct(), supporting = if (linked != null) "Prise liée au traitement" else null)
+        }, (candidates.map { it.title } + LocalDirectoryNames.current.medications).distinctBy { Directory.key(it) }, supporting = if (linked != null) "Prise liée au traitement" else null)
         Field("Dose", dose, { dose = it; error = "" }, supporting = "Par exemple : 1 comprimé, 500 mg, 2 bouffées")
         CarnetCard {
             Box(Modifier.padding(16.dp)) { ChipChoice("Statut", status, Vocabulary.intakeStatuses.map { it.code to it.label }) { status = it; error = "" } }

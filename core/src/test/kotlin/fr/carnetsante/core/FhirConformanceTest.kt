@@ -4,6 +4,8 @@ import ca.uhn.fhir.context.FhirContext
 import org.hl7.fhir.common.hapi.validation.validator.FhirInstanceValidator
 import org.junit.Test
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+import kotlinx.serialization.json.jsonObject
 
 class FhirConformanceTest {
     @Test fun manualClinicalBundleConformsToOfficialR4BaseDefinitions() {
@@ -23,7 +25,7 @@ class FhirConformanceTest {
                 results = listOf(ResultInput("Taille du foie", "14", "cm"))),
             ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2025-01-10", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "Le matin", "route" to "Voie orale", "times" to "08:00", "reminder" to "named")),
             ClinicalInput(Category.TREATMENT, "Amoxicilline 1 g", "2026-11-01", details = mapOf("status" to "completed", "dose" to "1 comprimé", "endDate" to "2026-11-08", "times" to "08:00,20:00")),
-            ClinicalInput(Category.PRESCRIPTION, "Amoxicilline 1 g", "2026-11-01", practitioner = "Dr Martin", details = mapOf("posology" to "1 comprimé matin et soir pendant 7 jours", "renewals" to "2")),
+            ClinicalInput(Category.PRESCRIPTION, "Amoxicilline 1 g", "2026-11-01", practitioner = "Dr Martin", details = mapOf("posology" to "1 comprimé matin et soir pendant 7 jours", "renewals" to "2", "medications" to "Paracétamol 1 g\nIbuprofène 400 mg")),
             ClinicalInput(Category.ALLERGY, "Pénicilline", "2010", details = mapOf("allergyCategory" to "medication", "criticality" to "high", "reaction" to "Urticaire", "verification" to "confirmed")),
             ClinicalInput(Category.VACCINE, "Grippe saisonnière", "2025-10-20", practitioner = "Pharmacie", details = mapOf("doseNumber" to "Rappel", "lot" to "AB123")),
             ClinicalInput(Category.CONDITION, "Appendicectomie", "1998-06", details = mapOf("conditionKind" to "surgery", "clinicalStatus" to "resolved", "endDate" to "1998-07")),
@@ -33,7 +35,20 @@ class FhirConformanceTest {
             ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-11-17T08:04:00+01:00", "Avant le café", details = mapOf("dose" to "1 comprimé", "treatment" to "levothyrox", "scheduled" to "2026-11-17T08:00:00+01:00")),
             ClinicalInput(Category.INTAKE, "Sirop", "2026-11-17T20:00:00+01:00", details = mapOf("dose" to "une cuillère", "intakeStatus" to "not-done")),
         ).map { if (it.category == Category.TREATMENT && it.details["reminder"] == "named") Clinical.create(p.id, it, id = "levothyrox") else Clinical.create(p.id, it) }
-        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = entries + detailed), Selection(p.id))
+        val directory = listOf(
+            DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Docteur Martin", phone = "01 23 45 67 89", email = "cabinet@example.org", address = "1 rue de la Paix, Paris", specialty = "Médecin généraliste"),
+            DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Dr Durand", organization = "Hôpital Nord"),
+            DirectoryItem(kind = DirectoryKind.ORGANIZATION, name = "Laboratoire du centre", organizationType = "Laboratoire", aliases = listOf("Labo du centre"), phone = "01 00 00 00 00"),
+            DirectoryItem(kind = DirectoryKind.ORGANIZATION, name = "Pharmacie"),
+            DirectoryItem(kind = DirectoryKind.MEDICATION, name = "Lévothyroxine 75 µg", profileId = p.id, form = "comprimé", stock = listOf(StockEvent(date = "2026-11-01T08:00:00+01:00", quantity = 30.0))),
+        )
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = entries + detailed, directory = directory), Selection(p.id))
+        val types = bundle.array("entry").map { it.jsonObject.obj("resource").text("resourceType") }
+        assertEquals(2, types.count { it == "Practitioner" }, "the practitioners of the records are exported")
+        assertEquals(2, types.count { it == "Organization" }, "the laboratory and the pharmacy are exported")
+        assertTrue(bundle.toString().contains("\"reference\":\"Practitioner/"), "records point to their practitioner")
+        val requests = bundle.array("entry").map { it.jsonObject.obj("resource") }.filter { it.text("resourceType") == "MedicationRequest" && it.containsKey("groupIdentifier") }
+        assertEquals(setOf("Amoxicilline 1 g", "Paracétamol 1 g", "Ibuprofène 400 mg"), requests.map { it.obj("medicationCodeableConcept").text("text") }.toSet(), "one MedicationRequest per line of the prescription")
         assertTrue(bundle.toString().contains("\"effectivePeriod\":{\"start\":\"2026-11-01\",\"end\":\"2026-11-08\"}"), "a treatment with an end date is validated")
         assertTrue(bundle.toString().contains("À jeun depuis la veille."), "the notes of an exam are validated")
         val context = FhirContext.forR4()

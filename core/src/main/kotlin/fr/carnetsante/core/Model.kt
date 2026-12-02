@@ -39,14 +39,16 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
     val version: Int = 1, val profiles: List<Profile> = emptyList(), val entries: List<Entry> = emptyList(),
     val documents: List<Document> = emptyList(), val dossiers: List<Dossier> = emptyList(),
     val links: List<Link> = emptyList(), val sync: SyncConfig = SyncConfig(),
-    val pendingDeletes: List<PendingDelete> = emptyList()
+    val pendingDeletes: List<PendingDelete> = emptyList(),
+    /** Details added to directory cards (practitioners, facilities, medications): see [Directory]. */
+    val directory: List<DirectoryItem> = emptyList(),
 )
 data class Selection(val profileId: String, val category: Category? = null, val from: String = "", val to: String = "", val dossierId: String? = null, val source: Source? = null, val query: String = "", val includeInactive: Boolean = false, val categories: Set<Category>? = null)
 
 fun Snapshot.validate(): Snapshot {
     require(version == 1) { "Version de sauvegarde non prise en charge." }
     fun unique(values: List<String>) = require(values.size == values.toSet().size && values.all { it.matches(Regex("[A-Za-z0-9.-]{1,64}")) }) { "Identifiants invalides ou dupliqués." }
-    unique(profiles.map { it.id }); unique(entries.map { it.id }); unique(documents.map { it.id }); unique(dossiers.map { it.id })
+    unique(profiles.map { it.id }); unique(entries.map { it.id }); unique(documents.map { it.id }); unique(dossiers.map { it.id }); unique(directory.map { it.id })
     val patients = profiles.map { it.id }.toSet()
     require(profiles.all { it.name.isNotBlank() }) { "Le nom du profil est obligatoire." }
     require(entries.all { it.profileId in patients } && documents.all { it.profileId in patients } && dossiers.all { it.profileId in patients }) { "Profil introuvable." }
@@ -57,6 +59,7 @@ fun Snapshot.validate(): Snapshot {
     // An imported intake keeps its file's reference, which may by chance name an entry of another profile: only intakes entered here are checked.
     require(entries.all { e -> e.category != Category.INTAKE || e.source != Source.MANUAL || Journal.treatmentId(e)?.let { records[it] }?.let { it.profileId == e.profileId } ?: true }) { "Prise liée au traitement d'un autre profil." }
     require(sync.profileId.isEmpty() || sync.profileId in patients)
+    Directory.validate(this)
     return this
 }
 fun Snapshot.select(s: Selection): List<Entry> {
@@ -95,7 +98,8 @@ fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot
 fun Snapshot.deleteProfile(id: String): Snapshot = copy(
     profiles = profiles.filterNot { it.id == id }, entries = entries.filterNot { it.profileId == id }, documents = documents.filterNot { it.profileId == id },
     dossiers = dossiers.filterNot { it.profileId == id }, links = links.filter { l -> entries.any { it.id == l.entryId && it.profileId != id } },
-    sync = if (sync.profileId == id) SyncConfig() else sync, pendingDeletes = pendingDeletes.filterNot { it.profileId == id }
+    sync = if (sync.profileId == id) SyncConfig() else sync, pendingDeletes = pendingDeletes.filterNot { it.profileId == id },
+    directory = directory.filterNot { it.profileId == id },
 ).validate()
 fun validDate(value: String): Boolean = runCatching {
     when (value.length) { 4 -> Year.parse(value); 7 -> YearMonth.parse(value); 10 -> LocalDate.parse(value); else -> OffsetDateTime.parse(value) }

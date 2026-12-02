@@ -106,6 +106,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             // In order and to the end: the stored schedules and the alarms must not part.
             withContext(Dispatchers.Default + NonCancellable) {
                 try { if (reminders.replace(Reminders.schedules(snapshot))) scheduler.apply() } catch (e: Exception) { /* kept until the next change */ }
+                try { StockAlerts.replace(context, Directory.alertDays(snapshot, LocalDate.now())) } catch (e: Exception) { /* kept until the next change */ }
             }
         } } }
     }
@@ -183,6 +184,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun deleteEntry(id: String, published: Boolean) = runTask { repo -> repo.update { s -> s.deleteEntry(id, published) }; backups.update(BackupPolicy::changed) }
+    /** Stores the details of a directory card; [formerName] is the name it had, kept as an alias when it changes. */
+    fun saveDirectoryItem(item: DirectoryItem, formerName: String = "") = runTask { it.update { s -> Directory.save(s, item, formerName) }; backups.update(BackupPolicy::changed) }
+    fun deleteDirectoryItem(id: String) = runTask { it.update { s -> Directory.delete(s, id) }; backups.update(BackupPolicy::changed) }
+    fun mergeDirectory(from: DirectoryCard, into: DirectoryItem) = runTask { it.update { s -> Directory.merge(s, from, into) }; backups.update(BackupPolicy::changed) }
     fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; backups.update(BackupPolicy::changed) }
     fun deleteDossier(id: String) = runTask { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; backups.update(BackupPolicy::changed) }
     fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; backups.update(BackupPolicy::changed) }

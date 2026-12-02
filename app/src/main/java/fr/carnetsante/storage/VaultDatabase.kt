@@ -13,6 +13,7 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
 @Entity(tableName = "documents", indices = [Index("profileId")]) data class DocumentRow(@PrimaryKey val id: String, val profileId: String, val payload: String)
 @Entity(tableName = "dossiers", indices = [Index("profileId")]) data class DossierRow(@PrimaryKey val id: String, val profileId: String, val payload: String)
 @Entity(tableName = "links", primaryKeys = ["dossierId", "entryId"]) data class LinkRow(val dossierId: String, val entryId: String)
+@Entity(tableName = "directory", indices = [Index("profileId")]) data class DirectoryRow(@PrimaryKey val id: String, val profileId: String, val payload: String)
 @Entity(tableName = "settings") data class SettingsRow(@PrimaryKey val id: Int = 1, val sync: String, val deletes: String)
 
 @Dao interface VaultDao {
@@ -22,6 +23,9 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("SELECT * FROM dossiers") suspend fun dossiers(): List<DossierRow>
     @Query("SELECT * FROM links") suspend fun links(): List<LinkRow>
     @Query("SELECT * FROM settings WHERE id=1") suspend fun settings(): SettingsRow?
+    @Query("SELECT * FROM directory") suspend fun directory(): List<DirectoryRow>
+    @Insert suspend fun directory(rows: List<DirectoryRow>)
+    @Query("DELETE FROM directory") suspend fun clearDirectory()
     @Insert suspend fun profiles(rows: List<ProfileRow>)
     @Insert suspend fun entries(rows: List<EntryRow>)
     @Insert suspend fun documents(rows: List<DocumentRow>)
@@ -44,14 +48,22 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("DELETE FROM documents WHERE id IN (:ids)") suspend fun deleteDocuments(ids: List<String>)
     @Query("DELETE FROM dossiers WHERE id IN (:ids)") suspend fun deleteDossiers(ids: List<String>)
 }
-@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class], version = 1, exportSchema = false)
+@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class], version = 2, exportSchema = false)
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun dao(): VaultDao
     companion object {
+        /** Version 2: the directory of practitioners, facilities and medications (empty: cards come from the records' names). */
+        val ADD_DIRECTORY = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `directory` (`id` TEXT NOT NULL, `profileId` TEXT NOT NULL, `payload` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_directory_profileId` ON `directory` (`profileId`)")
+            }
+        }
         fun create(context: Context, path: String, key: ByteArray): VaultDatabase {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, VaultDatabase::class.java, path)
                 .openHelperFactory(SupportOpenHelperFactory(key.copyOf()))
+                .addMigrations(ADD_DIRECTORY)
                 .setJournalMode(JournalMode.TRUNCATE).build()
         }
     }
@@ -63,16 +75,18 @@ abstract class VaultDatabase : RoomDatabase() {
             dossiers = dao.dossiers().map { json.decodeFromString<Dossier>(it.payload) },
             links = dao.links().map { Link(it.dossierId, it.entryId) },
             sync = settings?.let { json.decodeFromString<SyncConfig>(it.sync) } ?: SyncConfig(),
-            pendingDeletes = settings?.let { json.decodeFromString<List<PendingDelete>>(it.deletes) } ?: emptyList()).validate()
+            pendingDeletes = settings?.let { json.decodeFromString<List<PendingDelete>>(it.deletes) } ?: emptyList(),
+            directory = dao.directory().map { json.decodeFromString<DirectoryItem>(it.payload) }).validate()
     }
     suspend fun write(state: Snapshot) = withTransaction {
         state.validate(); val dao = dao()
-        dao.clearLinks(); dao.clearEntries(); dao.clearDocuments(); dao.clearDossiers(); dao.clearProfiles()
+        dao.clearDirectory(); dao.clearLinks(); dao.clearEntries(); dao.clearDocuments(); dao.clearDossiers(); dao.clearProfiles()
         dao.profiles(state.profiles.map { ProfileRow(it.id, json.encodeToString(it)) })
         dao.entries(state.entries.map { EntryRow(it.id, it.profileId, it.sourceKey, json.encodeToString(it)) })
         dao.documents(state.documents.map { DocumentRow(it.id, it.profileId, json.encodeToString(it)) })
         dao.dossiers(state.dossiers.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
         dao.links(state.links.map { LinkRow(it.dossierId, it.entryId) })
+        dao.directory(state.directory.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
         dao.settings(SettingsRow(sync = json.encodeToString(state.sync), deletes = json.encodeToString(state.pendingDeletes)))
     }
     /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. A replaced row gets a new rowid, so it is read back last. */

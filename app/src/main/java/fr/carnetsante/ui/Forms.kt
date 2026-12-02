@@ -94,10 +94,10 @@ private fun practitionerLabel(c: Category) = when (c) {
  */
 @Composable fun EntryForm(
     prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
-    notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, onSave: (ClinicalInput) -> Unit,
+    notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, initialTitle: String = "", initialPractitioner: String = "", onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialCategory
-    var title by remember { mutableStateOf(prior?.title.orEmpty()) }
+    var title by remember { mutableStateOf(prior?.title ?: initialTitle) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
     var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
     var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
@@ -109,7 +109,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     var year by remember { mutableStateOf(priorMonth.year.toString()) }
     var month by remember { mutableStateOf(priorMonth.monthValue.toString()) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var professional by remember { mutableStateOf(prior?.practitioner.orEmpty()) }
+    var professional by remember { mutableStateOf(prior?.practitioner ?: initialPractitioner) }
     var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
     var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty()) }
     var second by remember { mutableStateOf(prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty()) }
@@ -161,7 +161,9 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
-        val suggestions = Vocabulary.titleSuggestions(category)
+        val names = LocalDirectoryNames.current
+        // A treatment or a prescription names a medication: those of the directory are offered.
+        val suggestions = Vocabulary.titleSuggestions(category) + if (category == Category.TREATMENT || category == Category.PRESCRIPTION) names.medications else emptyList()
         when {
             numeric && quick && measure != "ExerciseSession" -> {}
             numeric -> Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
@@ -210,7 +212,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         }
         if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications) { key, v -> details = details + (key to v); error = "" }
         if (reportFields) ResultsEditor(category, results) { results = it; error = "" }
-        if (!quick) Field(practitionerLabel(category), professional, { professional = it })
+        if (!quick) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
         Field(when (category) {
             Category.TREATMENT, Category.PRESCRIPTION -> "Notes (conseils, effets ressentis…)"
             Category.LAB -> "Commentaire du laboratoire ou notes"

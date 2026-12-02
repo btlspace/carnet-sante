@@ -50,6 +50,7 @@ import fr.carnetsante.core.*
             FieldKind.SCALE -> ScaleField(spec.label, value, { onChange(spec.key, it) })
             FieldKind.TIMES -> TimesField(spec.label, value, { onChange(spec.key, it) }, supporting = spec.supporting)
             FieldKind.HIDDEN -> Unit
+            FieldKind.NAMES -> NamesField(spec.label, value, { onChange(spec.key, it) }, LocalDirectoryNames.current.medications, spec.supporting)
             FieldKind.DATE -> {
                 val partial = value.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
                 DateField(spec.label, Dates.parseDay(value), { onChange(spec.key, it?.toString().orEmpty()) }, allowClear = true, placeholder = "Facultatif",
@@ -316,4 +317,25 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
     editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+}
+
+/**
+ * Several names, one field each, with the directory's suggestions: the other medications of a prescription. [value] holds
+ * one name per line; an empty field is kept while typing and dropped when saved.
+ */
+@Composable fun NamesField(label: String, value: String, onChange: (String) -> Unit, suggestions: List<String>, supporting: String? = null) {
+    // Kept here so that an empty field stays while it is being filled.
+    var names by remember { mutableStateOf(value.lines().filter { it.isNotBlank() }) }
+    fun update(next: List<String>) { names = next; onChange(next.joinToString("\n")) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        names.forEachIndexed { index, name ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SuggestField("Médicament ${index + 2}", name, { text -> update(names.toMutableList().also { it[index] = text.replace('\n', ' ') }) }, suggestions, Modifier.weight(1f))
+                IconButton(onClick = { update(names.filterIndexed { i, _ -> i != index }) }) { Icon(Icons.Outlined.Close, "Retirer ${name.ifBlank { "ce médicament" }}") }
+            }
+        }
+        TextButton(onClick = { update(names + "") }) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter un médicament") }
+    }
 }
