@@ -4,6 +4,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # ready_for_review : une PR qui sort du brouillon lance les tests sur
+    # émulateur, réservés aux PR prêtes.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       device_tests:
@@ -12,9 +15,18 @@ on:
         default: false
 permissions:
   contents: read
+# Un seul runner : un nouveau push sur une PR annule l'exécution précédente
+# de cette PR. Les exécutions de main ont chacune leur groupe et ne sont
+# jamais annulées (chacune publie sa release).
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Les jobs tournent sur le runner auto-hébergé (docs/CI-RUNNER.md). Pour
+# revenir aux machines GitHub, définir la variable de dépôt CI_RUNS_ON à
+# '"ubuntu-latest"' (Settings → Secrets and variables → Actions → Variables).
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -28,6 +40,9 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Le runner auto-hébergé garde ~/.gradle entre deux exécutions.
+          cache-disabled: ${{ runner.environment == 'self-hosted' }}
       # Le numéro d'exécution versionne aussi l'APK debug : le canal debug du
       # dépôt F-Droid peut ainsi le proposer en mise à jour (paquet distinct
       # fr.carnetsante.debug, indépendant du versionCode de la release).
@@ -49,18 +64,21 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
           compression-level: 0
       - name: Link APK in build summary
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         env:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |
-          printf '## APK Android\n\n[Télécharger l’APK de test et son empreinte SHA-256](%s)\n\nArchive conservée 30 jours. Extraire `app-debug.apk` pour l’installer sur Android 12 ou plus récent.\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
+          printf '## APK Android\n\n[Télécharger l’APK de test et son empreinte SHA-256](%s)\n\nArchive conservée 14 jours. Extraire `app-debug.apk` pour l’installer sur Android 12 ou plus récent.\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
+      # Rapports seulement en cas d'échec : le stockage d'artefacts d'un dépôt
+      # privé est limité, même avec un runner auto-hébergé.
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: android-results
+          retention-days: 7
           path: |
             app/build/reports/
             core/build/reports/tests/
@@ -69,7 +87,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     environment: dev
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 25
     permissions:
       contents: write
@@ -85,6 +103,9 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Le runner auto-hébergé garde ~/.gradle entre deux exécutions.
+          cache-disabled: ${{ runner.environment == 'self-hosted' }}
       - name: Build signed release
         env:
           KEYSTORE_BASE64: ${{ secrets.CARNET_KEYSTORE_BASE64 }}
@@ -148,7 +169,7 @@ jobs:
     name: Debug APK prerelease
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 10
     # Une seule republication à la fois ; l'ordre est garanti plus bas par la
     # garde de monotonie (la file d'attente ne le garantit pas).
@@ -158,6 +179,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      # apksigner et aapt2 : présents d'office sur les machines GitHub, à
+      # installer sur le runner auto-hébergé.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '13114758'
+          packages: 'platform-tools build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
       - uses: actions/download-artifact@v8
         with:
           name: carnet-sante-debug-${{ github.run_number }}
@@ -209,8 +241,10 @@ jobs:
             --title "Carnet Santé debug — $version" \
             --notes "APK debug (paquet fr.carnetsante.debug, installable à côté de la release) construit depuis $GITHUB_SHA. Signé par la clé debug publique du dépôt : pour les essais, sans données réelles."
   device:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.device_tests)
-    runs-on: ubuntu-latest
+    # Tests sur émulateur : PR prêtes seulement (pas les brouillons), ou à la
+    # demande.
+    if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.device_tests)
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -219,8 +253,21 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
-      - name: Enable KVM
-        run: sudo chmod 666 /dev/kvm
+        with:
+          # Le runner auto-hébergé garde ~/.gradle entre deux exécutions.
+          cache-disabled: ${{ runner.environment == 'self-hosted' }}
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '13114758'
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Check KVM
+        run: |
+          # Runner auto-hébergé : l'utilisateur du runner a accès à /dev/kvm
+          # (docs/CI-RUNNER.md). Machine GitHub : on l'ouvre avec sudo.
+          if [[ ! -w /dev/kvm ]]; then
+            sudo -n chmod 666 /dev/kvm || { echo '::error::/dev/kvm inaccessible. Voir docs/CI-RUNNER.md.'; exit 1; }
+          fi
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -228,7 +275,8 @@ jobs:
           profile: pixel_2
           script: ./gradlew :app:connectedDebugAndroidTest
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: device-results
+          retention-days: 7
           path: app/build/reports/androidTests/

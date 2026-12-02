@@ -74,7 +74,7 @@ import fr.carnetsante.health.HealthChoices
             Section("Health Connect") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Un seul profil échange avec les applications de santé du téléphone, même lorsque vous consultez un autre profil.", style = MaterialTheme.typography.bodyMedium)
-                    ChoiceField("Profil associé", config.profileId, listOf("" to "Connexion désactivée") + ui.snapshot.profiles.map { it.id to it.name }) { config = config.copy(profileId = it) }
+                    ChoiceField("Profil associé", config.profileId, listOf("" to "Connexion désactivée") + ui.snapshot.profiles.filter { !it.animal || it.id == config.profileId }.map { it.id to it.name }) { config = config.copy(profileId = it) }
                     if (config.profileId.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Type de donnée", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)

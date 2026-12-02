@@ -3,7 +3,7 @@ package fr.carnetsante.core
 import kotlinx.serialization.json.*
 import java.util.Base64
 
-data class ImportPatient(val key: String, val name: String, val birthDate: String = "", val gender: String = "unknown")
+data class ImportPatient(val key: String, val name: String, val birthDate: String = "", val gender: String = "unknown", val animal: Boolean = false, val species: String = "")
 data class ImportResource(val key: String, val resource: JsonObject, val patient: String)
 data class ImportPreview(val patients: List<ImportPatient>, val resources: List<ImportResource>, val warnings: List<String>, val binaries: Map<String, ByteArray>)
 class ImportConflict(val titles: List<String>) : IllegalArgumentException("Des ressources existent avec un contenu différent : ${titles.take(3).joinToString()}")
@@ -11,6 +11,11 @@ class ImportConflict(val titles: List<String>) : IllegalArgumentException("Des r
 object Fhir {
     const val MAX_JSON = 64 * 1024 * 1024
     private val shared = setOf("Medication", "Practitioner", "PractitionerRole", "Organization", "Device", "Location", "Substance")
+    /** Extension of an animal patient (FHIR R4 core). */
+    const val ANIMAL = "http://hl7.org/fhir/StructureDefinition/patient-animal"
+    private fun animalExtension(patient: JsonObject): JsonObject? = patient.array("extension").mapNotNull { it as? JsonObject }.find { it.text("url") == ANIMAL }
+    private fun speciesOf(extension: JsonObject): String = extension.array("extension").mapNotNull { it as? JsonObject }.find { it.text("url") == "species" }
+        ?.obj("valueCodeableConcept")?.let { c -> c.text("text").ifBlank { (c.array("coding").firstOrNull() as? JsonObject)?.let { it.text("display").ifBlank { it.text("code") } }.orEmpty() } }.orEmpty().take(80)
     private val known = shared + setOf("Patient", "Observation", "Condition", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "MedicationAdministration", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "Binary", "List", "Provenance")
     fun references(element: JsonElement): List<String> = when (element) {
         is JsonObject -> element.entries.flatMap { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive) listOf(v.content) else references(v) }
@@ -46,7 +51,8 @@ object Fhir {
         resources.forEach { (key, r) -> if (r.text("resourceType") == "Patient") {
             owners.getValue(key).add(key)
             val name = r.array("name").firstOrNull()?.jsonObject
-            patients[key] = ImportPatient(key, name?.text("text")?.ifBlank { null } ?: listOf(name?.array("given")?.joinToString(" ") { it.jsonPrimitive.content }.orEmpty(), name?.text("family").orEmpty()).filter { it.isNotBlank() }.joinToString(" ").ifBlank { key }, r.text("birthDate"), r.text("gender").ifEmpty { "unknown" })
+            patients[key] = ImportPatient(key, name?.text("text")?.ifBlank { null } ?: listOf(name?.array("given")?.joinToString(" ") { it.jsonPrimitive.content }.orEmpty(), name?.text("family").orEmpty()).filter { it.isNotBlank() }.joinToString(" ").ifBlank { key }, r.text("birthDate"), r.text("gender").ifEmpty { "unknown" },
+                animal = animalExtension(r) != null, species = animalExtension(r)?.let(::speciesOf).orEmpty())
         } }
         resources.forEach { (key, r) ->
             references(r).map(::resolve).filter { it.startsWith("Patient/") || resources[it]?.text("resourceType") == "Patient" }.forEach {
@@ -184,9 +190,14 @@ object Fhir {
             putJsonArray("name") { add(buildJsonObject { put("text", profile.name) }) }
             if (profile.birthDate.isNotEmpty()) put("birthDate", profile.birthDate)
             put("gender", profile.gender)
+            // FHIR R4 says an animal patient with this extension, whose species is required.
+            if (profile.animal) putJsonArray("extension") { add(buildJsonObject {
+                put("url", ANIMAL)
+                putJsonArray("extension") { add(buildJsonObject { put("url", "species"); putJsonObject("valueCodeableConcept") { put("text", profile.species.ifBlank { "Animal" }) } }) }
+            }) }
         }
         val usedDocuments = selected.flatMap { it.attachmentIds }.toSet()
-        val cardsByName = state.directory.filter { it.kind != DirectoryKind.MEDICATION }.flatMap { item -> Directory.keys(item).map { it to item } }.toMap()
+        val cardsByName = state.directory.filter { it.kind != DirectoryKind.MEDICATION && it.animal == profile.animal }.flatMap { item -> Directory.keys(item).map { it to item } }.toMap()
         val usedCards = linkedSetOf<DirectoryItem>()
         selected.forEach { e ->
             var r = rewrite(e.resource) { ref ->

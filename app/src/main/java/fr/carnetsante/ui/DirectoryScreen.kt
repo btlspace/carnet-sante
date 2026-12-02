@@ -35,6 +35,10 @@ val DirectoryKind.icon: ImageVector get() = when (this) {
 /** Practitioners and facilities wear the amber of consultations, medications the violet of treatments. */
 @Composable fun DirectoryKind.tone(): Tone = (if (this == DirectoryKind.MEDICATION) Category.TREATMENT else Category.CONSULTATION).tone()
 
+/** Names of a kind; an animal's practitioners are its veterinarians. */
+fun DirectoryKind.label(animal: Boolean): String = if (animal && this == DirectoryKind.PRACTITIONER) "Vétérinaire" else label
+fun DirectoryKind.plural(animal: Boolean): String = if (animal && this == DirectoryKind.PRACTITIONER) "Vétérinaires" else plural
+
 private val directoryKinds = listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION, DirectoryKind.MEDICATION)
 private fun cardCount(n: Int) = if (n == 0) "Aucune fiche" else "$n fiche${if (n > 1) "s" else ""}"
 
@@ -42,12 +46,13 @@ private fun cardCount(n: Int) = if (n == 0) "Aucune fiche" else "$n fiche${if (n
 @Composable fun DirectoryEntryCard(ui: UiState, onOpen: (DirectoryKind) -> Unit) {
     val today = LocalDate.now()
     val cards = remember(ui.snapshot, ui.selectedProfile) { directoryKinds.associateWith { Directory.cards(ui.snapshot, it, ui.selectedProfile) } }
+    val animal = ui.snapshot.isAnimal(ui.selectedProfile)
     CarnetCard {
         directoryKinds.forEachIndexed { index, kind ->
             if (index > 0) RowDivider()
             val list = cards.getValue(kind)
             val low = if (kind == DirectoryKind.MEDICATION) list.count { Directory.stock(it, today)?.low == true } else 0
-            ListRow(kind.plural, supporting = cardCount(list.size), onClick = { onOpen(kind) }, leading = { IconBadge(kind.icon, kind.tone()) },
+            ListRow(kind.plural(animal), supporting = cardCount(list.size), onClick = { onOpen(kind) }, leading = { IconBadge(kind.icon, kind.tone()) },
                 trailing = if (low > 0) { { StatusTag(if (low > 1) "$low stocks bas" else "Stock bas", TagTone.ALERT, Icons.Outlined.Inventory2) } } else null)
         }
     }
@@ -89,9 +94,10 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     val shown = cards.filter { query.isBlank() || Vocabulary.key(it.name + " " + it.item?.aliases.orEmpty().joinToString(" ") + " " + it.item?.specialty.orEmpty()).contains(Vocabulary.key(query)) }
         .sortedBy { Vocabulary.key(it.name) }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty()
+    val animal = ui.snapshot.isAnimal(ui.selectedProfile)
     Column(Modifier.fillMaxSize()) {
     // Outside the list: the page's header must stay registered while the list scrolls.
-    SubHeader(kind.plural, onBack, subtitle = if (kind == DirectoryKind.MEDICATION) "Médicaments de $profile" else "Communs à toute la famille")
+    SubHeader(kind.plural(animal), onBack, subtitle = if (kind == DirectoryKind.MEDICATION) "Médicaments de $profile" else if (animal) "Communs à tous les animaux" else "Communs à toute la famille")
     Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (cards.size > 6) item("search") {
@@ -100,8 +106,10 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             }
             if (cards.isEmpty()) item("empty") {
                 EmptyState("Aucune fiche pour l'instant", when (kind) {
-                    DirectoryKind.PRACTITIONER -> "Les soignants nommés dans vos saisies apparaissent ici. Vous pouvez compléter leur fiche quand vous voulez."
-                    DirectoryKind.ORGANIZATION -> "Les laboratoires, hôpitaux et pharmacies nommés dans vos saisies apparaissent ici."
+                    DirectoryKind.PRACTITIONER -> if (animal) "Les vétérinaires nommés dans les saisies de vos animaux apparaissent ici. Ils sont séparés des soignants des personnes."
+                        else "Les soignants nommés dans vos saisies apparaissent ici. Vous pouvez compléter leur fiche quand vous voulez."
+                    DirectoryKind.ORGANIZATION -> if (animal) "Les cliniques vétérinaires et pharmacies nommées dans les saisies de vos animaux apparaissent ici."
+                        else "Les laboratoires, hôpitaux et pharmacies nommés dans vos saisies apparaissent ici."
                     DirectoryKind.MEDICATION -> "Les médicaments des traitements et des prises apparaissent ici, avec leur stock si vous l'indiquez."
                 }, kind.icon)
             } else item("list") {
@@ -145,8 +153,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     var editingEntry by remember { mutableStateOf<Entry?>(null) }
     val today = LocalDate.now()
     val stock = if (card.kind == DirectoryKind.MEDICATION) Directory.stock(card, today) else null
-    val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId)
-    FullScreenDialog(card.kind.label, onDismiss, actions = {
+    val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
+    FullScreenDialog(card.kind.label(card.animal), onDismiss, actions = {
         IconButton(onClick = { editing = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier la fiche") }
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -176,8 +184,10 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             if (lines.isEmpty()) CompleteCard(card.kind, ui.busy) { editing = true }
             else Section("Coordonnées") { lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) } }
             if (card.kind == DirectoryKind.ORGANIZATION) {
-                val staff = Directory.cards(ui.snapshot, DirectoryKind.PRACTITIONER, "").filter { p -> p.item?.organization?.let { Directory.key(it) in Directory.keys(base) } == true }
-                if (staff.isNotEmpty()) Section("Soignants") { staff.forEachIndexed { index, p -> if (index > 0) RowDivider(); ListRow(p.name, supporting = p.item?.specialty, strong = false) } }
+                // The practitioners of the facility's own side (people or animals).
+                val staff = ui.snapshot.directory.filter { p -> p.kind == DirectoryKind.PRACTITIONER && p.animal == card.animal && p.organization.isNotBlank() && Directory.key(p.organization) in Directory.keys(base) }
+                    .sortedBy { Vocabulary.key(it.name) }
+                if (staff.isNotEmpty()) Section(DirectoryKind.PRACTITIONER.plural(card.animal)) { staff.forEachIndexed { index, p -> if (index > 0) RowDivider(); ListRow(p.name, supporting = p.specialty.ifBlank { null }, strong = false) } }
             }
         } else {
             Section("Stock") {
@@ -247,7 +257,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         }
     }
     if (merging) MergeDialog(card, ui, onDismiss = { merging = false }) { target ->
-        val into = target.item ?: DirectoryItem(kind = target.kind, name = target.name, profileId = target.profileId)
+        val into = target.item ?: DirectoryItem(kind = target.kind, name = target.name, profileId = target.profileId, animal = target.animal)
         vm.mergeDirectory(card, into); merging = false; onKey(into.id)
     }
     if (deleting) Confirm("Supprimer la fiche ?", "Les coordonnées, les notes et le stock seront effacés. Les éléments du carnet gardent le nom écrit : tant qu'il y figure, le nom reste dans le répertoire, sans détail.",
@@ -296,7 +306,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         val days = alertDays.trim().toIntOrNull()
         if (kind == DirectoryKind.MEDICATION && (days == null || days !in 0..365)) { error = "Alerte : un nombre de jours entre 0 et 365."; return }
         if (email.isNotBlank() && !email.trim().matches(Regex("[^@\\s]+@[^@\\s]+"))) { error = "Adresse e-mail invalide."; return }
-        val base = prior ?: DirectoryItem(kind = kind, name = name, profileId = profileId)
+        val base = prior ?: DirectoryItem(kind = kind, name = name, profileId = profileId, animal = card?.animal ?: false)
         onSave(base.copy(kind = kind, name = name.trim(), specialty = specialty, organization = organization, organizationType = organizationType, phone = phone, email = email,
             address = address, form = form, alertDays = days ?: base.alertDays, notes = notes), card?.name.orEmpty())
     }
