@@ -370,4 +370,14 @@ class RemindersTest {
         val back = Reminders.plan(hourly, Reminders.unscheduled(early, at("08:10")), at("08:20"))
         assertEquals(z("2026-12-02T08:00:00+01:00"), armedAt(back))
     }
+    @Test fun aSnoozedDoseWhoseTimeChangedIsNoLongerShown() {
+        // 08:00 snoozed, then the time changed to 09:00 before the snooze fires.
+        val moved = Reminders.schedules(state(treatment("a", times = "09:00"))).single()
+        assertFalse(Reminders.isDose(moved, "2026-12-01T08:00:00+01:00", paris))
+        assertTrue(Reminders.isDose(moved, "2026-12-01T09:00:00+01:00", paris))
+        assertFalse(Reminders.isDose(moved, "not a date", paris))
+        // The same rule as the merge: an answer to the shown dose would have been dropped.
+        val s = state(treatment("a", times = "09:00"))
+        assertEquals(s, Reminders.merge(s, listOf(PendingIntake("a", "2026-12-01T08:00:00+01:00", "completed", "2026-12-01T08:12:00+01:00")), paris))
+    }
 }

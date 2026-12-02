@@ -30,7 +30,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 val schedule = store.schedules().find { it.id == id }
                 // An alarm delivered long after its dose (the phone was off, Doze) shows nothing, as apply() would not set it.
                 val recent = at != null && at.toInstant() >= Instant.now().minus(Duration.ofHours(Reminders.LATE_HOURS))
-                if (fresh && !answered && recent && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
+                // A dose no longer in the schedule (a « Plus tard » whose time was changed meanwhile) shows nothing: its answer would be dropped.
+                val current = schedule?.let { Reminders.isDose(it, occurrence, ZoneId.systemDefault()) } == true
+                if (fresh && !answered && recent && current && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
             }
             ACTION_TAKEN, ACTION_SKIPPED -> {
                 store.addPending(PendingIntake(id, occurrence, if (intent.action == ACTION_TAKEN) "completed" else "not-done", fhirDateTime(OffsetDateTime.now())))

@@ -224,17 +224,29 @@ object Reminders {
         }
     }.getOrDefault(snapshot)
 
+    /**
+     * Whether [occurrence] is still a dose of [schedule], by the rule [merge] keeps an answer with: a dose in [zone], or a
+     * reminder time at the offset it was written with. An alarm for a dose that is no longer one (a « Plus tard » whose time
+     * was changed meanwhile) shows nothing, since its answer would be dropped. False when unreadable.
+     */
+    fun isDose(schedule: ReminderSchedule, occurrence: String, zone: ZoneId): Boolean =
+        runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull()?.let { isDose(schedule, it, zone) } == true
+
+    private fun isDose(schedule: ReminderSchedule, scheduled: OffsetDateTime, zone: ZoneId): Boolean {
+        val at = scheduled.toInstant()
+        val inZone = doses(schedule, scheduled.atZoneSameInstant(zone).toLocalDate(), zone).any { it.toInstant() == at }
+        val offsets = zone.rules.getValidOffsets(scheduled.toLocalDateTime())
+        val written = (offsets.size != 2 || offsets[0] == scheduled.offset) && doses(schedule, scheduled.toLocalDate(), scheduled.offset).any { it.toInstant() == at }
+        return inZone || written
+    }
+
     private class Answer(val treatmentId: String, val scheduled: OffsetDateTime, val status: String, val recorded: OffsetDateTime)
     private fun read(p: PendingIntake, schedules: Map<String, ReminderSchedule>, zone: ZoneId): Answer? {
         if (Vocabulary.intakeStatuses.none { it.code == p.status }) return null
         val scheduled = runCatching { OffsetDateTime.parse(p.scheduled.trim()) }.getOrNull() ?: return null
         val recorded = runCatching { OffsetDateTime.parse(p.recordedAt.trim()) }.getOrNull() ?: return null
         val schedule = schedules[p.treatmentId] ?: return null
-        val at = scheduled.toInstant()
-        val inZone = doses(schedule, scheduled.atZoneSameInstant(zone).toLocalDate(), zone).any { it.toInstant() == at }
-        val offsets = zone.rules.getValidOffsets(scheduled.toLocalDateTime())
-        val written = (offsets.size != 2 || offsets[0] == scheduled.offset) && doses(schedule, scheduled.toLocalDate(), scheduled.offset).any { it.toInstant() == at }
-        return if (inZone || written) Answer(schedule.id, scheduled, p.status, recorded) else null
+        return if (isDose(schedule, scheduled, zone)) Answer(schedule.id, scheduled, p.status, recorded) else null
     }
     private fun intake(treatment: Entry, a: Answer): Entry {
         val details = mapOf("intakeStatus" to a.status, "treatment" to treatment.id, "scheduled" to fhirDateTime(a.scheduled),
