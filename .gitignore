@@ -10,3 +10,8 @@ local.properties
 !app/debug.keystore
 .superpowers/
 captures/
+
+# Standard d'hygiène : artefacts locaux, worktrees, secrets
+.local/
+.worktrees/
+.env

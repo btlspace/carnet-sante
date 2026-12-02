@@ -33,7 +33,7 @@ Aucune donnée de santé réelle, ni dans le texte, ni dans les captures.
 
 ## Liste de contrôle
 
-- [ ] Les tests passent (`./gradlew :core:test :app:testDebugUnitTest :app:lintDebug`) et un test couvre le changement.
+- [ ] Les tests passent (`scripts/check`) et un test couvre le changement.
 - [ ] La documentation est à jour (`README.md`, `docs/`), et `PRIVACY.md` ainsi que l'écran Confidentialité si le traitement des données change.
 - [ ] Aucune nouvelle permission, dépendance ni accès réseau, ou alors discuté dans l'issue liée.
 - [ ] Aucune donnée de santé réelle dans le code, les tests, les captures ou cette description.

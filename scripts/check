@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Point d'entrée unique des contrôles du dépôt (standard v1) : tests JVM du
+# cœur et de l'application, puis Android Lint.
+# La CI lance ce script ; le lancer aussi en local avant d'ouvrir une PR.
+# Les arguments sont passés à Gradle, dans la même invocation :
+#   scripts/check :app:assembleDebug
+# Les tests sur appareil (:app:connectedDebugAndroidTest) n'en font pas partie.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+exec ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug "$@"

@@ -1,0 +1,61 @@
+# Géré par btlspace/repo-standards (templates/.github/workflows/hygiene.yml).
+# Ne pas modifier dans ce dépôt : corriger le kit, puis relancer bin/repo-apply.
+#
+# Variables de dépôt facultatives (Settings > Secrets and variables > Actions > Variables) :
+#   HYGIENE_RUNS_ON        runner en JSON ; à défaut CI_RUNS_ON, puis ["self-hosted", "Linux"]
+#                          Dépôt public : jamais de runner auto-hébergé, mettre "ubuntu-latest"
+#   HYGIENE_ISSUE_REQUISE  1 pour refuser une PR sans issue liée ni label « sans-issue »
+name: Hygiène
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: hygiene-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  titre:
+    name: Hygiène / titre et issue
+    runs-on: ${{ fromJSON(vars.HYGIENE_RUNS_ON || vars.CI_RUNS_ON || '["self-hosted", "Linux"]') }}
+    timeout-minutes: 2
+    steps:
+      - name: Vérifier le titre et le lien vers une issue
+        shell: bash
+        env:
+          TITRE: ${{ github.event.pull_request.title }}
+          CORPS: ${{ github.event.pull_request.body }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          ISSUE_REQUISE: ${{ vars.HYGIENE_ISSUE_REQUISE }}
+        run: |
+          set -euo pipefail
+          types='feat|fix|docs|test|refactor|perf|build|ci|chore|revert'
+          motif="^(${types})(\([^()[:space:]]+\))?!?: [^[:space:]].*$"
+          echec=0
+
+          if [[ ! "${TITRE}" =~ ${motif} ]]; then
+            echo "::error title=Titre de PR hors format::Attendu « type(scope): description », types ${types//|/, }."
+            echec=1
+          elif (( ${#TITRE} > 100 )); then
+            echo "::warning title=Titre de PR long::${#TITRE} caractères, viser 100 au plus."
+          fi
+
+          shopt -s nocasematch
+          lien='(^|[^[:alnum:]])(close[sd]?|fix(e[sd])?|resolve[sd]?|partie de)[[:space:]]+#[0-9]+'
+          if [[ "${CORPS:-}" =~ ${lien} ]]; then
+            echo "Issue liée : oui."
+          elif [[ ",${LABELS:-}," == *",sans-issue,"* ]]; then
+            echo "Issue liée : non, label « sans-issue » posé."
+          elif [[ "${ISSUE_REQUISE:-}" == "1" ]]; then
+            echo "::error title=Issue manquante::Écrire « Closes #N » ou « Partie de #N » dans le corps, ou poser le label « sans-issue »."
+            echec=1
+          else
+            echo "::notice title=Aucune issue liée::Ni « Closes #N », ni « Partie de #N », ni label « sans-issue »."
+          fi
+
+          exit "${echec}"

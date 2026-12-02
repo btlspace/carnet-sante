@@ -46,7 +46,9 @@ jobs:
       # Le numéro d'exécution versionne aussi l'APK debug : le canal debug du
       # dépôt F-Droid peut ainsi le proposer en mise à jour (paquet distinct
       # fr.carnetsante.debug, indépendant du versionCode de la release).
-      - run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      # scripts/check : tests et lint, point d'entrée commun avec le poste de
+      # développement. Les tâches d'assemblage suivent dans la même invocation.
+      - run: scripts/check :app:assembleDebug :app:assembleDebugAndroidTest
         env:
           CARNET_VERSION_CODE: ${{ github.run_number }}
           CARNET_VERSION_NAME: 0.1.0-main.${{ github.run_number }}

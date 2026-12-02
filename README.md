@@ -25,7 +25,7 @@ Prérequis : JDK 17, Android SDK avec plateforme 36 et Build Tools 35.0.0. Andro
 git clone https://github.com/btlspace/carnet-sante.git
 cd carnet-sante
 # Définir ANDROID_HOME ou sdk.dir dans local.properties
-./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+scripts/check   # tests JVM et lint : ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```

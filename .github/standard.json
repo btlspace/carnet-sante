@@ -1,0 +1,16 @@
+{
+  "standard": 1,
+  "pile": "gradle",
+  "fusion": [
+    "squash"
+  ],
+  "modeles": "depot",
+  "labels": "depot",
+  "labels_locaux": [],
+  "exceptions": [
+    {
+      "regle": "L09",
+      "raison": "app/debug.keystore est la clé debug publique, versionnée à dessein (voir .gitignore)"
+    }
+  ]
+}

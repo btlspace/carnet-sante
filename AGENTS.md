@@ -41,10 +41,28 @@ La maquette « Maquette Carnet santé » est la référence du design de l'appli
 
 - Ne jamais utiliser `pull_request_target`, ni donner un secret au job `build` ou `device`.
 - Le job `Signed release APK` s'exécute avec la clé de signature à chaque push sur `main`. Toute modification de `.github/`, des fichiers Gradle, de `scripts/` ou du manifeste est signalée dans « Risques et points d'attention ».
-- Tout nouveau job utilise `runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}`, comme `android.yml` : les runners hébergés par GitHub sont refusés pour facturation tant que le dépôt est privé. Les outils absents du runner (yq…) ne sont pas supposés présents.
+- Tout nouveau job utilise `runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}`, comme `android.yml` : les runners hébergés par GitHub sont refusés pour facturation tant que le dépôt est privé. Les outils absents du runner (yq…) ne sont pas supposés présents. Exception : `hygiene.yml` est une copie du kit `btlspace/repo-standards`, à ne pas modifier ici ; il prend son runner dans `HYGIENE_RUNS_ON`, à défaut `CI_RUNS_ON`, à défaut `["self-hosted", "Linux"]`.
 - Le runner auto-hébergé ne doit **jamais** servir un dépôt public : avant tout passage en public, mettre la variable `CI_RUNS_ON` à `"ubuntu-latest"` et retirer le runner ([docs/CI-RUNNER.md](docs/CI-RUNNER.md#sécurité)).
 - Renommer `.github/workflows/android.yml` remet `run_number` à zéro et casse la croissance du `versionCode` : ne pas le faire.
 
 ## Vérifier un changement
 
-Les commandes de build et de test sont dans le [README](README.md#compiler-et-tester). Si l'environnement de l'agent ne peut pas joindre Google Maven, pousser la branche et lire les vérifications GitHub Actions de la PR.
+`scripts/check` lance les tests JVM et Android Lint (`./gradlew :core:test :app:testDebugUnitTest :app:lintDebug`) ; ses arguments sont passés à Gradle, par exemple `scripts/check :app:assembleDebug`. Les prérequis et les tests sur appareil sont dans le [README](README.md#compiler-et-tester). Si l'environnement de l'agent ne peut pas joindre Google Maven, pousser la branche et lire les vérifications GitHub Actions de la PR.
+
+<!-- standard:debut v1 · bloc géré par btlspace/repo-standards · ne pas modifier ici, corriger le kit -->
+## Règles communes à tous les dépôts (standard v1)
+
+Ces règles valent pour tous les dépôts d'Sam. Le reste de ce fichier les complète ; les dérogations de ce dépôt sont déclarées dans `.github/standard.json`. Texte complet : `STANDARD.md` de `btlspace/repo-standards`.
+
+- **Issue d'abord** pour une évolution ou un bug non trivial, avec le formulaire adapté. Un correctif mineur s'en passe : sa PR porte le label `sans-issue`.
+- **Jamais de commit direct sur `main`.** Une branche par sujet, `type/issue-N-sujet` ou `type/sujet` ; les branches nommées par un outil (`claude/…`, `codex/…`) sont admises.
+- **Titre de PR** : `type(scope): description` en français, types `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`. Il devient le commit sur `main`.
+- **Corps de PR** : suivre `.github/pull_request_template.md`. Une PR qui livre une issue écrit `Closes #N`, une PR partielle « Partie de #N ». Une PR = un objectif.
+- **Avant d'ouvrir la PR** : `scripts/check` passe en local et sa sortie a été lue. Ne jamais annoncer un contrôle vert sans l'avoir exécuté ; signaler ce qui n'a pas été lancé.
+- **Tests** : un changement de comportement arrive avec son test, un correctif commence par le test qui reproduit le défaut. Ni donnée réelle, ni réseau, ni base de développement.
+- **Documentation** : ce fichier et la documentation touchée par un changement se mettent à jour dans la même PR (commande, dossier clé, variable d'environnement, règle). S'il manque une section ou qu'une ligne est devenue fausse, la corriger.
+- **Revue** : l'auteur d'un changement ne relit pas son propre travail. La revue est confiée à un agent distinct ou à Sam, et refaite après chaque correction poussée.
+- **Fusion** en squash, sauf dérogation déclarée ; branche et worktree supprimés aussitôt.
+- **Secrets et données réelles** : jamais dans Git, une issue, une PR, un log ou une capture. Artefacts jetables dans `.local/<tâche>/`.
+- **Fin de tâche** : travail poussé (PR en brouillon si besoin), `git status` propre, et dire à Sam ce qui reste volontairement en place.
+<!-- standard:fin -->

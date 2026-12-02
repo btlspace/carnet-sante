@@ -26,7 +26,7 @@ Ouvrez une issue avec le modèle qui correspond : **Signaler un bug** ou **Propo
 3. Compilez et testez (prérequis dans le [README](README.md#compiler-et-tester)) :
 
    ```sh
-   ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+   scripts/check :app:assembleDebug
    ```
 
    Ajoutez un test qui couvre votre changement.
