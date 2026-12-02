@@ -36,10 +36,16 @@ object DailySummary {
             source = Source.HEALTH_CONNECT, sourceKey = sourceKey(v.type, v.day), sourceLabel = "Health Connect", resource = resource, healthType = v.type)
     }
 
-    /** First day to read again: the day before the last sync, or the first allowed day on a first read. */
+    const val REREAD_DAYS = 30L
+
+    /**
+     * First day to read again: the day before the last sync or [REREAD_DAYS] days ago, whichever is earlier, so that data a watch
+     * hands over late is still read; the first allowed day on a first read. Never before the first allowed day.
+     */
     fun firstDay(lastSync: String, start: Instant, now: Instant, zone: ZoneId): LocalDate {
         val last = runCatching { Instant.parse(lastSync) }.getOrNull()
-        return last?.atZone(zone)?.toLocalDate()?.minusDays(1) ?: maxOf(start, now.minus(Duration.ofDays(MAX_HISTORY_DAYS))).atZone(zone).toLocalDate()
+        val allowed = maxOf(start, now.minus(Duration.ofDays(MAX_HISTORY_DAYS))).atZone(zone).toLocalDate()
+        return last?.atZone(zone)?.toLocalDate()?.minusDays(1)?.let { maxOf(minOf(it, now.atZone(zone).toLocalDate().minusDays(REREAD_DAYS)), allowed) } ?: allowed
     }
 
     /**
@@ -63,20 +69,22 @@ object DailySummary {
     }
 
     /**
-     * Replaces the Health Connect entries of [type] for the days [from]..[to] by [values], and removes the per-record entries of that
-     * type of those days. Entries of days outside [from]..[to] were not read again and are kept.
+     * Replaces the Health Connect entries of [type] by [values] for the days of [from]..[to] that have one, and removes the summary and
+     * per-record entries of that type of the [cleared] days (days [withoutOwn] dropped). A day with no value keeps its entries:
+     * Health Connect may no longer hold it (a restore on a new phone), and nothing says that it changed.
      */
-    fun merge(state: Snapshot, profileId: String, type: String, from: LocalDate, to: LocalDate, values: List<DailyValue>, zone: ZoneId, now: Instant): Snapshot {
+    fun merge(state: Snapshot, profileId: String, type: String, from: LocalDate, to: LocalDate, values: List<DailyValue>, cleared: Set<LocalDate>, zone: ZoneId, now: Instant): Snapshot {
         val fresh = values.filter { it.type == type && it.day in from..to }.associateBy { it.day }
+        val touched = fresh.keys + cleared.filter { it in from..to }
         val done = mutableSetOf<LocalDate>()
         val entries = state.entries.mapNotNull { e ->
             if (e.source != Source.HEALTH_CONNECT || e.profileId != profileId || e.healthType != type) return@mapNotNull e
             if (!e.sourceKey.startsWith("daily:")) {
                 val day = runCatching { Instant.parse(e.date).atZone(zone).toLocalDate() }.getOrNull()
-                return@mapNotNull if (day != null && day in from..to) null else e
+                return@mapNotNull if (day != null && day in touched) null else e
             }
             val day = runCatching { LocalDate.parse(e.sourceKey.removePrefix("daily:$type:")) }.getOrNull() ?: return@mapNotNull null
-            if (day !in from..to) return@mapNotNull e
+            if (day !in touched) return@mapNotNull e
             val v = fresh[day] ?: return@mapNotNull null
             if (!done.add(day)) return@mapNotNull null
             // An unchanged summary keeps its instance, so that nothing is written again.
