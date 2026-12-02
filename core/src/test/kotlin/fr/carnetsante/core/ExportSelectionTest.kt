@@ -100,4 +100,85 @@ class ExportSelectionTest {
         assertEquals("DocumentReference", scan.resource.text("resourceType"))
         assertEquals(1, scan.attachmentIds.size)
     }
+    private val visitPdf = "%PDF-1.4\nvisite".toByteArray()
+    /** A DocumentReference as [Fhir.export] writes a consultation's PDF, changed by [extra]. */
+    private fun related(id: String, binary: String = "b1", extra: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject {
+        put("resourceType", "DocumentReference"); put("id", id); put("status", "current")
+        putJsonObject("subject") { put("reference", "Patient/p") }
+        putJsonArray("content") { add(buildJsonObject { putJsonObject("attachment") { put("contentType", "application/pdf"); put("url", "Binary/$binary"); put("title", "$binary.pdf") } }) }
+        putJsonObject("context") { putJsonArray("related") { add(buildJsonObject { put("reference", "Encounter/visit") }) } }
+        extra()
+    }
+    /** Imports a file with Alice, her consultation, [references] and the PDFs [binaries]. */
+    private fun importVisit(vararg references: JsonObject, binaries: Map<String, ByteArray> = mapOf("b1" to visitPdf)): Snapshot {
+        val raw = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                fun resource(r: JsonObject) = add(buildJsonObject { put("resource", r) })
+                resource(buildJsonObject { put("resourceType", "Patient"); put("id", "p"); putJsonArray("name") { add(buildJsonObject { put("text", "Alice") }) } })
+                resource(buildJsonObject { put("resourceType", "Encounter"); put("id", "visit"); put("status", "finished"); putJsonObject("class") { put("code", "AMB") }; putJsonObject("subject") { put("reference", "Patient/p") } })
+                references.forEach(::resource)
+                binaries.forEach { (id, bytes) -> resource(buildJsonObject { put("resourceType", "Binary"); put("id", id); put("contentType", "application/pdf"); put("data", java.util.Base64.getEncoder().encodeToString(bytes)) }) }
+            }
+        }
+        return Fhir.apply(Snapshot(profiles = listOf(a)), Fhir.preview(raw.toString()), mapOf("Patient/p" to "a")).validate()
+    }
+    private fun Snapshot.visit() = entries.single { it.resource.text("resourceType") == "Encounter" }
+    private fun Snapshot.documentEntries() = entries.filter { it.resource.text("resourceType") == "DocumentReference" }
+
+    @Test fun relatedDocumentWithMoreThanOurExportStaysADocument() {
+        val extras: List<JsonObjectBuilder.() -> Unit> = listOf(
+            { put("description", "Courrier du cardiologue") },
+            { putJsonObject("type") { put("text", "Courrier") } },
+            { putJsonArray("category") { add(buildJsonObject { put("text", "Correspondance") }) } },
+            { putJsonArray("author") { add(buildJsonObject { put("display", "Dr Durand") }) } },
+            { put("date", "2026-11-03T10:00:00+01:00") },
+            { put("status", "superseded") },
+        )
+        extras.forEach { extra ->
+            val state = importVisit(related("visit-doc-1", extra = extra))
+            assertEquals(1, state.documentEntries().single().attachmentIds.size)
+            assertTrue(state.visit().attachmentIds.isEmpty())
+        }
+        // A detail inside the attachment or the context is kept too.
+        val creation = importVisit(related("visit-doc-1").let { r ->
+            val item = r.array("content").single().jsonObject
+            JsonObject(r + ("content" to buildJsonArray { add(JsonObject(item + ("attachment" to JsonObject(item.obj("attachment") + ("creation" to JsonPrimitive("2026-11-03")))))) }))
+        })
+        assertEquals(1, creation.documentEntries().size)
+        val period = importVisit(related("visit-doc-1") { putJsonObject("context") { putJsonArray("related") { add(buildJsonObject { put("reference", "Encounter/visit") }) }; putJsonObject("period") { put("start", "2026-11-03") } } })
+        assertEquals(1, period.documentEntries().size)
+        // Exactly what the export writes is folded into the consultation.
+        val plain = importVisit(related("visit-doc-1"))
+        assertTrue(plain.documentEntries().isEmpty())
+        assertEquals(1, plain.visit().attachmentIds.size)
+    }
+    @Test fun relatedDocumentWithoutItsBinaryStaysADocument() {
+        val state = importVisit(related("visit-doc-1"), binaries = emptyMap())
+        assertEquals(1, state.documentEntries().size)
+        assertTrue(state.visit().attachmentIds.isEmpty())
+        assertTrue(state.documents.isEmpty())
+    }
+    @Test fun twoRelatedDocumentsAttachEachPdfOnce() {
+        val other = "%PDF-1.4\nresultats".toByteArray()
+        val state = importVisit(related("visit-doc-1"), related("visit-doc-2", "b2"), related("visit-doc-3"), binaries = mapOf("b1" to visitPdf, "b2" to other))
+        assertTrue(state.documentEntries().isEmpty())
+        assertEquals(listOf(visitPdf, other).map { Crypto.sha256(it) }, state.visit().attachmentIds.map { id -> state.documents.single { it.id == id }.sha256 })
+        assertEquals(2, state.documents.size)
+    }
+    @Test fun malformedContextKeepsTheDocument() {
+        val contexts: List<JsonObjectBuilder.() -> Unit> = listOf(
+            { put("context", "Encounter/visit") },
+            { putJsonObject("context") { put("related", "Encounter/visit") } },
+            { putJsonObject("context") { putJsonArray("related") { add(JsonPrimitive("Encounter/visit")) } } },
+            { putJsonObject("context") { putJsonArray("related") { add(buildJsonObject { put("reference", 5) }) } } },
+            { putJsonObject("context") { putJsonArray("related") { add(buildJsonObject { putJsonObject("reference") { put("reference", "Encounter/visit") } }) } } },
+            { putJsonObject("context") { putJsonArray("related") { } } },
+        )
+        contexts.forEach { context ->
+            val state = importVisit(related("visit-doc-1", extra = context))
+            assertEquals(1, state.documentEntries().single().attachmentIds.size)
+            assertTrue(state.visit().attachmentIds.isEmpty())
+        }
+    }
 }

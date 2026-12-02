@@ -134,11 +134,12 @@ object Fhir {
         // A Binary an attachment links to is stored once, as the attachment's document, only when it became one (a PDF);
         // any other linked Binary (an image…) is kept as its own record, like a Binary nothing links to.
         val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.filter { it in preview.binaries }.toSet()
-        // A DocumentReference whose PDFs all came in the file and which points to a record of the same file and patient (as
-        // [export] writes a consultation's PDF) gives that record its PDFs instead of becoming a document of its own.
+        // A DocumentReference shaped exactly as [export] writes a record's PDF, whose PDFs all came in the file and which points
+        // to a record of the same file and patient, gives that record its PDFs instead of becoming a document of its own.
+        // Anything more (a type, a description, an author…) would be lost in the record: such a document stays one.
         val byKey = preview.resources.associateBy { it.key }
         val carried = mutableMapOf<String, List<JsonObject>>(); val absorbed = mutableSetOf<String>()
-        preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" }.forEach { item ->
+        preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" && onlyRelatedPdfs(it.resource) }.forEach { item ->
             val target = item.resource.obj("context").array("related").firstNotNullOfOrNull { ref ->
                 byKey[(ref as? JsonObject)?.text("reference")]?.takeIf { it.patient == item.patient && it.resource.text("resourceType") !in shared + setOf("Patient", "List", "Binary", "DocumentReference") }
             } ?: return@forEach
@@ -309,6 +310,15 @@ object Fhir {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") { output.forEach { r -> add(buildJsonObject { put("fullUrl", "https://carnet.invalid/fhir/${r.text("resourceType")}/${r.text("id")}"); put("resource", r) }) } }
         }
+    }
+    /** Whether a DocumentReference holds nothing beyond what [export] writes for the PDF of another record. */
+    private fun onlyRelatedPdfs(r: JsonObject): Boolean {
+        fun JsonElement?.only(vararg keys: String) = this is JsonObject && this.keys.all { it in keys }
+        val content = r["content"] as? JsonArray; val related = r.obj("context")["related"] as? JsonArray
+        return r.only("resourceType", "id", "status", "subject", "content", "context") && r.text("status") == "current" &&
+            (r["subject"] == null || r["subject"].only("reference")) &&
+            !content.isNullOrEmpty() && content.all { it.only("attachment") && (it as JsonObject)["attachment"].only("contentType", "url", "title", "size") } &&
+            r["context"].only("related") && related?.size == 1 && related.single().only("reference")
     }
     /** Attachments of a resource: DocumentReference content and DiagnosticReport presented form. */
     fun attachments(r: JsonObject): List<JsonObject> = when (r.text("resourceType")) {
