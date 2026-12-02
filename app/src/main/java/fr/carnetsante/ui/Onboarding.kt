@@ -47,7 +47,7 @@ import fr.carnetsante.health.HealthChoices
     // Replaying the tour must not move an existing Health Connect link to the profile on screen.
     val healthProfile = ui.snapshot.sync.profileId.ifEmpty { ui.selectedProfile }
     OnboardingScreen(
-        step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == healthProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message,
+        step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == healthProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message, syncing = ui.syncing,
         onNext = { advance() }, onSkip = { vm.message(null); vm.onboarding.finish() }, onCreateProfile = { profileForm = true }, onRestore = { onPick("restore") },
         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms,
         onAllowAllHealth = { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) },
@@ -60,7 +60,7 @@ import fr.carnetsante.health.HealthChoices
 @Composable fun OnboardingScreen(
     step: OnboardingStep, index: Int, count: Int, profileName: String, access: ReminderAccess, healthAsked: Boolean, busy: Boolean, message: String?,
     onNext: () -> Unit, onSkip: () -> Unit, onCreateProfile: () -> Unit, onRestore: () -> Unit,
-    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onAllowAllHealth: () -> Unit,
+    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onAllowAllHealth: () -> Unit, syncing: Boolean = false,
 ) {
     val page = when (step) {
         WELCOME -> OnboardingPage(Icons.Outlined.HealthAndSafety, "Bienvenue dans votre carnet", "Quelques étapes pour le préparer. Tout reste modifiable ensuite dans Profil et réglages.",
@@ -122,6 +122,9 @@ import fr.carnetsante.health.HealthChoices
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             message?.let { Notice(it) }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            // The first exchange can take minutes: it goes on in the background and the tour carries on.
+            else if (syncing) Text("Synchronisation Health Connect en cours en arrière-plan. Vous pouvez continuer.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = page.onPrimary, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(page.primary, style = MaterialTheme.typography.titleMedium)

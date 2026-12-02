@@ -102,7 +102,7 @@ import fr.carnetsante.health.HealthChoices
                 }
                 HorizontalDivider()
                 ActionItem(Icons.Outlined.VerifiedUser, "Autoriser les types enregistrés", "Ouvre la demande d'autorisation Health Connect", enabled = !ui.busy && linked, onClick = onPermission)
-                ActionItem(Icons.Outlined.Sync, "Synchroniser maintenant", "Dernier échange : ${ui.snapshot.sync.lastSync.ifBlank { "aucun" }.let { if (it == "aucun") it else Dates.display(it, short = true) }}", enabled = !ui.busy && linked, onClick = vm::sync)
+                ActionItem(Icons.Outlined.Sync, "Synchroniser maintenant", if (ui.syncing) "Synchronisation en cours…" else "Dernier échange : ${ui.snapshot.sync.lastSync.ifBlank { "aucun" }.let { if (it == "aucun") it else Dates.display(it, short = true) }}", enabled = !ui.busy && !ui.syncing && linked, onClick = vm::sync)
                 ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, if (vm.health.available()) "Ouvrir Health Connect" else "Installer Health Connect", onClick = onHealthSettings)
             }
     
