@@ -18,7 +18,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
-data class OutputFile(val file: File, val mime: String, val backup: Boolean = false)
+data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
 /** What Android allows for reminders, read by the view model: the screens never read permissions themselves. */
@@ -289,8 +289,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val file = File(context.cacheDir, "exports/${newId()}/$filename")
         try {
             withContext(Dispatchers.IO) { file.parentFile!!.mkdirs() }
+            // Taken before the vault is read: a change made while the backup is written or saved is not in it and stays counted.
+            val changes = if (backup) backups.state.value.changes else 0
             write(file)
-            val output = OutputFile(file, mime, backup)
+            val output = OutputFile(file, mime, backup, changes)
             pendingOutput = output; mutableOutput.value = output
             viewModelScope.launch { delay(10 * 60 * 1000L); withContext(Dispatchers.IO) { file.parentFile?.deleteRecursively() } }
         } finally {
@@ -309,7 +311,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     context.contentResolver.openOutputStream(uri, "wt")?.use { sink -> output.file.inputStream().use { it.copyTo(sink) } } ?: error("Destination inaccessible.")
                     written = true
                 }
-                backups.update { BackupPolicy.afterOutput(it, output.backup, saved = uri != null && written, LocalDate.now()) }
+                backups.update { BackupPolicy.afterOutput(it, output.backup, saved = uri != null && written, LocalDate.now(), captured = output.changes) }
                 message(if (uri == null) "Export annulé." else "Fichier enregistré.")
             } catch (e: Exception) { message("Enregistrement impossible. Vérifiez la destination.") }
             finally { withContext(Dispatchers.IO) { output.file.parentFile?.deleteRecursively() } }

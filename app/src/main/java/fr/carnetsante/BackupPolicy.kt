@@ -19,9 +19,12 @@ object BackupPolicy {
     }
     fun changed(state: BackupState): BackupState = state.copy(changes = state.changes + 1)
     fun snoozed(state: BackupState, today: LocalDate): BackupState = state.copy(snoozedUntilDay = today.toEpochDay() + SNOOZE_DAYS)
-    /** Only a backup that was really written counts: a cancelled or failed save, or any other export, leaves the state as it is. */
-    fun afterOutput(state: BackupState, backup: Boolean, saved: Boolean, today: LocalDate): BackupState =
-        if (backup && saved) BackupState(lastDay = today.toEpochDay(), changes = 0, snoozedUntilDay = null) else state
+    /**
+     * Only a backup that was really written counts: a cancelled or failed save, or any other export, leaves the state as it is.
+     * [captured] is the change count when the backup was generated: changes made since are not in it and stay counted.
+     */
+    fun afterOutput(state: BackupState, backup: Boolean, saved: Boolean, today: LocalDate, captured: Int = state.changes): BackupState =
+        if (backup && saved) BackupState(lastDay = today.toEpochDay(), changes = (state.changes - captured).coerceAtLeast(0), snoozedUntilDay = null) else state
 
     fun lastLabel(state: BackupState, today: LocalDate): String {
         val last = state.lastDay ?: return "Aucune sauvegarde"

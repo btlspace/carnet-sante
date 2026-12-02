@@ -34,6 +34,12 @@ class BackupPolicyTest {
         assertEquals(s, afterOutput(s, backup = true, saved = false, today)); assertEquals(s, afterOutput(s, backup = false, saved = true, today))
         assertEquals(BackupState(d(0), 0, null), afterOutput(s.copy(snoozedUntilDay = d(-3)), backup = true, saved = true, today))
     }
+    @Test fun changesMadeWhileTheBackupIsSavedStayCounted() {
+        // Generated at 5 changes, 2 more before the copy to the chosen file ends.
+        assertEquals(BackupState(d(0), 2, null), afterOutput(BackupState(d(40), changes = 7, snoozedUntilDay = d(-3)), backup = true, saved = true, today, captured = 5))
+        assertEquals(BackupState(d(0), 0, null), afterOutput(BackupState(d(40), changes = 3), backup = true, saved = true, today, captured = 5))
+        assertEquals(BackupState(d(40), changes = 7), afterOutput(BackupState(d(40), changes = 7), backup = true, saved = false, today, captured = 5))
+    }
     @Test fun labels() {
         assertEquals("Aucune sauvegarde", lastLabel(BackupState(), today)); assertEquals("Dernière sauvegarde aujourd'hui", lastLabel(BackupState(d(0)), today))
         assertEquals("Dernière sauvegarde hier", lastLabel(BackupState(d(1)), today)); assertEquals("Dernière sauvegarde il y a 47 jours", lastLabel(BackupState(d(47)), today))
