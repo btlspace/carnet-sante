@@ -30,7 +30,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 ## Rappels de médicaments
 - [ ] Traitement en cours, rappel discret à H+2 min, écran éteint : notification « Rappel de prise · Prévue à HH:MM », aucun nom visible sur l'écran verrouillé.
 - [ ] `adb shell dumpsys deviceidle force-idle` puis attente de l'heure : la notification arrive (heure exacte autorisée) ou à quelques minutes près (refusée, avis dans Profil et réglages → Réglages).
-- [ ] « Pris » sur la notification, coffre verrouillé, puis déverrouillage : une prise apparaît dans « Prises du jour », une seule même après un second « Pris ».
+- [ ] « Pris » sur la notification, coffre verrouillé, puis déverrouillage : une prise apparaît dans « Aujourd'hui » d'Accueil, une seule même après un second « Pris ».
 - [ ] « Plus tard » : la notification revient 10 minutes après.
 - [ ] Rappels à 08:00 et 08:30 : « Plus tard » sur 08:00, puis prise de 08:30 notée dans « Aujourd'hui » d'Accueil : le rappel de 08:00 revient quand même 10 minutes après ; noter la prise de 08:00 dans Accueil annule son « Plus tard ».
 - [ ] Redémarrage du téléphone, puis changement manuel de fuseau horaire : le rappel suivant sonne à l'heure locale prévue.
