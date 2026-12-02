@@ -73,11 +73,12 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
 
 /**
  * The cards of one kind: search, list and « Ajouter ». A card opens its details, where it is completed. Practitioners and
- * facilities are shared by the family; medications are the selected profile's.
+ * facilities are shared by the family; medications are the selected profile's. [openKey] opens that card at once, as
+ * the stock alert of the home page does: closing it then goes back where the alert was.
  */
-@Composable fun DirectoryListScreen(ui: UiState, vm: CarnetViewModel, kind: DirectoryKind, onBack: () -> Unit, onAllowNotifications: () -> Unit) {
+@Composable fun DirectoryListScreen(ui: UiState, vm: CarnetViewModel, kind: DirectoryKind, onBack: () -> Unit, onAllowNotifications: () -> Unit, openKey: String? = null) {
     var query by remember { mutableStateOf("") }
-    var openedKey by remember { mutableStateOf<String?>(null) }
+    var openedKey by remember(openKey) { mutableStateOf(openKey) }
     var adding by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val cards = remember(ui.snapshot, ui.selectedProfile, kind) { Directory.cards(ui.snapshot, kind, ui.selectedProfile) }
@@ -121,7 +122,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     // Found again after each change: a rename or a merge gives the card another key.
     // While a save is running the card may have no key yet: the last one shown stays open meanwhile.
     val last = remember { arrayOfNulls<DirectoryCard>(1) }
-    openedKey?.let { key -> (cards.find { it.key == key }?.also { last[0] = it } ?: last[0]?.takeIf { ui.busy })?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) } }
+    openedKey?.let { key -> (cards.find { it.key == key }?.also { last[0] = it } ?: last[0]?.takeIf { ui.busy })?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { if (openKey != null && openedKey == openKey) onBack() else openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) } }
     if (adding) DirectoryForm(null, kind, ui.selectedProfile, onDismiss = { adding = false }) { item, _ -> vm.saveDirectoryItem(item); adding = false; openedKey = item.id }
 }
 

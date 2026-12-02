@@ -32,6 +32,8 @@ import fr.carnetsante.core.*
 @Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit = {}) {
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var directoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    // The card to open with the directory list, when the stock alert names it.
+    var directoryKey by rememberSaveable { mutableStateOf<String?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
     var dossiers by rememberSaveable { mutableStateOf(false) }
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -42,10 +44,10 @@ import fr.carnetsante.core.*
     var editing by remember { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
     val directory = directoryName?.let { DirectoryKind.valueOf(it) }
-    BackHandler(enabled = category != null || dossiers || directory != null) { if (dossiers) dossiers = false else if (directory != null) directoryName = null else categoryName = null }
+    BackHandler(enabled = category != null || dossiers || directory != null) { if (dossiers) dossiers = false else if (directory != null) { directoryName = null; directoryKey = null } else categoryName = null }
     when {
         dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })
-        directory != null -> DirectoryListScreen(ui, vm, directory, onBack = { directoryName = null }, onAllowNotifications)
+        directory != null -> DirectoryListScreen(ui, vm, directory, onBack = { directoryName = null; directoryKey = null }, onAllowNotifications, openKey = directoryKey)
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
             // The bottom padding leaves the last card clear of the "Ajouter" button.
@@ -62,7 +64,8 @@ import fr.carnetsante.core.*
                     }
                 }
                 if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
-                else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
+                else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name },
+                    onMedication = { directoryKey = it.key; directoryName = DirectoryKind.MEDICATION.name }) { detailId = it }
             }
             ExtendedFloatingActionButton(
                 onClick = { if (!ui.busy) adding = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
@@ -92,7 +95,9 @@ internal fun boosterText(due: VaccineDue, today: LocalDate): String {
     }
 }
 
-private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onOpen: (String) -> Unit) {
+private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onMedication: (DirectoryCard) -> Unit, onOpen: (String) -> Unit) {
+    val lowStock = StockAlert.of(ui.snapshot, ui.selectedProfile, LocalDate.now())
+    if (lowStock.isNotEmpty()) item("low-stock") { LowStockAlertCard(lowStock, onMedication) }
     item("essentials") {
         CarnetCard {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
