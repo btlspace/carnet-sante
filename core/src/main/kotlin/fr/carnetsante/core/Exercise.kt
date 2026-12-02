@@ -37,7 +37,8 @@ object Exercise {
             distanceMeters?.let { put("distance", JsonPrimitive(it)) }; put("metrics", JsonPrimitive(true))
         })
         val ext = JsonObject((old ?: buildJsonObject { put("url", "https://carnet.invalid/fhir/StructureDefinition/$EXTENSION") }) + ("valueString" to JsonPrimitive(merged.toString())))
-        val list = if (index >= 0) extensions.mapIndexed { i, e -> if (i == index) ext else e ?: JsonNull } else entry.resource.array("extension") + ext
+        val original = entry.resource.array("extension")
+        val list = if (index >= 0) original.mapIndexed { i, e -> if (i == index) ext else e } else original + ext
         return entry.copy(resource = JsonObject(entry.resource + ("extension" to JsonArray(list))))
     }
 

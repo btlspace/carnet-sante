@@ -26,10 +26,10 @@ class ExerciseTest {
         assertNull(d.type); assertNull(d.calories); assertFalse(d.measured)
     }
     @Test fun withMetricsKeepsStagesAndType() {
-        val e = ext(session("2026-12-01T10:00:00Z", 30), Json.parseToJsonElement("""{"exerciseType":8,"stages":[1]}""").jsonObject)
+        val e = ext(session("2026-12-01T10:00:00Z", 30), Json.parseToJsonElement("""{"exerciseType":8,"stages":[{"start":"2026-12-01T10:00:00Z","end":"2026-12-01T10:10:00Z","stage":5}]}""").jsonObject)
         val d = Exercise.details(Exercise.withMetrics(e, null, 400.0, 3000.0))
         assertEquals(8, d.type); assertNull(d.activeCalories); assertEquals(400.0, d.calories); assertEquals(3000.0, d.distanceMeters); assertTrue(d.measured)
-        assertTrue(Sleep.stages(Exercise.withMetrics(e, 1.0, null, null)).isEmpty()); // stages entries are not valid stage objects, but the key survives
+        assertTrue(Sleep.stages(Exercise.withMetrics(e, 1.0, null, null)).isNotEmpty())
         val plain = Exercise.withMetrics(session("2026-12-01T10:00:00Z", 30), 10.0, null, null)
         assertEquals(10.0, Exercise.details(plain).calories)
     }

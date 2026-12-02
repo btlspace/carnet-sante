@@ -102,7 +102,7 @@ object Sleep {
         }
         val staged = nights.mapNotNull { it.stages }
         val sleep = staged.sumOf { it.deep + it.light + it.rem }
-        fun percent(part: Long) = if (sleep > 0) (part * 100 / sleep).toInt() else null
+        fun percent(part: Long) = if (sleep > 0) Math.round(part * 100.0 / sleep).toInt() else null
         return SleepStats(withSessions.size, if (withSessions.isEmpty()) 0 else withSessions.sumOf { it.asleepMinutes } / withSessions.size,
             clock({ it.first }, true), clock({ it.second }, false), percent(staged.sumOf { it.deep }), percent(staged.sumOf { it.rem }))
     }

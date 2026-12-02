@@ -88,7 +88,7 @@ class SleepTest {
         val staged = withStages(session("2026-11-30T23:00:00+01:00", 480), Triple("2026-11-30T22:00:00Z", "2026-11-30T23:00:00Z", 5), Triple("2026-11-30T23:00:00Z", "2026-12-01T04:00:00Z", 4), Triple("2026-12-01T04:00:00Z", "2026-12-01T06:00:00Z", 6))
         val plain = session("2026-12-01T23:00:00+01:00", 420, Source.MANUAL)
         val st = Sleep.stats(Sleep.nights(state(staged, plain), "p1", d("2026-12-01"), d("2026-12-02"), paris), paris)
-        assertEquals(2, st.nights); assertEquals(12, st.deepPercent); assertEquals(25, st.remPercent)
+        assertEquals(2, st.nights); assertEquals(13, st.deepPercent); assertEquals(25, st.remPercent)
         val none = Sleep.stats(Sleep.nights(state(plain), "p1", d("2026-12-02"), d("2026-12-02"), paris), paris)
         assertNull(none.deepPercent); assertNull(none.remPercent)
     }
