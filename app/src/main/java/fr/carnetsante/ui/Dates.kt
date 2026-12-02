@@ -51,6 +51,20 @@ object Dates {
         return if (local != null && day == local.toLocalDate() && time.withSecond(0).withNano(0) == local.toLocalTime().withSecond(0).withNano(0)) prior else dateTime(day, time, zone)
     }
 
+    /**
+     * The month and year a form's « Mois » and « Année » choices start from: those of the stored date [prior], whatever its
+     * precision (a date-time read in [zone]); January of that year for a year only; [today] for a new entry or an
+     * unreadable date.
+     */
+    fun monthYear(prior: String?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): YearMonth {
+        val text = prior?.trim().orEmpty()
+        return when (text.length) {
+            4 -> runCatching { Year.parse(text).atMonth(1) }.getOrNull()
+            7 -> runCatching { YearMonth.parse(text) }.getOrNull()
+            else -> localDateTime(text, zone)?.let { YearMonth.from(it) }
+        } ?: YearMonth.from(today)
+    }
+
     /** Local date and time of a FHIR dateTime, as the user would read it on this device. */
     fun localDateTime(value: String, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
         runCatching { OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDateTime() }.getOrNull()
