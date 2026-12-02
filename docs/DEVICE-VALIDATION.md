@@ -53,7 +53,7 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 ### Sauvegarde
 - [ ] Carte de sauvegarde : elle apparaît dans le Carnet sur un carnet neuf dès le premier profil créé (suggestion discrète).
 - [ ] « Plus tard » masque la carte pendant 7 jours ; elle revient ensuite.
-- [ ] La carte devient insistante après 30 jours sans sauvegarde ou 20 modifications.
+- [ ] La carte devient insistante après 30 jours avec au moins une modification depuis la dernière sauvegarde, ou après 20 modifications.
 - [ ] La carte disparaît après une sauvegarde enregistrée ; la date de la dernière sauvegarde figure dans Réglages.
 - [ ] Le sélecteur de fichier est annulé : la carte reste affichée et la date ne change pas.
 - [ ] Sauvegarde puis restauration (installation neuve) d'un carnet contenant plusieurs PDF : tous s'ouvrent, aucune perte.

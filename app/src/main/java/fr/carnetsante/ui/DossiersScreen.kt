@@ -28,7 +28,7 @@ import fr.carnetsante.core.*
     val folder = dossiers.find { it.id == opened }
     BackHandler { if (folder != null) opened = null else onBack() }
     Column(Modifier.fillMaxSize()) {
-    if (folder == null) SubHeader("Dossiers de suivi", onBack, subtitle = "Reliez les étapes d'un même suivi : rendez-vous, documents et résultats.")
+    if (folder == null) SubHeader("Dossiers de suivi", onBack, subtitle = "Rendez-vous, documents et résultats d'un même suivi.")
     LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (folder == null) {
             if (dossiers.isEmpty()) item("empty") {
