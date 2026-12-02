@@ -109,8 +109,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var professional by remember { mutableStateOf(prior?.practitioner.orEmpty()) }
     var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
-    var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: it.resource.array("component").firstOrNull()?.jsonObject?.obj("valueQuantity")?.text("value") }.orEmpty()) }
-    var second by remember { mutableStateOf(prior?.resource?.array("component")?.getOrNull(1)?.jsonObject?.obj("valueQuantity")?.text("value").orEmpty()) }
+    var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty()) }
+    var second by remember { mutableStateOf(prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty()) }
     var details by remember { mutableStateOf(prior?.let(Clinical::details).orEmpty()) }
     var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by remember { mutableStateOf("") }

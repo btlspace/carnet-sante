@@ -439,6 +439,21 @@ object Clinical {
     }
 
     fun value(entry: Entry): Double? = (entry.resource.obj("valueQuantity")["value"] as? JsonPrimitive)?.doubleOrNull
+
+    /** LOINC codes of the systolic and diastolic components of a blood pressure, in the order they are read. */
+    private val PRESSURE_CODES = listOf("8480-6", "8462-4")
+
+    /**
+     * The quantities of an observation's components, in the order they are read: systolic then diastolic when both are
+     * coded (an imported observation may list diastolic first), array order otherwise.
+     */
+    fun componentQuantities(entry: Entry): List<JsonObject> {
+        val components = entry.resource.array("component").mapNotNull { it as? JsonObject }
+        fun code(c: JsonObject) = c.obj("code").array("coding").mapNotNull { (it as? JsonObject)?.text("code") }
+        val pressure = PRESSURE_CODES.map { code -> components.find { code in code(it) } }
+        val ordered = if (pressure.all { it != null }) pressure.filterNotNull() else components
+        return ordered.mapNotNull { it["valueQuantity"] as? JsonObject }
+    }
     fun unit(entry: Entry): String = entry.resource.obj("valueQuantity").text("unit")
     fun summary(entry: Entry): String {
         if (entry.category in Journal.categories) return Journal.summary(entry)
@@ -448,7 +463,7 @@ object Clinical {
         }
         val value = value(entry)
         if (value != null) return "${format(value)} ${unit(entry)}".trim()
-        val parts = entry.resource.array("component").mapNotNull { (it as? JsonObject)?.obj("valueQuantity")?.get("value")?.jsonPrimitive?.doubleOrNull }
+        val parts = componentQuantities(entry).mapNotNull { (it["value"] as? JsonPrimitive)?.doubleOrNull }
         if (parts.size == 2) return "${format(parts[0])} / ${format(parts[1])} mmHg"
         // An imported observation may hold a text or a coded value instead of a number.
         val r = entry.resource

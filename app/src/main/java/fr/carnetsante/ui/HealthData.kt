@@ -370,7 +370,7 @@ object HealthData {
     /** Numeric values of a reading as recorded, in its own unit: one value, or systolic and diastolic for blood pressure. */
     private fun rawValues(entry: Entry): List<Double> = quantities(entry).mapNotNull { it.text("value").toDoubleOrNull() }
     private fun quantities(entry: Entry): List<JsonObject> = (entry.resource["valueQuantity"] as? JsonObject)?.let { listOf(it) }
-        ?: entry.resource.array("component").mapNotNull { (it as? JsonObject)?.get("valueQuantity") as? JsonObject }
+        ?: Clinical.componentQuantities(entry)
 
     /**
      * Numeric values of a reading in the app's unit for its type (what charts and statistics use): converted when the

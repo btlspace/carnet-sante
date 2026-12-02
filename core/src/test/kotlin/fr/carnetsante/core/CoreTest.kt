@@ -158,4 +158,10 @@ class CoreTest {
         }
         assertTrue(state.entries.none { it.resource.text("resourceType") == "Binary" })
     }
+    @Test fun aPressureListingDiastolicFirstReadsSystolicFirst() {
+        val e = Clinical.create("p", ClinicalInput(Category.MEASURE, "Tension", "2026-11-17T08:00:00+01:00", measure = "BloodPressure", value = "120", secondValue = "80"))
+        val reversed = e.copy(resource = JsonObject(e.resource + ("component" to JsonArray(e.resource.array("component").reversed()))))
+        assertEquals("120 / 80 mmHg", Clinical.summary(reversed))
+        assertEquals(listOf("120", "80"), Clinical.componentQuantities(reversed).map { it.text("value").removeSuffix(".0") })
+    }
 }

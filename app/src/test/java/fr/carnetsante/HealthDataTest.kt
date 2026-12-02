@@ -76,6 +76,21 @@ class HealthDataTest {
         assertEquals("120 / 80 mmHg", HealthData.summary(a))
     }
 
+    @Test fun anImportedPressureListingDiastolicFirstIsReadSystolicFirst() {
+        val manual = reading("BloodPressure", "2026-11-17T08:00:00+01:00", "130", second = "90")
+        val reversed = reading("BloodPressure", "2026-11-17T20:00:00+01:00", "120", second = "80").let { e ->
+            e.copy(source = Source.FHIR, resource = JsonObject(e.resource + ("component" to kotlinx.serialization.json.JsonArray(e.resource.array("component").reversed()))))
+        }
+        assertEquals("8462-4", reversed.resource.array("component").first().let { it as JsonObject }.obj("code").array("coding").first().let { it as JsonObject }.text("code"))
+        assertEquals(listOf(120.0, 80.0), HealthData.values(reversed))
+        assertEquals(listOf(125.0, 85.0), HealthData.chartPoints(listOf(manual, reversed), paris).single().second)
+        assertEquals("120 / 80 mmHg", HealthData.summary(reversed))
+        // Without codes, the array order is all there is.
+        val uncoded = reversed.copy(resource = JsonObject(reversed.resource + ("component" to kotlinx.serialization.json.JsonArray(
+            reversed.resource.array("component").map { JsonObject((it as JsonObject) - "code") }))))
+        assertEquals(listOf(80.0, 120.0), HealthData.values(uncoded))
+    }
+
     @Test fun importedObservationIsRecognisedByLoincCode() {
         val e = reading("Weight", "2026-11-17", "64.2").copy(healthType = "", source = Source.FHIR)
         assertEquals("Weight", HealthData.measureType(e))
