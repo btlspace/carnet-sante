@@ -110,7 +110,7 @@ class ExportSelectionTest {
         extra()
     }
     /** Imports a file with Alice, her consultation, [references] and the PDFs [binaries]. */
-    private fun importVisit(vararg references: JsonObject, binaries: Map<String, ByteArray> = mapOf("b1" to visitPdf)): Snapshot {
+    private fun importVisit(vararg references: JsonObject, binaries: Map<String, ByteArray> = mapOf("b1" to visitPdf), into: Snapshot = Snapshot(profiles = listOf(a)), replaceConflicts: Boolean = false): Snapshot {
         val raw = buildJsonObject {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") {
@@ -121,7 +121,7 @@ class ExportSelectionTest {
                 binaries.forEach { (id, bytes) -> resource(buildJsonObject { put("resourceType", "Binary"); put("id", id); put("contentType", "application/pdf"); put("data", java.util.Base64.getEncoder().encodeToString(bytes)) }) }
             }
         }
-        return Fhir.apply(Snapshot(profiles = listOf(a)), Fhir.preview(raw.toString()), mapOf("Patient/p" to "a")).validate()
+        return Fhir.apply(into, Fhir.preview(raw.toString()), mapOf("Patient/p" to "a"), replaceConflicts).validate()
     }
     private fun Snapshot.visit() = entries.single { it.resource.text("resourceType") == "Encounter" }
     private fun Snapshot.documentEntries() = entries.filter { it.resource.text("resourceType") == "DocumentReference" }
@@ -180,5 +180,24 @@ class ExportSelectionTest {
             assertEquals(1, state.documentEntries().single().attachmentIds.size)
             assertTrue(state.visit().attachmentIds.isEmpty())
         }
+    }
+    @Test fun pdfAddedToAnUnchangedRecordIsReimportedOnce() {
+        val other = "%PDF-1.4\nresultats".toByteArray()
+        val first = importVisit(related("visit-doc-1"))
+        // The source vault gave the consultation a second PDF: its resource is unchanged, only a DocumentReference is new.
+        val both = mapOf("b1" to visitPdf, "b2" to other)
+        listOf(false, true).forEach { replace ->
+            val second = importVisit(related("visit-doc-1"), related("visit-doc-2", "b2"), binaries = both, into = first, replaceConflicts = replace)
+            val visit = second.visit()
+            assertEquals(listOf(visitPdf, other).map { Crypto.sha256(it) }, visit.attachmentIds.map { id -> second.documents.single { it.id == id }.sha256 })
+            assertEquals(first.visit().version + 1, visit.version)
+            assertEquals(first.visit().id, visit.id)
+            assertEquals(2, second.documents.size)
+            assertTrue(second.documentEntries().isEmpty())
+            // The same file again changes nothing, not even the version.
+            assertEquals(second, importVisit(related("visit-doc-1"), related("visit-doc-2", "b2"), binaries = both, into = second, replaceConflicts = replace))
+        }
+        // A PDF already on the record, sent under another Binary, is not attached twice.
+        assertEquals(first, importVisit(related("visit-doc-1", "b9"), binaries = mapOf("b9" to visitPdf), into = first))
     }
 }
