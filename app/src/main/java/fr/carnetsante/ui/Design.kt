@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -89,17 +90,18 @@ import java.util.Locale
         color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
 }
 
-enum class TagTone { ALERT, ACTIVE, NEUTRAL }
+enum class TagTone { CRITICAL, ALERT, ACTIVE, NEUTRAL }
 
-/** Status pill: a word, and an icon when the status matters, so the meaning never rests on colour alone. */
-@Composable fun StatusTag(text: String, tone: TagTone = TagTone.NEUTRAL, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+/** Status pill: a word, and an icon when the status matters, so the meaning never rests on colour alone. [description], when given, is read instead of the short visible word. */
+@Composable fun StatusTag(text: String, tone: TagTone = TagTone.NEUTRAL, icon: ImageVector? = null, modifier: Modifier = Modifier, description: String? = null) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (tone) {
+        TagTone.CRITICAL -> scheme.error to scheme.onError
         TagTone.ALERT -> scheme.errorContainer to scheme.onErrorContainer
         TagTone.ACTIVE -> scheme.secondaryContainer to scheme.onSecondaryContainer
         TagTone.NEUTRAL -> scheme.surfaceContainerHigh to scheme.onSurface
     }
-    Surface(color = container, contentColor = content, shape = CircleShape, modifier = modifier) {
+    Surface(color = container, contentColor = content, shape = CircleShape, modifier = if (description != null) modifier.clearAndSetSemantics { contentDescription = description } else modifier) {
         Row(Modifier.padding(start = if (icon != null) 6.dp else 10.dp, end = 10.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             icon?.let { Icon(it, null, Modifier.size(14.dp)) }
             Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -115,10 +117,11 @@ private fun interpretationLabel(code: String) = Vocabulary.interpretations.first
         "H" -> StatusTag("Élevé", TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
         "L" -> StatusTag("Bas", TagTone.ALERT, Icons.Outlined.ArrowDownward, modifier)
         "A" -> StatusTag("Anormal", TagTone.ALERT, Icons.Outlined.PriorityHigh, modifier)
-        // Critical codes from an imported file keep their own wording, the same as in the PDF (Vocabulary.interpretations).
-        "HH" -> StatusTag(interpretationLabel("HH"), TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
-        "LL" -> StatusTag(interpretationLabel("LL"), TagTone.ALERT, Icons.Outlined.ArrowDownward, modifier)
-        "AA" -> StatusTag(interpretationLabel("AA"), TagTone.ALERT, Icons.Outlined.PriorityHigh, modifier)
+        // Critical codes from an imported file: a short word so the value keeps its room, the solid error fill for severity,
+        // and the full wording of the PDF (Vocabulary.interpretations) read out by TalkBack.
+        "HH" -> StatusTag("Très élevé", TagTone.CRITICAL, Icons.Outlined.ArrowUpward, modifier, interpretationLabel("HH"))
+        "LL" -> StatusTag("Très bas", TagTone.CRITICAL, Icons.Outlined.ArrowDownward, modifier, interpretationLabel("LL"))
+        "AA" -> StatusTag("Anormal", TagTone.CRITICAL, Icons.Outlined.PriorityHigh, modifier, interpretationLabel("AA"))
         "N" -> if (showNormal) StatusTag("Dans les normes", TagTone.ACTIVE, Icons.Outlined.Check, modifier)
     }
 }
