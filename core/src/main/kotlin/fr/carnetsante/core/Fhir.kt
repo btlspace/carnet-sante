@@ -232,10 +232,11 @@ object Fhir {
                 })))
             }
             // A prescription of several medications: one MedicationRequest per line, grouped by the prescription's id.
-            val lines = if (type == "MedicationRequest") Clinical.prescribed(r) else emptyList()
+            // Bridge until the export writes each line's own rules: names of lines 2..n only, `contained` lines are not exported as such.
+            val lines = if (type == "MedicationRequest") Prescriptions.lines(e).drop(1).map { it.medication } else emptyList()
             if (lines.isNotEmpty()) {
                 val others = r.array("extension").filterNot { (it as? JsonObject)?.text("url") == Clinical.PRESCRIBED_EXTENSION }
-                r = JsonObject((r - "extension") + (if (others.isEmpty()) emptyMap() else mapOf("extension" to JsonArray(others))) +
+                r = JsonObject((r - "extension" - "contained") + (if (others.isEmpty()) emptyMap() else mapOf("extension" to JsonArray(others))) +
                     ("groupIdentifier" to buildJsonObject { put("system", "https://carnet.invalid/fhir/prescription"); put("value", e.id) }))
                 lines.forEachIndexed { index, name ->
                     output += JsonObject((r - "dosageInstruction" - "dispenseRequest") + mapOf(

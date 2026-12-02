@@ -1,0 +1,90 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.json.*
+
+/** One medication of a prescription, with its own dose, frequency, duration, renewals and instructions. */
+data class PrescriptionLine(
+    val medication: String, val dose: String = "", val frequency: String = "", val duration: String = "",
+    val renewals: Int = 0, val instructions: String = "",
+) {
+    fun isBlank() = medication.isBlank()
+}
+
+/**
+ * Prescription lines stored in a FHIR MedicationRequest: line 1 in the resource itself, lines 2..n as `contained`
+ * MedicationRequests (ids `l2`, `l3`...). Prescriptions written by older builds (one title, one posology, the other
+ * medications in [Clinical.PRESCRIBED_EXTENSION]) read back as lines too.
+ */
+object Prescriptions {
+    /** Local extension holding the duration of a line (a MedicationRequest has no field for it). */
+    const val DURATION_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/prescription-duration"
+
+    /** The lines of a prescription, in order; blank ones are dropped. */
+    fun lines(entry: Entry): List<PrescriptionLine> {
+        val r = entry.resource
+        val first = read(r).let { if (it.medication.isBlank()) it.copy(medication = entry.title) else it }
+        val contained = r.array("contained").mapNotNull { it as? JsonObject }.filter { it.text("resourceType") == "MedicationRequest" }.map(::read)
+        val legacy = Clinical.prescribed(r).map { PrescriptionLine(it) }
+        return (listOf(first) + contained + legacy).filterNot { it.isBlank() }
+    }
+
+    /** « Ordonnance · A, B », cut at 80 characters. */
+    fun defaultTitle(lines: List<PrescriptionLine>): String {
+        val names = lines.map { it.medication.trim() }.filter { it.isNotEmpty() }
+        if (names.isEmpty()) return "Ordonnance"
+        val title = "Ordonnance · " + names.joinToString(", ")
+        return if (title.length > 80) title.take(80).trimEnd() + "…" else title
+    }
+
+    /** The line's rules on one line: dose · frequency · duration · renewals · instructions, empty parts skipped. */
+    fun summary(line: PrescriptionLine): String = listOf(
+        line.dose, line.frequency, line.duration,
+        when (line.renewals) { 0 -> "non renouvelable"; 1 -> "1 renouvellement"; else -> "${line.renewals} renouvellements" },
+        line.instructions,
+    ).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" · ")
+
+    /**
+     * The non-blank lines to store for [input]. Callers that send no lines (old screens, imports) get one line made of
+     * the title and the former `posology`, `renewals` and `medications` details.
+     */
+    internal fun resolve(input: ClinicalInput): List<PrescriptionLine> {
+        val given = input.lines.filterNot { it.isBlank() }
+        val lines = if (input.lines.isNotEmpty()) given else {
+            val title = input.title.trim()
+            val others = input.details["medications"].orEmpty().lines().map { it.trim() }
+                .filter { it.isNotEmpty() && Vocabulary.key(it) != Vocabulary.key(title) }.distinctBy { Vocabulary.key(it) }
+            listOf(PrescriptionLine(title, dose = input.details["posology"].orEmpty().trim(), renewals = input.details["renewals"]?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0)) +
+                others.map { PrescriptionLine(it) }
+        }.filterNot { it.isBlank() }
+        require(lines.isNotEmpty()) { "Ajoutez au moins un médicament." }
+        return lines
+    }
+
+    /** Writes the fields of line [line] into a MedicationRequest being built. */
+    internal fun write(builder: JsonObjectBuilder, line: PrescriptionLine) = with(builder) {
+        put("medicationCodeableConcept", buildJsonObject { put("text", line.medication.trim()) })
+        val dose = line.dose.trim(); val frequency = line.frequency.trim(); val instructions = line.instructions.trim()
+        if (dose.isNotEmpty() || frequency.isNotEmpty() || instructions.isNotEmpty()) putJsonArray("dosageInstruction") {
+            add(buildJsonObject {
+                if (dose.isNotEmpty()) put("text", dose)
+                if (frequency.isNotEmpty()) putJsonObject("timing") { putJsonObject("code") { put("text", frequency) } }
+                if (instructions.isNotEmpty()) put("patientInstruction", instructions)
+            })
+        }
+        if (line.renewals > 0) putJsonObject("dispenseRequest") { put("numberOfRepeatsAllowed", line.renewals) }
+        val duration = line.duration.trim()
+        if (duration.isNotEmpty()) putJsonArray("extension") { add(buildJsonObject { put("url", DURATION_EXTENSION); put("valueString", duration) }) }
+    }
+
+    private fun read(r: JsonObject): PrescriptionLine {
+        val dosage = r.array("dosageInstruction").firstOrNull() as? JsonObject
+        return PrescriptionLine(
+            medication = r.obj("medicationCodeableConcept").text("text").trim(),
+            dose = dosage?.text("text").orEmpty(),
+            frequency = dosage?.obj("timing")?.obj("code")?.text("text").orEmpty(),
+            duration = r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == DURATION_EXTENSION }?.text("valueString").orEmpty(),
+            renewals = r.obj("dispenseRequest").text("numberOfRepeatsAllowed").toIntOrNull() ?: 0,
+            instructions = dosage?.text("patientInstruction").orEmpty(),
+        )
+    }
+}

@@ -49,6 +49,8 @@ data class ClinicalInput(
     val details: Map<String, String> = emptyMap(),
     /** Results of a laboratory report or measurements of an exam. */
     val results: List<ResultInput> = emptyList(),
+    /** Lines of a prescription: one per medication, each with its own rules. */
+    val lines: List<PrescriptionLine> = emptyList(),
 )
 
 private const val INTERPRETATION = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
@@ -76,7 +78,7 @@ object Clinical {
             attachmentReferences = if (structured) emptyMap() else prior.attachmentReferences)
     }
     fun create(profileId: String, input: ClinicalInput, id: String = newId(), requireResults: Boolean = true): Entry {
-        require(input.title.isNotBlank()) { "Indiquez un titre." }
+        require(input.title.isNotBlank() || input.category == Category.PRESCRIPTION) { "Indiquez un titre." }
         require(validDate(input.date)) { "Date attendue : AAAA, AAAA-MM, AAAA-MM-JJ ou date et heure avec fuseau." }
         if (input.category in Journal.categories) return Journal.create(profileId, input, id)
         val m = measures.single { it.type == input.measure }
@@ -110,6 +112,8 @@ object Clinical {
             Category.INTAKE -> "MedicationAdministration" // handled by Journal.create above
         }
         if (input.category == Category.LAB && requireResults) require(results.isNotEmpty()) { "Ajoutez au moins un résultat, ou importez le compte rendu en PDF." }
+        val prescription = if (input.category == Category.PRESCRIPTION) Prescriptions.resolve(input) else emptyList()
+        val title = if (input.category == Category.PRESCRIPTION) input.title.trim().ifEmpty { Prescriptions.defaultTitle(prescription) } else input.title.trim()
         val resource = buildJsonObject {
             put("resourceType", type); put("id", id)
             val patientField = if (type in setOf("AllergyIntolerance", "Immunization")) "patient" else "subject"
@@ -179,13 +183,18 @@ object Clinical {
                     if (reminder.isNotEmpty() && reminder != "off") putJsonArray("extension") { add(buildJsonObject { put("url", REMINDER_EXTENSION); put("valueCode", reminder) }) }
                 }
                 "MedicationRequest" -> {
-                    put("status", "active"); put("intent", "proposal"); put("medicationCodeableConcept", concept); put("authoredOn", input.date)
+                    put("status", "active"); put("intent", "proposal"); put("authoredOn", input.date)
                     if (input.practitioner.isNotBlank()) putJsonObject("requester") { put("display", input.practitioner.trim()) }
-                    detail("posology").takeIf { it.isNotEmpty() }?.let { p -> putJsonArray("dosageInstruction") { add(buildJsonObject { put("text", p) }) } }
-                    detail("renewals").toIntOrNull()?.let { n -> putJsonObject("dispenseRequest") { put("numberOfRepeatsAllowed", n) } }
-                    // The other lines of the prescription; the export writes each one as its own MedicationRequest of the same group.
-                    detail("medications").lines().filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { names ->
-                        putJsonArray("extension") { names.forEach { n -> add(buildJsonObject { put("url", PRESCRIBED_EXTENSION); put("valueString", n) }) } }
+                    Prescriptions.write(this, prescription.first())
+                    // Lines 2..n are contained requests, each with its own dosage and renewals.
+                    if (prescription.size > 1) putJsonArray("contained") {
+                        prescription.drop(1).forEachIndexed { i, line ->
+                            add(buildJsonObject {
+                                put("resourceType", "MedicationRequest"); put("id", "l${i + 2}"); put("status", "active"); put("intent", "proposal")
+                                putJsonObject("subject") { put("reference", "Patient/$profileId") }
+                                Prescriptions.write(this, line)
+                            })
+                        }
                     }
                 }
                 "AllergyIntolerance" -> {
@@ -240,7 +249,7 @@ object Clinical {
         }
         val normalized = if ("effectivePeriod" in resource && type == "Observation") JsonObject(resource - "effectiveDateTime") else resource
         val measured = input.category in setOf(Category.MEASURE, Category.ACTIVITY)
-        return Entry(id, profileId, input.category, input.title.trim(), input.date, input.notes, input.practitioner, resource = normalized, healthType = if (measured) m.type else "")
+        return Entry(id, profileId, input.category, title, input.date, input.notes, input.practitioner, resource = normalized, healthType = if (measured) m.type else "")
     }
 
     /**
@@ -403,8 +412,9 @@ object Clinical {
                     "times" to foreignTimes(dosage?.obj("timing")?.obj("repeat")?.array("timeOfDay")),
                     "reminder" to r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == REMINDER_EXTENSION }?.text("valueCode").orEmpty().takeIf { it == "on" || it == "named" }.orEmpty())
             }
-            "MedicationRequest" -> mapOf("medications" to prescribed(r).joinToString("\n"), "posology" to (r.array("dosageInstruction").firstOrNull() as? JsonObject)?.text("text").orEmpty(),
-                "renewals" to r.obj("dispenseRequest").text("numberOfRepeatsAllowed"))
+            // Legacy keys: the first line's dose and renewals and the names of the other lines (the form edits lines, see [Prescriptions]).
+            "MedicationRequest" -> Prescriptions.lines(entry).let { lines -> mapOf("medications" to lines.drop(1).joinToString("\n") { it.medication },
+                "posology" to lines.firstOrNull()?.dose.orEmpty(), "renewals" to (lines.firstOrNull()?.renewals?.takeIf { it > 0 }?.toString() ?: r.obj("dispenseRequest").text("numberOfRepeatsAllowed"))) }
             "AllergyIntolerance" -> mapOf("allergyType" to r.text("type"), "allergyCategory" to (r.array("category").firstOrNull() as? JsonPrimitive)?.contentOrNull.orEmpty(),
                 "reaction" to (r.array("reaction").firstOrNull() as? JsonObject)?.array("manifestation")?.firstOrNull()?.jsonObject?.text("text").orEmpty(),
                 "criticality" to r.text("criticality"), "clinicalStatus" to status("clinicalStatus"), "verification" to status("verificationStatus"))
@@ -417,12 +427,12 @@ object Clinical {
         return values.filterValues { it.isNotBlank() }
     }
 
-    /** The other medications of a prescription, written in [PRESCRIBED_EXTENSION]. */
+    /** The other medications of a legacy prescription, written in [PRESCRIBED_EXTENSION] (no longer written; see [Prescriptions]). */
     fun prescribed(r: JsonObject): List<String> = r.array("extension").mapNotNull { it as? JsonObject }.filter { it.text("url") == PRESCRIBED_EXTENSION }.map { it.text("valueString") }.filter { it.isNotBlank() }
     /** Every medication a record names: the title of a treatment or an intake, and every line of a prescription. */
     fun medications(entry: Entry): List<String> = when (entry.category) {
         Category.TREATMENT, Category.INTAKE -> listOf(entry.title)
-        Category.PRESCRIPTION -> listOf(entry.title) + prescribed(entry.resource)
+        Category.PRESCRIPTION -> Prescriptions.lines(entry).map { it.medication }
         else -> emptyList()
     }.filter { it.isNotBlank() }
 
