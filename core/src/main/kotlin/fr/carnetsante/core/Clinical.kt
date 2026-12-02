@@ -92,7 +92,7 @@ object Clinical {
         }
         // Attachment references pointed into the DocumentReference content; a report lists its PDF in presentedForm at export.
         return revised.copy(version = prior.version + 1, publishedId = prior.publishedId, publishedVersion = prior.publishedVersion, attachmentIds = prior.attachmentIds,
-            attachmentReferences = if (structured) emptyMap() else prior.attachmentReferences)
+            attachmentReferences = if (structured) emptyMap() else prior.attachmentReferences, related = prior.related)
     }
     fun create(profileId: String, input: ClinicalInput, id: String = newId(), requireResults: Boolean = true): Entry {
         require(input.title.isNotBlank() || input.category == Category.PRESCRIPTION) { "Indiquez un titre." }

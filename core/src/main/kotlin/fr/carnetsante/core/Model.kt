@@ -36,7 +36,9 @@ fun Snapshot.isAnimal(profileId: String): Boolean = profiles.find { it.id == pro
     val resource: JsonObject, val attachmentIds: List<String> = emptyList(),
     val active: Boolean = true, val version: Long = 1, val healthType: String = "",
     val publishedId: String = "", val publishedVersion: Long = 0,
-    val attachmentReferences: Map<String, String> = emptyMap()
+    val attachmentReferences: Map<String, String> = emptyMap(),
+    /** Ids of other records of the same profile linked to this one; a link is stored on one side only (see [relatedTo]). */
+    val related: List<String> = emptyList(),
 )
 @Serializable data class Document(val id: String = newId(), val profileId: String, val name: String, val sha256: String, val size: Long)
 @Serializable data class Dossier(val id: String = newId(), val profileId: String, val title: String, val notes: String = "")
@@ -73,6 +75,7 @@ fun Snapshot.validate(): Snapshot {
     require(links.distinct().size == links.size && links.all { records[it.entryId] != null && folders[it.dossierId]?.profileId == records[it.entryId]?.profileId }) { "Lien entre profils interdit." }
     // An imported intake keeps its file's reference, which may by chance name an entry of another profile: only intakes entered here are checked.
     require(entries.all { e -> e.category != Category.INTAKE || e.source != Source.MANUAL || Journal.treatmentId(e)?.let { records[it] }?.let { it.profileId == e.profileId } ?: true }) { "Prise liée au traitement d'un autre profil." }
+    validateRelations()
     require(sync.profileId.isEmpty() || sync.profileId in patients)
     require(!isAnimal(sync.profileId)) { "Health Connect ne peut pas être associé au carnet d'un animal." }
     Directory.validate(this)
@@ -107,20 +110,22 @@ fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (
 fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot {
     val e = entries.single { it.id == id }
     val pending = if (deletePublished && e.source == Source.MANUAL && e.publishedVersion > 0 && e.profileId == sync.profileId) pendingDeletes + PendingDelete(e.profileId, e.healthType, e.id) else pendingDeletes
-    val remaining = entries.filterNot { it.id == id }
+    val remaining = entries.filterNot { it.id == id }.withoutRelationsTo(id)
     val used = remaining.flatMap { it.attachmentIds }.toSet()
     return copy(entries = remaining, links = links.filterNot { it.entryId == id }, documents = documents.filter { it.id in used }, pendingDeletes = pending).validate()
 }
 /**
  * Adds or replaces [entry], with [attached] documents (new or already stored) appended to its attachments. [dossierIds],
  * when given, become the entry's dossiers (ids of another profile's or unknown dossiers are left out); null keeps its links.
+ * [relatedTo], when given, links the entry to that record (see [relate]) in the same change.
  */
-fun Snapshot.putEntry(entry: Entry, attached: List<Document> = emptyList(), dossierIds: Set<String>? = null): Snapshot {
+fun Snapshot.putEntry(entry: Entry, attached: List<Document> = emptyList(), dossierIds: Set<String>? = null, relatedTo: String? = null): Snapshot {
     val stored = entry.copy(attachmentIds = (entry.attachmentIds + attached.map { it.id }).distinct())
     val added = attached.distinctBy { it.id }.filter { d -> documents.none { it.id == d.id } }
     val kept = dossiers.filter { it.profileId == entry.profileId }.map { it.id }.toSet()
     val nextLinks = if (dossierIds == null) links else links.filterNot { it.entryId == entry.id } + dossierIds.filter { it in kept }.map { Link(it, entry.id) }
-    return copy(entries = entries.filterNot { it.id == entry.id } + stored, documents = documents + added, links = nextLinks).validate()
+    val next = copy(entries = entries.filterNot { it.id == entry.id } + stored, documents = documents + added, links = nextLinks)
+    return if (relatedTo == null) next.validate() else next.relate(entry.id, relatedTo)
 }
 /**
  * Removes [documentId] from the attachments of [entryId], and from its resource (the content or presented form that held

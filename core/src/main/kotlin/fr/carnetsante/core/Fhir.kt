@@ -162,7 +162,7 @@ object Fhir {
                     }
                     val attachmentRefs = attachments(item.resource).mapNotNull { a -> stored(a)?.let { a.text("url") to it } }.toMap()
                     val attachmentIds = (attachmentRefs.values + carried[item.key].orEmpty().mapNotNull(::stored)).distinct()
-                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(item.resource) }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
+                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(item.resource) }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs, related = prior?.related.orEmpty())
                     entries.removeAll { it.id == entry.id }; entries += entry
                 }
             }

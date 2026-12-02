@@ -52,13 +52,13 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     } }
     /**
      * Stores [entry] in one transaction with the PDFs of [pdfs] (name, clear bytes) encrypted and appended to its attachments,
-     * deduplicated by hash as [addPdf] does. [dossierIds], when not null, replace the entry's dossiers (see [Snapshot.putEntry]).
+     * deduplicated by hash as [addPdf] does. [dossierIds], when not null, replace the entry's dossiers, and [relatedTo], when
+     * not null, links it to that record (see [Snapshot.putEntry]).
      */
     suspend fun saveEntry(entry: Entry, pdfs: List<Pair<String, ByteArray>>, dossierIds: Set<String>?, relatedTo: String?) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
         pdfs.forEach { checkPdf(it.second) }
         val state = mutableState.value; require(state.profiles.any { it.id == entry.profileId })
-        // [relatedTo] will link the entry to another one; links between entries are not stored yet.
         try {
             val attached = mutableListOf<Document>()
             pdfs.forEach { (name, bytes) ->
@@ -66,7 +66,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                 attached += state.documents.find { it.profileId == entry.profileId && it.sha256 == hash } ?: attached.find { it.sha256 == hash }
                     ?: Document(profileId = entry.profileId, name = name.take(150), sha256 = hash, size = bytes.size.toLong()).also { writeDocument(it.id, bytes) }
             }
-            val next = state.putEntry(entry, attached, dossierIds)
+            val next = state.putEntry(entry, attached, dossierIds, relatedTo)
             db.write(state, next); mutableState.value = next
         } finally { cleanOrphans() }
     } }

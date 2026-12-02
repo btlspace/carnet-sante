@@ -20,7 +20,7 @@ import java.time.ZoneId
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
 /**
  * What a form saves besides its fields: PDFs to attach, and the dossiers of the entry. [dossierIds] null keeps the entry's
- * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo] is not stored yet.
+ * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo], when given, links the entry to that record.
  */
 data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null)
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
