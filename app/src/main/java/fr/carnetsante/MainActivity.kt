@@ -57,6 +57,10 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Lifted only while the user allows screenshots in the settings; set again as soon as they take it back.
+        lifecycleScope.launch { vm.lockSettings.allowScreenshots.collect { allowed ->
+            if (allowed) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } }
         requestedType = savedInstanceState?.getString("requestedType") ?: "pdf"
         requestedProfile = savedInstanceState?.getString("requestedProfile").orEmpty()
         prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
