@@ -51,6 +51,12 @@ class DossiersTest {
         assertSame(state, next)
         assertEquals(emptySet(), dossiersOf(state.setDossiers("e1", setOf("g1")), "e1"))
     }
+    @Test fun setDossiersKeepsItsOwnProfileDossiersWhenOthersAreLeftOut() {
+        val next = state.setDossiers("e1", setOf("f1", "f3", "g1", "nope"))
+        assertEquals(setOf("f1", "f3"), dossiersOf(next, "e1"))
+        assertTrue(next.links.none { it.dossierId == "g1" || it.dossierId == "nope" })
+        assertEquals(2, next.entries.single { it.id == "e1" }.version)
+    }
     @Test fun setDossiersOfAnUnknownEntryFails() {
         assertEquals("Élément introuvable.", assertFailsWith<IllegalArgumentException> { state.setDossiers("x", setOf("f1")) }.message)
     }

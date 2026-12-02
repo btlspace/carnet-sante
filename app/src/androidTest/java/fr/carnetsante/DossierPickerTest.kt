@@ -73,6 +73,28 @@ class DossierPickerTest {
         compose.onNodeWithText("Ajouter à un dossier").assertIsNotEnabled()
     }
 
+    @Test fun longListScrollsAndKeepsNewDossierInView() {
+        val many = (1..15).map { Dossier("m$it", "adult", "Dossier ${it.toString().padStart(2, '0')}") }
+        var selected by mutableStateOf(emptySet<String>())
+        compose.setContent { CarnetTheme { DossierPicker(many, selected, enabled = true, onChange = { selected = it }, onCreate = {}) } }
+        compose.onNodeWithText("Ajouter à un dossier").performClick()
+        // Search on top and « Nouveau dossier… » below stay visible; only the list scrolls, down to its last dossier.
+        compose.onNodeWithText("Chercher un dossier").assertIsDisplayed()
+        compose.onNodeWithText("Nouveau dossier…").assertIsDisplayed()
+        compose.onNodeWithText("Dossier 15").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(setOf("m15"), selected) }
+    }
+
+    @Test fun sheetRowsWaitWhileBusy() {
+        var enabled by mutableStateOf(true)
+        var selected by mutableStateOf(emptySet<String>())
+        compose.setContent { CarnetTheme { DossierPicker(folders, selected, enabled = enabled, onChange = { selected = it }, onCreate = {}) } }
+        compose.onNodeWithText("Ajouter à un dossier").performClick()
+        enabled = false
+        compose.onNodeWithText("Genou droit").assertIsNotEnabled().performClick()
+        compose.runOnIdle { assertEquals(emptySet<String>(), selected) }
+    }
+
     @Test fun recordFormShowsItsDossiers() {
         var selected by mutableStateOf(setOf("f1"))
         var saved: ClinicalInput? = null

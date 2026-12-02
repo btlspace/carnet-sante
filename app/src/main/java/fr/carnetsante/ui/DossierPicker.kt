@@ -2,9 +2,11 @@ package fr.carnetsante.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
@@ -54,7 +56,7 @@ import fr.carnetsante.core.Dossiers
         }
         if (addable) AddToDossierButton(enabled, Modifier.align(Alignment.CenterVertically)) { sheet = true }
     }
-    if (sheet) DossierSheet(all, selected, onDismiss = { sheet = false }, onPick = { onChange(selected + it); sheet = false },
+    if (sheet) DossierSheet(all, selected, enabled, onDismiss = { sheet = false }, onPick = { onChange(selected + it); sheet = false },
         onCreate = { onCreate(it); sheet = false })
 }
 
@@ -81,7 +83,7 @@ import fr.carnetsante.core.Dossiers
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun DossierSheet(all: List<Dossier>, selected: Set<String>, onDismiss: () -> Unit, onPick: (String) -> Unit, onCreate: (String) -> Unit) {
+@Composable private fun DossierSheet(all: List<Dossier>, selected: Set<String>, enabled: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit, onCreate: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
@@ -94,7 +96,7 @@ import fr.carnetsante.core.Dossiers
                 singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(),
             )
             if (creating) {
-                fun create() { if (title.isNotBlank()) onCreate(title.trim()) }
+                fun create() { if (enabled && title.isNotBlank()) onCreate(title.trim()) }
                 OutlinedTextField(
                     title, { title = it }, label = { Text("Titre du dossier") }, supportingText = { Text("Par exemple : Genou droit, Bilan annuel") },
                     singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth(),
@@ -103,16 +105,18 @@ import fr.carnetsante.core.Dossiers
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     TextButton(onClick = { creating = false; title = "" }) { Text("Annuler") }
-                    Button(onClick = ::create, enabled = title.isNotBlank()) { Text("Créer") }
+                    Button(onClick = ::create, enabled = enabled && title.isNotBlank()) { Text("Créer") }
                 }
             } else {
-                Column {
+                // Only the list scrolls: the search field above and « Nouveau dossier… » below stay in view however many dossiers.
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     offered.forEach { d ->
                         ListItem(
                             headlineContent = { Text(d.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             leadingContent = { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clickable(role = Role.Button) { onPick(d.id) },
+                            // While another operation runs, a pick would be dropped: the rows wait, as the chips do.
+                            modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { onPick(d.id) },
                         )
                     }
                     if (offered.isEmpty()) Text(
@@ -120,15 +124,15 @@ import fr.carnetsante.core.Dossiers
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = { Text("Nouveau dossier…", color = MaterialTheme.colorScheme.primary) },
-                        leadingContent = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        // A search that found nothing becomes the new dossier's title.
-                        modifier = Modifier.clickable(role = Role.Button) { creating = true; title = query.trim() },
-                    )
                 }
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Nouveau dossier…", color = MaterialTheme.colorScheme.primary) },
+                    leadingContent = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    // A search that found nothing becomes the new dossier's title.
+                    modifier = Modifier.clickable(role = Role.Button) { creating = true; title = query.trim() },
+                )
             }
         }
     }
