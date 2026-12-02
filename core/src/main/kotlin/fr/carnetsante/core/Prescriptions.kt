@@ -8,6 +8,8 @@ data class PrescriptionLine(
     val renewals: Int = 0, val instructions: String = "",
 ) {
     fun isBlank() = medication.isBlank()
+    /** Some rule is filled in (dose, frequency, duration, renewals or instructions), whatever the medication. */
+    fun hasRules() = listOf(dose, frequency, duration, instructions).any { it.isNotBlank() } || renewals > 0
 }
 
 /**
@@ -51,6 +53,8 @@ object Prescriptions {
      * the title and the former `posology`, `renewals` and `medications` details.
      */
     internal fun resolve(input: ClinicalInput): List<PrescriptionLine> {
+        // A line left empty is dropped; one with rules but no medication would lose them silently.
+        require(input.lines.none { it.isBlank() && it.hasRules() }) { "Indiquez le médicament de chaque ligne remplie." }
         val given = input.lines.filterNot { it.isBlank() }.map { if (it.renewals < 0) it.copy(renewals = 0) else it }
         val lines = if (input.lines.isNotEmpty()) given else {
             val title = input.title.trim()

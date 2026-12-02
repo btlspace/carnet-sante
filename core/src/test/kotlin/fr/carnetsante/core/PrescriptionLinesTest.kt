@@ -147,8 +147,15 @@ class PrescriptionLinesTest {
 
     @Test fun renewalChoicesGoFromNoneToTwelve() {
         assertEquals(13, Vocabulary.renewals.size)
-        assertEquals(Option("0", "Non renouvelable"), Vocabulary.renewals.first())
+        assertEquals(Option("0", "Aucun"), Vocabulary.renewals.first())
         assertEquals(Option("1", "1 fois"), Vocabulary.renewals[1])
         assertEquals(Option("12", "12 fois"), Vocabulary.renewals.last())
+    }
+
+    @Test fun aLineWithRulesButNoMedicationIsRefused() {
+        val input = ClinicalInput(Category.PRESCRIPTION, "", "2026-11-12", lines = listOf(PrescriptionLine("Lévothyrox 75 µg"), PrescriptionLine("", dose = "1 comprimé")))
+        assertEquals("Indiquez le médicament de chaque ligne remplie.", assertFailsWith<IllegalArgumentException> { Clinical.create("p", input) }.message)
+        // An empty line (just added, never filled) is still dropped.
+        assertEquals(1, Prescriptions.lines(Clinical.create("p", input.copy(lines = listOf(PrescriptionLine("Lévothyrox 75 µg"), PrescriptionLine(""))))).size)
     }
 }

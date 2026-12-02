@@ -225,8 +225,8 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (!quick) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
         if (prescription) {
             PrescriptionLinesEditor(lines, names.medications) { lines = it; error = "" }
-            Field("Intitulé (facultatif)", title, { title = it; error = "" },
-                supporting = if (title.isBlank()) "Sans intitulé : « ${Prescriptions.defaultTitle(lines)} »" else null)
+            // A fixed hint: the field keeps its height while typing.
+            Field("Intitulé (facultatif)", title, { title = it; error = "" }, supporting = "Si vide : « Ordonnance · » et les médicaments")
         }
         Field(when (category) {
             Category.TREATMENT, Category.PRESCRIPTION -> "Notes (conseils, effets ressentis…)"

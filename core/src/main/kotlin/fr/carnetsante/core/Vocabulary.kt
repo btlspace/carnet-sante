@@ -167,8 +167,8 @@ object Vocabulary {
         "1 fois par jour", "Le matin", "Le midi", "Le soir", "Au coucher", "Matin et soir", "3 fois par jour", "4 fois par jour",
         "1 jour sur 2", "1 fois par semaine", "1 fois par mois", "Si besoin",
     ).map { Option(it, it) }
-    /** Renewals of a prescription line: none, then 1 to 12 times. */
-    val renewals = listOf(Option("0", "Non renouvelable")) + (1..12).map { Option("$it", "$it fois") }
+    /** Renewals of a prescription line: none, then 1 to 12 times (short labels: the field is narrow on a phone). */
+    val renewals = listOf(Option("0", "Aucun")) + (1..12).map { Option("$it", "$it fois") }
     val routes = listOf(
         "Voie orale", "Sublinguale", "Application cutanée", "Patch", "Inhalation", "Pulvérisation nasale", "Collyre", "Gouttes auriculaires",
         "Injection sous-cutanée", "Injection intramusculaire", "Perfusion intraveineuse", "Voie rectale", "Voie vaginale",

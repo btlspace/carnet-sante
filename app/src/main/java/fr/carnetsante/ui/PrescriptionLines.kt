@@ -16,52 +16,65 @@ import fr.carnetsante.core.*
 
 /**
  * The medications of a prescription, one card each, as on the paper. One line is open at a time: medication, then dose and
- * frequency side by side, duration and renewals side by side, then the instructions; the others fold into one sentence.
+ * duration side by side, frequency, renewals and instructions; the others fold into one sentence.
  */
 @Composable fun PrescriptionLinesEditor(lines: List<PrescriptionLine>, medications: List<String>, onChange: (List<PrescriptionLine>) -> Unit) {
+    // One stable id per line, so that removing a line in the middle does not hand its field and menu state to the next one.
+    val ids = remember { mutableListOf<Int>() }
+    val nextId = remember { intArrayOf(0) }
+    while (ids.size < lines.size) ids.add(nextId[0]++)
+    while (ids.size > lines.size) ids.removeAt(ids.lastIndex)
     // A new prescription starts on its blank line; an edited one starts folded.
-    var open by remember { mutableStateOf(lines.indexOfFirst { it.isBlank() }) }
+    var open by remember { mutableStateOf(ids.getOrNull(lines.indexOfFirst { it.isBlank() })) }
     val frequencies = remember { Vocabulary.frequencies.map { it.label } }
     val renewals = remember { Vocabulary.renewals.map { it.code to it.label } }
     SectionLabel("Médicaments · ${lines.size}")
     lines.forEachIndexed { index, line ->
-        fun update(next: PrescriptionLine) = onChange(lines.toMutableList().also { it[index] = next })
-        val expanded = index == open
-        CarnetCard {
-            Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                    .clickable(role = Role.Button, onClickLabel = if (expanded) "Replier" else "Modifier", onClick = { open = if (expanded) -1 else index })
-                    .heightIn(min = 60.dp).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CategoryBadge(Category.PRESCRIPTION, 36.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(line.medication.ifBlank { "Nouveau médicament" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (!expanded && !line.isBlank()) Text(Prescriptions.summary(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        val id = ids[index]
+        key(id) {
+            fun update(next: PrescriptionLine) = onChange(lines.toMutableList().also { it[index] = next })
+            val expanded = id == open
+            CarnetCard {
+                // A folded line opens with a tap anywhere on it; an open one folds only with its chevron.
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .then(if (expanded) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Modifier", onClick = { open = id }))
+                        .heightIn(min = 60.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CategoryBadge(Category.PRESCRIPTION, 36.dp)
+                    Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                        Text(line.medication.ifBlank { "Nouveau médicament" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (!expanded && !line.isBlank()) Text(Prescriptions.summary(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (lines.size > 1) LineMenu(line) {
+                        ids.removeAt(index)
+                        onChange(lines.toMutableList().also { it.removeAt(index) })
+                    }
+                    val name = line.medication.ifBlank { "ce médicament" }
+                    IconButton(onClick = { open = if (expanded) null else id }) {
+                        Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (expanded) "Replier : $name" else "Modifier : $name")
+                    }
                 }
-                if (lines.size > 1) LineMenu(line) {
-                    onChange(lines.toMutableList().also { it.removeAt(index) })
-                    open = when { open == index -> -1; open > index -> open - 1; else -> open }
+                if (expanded) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SuggestField("Médicament", line.medication, { update(line.copy(medication = it)) }, medications)
+                    // Only the short values share a row; the others take the full width, so no value is cut on a narrow phone.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Dose", line.dose, { update(line.copy(dose = it)) }, modifier = Modifier.weight(1f))
+                        Field("Durée", line.duration, { update(line.copy(duration = it)) }, modifier = Modifier.weight(1f))
+                    }
+                    SuggestField("Fréquence", line.frequency, { update(line.copy(frequency = it)) }, frequencies)
+                    ChoiceField("Renouvellement", line.renewals.coerceIn(0, 12).toString(), renewals) { update(line.copy(renewals = it.toInt())) }
+                    Field("Consigne (facultatif)", line.instructions, { update(line.copy(instructions = it)) })
                 }
-                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 12.dp, start = if (lines.size > 1) 0.dp else 12.dp))
-            }
-            if (expanded) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SuggestField("Médicament", line.medication, { update(line.copy(medication = it)) }, medications)
-                // Two equal columns, so every box has the same width and height.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field("Dose", line.dose, { update(line.copy(dose = it)) }, modifier = Modifier.weight(1f))
-                    SuggestField("Fréquence", line.frequency, { update(line.copy(frequency = it)) }, frequencies, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field("Durée", line.duration, { update(line.copy(duration = it)) }, modifier = Modifier.weight(1f))
-                    ChoiceField("Renouvellement", line.renewals.coerceIn(0, 12).toString(), renewals, Modifier.weight(1f)) { update(line.copy(renewals = it.toInt())) }
-                }
-                Field("Consigne (facultatif)", line.instructions, { update(line.copy(instructions = it)) })
             }
         }
     }
-    OutlinedButton(onClick = { onChange(lines + PrescriptionLine("")); open = lines.size }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+    OutlinedButton(onClick = {
+        val id = nextId[0]++
+        ids.add(id); open = id
+        onChange(lines + PrescriptionLine(""))
+    }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter un médicament")
     }
 }
