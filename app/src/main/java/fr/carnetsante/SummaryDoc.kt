@@ -49,11 +49,11 @@ object SummaryDoc {
         val allLabs = records(Category.LAB)
         val labs = allLabs.filter { e -> e.date.take(10).let { (period.first.isEmpty() || it >= period.first) && (period.second.isEmpty() || it <= period.second) } }
         // A report exists, but none with results in the period: say so rather than "none recorded".
-        val noLab = if (labs.size < allLabs.size && labBlocks(state, labs).isEmpty() && labBlocks(state, allLabs).isNotEmpty()) "Aucun bilan sur la période." else "Aucun bilan renseigné."
+        val noLab = if (labs.size < allLabs.size && labBlocks(linkedState, labs).isEmpty() && labBlocks(linkedState, allLabs).isNotEmpty()) "Aucun bilan sur la période." else "Aucun bilan renseigné."
         section(Category.ALLERGY, "ALLERGIES", { current(Category.ALLERGY).map { PdfBlock.Row(it.title, HealthData.subtitle(it), bold = true) } }, "Aucune allergie renseignée.")
         section(Category.TREATMENT, "TRAITEMENTS EN COURS", { current(Category.TREATMENT).map { PdfBlock.Row(it.title, HealthData.subtitle(it)) } }, "Aucun traitement en cours renseigné.")
         section(Category.CONDITION, "ANTÉCÉDENTS", { records(Category.CONDITION).map { e -> PdfBlock.Row(e.title, listOf(day(e), HealthData.subtitle(e)).filter { it.isNotBlank() }.joinToString(" · ")) } }, "Aucun antécédent renseigné.")
-        section(Category.LAB, "DERNIER BILAN BIOLOGIQUE", { labBlocks(state, labs) }, noLab)
+        section(Category.LAB, "DERNIER BILAN BIOLOGIQUE", { labBlocks(linkedState, labs) }, noLab)
         section(Category.VACCINE, "VACCINATIONS", { records(Category.VACCINE).map { PdfBlock.Row(it.title, day(it).ifBlank { "Date non renseignée" }) } }, "Aucune vaccination renseignée.")
         out += PdfBlock.Heading("DÉTAIL")
         val detail = state.select(selection).filter { it.category !in Journal.categories }

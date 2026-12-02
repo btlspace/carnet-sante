@@ -21,7 +21,9 @@ object Exports {
             val report = e.resource.text("resourceType") == "DiagnosticReport"
             val results = if (report || e.category == Category.LAB) Clinical.results(e) else emptyList()
             val source = e.sourceLabel.ifBlank { e.source.label }
-            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, "", Clinical.value(e)?.toString() ?: Journal.level(e)?.toString() ?: (if (e.category == Category.INTAKE) Journal.summary(e) else ""), Clinical.unit(e), source, e.notes))
+            // A blood pressure has no single value: its two components as « 120 / 80 », with their unit.
+            val pair = if (Clinical.value(e) == null) Clinical.pairValue(e) else null
+            if (results.isEmpty()) listOf(listOf(e.id, e.date, e.title, "", pair?.first ?: Clinical.value(e)?.toString() ?: Journal.level(e)?.toString() ?: (if (e.category == Category.INTAKE) Journal.summary(e) else ""), pair?.second ?: Clinical.unit(e), source, e.notes))
             // The stored value as written (never rounded for display), and its comparator ("<", "≥"…) in its own column.
             else results.map { r -> listOf(e.id, e.date, if (report) "${e.title} — ${r.name}" else e.title, r.comparator, r.value.trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
         }.map(::csvLine)).joinToString("\r\n")

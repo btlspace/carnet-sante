@@ -17,6 +17,20 @@ class DatesAndLockTest {
         assertEquals(0L, Dates.toPickerMillis(LocalDate.of(1970, 1, 1)))
     }
 
+    @Test fun monthAndYearChoicesStartFromTheStoredDate() {
+        val today = LocalDate.of(2026, 12, 1)
+        // A vaccine of 12 March 2010 switched to « Mois » or « Année » keeps 2010 and March, not today's.
+        assertEquals(java.time.YearMonth.of(2010, 3), Dates.monthYear("2010-03-12", today, paris))
+        // A date-time is read in the device's zone: 23:30 UTC on 31 May is 1 June in Paris.
+        assertEquals(java.time.YearMonth.of(2010, 6), Dates.monthYear("2010-05-31T23:30:00Z", today, paris))
+        assertEquals(java.time.YearMonth.of(2010, 3), Dates.monthYear("2010-03", today, paris))
+        // A year only has no month: January, the start of that year.
+        assertEquals(java.time.YearMonth.of(2010, 1), Dates.monthYear("2010", today, paris))
+        // A new entry, or an unreadable date: today.
+        assertEquals(java.time.YearMonth.of(2026, 12), Dates.monthYear(null, today, paris))
+        assertEquals(java.time.YearMonth.of(2026, 12), Dates.monthYear("un jour", today, paris))
+    }
+
     @Test fun measureDateTimeUsesLocalOffsetAndIsValidFhir() {
         val winter = Dates.dateTime(LocalDate.of(2026, 11, 17), LocalTime.of(9, 30, 42), paris)
         assertEquals("2026-11-17T09:30:00+01:00", winter)
