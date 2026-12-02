@@ -2,6 +2,8 @@ package fr.carnetsante.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -46,8 +48,13 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
     val today = now.toLocalDate()
     val vitals = remember(ui.snapshot, ui.selectedProfile) { HealthData.vitalTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
-    val activityTypes = HealthData.activityTypes - "SleepSession"
-    val activity = remember(ui.snapshot, ui.selectedProfile) { activityTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
+    // An animal has no mood nor sleep card, and no such row in the add sheet.
+    val daily = HomeData.daily(ui.snapshot, ui.selectedProfile)
+    val showMood = daily
+    val showSleep = daily
+    // Measured sleep is reached through the Sommeil card; without that card it keeps its own card under Activité.
+    val activityTypes = if (showSleep) HealthData.activityTypes - "SleepSession" else HealthData.activityTypes
+    val activity = remember(ui.snapshot, ui.selectedProfile, showSleep) { activityTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
     val others = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherSeries(ui.snapshot, ui.selectedProfile) }
     val observations = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherObservations(ui.snapshot, ui.selectedProfile) }
     val moods = remember(ui.snapshot, ui.selectedProfile) { JournalData.moods(ui.snapshot, ui.selectedProfile) }
@@ -58,10 +65,6 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     // Per minute: a dose of today counts as planned once its time has come.
     val week = remember(ui.snapshot, ui.selectedProfile, now) { HomeData.intakeWeek(ui.snapshot, ui.selectedProfile, now) }
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
-    // An animal has no mood nor sleep card, and no such row in the add sheet.
-    val daily = HomeData.daily(ui.snapshot, ui.selectedProfile)
-    val showMood = daily
-    val showSleep = daily
     BackHandler(enabled = opened != null) { opened = if (opened == "sleep-series") "sleep" else null }
     val page = opened
     val other = page?.takeIf { it.startsWith("other:") }?.let { others[it.removePrefix("other:")] }
@@ -185,7 +188,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AddTrackingSheet(daily: Boolean, onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit, onType: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Scrolls: the rows and the measure grid are taller than a short or landscape screen.
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au suivi", style = MaterialTheme.typography.titleLarge)
             CarnetCard {
                 if (daily) {
