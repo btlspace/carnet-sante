@@ -7,7 +7,7 @@ import java.time.Duration
 object Exercise {
     private const val EXTENSION = "health-connect-record"
 
-    data class Details(val type: Int?, val title: String, val minutes: Long, val activeCalories: Double?, val totalCalories: Double?, val distanceMeters: Double?, val measured: Boolean) {
+    data class Details(val type: Int?, val title: String, val minutes: Long, val activeCalories: Double?, val totalCalories: Double?, val distanceMeters: Double?, val measured: Boolean, val origin: String = "") {
         val calories: Double? get() = activeCalories ?: totalCalories
     }
 
@@ -18,12 +18,25 @@ object Exercise {
 
     private fun number(o: JsonObject, key: String): Double? = (o[key] as? JsonPrimitive)?.doubleOrNull
 
-    /** From the entry's health-connect-record extension (keys exerciseType, activeCalories, totalCalories, distance, metrics) and its effectivePeriod; title = entry.title. */
+    /** From the entry's health-connect-record extension (keys exerciseType, activeCalories, totalCalories, distance, metrics, origin) and its effectivePeriod; title = entry.title. */
     fun details(entry: Entry): Details {
         val p = payload(entry) ?: buildJsonObject { }
         val minutes = Readings.period(entry)?.let { Duration.between(it.first, it.second).toMinutes() } ?: 0L
         return Details((p["exerciseType"] as? JsonPrimitive)?.intOrNull, entry.title, minutes, number(p, "activeCalories"), number(p, "totalCalories"), number(p, "distance"),
-            (p["metrics"] as? JsonPrimitive)?.booleanOrNull == true)
+            (p["metrics"] as? JsonPrimitive)?.booleanOrNull == true, (p["origin"] as? JsonPrimitive)?.contentOrNull.orEmpty())
+    }
+
+    /**
+     * [fresh] (a session read again from Health Connect) with the calories and distance of [prior] when the record did not change
+     * (same "lastModified"): a re-read must not drop them and cost a new aggregate per session.
+     */
+    fun carryMetrics(prior: Entry?, fresh: Entry): Entry {
+        if (prior == null) return fresh
+        val old = details(prior)
+        val before = (payload(prior)?.get("lastModified") as? JsonPrimitive)?.contentOrNull
+        val now = (payload(fresh)?.get("lastModified") as? JsonPrimitive)?.contentOrNull
+        if (!old.measured || before.isNullOrEmpty() || before != now || details(fresh).measured) return fresh
+        return withMetrics(fresh, old.activeCalories, old.totalCalories, old.distanceMeters)
     }
 
     /** Copy of [entry] whose extension JSON gets activeCalories/totalCalories/distance (null ones omitted) and "metrics": true; other keys kept. */

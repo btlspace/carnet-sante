@@ -16,8 +16,6 @@ import fr.carnetsante.core.*
 import fr.carnetsante.storage.VaultRepository
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import java.time.*
 
 private const val MAX_RECORDS = 100000
@@ -83,7 +81,7 @@ class HealthSync(private val context: Context) {
                 do {
                     val changes = try { client.getChanges(token!!) } catch (e: IllegalArgumentException) { fullRead = true; recentOnly = true; break } // unreadable record written by another app
                     if (changes.changesTokenExpired) { fullRead = true; break }
-                    read += changes.changes.count { it is UpsertionChange }
+                    read += changes.changes.count { it is UpsertionChange && !own(it.record) }
                     repo.update { initial ->
                         require(initial.sync.profileId == config.profileId)
                         var next = initial
@@ -102,6 +100,7 @@ class HealthSync(private val context: Context) {
                 } while (changes.hasMore)
             }
             if (fullRead) {
+                read = 0 // the full read counts every record again
                 // Capture the cursor BEFORE reading; subsequent changes repair the read window race.
                 val nextToken = client.getChangesToken(ChangesTokenRequest(setOf(recordType)))
                 // After a getChanges failure only a recent window is re-read: a new unreadable record must not cost a full-history bisect at every sync.
@@ -129,7 +128,7 @@ class HealthSync(private val context: Context) {
                 failureBudget = (failureBudget - result.failures).coerceAtLeast(0)
                 // A capped read keeps historyStart as it was: that field is shared by every type and bounds the aggregates.
                 val records = result.items.distinctBy { it.metadata.id }
-                read += records.size
+                read += records.count { !own(it) }
                 val seen = records.map { it.metadata.id }.toSet()
                 repo.update { initial ->
                     require(initial.sync.profileId == config.profileId)
@@ -190,9 +189,18 @@ class HealthSync(private val context: Context) {
         appLabels[packageName] = label; label
     }
     /** Records written by other apps, merged in one pass (records of this app are its own entries, already in the vault). */
-    private fun upsertAll(state: Snapshot, records: List<Record>, profile: String): Snapshot = SyncPolicy.upsertAll(state, profile,
-        records.filter { it.metadata.dataOrigin.packageName != context.packageName }
-            .map { HealthMapper.fromRecord(it, profile).copy(sourceLabel = SourceNames.label(it.metadata.dataOrigin.packageName, ::appLabel)) })
+    private fun upsertAll(state: Snapshot, records: List<Record>, profile: String): Snapshot {
+        val incoming = records.filter { !own(it) }
+        if (incoming.isEmpty()) return state
+        // A session read again unchanged keeps the calories and distance enrichSessions gave it.
+        val sessions = if (incoming.none { it is ExerciseSessionRecord }) emptyMap()
+            else state.entries.filter { it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.healthType == "ExerciseSession" }.associateBy { it.sourceKey }
+        return SyncPolicy.upsertAll(state, profile, incoming.map { record ->
+            val fresh = HealthMapper.fromRecord(record, profile).copy(sourceLabel = SourceNames.label(record.metadata.dataOrigin.packageName, ::appLabel))
+            if (record is ExerciseSessionRecord) Exercise.carryMetrics(sessions[fresh.sourceKey], fresh) else fresh
+        })
+    }
+    private fun own(record: Record) = record.metadata.dataOrigin.packageName == context.packageName
     /**
      * Steps and heart rate: one summary per local day, aggregated by Health Connect, instead of every record and sample.
      * Steps written by this app are subtracted, when it has any; the heart rate average, minimum and maximum include the records this app published.
@@ -253,20 +261,20 @@ class HealthSync(private val context: Context) {
         val measured = mutableMapOf<String, Triple<Double?, Double?, Double?>>()
         for (e in sessions) {
             currentCoroutineContext().ensureActive()
-            val period = Readings.period(e); val origin = origin(e)
+            val period = Readings.period(e); val origin = Exercise.details(e).origin
             measured[e.id] = if (period == null || origin.isEmpty()) Triple(null, null, null) else try {
                 val r = client.aggregate(AggregateRequest(metrics, TimeRangeFilter.between(period.first, period.second), setOf(DataOrigin(origin))))
                 Triple(r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories, r[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories, r[DistanceRecord.DISTANCE_TOTAL]?.inMeters)
-            } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (x: Exception) { Triple(null, null, null) }
+            }
+            // Refused (outside the allowed history) or invalid for this session: measured without values, never tried again.
+            catch (x: SecurityException) { Triple(null, null, null) } catch (x: IllegalArgumentException) { Triple(null, null, null) }
+            // Anything else may be passing (Health Connect busy): the rest waits for the next sync, what was measured is kept.
+            catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (x: Exception) { break }
         }
+        if (measured.isEmpty()) return
         repo.update { initial ->
             require(initial.sync.profileId == config.profileId)
             initial.copy(entries = initial.entries.map { e -> measured[e.id]?.takeIf { e.active && !Exercise.details(e).measured }?.let { (a, t, d) -> Exercise.withMetrics(e, a, t, d) } ?: e })
         }
     }
-    /** Package of the app that wrote a session, kept in the health-connect-record extension. */
-    private fun origin(e: Entry): String = runCatching {
-        val ext = e.resource.array("extension").map { it.jsonObject }.first { it.text("url").endsWith("health-connect-record") }
-        Json.parseToJsonElement(ext.text("valueString")).jsonObject.text("origin")
-    }.getOrDefault("")
 }

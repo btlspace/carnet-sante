@@ -21,6 +21,19 @@ class ExerciseTest {
         val d = Exercise.details(e)
         assertEquals(56, d.type); assertEquals(312.4, d.calories); assertEquals(5230.0, d.distanceMeters); assertTrue(d.measured); assertEquals(45, d.minutes)
     }
+    @Test fun detailsReadOrigin() {
+        assertEquals("com.watch", Exercise.details(ext(session("2026-12-01T10:00:00Z", 30), buildJsonObject { put("origin", "com.watch") })).origin)
+        assertEquals("", Exercise.details(session("2026-12-01T10:00:00Z", 30)).origin)
+    }
+    @Test fun carryMetricsOnlyWhenTheRecordDidNotChange() {
+        fun read(modified: String) = ext(session("2026-12-01T10:00:00Z", 30), buildJsonObject { put("exerciseType", 56); put("lastModified", modified) })
+        val prior = Exercise.withMetrics(read("2026-12-01T11:00:00Z"), 250.0, null, 4000.0)
+        val kept = Exercise.details(Exercise.carryMetrics(prior, read("2026-12-01T11:00:00Z")))
+        assertTrue(kept.measured); assertEquals(250.0, kept.activeCalories); assertEquals(4000.0, kept.distanceMeters); assertEquals(56, kept.type)
+        assertFalse(Exercise.details(Exercise.carryMetrics(prior, read("2026-12-02T08:00:00Z"))).measured)
+        assertFalse(Exercise.details(Exercise.carryMetrics(read("2026-12-01T11:00:00Z"), read("2026-12-01T11:00:00Z"))).measured)
+        assertFalse(Exercise.details(Exercise.carryMetrics(null, read("2026-12-01T11:00:00Z"))).measured)
+    }
     @Test fun detailsWithoutExtensionAreEmpty() {
         val d = Exercise.details(session("2026-12-01T10:00:00Z", 30))
         assertNull(d.type); assertNull(d.calories); assertFalse(d.measured)
