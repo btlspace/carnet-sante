@@ -27,7 +27,7 @@ jobs:
           cmdline-tools-version: '13114758'
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Calculate APK checksum
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
@@ -78,7 +78,7 @@ jobs:
           cmdline-tools-version: '13114758'
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build signed release
         env:
           KEYSTORE_BASE64: ${{ secrets.CARNET_KEYSTORE_BASE64 }}
@@ -148,7 +148,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Enable KVM
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
