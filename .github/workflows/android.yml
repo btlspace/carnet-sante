@@ -36,7 +36,7 @@ jobs:
       - name: Publish installable APK
         id: apk
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: carnet-sante-debug-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_number }}
           path: |
@@ -51,7 +51,7 @@ jobs:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |
           printf '## APK Android\n\n[Télécharger l’APK de test et son empreinte SHA-256](%s)\n\nArchive conservée 30 jours. Extraire `app-debug.apk` pour l’installer sur Android 12 ou plus récent.\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: android-results
@@ -157,7 +157,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           script: ./gradlew :app:connectedDebugAndroidTest
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: device-results
