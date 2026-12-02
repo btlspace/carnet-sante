@@ -2,7 +2,7 @@
 
 Les commits et merges sur `main` déclenchent les vérifications, puis un job `Signed release APK`. Ce job construit un APK release optimisé, vérifie sa signature et son alignement, puis publie une préversion `v0.1.0-main.<numéro>` dans [Releases](https://github.com/btlspace/carnet-sante/releases). Un lancement manuel sur `main` est aussi possible.
 
-Télécharger directement **carnet-sante-release.apk** dans les fichiers de la release. Le fichier `SHA256SUMS` permet de vérifier son intégrité. Ces fichiers n'ont pas la rétention de 30 jours des artefacts Actions. Le dépôt étant privé, il faut se connecter à un compte GitHub autorisé, même pour les Releases.
+Télécharger directement **carnet-sante-release.apk** dans les fichiers de la release. Le fichier `SHA256SUMS` permet de vérifier son intégrité. Ces fichiers n'ont pas la rétention de 14 jours des artefacts Actions. Le dépôt étant privé, il faut se connecter à un compte GitHub autorisé, même pour les Releases.
 
 ## Configuration initiale de la signature
 
