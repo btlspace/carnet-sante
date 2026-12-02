@@ -40,12 +40,16 @@ Seul le job release exécuté sur `main` utilise les secrets. Le keystore est d�
 
 ## APK debug et dépôt F-Droid
 
-Le build debug porte un paquet distinct, `fr.carnetsante.debug` (libellé « Carnet Santé (debug) ») : il s'installe **à côté** de la release, avec son propre coffre et ses propres autorisations Health Connect, au lieu de la remplacer.
+Le build debug porte un paquet distinct, `fr.carnetsante.debug` (libellé « Carnet Santé (debug) ») : il s'installe **à côté** de la release, avec son propre coffre, au lieu de la remplacer. Android ne peut pas remplacer l'un par l'autre.
 
-Tous les APK debug, en local comme en CI, sont signés par la clé debug publique versionnée `app/debug.keystore` (mot de passe `android`, empreinte SHA-256 `8f7404f5f7b42edde43f0b6896d041676faf78c6fbf06146c93061301722496d`). Elle ne protège rien : elle sert seulement à ce qu'un APK debug se mette à jour par-dessus le précédent. Leur `versionCode` vaut le numéro d'exécution du workflow.
+Tous les APK debug, en local comme en CI, sont signés par la clé debug publique versionnée `app/debug.keystore` (mot de passe `android`, empreinte SHA-256 `8f7404f5f7b42edde43f0b6896d041676faf78c6fbf06146c93061301722496d`). Elle ne protège rien : elle sert seulement à ce qu'un APK debug se mette à jour par-dessus le précédent. En CI, leur `versionCode` vaut le numéro d'exécution du workflow ; un build local vaut 1.
 
-À chaque push sur `main`, le job `Debug APK prerelease` republie la préversion tournante `debug-latest` avec `carnet-sante-debug-<version>.apk` et `SHA256SUMS`, après avoir vérifié la signature. Le dépôt F-Droid privé (`btlspace/fdroid-repo`) la récupère pour son canal **debug**, et les préversions signées `v0.1.0-main.<n>` pour son canal **stable**.
+**L'app debug est réservée aux essais.** Sa clé étant publique et l'APK débogable, n'importe quel APK signé avec cette clé peut se faire installer comme mise à jour et lire son coffre. Ne pas y saisir de données réelles, et ne pas lui accorder Health Connect sur un téléphone personnel. Les deux builds ignorent les enregistrements Health Connect l'une de l'autre, mais les totaux journaliers de pas agrégés par Health Connect incluent ceux que la build sœur aurait publiés.
 
-La release et le build debug étant deux paquets différents, Android ne peut pas remplacer l'un par l'autre. Exporter les données avant une éventuelle désinstallation, qui efface le coffre local. Les versions release signées avec la même clé peuvent ensuite être mises à jour sans désinstallation.
+Après chaque push sur `main` (ou lancement manuel du workflow sur `main`), le job `Debug APK prerelease` vérifie le paquet et la signature, puis republie la préversion tournante `debug-latest` avec `carnet-sante-debug-<version>.apk` et `SHA256SUMS`. Une exécution plus ancienne que le build publié ne le remplace jamais. Le dépôt F-Droid privé (`btlspace/fdroid-repo`) récupère cette préversion pour son canal **debug**, et les préversions signées `v0.1.0-main.<n>` pour son canal **stable**.
+
+Un ancien APK debug installé avant ce changement porte le paquet `fr.carnetsante` et une signature de runner aléatoire : il ne recevra ni le nouveau debug ni la release. Exporter ses données, le désinstaller, puis installer la release ou le debug.
+
+Les versions release signées avec la même clé peuvent ensuite être mises à jour sans désinstallation.
 
 Ces publications sont des préversions de développement, pas une certification clinique ni une validation complète sur appareil réel.

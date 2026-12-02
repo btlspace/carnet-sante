@@ -130,7 +130,7 @@ jobs:
 
           Télécharger directement **carnet-sante-release.apk** ci-dessous (Android 12 ou plus récent).
           La signature de distribution est conservée entre les versions pour permettre les mises à jour.
-          Les APK debug utilisent une autre signature : exporter ses données avant toute désinstallation.
+          Les APK debug sont un autre paquet (fr.carnetsante.debug), installé à côté de celui-ci.
 
           Préversion de développement ; validation biométrie et Health Connect sur appareil réel encore à compléter.
           Commit : $GITHUB_SHA
@@ -150,6 +150,11 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Une seule republication à la fois ; l'ordre est garanti plus bas par la
+    # garde de monotonie (la file d'attente ne le garantit pas).
+    concurrency:
+      group: debug-latest
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -165,22 +170,44 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version="0.1.0-main.$GITHUB_RUN_NUMBER-debug"
-          asset="carnet-sante-debug-$version.apk"
-          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
-          signer="$("$apksigner" verify --print-certs debug-apk/app-debug.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=debug-apk/app-debug.apk
+          package="$("$tools/aapt2" dump packagename "$apk")"
+          if [[ "$package" != fr.carnetsante.debug ]]; then
+            echo "::error::Paquet $package au lieu de fr.carnetsante.debug."
+            exit 1
+          fi
+          signer="$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
           if [[ "$signer" != 8f7404f5f7b42edde43f0b6896d041676faf78c6fbf06146c93061301722496d ]]; then
             echo "::error::APK debug signé par $signer au lieu de la clé debug versionnée (app/debug.keystore)."
             exit 1
           fi
+
+          # Garde de monotonie : une exécution plus ancienne (file d'attente,
+          # relance) ne remplace jamais un build plus récent.
+          if published="$(gh release view debug-latest --json assets --jq '.assets[].name' 2>/dev/null)"; then
+            current="$(sed -n 's/^carnet-sante-debug-0\.1\.0-main\.\([0-9]\+\)\.apk$/\1/p' <<<"$published" | head -1)"
+            if [[ -n "$current" ]] && (( current >= GITHUB_RUN_NUMBER )); then
+              echo "debug-latest porte déjà le build $current, plus récent ou identique : rien à publier."
+              exit 0
+            fi
+            gh release delete debug-latest --yes --cleanup-tag
+          elif gh api "repos/$GH_REPO" --silent; then
+            echo "Pas encore de préversion debug-latest."
+          else
+            echo "::error::Dépôt inaccessible : impossible de savoir si debug-latest existe."
+            exit 1
+          fi
+
+          version="0.1.0-main.$GITHUB_RUN_NUMBER"
+          asset="carnet-sante-debug-$version.apk"
           mkdir -p dist
-          cp debug-apk/app-debug.apk "dist/$asset"
+          cp "$apk" "dist/$asset"
           (cd dist && sha256sum "$asset" > SHA256SUMS)
-          gh release delete debug-latest --yes --cleanup-tag || true
           gh release create debug-latest "dist/$asset" dist/SHA256SUMS \
             --prerelease --target "$GITHUB_SHA" \
             --title "Carnet Santé debug — $version" \
-            --notes "APK debug (paquet fr.carnetsante.debug, installable à côté de la release) construit depuis $GITHUB_SHA. Signé par la clé debug publique du dépôt."
+            --notes "APK debug (paquet fr.carnetsante.debug, installable à côté de la release) construit depuis $GITHUB_SHA. Signé par la clé debug publique du dépôt : pour les essais, sans données réelles."
   device:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.device_tests)
     runs-on: ubuntu-latest

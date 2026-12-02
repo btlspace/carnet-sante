@@ -207,7 +207,12 @@ class HealthSync(private val context: Context) {
             if (record is ExerciseSessionRecord) Exercise.carryMetrics(sessions[fresh.sourceKey], fresh) else fresh
         })
     }
-    private fun own(record: Record) = record.metadata.dataOrigin.packageName == context.packageName
+    /**
+     * This app and its sibling build (release and debug, `.debug` suffix): each one's records are already in its own vault.
+     * Importing the sibling's would mix test data into the real vault, or real data into the debug one.
+     */
+    private val ownPackages = context.packageName.removeSuffix(".debug").let { setOf(it, "$it.debug") }
+    private fun own(record: Record) = record.metadata.dataOrigin.packageName in ownPackages
     /**
      * Steps and heart rate: one summary per local day, aggregated by Health Connect, instead of every record and sample.
      * Steps written by this app are subtracted, when it has any; the heart rate average, minimum and maximum include the records this app published.
