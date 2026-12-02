@@ -8,7 +8,8 @@ object Exercise {
     private const val EXTENSION = "health-connect-record"
 
     data class Details(val type: Int?, val title: String, val minutes: Long, val activeCalories: Double?, val totalCalories: Double?, val distanceMeters: Double?, val measured: Boolean, val origin: String = "") {
-        val calories: Double? get() = activeCalories ?: totalCalories
+        /** Active calories, else total ones; 0 (an app that wrote none) counts as absent. */
+        val calories: Double? get() = activeCalories?.takeIf { it > 0 } ?: totalCalories?.takeIf { it > 0 }
     }
 
     private fun payload(entry: Entry): JsonObject? = runCatching {
@@ -58,11 +59,11 @@ object Exercise {
     data class TypeShare(val type: Int?, val sessions: Int, val minutes: Long)
     data class Stats(val sessions: Int, val minutes: Long, val calories: Double?, val distanceMeters: Double?, val perWeek: Double, val byType: List<TypeShare>)
 
-    /** Over [entries] already filtered to the period of [days] days (days ≥ 1); byType sorted by minutes desc; calories/distance null when no session has one. */
+    /** Over [entries] already filtered to the period of [days] days (days ≥ 1); byType sorted by minutes desc; calories/distance null when no session has one (or their sum is 0). */
     fun stats(entries: List<Entry>, days: Long): Stats {
         val all = entries.map { details(it) }
-        val cal = all.mapNotNull { it.calories }; val dist = all.mapNotNull { it.distanceMeters }
+        val cal = all.mapNotNull { it.calories }; val dist = all.mapNotNull { it.distanceMeters?.takeIf { d -> d > 0 } }
         val byType = all.groupBy { it.type }.map { (t, l) -> TypeShare(t, l.size, l.sumOf { it.minutes }) }.sortedByDescending { it.minutes }
-        return Stats(all.size, all.sumOf { it.minutes }, cal.takeIf { it.isNotEmpty() }?.sum(), dist.takeIf { it.isNotEmpty() }?.sum(), all.size * 7.0 / days.coerceAtLeast(1), byType)
+        return Stats(all.size, all.sumOf { it.minutes }, cal.sum().takeIf { it > 0 }, dist.sum().takeIf { it > 0 }, all.size * 7.0 / days.coerceAtLeast(1), byType)
     }
 }

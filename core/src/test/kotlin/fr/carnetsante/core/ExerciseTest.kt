@@ -21,6 +21,14 @@ class ExerciseTest {
         val d = Exercise.details(e)
         assertEquals(56, d.type); assertEquals(312.4, d.calories); assertEquals(5230.0, d.distanceMeters); assertTrue(d.measured); assertEquals(45, d.minutes)
     }
+    @Test fun zeroCaloriesCountAsAbsent() {
+        fun with(json: String) = ext(period(session("2026-12-01T10:00:00Z", 30), "2026-12-01T10:00:00Z", "2026-12-01T10:30:00Z"), Json.parseToJsonElement(json).jsonObject)
+        assertEquals(250.0, Exercise.details(with("""{"activeCalories":0.0,"totalCalories":250.0}""")).calories)
+        val none = with("""{"activeCalories":0.0,"totalCalories":0.0,"distance":0.0}""")
+        assertNull(Exercise.details(none).calories)
+        val stats = Exercise.stats(listOf(none), 7)
+        assertNull(stats.calories); assertNull(stats.distanceMeters)
+    }
     @Test fun detailsReadOrigin() {
         assertEquals("com.watch", Exercise.details(ext(session("2026-12-01T10:00:00Z", 30), buildJsonObject { put("origin", "com.watch") })).origin)
         assertEquals("", Exercise.details(session("2026-12-01T10:00:00Z", 30)).origin)

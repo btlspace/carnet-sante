@@ -209,8 +209,8 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                 }
             }
             if (measureType == "ExerciseSession" && inPeriod.isNotEmpty()) item("exercise-stats") {
-                // « Tout »: from the oldest session of the list to today.
-                val days = if (period > 0) period else inPeriod.mapNotNull { HealthData.instant(it)?.atZone(zone)?.toLocalDate() }.minOrNull()
+                // A fixed period counts its first day too (`from` is inclusive); « Tout » runs from the oldest session of the list to today.
+                val days = if (period > 0) period + 1 else inPeriod.mapNotNull { HealthData.instant(it)?.atZone(zone)?.toLocalDate() }.minOrNull()
                     ?.let { ChronoUnit.DAYS.between(it, today) + 1 }?.coerceAtLeast(1L) ?: 1L
                 ExerciseStatsCard(Exercise.stats(inPeriod, days))
             }
@@ -219,7 +219,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else {
-                            Text(if (measureType == "SleepSession") "Durée par nuit" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (measureType == "SleepSession") "Durée par nuit" else if (measureType == "ExerciseSession") "Durée par jour" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             LineChart(points, if (measureType == "Steps") "pas" else unit, format = { bare(it, 1) })
                             if (points.first().second.size == 2) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Legend("Systolique", MaterialTheme.colorScheme.primary); Legend("Diastolique", MaterialTheme.colorScheme.tertiary)
@@ -229,7 +229,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                     }
                 }
             }
-            if (points.isNotEmpty()) item("stats") {
+            if (points.isNotEmpty() && measureType != "ExerciseSession") item("stats") {
                 val width = points.first().second.size
                 fun stat(f: (List<Double>) -> Double) = (0 until width).joinToString(" / ") { i -> bare(f(points.map { it.second[i] }), 1) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

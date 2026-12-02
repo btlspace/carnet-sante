@@ -258,5 +258,6 @@ class HealthDataTest {
         assertEquals("45 min · 312 kcal · 5,2 km", HealthData.summary(full))
         assertEquals("1 h 10 · 400 kcal", HealthData.summary(session("Vélo", """{"totalCalories":400.0}""", minutes = "70")))
         assertEquals("45 min", HealthData.summary(session("Yoga", "{}")))
+        assertEquals("2 h 30 · 1\u00A0234 kcal", HealthData.summary(session("Rando", """{"activeCalories":0.0,"totalCalories":1234.0,"distance":0.0}""", minutes = "150")))
     }
 }

@@ -112,9 +112,15 @@ object HealthData {
     /** A value written for people: "7 h 32" of sleep, "8 432 pas", otherwise the number and its unit. [bare] drops the unit. */
     fun display(type: String?, value: Double, unit: String = "", bare: Boolean = false, decimals: Int = 2): String = when (type) {
         "SleepSession", "ExerciseSession" -> Math.round(value).let { m -> if (m >= 60) "${m / 60} h ${(m % 60).toString().padStart(2, '0')}" else "$m min" }
-        "Steps" -> "%,d".format(java.util.Locale.FRANCE, Math.round(value)).replace('\u202F', '\u00A0') + if (bare) "" else " pas"
+        "Steps" -> grouped(value) + if (bare) "" else " pas"
         else -> if (bare) number(value, decimals) else "${number(value, decimals)} $unit".trim()
     }
+
+    /** A whole number with French thousands grouping (non-breaking space): "8 432". */
+    fun grouped(value: Double): String = "%,d".format(java.util.Locale.FRANCE, Math.round(value)).replace('\u202F', '\u00A0')
+
+    /** Calories of a session: "1 234 kcal". */
+    fun kcal(value: Double): String = "${grouped(value)} kcal"
 
     fun summary(entry: Entry): String {
         val type = measureType(entry)
@@ -143,7 +149,7 @@ object HealthData {
         val d = Exercise.details(entry)
         return listOfNotNull(
             exerciseMinutes(entry)?.let { display("ExerciseSession", it) },
-            d.calories?.let { "${Math.round(it)} kcal" },
+            d.calories?.let { kcal(it) },
             d.distanceMeters?.takeIf { it > 0 }?.let { "${number(it / 1000, 1)} km" },
         ).joinToString(" · ")
     }

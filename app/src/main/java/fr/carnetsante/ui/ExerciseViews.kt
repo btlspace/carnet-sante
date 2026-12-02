@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.records.ExerciseSessionRecord as E
 import fr.carnetsante.core.Entry
@@ -68,7 +69,7 @@ fun exerciseIcon(type: Int?): ImageVector = when (type) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconBadge(exerciseIcon(details.type), measureTone("ExerciseSession"), 36.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(HealthData.exerciseName(entry), style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                Text(HealthData.exerciseName(entry), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(listOf(Dates.display(entry.date, short = true), origin).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -85,7 +86,7 @@ fun exerciseIcon(type: Int?): ImageVector = when (type) {
         val tiles = listOfNotNull(
             "Séances" to stats.sessions.toString(),
             "Durée totale" to HealthData.display("ExerciseSession", stats.minutes.toDouble()),
-            stats.calories?.let { "Calories" to "${Math.round(it)} kcal" },
+            stats.calories?.let { "Calories" to HealthData.kcal(it) },
             "Par semaine" to HealthData.number(stats.perWeek, 1),
         )
         tiles.chunked(2).forEach { pair ->
