@@ -36,10 +36,17 @@ class VaccinesTest {
         assertEquals(listOf("v1", "v2"), soon.map { it.entry.id })
         assertTrue(soon[0].overdue(today)); assertFalse(soon[1].overdue(today))
     }
-    @Test fun alertDaysHoldNoPastDay() {
+    @Test fun alertDaysDoNotMoveWithToday() {
         val s = state(vaccine("v1", "Grippe saisonnière", "2025-10-20", next = "2026-10-20"), vaccine("v2", "dTP", "2016-01-10", next = "2027-03-01"))
-        assertEquals(listOf(today, LocalDate.of(2027, 1, 30), LocalDate.of(2027, 3, 1)), Vaccines.alertDays(s, today))
-        assertEquals(emptyList(), Vaccines.alertDays(state(), today))
+        // Stable from one unlock to the next: an overdue booster keeps its own days, which the alarm catches up once.
+        assertEquals(listOf(LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 20), LocalDate.of(2027, 1, 30), LocalDate.of(2027, 3, 1)), Vaccines.alertDays(s))
+        assertEquals(emptyList(), Vaccines.alertDays(state()))
+    }
+    @Test fun aDoseNotGivenNeitherReplacesNorPlansABooster() {
+        val given = vaccine("v1", "Zona", "2026-01-10", next = "2026-12-10")
+        val refused = Entry(id = "v2", profileId = "a", category = Category.VACCINE, title = "Zona", date = "2026-06-01", source = Source.FHIR,
+            resource = kotlinx.serialization.json.buildJsonObject { put("resourceType", kotlinx.serialization.json.JsonPrimitive("Immunization")); put("status", kotlinx.serialization.json.JsonPrimitive("not-done")) })
+        assertEquals(listOf("v1"), Vaccines.due(state(given, refused)).map { it.entry.id })
     }
     @Test fun inactiveInjectionIsIgnored() {
         val e = vaccine("v1", "Zona", "2026-01-10", next = "2026-12-10").copy(active = false)

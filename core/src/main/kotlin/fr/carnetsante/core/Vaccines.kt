@@ -12,12 +12,15 @@ data class VaccineDue(val entry: Entry, val date: LocalDate) {
  * profile, same name) counts: once the booster is recorded, its own next date, if any, replaces the former one.
  */
 object Vaccines {
+    private val NOT_GIVEN = setOf("not-done", "entered-in-error")
+
     /** How far ahead a booster is shown in the Carnet and notified. */
     const val NOTICE_DAYS = 30L
 
     /** Every booster still planned, the earliest first, for [profileId] or for every profile when null. */
     fun due(snapshot: Snapshot, profileId: String? = null): List<VaccineDue> = snapshot.entries
-        .filter { it.active && it.category == Category.VACCINE && (profileId == null || it.profileId == profileId) }
+        // A dose refused or recorded in error (imported from another record) was not given: it neither replaces nor plans a booster.
+        .filter { it.active && it.category == Category.VACCINE && (profileId == null || it.profileId == profileId) && it.resource.text("status") !in NOT_GIVEN }
         .groupBy { it.profileId to Vocabulary.key(it.title) }.values
         .mapNotNull { injections ->
             val last = injections.maxWith(compareBy<Entry> { it.date }.thenBy { it.version })
@@ -30,9 +33,9 @@ object Vaccines {
 
     /**
      * The days on which to notify, written outside the vault: no name, no profile. A booster is notified [NOTICE_DAYS]
-     * before its date (or today if that day has passed), then on its date.
+     * before its date, then on its date. The days do not depend on today, so that opening the vault again does not
+     * notify again: a day already past and never notified is caught up once by the alarm.
      */
-    fun alertDays(snapshot: Snapshot, today: LocalDate): List<LocalDate> = due(snapshot)
-        .flatMap { listOf(it.date.minusDays(NOTICE_DAYS), it.date) }
-        .map { maxOf(it, today) }.filter { !it.isBefore(today) }.distinct().sorted()
+    fun alertDays(snapshot: Snapshot): List<LocalDate> = due(snapshot)
+        .flatMap { listOf(it.date.minusDays(NOTICE_DAYS), it.date) }.distinct().sorted()
 }

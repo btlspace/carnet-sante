@@ -80,8 +80,9 @@ class DayAlerts(
     }
 
     private fun show(context: Context) {
-        if (!ReminderNotifications.enabled(context)) return
+        // The app's notifications and this alert's own channel: not the medication reminders' channel, which may be off alone.
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!manager.areNotificationsEnabled()) return
         val notificationChannel = NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_DEFAULT)
         notificationChannel.description = channelDescription
         notificationChannel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
