@@ -23,7 +23,7 @@ object Dates {
      * Whether the date field [key] of a [category] record may be in the future: only a treatment's end date (a course
      * that ends next week; its reminders stop then). Every other date records something that already happened.
      */
-    fun futureAllowed(category: Category, key: String): Boolean = category == Category.TREATMENT && key == "endDate"
+    fun futureAllowed(category: Category, key: String): Boolean = (category == Category.TREATMENT && key == "endDate") || (category == Category.VACCINE && key == "nextDose")
     private val day = DateTimeFormatter.ofPattern("d MMMM yyyy", french)
     private val shortDay = DateTimeFormatter.ofPattern("d MMM yyyy", french)
     private val month = DateTimeFormatter.ofPattern("MMMM yyyy", french)

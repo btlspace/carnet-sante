@@ -87,6 +87,14 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 - [ ] Retour arrière pendant le parcours : l'étape précédente revient.
 - [ ] Rotation de l'écran sur chaque étape du parcours : mise en page correcte, aucune étape perdue.
 
+## Audit du 2 décembre
+- [ ] Répertoire : créer une fiche de médecin avec un téléphone et un médicament avec un stock, verrouiller, déverrouiller : les deux fiches et le stock sont toujours là.
+- [ ] Vaccin avec « Prochain rappel » dans 10 jours : la carte « Rappels de vaccins » apparaît dans Carnet → Résumé ; un rappel passé s'affiche « en retard » en rouge.
+- [ ] Le lendemain matin à 9 h (ou après changement de date) : notification « Un rappel de vaccin approche », sans nom de vaccin sur l'écran verrouillé.
+- [ ] `adb shell run-as fr.carnetsante cat shared_prefs/carnet_vaccines.xml` : seulement des dates, aucun nom.
+- [ ] Carnet → Historique, faire défiler, ouvrir la recherche puis revenir : la vue Historique et la position sont conservées. Changer d'onglet puis revenir : l'onglet rouvre sur son accueil.
+- [ ] Une alerte de stock déjà programmée avant la mise à jour arrive toujours (une seule fois).
+
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`
 
