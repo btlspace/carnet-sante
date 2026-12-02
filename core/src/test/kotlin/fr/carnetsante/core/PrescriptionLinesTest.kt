@@ -122,6 +122,31 @@ class PrescriptionLinesTest {
             assertEquals(e.resource[key], exported[key], key)
     }
 
+    @Test fun multiLinePrescriptionRoundTripsAsOneEntry() {
+        val source = threeLines()
+        val folder = Dossier("d", "p", "Thyroïde")
+        val state = Snapshot(profiles = listOf(Profile("p", "Patient fictif", "1980-01-01")), entries = listOf(source), dossiers = listOf(folder), links = listOf(Link("d", source.id))).validate()
+        val first = Fhir.export(state, Selection("p"))
+        // A folder naming a later line names the prescription.
+        val raw = first.toString().replace("\"item\":{\"reference\":\"MedicationRequest/ord1\"}", "\"item\":{\"reference\":\"MedicationRequest/ord1-3\"}")
+        assertTrue("MedicationRequest/ord1-3\"}" in raw)
+        val empty = Snapshot(profiles = listOf(Profile("p", "Patient fictif", "1980-01-01")))
+        val imported = Fhir.apply(empty, Fhir.preview(raw), mapOf("Patient/p" to "p")).validate()
+        val prescription = imported.entries.single { it.category == Category.PRESCRIPTION }
+        assertEquals(Prescriptions.lines(source), Prescriptions.lines(prescription))
+        assertEquals(source.title, prescription.title)
+        assertEquals(listOf(prescription.id), imported.links.map { it.entryId })
+        // The same file again changes nothing.
+        assertEquals(imported, Fhir.apply(imported, Fhir.preview(raw), mapOf("Patient/p" to "p")))
+        assertEquals(imported, Fhir.apply(imported, Fhir.preview(raw), mapOf("Patient/p" to "p"), replaceConflicts = true))
+        // Exported again, it gives the same requests, under its id in this vault.
+        val again = exported(prescription)
+        assertEquals(listOf(prescription.id, "${prescription.id}-2", "${prescription.id}-3"), again.map { it.text("id") })
+        assertEquals(setOf(prescription.id), again.map { it.obj("groupIdentifier").text("value") }.toSet())
+        fun JsonObject.content() = JsonObject(this - "id" - "groupIdentifier")
+        assertEquals(exported(source).map { it.content() }, again.map { it.content() })
+    }
+
     @Test fun legacyPrescriptionStillExportsOneRequestPerName() {
         val requests = exported(legacy())
         assertEquals(listOf("old", "old-2"), requests.map { it.text("id") })

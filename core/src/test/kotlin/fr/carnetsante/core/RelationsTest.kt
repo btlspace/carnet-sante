@@ -126,7 +126,8 @@ class RelationsTest {
     private fun Snapshot.importedLinks() = entries.filter { it.source == Source.FHIR }.flatMap { e -> e.related.map { setOf(e.sourceKey, entries.single { o -> o.id == it }.sourceKey) } }.toSet()
     @Test fun importDropsRelationToMissingRecord() {
         val visit = """{"resourceType":"Encounter","id":"visit","status":"finished","class":{"code":"AMB"},"subject":{"reference":"Patient/p"}}"""
-        val request = """{"resourceType":"MedicationRequest","id":"ord","status":"active","intent":"order","medicationCodeableConcept":{"text":"Lévothyrox"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"}}"""
+        val request = """{"resourceType":"MedicationRequest","id":"ord","status":"active","intent":"order","medicationCodeableConcept":{"text":"Lévothyrox"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"},
+            "groupIdentifier":{"system":"https://carnet.invalid/fhir/prescription","value":"ord"}}"""
         // A reference to a later line of a prescription links the prescription, that is its line 1.
         val line2 = """{"resourceType":"MedicationRequest","id":"ord-2","status":"active","intent":"order","medicationCodeableConcept":{"text":"Vitamine D"},"subject":{"reference":"Patient/p"},"groupIdentifier":{"system":"https://carnet.invalid/fhir/prescription","value":"ord"}}"""
         val dose = """{"resourceType":"Observation","id":"dose","status":"final","code":{"text":"TSH"},"subject":{"reference":"Patient/p"},"extension":[${extension("MedicationRequest/ord-2")}]}"""
@@ -161,17 +162,21 @@ class RelationsTest {
         val empty = Snapshot(profiles = listOf(p))
         val first = Fhir.apply(empty, Fhir.preview(raw), mapOf("Patient/${p.id}" to "a")).validate()
         assertEquals(expected, first.importedLinks())
+        assertTrue(first.entries.none { it.sourceKey == "MedicationRequest/ord-2" }, "the second line belongs to the prescription")
         // Importing the same file again changes nothing, with or without replacing.
         assertEquals(first, Fhir.apply(first, Fhir.preview(raw), mapOf("Patient/${p.id}" to "a")))
         assertEquals(first, Fhir.apply(first, Fhir.preview(raw), mapOf("Patient/${p.id}" to "a"), replaceConflicts = true))
         // Exported again from the vault it came into, the links come back the same.
-        val again = Fhir.apply(empty, Fhir.preview(Fhir.export(first, Selection("a")).toString()), mapOf("Patient/${p.id}" to "a")).validate()
+        val reexported = Fhir.export(first, Selection("a"))
+        val ordLines = reexported.array("entry").map { it.jsonObject.obj("resource") }.filter { it.text("resourceType") == "MedicationRequest" }
+        assertEquals(listOf(true, false), ordLines.map { it.containsKey("encounter") }, "the encounter of the link is on line 1 only, as in the first export")
+        val again = Fhir.apply(empty, Fhir.preview(reexported.toString()), mapOf("Patient/${p.id}" to "a")).validate()
         val firstKeys = first.entries.associate { "${it.resource.text("resourceType")}/${it.id}" to it.sourceKey }
         assertEquals(expected, again.importedLinks().map { pair -> pair.map { firstKeys.getValue(it) }.toSet() }.toSet())
         // A link added here meanwhile is kept, a link of the file already held the other way is not stored twice.
         val ordId = first.imported("MedicationRequest/ord").id; val visitId = first.imported("Encounter/visit").id
-        val edited = first.unrelate(ordId, visitId).relate(visitId, ordId).relate(first.imported("MedicationRequest/ord-2").id, visitId)
+        val edited = first.unrelate(ordId, visitId).relate(visitId, ordId).relate(first.imported("Encounter/follow-up").id, ordId)
         val reimported = Fhir.apply(edited, Fhir.preview(raw.replace("Suivi annuel", "Suivi")), mapOf("Patient/${p.id}" to "a"), replaceConflicts = true).validate()
-        assertEquals(expected + setOf(setOf("MedicationRequest/ord-2", "Encounter/visit")), reimported.importedLinks())
+        assertEquals(expected + setOf(setOf("Encounter/follow-up", "MedicationRequest/ord")), reimported.importedLinks())
     }
 }
