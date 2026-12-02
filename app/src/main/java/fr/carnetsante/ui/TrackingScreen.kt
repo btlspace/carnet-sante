@@ -1,0 +1,206 @@
+package fr.carnetsante.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import fr.carnetsante.*
+import fr.carnetsante.core.*
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+/** The daily notes of Suivi: mood, sleep notes and intakes, edited with their own forms. */
+private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
+
+/**
+ * Suivi: what changes over time. « Au quotidien » (mood, sleep, intakes), then the measures by type as in a health app; each
+ * card opens its history. [target], a measure type, opens that series once and is acknowledged with [onTargetConsumed].
+ */
+@Composable fun TrackingScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, target: String? = null, onTargetConsumed: () -> Unit = {}) {
+    // A measure type, "other:<key>", "mood", "sleep", "sleep-series" or "intake".
+    // Seeded with [target] so that the Suivi home does not flash before the series; the effect below only acknowledges it.
+    var opened by rememberSaveable { mutableStateOf(target) }
+    var adding by remember { mutableStateOf(false) }
+    var newType by remember { mutableStateOf<String?>(null) }
+    var newMood by remember { mutableStateOf(false) }
+    var sleepNote by remember { mutableStateOf(false) }
+    var newIntake by remember { mutableStateOf(false) }
+    var detailId by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Entry?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    LaunchedEffect(target) { if (target != null) { opened = target; onTargetConsumed() } }
+    val zone = ZoneId.systemDefault()
+    // Ticks on each minute, as on Accueil: the daily cards move to the new day after midnight.
+    val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
+    val today = now.toLocalDate()
+    val vitals = remember(ui.snapshot, ui.selectedProfile) { HealthData.vitalTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
+    // An animal has no mood nor sleep card, and no such row in the add sheet.
+    val daily = HomeData.daily(ui.snapshot, ui.selectedProfile)
+    val showMood = daily
+    val showSleep = daily
+    // Measured sleep is reached through the Sommeil card; without that card it keeps its own card under Activité.
+    val activityTypes = if (showSleep) HealthData.activityTypes - "SleepSession" else HealthData.activityTypes
+    val activity = remember(ui.snapshot, ui.selectedProfile, showSleep) { activityTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
+    val others = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherSeries(ui.snapshot, ui.selectedProfile) }
+    val observations = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherObservations(ui.snapshot, ui.selectedProfile) }
+    val moods = remember(ui.snapshot, ui.selectedProfile) { JournalData.moods(ui.snapshot, ui.selectedProfile) }
+    val night = remember(ui.snapshot, ui.selectedProfile, today) { Sleep.night(ui.snapshot, ui.selectedProfile, today, zone) }
+    val sleepPoints = remember(ui.snapshot, ui.selectedProfile, today) {
+        HealthData.chartPoints(HealthData.series(ui.snapshot, ui.selectedProfile, "SleepSession").take(2000), zone, sum = true).filter { !it.first.isBefore(today.minusDays(29)) }
+    }
+    // Per minute: a dose of today counts as planned once its time has come.
+    val week = remember(ui.snapshot, ui.selectedProfile, now) { HomeData.intakeWeek(ui.snapshot, ui.selectedProfile, now) }
+    val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
+    BackHandler(enabled = opened != null) { opened = if (opened == "sleep-series") "sleep" else null }
+    val page = opened
+    val other = page?.takeIf { it.startsWith("other:") }?.let { others[it.removePrefix("other:")] }
+    when {
+        page == "mood" -> MoodHistory(moods, onBack = { opened = null }) { detailId = it }
+        page == "sleep" -> SleepHistoryScreen(ui, vm, onBack = { opened = null }, onDurations = { opened = "sleep-series" })
+        page == "intake" -> IntakeHistoryScreen(ui, onBack = { opened = null }, onAdd = { newIntake = true }) { detailId = it }
+        page == "sleep-series" -> SeriesScreen(HealthData.label("SleepSession"), measures.firstOrNull { it.type == "SleepSession" }?.unit.orEmpty(),
+            HealthData.series(ui.snapshot, ui.selectedProfile, "SleepSession"), ui, vm, onBack = { opened = "sleep" },
+            icon = measureIcon("SleepSession"), tone = measureTone("SleepSession"), measureType = "SleepSession")
+        other != null -> SeriesScreen(other.first().title, Clinical.unit(other.first()), other, ui, vm, onBack = { opened = null }, icon = Icons.Outlined.Straighten, tone = Category.MEASURE.tone())
+        page != null && !page.startsWith("other:") -> {
+            val list = vitals[page] ?: activity[page] ?: HealthData.series(ui.snapshot, ui.selectedProfile, page)
+            SeriesScreen(HealthData.label(page), measures.firstOrNull { it.type == page }?.unit.orEmpty(), list, ui, vm, onBack = { opened = null },
+                icon = measureIcon(page), tone = measureTone(page), measureType = page)
+        }
+        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item("title") {
+                ScreenTitle("Suivi", "Ce qui évolue dans le temps") {
+                    IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter au suivi") }
+                    IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter l'humeur, le sommeil et les prises") }
+                }
+            }
+            item("daily") { SectionLabel("Au quotidien") }
+            if (showMood) item("mood") { MoodTrendCard(moods, today, zone) { opened = "mood" } }
+            if (showSleep) item("sleep") { SleepTrendCard(night, sleepPoints) { opened = "sleep" } }
+            item("intake") { IntakeTrendCard(week) { opened = "intake" } }
+            item("vitals") { SectionLabel("Signes vitaux") }
+            items(HealthData.vitalTypes, key = { it }) { type -> MeasureCard(type, vitals[type].orEmpty()) { opened = type } }
+            if (others.isNotEmpty()) {
+                item("others") { SectionLabel("Autres mesures importées") }
+                items(others.entries.sortedBy { it.value.first().title.lowercase() }, key = { "o-" + it.key }) { (key, list) ->
+                    MeasureCard(null, list, title = list.first().title, icon = Icons.Outlined.Straighten) { opened = "other:$key" }
+                }
+            }
+            item("activity") { SectionLabel("Activité") }
+            items(activityTypes, key = { it }) { type -> MeasureCard(type, activity[type].orEmpty(), aggregates = linkedTotals(ui, type)) { opened = type } }
+            // Imported observations that have no number to chart: listed here so they can be opened and deleted.
+            if (observations.isNotEmpty()) {
+                item("observations-label") { SectionLabel("Autres observations") }
+                item("observations") {
+                    CarnetCard {
+                        observations.forEachIndexed { index, e ->
+                            if (index > 0) RowDivider()
+                            ListRow(e.title, supporting = listOf(HealthData.summary(e), Dates.display(e.date, short = true)).filter { it.isNotBlank() }.joinToString(" · "), onClick = { detailId = e.id })
+                        }
+                    }
+                }
+            }
+            item("note") {
+                Text("Le poids, la taille et l'IMC sont dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages. Les données lues dans Health Connect en double (même mesure écrite par deux applications) ne sont affichées qu'une fois.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+            }
+        }
+    }
+    // Mood, sleep and intake notes are edited with their own forms; an imported observation is only shown.
+    detailId?.let { id ->
+        ui.snapshot.entries.find { it.id == id }?.let { entry ->
+            EntryDetails(entry, ui, vm, { detailId = null }, { if (entry.category in dailyKinds) { editing = entry; detailId = null } })
+        }
+    }
+    editing?.let { e ->
+        when (e.category) {
+            Category.SLEEP -> {
+                val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(today)
+                SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
+                    onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            }
+            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            else -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+        }
+    }
+    if (adding) AddTrackingSheet(daily, onDismiss = { adding = false }, onMood = { adding = false; newMood = true }, onSleep = { adding = false; sleepNote = true },
+        onIntake = { adding = false; newIntake = true }) { adding = false; newType = it }
+    newType?.let { type ->
+        EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type,
+            notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); newType = null }
+    }
+    if (newMood) MoodForm(null, null, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
+    if (sleepNote) {
+        val prior = night?.note
+        SleepNoteForm(prior, today, night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
+            if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); sleepNote = false
+        }
+    }
+    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
+    if (exporting) JournalExportDialog(ui.selectedProfile, ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), dailyKinds, ui.busy,
+        { exporting = false }, { request, format -> vm.exportJournal(request, format); exporting = false })
+}
+
+/** Humeur: the label of the mean level of the last 30 days and the daily means as a sparkline. */
+@Composable private fun MoodTrendCard(moods: List<Entry>, today: LocalDate, zone: ZoneId, onClick: () -> Unit) {
+    val from = today.minusDays(29)
+    val recent = remember(moods, today) { moods.filter { Periods.localDay(it.date, zone)?.isBefore(from) == false } }
+    val points = remember(recent) { JournalData.moodPoints(recent, zone) }
+    val mean = recent.mapNotNull { Journal.level(it) }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+    val label = mean?.let { JournalData.levelLabel(it) }.orEmpty()
+    TrendCard("Humeur", label.ifEmpty { "Aucune note" }, "30 derniers jours", Category.MOOD.icon, Category.MOOD.tone(), points, empty = label.isEmpty(), onClick = onClick)
+}
+
+/** Sommeil: last night's duration, else the quality of its note; the quality under the duration when both exist. */
+@Composable private fun SleepTrendCard(night: Night?, points: List<Pair<LocalDate, List<Double>>>, onClick: () -> Unit) {
+    val duration = night?.takeIf { it.sessions.isNotEmpty() }?.let { Sleep.duration(it.asleepMinutes) }
+    val quality = night?.note?.let(Journal::summary).orEmpty()
+    val value = duration ?: quality.ifEmpty { null }
+    TrendCard("Sommeil", value ?: "Aucune nuit", if (duration != null && quality.isNotEmpty()) quality else null, Category.SLEEP.icon, Category.SLEEP.tone(), points,
+        empty = value == null, onClick = onClick)
+}
+
+/** Prises: planned doses taken over the last 7 days, or the intakes noted when nothing is planned. */
+@Composable private fun IntakeTrendCard(week: IntakeWeek, onClick: () -> Unit) {
+    val value = when {
+        week.planned > 0 -> "${week.taken} sur ${week.planned}"
+        week.noted > 0 -> "${week.noted} prise${if (week.noted > 1) "s" else ""} notée${if (week.noted > 1) "s" else ""}"
+        else -> null
+    }
+    TrendCard("Prises", value ?: "Aucune prise", "7 derniers jours", Category.INTAKE.icon, Category.INTAKE.tone(), emptyList(), empty = value == null, onClick = onClick)
+}
+
+/** « Ajouter au suivi »: a mood and a sleep note when [daily], an intake, then the measure types. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun AddTrackingSheet(daily: Boolean, onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit, onType: (String) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        // Scrolls: the rows and the measure grid are taller than a short or landscape screen.
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Ajouter au suivi", style = MaterialTheme.typography.titleLarge)
+            CarnetCard {
+                if (daily) {
+                    ListRow("Humeur", onClick = onMood, leading = { CategoryBadge(Category.MOOD, 36.dp) })
+                    RowDivider()
+                    ListRow("Note de sommeil", onClick = onSleep, leading = { CategoryBadge(Category.SLEEP, 36.dp) })
+                    RowDivider()
+                }
+                ListRow("Prise de médicament", onClick = onIntake, leading = { CategoryBadge(Category.INTAKE, 36.dp) })
+            }
+            MeasureTypeGrid(onType)
+        }
+    }
+}

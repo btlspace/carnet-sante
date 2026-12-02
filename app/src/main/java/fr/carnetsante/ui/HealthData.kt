@@ -187,7 +187,7 @@ object HealthData {
 
     /**
      * Imported measures and activities of no known type that cannot form a numeric series (a text or coded value; numeric
-     * ones are in [otherSeries]), most recent first: listed apart on the Mesures screen, so they can still be seen and deleted.
+     * ones are in [otherSeries]), most recent first: listed apart in Suivi, so they can still be seen and deleted.
      */
     fun otherObservations(snapshot: Snapshot, profileId: String): List<Entry> =
         snapshot.entries.filter { it.profileId == profileId && it.active && it.category in setOf(Category.MEASURE, Category.ACTIVITY) && measureType(it) == null }
