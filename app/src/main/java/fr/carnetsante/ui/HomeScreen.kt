@@ -186,8 +186,8 @@ private fun alertDay(entry: Entry) = Dates.display(entry.date, short = true).sub
     val open = { actions.onAlert(alert) }
     when (alert) {
         is HomeAlert.LowStock -> {
-            val (card, stock) = alert.card to alert.stock
-            ListRow(if (stock.remaining <= 0.0) "${card.name} épuisé" else "${card.name} bientôt à court", supporting = stockLine(card, stock), onClick = open, chevron = true,
+            // The stock alert's wording: the medication, then what is left or « Épuisé ».
+            ListRow(alert.card.name, supporting = stockLine(alert.card, alert.stock), onClick = open, chevron = true,
                 leading = { AlertBadge(Icons.Outlined.Inventory2) })
         }
         is HomeAlert.AbnormalReport -> ListRow(if (alert.count > 1) "${alert.count} résultats hors normes" else "1 résultat hors normes",

@@ -7,6 +7,7 @@ import fr.carnetsante.ui.HomeAlert
 import fr.carnetsante.ui.HomeData
 import fr.carnetsante.ui.IntakeWeek
 import fr.carnetsante.ui.JournalData
+import fr.carnetsante.ui.StockAlert
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -52,6 +53,14 @@ class HomeDataTest {
         assertEquals(listOf("LowStock", "LowStock", "AbnormalReport", "Booster", "NotificationsOff", "Backup"), list.map { it::class.simpleName })
         assertEquals(1, (list[2] as HomeAlert.AbnormalReport).count)
         assertEquals(BackupAdvice.URGE, (list[5] as HomeAlert.Backup).advice)
+    }
+
+    @Test fun lowStocksFollowTheStockAlertEmptyFirst() {
+        val empty = lowStock("Metformine 500 mg").copy(stock = listOf(StockEvent(date = "2026-12-01T07:00:00+01:00", quantity = 0.0)))
+        val s = snapshot(treatment("Lévothyroxine 75 µg"), treatment("Metformine 500 mg"), items = listOf(lowStock("Lévothyroxine 75 µg"), empty))
+        val low = alerts(s).filterIsInstance<HomeAlert.LowStock>()
+        assertEquals(listOf("Metformine 500 mg", "Lévothyroxine 75 µg"), low.map { it.card.name })
+        assertEquals(StockAlert.of(s, "p1", today), low.map { it.card to it.stock })
     }
 
     @Test fun oldReportIsNoLongerAnAlert() {

@@ -6,12 +6,13 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
-/** The low stocks of the selected profile, for the Journal. */
+/** The low stocks of a profile, unsorted: [StockAlert.of] orders them for the home page. */
 fun lowStocks(snapshot: Snapshot, profileId: String, today: LocalDate = LocalDate.now()): List<Pair<DirectoryCard, StockStatus>> =
     Directory.cards(snapshot, DirectoryKind.MEDICATION, profileId).mapNotNull { c -> Directory.stock(c, today)?.takeIf { it.low }?.let { c to it } }
 
 /** One row of « À surveiller ». */
 sealed interface HomeAlert {
+    /** A medication of [StockAlert.of]. */
     data class LowStock(val card: DirectoryCard, val stock: StockStatus) : HomeAlert
     data class AbnormalReport(val report: Entry, val count: Int) : HomeAlert
     data class Booster(val due: VaccineDue) : HomeAlert
@@ -36,10 +37,10 @@ object HomeData {
     /** « Bonjour Sam »: the first word of the profile name, or just « Bonjour » when it is blank. */
     fun greeting(name: String): String = name.trim().split(Regex("\\s+")).firstOrNull { it.isNotEmpty() }?.let { "Bonjour $it" } ?: "Bonjour"
 
-    /** The rows of « À surveiller », all of them in display order: low stocks, abnormal report, boosters, notifications, backup. */
+    /** The rows of « À surveiller », all of them in display order: low stocks (as [StockAlert.of] sorts them), abnormal report, boosters, notifications, backup. */
     fun alerts(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, notificationsOn: Boolean, backup: BackupAdvice): List<HomeAlert> {
         val out = mutableListOf<HomeAlert>()
-        lowStocks(snapshot, profileId, today).forEach { (card, stock) -> out += HomeAlert.LowStock(card, stock) }
+        StockAlert.of(snapshot, profileId, today).forEach { (card, stock) -> out += HomeAlert.LowStock(card, stock) }
         HealthData.latestAbnormalReport(snapshot, profileId)?.let { (report, count) ->
             val day = localDay(report.date, zone)
             if (day != null && !day.isBefore(today.minusDays(REPORT_DAYS))) out += HomeAlert.AbnormalReport(report, count)

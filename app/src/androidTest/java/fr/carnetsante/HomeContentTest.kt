@@ -59,17 +59,18 @@ class HomeContentTest {
     @Test fun lowStockAlertOpens() {
         val alert = lowStock("Lévothyrox")
         show(model(alerts = listOf(alert)))
-        compose.onNodeWithText("Lévothyrox bientôt à court").assertExists().performClick()
+        compose.onNodeWithText("environ 5 jours", substring = true).assertExists()
+        compose.onNodeWithText("Lévothyrox").assertExists().performClick()
         compose.runOnIdle { assertEquals(alert, alerted) }
     }
 
     @Test fun extraAlertsExpand() {
         show(model(alerts = (1..7).map { lowStock("Médicament $it") }, showMood = false, showNight = false))
-        compose.onAllNodesWithText("bientôt à court", substring = true).assertCountEquals(4)
-        compose.onNodeWithText("Médicament 7 bientôt à court").assertDoesNotExist()
+        compose.onAllNodesWithText("Médicament ", substring = true).assertCountEquals(4)
+        compose.onNodeWithText("Médicament 7").assertDoesNotExist()
         compose.onNodeWithText("Voir les 3 autres").performClick()
-        compose.onNodeWithText("Médicament 7 bientôt à court").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("bientôt à court", substring = true).assertCountEquals(7)
+        compose.onNodeWithText("Médicament 7").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Médicament ", substring = true).assertCountEquals(7)
     }
 
     @Test fun tileOpensItsSeries() {
