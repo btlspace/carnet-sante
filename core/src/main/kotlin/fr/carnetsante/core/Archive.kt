@@ -24,7 +24,7 @@ object Exports {
         }.map(::csvLine)).joinToString("\r\n")
     }.toMap()
     fun zip(state: Snapshot, selection: Selection, documents: Map<String, ByteArray>): ByteArray {
-        val selected = state.select(selection); val docIds = selected.flatMap { it.attachmentIds }.toSet()
+        val docIds = state.attachmentIds(selection)
         val files = mutableMapOf("dossier.fhir.json" to Fhir.export(state, selection, documents).toString().toByteArray())
         docIds.forEach { id -> files["documents/$id.pdf"] = documents.getValue(id) }
         csv(state, selection).forEach { (name, content) -> files["tableaux/$name"] = content.toByteArray() }

@@ -34,7 +34,7 @@ import fr.carnetsante.core.*
 private data class Tab(val title: String, val icon: ImageVector)
 private val tabs = listOf(
     Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
-    Tab("Journal", Icons.Outlined.Today), Tab("Suivis", Icons.Outlined.FolderOpen),
+    Tab("Journal", Icons.Outlined.Today),
 )
 private const val JOURNAL_TAB = 2
 
@@ -111,7 +111,6 @@ private const val JOURNAL_TAB = 2
                 else when (tab) {
                     1 -> MeasuresScreen(ui, vm)
                     JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
-                    3 -> DossiersScreen(ui, vm, onAllowNotifications)
                     else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                 }
             }
@@ -315,7 +314,7 @@ private const val RECENT_INTAKES = 5
         }
         if (HealthData.isRecord(entry)) Section("Dossiers de suivi") {
             val folders = ui.snapshot.dossiers.filter { it.profileId == entry.profileId }
-            if (folders.isEmpty()) Text("Créez un dossier dans l'onglet Suivis pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            if (folders.isEmpty()) Text("Créez un dossier depuis Carnet, carte « Dossiers de suivi », pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
         }
         TextButton(onClick = { raw = !raw }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {

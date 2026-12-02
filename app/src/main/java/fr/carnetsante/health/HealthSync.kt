@@ -154,14 +154,17 @@ class HealthSync(private val context: Context) {
         }
         currentCoroutineContext().ensureActive()
         fun stepsOf(list: List<AggregationResultGroupedByPeriod>) = list.mapNotNull { group -> group.result[StepsRecord.COUNT_TOTAL]?.let { DailyValue(type, group.startTime.toLocalDate(), it.toDouble()) } }
-        val values = if (steps) DailySummary.withoutOwn(stepsOf(groups), stepsOf(client.aggregateGroupByPeriod(request(from, setOf(DataOrigin(context.packageName))))))
+        val all = if (steps) stepsOf(groups) else emptyList<DailyValue>()
+        val values = if (steps) DailySummary.withoutOwn(all, stepsOf(client.aggregateGroupByPeriod(request(from, setOf(DataOrigin(context.packageName))))))
         else groups.mapNotNull { group ->
             group.result[HeartRateRecord.BPM_AVG]?.let { DailyValue(type, group.startTime.toLocalDate(), it.toDouble(), group.result[HeartRateRecord.BPM_MIN]?.toDouble(), group.result[HeartRateRecord.BPM_MAX]?.toDouble()) }
         }
+        // Days that this app's own steps alone made: their summary goes. A day Health Connect returned nothing for keeps its entries.
+        val cleared = all.map { it.day }.toSet() - values.map { it.day }.toSet()
         val first = from
         repo.update { initial ->
             require(initial.sync.profileId == config.profileId)
-            val next = DailySummary.merge(initial, config.profileId, type, first, to, values, zone, now)
+            val next = DailySummary.merge(initial, config.profileId, type, first, to, values, cleared, zone, now)
             next.copy(sync = next.sync.copy(tokens = next.sync.tokens - type))
         }
     }

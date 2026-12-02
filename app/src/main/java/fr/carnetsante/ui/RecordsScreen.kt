@@ -33,6 +33,7 @@ import fr.carnetsante.core.*
 @Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit = {}) {
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
+    var dossiers by rememberSaveable { mutableStateOf(false) }
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
@@ -41,8 +42,9 @@ import fr.carnetsante.core.*
     var editing by remember { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
     val backup by vm.backups.state.collectAsStateWithLifecycle()
-    BackHandler(enabled = category != null) { categoryName = null }
+    BackHandler(enabled = category != null || dossiers) { if (dossiers) dossiers = false else categoryName = null }
     when {
+        dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
             // The bottom padding leaves the last card clear of the "Ajouter" button.
@@ -59,7 +61,7 @@ import fr.carnetsante.core.*
                     }
                 }
                 if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
-                else summaryItems(ui, vm, backup, { exportFormat = "backup" }, { categoryName = it.name }) { detailId = it }
+                else summaryItems(ui, vm, backup, { exportFormat = "backup" }, { categoryName = it.name }, { dossiers = true }) { detailId = it }
             }
             ExtendedFloatingActionButton(
                 onClick = { if (!ui.busy) adding = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
@@ -78,7 +80,7 @@ import fr.carnetsante.core.*
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
 private fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
 
-private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onOpen: (String) -> Unit) {
+private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onOpen: (String) -> Unit) {
     val today = LocalDate.now(); val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
     if (advice != BackupAdvice.NONE) item("backup") { BackupCard(backup, advice, today, onBackup, onLater = vm::snoozeBackup) }
     item("essentials") {
@@ -115,6 +117,11 @@ private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup:
             pair.forEach { c -> CategoryTile(c, HealthData.records(ui.snapshot, ui.selectedProfile, c), Modifier.weight(1f)) { onCategory(c) } }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
+    }
+    item("dossiers-label") { SectionLabel("Dossiers de suivi") }
+    item("dossiers") {
+        val scheme = MaterialTheme.colorScheme
+        CarnetCard { ListRow("Dossiers de suivi", supporting = count(ui.snapshot.dossiers.count { it.profileId == ui.selectedProfile }, "dossier", "dossiers"), onClick = onDossiers, leading = { IconBadge(Icons.Outlined.FolderOpen, Tone(scheme.tertiaryContainer, scheme.onTertiaryContainer)) }) }
     }
 }
 

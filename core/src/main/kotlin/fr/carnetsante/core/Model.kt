@@ -69,7 +69,21 @@ fun Snapshot.select(s: Selection): List<Entry> {
             (s.query.isBlank() || Clinical.searchText(e).contains(s.query, ignoreCase = true))
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 }
-fun Snapshot.attachmentIds(selection: Selection): Set<String> = select(selection).flatMap { it.attachmentIds }.toSet()
+/** PDFs that [Fhir.export] needs for [selection]: those of the selected entries and of the entries they reference, by the same aliases. */
+fun Snapshot.attachmentIds(selection: Selection): Set<String> {
+    val aliases = mutableMapOf<String, Entry>()
+    entries.filter { it.profileId == selection.profileId }.forEach { e ->
+        if (e.sourceKey.isNotEmpty()) aliases[e.sourceKey] = e
+        val type = e.resource.text("resourceType"); aliases["$type/${e.id}"] = e
+        if (e.resource.text("id").isNotEmpty()) aliases.putIfAbsent("$type/${e.resource.text("id")}", e)
+    }
+    val selected = select(selection).toMutableList()
+    var index = 0
+    while (index < selected.size) {
+        Fhir.references(selected[index++].resource).mapNotNull { aliases[it] }.forEach { dependency -> if (selected.none { it.id == dependency.id }) selected += dependency }
+    }
+    return selected.flatMap { it.attachmentIds }.toSet()
+}
 fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (links + Link(dossierId, entryId)).distinct()).validate()
 fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot {
     val e = entries.single { it.id == id }

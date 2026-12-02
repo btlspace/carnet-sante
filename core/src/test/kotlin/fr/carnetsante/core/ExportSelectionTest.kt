@@ -30,6 +30,25 @@ class ExportSelectionTest {
         val zip = Exports.zip(state, Selection("a"), documents)
         assertTrue(zip.isNotEmpty())
     }
+    @Test fun documentsOfEntriesReferencedFromOutsideTheSelectionAreExported() {
+        val pdfScan = "%PDF-1.4\nscan".toByteArray()
+        val scan = entry("scan", "a", Category.DOCUMENT, "DocumentReference", listOf("doc-scan"))
+        val report = entry("lab-ref", "a", Category.LAB, "DiagnosticReport").let { e ->
+            e.copy(resource = JsonObject(e.resource + ("result" to buildJsonArray { add(buildJsonObject { put("reference", "DocumentReference/scan") }) })))
+        }
+        val linked = state.copy(entries = state.entries + scan + report, documents = state.documents + doc("doc-scan", "a", pdfScan)).validate()
+        val selection = Selection("a", categories = setOf(Category.LAB))
+        val ids = linked.attachmentIds(selection)
+        assertEquals(setOf("doc-a", "doc-scan"), ids)
+        val documents = mapOf("doc-a" to pdfA, "doc-scan" to pdfScan, "doc-b" to pdfB).filterKeys { it in ids }
+        val bundle = Fhir.export(linked, selection, documents)   // must not throw
+        val binaries = bundle.array("entry").map { it.jsonObject.obj("resource") }.filter { it.text("resourceType") == "Binary" }.map { it.text("id") }
+        assertEquals(setOf("doc-a", "doc-scan"), binaries.toSet())
+        val names = mutableListOf<String>()
+        java.util.zip.ZipInputStream(Exports.zip(linked, selection, documents).inputStream()).use { zip -> generateSequence { zip.nextEntry }.forEach { names += it.name } }
+        assertTrue("documents/doc-a.pdf" in names)
+        assertTrue("documents/doc-scan.pdf" in names)
+    }
     @Test fun categoriesSetNarrowsTheSelection() {
         assertEquals(setOf(Category.LAB), state.select(Selection("a", categories = setOf(Category.LAB))).map { it.category }.toSet())
         assertEquals(state.select(Selection("a")), state.select(Selection("a", categories = null)))

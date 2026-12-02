@@ -24,7 +24,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 14. Journal → Exporter avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
 15. Profil associé à Health Connect avec lecture du sommeil, nuit écrite par une montre avec phases : la carte Nuit dernière affiche durée et phases après synchronisation ; une note s'enregistre et ressort dans l'export Sommeil par semaine.
 16. Journal → Nouvelle humeur : toucher une seule fois le curseur Stress (non renseigné) vers 7 sans glisser : la valeur affichée et enregistrée est 7, pas 0. Toucher tout à gauche : 0.
-17. Navigation : quatre onglets (Carnet, Mesures, Journal, Suivis). Toucher le nom en haut de l'écran, puis « Profil et réglages » : la page du profil s'ouvre en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Journal.
+17. Navigation : trois onglets (Carnet, Mesures, Journal). Les dossiers de suivi s'ouvrent depuis la carte « Dossiers de suivi » du Carnet (vue Résumé) ; la flèche et le bouton Retour d'Android ramènent au Carnet. Toucher le nom en haut de l'écran, puis « Profil et réglages » : la page du profil s'ouvre en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Journal.
 18. Pendant l'ouverture du coffre (juste après l'empreinte), passer à une autre appli, verrouillage « Immédiatement » : au retour, le déverrouillage est redemandé ; avec « Après 1 minute », le coffre est verrouillé au retour après plus d'une minute.
 
 ## Rappels de médicaments
@@ -46,6 +46,34 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] Redémarrage sans déverrouiller le téléphone (démarrage direct) : aucun plantage ; les rappels sont reprogrammés après le premier déverrouillage du téléphone.
 - [ ] Rappel touché, puis appli rouverte depuis les applications récentes : la fenêtre de prise ne s'affiche pas une seconde fois.
 - [ ] Heure du téléphone avancée d'un jour, un rappel reçu et noté « Pris », puis heure remise à l'heure exacte : les rappels reprennent dès la dose suivante. Heure reculée de moins de 3 heures : aucune dose déjà notée ou déjà notifiée ne revient. Fenêtre silencieuse attendue au pire : aucun rappel pendant 3 heures (`Reminders.AHEAD_HOURS`) après un recul d'un peu moins de 3 heures. Après un recul de plus de 3 heures, une dose déjà notée ou déjà notifiée sous la mauvaise heure peut être rappelée une seconde fois (attendu).
+
+## Audit du 1er décembre
+Cases à cocher après exécution sur appareil ; les tests instrumentés `targetedWritesSurviveReopen` (écritures ciblées, coffre rouvert) et `summaryPdfRendersEverySection` (PDF de synthèse) sont lancés par la CI sur émulateur mais ne remplacent pas ces essais.
+
+### Sauvegarde
+- [ ] Carte de sauvegarde : elle apparaît dans le Carnet sur un carnet neuf dès le premier profil créé (suggestion discrète).
+- [ ] « Plus tard » masque la carte pendant 7 jours ; elle revient ensuite.
+- [ ] La carte devient insistante après 30 jours avec au moins une modification depuis la dernière sauvegarde, ou après 20 modifications.
+- [ ] La carte disparaît après une sauvegarde enregistrée ; la date de la dernière sauvegarde figure dans Réglages.
+- [ ] Le sélecteur de fichier est annulé : la carte reste affichée et la date ne change pas.
+- [ ] Sauvegarde puis restauration (installation neuve) d'un carnet contenant plusieurs PDF : tous s'ouvrent, aucune perte.
+- [ ] Restauration d'un `.csbk` fait avec une version précédente de l'application (format `CSBK0001`) : le carnet est restauré à l'identique.
+- [ ] Verrouiller l'application (délai « Immédiatement », autre appli au premier plan) pendant la copie d'une sauvegarde ou d'une restauration : aucun plantage, aucun carnet à moitié restauré, copie reprise ou refus clair.
+
+### Performance et données
+- [ ] Saisie d'une humeur avec plusieurs milliers de mesures dans le carnet : réponse immédiate à l'enregistrement.
+- [ ] Première synchronisation Health Connect après mise à jour : une fiche de pas et une de fréquence cardiaque par jour, les anciennes fiches par enregistrement sont retirées (uniquement pour les jours relus).
+- [ ] Première synchronisation avec un long historique (jusqu'à 3650 tranches d'un jour dans un seul appel d'agrégation) : elle se termine sans erreur ni blocage excessif.
+- [ ] Historique refusé dans Health Connect : repli sans plantage (`SecurityException` gérée), la période autorisée seule est lue.
+- [ ] Pas : le total affiché correspond à celui de l'application Health Connect lorsque cette application publie aussi des pas (les pas publiés par Carnet Santé sont soustraits).
+- [ ] Fréquence cardiaque : la moyenne inclut les enregistrements publiés par cette application ; comparer à Health Connect et noter l'écart.
+- [ ] Un type de données sans aucune donnée est relu en entier à chaque synchronisation : noter la durée de la synchronisation sur un carnet ancien.
+
+### Exports
+- [ ] Boîte d'export plein écran avec les sections Format, Données et Période : choix des rubriques et de la période respectés dans le fichier produit.
+- [ ] Synthèse PDF ouverte dans un lecteur : première page structurée (allergies, traitements en cours, antécédents, derniers résultats hors normes en gras, vaccinations), puis le détail.
+- [ ] PDF exporté depuis un dossier de suivi : seules les fiches de ce dossier y figurent.
+- [ ] Export du Journal « humeur-prises » en PDF puis CSV : moyennes d'humeur à côté de l'observance des prises, conformes à l'écran.
 
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`

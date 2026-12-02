@@ -17,8 +17,8 @@ class DailySummaryTest {
     private val base = Snapshot(profiles = listOf(Profile("p1", "Camille"), Profile("p2", "Alex")))
 
     private fun steps(day: LocalDate, count: Double) = DailyValue("Steps", day, count)
-    private fun merge(state: Snapshot, values: List<DailyValue>, type: String = "Steps", from: LocalDate = LocalDate.of(2026, 11, 28), to: LocalDate = LocalDate.of(2026, 12, 1)) =
-        DailySummary.merge(state, "p1", type, from, to, values, zone, now)
+    private fun merge(state: Snapshot, values: List<DailyValue>, type: String = "Steps", from: LocalDate = LocalDate.of(2026, 11, 28), to: LocalDate = LocalDate.of(2026, 12, 1), cleared: Set<LocalDate> = emptySet()) =
+        DailySummary.merge(state, "p1", type, from, to, values, cleared, zone, now)
     private fun summary(state: Snapshot, day: LocalDate, type: String = "Steps") = state.entries.single { it.sourceKey == DailySummary.sourceKey(type, day) }
     private fun extension(e: Entry) = e.resource.array("extension").single().let { (it as kotlinx.serialization.json.JsonObject).text("valueString") }
 
@@ -65,11 +65,26 @@ class DailySummaryTest {
         assertEquals(9000.0, Clinical.value(summary(second, nov30))!!, 0.0)
         assertEquals(1, second.entries.size)
     }
-    @Test fun dayWithoutDataLosesItsSummary() {
-        val early = LocalDate.of(2026, 11, 20)
-        val first = merge(base, listOf(steps(early, 3000.0), steps(nov30, 8421.0)), from = early)
-        val second = merge(first, emptyList(), from = LocalDate.of(2026, 11, 29))
-        assertEquals(listOf(DailySummary.sourceKey("Steps", early)), second.entries.map { it.sourceKey })
+    @Test fun windowReReadWithoutValuesKeepsTheSummaryAndLegacyEntries() {
+        // A restore on a new phone: the window is read again, but Health Connect no longer has these days.
+        val first = merge(base, listOf(steps(LocalDate.of(2026, 11, 29), 3000.0), steps(nov30, 8421.0)))
+        val legacy = DailySummary.entry(steps(nov30, 100.0), "p1", zone, now).copy(id = "legacy", sourceKey = "abc-123")
+        val restored = first.copy(entries = first.entries + legacy)
+        val second = merge(restored, emptyList())
+        assertEquals(restored.entries, second.entries)
+        val third = merge(restored, listOf(steps(LocalDate.of(2026, 11, 29), 3200.0)))
+        assertEquals(3200.0, Clinical.value(summary(third, LocalDate.of(2026, 11, 29)))!!, 0.0)
+        assertSame(summary(restored, nov30), summary(third, nov30))
+        assertNotNull(third.entries.find { it.id == "legacy" })
+    }
+    @Test fun dayDroppedByWithoutOwnIsCleared() {
+        val first = merge(base, listOf(steps(nov30, 1500.0)))
+        val legacy = DailySummary.entry(steps(nov30, 100.0), "p1", zone, now).copy(id = "legacy", sourceKey = "abc-123")
+        // Every step of that day now comes from this app: the day is dropped, and its summary and legacy entries go.
+        val all = listOf(steps(nov30, 1200.0)); val values = DailySummary.withoutOwn(all, listOf(steps(nov30, 1200.0)))
+        assertTrue(values.isEmpty())
+        val merged = merge(first.copy(entries = first.entries + legacy), values, cleared = all.map { it.day }.toSet() - values.map { it.day }.toSet())
+        assertTrue(merged.entries.isEmpty())
     }
     @Test fun legacyPerRecordEntriesAreRemoved() {
         val legacy = DailySummary.entry(steps(nov30, 100.0), "p1", zone, now).copy(id = "legacy", sourceKey = "abc-123")
@@ -82,8 +97,8 @@ class DailySummaryTest {
     @Test fun legacyEntriesOutsideTheReadWindowAreKept() {
         val old = DailySummary.entry(steps(LocalDate.of(2026, 11, 20), 100.0), "p1", zone, now).copy(id = "old", sourceKey = "abc-old")
         val inside = DailySummary.entry(steps(nov30, 100.0), "p1", zone, now).copy(id = "inside", sourceKey = "abc-in")
-        val merged = merge(base.copy(entries = listOf(old, inside)), emptyList())
-        assertEquals(listOf("old"), merged.entries.map { it.id })
+        val merged = merge(base.copy(entries = listOf(old, inside)), listOf(steps(nov30, 8421.0)))
+        assertEquals(listOf("old", DailySummary.sourceKey("Steps", nov30)), merged.entries.map { if (it.id == "old") it.id else it.sourceKey })
     }
     @Test fun fullReadWhenNoSummaryYetOrATokenIsLeft() {
         val summary = DailySummary.entry(steps(nov30, 8421.0), "p1", zone, now)
@@ -117,9 +132,13 @@ class DailySummaryTest {
         val merged = merge(base.copy(entries = listOf(manual, other)), emptyList())
         assertEquals(listOf("manual", "other"), merged.entries.map { it.id })
     }
-    @Test fun firstReadStartsAtTheAllowedDayAndLaterReadsADayBeforeTheLastSync() {
+    @Test fun firstReadStartsAtTheAllowedDayAndLaterReadsTheLast30DaysOrFromTheDayBeforeTheLastSync() {
         assertEquals(LocalDate.of(2026, 11, 2), firstDay("", Instant.parse("2026-11-02T10:00:00Z"), now, zone))
         assertEquals(LocalDate.of(2016, 12, 3), firstDay("", Instant.EPOCH, now, zone))
-        assertEquals(LocalDate.of(2026, 11, 29), firstDay("2026-11-30T08:00:00Z", Instant.EPOCH, now, zone))
+        // Data that arrives late (a watch synced a week later) is still read: at least the last 30 days.
+        assertEquals(LocalDate.of(2026, 11, 1), firstDay("2026-11-30T08:00:00Z", Instant.EPOCH, now, zone))
+        assertEquals(LocalDate.of(2026, 9, 30), firstDay("2026-10-01T08:00:00Z", Instant.EPOCH, now, zone))
+        // Never before the allowed history start.
+        assertEquals(LocalDate.of(2026, 11, 20), firstDay("2026-11-30T08:00:00Z", Instant.parse("2026-11-20T10:00:00Z"), now, zone))
     }
 }

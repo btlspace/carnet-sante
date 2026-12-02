@@ -70,7 +70,9 @@ object HealthData {
     /** Active, deduplicated readings of one measure type for a profile, most recent first. */
     fun series(snapshot: Snapshot, profileId: String, type: String): List<Entry> {
         val readings = dedupe(snapshot.entries.filter { it.profileId == profileId && it.active && measureType(it) == type })
-        return (if (type in activityTypes) dedupeIntervals(readings) else readings).sortedByDescending { instant(it) ?: Instant.EPOCH }
+        // A daily summary spans its whole day and leaves out this app's own steps: it stays beside the readings entered by hand instead of hiding them.
+        val (daily, others) = readings.partition { it.sourceKey.startsWith("daily:") }
+        return (if (type in activityTypes) dedupeIntervals(others) + daily else readings).sortedByDescending { instant(it) ?: Instant.EPOCH }
     }
 
     /** Daily totals rather than daily means for these types: steps of the day, minutes of sleep or exercise. */
