@@ -194,4 +194,18 @@ class HealthDataTest {
         assertFalse(HealthData.syncedToday("2026-12-01T21:30:00Z", today, paris))
         assertFalse(HealthData.syncedToday("", today, paris))
     }
+    @Test fun aMeasureLinkedBeforeTheFilterCanStillBeUnlinked() {
+        val visit = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Cardiologue", "2026-11-10"))
+        val weight = reading("Weight", "2026-11-12T08:00:00+01:00", "70")
+        val pulse = reading("HeartRate", "2026-11-13T08:00:00+01:00", "62")
+        val follow = Dossier("d1", "p1", "Suivi cardio"); val other = Dossier("d2", "p1", "Bilan annuel")
+        // The weight was linked to d1 before measures were filtered out of dossiers.
+        val s = Snapshot(profiles = listOf(profile), entries = listOf(visit, weight, pulse), dossiers = listOf(follow, other), links = listOf(Link("d1", weight.id)))
+        assertEquals(listOf(weight.id, visit.id), HealthData.linkCandidates(s, "p1", "d1").map { it.id })
+        assertEquals(listOf(visit.id), HealthData.linkCandidates(s, "p1", "d2").map { it.id })
+        // Its details keep the dossier it is in, to unlink it, and offer no other.
+        assertEquals(listOf("d1"), HealthData.dossierChoices(s, weight).map { it.id })
+        assertEquals(emptyList<Dossier>(), HealthData.dossierChoices(s, pulse))
+        assertEquals(listOf("d1", "d2"), HealthData.dossierChoices(s, visit).map { it.id })
+    }
 }

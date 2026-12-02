@@ -34,6 +34,24 @@ object HealthData {
 
     fun isRecord(entry: Entry): Boolean = entry.category in recordCategories
 
+    /**
+     * What the « Lier des éléments » dialog of a dossier offers, most recent first: the profile's active records, and whatever
+     * is already linked to it (a measure linked before measures were kept out of dossiers), so that it can be unlinked.
+     */
+    fun linkCandidates(snapshot: Snapshot, profileId: String, dossierId: String): List<Entry> {
+        val linked = snapshot.links.filter { it.dossierId == dossierId }.map { it.entryId }.toSet()
+        return snapshot.entries.filter { it.profileId == profileId && (it.id in linked || (it.active && isRecord(it))) }.sortedByDescending { it.date }
+    }
+
+    /**
+     * The dossiers the « Dossiers de suivi » section of an entry's details lists: every dossier of its profile for a record;
+     * for anything else only the dossiers it is already in, to unlink it. Empty: no section.
+     */
+    fun dossierChoices(snapshot: Snapshot, entry: Entry): List<Dossier> {
+        val mine = snapshot.dossiers.filter { it.profileId == entry.profileId }
+        return if (isRecord(entry)) mine else mine.filter { Link(it.id, entry.id) in snapshot.links }
+    }
+
     /** Health Connect type of a measure, also recognised from the LOINC code of imported FHIR observations. */
     fun measureType(entry: Entry): String? = Readings.measureType(entry)
 
