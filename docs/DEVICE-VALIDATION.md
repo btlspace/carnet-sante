@@ -87,9 +87,43 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 - [ ] Retour arrière pendant le parcours : l'étape précédente revient.
 - [ ] Rotation de l'écran sur chaque étape du parcours : mise en page correcte, aucune étape perdue.
 
+## Audit du 2 décembre
+- [ ] Répertoire : créer une fiche de médecin avec un téléphone et un médicament avec un stock, verrouiller, déverrouiller : les deux fiches et le stock sont toujours là.
+- [ ] Vaccin avec « Prochain rappel » dans 10 jours : la carte « Rappels de vaccins » apparaît dans Carnet → Résumé ; un rappel passé s'affiche « en retard » en rouge.
+- [ ] Le lendemain matin à 9 h (ou après changement de date) : notification « Un rappel de vaccin approche », sans nom de vaccin sur l'écran verrouillé.
+- [ ] `adb shell run-as fr.carnetsante cat shared_prefs/carnet_vaccines.xml` : seulement des dates, aucun nom.
+- [ ] Carnet → Historique, faire défiler, ouvrir la recherche puis revenir : la vue Historique et la position sont conservées. Changer d'onglet puis revenir : l'onglet rouvre sur son accueil.
+- [ ] Une alerte de stock déjà programmée avant la mise à jour arrive toujours (une seule fois).
+
+## Captures d'écran et stocks (2 décembre)
+- [ ] Par défaut, une capture d'écran est refusée et l'aperçu dans les applications récentes est masqué.
+- [ ] Réglages → Sécurité → « Autoriser les captures d'écran » : la capture fonctionne aussitôt, sans relancer l'application, et l'option reste active après verrouillage puis redémarrage. La désactiver bloque de nouveau les captures.
+- [ ] Médicament avec un traitement en cours « 1 comprimé », « Matin et soir », sans heures de prise, stock compté à 30 : le lendemain la fiche affiche 28 comprimés, « 2 comprimés par jour » et « Estimé d'après le traitement en cours pour 1 jour ».
+- [ ] Une prise notée ce jour-là remplace l'estimation du jour ; l'alerte de stock bas arrive sans noter les prises.
+
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`
 
 `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 
 Distribution familiale : valider les autorisations HC sur chaque appareil. Pour une publication Play ultérieure, compléter les déclarations de types de données et de confidentialité avant distribution.
+
+## Synchronisation en arrière-plan (2026-12-02)
+
+- [ ] Présentation, étape Health Connect, « Tout autoriser » : la ligne « Synchronisation en cours en arrière-plan » s'affiche et « Continuer »/« Passer » restent actifs.
+- [ ] Pendant la synchro : naviguer, ajouter une mesure ou une note ; la ligne sous la barre du haut nomme le type lu ; la saisie est toujours là à la fin.
+- [ ] Verrouiller pendant la synchro puis déverrouiller : pas d'erreur, la synchro repart.
+- [ ] Message de fin de synchro affiché une fois terminée.
+
+## Données Health Connect plus détaillées (2026-12-02)
+
+- [ ] Après une synchro, Mesures → Pas : les jours apparaissent avec leur total (sans pas saisis dans l'app).
+- [ ] Profil et réglages → Réglages → Health Connect : le bloc « Dernière synchronisation » liste chaque type lu, avec ce qui est nouveau et ce que le carnet contient (« SpO₂ : 0 nouvelle mesure · 42 dans le carnet », « … : non autorisé »), et sous les séances « Calories et distance : N séances mesurées » ou « non autorisé ».
+- [ ] « Autoriser les types enregistrés » demande aussi calories et distance.
+- [ ] Installation existante (types accordés avant cette version) : la synchro dit « Calories et distance des séances : non autorisées… » ; après « Autoriser les types enregistrés » et une nouvelle synchro, les séances récentes ont leurs kcal et km.
+- [ ] Les séances plus anciennes que la période autorisée par la permission des calories restent sans kcal (elles ne sont pas relues).
+- [ ] Une séance dont la source n'écrit que les calories totales : la valeur en kcal est plausible pour la séance, pas l'énergie de base d'une journée entière.
+- [ ] Mesures → Séance d'activité : chaque séance a son nom ou son type, une icône, durée · kcal · km ; la carte de statistiques et « Par activité » sont cohérentes avec la période.
+- [ ] Mesures → Sommeil : la liste montre des nuits ; une nuit avec phases s'ouvre sur l'hypnogramme, une nuit sans phases sur la phrase d'explication.
+- [ ] Une nuit avec une sieste (ex. 23:00–07:00 puis 14:00–14:40) : coucher 23:00 et lever 07:00 dans la liste, la nuit et les moyennes ; la sieste reste listée parmi les sessions.
+- [ ] Mesures → Fréquence cardiaque : une journée s'ouvre sur sa courbe ; en mode avion ou sans autorisation, une phrase et le résumé du jour.

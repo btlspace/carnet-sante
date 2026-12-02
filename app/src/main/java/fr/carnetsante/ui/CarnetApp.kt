@@ -17,11 +17,13 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +56,12 @@ private const val JOURNAL_TAB = 2
     // The search replaces the tab's content and turns the bar into its field; declared after the profile page's handler so it wins.
     var searching by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = searching) { searching = false }
+    // The tab home's state (Résumé or Historique, open page, scroll) is kept while the search or the profile page covers it,
+    // and dropped when another tab or profile is shown, which still opens on its home.
+    val tabStates = rememberSaveableStateHolder()
+    val tabKey = "${ui.selectedProfile}/$tab"
+    var shownTabKey by rememberSaveable { mutableStateOf(tabKey) }
+    LaunchedEffect(tabKey) { if (shownTabKey != tabKey) { tabStates.removeState(shownTabKey); shownTabKey = tabKey } }
     var profileSheet by remember { mutableStateOf(false) }
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
@@ -83,6 +91,7 @@ private const val JOURNAL_TAB = 2
                     },
                 )
                 if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+                if (ui.syncing) SyncBanner(ui.syncStep)
             }
         },
         bottomBar = {
@@ -111,10 +120,12 @@ private const val JOURNAL_TAB = 2
                 }
             } else key(ui.selectedProfile, tab) {
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
-                else when (tab) {
-                    1 -> MeasuresScreen(ui, vm)
-                    JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
-                    else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
+                else tabStates.SaveableStateProvider(tabKey) {
+                    when (tab) {
+                        1 -> MeasuresScreen(ui, vm)
+                        JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
+                        else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
+                    }
                 }
             }
         } }
@@ -258,7 +269,9 @@ private const val RECENT_INTAKES = 5
     val sleep = entry.category == Category.SLEEP
     // An intake shows its status alone in the value card; the dose and the rest stay under "Informations".
     val intake = entry.category == Category.INTAKE
-    val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title) else entry.title
+    // A session read with the generic title of Health Connect is named after its activity, as in the lists.
+    val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title)
+        else if (type == "ExerciseSession") HealthData.exerciseName(entry) else entry.title
     FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
@@ -370,4 +383,14 @@ private const val RECENT_INTAKES = 5
         }
     }, confirmButton = { TextButton(onClick = { vm.deleteEntry(entry.id, removeHealth); onDismiss() }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } })
+}
+
+/** The Health Connect exchange runs in the background: one discreet line under the top bar, never a blocking screen. */
+@Composable fun SyncBanner(step: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+        Text(if (step.isEmpty()) "Synchronisation Health Connect…" else "Synchronisation Health Connect · $step",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }

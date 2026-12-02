@@ -14,7 +14,8 @@ import fr.carnetsante.ui.CarnetTheme
 
 class PrivacyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onCreate(savedInstanceState)
+        if (!LockSettings(this).allowScreenshots.value) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent { CarnetTheme { Surface { Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("Vos données vous appartiennent", style = MaterialTheme.typography.headlineMedium)
             Text("Carnet Santé conserve les données et les PDF sur ce téléphone, dans un coffre chiffré. Aucun compte, serveur, traceur ou analyse d'usage n'est utilisé.")

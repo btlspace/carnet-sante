@@ -65,4 +65,61 @@ class SleepTest {
         assertEquals(SleepSource.HEALTH_CONNECT, Sleep.source(state(sync = SyncConfig(profileId = "p1", readTypes = setOf("SleepSession"))), "p1"))
     }
     @Test fun durationsReadLikeTheApp() { assertEquals("7 h 12", Sleep.duration(432)); assertEquals("45 min", Sleep.duration(45)) }
+
+    @Test fun hypnogramFollowsStages() {
+        val s = withStages(session("2026-11-30T23:00:00+01:00", 480),
+            Triple("2026-11-30T21:00:00Z", "2026-11-30T22:10:00Z", 1), Triple("2026-11-30T22:10:00Z", "2026-11-30T23:10:00Z", 5), Triple("2026-11-30T23:10:00Z", "2026-12-01T06:00:00Z", 6))
+        val seg = Sleep.hypnogram(Sleep.nights(state(s), "p1", d("2026-12-01"), d("2026-12-01"), paris).single())
+        assertEquals(listOf(SleepLevel.AWAKE, SleepLevel.DEEP, SleepLevel.REM), seg.map { it.level })
+        assertEquals(java.time.Instant.parse("2026-11-30T22:00:00Z"), seg.first().start)
+        assertEquals(java.time.Instant.parse("2026-12-01T06:00:00Z"), seg.last().end)
+    }
+    @Test fun hypnogramWithoutStagesIsUnknown() {
+        val seg = Sleep.hypnogram(Sleep.nights(state(session("2026-11-30T23:00:00+01:00", 420, Source.MANUAL)), "p1", d("2026-12-01"), d("2026-12-01"), paris).single())
+        assertEquals(1, seg.size); assertEquals(SleepLevel.UNKNOWN, seg.single().level)
+    }
+    @Test fun statsAverageBedtimeAcrossMidnight() {
+        val n = Sleep.nights(state(session("2026-11-30T22:30:00+01:00", 480), session("2026-12-02T00:30:00+01:00", 420, app = "x")), "p1", d("2026-12-01"), d("2026-12-02"), paris)
+        val st = Sleep.stats(n, paris)
+        assertEquals(2, st.nights); assertEquals(23 * 60 + 30, st.bedtimeMinute); assertEquals(450, st.asleepMinutes)
+        assertEquals(7 * 60, st.wakeMinute)
+    }
+    @Test fun statsPercentsOnlyFromStagedNights() {
+        val staged = withStages(session("2026-11-30T23:00:00+01:00", 480), Triple("2026-11-30T22:00:00Z", "2026-11-30T23:00:00Z", 5), Triple("2026-11-30T23:00:00Z", "2026-12-01T04:00:00Z", 4), Triple("2026-12-01T04:00:00Z", "2026-12-01T06:00:00Z", 6))
+        val plain = session("2026-12-01T23:00:00+01:00", 420, Source.MANUAL)
+        val st = Sleep.stats(Sleep.nights(state(staged, plain), "p1", d("2026-12-01"), d("2026-12-02"), paris), paris)
+        assertEquals(2, st.nights); assertEquals(13, st.deepPercent); assertEquals(25, st.remPercent)
+        val none = Sleep.stats(Sleep.nights(state(plain), "p1", d("2026-12-02"), d("2026-12-02"), paris), paris)
+        assertNull(none.deepPercent); assertNull(none.remPercent)
+    }
+
+    @Test fun clockFormatsMinutesAndInstants() {
+        assertEquals("23:10", Sleep.clock(23 * 60 + 10)); assertEquals("07:05", Sleep.clock(7 * 60 + 5)); assertEquals("00:00", Sleep.clock(1440))
+        assertEquals("23:10", Sleep.clock(java.time.Instant.parse("2026-11-30T22:10:00Z"), paris))
+    }
+    @Test fun boundsSpanAllSessions() {
+        val night = Sleep.nights(state(session("2026-11-30T23:10:00+01:00", 120), session("2026-12-01T02:00:00+01:00", 300, app = "x")), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
+        val (start, end) = Sleep.bounds(night, paris)!!
+        assertEquals("23:10", Sleep.clock(start, paris)); assertEquals("07:00", Sleep.clock(end, paris))
+        assertNull(Sleep.bounds(Night(d("2026-12-01"), emptyList(), 0, 0, null, null), paris))
+    }
+    @Test fun aNapLeavesBedtimeAndWakeTimeAlone() {
+        val nights = Sleep.nights(state(session("2026-11-30T23:00:00+01:00", 480), session("2026-12-01T14:00:00+01:00", 40, app = "x")), "p1", d("2026-12-01"), d("2026-12-01"), paris)
+        val night = nights.single(); assertEquals(2, night.sessions.size)
+        val (start, end) = Sleep.bounds(night, paris)!!
+        assertEquals("23:00", Sleep.clock(start, paris)); assertEquals("07:00", Sleep.clock(end, paris))
+        val st = Sleep.stats(nights, paris)
+        assertEquals(23 * 60, st.bedtimeMinute); assertEquals(7 * 60, st.wakeMinute)
+        // A nap alone is still a night with its own bounds.
+        val nap = Sleep.nights(state(session("2026-12-01T14:00:00+01:00", 40)), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
+        assertEquals("14:40", Sleep.clock(Sleep.bounds(nap, paris)!!.second, paris))
+    }
+    @Test fun hourTicksAreRoundThinnedAndClearOfTheEnds() {
+        fun ticks(a: String, b: String) = Sleep.hourTicks(java.time.Instant.parse(a), java.time.Instant.parse(b), paris).map { Sleep.clock(it, paris) }
+        // 23:10 → 07:05: 00:00 … 06:00 qualify (07:00 is too close to the end), thinned to three.
+        assertEquals(listOf("00:00", "03:00", "06:00"), ticks("2026-11-30T22:10:00Z", "2026-12-01T06:05:00Z"))
+        // 23:50 → 02:20: 00:00 is too close to the start.
+        assertEquals(listOf("01:00"), ticks("2026-11-30T22:50:00Z", "2026-12-01T01:20:00Z"))
+        assertEquals(emptyList(), ticks("2026-11-30T22:10:00Z", "2026-11-30T22:50:00Z"))
+    }
 }

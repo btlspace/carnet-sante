@@ -39,10 +39,11 @@ data class DirectoryCard(val kind: DirectoryKind, val name: String, val item: Di
 
 /**
  * What is left of a medication: [remaining] units since the last count of [counted], with [perDay] units planned per day
- * by its current treatments (null when unknown), [daysLeft] the whole days this covers, and [unmeasured] intakes since the
- * count whose dose is not a number of units, which are not counted down.
+ * by its current treatments (null when unknown), [daysLeft] the whole days this covers, [unmeasured] intakes since the
+ * count whose dose is not a number of units, which are not counted down, and [estimatedDays] the days since the count
+ * with no intake noted, on which the current treatments' planned units were counted down instead.
  */
-data class StockStatus(val remaining: Double, val counted: String, val perDay: Double?, val daysLeft: Int?, val unmeasured: Int, val low: Boolean)
+data class StockStatus(val remaining: Double, val counted: String, val perDay: Double?, val daysLeft: Int?, val unmeasured: Int, val low: Boolean, val estimatedDays: Int = 0)
 
 object Directory {
     const val DEFAULT_ALERT_DAYS = 7
@@ -203,38 +204,87 @@ object Directory {
         return value
     }
 
-    /** Units taken per day by the current treatments of a medication card, when their times and dose are known. */
-    fun perDay(card: DirectoryCard): Double? {
-        val doses = card.entries.filter { it.category == Category.TREATMENT && it.active }.mapNotNull { t ->
-            val d = Clinical.details(t)
-            if (d["status"] != "active") return@mapNotNull null
-            val times = d["times"].orEmpty().split(",").count { it.isNotBlank() }
-            val units = units(d["dose"].orEmpty())
-            if (times == 0 || units == null) null else times * units
+    /**
+     * Times a day a treatment's frequency means: "1 fois par jour", "Le soir" → 1, "Matin et soir" → 2, "3 fois par jour" → 3,
+     * "1 jour sur 2" or "tous les 2 jours" → 0.5, "2 fois par semaine" → 2/7, "1 fois par mois" → 1/30, "toutes les 8 h" → 3. Null when it says
+     * nothing of a regular pace: blank, "Si besoin", free text.
+     */
+    fun timesPerDay(frequency: String): Double? {
+        val text = Vocabulary.key(frequency).replace(Regex("(\\d) (\\d)"), "$1.$2")
+        if (text.isEmpty() || Regex("\\b(si besoin|au besoin|si necessaire|en cas de)\\b").containsMatchIn(text)) return null
+        fun number(value: String) = value.toDoubleOrNull() ?: Vocabulary.key(value).let { words[it] }
+        val n = "(\\d+(?:\\.\\d+)?|une?|deux|trois|quatre|cinq|six)"
+        Regex("$n fois (?:par|chaque|tous les|toutes les) (jour|jours|24 ?h|semaine|semaines|mois)").find(text)?.let { m ->
+            val times = number(m.groupValues[1]) ?: return null
+            return times / when { m.groupValues[2].startsWith("semaine") -> 7.0; m.groupValues[2] == "mois" -> 30.0; else -> 1.0 }
         }
-        return doses.takeIf { it.isNotEmpty() }?.sum()
+        Regex("(?:$n fois )?tous les $n jours").find(text)?.let { m -> val a = m.groupValues[1].ifEmpty { "1" }.let(::number); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else a / b }
+        Regex("$n jours? sur $n").find(text)?.let { m -> val a = number(m.groupValues[1]); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else a / b }
+        Regex("toutes les $n ?(?:h|heures?)\\b").find(text)?.let { m -> return number(m.groupValues[1])?.takeIf { it in 1.0..24.0 }?.let { 24.0 / it } }
+        Regex("(?:une fois |1 fois )?(?:par|chaque|toutes les|tous les) (semaine|mois)\\b").find(text)?.let { m -> return if (m.groupValues[1] == "mois") 1 / 30.0 else 1 / 7.0 }
+        Regex("\\b(?:hebdomadaire)\\b").find(text)?.let { return 1 / 7.0 }
+        // A pace in weeks, months or years not read above ("tous les 3 mois") is not a daily one.
+        if (Regex("\\b(semaines?|mois|ans?|annees?)\\b").containsMatchIn(text)) return null
+        val moments = listOf("matin", "midi", "soir", "coucher", "nuit").count { Regex("\\b$it\\b").containsMatchIn(text) }
+        if (moments > 0) return moments.toDouble()
+        if (Regex("\\b(par jour|tous les jours|chaque jour|quotidien(ne)?|1 fois|une fois)\\b").containsMatchIn(text)) return 1.0
+        return null
     }
+    private val words = mapOf("un" to 1.0, "une" to 1.0, "deux" to 2.0, "trois" to 3.0, "quatre" to 4.0, "cinq" to 5.0, "six" to 6.0)
+
+    /**
+     * Units a day a current treatment plans: its dose times its times of intake, or, without times, times its frequency.
+     * Null when the treatment is not in progress, or its dose or its pace is unknown.
+     */
+    fun treatmentPerDay(treatment: Entry): Double? {
+        if (treatment.category != Category.TREATMENT || !treatment.active) return null
+        val d = Clinical.details(treatment)
+        if (d["status"] != "active") return null
+        val units = units(d["dose"].orEmpty()) ?: return null
+        val times = d["times"].orEmpty().split(",").count { it.isNotBlank() }
+        val perDay = if (times > 0) times.toDouble() else timesPerDay(d["frequency"].orEmpty()) ?: return null
+        return units * perDay
+    }
+
+    /** Units taken per day by the current treatments of a medication card, when their dose and pace are known. */
+    fun perDay(card: DirectoryCard): Double? =
+        card.entries.mapNotNull(::treatmentPerDay).takeIf { it.isNotEmpty() }?.sum()
+
+    private fun day(value: String): LocalDate? = value.takeIf { it.length >= 10 }?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
 
     /**
      * The stock of a medication card on [today]: the last count, plus the boxes added since, minus the units of the intakes
-     * marked taken since. Null when the stock was never counted.
+     * marked taken since. Each day after the count's own day, up to [today], on which no intake of the medication is noted
+     * (taken or not), the current treatments count down their planned units instead, from their start to their end date:
+     * a treatment followed without noting each intake still uses up its boxes. Null when the stock was never counted.
      */
     fun stock(card: DirectoryCard, today: LocalDate): StockStatus? {
         val item = card.item ?: return null
-        val events = item.stock.mapNotNull { e -> runCatching { OffsetDateTime.parse(e.date).toInstant() }.getOrNull()?.let { it to e } }.sortedBy { it.first }
+        val events = item.stock.mapNotNull { e -> runCatching { OffsetDateTime.parse(e.date) }.getOrNull()?.let { it to e } }.sortedBy { it.first.toInstant() }
         val (countedAt, count) = events.lastOrNull { !it.second.refill } ?: return null
-        val added = events.filter { it.second.refill && it.first >= countedAt }.sumOf { it.second.quantity }
-        val intakes = card.entries.filter { e ->
-            e.category == Category.INTAKE && Journal.details(e)["intakeStatus"] == "completed" &&
-                runCatching { OffsetDateTime.parse(e.date).toInstant() }.getOrNull()?.let { it >= countedAt } == true
-        }
+        val added = events.filter { it.second.refill && it.first.toInstant() >= countedAt.toInstant() }.sumOf { it.second.quantity }
+        val noted = card.entries.filter { it.category == Category.INTAKE }.mapNotNull { e -> runCatching { OffsetDateTime.parse(e.date) }.getOrNull()?.let { e to it } }
+        val intakes = noted.filter { (e, at) -> Journal.details(e)["intakeStatus"] == "completed" && at.toInstant() >= countedAt.toInstant() }.map { it.first }
         val taken = intakes.mapNotNull { units(Journal.details(it)["dose"].orEmpty()) }.sum()
         val unmeasured = intakes.count { units(Journal.details(it)["dose"].orEmpty()) == null }
-        val remaining = (count.quantity + added - taken).coerceAtLeast(0.0)
+        val notedDays = noted.map { it.second.toLocalDate() }.toSet()
+        val treatments = card.entries.mapNotNull { t -> treatmentPerDay(t)?.let { Triple(day(t.date), day(Clinical.details(t)["endDate"].orEmpty()), it) } }
+        var estimated = 0.0; var estimatedDays = 0
+        var d = countedAt.toLocalDate().plusDays(1)
+        // A count far in the past would loop for long: the estimate stops after ten years, well past any box.
+        while (!d.isAfter(today) && estimatedDays < 3660) {
+            if (d !in notedDays) {
+                val planned = treatments.filter { (start, end, _) -> (start == null || !start.isAfter(d)) && (end == null || !end.isBefore(d)) }.sumOf { it.third }
+                if (planned > 0) { estimated += planned; estimatedDays++ }
+            }
+            d = d.plusDays(1)
+        }
+        // Half units at most, rounded up: a pace of 1 a week counts half a pill after 3 days rather than 0,429.
+        val remaining = (count.quantity + added - taken - kotlin.math.ceil(estimated * 2 - 1e-9) / 2).coerceAtLeast(0.0)
         val perDay = perDay(card)
         val days = perDay?.takeIf { it > 0 }?.let { floor(remaining / it).toInt() }
         val low = remaining <= 0.0 || (days != null && days <= item.alertDays)
-        return StockStatus(remaining, count.date, perDay, days, unmeasured, low)
+        return StockStatus(remaining, count.date, perDay, days, unmeasured, low, estimatedDays)
     }
 
     /**

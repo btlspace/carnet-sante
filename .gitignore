@@ -5,5 +5,8 @@ local.properties
 *.iml
 *.jks
 *.keystore
+# Clé debug publique (mot de passe « android ») : signe tous les APK debug pour
+# qu'ils se mettent à jour entre eux. Elle ne protège rien.
+!app/debug.keystore
 .superpowers/
 captures/

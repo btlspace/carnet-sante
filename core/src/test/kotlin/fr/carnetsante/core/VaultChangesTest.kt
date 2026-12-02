@@ -30,7 +30,8 @@ class VaultChangesTest {
             profiles = table(profiles, { it.id }, c.profiles), entries = table(entries, { it.id }, c.entries),
             documents = table(documents, { it.id }, c.documents), dossiers = table(dossiers, { it.id }, c.dossiers),
             links = (links.toSet() - c.removedLinks.toSet() + c.addedLinks).toList(),
-            sync = if (c.settings) target.sync else sync, pendingDeletes = if (c.settings) target.pendingDeletes else pendingDeletes
+            sync = if (c.settings) target.sync else sync, pendingDeletes = if (c.settings) target.pendingDeletes else pendingDeletes,
+            directory = table(directory, { it.id }, c.directory),
         )
     }
 
@@ -71,5 +72,32 @@ class VaultChangesTest {
         assertEquals(next.entries.toSet(), result.entries.toSet()); assertEquals(next.links.toSet(), result.links.toSet())
         assertEquals(next.profiles.toSet(), result.profiles.toSet()); assertEquals(next.documents.toSet(), result.documents.toSet())
         assertEquals(next.dossiers.toSet(), result.dossiers.toSet()); assertEquals(next.sync, result.sync); assertEquals(next.pendingDeletes, result.pendingDeletes)
+    }
+
+    @Test fun directoryChangesAreWritten() {
+        val doctor = DirectoryItem("p1", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405")
+        val pills = DirectoryItem("m1", DirectoryKind.MEDICATION, "Doliprane", profileId = "a", form = "comprimé",
+            stock = listOf(StockEvent("s1", "2026-12-01T08:00:00+01:00", 16.0)))
+        val added = Directory.save(Directory.save(state, doctor), pills)
+        val c1 = added.changesFrom(state)
+        assertFalse(c1.isEmpty); assertEquals(setOf("p1", "m1"), c1.directory.upserts.map { it.id }.toSet())
+        assertEquals(added.directory.toSet(), state.applying(c1, added).directory.toSet())
+        // A new box, then the practitioner removed, then the profile owning the medication deleted.
+        val refilled = Directory.save(added, added.directory.single { it.id == "m1" }.let { it.copy(stock = it.stock + StockEvent("s2", "2026-12-02T08:00:00+01:00", 8.0, refill = true)) })
+        assertEquals(listOf("m1"), refilled.changesFrom(added).directory.upserts.map { it.id })
+        val removed = Directory.delete(refilled, "p1").deleteProfile("a")
+        val c3 = removed.changesFrom(refilled)
+        assertEquals(setOf("p1", "m1"), c3.directory.deletes.toSet())
+        assertEquals(removed.directory.toSet(), refilled.applying(c3, removed).directory.toSet())
+    }
+    /**
+     * Every field of [Snapshot] must reach the database through [changesFrom]: a field added later (a new table) and
+     * forgotten here would be kept in memory only, and lost at the next lock.
+     */
+    @Test fun everySnapshotFieldIsCoveredByTheChanges() {
+        val covered = setOf("profiles", "entries", "documents", "dossiers", "links", "sync", "pendingDeletes", "directory")
+        val notStored = setOf("version") // checked by validate(), never written
+        val fields = Snapshot.serializer().descriptor.let { d -> (0 until d.elementsCount).map(d::getElementName) }.toSet()
+        assertEquals(emptySet(), fields - covered - notStored, "Champs de Snapshot absents de changesFrom : ajoutez-les à SnapshotChanges et à VaultDatabase.write(old, next).")
     }
 }

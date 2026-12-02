@@ -155,11 +155,20 @@ class RecordOrganisationTest {
         val bounded = HealthData.labSeries(listOf(lab("2025-01-10", ResultInput("CRP", "3", "mg/L")), lab("2026-01-10", ResultInput("CRP", "0,5", "mg/L", comparator = "<")))).getValue("a:CRP")
         assertNull("a bounded value has no difference", HealthData.labChange(bounded))
     }
-    @Test fun onlyATreatmentEndDateMayBeInTheFuture() {
+    @Test fun onlyATreatmentEndDateAndAVaccineBoosterMayBeInTheFuture() {
         assertTrue(fr.carnetsante.ui.Dates.futureAllowed(Category.TREATMENT, "endDate"))
+        assertTrue(fr.carnetsante.ui.Dates.futureAllowed(Category.VACCINE, "nextDose"))
         // A condition ends when it is cured: a date already reached, like every other date of a record.
         assertFalse(fr.carnetsante.ui.Dates.futureAllowed(Category.CONDITION, "endDate"))
         Vocabulary.fields(Category.PRESCRIPTION).forEach { assertFalse(fr.carnetsante.ui.Dates.futureAllowed(Category.PRESCRIPTION, it.key)) }
+    }
+    @Test fun boosterTextSaysHowFarTheBoosterIs() {
+        val today = java.time.LocalDate.of(2026, 12, 2)
+        fun due(date: String) = VaccineDue(Clinical.create("a", ClinicalInput(Category.VACCINE, "Zona", "2026-01-10"), id = "v"), java.time.LocalDate.parse(date))
+        assertTrue(fr.carnetsante.ui.boosterText(due("2026-11-20"), today).startsWith("Rappel en retard depuis le 20"))
+        assertEquals("Rappel prévu aujourd'hui", fr.carnetsante.ui.boosterText(due("2026-12-02"), today))
+        assertEquals("Rappel prévu demain", fr.carnetsante.ui.boosterText(due("2026-12-03"), today))
+        assertTrue(fr.carnetsante.ui.boosterText(due("2026-12-14"), today).startsWith("Rappel dans 12 jours, le 14"))
     }
     @Test fun theChartMarksItsLastPointFromTheResultsItShows() {
         val zone = java.time.ZoneId.of("Europe/Paris")

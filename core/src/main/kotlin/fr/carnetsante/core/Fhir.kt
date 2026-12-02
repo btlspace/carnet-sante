@@ -156,7 +156,8 @@ object Fhir {
             dossiers.removeAll { it.id == folderId }; dossiers += folder
             if (replaceConflicts) links.removeAll { it.dossierId == folderId }
             item.resource.array("entry").forEach { ref ->
-                val key = ref.jsonObject.obj("item").text("reference")
+                // An item without reference names nothing: a blank key would match the first manual entry (sourceKey "").
+                val key = ref.jsonObject.obj("item").text("reference").ifBlank { return@forEach }
                 entries.find { it.profileId == profile && it.sourceKey == key }?.let { links += Link(folderId, it.id) }
             }
         }
