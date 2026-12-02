@@ -144,14 +144,15 @@ class PrescriptionLinesTest {
     }
 
     @Test fun durationGivesEndDate() {
-        assertEquals("2027-02-12", Prescriptions.endDate("2026-11-12", "3 mois"))
-        assertEquals("2026-11-22", Prescriptions.endDate("2026-11-12", "10 jours"))
-        assertEquals("2026-11-26", Prescriptions.endDate("2026-11-12", "2 semaines"))
-        assertEquals("2027-11-12", Prescriptions.endDate("2026-11-12", "1 an"))
-        assertEquals("2026-11-19", Prescriptions.endDate("2026-11-12", "Pendant 7 J"))
-        assertEquals("2028-11-12", Prescriptions.endDate("2026-11-12", "2 Années"))
-        assertEquals("2026-12-10", Prescriptions.endDate("2026-11-12", "4 sem"))
-        assertEquals("2026-11-22", Prescriptions.endDate("2026-11-12T08:00:00+01:00", "10j"))
+        assertEquals("2027-02-11", Prescriptions.endDate("2026-11-12", "3 mois"))
+        assertEquals("2026-11-21", Prescriptions.endDate("2026-11-12", "10 jours"))
+        assertEquals("2026-11-25", Prescriptions.endDate("2026-11-12", "2 semaines"))
+        assertEquals("2027-11-11", Prescriptions.endDate("2026-11-12", "1 an"))
+        assertEquals("2026-11-18", Prescriptions.endDate("2026-11-12", "Pendant 7 J"))
+        assertEquals("2028-11-11", Prescriptions.endDate("2026-11-12", "2 Années"))
+        assertEquals("2026-12-09", Prescriptions.endDate("2026-11-12", "4 sem"))
+        assertEquals("2026-11-21", Prescriptions.endDate("2026-11-12T08:00:00+01:00", "10j"))
+        assertEquals("2026-11-12", Prescriptions.endDate("2026-11-12", "1 jour"))
     }
 
     @Test fun unreadableDurationGivesNoEndDate() {
@@ -168,7 +169,7 @@ class PrescriptionLinesTest {
         val input = Prescriptions.treatmentInput(e, Prescriptions.lines(e)[0])
         assertEquals(Category.TREATMENT, input.category)
         assertEquals("Lévothyrox 75 µg", input.title); assertEquals("2026-11-12", input.date); assertEquals("Dr Martin", input.practitioner)
-        assertEquals(mapOf("dose" to "1 comprimé", "frequency" to "1 fois par jour", "endDate" to "2027-02-12"), input.details)
+        assertEquals(mapOf("dose" to "1 comprimé", "frequency" to "1 fois par jour", "endDate" to "2027-02-11"), input.details)
         val bare = Prescriptions.treatmentInput(e, PrescriptionLine("Vitamine D"))
         assertEquals(emptyMap(), bare.details)
     }

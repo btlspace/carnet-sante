@@ -93,7 +93,7 @@ object Prescriptions {
     private val durationPattern = Regex("""(?:^|\s)(\d+)\s*(jours?|j|semaines?|sem|mois|ans?|annees?)(?:\s|$)""")
     private val fullDay = Regex("""^(\d{4}-\d{2}-\d{2})(?:T.*)?$""")
 
-    /** The ISO end date of a course starting on [start] (a full day) and lasting [duration] (« 3 mois », « 10 jours »...), or null. */
+    /** The ISO last day (inclusive, as treatments read `endDate`) of a course starting on [start] (a full day) and lasting [duration] (« 3 mois », « 10 jours »...), or null. */
     fun endDate(start: String, duration: String): String? {
         val from = fullDay.matchEntire(start.trim())?.groupValues?.get(1)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return null
         if (Regex("""\d[.,]\d""").containsMatchIn(duration)) return null
@@ -105,7 +105,7 @@ object Prescriptions {
             unit.startsWith("s") -> from.plusWeeks(amount)
             unit == "mois" -> from.plusMonths(amount)
             else -> from.plusYears(amount)
-        }.toString()
+        }.minusDays(1).toString()
     }
 
     /** A treatment prefilled from [line] of the prescription [entry]: same medication, dose, frequency and, when the duration is readable, end date. */
