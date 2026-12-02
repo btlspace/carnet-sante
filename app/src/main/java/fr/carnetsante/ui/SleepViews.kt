@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,7 +117,9 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val start = today.minusDays(JournalData.SLEEP_PERIOD - 1)
-    var from by remember { mutableStateOf(start) }
+    // Kept across rotation as text ("" for the last 30 nights, so that the window follows the day).
+    var fromText by rememberSaveable { mutableStateOf("") }
+    val from = runCatching { LocalDate.parse(fromText) }.getOrNull() ?: start
     val window = remember(ui.snapshot, ui.selectedProfile, from) { JournalData.sleepWindow(ui.snapshot, ui.selectedProfile, from, today, zone) }
     val nights = window.nights
     var target by remember { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
@@ -138,7 +141,7 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
                     }
                     window.older?.let { older ->
                         if (nights.isNotEmpty()) RowDivider()
-                        ListRow("Voir les nuits plus anciennes", supporting = "Jusqu'au ${Dates.display(older.toString())}", strong = false, onClick = { from = older })
+                        ListRow("Voir les nuits plus anciennes", supporting = "Jusqu'au ${Dates.display(older.toString())}", strong = false, onClick = { fromText = older.toString() })
                     }
                 }
             }
