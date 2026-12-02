@@ -28,4 +28,11 @@ class HealthChoicesTest {
         assertFalse(HealthChoices.allSelected(missing, read = true)); assertTrue(HealthChoices.allSelected(missing, read = false))
         assertTrue(HealthChoices.allSelected(missing.copy(readTypes = HealthChoices.allTypes), read = true))
     }
+    @Test fun countLines() {
+        assertTrue(HealthChoices.countLines(SyncConfig()).isEmpty())
+        assertEquals(listOf("SpO₂ : 12 mesures lues", "Pas : 0 jour lu", "Sommeil : non autorisé"),
+            HealthChoices.countLines(SyncConfig(lastCounts = mapOf("OxygenSaturation" to 12, "Steps" to 0, "SleepSession" to -1))))
+        assertEquals(listOf("Fréquence cardiaque : 1 jour lu", "SpO₂ : 1 mesure lue", "Pas : 2 jours lus", "Séance d’activité : 3 séances lues"),
+            HealthChoices.countLines(SyncConfig(lastCounts = mapOf("ExerciseSession" to 3, "Steps" to 2, "OxygenSaturation" to 1, "HeartRate" to 1))))
+    }
 }

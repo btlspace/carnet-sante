@@ -22,6 +22,15 @@ class DailySummaryTest {
     private fun summary(state: Snapshot, day: LocalDate, type: String = "Steps") = state.entries.single { it.sourceKey == DailySummary.sourceKey(type, day) }
     private fun extension(e: Entry) = e.resource.array("extension").single().let { (it as kotlinx.serialization.json.JsonObject).text("valueString") }
 
+    @Test fun ownStepsOnlyWhenPublished() {
+        assertFalse(DailySummary.hasOwnSteps(base, "p1"))
+        val manual = Entry(id = "s1", profileId = "p1", category = Category.ACTIVITY, title = "Pas", date = "2026-11-30T10:00:00+01:00", resource = kotlinx.serialization.json.JsonObject(emptyMap()), healthType = "Steps")
+        assertFalse(DailySummary.hasOwnSteps(base.copy(entries = listOf(manual)), "p1"))
+        val published = base.copy(entries = listOf(manual.copy(publishedVersion = 1)))
+        assertTrue(DailySummary.hasOwnSteps(published, "p1"))
+        assertFalse(DailySummary.hasOwnSteps(published, "p2"))
+        assertTrue(DailySummary.hasOwnSteps(base.copy(pendingDeletes = listOf(PendingDelete("p1", "Steps", "s1"))), "p1"))
+    }
     @Test fun stepsOfADayBecomeOneActivityEntry() {
         val e = DailySummary.entry(steps(nov30, 8421.0), "p1", zone, now)
         assertEquals(Category.ACTIVITY, e.category)

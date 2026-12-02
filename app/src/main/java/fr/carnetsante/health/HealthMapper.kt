@@ -81,7 +81,12 @@ object HealthMapper {
             }
         }
         return Entry(profileId = profileId, category = if (type in setOf("Steps", "SleepSession", "ExerciseSession")) Category.ACTIVITY else Category.MEASURE,
-            title = if (record is HeartRateRecord) "Fréquence cardiaque (moyenne)" else m.label,
+            title = when (record) {
+                is HeartRateRecord -> "Fréquence cardiaque (moyenne)"
+                // The source app's title, or the type in French: "Séance d’activité" alone says nothing of what was done.
+                is ExerciseSessionRecord -> record.title?.takeIf { it.isNotBlank() } ?: ExerciseTypes.label(record.exerciseType)
+                else -> m.label
+            },
             date = time.toString(), source = Source.HEALTH_CONNECT, sourceKey = record.metadata.id, sourceLabel = record.metadata.dataOrigin.packageName,
             resource = resource, healthType = type)
     }

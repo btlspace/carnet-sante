@@ -6,6 +6,7 @@ import fr.carnetsante.core.*
 import fr.carnetsante.health.HealthChoices
 import fr.carnetsante.health.HealthMapper
 import androidx.health.connect.client.records.*
+import androidx.health.connect.client.records.metadata.Metadata
 import java.time.Instant
 
 class HealthMapperTest {
@@ -27,4 +28,11 @@ class HealthMapperTest {
         assertEquals(82.0, record.diastolic.inMillimetersOfMercury, 0.01)
     }
     @Test fun choicesCoverExactlyTheMappedTypes() { assertEquals(HealthMapper.types.keys, HealthChoices.allTypes) }
+    private fun session(title: String?) = ExerciseSessionRecord(startTime = Instant.parse("2026-11-30T08:00:00Z"), startZoneOffset = null, endTime = Instant.parse("2026-11-30T08:45:00Z"),
+        endZoneOffset = null, exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, title = title, metadata = Metadata.manualEntry())
+    @Test fun titledSessionKeepsItsTitle() { assertEquals("Sortie du dimanche", HealthMapper.fromRecord(session("Sortie du dimanche"), "p").title) }
+    @Test fun untitledSessionIsNamedAfterItsType() {
+        assertEquals("Course à pied", HealthMapper.fromRecord(session(null), "p").title)
+        assertEquals("Course à pied", HealthMapper.fromRecord(session("  "), "p").title)
+    }
 }

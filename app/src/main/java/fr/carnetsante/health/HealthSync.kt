@@ -9,16 +9,23 @@ import androidx.health.connect.client.records.*
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.*
 import androidx.health.connect.client.changes.*
+import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.aggregate.AggregationResultGroupedByPeriod
 import androidx.health.connect.client.time.TimeRangeFilter
 import fr.carnetsante.core.*
 import fr.carnetsante.storage.VaultRepository
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.time.*
 
 private const val MAX_RECORDS = 100000
 private class HistoryTooLarge : RuntimeException()
+private const val MAX_ENRICHED = 120
+
+/** Heart rate over ten minutes of a day, read on demand and never stored. */
+data class HeartPoint(val start: Instant, val avg: Double, val min: Double, val max: Double)
 
 class HealthSync(private val context: Context) {
     fun available() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
@@ -27,36 +34,56 @@ class HealthSync(private val context: Context) {
         return HealthConnectClient.getOrCreate(context)
     }
     fun historyAvailable(): Boolean = available() && client().features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-    fun permissions(config: SyncConfig): Set<String> = buildSet {
+    /** Calories and distance of a session are other record types, read with the sessions; they are not types of their own in the settings. */
+    private val sessionMetrics = listOf(ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class, DistanceRecord::class).map { HealthPermission.getReadPermission(it) }.toSet()
+    fun permissions(config: SyncConfig): Set<String> = typePermissions(config) + if ("ExerciseSession" in config.readTypes) sessionMetrics else emptySet()
+    /** The permissions of the chosen types only: the "nothing granted" and "some types refused" messages are about them. */
+    private fun typePermissions(config: SyncConfig): Set<String> = buildSet {
         config.readTypes.forEach { HealthMapper.types[it]?.let { type -> add(HealthPermission.getReadPermission(type)) } }
         config.writeTypes.forEach { HealthMapper.types[it]?.let { type -> add(HealthPermission.getWritePermission(type)) } }
         if (config.readHistory && historyAvailable()) add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
+    }
+    suspend fun canReadHeartRate(): Boolean = HealthPermission.getReadPermission(HeartRateRecord::class) in client().permissionController.getGrantedPermissions()
+    /** Heart rate of [day] by slices of 10 minutes (average, minimum, maximum), up to now for today. */
+    suspend fun heartRateDay(day: LocalDate, zone: ZoneId): List<HeartPoint> {
+        val start = day.atStartOfDay(zone).toInstant(); val end = minOf(day.plusDays(1).atStartOfDay(zone).toInstant(), Instant.now())
+        if (!start.isBefore(end)) return emptyList()
+        val groups = client().aggregateGroupByDuration(AggregateGroupByDurationRequest(setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX),
+            TimeRangeFilter.between(start, end), Duration.ofMinutes(10)))
+        return groups.mapNotNull { g ->
+            val avg = g.result[HeartRateRecord.BPM_AVG]?.toDouble() ?: return@mapNotNull null
+            HeartPoint(g.startTime, avg, g.result[HeartRateRecord.BPM_MIN]?.toDouble() ?: avg, g.result[HeartRateRecord.BPM_MAX]?.toDouble() ?: avg)
+        }
     }
     /** [onStep] receives the name of the type being read, then of the writing step, for the background banner. */
     suspend fun sync(repo: VaultRepository, onStep: (String) -> Unit = {}): String {
         val client = client(); val config = repo.state.value.sync
         require(config.profileId.isNotEmpty()) { "Associez d'abord un profil à Health Connect." }
         val granted = client.permissionController.getGrantedPermissions()
-        val denied = permissions(config) - granted
+        val asked = typePermissions(config)
+        val denied = asked - granted
         // Nothing granted at all (refused or never asked): say so rather than report a finished sync.
-        if (permissions(config).isNotEmpty() && denied.size == permissions(config).size) return "Aucune autorisation Health Connect accordée. Vous pouvez les accorder dans Profil et réglages."
+        if (asked.isNotEmpty() && denied.size == asked.size) return "Aucune autorisation Health Connect accordée. Vous pouvez les accorder dans Profil et réglages."
         val skippedTypes = mutableListOf<String>(); val partialTypes = mutableListOf<String>()
         var failureBudget = TolerantRead.MAX_FAILURES // failed reads allowed for the whole sync
         val now = Instant.now()
         val history = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in granted
         val start = if (history) Instant.EPOCH else runCatching { Instant.parse(config.historyStart) }.getOrDefault(now.minus(Duration.ofDays(29)))
+        val counts = mutableMapOf<String, Int>() // diagnostic: items read per type, -1 when not allowed
         for (type in config.readTypes) {
             currentCoroutineContext().ensureActive()
             val recordType = HealthMapper.types[type] ?: continue
-            if (HealthPermission.getReadPermission(recordType) !in granted) continue
+            if (HealthPermission.getReadPermission(recordType) !in granted) { counts[type] = -1; continue }
             onStep(measures.firstOrNull { it.type == type }?.label ?: type)
-            if (type in DailySummary.types) { readDaily(client, repo, config, type, history, start, now); continue }
+            if (type in DailySummary.types) { counts[type] = readDaily(client, repo, config, type, history, start, now); continue }
+            var read = 0
             var token = repo.state.value.sync.tokens[type]
             var fullRead = token == null; var recentOnly = false
             if (token != null) {
                 do {
                     val changes = try { client.getChanges(token!!) } catch (e: IllegalArgumentException) { fullRead = true; recentOnly = true; break } // unreadable record written by another app
                     if (changes.changesTokenExpired) { fullRead = true; break }
+                    read += changes.changes.count { it is UpsertionChange }
                     repo.update { initial ->
                         require(initial.sync.profileId == config.profileId)
                         var next = initial
@@ -102,6 +129,7 @@ class HealthSync(private val context: Context) {
                 failureBudget = (failureBudget - result.failures).coerceAtLeast(0)
                 // A capped read keeps historyStart as it was: that field is shared by every type and bounds the aggregates.
                 val records = result.items.distinctBy { it.metadata.id }
+                read += records.size
                 val seen = records.map { it.metadata.id }.toSet()
                 repo.update { initial ->
                     require(initial.sync.profileId == config.profileId)
@@ -114,7 +142,9 @@ class HealthSync(private val context: Context) {
                 }
                 if (!result.complete) partialTypes += type else if (result.skipped > 0) skippedTypes += type
             }
+            counts[type] = read
         }
+        if ("ExerciseSession" in config.readTypes) enrichSessions(client, repo, config, granted)
         onStep("Envoi vers Health Connect")
         val writeErrors = mutableListOf<String>()
         for (entry in repo.state.value.entries) {
@@ -144,7 +174,7 @@ class HealthSync(private val context: Context) {
                 aggregates["sleep_$label"] = (result[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes() ?: 0L).toDouble()
             }
         }
-        repo.update { SourceNames.relabel(it, ::appLabel).let { s -> s.copy(sync = s.sync.copy(lastSync = now.toString(), aggregates = aggregates)) } }
+        repo.update { SourceNames.relabel(it, ::appLabel).let { s -> s.copy(sync = s.sync.copy(lastSync = now.toString(), aggregates = aggregates, lastCounts = counts)) } }
         return buildList {
             add("Synchronisation terminée.")
             if (denied.isNotEmpty()) add("Certains types ne sont pas autorisés ; leurs échanges ont été ignorés.")
@@ -165,14 +195,15 @@ class HealthSync(private val context: Context) {
             .map { HealthMapper.fromRecord(it, profile).copy(sourceLabel = SourceNames.label(it.metadata.dataOrigin.packageName, ::appLabel)) })
     /**
      * Steps and heart rate: one summary per local day, aggregated by Health Connect, instead of every record and sample.
-     * Steps written by this app are subtracted; the heart rate average, minimum and maximum include the records this app published.
+     * Steps written by this app are subtracted, when it has any; the heart rate average, minimum and maximum include the records this app published.
+     * Returns the number of days with a value.
      */
-    private suspend fun readDaily(client: HealthConnectClient, repo: VaultRepository, config: SyncConfig, type: String, history: Boolean, start: Instant, now: Instant) {
+    private suspend fun readDaily(client: HealthConnectClient, repo: VaultRepository, config: SyncConfig, type: String, history: Boolean, start: Instant, now: Instant): Int {
         val zone = ZoneId.systemDefault()
         val lastSync = if (DailySummary.needsFullRead(repo.state.value, config.profileId, type)) "" else config.lastSync
         var from = DailySummary.firstDay(lastSync, start, now, zone)
         val to = now.atZone(zone).toLocalDate()
-        if (!from.atStartOfDay(zone).toInstant().isBefore(now)) return
+        if (!from.atStartOfDay(zone).toInstant().isBefore(now)) return 0
         val steps = type == "Steps"
         val metrics = if (steps) setOf(StepsRecord.COUNT_TOTAL) else setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX)
         fun request(day: LocalDate, origins: Set<DataOrigin> = emptySet()) =
@@ -187,8 +218,10 @@ class HealthSync(private val context: Context) {
         currentCoroutineContext().ensureActive()
         fun stepsOf(list: List<AggregationResultGroupedByPeriod>) = list.mapNotNull { group -> group.result[StepsRecord.COUNT_TOTAL]?.let { DailyValue(type, group.startTime.toLocalDate(), it.toDouble()) } }
         val all = if (steps) stepsOf(groups) else emptyList<DailyValue>()
-        val values = if (steps) DailySummary.withoutOwn(all, stepsOf(client.aggregateGroupByPeriod(request(from, setOf(DataOrigin(context.packageName))))))
-        else groups.mapNotNull { group ->
+        val values = if (steps) {
+            if (DailySummary.hasOwnSteps(repo.state.value, config.profileId)) DailySummary.withoutOwn(all, stepsOf(client.aggregateGroupByPeriod(request(from, setOf(DataOrigin(context.packageName))))))
+            else all
+        } else groups.mapNotNull { group ->
             group.result[HeartRateRecord.BPM_AVG]?.let { DailyValue(type, group.startTime.toLocalDate(), it.toDouble(), group.result[HeartRateRecord.BPM_MIN]?.toDouble(), group.result[HeartRateRecord.BPM_MAX]?.toDouble()) }
         }
         // Days that this app's own steps alone made: their summary goes. A day Health Connect returned nothing for keeps its entries.
@@ -199,5 +232,41 @@ class HealthSync(private val context: Context) {
             val next = DailySummary.merge(initial, config.profileId, type, first, to, values, cleared, zone, now)
             next.copy(sync = next.sync.copy(tokens = next.sync.tokens - type))
         }
+        return values.size
     }
+    /**
+     * Calories and distance of the sessions read without them, aggregated by Health Connect over each session for its source app only
+     * (another app's walk at the same time must not count). Most recent first, at most [MAX_ENRICHED] per sync; a session whose
+     * reading fails is marked measured without values, so that it is not tried again at every sync.
+     */
+    private suspend fun enrichSessions(client: HealthConnectClient, repo: VaultRepository, config: SyncConfig, granted: Set<String>) {
+        val metrics = buildSet<AggregateMetric<*>> {
+            if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+            if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+            if (HealthPermission.getReadPermission(DistanceRecord::class) in granted) add(DistanceRecord.DISTANCE_TOTAL)
+        }
+        if (metrics.isEmpty()) return
+        val sessions = repo.state.value.entries.filter {
+            it.active && it.source == Source.HEALTH_CONNECT && it.profileId == config.profileId && it.healthType == "ExerciseSession" && !Exercise.details(it).measured
+        }.sortedByDescending { runCatching { Instant.parse(it.date) }.getOrNull() }.take(MAX_ENRICHED)
+        if (sessions.isEmpty()) return
+        val measured = mutableMapOf<String, Triple<Double?, Double?, Double?>>()
+        for (e in sessions) {
+            currentCoroutineContext().ensureActive()
+            val period = Readings.period(e); val origin = origin(e)
+            measured[e.id] = if (period == null || origin.isEmpty()) Triple(null, null, null) else try {
+                val r = client.aggregate(AggregateRequest(metrics, TimeRangeFilter.between(period.first, period.second), setOf(DataOrigin(origin))))
+                Triple(r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories, r[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories, r[DistanceRecord.DISTANCE_TOTAL]?.inMeters)
+            } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (x: Exception) { Triple(null, null, null) }
+        }
+        repo.update { initial ->
+            require(initial.sync.profileId == config.profileId)
+            initial.copy(entries = initial.entries.map { e -> measured[e.id]?.takeIf { e.active && !Exercise.details(e).measured }?.let { (a, t, d) -> Exercise.withMetrics(e, a, t, d) } ?: e })
+        }
+    }
+    /** Package of the app that wrote a session, kept in the health-connect-record extension. */
+    private fun origin(e: Entry): String = runCatching {
+        val ext = e.resource.array("extension").map { it.jsonObject }.first { it.text("url").endsWith("health-connect-record") }
+        Json.parseToJsonElement(ext.text("valueString")).jsonObject.text("origin")
+    }.getOrDefault("")
 }
