@@ -158,4 +158,20 @@ class PrescriptionLinesTest {
         // An empty line (just added, never filled) is still dropped.
         assertEquals(1, Prescriptions.lines(Clinical.create("p", input.copy(lines = listOf(PrescriptionLine("Lévothyrox 75 µg"), PrescriptionLine(""))))).size)
     }
+
+    @Test fun searchFindsEveryMedicationOfNewAndLegacyPrescriptions() {
+        val fresh = Clinical.create("p", ClinicalInput(Category.PRESCRIPTION, "Ordonnance du 12/11", "2026-11-12", lines = listOf(
+            PrescriptionLine("Lévothyrox 75 µg", dose = "1 comprimé"), PrescriptionLine("Paracétamol 1 g", dose = "1 comprimé si douleur"))))
+        assertTrue("paracétamol" in Clinical.searchText(fresh).lowercase())
+        assertTrue("si douleur" in Clinical.searchText(fresh))
+        assertTrue("vitamine d" in Clinical.searchText(legacy()).lowercase())
+        assertTrue("1 cp le matin" in Clinical.searchText(legacy()))
+    }
+
+    @Test fun summaryListsOneLinePerMedication() {
+        val e = Clinical.create("p", ClinicalInput(Category.PRESCRIPTION, "", "2026-11-12", lines = listOf(
+            PrescriptionLine("Lévothyrox 75 µg", dose = "1 comprimé", renewals = 2), PrescriptionLine("Paracétamol 1 g", duration = "5 jours"))))
+        assertEquals(listOf(e.title, "Lévothyrox 75 µg : 1 comprimé · 2 renouvellements", "Paracétamol 1 g : 5 jours · non renouvelable"), Clinical.summaryLines(e))
+        assertEquals(listOf("Lévothyrox", "Lévothyrox : 1 cp le matin · 2 renouvellements", "Vitamine D : non renouvelable"), Clinical.summaryLines(legacy()))
+    }
 }

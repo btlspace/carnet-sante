@@ -489,8 +489,12 @@ object Clinical {
     /** The lines of a record in the PDF summary: its title and value, or its title then one line per result of a report. */
     fun summaryLines(entry: Entry): List<String> {
         val results = resultLines(entry)
+        if (prescribed(entry)) return listOf(entry.title.trim()) + Prescriptions.lines(entry).map { "${it.medication} : ${Prescriptions.summary(it)}" }
         return if (results.isEmpty()) listOf("${entry.title} ${summary(entry)}".trim()) else listOf(entry.title.trim()) + results
     }
+
+    /** A prescription whose medications are kept as lines (a PDF prescription has none). */
+    private fun prescribed(entry: Entry): Boolean = entry.category == Category.PRESCRIPTION && entry.resource.text("resourceType") == "MedicationRequest"
 
     fun value(entry: Entry): Double? = (entry.resource.obj("valueQuantity")["value"] as? JsonPrimitive)?.doubleOrNull
 
@@ -536,5 +540,5 @@ object Clinical {
     fun format(value: Double): String = java.math.BigDecimal.valueOf(value).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 
     /** Text searched by the record search: title, notes, professional, details and result names. */
-    fun searchText(entry: Entry): String = (listOf(entry.title, entry.notes, entry.practitioner, entry.sourceLabel) + detailLines(entry).map { it.second } + results(entry).map { it.name }).joinToString(" ")
+    fun searchText(entry: Entry): String = (listOf(entry.title, entry.notes, entry.practitioner, entry.sourceLabel) + detailLines(entry).map { it.second } + results(entry).map { it.name } + (if (prescribed(entry)) Prescriptions.lines(entry).flatMap { listOf(it.medication, Prescriptions.summary(it)) } else emptyList())).joinToString(" ")
 }

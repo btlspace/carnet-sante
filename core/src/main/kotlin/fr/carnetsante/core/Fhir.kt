@@ -237,7 +237,7 @@ object Fhir {
             if (lines.size > 1) {
                 val shared = r.array("extension").filterNot { (it as? JsonObject)?.text("url") in setOf(Clinical.PRESCRIBED_EXTENSION, Prescriptions.DURATION_EXTENSION) }
                 val group = buildJsonObject { put("system", "https://carnet.invalid/fhir/prescription"); put("value", e.id) }
-                val base = JsonObject(r - "contained" - "extension" - "dosageInstruction" - "dispenseRequest" - "medicationCodeableConcept" + ("groupIdentifier" to group))
+                val base = JsonObject(r - "contained" - "extension" - "dosageInstruction" - "dispenseRequest" - "medicationCodeableConcept" - "medicationReference" + ("groupIdentifier" to group))
                 fun request(id: String, line: PrescriptionLine): JsonObject {
                     val own = buildJsonObject { Prescriptions.write(this, line) }
                     val extension = shared + own.array("extension")
