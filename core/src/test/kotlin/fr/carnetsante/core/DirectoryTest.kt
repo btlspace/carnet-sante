@@ -95,6 +95,47 @@ class DirectoryTest {
         assertTrue(Directory.alertDays(s, LocalDate.parse("2026-12-03")).isEmpty(), "already low: shown in the app, no alarm")
     }
 
+    @Test fun aFrequencyGivesThePaceWithoutTimes() {
+        assertEquals(1.0, Directory.timesPerDay("1 fois par jour")); assertEquals(1.0, Directory.timesPerDay("Le soir")); assertEquals(1.0, Directory.timesPerDay("Au coucher"))
+        assertEquals(2.0, Directory.timesPerDay("Matin et soir")); assertEquals(3.0, Directory.timesPerDay("matin, midi et soir"))
+        assertEquals(3.0, Directory.timesPerDay("3 fois par jour")); assertEquals(2.0, Directory.timesPerDay("deux fois par jour"))
+        assertEquals(0.5, Directory.timesPerDay("1 jour sur 2")); assertEquals(0.5, Directory.timesPerDay("tous les 2 jours"))
+        assertEquals(1 / 7.0, Directory.timesPerDay("1 fois par semaine")); assertEquals(2 / 7.0, Directory.timesPerDay("2 fois par semaine"))
+        assertEquals(1 / 30.0, Directory.timesPerDay("1 fois par mois")); assertEquals(3.0, Directory.timesPerDay("toutes les 8 h"))
+        assertNull(Directory.timesPerDay("Si besoin")); assertNull(Directory.timesPerDay("")); assertNull(Directory.timesPerDay("selon douleur")); assertNull(Directory.timesPerDay("1 fois tous les 3 mois"))
+    }
+
+    @Test fun aTreatmentInProgressCountsDownTheStockWithoutNotedIntakes() {
+        // « Matin et soir », no times of intake: the treatment Sam follows without noting each intake.
+        val t = record(Category.TREATMENT, "Lévothyroxine 75 µg", date = "2026-11-01", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "Matin et soir"))
+        var s = Snapshot(profiles = profiles, entries = listOf(t)).validate()
+        val name = Directory.cards(s, DirectoryKind.MEDICATION, "p1").single().name
+        val item = DirectoryItem(kind = DirectoryKind.MEDICATION, name = name, profileId = "p1", form = "comprimé", stock = listOf(StockEvent(date = "2026-12-01T09:00:00+01:00", quantity = 30.0)))
+        s = Directory.save(s, item)
+        fun on(day: String) = Directory.stock(Directory.cards(s, DirectoryKind.MEDICATION, "p1").single(), LocalDate.parse(day))!!
+        assertEquals(30.0, on("2026-12-01").remaining, "the count's own day is not counted down")
+        val later = on("2026-12-04")
+        assertEquals(2.0, later.perDay); assertEquals(30.0 - 3 * 2, later.remaining); assertEquals(3, later.estimatedDays); assertEquals(12, later.daysLeft)
+        // A day with a noted intake counts what was noted, not the plan.
+        s = s.copy(entries = s.entries + intake("2026-12-03T08:00:00+01:00")).validate()
+        assertEquals(30.0 - 2 - 1 - 2, on("2026-12-04").remaining); assertEquals(2, on("2026-12-04").estimatedDays)
+        // An end date stops the countdown; a suspended treatment counts nothing.
+        val ended = record(Category.TREATMENT, t.title, date = t.date, details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "Matin et soir", "endDate" to "2026-12-02"))
+        s = s.copy(entries = s.entries.map { if (it.id == t.id) ended else it }).validate()
+        assertEquals(30.0 - 2 - 1, on("2026-12-10").remaining)
+        val held = record(Category.TREATMENT, t.title, date = t.date, details = mapOf("status" to "on-hold", "dose" to "1 comprimé", "frequency" to "Matin et soir"))
+        s = s.copy(entries = s.entries.map { if (it.id == ended.id) held else it }).validate()
+        assertEquals(29.0, on("2026-12-10").remaining); assertNull(on("2026-12-10").perDay)
+    }
+
+    @Test fun aWeeklyPaceCountsHalfUnitsRoundedUp() {
+        val t = record(Category.TREATMENT, "Vitamine D", date = "2026-11-01", details = mapOf("status" to "active", "dose" to "1", "frequency" to "1 fois par semaine"))
+        var s = Snapshot(profiles = profiles, entries = listOf(t)).validate()
+        s = Directory.save(s, DirectoryItem(kind = DirectoryKind.MEDICATION, name = "Vitamine D", profileId = "p1", stock = listOf(StockEvent(date = "2026-12-01T09:00:00+01:00", quantity = 4.0))))
+        assertEquals(3.5, Directory.stock(Directory.cards(s, DirectoryKind.MEDICATION, "p1").single(), LocalDate.parse("2026-12-04"))!!.remaining)
+        assertEquals(3.0, Directory.stock(Directory.cards(s, DirectoryKind.MEDICATION, "p1").single(), LocalDate.parse("2026-12-08"))!!.remaining)
+    }
+
     @Test fun invalidItemsAreRefused() {
         val s = Snapshot(profiles = profiles)
         assertFailsWith<IllegalArgumentException> { Directory.save(s, DirectoryItem(kind = DirectoryKind.MEDICATION, name = "X", profileId = "nobody")) }

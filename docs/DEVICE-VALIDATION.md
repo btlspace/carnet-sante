@@ -95,6 +95,12 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 - [ ] Carnet → Historique, faire défiler, ouvrir la recherche puis revenir : la vue Historique et la position sont conservées. Changer d'onglet puis revenir : l'onglet rouvre sur son accueil.
 - [ ] Une alerte de stock déjà programmée avant la mise à jour arrive toujours (une seule fois).
 
+## Captures d'écran et stocks (2 décembre)
+- [ ] Par défaut, une capture d'écran est refusée et l'aperçu dans les applications récentes est masqué.
+- [ ] Réglages → Sécurité → « Autoriser les captures d'écran » : la capture fonctionne aussitôt, sans relancer l'application, et l'option reste active après verrouillage puis redémarrage. La désactiver bloque de nouveau les captures.
+- [ ] Médicament avec un traitement en cours « 1 comprimé », « Matin et soir », sans heures de prise, stock compté à 30 : le lendemain la fiche affiche 28 comprimés, « 2 comprimés par jour » et « Estimé d'après le traitement en cours pour 1 jour ».
+- [ ] Une prise notée ce jour-là remplace l'estimation du jour ; l'alerte de stock bas arrive sans noter les prises.
+
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`
 

@@ -182,7 +182,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             Section("Stock") {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (stock == null) {
-                        Text("Indiquez combien il en reste pour suivre le stock : chaque prise notée « Prise » le fait baisser.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Indiquez combien il en reste pour suivre le stock : il baisse chaque jour selon le traitement en cours, ou selon les prises notées ce jour-là.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(Directory.quantity(stock.remaining, item?.form.orEmpty()), style = MaterialTheme.typography.displaySmall, color = if (stock.low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
@@ -190,9 +190,11 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                         }
                         val left = stock.daysLeft?.let { if (it == 0) "Moins d'un jour" else "Environ $it jour${if (it > 1) "s" else ""}" }
                         val pace = stock.perDay?.let { "${Directory.quantity(it, item?.form.orEmpty())} par jour" }
-                        Text(listOfNotNull(left, pace).joinToString(" · ").ifBlank { "Rythme inconnu : indiquez les heures de prise du traitement pour estimer les jours restants." },
+                        Text(listOfNotNull(left, pace).joinToString(" · ").ifBlank { "Rythme inconnu : indiquez la dose (par exemple 1 comprimé) et la fréquence du traitement en cours pour estimer les jours restants." },
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Compté le ${Dates.display(stock.counted, short = true)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (stock.estimatedDays > 0) Text("Estimé d'après le traitement en cours pour ${stock.estimatedDays} jour${if (stock.estimatedDays > 1) "s" else ""} sans prise notée.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (stock.unmeasured > 0) Text("${stock.unmeasured} prise${if (stock.unmeasured > 1) "s" else ""} sans dose chiffrée, non décomptée${if (stock.unmeasured > 1) "s" else ""}.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

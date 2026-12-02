@@ -25,6 +25,7 @@ import fr.carnetsante.health.HealthChoices
     var export by remember { mutableStateOf(false) }
     var config by remember(ui.snapshot.sync) { mutableStateOf(ui.snapshot.sync) }
     val lockDelay by vm.lockSettings.delaySeconds.collectAsStateWithLifecycle()
+    val screenshots by vm.lockSettings.allowScreenshots.collectAsStateWithLifecycle()
     val linked = ui.snapshot.sync.profileId.isNotEmpty()
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
@@ -38,6 +39,13 @@ import fr.carnetsante.health.HealthChoices
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", "Le déverrouillage Android sera demandé", onClick = vm::lock)
+                RowDivider()
+                ListRow("Autoriser les captures d'écran", strong = false, leading = { SettingIcon(Icons.Outlined.Screenshot) },
+                    supporting = if (screenshots) "Autorisées" else "Bloquées",
+                    onClick = { vm.lockSettings.setAllowScreenshots(!screenshots) }, chevron = false,
+                    trailing = { Switch(screenshots, onCheckedChange = vm.lockSettings::setAllowScreenshots) })
+                Text("Autorisées, les captures, l'enregistrement de l'écran et l'aperçu dans les applications récentes peuvent montrer vos données de santé, et les captures sont rangées dans la galerie, hors du coffre.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp))
             }
     
             Section("Rappels de médicaments") {
