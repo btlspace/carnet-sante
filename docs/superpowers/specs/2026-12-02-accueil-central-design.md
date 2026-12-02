@@ -65,7 +65,7 @@ A scrolling column, in this order. `HomeScreen.kt` draws it; what it shows is co
 
 1. **Greeting**: « Bonjour {first word of the profile name} », and the date in full under it.
 2. **« À surveiller »**: absent when there is no alert. One card, one row per alert, each row opens its target. Order and targets:
-   1. Low stock, one row per medication (`lowStocks`): « {name} bientôt à court » or « {name} épuisé », with `stockLine` as supporting text. Opens the medication's directory card (`DirectoryDetails`).
+   1. Low stock, one row per medication (`lowStocks`): « {name} bientôt épuisé », or « {name} épuisé » when nothing is left, with `stockLine` as supporting text. Opens the medication's directory card (`DirectoryDetails`).
    2. Latest lab report with out-of-range results (`HealthData.latestAbnormalReport`), only while the report is dated within the last 30 days. Opens the report.
    3. Vaccine boosters due soon or late (`Vaccines.soon`), text from `boosterText`. Opens the vaccine. A late booster stays until the dose is recorded: it is still to do.
    4. Reminders exist but notifications are off. Action « Autoriser ».

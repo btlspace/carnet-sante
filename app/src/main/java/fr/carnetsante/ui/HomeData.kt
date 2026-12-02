@@ -2,11 +2,12 @@ package fr.carnetsante.ui
 
 import fr.carnetsante.BackupAdvice
 import fr.carnetsante.core.*
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
-/** The low stocks of a profile, unsorted: [StockAlert.of] orders them for the home page. */
+/** The low stocks of a profile, unsorted: [StockAlert.of] orders them for Accueil. */
 fun lowStocks(snapshot: Snapshot, profileId: String, today: LocalDate = LocalDate.now()): List<Pair<DirectoryCard, StockStatus>> =
     Directory.cards(snapshot, DirectoryKind.MEDICATION, profileId).mapNotNull { c -> Directory.stock(c, today)?.takeIf { it.low }?.let { c to it } }
 
@@ -65,7 +66,7 @@ object HomeData {
                 all.lastOrNull()?.let { (d, v) -> HealthData.display(type, v.first()) to d } ?: return@mapNotNull null
             } else HealthData.summary(last) to HealthData.day(last, zone)
             if (day == null) return@mapNotNull null
-            (HealthData.instant(last) ?: java.time.Instant.EPOCH) to HomeTile(type, value, if (day == today) "Aujourd'hui" else Dates.display(day.toString(), short = true), all.filter { !it.first.isBefore(from) })
+            (HealthData.instant(last) ?: Instant.EPOCH) to HomeTile(type, value, if (day == today) "Aujourd'hui" else Dates.display(day.toString(), short = true), all.filter { !it.first.isBefore(from) })
         }
         return candidates.sortedByDescending { it.first }.take(TILES).map { it.second }
     }
@@ -80,7 +81,10 @@ object HomeData {
         return IntakeWeek(taken, doses.size, noted)
     }
 
-    /** The local day of a stored date: an instant is read in [zone], a bare day is that day; null when unreadable. */
+    /**
+     * The local day of a stored date: an instant is read in [zone], a bare day is that day; null when unreadable. Not
+     * `HealthData.day`, which reads a bare day as midnight of the system zone and so can shift it by a day in another [zone].
+     */
     private fun localDay(value: String, zone: ZoneId): LocalDate? =
         runCatching { OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDate() }.getOrNull() ?: Dates.parseDay(value)
 }

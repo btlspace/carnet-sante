@@ -15,11 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
+import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-/** The categories written in the Journal: mood, sleep notes and intakes, edited with their own forms. */
+/** The daily notes of Suivi: mood, sleep notes and intakes, edited with their own forms. */
 private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
 
 /**
@@ -28,7 +30,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
  */
 @Composable fun TrackingScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, target: String? = null, onTargetConsumed: () -> Unit = {}) {
     // A measure type, "other:<key>", "mood", "sleep", "sleep-series" or "intake".
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    // Seeded with [target] so that the Suivi home does not flash before the series; the effect below only acknowledges it.
+    var opened by rememberSaveable { mutableStateOf(target) }
     var adding by remember { mutableStateOf(false) }
     var newType by remember { mutableStateOf<String?>(null) }
     var newMood by remember { mutableStateOf(false) }
@@ -39,7 +42,9 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     var exporting by remember { mutableStateOf(false) }
     LaunchedEffect(target) { if (target != null) { opened = target; onTargetConsumed() } }
     val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+    // Ticks on each minute, as on Accueil: the daily cards move to the new day after midnight.
+    val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
+    val today = now.toLocalDate()
     val vitals = remember(ui.snapshot, ui.selectedProfile) { HealthData.vitalTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
     val activityTypes = HealthData.activityTypes - "SleepSession"
     val activity = remember(ui.snapshot, ui.selectedProfile) { activityTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
@@ -188,7 +193,6 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                 ListRow("Prise de médicament", onClick = onIntake, leading = { CategoryBadge(Category.INTAKE, 36.dp) })
             }
             MeasureTypeGrid(onType)
-            Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

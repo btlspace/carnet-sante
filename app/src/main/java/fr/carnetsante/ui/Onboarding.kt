@@ -94,9 +94,9 @@ import fr.carnetsante.health.HealthChoices
                 Column(Modifier.padding(vertical = 8.dp)) {
                     when (step) {
                         WELCOME -> {
-                            OnboardingFeature(Icons.Outlined.Description, "Documents et bilans", "Ordonnances, analyses et comptes rendus, classés par profil.")
                             OnboardingFeature(Icons.Outlined.Home, "Accueil", "Ce qui presse, les prises du jour, l'humeur et les ajouts courants.")
                             OnboardingFeature(Icons.Outlined.Insights, "Suivi", "Tension, glycémie, activité, sommeil, humeur et prises au fil des jours.")
+                            OnboardingFeature(Icons.Outlined.Description, "Documents et bilans", "Ordonnances, analyses et comptes rendus, classés par profil.")
                         }
                         PROFILE -> {
                             OnboardingFeature(Icons.Outlined.EnhancedEncryption, "Chiffré sur ce téléphone", "Sans compte ni serveur.")

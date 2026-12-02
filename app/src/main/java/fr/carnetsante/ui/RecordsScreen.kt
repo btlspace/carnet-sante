@@ -79,7 +79,8 @@ import fr.carnetsante.core.*
 }
 
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
-private fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
+/** « 12 mars 2026 » from a stored date, without its time. */
+internal fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
 /** « Rappel en retard depuis le 20 oct. 2026 », « Rappel dans 12 jours, le 14 déc. 2026 », « Rappel aujourd'hui ». */
 internal fun boosterText(due: VaccineDue, today: LocalDate): String {
     val date = Dates.display(due.date.toString(), short = true)

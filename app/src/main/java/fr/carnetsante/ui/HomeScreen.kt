@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
 import fr.carnetsante.core.*
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -86,7 +87,6 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val zone = ZoneId.systemDefault()
     // Ticks on each minute: « À venir » turns into « À confirmer » on time, and the page moves to the new day after midnight.
     val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
-    val today = now.toLocalDate()
     val backup by vm.backups.state.collectAsStateWithLifecycle()
     val notificationsOn = ui.reminderAccess.notifications
     val model = remember(ui.snapshot, ui.selectedProfile, now, backup, notificationsOn) { homeModel(ui.snapshot, ui.selectedProfile, now, zone, notificationsOn, backup) }
@@ -110,11 +110,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     HomeContent(model, ui.busy, actions)
 
     newMood?.let { level -> MoodForm(null, level, onDismiss = { newMood = null }) { vm.saveEntry(it); newMood = null } }
-    if (sleepNote) {
-        val prior = model.night?.note
-        SleepNoteForm(prior, today, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
-            if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); sleepNote = false
-        }
+    // Opened only by « Noter ma nuit », when last night has no note yet.
+    if (sleepNote) SleepNoteForm(null, model.wakeDate, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
+        vm.saveEntry(it); sleepNote = false
     }
     if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
     if (addingMeasure) AddMeasureSheet(onDismiss = { addingMeasure = false }) { addingMeasure = false; newType = it }
@@ -129,7 +127,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     editing?.let { e ->
         when (e.category) {
             Category.SLEEP -> {
-                val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(today)
+                val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(model.wakeDate)
                 SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
                     onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
             }
@@ -171,9 +169,6 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     }
 }
 
-/** « 12 mars 2026 » from a stored date, without its time. */
-private fun alertDay(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
-
 /** The icon of an alert, on a light circle of the alert card. */
 @Composable private fun AlertBadge(icon: ImageVector) {
     Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
@@ -186,12 +181,12 @@ private fun alertDay(entry: Entry) = Dates.display(entry.date, short = true).sub
     val open = { actions.onAlert(alert) }
     when (alert) {
         is HomeAlert.LowStock -> {
-            // The stock alert's wording: the medication, then what is left or « Épuisé ».
-            ListRow(alert.card.name, supporting = stockLine(alert.card, alert.stock), onClick = open, chevron = true,
+            // « Doliprane bientôt épuisé » or « Doliprane épuisé », then what is left.
+            ListRow("${alert.card.name} ${if (alert.stock.remaining <= 0.0) "épuisé" else "bientôt épuisé"}", supporting = stockLine(alert.card, alert.stock), onClick = open, chevron = true,
                 leading = { AlertBadge(Icons.Outlined.Inventory2) })
         }
         is HomeAlert.AbnormalReport -> ListRow(if (alert.count > 1) "${alert.count} résultats hors normes" else "1 résultat hors normes",
-            supporting = "${alert.report.title} · ${alertDay(alert.report)}", onClick = open, chevron = true, leading = { AlertBadge(Icons.Outlined.ArrowUpward) })
+            supporting = "${alert.report.title} · ${day(alert.report)}", onClick = open, chevron = true, leading = { AlertBadge(Icons.Outlined.ArrowUpward) })
         is HomeAlert.Booster -> ListRow(alert.due.entry.title, supporting = boosterText(alert.due, today), onClick = open, chevron = true,
             leading = { AlertBadge(Category.VACCINE.icon) })
         HomeAlert.NotificationsOff -> ListRow("Les notifications sont désactivées", supporting = "Les rappels ne s'afficheront pas", onClick = open, chevron = true,
@@ -224,7 +219,7 @@ private fun alertDay(entry: Entry) = Dates.display(entry.date, short = true).sub
  */
 @Composable private fun HomeToday(model: HomeModel, busy: Boolean, actions: HomeActions) {
     // Doses and intakes written by hand, in the order of the day.
-    val rows = model.doses.map { it.scheduled.toInstant() to (it as Any) } + model.oneOffs.map { (HealthData.instant(it) ?: java.time.Instant.EPOCH) to (it as Any) }
+    val rows = model.doses.map { it.scheduled.toInstant() to (it as Any) } + model.oneOffs.map { (HealthData.instant(it) ?: Instant.EPOCH) to (it as Any) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel("Aujourd'hui")
         CarnetCard {
@@ -311,7 +306,7 @@ private fun alertDay(entry: Entry) = Dates.display(entry.date, short = true).sub
         Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("$label · ${tile.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (tile.points.size >= 2) Sparkline(tile.points, Modifier.fillMaxWidth().height(28.dp).padding(top = 4.dp), color = measureTone(tile.type).content)
+            if (tile.points.size >= 2) Sparkline(tile.points, Modifier.padding(top = 4.dp).fillMaxWidth().height(28.dp), color = measureTone(tile.type).content)
         }
     }
 }

@@ -71,7 +71,7 @@ private fun clockRange(period: Pair<java.time.Instant, java.time.Instant>?, zone
     editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
 }
 
-/** A night in the sleep history of the Mesures tab: its name, bedtime to wake time, and the time asleep. */
+/** A night in the sleep history of Suivi: its name, bedtime to wake time, and the time asleep. */
 @Composable internal fun NightRow(night: Night, onClick: () -> Unit) {
     val zone = ZoneId.systemDefault()
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {

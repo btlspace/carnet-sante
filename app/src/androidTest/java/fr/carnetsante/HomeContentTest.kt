@@ -30,7 +30,8 @@ class HomeContentTest {
 
     private fun show(model: HomeModel) = compose.setContent { CarnetTheme { HomeContent(model, false, actions) } }
 
-    private fun lowStock(name: String) = HomeAlert.LowStock(DirectoryCard(DirectoryKind.MEDICATION, name, null, emptyList(), "p1"), StockStatus(5.0, "2026-12-01", 1.0, 5, 0, true))
+    private fun lowStock(name: String, remaining: Double = 5.0) =
+        HomeAlert.LowStock(DirectoryCard(DirectoryKind.MEDICATION, name, null, emptyList(), "p1"), StockStatus(remaining, "2026-12-01", 1.0, 5, 0, true))
 
     @Test fun emptyProfileShowsOnlyGreetingTodayAndAdd() {
         show(model())
@@ -60,17 +61,47 @@ class HomeContentTest {
         val alert = lowStock("Lévothyrox")
         show(model(alerts = listOf(alert)))
         compose.onNodeWithText("environ 5 jours", substring = true).assertExists()
-        compose.onNodeWithText("Lévothyrox").assertExists().performClick()
+        compose.onNodeWithText("Lévothyrox bientôt épuisé").assertExists().performClick()
         compose.runOnIdle { assertEquals(alert, alerted) }
+    }
+
+    @Test fun emptyStockSaysSo() {
+        show(model(alerts = listOf(lowStock("Doliprane", remaining = 0.0)), showMood = false, showNight = false))
+        compose.onNodeWithText("Doliprane épuisé").assertExists()
+        compose.onNodeWithText("Épuisé").assertExists()
     }
 
     @Test fun extraAlertsExpand() {
         show(model(alerts = (1..7).map { lowStock("Médicament $it") }, showMood = false, showNight = false))
         compose.onAllNodesWithText("Médicament ", substring = true).assertCountEquals(4)
-        compose.onNodeWithText("Médicament 7").assertDoesNotExist()
+        compose.onNodeWithText("Médicament 7 bientôt épuisé").assertDoesNotExist()
         compose.onNodeWithText("Voir les 3 autres").performClick()
-        compose.onNodeWithText("Médicament 7").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Médicament 7 bientôt épuisé").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("Médicament ", substring = true).assertCountEquals(7)
+    }
+
+    @Test fun singleExtraAlertIsSingular() {
+        show(model(alerts = (1..5).map { lowStock("Médicament $it") }, showMood = false, showNight = false))
+        compose.onNodeWithText("Voir l'autre").assertExists()
+        compose.onNodeWithText("Voir les", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun hiddenMoodAndNightWithoutDosesHidesToday() {
+        show(model(showMood = false, showNight = false))
+        compose.onNodeWithText("Aujourd'hui", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Une prise").assertExists()
+    }
+
+    @Test fun nightRowWithoutNoteAsksForOne() {
+        show(model(showMood = false))
+        compose.onNodeWithText("Noter ma nuit").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("night"), calls) }
+    }
+
+    @Test fun addButtonsCallBack() {
+        show(model(showMood = false, showNight = false))
+        listOf("Une prise", "Une mesure", "Un document", "Autre").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
+        compose.runOnIdle { assertEquals(listOf("intake", "measure", "document", "other"), calls) }
     }
 
     @Test fun tileOpensItsSeries() {

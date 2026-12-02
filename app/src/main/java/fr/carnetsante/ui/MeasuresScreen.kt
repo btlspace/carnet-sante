@@ -327,12 +327,11 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter une mesure", style = MaterialTheme.typography.titleLarge)
             MeasureTypeGrid(onType)
-            Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** The measure types that can be entered by hand, two per row; a tap gives the type. */
+/** The measure types that can be entered by hand, two per row (a tap gives the type), then where weight and height are entered. */
 @Composable internal fun MeasureTypeGrid(onType: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         (HealthData.vitalTypes + HealthData.activityTypes).chunked(2).forEach { pair ->
@@ -347,5 +346,6 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

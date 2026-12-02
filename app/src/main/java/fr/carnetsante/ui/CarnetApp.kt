@@ -52,7 +52,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     var searching by rememberSaveable { mutableStateOf(false) }
     // Back on the home of Suivi or Carnet shows Accueil; on Accueil it leaves the app. Registered before the tab content, so a
     // page opened inside a tab, whose handler is registered later, closes first; the profile page and the search never overlap it.
-    BackHandler(enabled = !profilePage && !searching && ShellTabs.back(tab) != null) { ShellTabs.back(tab)?.let { tab = it } }
+    BackHandler(enabled = !profilePage && !searching && ShellTabs.back(ShellTabs.valid(tab)) != null) { ShellTabs.back(ShellTabs.valid(tab))?.let { tab = it } }
     BackHandler(enabled = profilePage) { profilePage = false }
     // Declared after the profile page's handler so it wins.
     BackHandler(enabled = searching) { searching = false }
@@ -64,6 +64,10 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val tabKey = "${ui.selectedProfile}/$tab"
     var shownTabKey by rememberSaveable { mutableStateOf(tabKey) }
     LaunchedEffect(tabKey) { if (shownTabKey != tabKey) { tabStates.removeState(shownTabKey); shownTabKey = tabKey } }
+    // Every change of profile (sheet, profile page, new profile, reminder) lands on Accueil; the sheet also sets it at once,
+    // so the other tab of the new profile never shows. Saved, so neither the first composition nor a rotation counts as a change.
+    var shownProfile by rememberSaveable { mutableStateOf(ui.selectedProfile) }
+    LaunchedEffect(ui.selectedProfile) { if (shownProfile != ui.selectedProfile) { shownProfile = ui.selectedProfile; tab = ShellTabs.HOME } }
     var profileSheet by remember { mutableStateOf(false) }
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
