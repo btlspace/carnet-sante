@@ -180,7 +180,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
     fun deleteProfile(id: String) = runTask { it.update { s -> s.deleteProfile(id) }; backups.update(BackupPolicy::changed) }
-    fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()) = runTask { repo ->
+    /**
+     * Saves an entry with its [extras]. Returns false, with a message, when another operation is still running: nothing is
+     * saved and the form's PDFs stay in [UiState.formPdfs], so the form can stay open and save again.
+     */
+    fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()): Boolean {
+        if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return false }
+        runTask { repo -> storeEntry(repo, input, prior, extras) }
+        return true
+    }
+    private suspend fun storeEntry(repo: VaultRepository, input: ClinicalInput, prior: Entry?, extras: EntryExtras) {
         // Taken from the form at once (this runs before the caller closes it), so that dismissing the form does not wipe them mid-save.
         mutableUi.update { s -> s.copy(formPdfs = s.formPdfs.filterNot { p -> extras.pdfs.any { it === p } }) }
         val entry = try {
@@ -222,8 +231,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         try {
             checkPdf(bytes)
             val name = withContext(Dispatchers.IO) { Documents.name(context, uri) }
-            val entry = repo.state.value.entries.single { it.id == entryId }
-            repo.saveEntry(entry, listOf(name to bytes), null, null)
+            val entry = repo.state.value.entries.find { it.id == entryId } ?: throw IllegalArgumentException("Élément introuvable.")
+            // A new PDF is a revision of the entry, as a detach is.
+            repo.saveEntry(entry.copy(version = entry.version + 1), listOf(name to bytes), null, null)
         } finally { bytes.fill(0) }
         backups.update(BackupPolicy::changed)
     }
