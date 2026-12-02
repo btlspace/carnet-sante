@@ -64,6 +64,32 @@ class VaultIntegrationTest {
             reopened.close()
         } finally { root.deleteRecursively(); key.fill(0) }
     }
+    /** Directory cards (practitioners, medications with their stock) are written by the targeted write and survive a lock. */
+    @Test fun directorySurvivesReopen() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }
+        val key = Crypto.randomKey()
+        try {
+            val repo = VaultRepository(context, root, key)
+            repo.open()
+            repo.update { it.copy(profiles = listOf(Profile("adult", "Adult"))) }
+            repo.update { Directory.save(it, DirectoryItem("p1", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405")) }
+            repo.update { Directory.save(it, DirectoryItem("m1", DirectoryKind.MEDICATION, "Doliprane", profileId = "adult", form = "comprimé",
+                stock = listOf(StockEvent("s1", "2026-12-01T08:00:00+01:00", 16.0)))) }
+            repo.close()
+            val reopened = VaultRepository(context, root, key)
+            reopened.open()
+            assertEquals(setOf("p1", "m1"), reopened.state.value.directory.map { it.id }.toSet())
+            assertEquals(16.0, reopened.state.value.directory.single { it.id == "m1" }.stock.single().quantity, 0.0)
+            // Deleting the profile removes its medication from the database too: otherwise the next opening would refuse it.
+            reopened.update { Directory.delete(it, "p1").deleteProfile("adult") }
+            reopened.close()
+            val third = VaultRepository(context, root, key)
+            third.open()
+            assertTrue(third.state.value.directory.isEmpty())
+            third.close()
+        } finally { root.deleteRecursively(); key.fill(0) }
+    }
     @Test fun targetedWritesSurviveReopen() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }

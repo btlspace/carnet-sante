@@ -47,6 +47,8 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("DELETE FROM entries WHERE id IN (:ids)") suspend fun deleteEntries(ids: List<String>)
     @Query("DELETE FROM documents WHERE id IN (:ids)") suspend fun deleteDocuments(ids: List<String>)
     @Query("DELETE FROM dossiers WHERE id IN (:ids)") suspend fun deleteDossiers(ids: List<String>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDirectory(rows: List<DirectoryRow>)
+    @Query("DELETE FROM directory WHERE id IN (:ids)") suspend fun deleteDirectory(ids: List<String>)
 }
 @Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class], version = 2, exportSchema = false)
 abstract class VaultDatabase : RoomDatabase() {
@@ -95,11 +97,13 @@ abstract class VaultDatabase : RoomDatabase() {
         val dao = dao()
         if (c.removedLinks.isNotEmpty()) dao.removeLinks(c.removedLinks.map { LinkRow(it.dossierId, it.entryId) })
         c.entries.deletes.chunked(500).forEach { dao.deleteEntries(it) }; c.documents.deletes.chunked(500).forEach { dao.deleteDocuments(it) }
-        c.dossiers.deletes.chunked(500).forEach { dao.deleteDossiers(it) }; c.profiles.deletes.chunked(500).forEach { dao.deleteProfiles(it) }
+        c.dossiers.deletes.chunked(500).forEach { dao.deleteDossiers(it) }; c.directory.deletes.chunked(500).forEach { dao.deleteDirectory(it) }
+        c.profiles.deletes.chunked(500).forEach { dao.deleteProfiles(it) }
         if (c.profiles.upserts.isNotEmpty()) dao.upsertProfiles(c.profiles.upserts.map { ProfileRow(it.id, json.encodeToString(it)) })
         if (c.entries.upserts.isNotEmpty()) dao.upsertEntries(c.entries.upserts.map { EntryRow(it.id, it.profileId, it.sourceKey, json.encodeToString(it)) })
         if (c.documents.upserts.isNotEmpty()) dao.upsertDocuments(c.documents.upserts.map { DocumentRow(it.id, it.profileId, json.encodeToString(it)) })
         if (c.dossiers.upserts.isNotEmpty()) dao.upsertDossiers(c.dossiers.upserts.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
+        if (c.directory.upserts.isNotEmpty()) dao.upsertDirectory(c.directory.upserts.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
         if (c.addedLinks.isNotEmpty()) dao.addLinks(c.addedLinks.map { LinkRow(it.dossierId, it.entryId) })
         if (c.settings) dao.settings(SettingsRow(sync = json.encodeToString(next.sync), deletes = json.encodeToString(next.pendingDeletes)))
     }
