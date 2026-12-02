@@ -147,7 +147,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
         OutlinedTextField(
             value = options.find { it.first == selected }?.second ?: "Choisir", onValueChange = {}, readOnly = true, singleLine = true,
             label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (id, name) ->
@@ -181,7 +181,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
             value = value, onValueChange = { onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) },
             keyboardOptions = KeyboardOptions(keyboardType = keyboard), supportingText = supporting?.let { { Text(it) } },
-            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable).fillMaxWidth(),
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded && shown.isNotEmpty(), onDismissRequest = { expanded = false }) {
             shown.forEach { option ->
