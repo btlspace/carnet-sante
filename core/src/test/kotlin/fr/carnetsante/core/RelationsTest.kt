@@ -73,7 +73,11 @@ class RelationsTest {
         assertEquals(listOf("c1"), next.entries.single { it.id == "o2" }.related)
         assertEquals(listOf("o2"), next.relatedTo("c1").map { it.id })
         // Saved again with the same link: still one.
+        // A new linked entry is stored once, at its first version.
+        assertEquals(1, next.entries.single { it.id == "o2" }.version)
         assertEquals(listOf("c1"), next.putEntry(next.entries.single { it.id == "o2" }, relatedTo = "c1").entries.single { it.id == "o2" }.related)
+        // Linked the other way already: no second link.
+        assertEquals(emptyList(), state.relate("c1", "o1").putEntry(state.entries.single { it.id == "o1" }, relatedTo = "c1").entries.single { it.id == "o1" }.related)
         invalid { state.putEntry(entry("o3", category = Category.PRESCRIPTION), relatedTo = "l1") }
     }
     @Test fun revisionKeepsTheLinks() {
@@ -87,5 +91,30 @@ class RelationsTest {
         val linked = first.relate(imported, "c1")
         val replaced = Fhir.apply(linked, Fhir.preview(raw.replace("70", "71")), mapOf("Patient/p" to "a"), replaceConflicts = true)
         assertEquals(listOf(imported), replaced.relatedTo("c1").map { it.id })
+    }
+    @Test fun putEntryAlreadyLinkedStillValidates() {
+        val linked = state.relate("c1", "o1")
+        // The edited entry names a record deleted since the form opened; the link asked for already exists.
+        val stale = linked.entries.single { it.id == "c1" }.copy(related = listOf("o1", "supprimé"))
+        invalid { linked.putEntry(stale, relatedTo = "o1") }
+        invalid { linked.putEntry(stale.copy(related = listOf("supprimé"), id = "c1"), relatedTo = null) }
+    }
+    @Test fun healthConnectEntriesAreNotLinked() {
+        val steps = entry("hc1", category = Category.ACTIVITY).copy(source = Source.HEALTH_CONNECT, sourceKey = "daily:Steps:2026-11-12")
+        val withSteps = state.copy(entries = state.entries + steps).validate()
+        invalid { withSteps.relate("c1", "hc1") }
+        invalid { withSteps.relate("hc1", "c1") }
+        invalid { withSteps.putEntry(entry("o2", category = Category.PRESCRIPTION), relatedTo = "hc1") }
+        invalid { withSteps.copy(entries = withSteps.entries.map { if (it.id == "hc1") it.copy(related = listOf("c1")) else it }).validate() }
+        // Imported records are Carnet records: they may be linked.
+        val imported = entry("f1").copy(source = Source.FHIR, sourceKey = "Encounter/e")
+        assertEquals(listOf("f1"), state.copy(entries = state.entries + imported).relate("c1", "f1").relatedTo("c1").map { it.id })
+    }
+    @Test fun danglingRelationsAreDroppedWhenReading() {
+        val stored = state.copy(entries = state.entries.map { if (it.id == "c1") it.copy(related = listOf("absent", "o1")) else it })
+        invalid { stored.validate() }
+        val read = stored.withoutDanglingRelations().validate()
+        assertEquals(listOf("o1"), read.entries.single { it.id == "c1" }.related)
+        assertSame(state, state.withoutDanglingRelations())
     }
 }

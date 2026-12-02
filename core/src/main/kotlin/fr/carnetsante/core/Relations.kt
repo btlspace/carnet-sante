@@ -3,6 +3,7 @@ package fr.carnetsante.core
 /**
  * Free links between two records of the same profile. A link is stored once, in [Entry.related] of one side, and read both
  * ways; [Snapshot.validate] refuses unknown ids, another profile's records, a link to itself and a link stored twice.
+ * Only the Carnet's records (entered or imported) are linked: Health Connect entries are rebuilt or removed by each sync.
  */
 const val INVALID_RELATION = "Lien entre éléments invalide."
 
@@ -36,15 +37,29 @@ fun Snapshot.relatedTo(id: String): List<Entry> {
         .sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 }
 
+/** Whether [entry] may take part in a link: a Carnet record, not a Health Connect one. */
+fun relatable(entry: Entry): Boolean = entry.source != Source.HEALTH_CONNECT
+
 /** Checks the links of [Snapshot.entries]; called by [Snapshot.validate]. */
 internal fun Snapshot.validateRelations() {
     val records = entries.associateBy { it.id }
     val pairs = mutableSetOf<Set<String>>()
     entries.forEach { e ->
         e.related.forEach { other ->
-            require(other != e.id && records[other]?.profileId == e.profileId && pairs.add(setOf(e.id, other))) { INVALID_RELATION }
+            val target = records[other]
+            require(target != null && other != e.id && target.profileId == e.profileId && relatable(e) && relatable(target) && pairs.add(setOf(e.id, other))) { INVALID_RELATION }
         }
     }
+}
+
+/**
+ * This snapshot without the link ids naming no entry. Reading the vault applies it before validation, so a stale link can
+ * never keep the vault from opening; writes stay strictly validated.
+ */
+fun Snapshot.withoutDanglingRelations(): Snapshot {
+    val ids = entries.mapTo(HashSet(entries.size)) { it.id }
+    if (entries.all { e -> e.related.all { it in ids } }) return this
+    return copy(entries = entries.map { e -> if (e.related.all { it in ids }) e else e.copy(related = e.related.filter { it in ids }) })
 }
 
 /** Entries without any link to [id], each one that named it rewritten as a revision: what [deleteEntry] keeps. */

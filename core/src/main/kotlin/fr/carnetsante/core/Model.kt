@@ -124,8 +124,11 @@ fun Snapshot.putEntry(entry: Entry, attached: List<Document> = emptyList(), doss
     val added = attached.distinctBy { it.id }.filter { d -> documents.none { it.id == d.id } }
     val kept = dossiers.filter { it.profileId == entry.profileId }.map { it.id }.toSet()
     val nextLinks = if (dossierIds == null) links else links.filterNot { it.entryId == entry.id } + dossierIds.filter { it in kept }.map { Link(it, entry.id) }
-    val next = copy(entries = entries.filterNot { it.id == entry.id } + stored, documents = documents + added, links = nextLinks)
-    return if (relatedTo == null) next.validate() else next.relate(entry.id, relatedTo)
+    val others = entries.filterNot { it.id == entry.id }
+    // The link is written with the entry itself (no second revision), unless either side already holds it.
+    val linking = relatedTo != null && relatedTo !in stored.related && others.none { it.id == relatedTo && entry.id in it.related }
+    val withLink = if (linking) stored.copy(related = stored.related + relatedTo!!) else stored
+    return copy(entries = others + withLink, documents = documents + added, links = nextLinks).validate()
 }
 /**
  * Removes [documentId] from the attachments of [entryId], and from its resource (the content or presented form that held
