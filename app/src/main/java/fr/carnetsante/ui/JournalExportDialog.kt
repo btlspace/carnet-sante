@@ -34,6 +34,7 @@ import java.time.LocalDate
             Column(Modifier.fillMaxWidth()) {
                 Category.entries.filter { it in available }.forEach { c -> CheckRow(c.label, c in kinds, { on -> kinds = if (on) kinds + c else kinds - c }) }
             }
+            if (Category.MOOD in kinds && Category.INTAKE in kinds) Notice("L'export ajoute un tableau humeur et médicaments, période par période.")
             ChipChoice("Regrouper par", granularity.name, Granularity.entries.map { it.name to it.label }) { granularity = Granularity.valueOf(it) }
             DateField("Du", from, { it?.let { day -> from = day } }, short = true)
             DateField("Au", to, { it?.let { day -> to = day } }, short = true)
