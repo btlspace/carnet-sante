@@ -409,9 +409,12 @@ object HealthData {
     fun dayEntries(entries: List<Entry>, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Entry> =
         entries.filter { day(it, zone) == day }.sortedByDescending { instant(it) ?: Instant.EPOCH }
 
-    /** Days with a reading entered by hand: their total opens on its readings, so that a wrong count can be corrected or removed. */
+    /**
+     * Days with a reading entered by hand or imported from a file (anything but Health Connect, which the carnet does not
+     * own): their total opens on its readings, so that a wrong count can be corrected or removed.
+     */
     fun editableDays(entries: List<Entry>, zone: ZoneId = ZoneId.systemDefault()): Set<LocalDate> =
-        entries.filter { it.source == Source.MANUAL }.mapNotNull { day(it, zone) }.toSet()
+        entries.filter { it.source != Source.HEALTH_CONNECT }.mapNotNull { day(it, zone) }.toSet()
 
     /** One point per day (mean of the day's readings, or their total with [sum]), so dense series such as watch heart rate stay readable. */
     fun chartPoints(entries: List<Entry>, zone: ZoneId = ZoneId.systemDefault(), sum: Boolean = false): List<Pair<LocalDate, List<Double>>> {

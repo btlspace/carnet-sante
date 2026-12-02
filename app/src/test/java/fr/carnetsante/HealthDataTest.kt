@@ -61,6 +61,10 @@ class HealthDataTest {
         assertEquals(setOf(LocalDate.of(2026, 11, 17)), HealthData.editableDays(entries, paris))
         assertEquals(listOf(typo, morning), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 17), paris))
         assertEquals(listOf(nextDay), HealthData.dayEntries(entries, LocalDate.of(2026, 11, 18), paris))
+        // A day with a reading imported from a FHIR file (deletable) opens too; Health Connect alone does not.
+        val imported = span("Steps", "2026-11-19T08:00:00+01:00", "2026-11-19T09:00:00+01:00", "700", "").copy(source = Source.FHIR)
+        val healthConnectOnly = span("Steps", "2026-11-20T08:00:00+01:00", "2026-11-20T09:00:00+01:00", "500", "Pixel")
+        assertEquals(setOf(LocalDate.of(2026, 11, 17), LocalDate.of(2026, 11, 19)), HealthData.editableDays(entries + imported + healthConnectOnly, paris))
         // The same days as the daily totals.
         assertEquals(HealthData.chartPoints(entries, paris, sum = true).map { it.first }.toSet(), entries.mapNotNull { HealthData.day(it, paris) }.toSet())
     }
