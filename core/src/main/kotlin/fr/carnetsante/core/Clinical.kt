@@ -25,17 +25,34 @@ data class ResultInput(
     val comparator: String = "", val low: String = "", val high: String = "", val interpretation: String = "", val code: String = "",
 ) {
     fun isBlank() = name.isBlank() && value.isBlank()
-    fun number(): Double? = value.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+    /** The number of [value]; a leading comparator the user typed ("<0,5") is ignored. */
+    fun number(): Double? = splitComparator(value).second.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() }
     /** N, L, H or A (or, imported, the critical LL, HH, AA, kept as they are); blank when nothing can be said. */
     fun flag(): String {
         if (interpretation.isNotBlank()) return interpretation
         val v = number() ?: return ""
-        if (kind != ResultKind.NUMBER || comparator.isNotBlank()) return ""
+        if (kind != ResultKind.NUMBER || comparator.isNotBlank() || splitComparator(value).first.isNotEmpty()) return ""
         val lo = low.replace(',', '.').toDoubleOrNull(); val hi = high.replace(',', '.').toDoubleOrNull()
         return when { lo == null && hi == null -> ""; lo != null && v < lo -> "L"; hi != null && v > hi -> "H"; else -> "N" }
     }
     /** Out of range, critical codes included. */
     fun abnormal() = flag() in ABNORMAL_FLAGS
+}
+
+private val leadingComparator = Regex("""^\s*(<=|>=|≤|≥|<|>)\s*(.*)$""", RegexOption.DOT_MATCHES_ALL)
+
+/** Splits a typed value such as "≤ 0,5" into its FHIR comparator ("<=") and the rest ("0,5"); the comparator is empty when there is none. */
+private fun splitComparator(value: String): Pair<String, String> {
+    val m = leadingComparator.matchEntire(value) ?: return "" to value
+    return when (m.groupValues[1]) { "≤" -> "<="; "≥" -> ">="; else -> m.groupValues[1] } to m.groupValues[2].trim()
+}
+
+/** Moves a comparator typed at the start of a number's value into [ResultInput.comparator]; an explicit comparator wins. */
+fun ResultInput.normalized(): ResultInput {
+    if (kind != ResultKind.NUMBER) return this
+    val (typed, rest) = splitComparator(value)
+    if (typed.isEmpty()) return this
+    return copy(comparator = comparator.ifBlank { typed }, value = rest)
 }
 
 /** Interpretation codes of an out-of-range result: low, high, abnormal and their critical forms (HL7 v3). */
@@ -100,7 +117,7 @@ object Clinical {
         fun label(key: String) = specs.getValue(key).display(detail(key))
         // Older screens and imports send a single lab value: it becomes a one-result report.
         val results = (if (input.category == Category.LAB && input.results.isEmpty() && input.value.isNotBlank())
-            listOf(ResultInput(input.title.trim(), input.value, input.unit, low = input.referenceLow, high = input.referenceHigh)) else input.results).filterNot { it.isBlank() }
+            listOf(ResultInput(input.title.trim(), input.value, input.unit, low = input.referenceLow, high = input.referenceHigh)) else input.results).map { it.normalized() }.filterNot { it.isBlank() }
         val type = when (input.category) {
             Category.MEASURE, Category.ACTIVITY -> "Observation"
             Category.LAB, Category.EXAM -> "DiagnosticReport"
