@@ -100,6 +100,31 @@ class DailySummaryTest {
         val merged = merge(base.copy(entries = listOf(old, inside)), listOf(steps(nov30, 8421.0)))
         assertEquals(listOf("old", DailySummary.sourceKey("Steps", nov30)), merged.entries.map { if (it.id == "old") it.id else it.sourceKey })
     }
+    private val knee = Dossier("d1", "p1", "Genou")
+    private fun legacy(id: String, day: LocalDate) = DailySummary.entry(steps(day, 100.0), "p1", zone, now).copy(id = id, sourceKey = "abc-$id")
+    @Test fun linkOfARemovedEntryMovesToTheSummaryOfItsDay() {
+        val state = base.copy(entries = listOf(legacy("l1", nov30)), dossiers = listOf(knee), links = listOf(Link("d1", "l1"))).validate()
+        val merged = merge(state, listOf(steps(nov30, 8421.0))).validate()
+        assertEquals(listOf(Link("d1", summary(merged, nov30).id)), merged.links)
+    }
+    @Test fun twoRemovedEntriesOfADayLinkedToOneDossierLeaveOneLink() {
+        val state = base.copy(entries = listOf(legacy("l1", nov30), legacy("l2", nov30)), dossiers = listOf(knee), links = listOf(Link("d1", "l1"), Link("d1", "l2"))).validate()
+        val merged = merge(state, listOf(steps(nov30, 8421.0))).validate()
+        assertEquals(listOf(Link("d1", summary(merged, nov30).id)), merged.links)
+    }
+    @Test fun linkOfAnEntryOfAClearedDayIsDropped() {
+        val first = merge(base, listOf(steps(nov30, 1500.0)))
+        val state = first.copy(entries = first.entries + legacy("l1", nov30), dossiers = listOf(knee), links = listOf(Link("d1", "l1"), Link("d1", summary(first, nov30).id))).validate()
+        val merged = merge(state, emptyList(), cleared = setOf(nov30)).validate()
+        assertTrue(merged.entries.isEmpty())
+        assertTrue(merged.links.isEmpty())
+    }
+    @Test fun linkOfAnUntouchedDayIsKept() {
+        val nov29 = LocalDate.of(2026, 11, 29)
+        val state = base.copy(entries = listOf(legacy("l1", nov29)), dossiers = listOf(knee), links = listOf(Link("d1", "l1"))).validate()
+        val merged = merge(state, listOf(steps(nov30, 8421.0))).validate()
+        assertEquals(listOf(Link("d1", "l1")), merged.links)
+    }
     @Test fun fullReadWhenNoSummaryYetOrATokenIsLeft() {
         val summary = DailySummary.entry(steps(nov30, 8421.0), "p1", zone, now)
         val legacy = summary.copy(id = "legacy", sourceKey = "abc-123")

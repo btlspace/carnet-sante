@@ -71,7 +71,8 @@ object DailySummary {
     /**
      * Replaces the Health Connect entries of [type] by [values] for the days of [from]..[to] that have one, and removes the summary and
      * per-record entries of that type of the [cleared] days (days [withoutOwn] dropped). A day with no value keeps its entries:
-     * Health Connect may no longer hold it (a restore on a new phone), and nothing says that it changed.
+     * Health Connect may no longer hold it (a restore on a new phone), and nothing says that it changed. Dossier links of a removed
+     * entry move to the summary of its day, or are dropped when that day has none.
      */
     fun merge(state: Snapshot, profileId: String, type: String, from: LocalDate, to: LocalDate, values: List<DailyValue>, cleared: Set<LocalDate>, zone: ZoneId, now: Instant): Snapshot {
         val fresh = values.filter { it.type == type && it.day in from..to }.associateBy { it.day }
@@ -91,6 +92,16 @@ object DailySummary {
             entry(v, profileId, zone, now, e.id).copy(active = e.active).takeIf { it != e } ?: e
         }
         val added = fresh.values.filter { it.day !in done }.sortedBy { it.day }.map { entry(it, profileId, zone, now) }
-        return state.copy(entries = entries + added)
+        val result = entries + added
+        val kept = result.map { it.id }.toSet()
+        val removed = state.entries.filter { it.id !in kept }
+        if (removed.isEmpty()) return state.copy(entries = result)
+        // A removed entry linked to a dossier hands its link to the summary of its day, or loses it when the day has none: no link may point to a missing entry.
+        val summaries = result.filter { it.source == Source.HEALTH_CONNECT && it.profileId == profileId && it.healthType == type && it.sourceKey.startsWith("daily:$type:") }.associateBy { it.sourceKey }
+        fun day(e: Entry): LocalDate? = if (e.sourceKey.startsWith("daily:")) runCatching { LocalDate.parse(e.sourceKey.removePrefix("daily:$type:")) }.getOrNull()
+            else runCatching { Instant.parse(e.date).atZone(zone).toLocalDate() }.getOrNull()
+        val target = removed.associate { e -> e.id to day(e)?.let { summaries[sourceKey(type, it)]?.id } }
+        val links = state.links.mapNotNull { l -> if (l.entryId !in target) l else target[l.entryId]?.let { l.copy(entryId = it) } }.distinct()
+        return state.copy(entries = result, links = links)
     }
 }
