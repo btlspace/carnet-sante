@@ -25,9 +25,12 @@ import fr.carnetsante.core.Clinical
 import fr.carnetsante.core.Sleep
 import fr.carnetsante.core.SleepLevel
 import fr.carnetsante.core.SleepSegment
+import fr.carnetsante.health.HeartPoint
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 /**
@@ -118,7 +121,7 @@ private fun hypnogramRow(level: SleepLevel): Int? = when (level) { SleepLevel.AW
 @Composable fun Hypnogram(segments: List<SleepSegment>, modifier: Modifier = Modifier, height: Dp = 140.dp, zone: ZoneId = ZoneId.systemDefault()) {
     if (segments.isEmpty()) return
     val stageColors = sleepStageColors() // deep, light, REM, awake, other
-    val unknown = MaterialTheme.colorScheme.outlineVariant
+    val unknown = stageColors[4]
     val grid = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     val connector = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
     fun color(level: SleepLevel) = when (level) {
@@ -166,6 +169,67 @@ private fun hypnogramRow(level: SleepLevel): Int? = when (level) { SleepLevel.AW
                         val top = y(1) - bar / 2; val bottom = y(2) + bar / 2
                         drawRoundRect(unknown, Offset(left, top), Size(width, bottom - top), CornerRadius(bar / 2))
                     } else drawRoundRect(color(s.level), Offset(left, y(row) - bar / 2), Size(width, bar), CornerRadius(minOf(bar, width) / 2))
+                }
+            }
+            TimeAxis(labels, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * Heart rate over a stretch of time ([from]..[to], usually one local day): the average of each slice as a line, its minimum
+ * to maximum as a band of the same colour behind it, bpm on the left and the local hours under the axis (every 6 hours).
+ * Slices more than 30 minutes apart are not joined: the line and band stop where no data was recorded.
+ */
+@Composable fun TimeChart(points: List<HeartPoint>, from: Instant, to: Instant, zone: ZoneId, modifier: Modifier = Modifier) {
+    if (points.isEmpty() || !from.isBefore(to)) return
+    val color = measureTone("HeartRate").content
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val height = 180.dp
+    val sorted = points.sortedBy { it.start }
+    val low = sorted.minOf { it.min }; val high = sorted.maxOf { it.max }
+    val min = kotlin.math.floor(low - 2).coerceAtLeast(0.0); val max = kotlin.math.ceil(high + 2)
+    val span = Duration.between(from, to).toMillis().toFloat()
+    fun fraction(t: Instant) = (Duration.between(from, t).toMillis() / span).coerceIn(0f, 1f)
+    // A point stands for its slice: drawn at its middle, the next slice's start telling its length (10 minutes by default).
+    val slice = sorted.zipWithNext { a, b -> Duration.between(a.start, b.start) }.filter { !it.isNegative && !it.isZero }.minOrNull() ?: Duration.ofMinutes(10)
+    val gap = maxOf(Duration.ofMinutes(30), slice.multipliedBy(2))
+    val runs = mutableListOf<MutableList<HeartPoint>>()
+    sorted.forEach { p -> if (runs.isEmpty() || Duration.between(runs.last().last().start, p.start) > gap) runs.add(mutableListOf(p)) else runs.last().add(p) }
+    fun bpm(v: Double) = "${v.roundToInt()} bpm"
+    val endLabel = to.atZone(zone).let { end -> if (end.toLocalTime() == java.time.LocalTime.MIDNIGHT && end.toLocalDate().isAfter(from.atZone(zone).toLocalDate())) "24:00" else Sleep.clock(to, zone) }
+    val ticks = generateSequence(from.atZone(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1)) { it.plusHours(1) }.takeWhile { it.toInstant().isBefore(to) }
+        .filter { it.hour % 6 == 0 }.map { it.toInstant() }.toList()
+    val labels = listOf(0f to Sleep.clock(from, zone), 1f to endLabel) + ticks.map { fraction(it) to Sleep.clock(it, zone) }
+    val description = "Fréquence cardiaque de ${Sleep.clock(sorted.first().start, zone)} à ${Sleep.clock(sorted.last().start.plus(slice), zone)} : " +
+        "moyenne ${bpm(sorted.map { it.avg }.average())}, de ${bpm(low)} à ${bpm(high)}"
+    Row(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
+        Column(Modifier.height(height).padding(end = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(bpm(max), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(bpm((max + min) / 2), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(bpm(min), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(height)) {
+                val spanY = (max - min).takeIf { it > 0 } ?: 1.0
+                fun y(v: Double) = size.height - 8f - ((v - min) / spanY * (size.height - 16)).toFloat()
+                fun x(p: HeartPoint) = fraction(p.start.plus(slice.dividedBy(2))) * size.width
+                repeat(3) { i -> val gy = 8f + i * (size.height - 16) / 2; drawLine(grid, Offset(0f, gy), Offset(size.width, gy), 1f) }
+                ticks.forEach { t -> val tx = fraction(t) * size.width; drawLine(grid.copy(alpha = 0.5f), Offset(tx, 0f), Offset(tx, size.height), 1f) }
+                runs.forEach { run ->
+                    if (run.size == 1) {
+                        val p = run.single()
+                        drawLine(color.copy(alpha = 0.25f), Offset(x(p), y(p.max)), Offset(x(p), y(p.min)), 4.dp.toPx(), cap = StrokeCap.Round)
+                        drawCircle(color, 2.5.dp.toPx(), Offset(x(p), y(p.avg)))
+                    } else {
+                        val band = Path().apply {
+                            moveTo(x(run[0]), y(run[0].max)); run.drop(1).forEach { lineTo(x(it), y(it.max)) }
+                            run.asReversed().forEach { lineTo(x(it), y(it.min)) }; close()
+                        }
+                        drawPath(band, color.copy(alpha = 0.2f))
+                        val line = Path().apply { moveTo(x(run[0]), y(run[0].avg)); run.drop(1).forEach { lineTo(x(it), y(it.avg)) } }
+                        drawPath(line, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    }
                 }
             }
             TimeAxis(labels, Modifier.fillMaxWidth())

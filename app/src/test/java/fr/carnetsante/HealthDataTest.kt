@@ -243,6 +243,19 @@ class HealthDataTest {
         return e.copy(title = title, resource = JsonObject(e.resource + ("extension" to JsonArray(listOf(ext)))))
     }
 
+    @Test fun heartRangeOfADailySummary() {
+        val day = LocalDate.of(2026, 12, 1)
+        val now = java.time.Instant.parse("2026-12-02T12:00:00Z")
+        val full = fr.carnetsante.health.DailySummary.entry(fr.carnetsante.health.DailyValue("HeartRate", day, 72.4, 54.2, 130.6), "p1", paris, now)
+        assertEquals(54.2 to 130.6, HealthData.heartRange(full))
+        assertEquals("moy. 72 · 54–131 bpm", HealthData.heartDayText(full))
+        val bare = fr.carnetsante.health.DailySummary.entry(fr.carnetsante.health.DailyValue("HeartRate", day, 71.5), "p1", paris, now)
+        assertNull(HealthData.heartRange(bare))
+        assertEquals("moy. 72 bpm", HealthData.heartDayText(bare))
+        // A reading entered by hand has no such extension.
+        assertNull(HealthData.heartRange(reading("HeartRate", "2026-12-01T08:00:00+01:00", "62", source = Source.MANUAL)))
+    }
+
     @Test fun exerciseNameFallsBackToType() {
         val running = """{"exerciseType":${ExerciseSessionRecord.EXERCISE_TYPE_RUNNING}}"""
         assertEquals("Course à pied", HealthData.exerciseName(session("Séance d’activité", running)))

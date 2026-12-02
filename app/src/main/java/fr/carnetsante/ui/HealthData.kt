@@ -2,7 +2,12 @@ package fr.carnetsante.ui
 
 import fr.carnetsante.core.*
 import fr.carnetsante.health.ExerciseTypes
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -132,6 +137,26 @@ object HealthData {
             parts.size == 2 -> "${number(parts[0])} / ${number(parts[1])} mmHg"
             else -> Clinical.summary(entry)
         }
+    }
+
+    /**
+     * Minimum and maximum of a day's heart rate, from the health-connect-record extension of a daily summary
+     * ({"daily":true,"min":..,"max":..}); null for any other entry or when either is missing.
+     */
+    fun heartRange(entry: Entry): Pair<Double, Double>? = runCatching {
+        val ext = entry.resource.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url").endsWith("health-connect-record") } ?: return@runCatching null
+        val payload = Json.parseToJsonElement(ext.text("valueString")).jsonObject
+        if ((payload["daily"] as? JsonPrimitive)?.booleanOrNull != true) return@runCatching null
+        val min = (payload["min"] as? JsonPrimitive)?.doubleOrNull ?: return@runCatching null
+        val max = (payload["max"] as? JsonPrimitive)?.doubleOrNull ?: return@runCatching null
+        min to max
+    }.getOrNull()
+
+    /** Row text of a daily heart-rate summary: « moy. 72 · 54–131 bpm », or « moy. 72 bpm » without its range; whole numbers. */
+    fun heartDayText(entry: Entry): String {
+        val avg = Clinical.value(entry)?.let { Math.round(it).toString() } ?: return summary(entry)
+        val range = heartRange(entry)?.let { (min, max) -> " · ${Math.round(min)}–${Math.round(max)}" }.orEmpty()
+        return "moy. $avg$range bpm"
     }
 
     /** Duration of an exercise session in minutes: the value entered or read, otherwise the length of its period. */

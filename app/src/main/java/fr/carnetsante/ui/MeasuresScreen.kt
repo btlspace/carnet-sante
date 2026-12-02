@@ -137,6 +137,9 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
     }
 }
 
+/** Prefix of the source key of a daily heart-rate summary, followed by its day. */
+private const val HEART_DAILY = "daily:HeartRate:"
+
 private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L to "Tout")
 
 /** Full history of one type of reading: last value, chart over a period, statistics and every reading. */
@@ -171,6 +174,10 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     var openedNight by rememberSaveable(title) { mutableStateOf<String?>(null) }
     val night = openedNight?.let { d -> allNights.find { it.wakeDate.toString() == d } }
     BackHandler(enabled = night != null) { openedNight = null }
+    // A day of heart rate opened on its curve, read from Health Connect; a reading entered by hand still opens its details.
+    var openedHeart by rememberSaveable(title) { mutableStateOf<String?>(null) }
+    val heartDay = if (measureType == "HeartRate") openedHeart?.let { runCatching { LocalDate.parse(it) }.getOrNull() } else null
+    BackHandler(enabled = heartDay != null) { openedHeart = null }
     // A night whose sessions were all deleted closes.
     LaunchedEffect(openedNight, night == null) { if (openedNight != null && night == null) openedNight = null }
     val points = allPoints.filter { from == null || !it.first.isBefore(from) }
@@ -185,6 +192,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     val editableDays = remember(entries) { if (daily) HealthData.editableDays(entries, zone) else emptySet() }
     val day = openedDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     if (night != null) NightScreen(night, ui, vm) { openedNight = null }
+    else if (heartDay != null) HeartDayScreen(heartDay, entries.find { it.sourceKey == HEART_DAILY + heartDay }, ui, vm) { openedHeart = null }
     else if (day != null) Column(Modifier.fillMaxSize()) {
         val readings = HealthData.dayEntries(entries, day, zone)
         SubHeader(Dates.display(day.toString()), { openedDay = null }, subtitle = allPoints.find { it.first == day }?.let { "Total : ${HealthData.display(measureType, it.second.first())}" })
@@ -264,7 +272,14 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
             }
             else {
                 val rows = inPeriod.take(shown)
-                items(rows, key = { it.id }) { e -> if (measureType == "ExerciseSession") ExerciseRow(e) { detailId = e.id } else ReadingRow(e) { detailId = e.id } }
+                items(rows, key = { it.id }) { e ->
+                    val summaryDay = if (measureType == "HeartRate" && e.sourceKey.startsWith(HEART_DAILY)) runCatching { LocalDate.parse(e.sourceKey.removePrefix(HEART_DAILY)) }.getOrNull() else null
+                    when {
+                        measureType == "ExerciseSession" -> ExerciseRow(e) { detailId = e.id }
+                        summaryDay != null -> ReadingRow(e, Dates.display(summaryDay.toString(), short = true), HealthData.heartDayText(e)) { openedHeart = summaryDay.toString() }
+                        else -> ReadingRow(e) { detailId = e.id }
+                    }
+                }
                 if (inPeriod.size > rows.size) item("more") {
                     TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${inPeriod.size - rows.size} restantes)") }
                 }
@@ -350,15 +365,15 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     }
 }
 
-@Composable private fun ReadingRow(entry: Entry, onClick: () -> Unit) {
+@Composable private fun ReadingRow(entry: Entry, date: String = Dates.display(entry.date, short = true), value: String = HealthData.summary(entry), onClick: () -> Unit) {
     val origin = entry.sourceLabel.ifBlank { entry.source.label }
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(Dates.display(entry.date, short = true), style = MaterialTheme.typography.bodyLarge)
+                Text(date, style = MaterialTheme.typography.bodyLarge)
                 Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(HealthData.summary(entry), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
