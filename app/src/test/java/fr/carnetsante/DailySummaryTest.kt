@@ -79,6 +79,38 @@ class DailySummaryTest {
         assertSame(weight, merged.entries.single { it.id == "weight" })
         assertEquals(2, merged.entries.size)
     }
+    @Test fun legacyEntriesOutsideTheReadWindowAreKept() {
+        val old = DailySummary.entry(steps(LocalDate.of(2026, 11, 20), 100.0), "p1", zone, now).copy(id = "old", sourceKey = "abc-old")
+        val inside = DailySummary.entry(steps(nov30, 100.0), "p1", zone, now).copy(id = "inside", sourceKey = "abc-in")
+        val merged = merge(base.copy(entries = listOf(old, inside)), emptyList())
+        assertEquals(listOf("old"), merged.entries.map { it.id })
+    }
+    @Test fun fullReadWhenNoSummaryYetOrATokenIsLeft() {
+        val summary = DailySummary.entry(steps(nov30, 8421.0), "p1", zone, now)
+        val legacy = summary.copy(id = "legacy", sourceKey = "abc-123")
+        assertTrue(DailySummary.needsFullRead(base, "p1", "Steps"))
+        assertTrue(DailySummary.needsFullRead(base.copy(entries = listOf(legacy)), "p1", "Steps"))
+        assertTrue(DailySummary.needsFullRead(base.copy(entries = listOf(summary)), "p2", "Steps"))
+        assertTrue(DailySummary.needsFullRead(base.copy(entries = listOf(summary)), "p1", "HeartRate"))
+        assertTrue(DailySummary.needsFullRead(base.copy(entries = listOf(summary), sync = SyncConfig(profileId = "p1", tokens = mapOf("Steps" to "t"))), "p1", "Steps"))
+        assertFalse(DailySummary.needsFullRead(base.copy(entries = listOf(summary), sync = SyncConfig(profileId = "p1", tokens = mapOf("HeartRate" to "t"))), "p1", "Steps"))
+    }
+    @Test fun stepsWrittenByThisAppAreSubtracted() {
+        val d1 = LocalDate.of(2026, 11, 28); val d2 = LocalDate.of(2026, 11, 29)
+        val all = listOf(steps(d1, 5000.0), steps(d2, 1000.0), steps(nov30, 0.0), steps(LocalDate.of(2026, 12, 1), 300.0))
+        val own = listOf(steps(d1, 1200.0), steps(d2, 1000.0), steps(LocalDate.of(2026, 12, 1), 500.0))
+        assertEquals(listOf(steps(d1, 3800.0), steps(nov30, 0.0)), DailySummary.withoutOwn(all, own))
+        assertEquals(all, DailySummary.withoutOwn(all, emptyList()))
+    }
+    @Test fun existingSummaryKeepsItsActiveFlag() {
+        val first = merge(base, listOf(steps(nov30, 8421.0)))
+        val hidden = first.copy(entries = first.entries.map { it.copy(active = false) })
+        val same = merge(hidden, listOf(steps(nov30, 8421.0)))
+        assertSame(hidden.entries.single(), same.entries.single())
+        val changed = merge(hidden, listOf(steps(nov30, 9000.0)))
+        assertFalse(changed.entries.single().active)
+        assertEquals(9000.0, Clinical.value(changed.entries.single())!!, 0.0)
+    }
     @Test fun manualEntriesAreKept() {
         val manual = DailySummary.entry(steps(nov30, 100.0), "p1", zone, now).copy(id = "manual", source = Source.MANUAL, sourceKey = "")
         val other = DailySummary.entry(steps(nov30, 200.0), "p2", zone, now).copy(id = "other", sourceKey = "abc-456")

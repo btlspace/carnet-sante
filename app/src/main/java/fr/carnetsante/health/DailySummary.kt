@@ -42,19 +42,45 @@ object DailySummary {
         return last?.atZone(zone)?.toLocalDate()?.minusDays(1) ?: maxOf(start, now.minus(Duration.ofDays(MAX_HISTORY_DAYS))).atZone(zone).toLocalDate()
     }
 
-    /** Replaces the Health Connect entries of [type] for the days [from]..[to] by [values], and removes the per-record entries of that type. */
+    /**
+     * Whether [type] must be read over the whole allowed history instead of from the day before the last sync: no daily summary
+     * of the profile yet, or a change token left by the per-record reading of earlier versions.
+     */
+    fun needsFullRead(state: Snapshot, profileId: String, type: String): Boolean = type in state.sync.tokens ||
+        state.entries.none { it.source == Source.HEALTH_CONNECT && it.profileId == profileId && it.healthType == type && it.sourceKey.startsWith("daily:$type:") }
+
+    /**
+     * Steps written by this app (published manual entries) come back in the Health Connect totals: [own] (the same days read for
+     * this app only) is subtracted per day, never below 0. A day left at 0 that this app's records alone made is dropped.
+     */
+    fun withoutOwn(values: List<DailyValue>, own: List<DailyValue>): List<DailyValue> {
+        val mine = own.associate { it.day to it.value }
+        return values.mapNotNull { v ->
+            val ownValue = mine[v.day] ?: return@mapNotNull v
+            val rest = (v.value - ownValue).coerceAtLeast(0.0)
+            if (rest == 0.0 && ownValue > 0.0) null else v.copy(value = rest)
+        }
+    }
+
+    /**
+     * Replaces the Health Connect entries of [type] for the days [from]..[to] by [values], and removes the per-record entries of that
+     * type of those days. Entries of days outside [from]..[to] were not read again and are kept.
+     */
     fun merge(state: Snapshot, profileId: String, type: String, from: LocalDate, to: LocalDate, values: List<DailyValue>, zone: ZoneId, now: Instant): Snapshot {
         val fresh = values.filter { it.type == type && it.day in from..to }.associateBy { it.day }
         val done = mutableSetOf<LocalDate>()
         val entries = state.entries.mapNotNull { e ->
             if (e.source != Source.HEALTH_CONNECT || e.profileId != profileId || e.healthType != type) return@mapNotNull e
-            if (!e.sourceKey.startsWith("daily:")) return@mapNotNull null
+            if (!e.sourceKey.startsWith("daily:")) {
+                val day = runCatching { Instant.parse(e.date).atZone(zone).toLocalDate() }.getOrNull()
+                return@mapNotNull if (day != null && day in from..to) null else e
+            }
             val day = runCatching { LocalDate.parse(e.sourceKey.removePrefix("daily:$type:")) }.getOrNull() ?: return@mapNotNull null
             if (day !in from..to) return@mapNotNull e
             val v = fresh[day] ?: return@mapNotNull null
             if (!done.add(day)) return@mapNotNull null
             // An unchanged summary keeps its instance, so that nothing is written again.
-            entry(v, profileId, zone, now, e.id).takeIf { it != e } ?: e
+            entry(v, profileId, zone, now, e.id).copy(active = e.active).takeIf { it != e } ?: e
         }
         val added = fresh.values.filter { it.day !in done }.sortedBy { it.day }.map { entry(it, profileId, zone, now) }
         return state.copy(entries = entries + added)
