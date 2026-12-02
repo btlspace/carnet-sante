@@ -147,23 +147,30 @@ object Fhir {
             if (pdfs.isEmpty() || pdfs.any { it.text("url") !in preview.binaries }) return@forEach
             carried[target.key] = carried[target.key].orEmpty() + pdfs; absorbed += item.key
         }
+        // A PDF already stored in this profile (same content) is reused, never stored twice.
+        fun stored(a: JsonObject, profile: String): String? {
+            val bytes = preview.binaries[a.text("url")] ?: return null
+            val hash = Crypto.sha256(bytes)
+            val existing = documents.find { it.profileId == profile && it.sha256 == hash }
+            return (existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }).id
+        }
         preview.resources.filterNot { it.key in absorbed || it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
             targets.forEach { profile ->
                 val prior = entries.find { it.profileId == profile && it.source == Source.FHIR && it.sourceKey == item.key }
                 if (prior != null && prior.resource != item.resource && !replaceConflicts) conflicts += title(item.resource)
                 if (prior == null || (replaceConflicts && prior.resource != item.resource)) {
-                    // A PDF already stored in this profile (same content) is reused, never stored twice.
-                    fun stored(a: JsonObject): String? {
-                        val bytes = preview.binaries[a.text("url")] ?: return null
-                        val hash = Crypto.sha256(bytes)
-                        val existing = documents.find { it.profileId == profile && it.sha256 == hash }
-                        return (existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }).id
-                    }
-                    val attachmentRefs = attachments(item.resource).mapNotNull { a -> stored(a)?.let { a.text("url") to it } }.toMap()
-                    val attachmentIds = (attachmentRefs.values + carried[item.key].orEmpty().mapNotNull(::stored)).distinct()
+                    val attachmentRefs = attachments(item.resource).mapNotNull { a -> stored(a, profile)?.let { a.text("url") to it } }.toMap()
+                    val attachmentIds = (attachmentRefs.values + carried[item.key].orEmpty().mapNotNull { stored(it, profile) }).distinct()
                     val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(item.resource) }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
                     entries.removeAll { it.id == entry.id }; entries += entry
+                } else if (prior.resource == item.resource) {
+                    // The record is unchanged, but the file may carry PDFs added to it since: those it lacks (by content)
+                    // are attached, none is removed, and the record counts as revised only when one is added.
+                    val held = documents.filter { it.id in prior.attachmentIds }.map { it.sha256 }.toSet()
+                    val added = carried[item.key].orEmpty().filter { a -> preview.binaries[a.text("url")]?.let { Crypto.sha256(it) !in held } == true }
+                        .mapNotNull { stored(it, profile) }.filterNot { it in prior.attachmentIds }.distinct()
+                    if (added.isNotEmpty()) entries[entries.indexOfFirst { it.id == prior.id }] = prior.copy(attachmentIds = prior.attachmentIds + added, version = prior.version + 1)
                 }
             }
         }
