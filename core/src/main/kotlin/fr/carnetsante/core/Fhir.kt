@@ -136,10 +136,12 @@ object Fhir {
         val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.filter { it in preview.binaries }.toSet()
         // A DocumentReference shaped exactly as [export] writes a record's PDF, whose PDFs all came in the file and which points
         // to a record of the same file and patient, gives that record its PDFs instead of becoming a document of its own.
-        // Anything more (a type, a description, an author…) would be lost in the record: such a document stays one.
+        // Anything more (a type, a description, an author…) would be lost in the record: such a document stays one, and so
+        // does one a dossier (List) of the file lists, so that the dossier keeps it ([export] never lists these documents).
         val byKey = preview.resources.associateBy { it.key }
+        val listed = preview.resources.filter { it.resource.text("resourceType") == "List" }.flatMap { l -> l.resource.array("entry").mapNotNull { (it as? JsonObject)?.obj("item")?.text("reference") } }.toSet()
         val carried = mutableMapOf<String, List<JsonObject>>(); val absorbed = mutableSetOf<String>()
-        preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" && onlyRelatedPdfs(it.resource) }.forEach { item ->
+        preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" && it.key !in listed && onlyRelatedPdfs(it.resource) }.forEach { item ->
             val target = item.resource.obj("context").array("related").firstNotNullOfOrNull { ref ->
                 byKey[(ref as? JsonObject)?.text("reference")]?.takeIf { it.patient == item.patient && it.resource.text("resourceType") !in shared + setOf("Patient", "List", "Binary", "DocumentReference") }
             } ?: return@forEach

@@ -200,4 +200,21 @@ class ExportSelectionTest {
         // A PDF already on the record, sent under another Binary, is not attached twice.
         assertEquals(first, importVisit(related("visit-doc-1", "b9"), binaries = mapOf("b9" to visitPdf), into = first))
     }
+    @Test fun relatedDocumentOfADossierStaysADocumentInIt() {
+        val folder = buildJsonObject {
+            put("resourceType", "List"); put("id", "genou"); put("status", "current"); put("mode", "working"); put("title", "Genou")
+            putJsonObject("subject") { put("reference", "Patient/p") }
+            putJsonArray("entry") { add(buildJsonObject { putJsonObject("item") { put("reference", "DocumentReference/visit-doc-1") } }) }
+        }
+        val state = importVisit(related("visit-doc-1"), folder)
+        val scan = state.documentEntries().single()
+        assertEquals(1, scan.attachmentIds.size)
+        assertTrue(state.visit().attachmentIds.isEmpty())
+        assertEquals(listOf(scan.id), state.links.filter { l -> state.dossiers.single { it.title == "Genou" }.id == l.dossierId }.map { it.entryId })
+        // Our export lists the record in its dossier, never the DocumentReference of its PDF.
+        val visit = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03")).copy(attachmentIds = listOf("doc-visit"))
+        val vault = state.copy(entries = state.entries + visit, documents = state.documents + doc("doc-visit", "a", visitPdf), dossiers = listOf(Dossier("f", "a", "Cœur")), links = listOf(Link("f", visit.id))).validate()
+        val list = Fhir.export(vault, Selection("a", dossierId = "f"), mapOf("doc-visit" to visitPdf)).array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "List" }
+        assertEquals(listOf("Encounter/${visit.id}"), list.array("entry").map { it.jsonObject.obj("item").text("reference") })
+    }
 }
