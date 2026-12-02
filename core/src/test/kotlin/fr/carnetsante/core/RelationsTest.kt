@@ -140,6 +140,12 @@ class RelationsTest {
         val next = Fhir.apply(state, Fhir.preview(raw), mapOf("Patient/p" to "a")).validate()
         assertEquals(setOf(setOf("Encounter/visit", "MedicationRequest/ord"), setOf("Observation/dose", "MedicationRequest/ord")), next.importedLinks())
         assertEquals(listOf("MedicationRequest/ord"), next.relatedTo(next.imported("Encounter/visit").id).map { it.sourceKey })
+        // Records imported earlier from another file are not this file's: another source may use the same ids.
+        val later = """{"resourceType":"Observation","id":"o9","status":"final","code":{"text":"Pouls"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"},
+            "extension":[${extension("MedicationRequest/ord")},${extension("Encounter/visit")}]}"""
+        val again = Fhir.apply(next, Fhir.preview(bundle(later)), mapOf("Patient/p" to "a")).validate()
+        assertEquals(emptyList(), again.imported("Observation/o9").related)
+        assertEquals(next.importedLinks(), again.importedLinks())
     }
     @Test fun linkRoundTrips() {
         val p = Profile("a", "Alice")

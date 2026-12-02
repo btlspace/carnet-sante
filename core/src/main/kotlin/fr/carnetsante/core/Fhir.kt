@@ -185,13 +185,16 @@ object Fhir {
         // Links: a reference written by [export] for one (encounter field, related-record extension) becomes a link between the
         // two records when both came in this file, added to the links the record already held. Any other reference is dropped.
         fun recordKey(key: String): String {
-            val group = byKey[key]?.resource?.takeIf { it.text("resourceType") == "MedicationRequest" }?.obj("groupIdentifier")
+            val item = byKey[key] ?: return key
+            val group = item.resource.takeIf { it.text("resourceType") == "MedicationRequest" }?.obj("groupIdentifier")
             val first = group?.takeIf { it.text("system") == PRESCRIPTION_GROUP }?.let { "MedicationRequest/${it.text("value")}" }
-            return if (first != null && first in byKey) first else key
+            return if (first != null && byKey[first]?.patient == item.patient) first else key
         }
         val versions = state.entries.associate { it.id to it.version }
         preview.resources.filterNot { it.key in absorbed }.forEach { item ->
+            // Only records of this file and patient: an entry imported earlier from another file may share a key by chance.
             val targets = linkReferences(item.resource) { byKey[it]?.resource?.text("resourceType") == "Encounter" }.map(::recordKey)
+                .filter { key -> key !in absorbed && byKey[key]?.patient == item.patient }
             if (targets.isEmpty()) return@forEach
             val profiles = if (item.patient.isEmpty()) mapping.values.toSet() else setOfNotNull(mapping[item.patient])
             profiles.forEach { profile ->
@@ -233,10 +236,11 @@ object Fhir {
         val selected = state.select(selection).toMutableList()
         var index = 0
         while (index < selected.size) {
-            references(selected[index++].resource).mapNotNull { aliases[it] }.forEach { dependency -> if (selected.none { it.id == dependency.id }) selected += dependency }
+            references(withoutRelatedRecords(selected[index++].resource)).mapNotNull { aliases[it] }.forEach { dependency -> if (selected.none { it.id == dependency.id }) selected += dependency }
         }
         val exported = selected.associateBy { it.id }
         fun reference(e: Entry) = "${e.resource.text("resourceType")}/${e.id}"
+        fun holdsExtension(e: Entry) = e.resource.text("resourceType") !in setOf("Binary", "Bundle", "Parameters")
         fun exportedReference(ref: String) = aliases[ref]?.let(::reference) ?: ref
         // Links whose two records are exported: a record linked to a consultation names it in its encounter field when it has
         // one that is free (or already names it); any other link is a related-record extension on the record holding it.
@@ -258,7 +262,9 @@ object Fhir {
                     else -> null to null
                 }
                 if (record != null && visit != null && takesEncounter(record, reference(visit))) encounters.getOrPut(record.id) { mutableListOf() }.let { if (reference(visit) !in it) it += reference(visit) }
-                else extensions.getOrPut(holder.id) { mutableListOf() } += reference(other)
+                // A resource that is not a DomainResource (a Binary…) has no extension: the other end takes it, or neither does.
+                else if (holdsExtension(holder)) extensions.getOrPut(holder.id) { mutableListOf() } += reference(other)
+                else if (holdsExtension(other)) extensions.getOrPut(other.id) { mutableListOf() } += reference(holder)
             }
         }
         fun linked(r: JsonObject, e: Entry): JsonObject {
