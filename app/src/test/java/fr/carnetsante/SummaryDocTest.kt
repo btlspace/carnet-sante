@@ -101,4 +101,23 @@ class SummaryDocTest {
         assertEquals(PdfBlock.Text("Bilan de septembre · 10 sept. 2026"), lab.first())
         assertTrue(lab.any { it is PdfBlock.Row && it.label == "Ferritine" })
     }
+
+    @Test fun dossierPdfHoldsOnlyTheEntriesLinkedToTheDossier() {
+        val condition = make(Category.CONDITION, "Asthme", "2018")
+        val allergy = make(Category.ALLERGY, "Pénicilline", "2010")
+        val visit = make(Category.CONSULTATION, "Consultation cardiologie", "2026-11-05")
+        val folder = Dossier("d1", "a", "Cardiologie")
+        val inFolder = state(condition, allergy, visit).copy(dossiers = listOf(folder), links = listOf(Link("d1", visit.id)))
+        val all = blocks(inFolder, Selection("a", dossierId = "d1"))
+        assertFalse("Asthme" in text(all)); assertFalse("Pénicilline" in text(all))
+        assertTrue("Consultation cardiologie" in text(section(all, "DÉTAIL")))
+        assertEquals(listOf(PdfBlock.Text("Aucune allergie renseignée.", muted = true)), section(all, "ALLERGIES"))
+    }
+
+    @Test fun labReportsOutsideThePeriodAreNamedAsSuch() {
+        val old = make(Category.LAB, "Ancien bilan", "2025-03-01", results = listOf(ResultInput("Ferritine", "250", "µg/L", low = "30", high = "200")))
+        val period = Selection("a", from = "2026-09-01", to = "2026-12-01")
+        assertEquals(listOf(PdfBlock.Text("Aucun bilan sur la période.", muted = true)), section(blocks(state(old), period), "DERNIER BILAN BIOLOGIQUE"))
+        assertEquals(listOf(PdfBlock.Text("Aucun bilan renseigné.", muted = true)), section(blocks(emptyProfile, period), "DERNIER BILAN BIOLOGIQUE"))
+    }
 }

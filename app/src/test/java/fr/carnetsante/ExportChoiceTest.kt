@@ -29,7 +29,7 @@ class ExportChoiceTest {
         val available = listOf(Category.ALLERGY, Category.TREATMENT, Category.LAB)
         val all = selection("a", available.toSet(), available, "2026-09-01" to "")
         assertNull(all.categories); assertEquals("2026-09-01", all.from); assertEquals("", all.to); assertEquals("a", all.profileId)
-        assertEquals(setOf(Category.ALLERGY, Category.LAB), selection("a", setOf(Category.ALLERGY, Category.LAB), available, "" to "").categories)
+        assertEquals(Category.entries.toSet() - Category.TREATMENT, selection("a", setOf(Category.ALLERGY, Category.LAB), available, "" to "").categories)
     }
 
     @Test fun pdfOffersNoJournalCategory() {
@@ -48,5 +48,16 @@ class ExportChoiceTest {
         assertEquals("Du 01/09/2026 au 01/12/2026", periodLine("2026-09-01" to "2026-12-01"))
         assertEquals("Depuis le 01/09/2026", periodLine("2026-09-01" to ""))
         assertEquals("Jusqu'au 01/12/2026", periodLine("" to "2026-12-01"))
+    }
+
+    @Test fun uncheckingOneCategoryKeepsTheEmptySectionsOfTheOthers() {
+        val allergy = Clinical.create("a", ClinicalInput(Category.ALLERGY, "Pénicilline", "2010"))
+        val lab = Clinical.create("a", ClinicalInput(Category.LAB, "Bilan", "2026-11-10", results = listOf(ResultInput("Ferritine", "90", "µg/L"))))
+        val state = Snapshot(profiles = listOf(Profile("a", "Alice")), entries = listOf(allergy, lab))
+        val available = available(state, "a", "pdf")
+        val blocks = SummaryDoc.blocks(state, selection("a", setOf(Category.ALLERGY), available, "" to ""), today)
+        assertEquals(listOf("ALLERGIES", "TRAITEMENTS EN COURS", "ANTÉCÉDENTS", "VACCINATIONS", "DÉTAIL"), blocks.filterIsInstance<PdfBlock.Heading>().map { it.text })
+        assertTrue(PdfBlock.Text("Aucun antécédent renseigné.", muted = true) in blocks)
+        assertTrue(PdfBlock.Text("Rubriques : Allergies, Traitements, Antécédents, Vaccinations", muted = true) in blocks)
     }
 }

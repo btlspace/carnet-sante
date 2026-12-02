@@ -32,18 +32,27 @@ object SummaryDoc {
         out += PdfBlock.Text("Synthèse du ${today.format(numeric)}. Informations saisies par le patient ou importées ; ce document n'est pas un avis médical.", muted = true)
         val period = selection.from to selection.to
         if (period != ("" to "")) out += PdfBlock.Text("Détail : ${ExportChoice.periodLine(period)}", muted = true)
-        selection.categories?.let { chosen -> out += PdfBlock.Text("Rubriques : ${ExportChoice.order.filter { it in chosen }.joinToString(", ") { it.label }}", muted = true) }
+        // A dossier's PDF holds only the entries linked to it, first-page sections included (the link rule of Snapshot.select).
+        val linked = selection.dossierId?.let { folder -> state.links.filter { it.dossierId == folder }.map { it.entryId }.toSet() }
+        fun records(c: Category) = HealthData.records(state, id, c).filter { linked == null || it.id in linked }
+        fun current(c: Category) = HealthData.current(state, id, c).filter { linked == null || it.id in linked }
+        // Listed: the chosen categories the PDF can hold (a section, or entries of the profile), journal notes excepted.
+        val held = state.entries.filter { it.profileId == id && it.active }.map { it.category }.toSet() + listOf(Category.ALLERGY, Category.TREATMENT, Category.CONDITION, Category.LAB, Category.VACCINE)
+        selection.categories?.let { chosen -> out += PdfBlock.Text("Rubriques : ${ExportChoice.order.filter { it in chosen && it in held && it !in Journal.categories }.joinToString(", ") { it.label }}", muted = true) }
         fun wanted(c: Category) = (selection.category == null || selection.category == c) && selection.categories.let { it == null || c in it }
         fun section(category: Category, heading: String, rows: () -> List<PdfBlock>, none: String) {
             if (!wanted(category)) return
             out += PdfBlock.Heading(heading); out += rows().ifEmpty { listOf(PdfBlock.Text(none, muted = true)) }
         }
-        val labs = HealthData.records(state, id, Category.LAB).filter { e -> e.date.take(10).let { (period.first.isEmpty() || it >= period.first) && (period.second.isEmpty() || it <= period.second) } }
-        section(Category.ALLERGY, "ALLERGIES", { HealthData.current(state, id, Category.ALLERGY).map { PdfBlock.Row(it.title, HealthData.subtitle(it), bold = true) } }, "Aucune allergie renseignée.")
-        section(Category.TREATMENT, "TRAITEMENTS EN COURS", { HealthData.current(state, id, Category.TREATMENT).map { PdfBlock.Row(it.title, HealthData.subtitle(it)) } }, "Aucun traitement en cours renseigné.")
-        section(Category.CONDITION, "ANTÉCÉDENTS", { HealthData.records(state, id, Category.CONDITION).map { e -> PdfBlock.Row(e.title, listOf(day(e), HealthData.subtitle(e)).filter { it.isNotBlank() }.joinToString(" · ")) } }, "Aucun antécédent renseigné.")
-        section(Category.LAB, "DERNIER BILAN BIOLOGIQUE", { labBlocks(state, labs) }, "Aucun bilan renseigné.")
-        section(Category.VACCINE, "VACCINATIONS", { HealthData.records(state, id, Category.VACCINE).map { PdfBlock.Row(it.title, day(it).ifBlank { "Date non renseignée" }) } }, "Aucune vaccination renseignée.")
+        val allLabs = records(Category.LAB)
+        val labs = allLabs.filter { e -> e.date.take(10).let { (period.first.isEmpty() || it >= period.first) && (period.second.isEmpty() || it <= period.second) } }
+        // A report exists, but none with results in the period: say so rather than "none recorded".
+        val noLab = if (labs.size < allLabs.size && labBlocks(state, labs).isEmpty() && labBlocks(state, allLabs).isNotEmpty()) "Aucun bilan sur la période." else "Aucun bilan renseigné."
+        section(Category.ALLERGY, "ALLERGIES", { current(Category.ALLERGY).map { PdfBlock.Row(it.title, HealthData.subtitle(it), bold = true) } }, "Aucune allergie renseignée.")
+        section(Category.TREATMENT, "TRAITEMENTS EN COURS", { current(Category.TREATMENT).map { PdfBlock.Row(it.title, HealthData.subtitle(it)) } }, "Aucun traitement en cours renseigné.")
+        section(Category.CONDITION, "ANTÉCÉDENTS", { records(Category.CONDITION).map { e -> PdfBlock.Row(e.title, listOf(day(e), HealthData.subtitle(e)).filter { it.isNotBlank() }.joinToString(" · ")) } }, "Aucun antécédent renseigné.")
+        section(Category.LAB, "DERNIER BILAN BIOLOGIQUE", { labBlocks(state, labs) }, noLab)
+        section(Category.VACCINE, "VACCINATIONS", { records(Category.VACCINE).map { PdfBlock.Row(it.title, day(it).ifBlank { "Date non renseignée" }) } }, "Aucune vaccination renseignée.")
         out += PdfBlock.Heading("DÉTAIL")
         val detail = state.select(selection).filter { it.category !in Journal.categories }
         if (detail.isEmpty()) out += PdfBlock.Text("Aucun élément sélectionné.", muted = true)

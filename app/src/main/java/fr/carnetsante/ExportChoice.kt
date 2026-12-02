@@ -28,9 +28,12 @@ object ExportChoice {
         ExportPeriod.CUSTOM -> if (from != null && to != null && from.isAfter(to)) null else from?.toString().orEmpty() to to?.toString().orEmpty()
     }
 
-    /** No category filter when everything [available] is checked, so that a category added in the meantime stays included. */
+    /**
+     * No category filter when everything [available] is checked, so that a category added in the meantime stays included;
+     * otherwise every category but the unchecked ones, so that an empty first-page section stays unless its own category is unchecked.
+     */
     fun selection(profileId: String, chosen: Set<Category>, available: List<Category>, bounds: Pair<String, String>): Selection =
-        Selection(profileId, from = bounds.first, to = bounds.second, categories = if (available.all { it in chosen }) null else chosen.filter { it in available }.toSet())
+        Selection(profileId, from = bounds.first, to = bounds.second, categories = if (available.all { it in chosen }) null else Category.entries.toSet() - available.filterNot { it in chosen }.toSet())
 
     fun periodLine(bounds: Pair<String, String>): String {
         fun day(iso: String) = LocalDate.parse(iso).format(numeric)
