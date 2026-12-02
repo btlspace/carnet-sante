@@ -50,7 +50,7 @@ class TolerantReadTest {
     @Test fun givesUpAfterTooManyFailures() = runBlocking {
         var calls = 0
         val r = TolerantRead.read<Instant>(t0, end, maxFailures = 5) { _, _ -> calls++; throw IllegalArgumentException("startTime must be before endTime.") }
-        assertFalse(r.complete); assertTrue(r.items.isEmpty()); assertEquals(6, calls)
+        assertFalse(r.complete); assertTrue(r.items.isEmpty()); assertEquals(6, calls); assertEquals(6, r.failures); assertEquals(end, r.readFrom)
     }
 
     @Test fun otherErrorsAreNotSwallowed() {
@@ -64,5 +64,26 @@ class TolerantReadTest {
         var calls = 0
         val r = TolerantRead.read<Instant>(t0, t0) { _, _ -> calls++; emptyList() }
         assertEquals(0, calls); assertTrue(r.complete); assertTrue(r.items.isEmpty())
+    }
+
+    @Test fun cappedReadKeepsTheMostRecentItems() = runBlocking {
+        val items = minutes(1000)
+        val bads = setOf(100, 200, 300).map { t0.plusSeconds(60L * it) }.toSet()
+        val s = Source(items, bads)
+        val r = TolerantRead.read(t0, end, maxFailures = 40) { a, b -> s.read(a, b) }
+        assertFalse(r.complete)
+        assertEquals(r.items.sorted(), r.items)
+        val newest = items.filter { it.isAfter(t0.plusSeconds(60L * 300)) }
+        assertTrue(r.items.containsAll(newest))
+        assertTrue(r.items.all { !it.isBefore(r.readFrom) })
+        assertTrue(items.filter { it.isBefore(r.readFrom) }.none { it in r.items })
+        assertTrue(r.readFrom.isAfter(t0))
+    }
+
+    @Test fun completeReadReportsItsStart() = runBlocking {
+        val items = minutes(1000); val bad = t0.plusSeconds(60L * 500); val s = Source(items, setOf(bad))
+        var failed = 0
+        val r = TolerantRead.read(t0, end) { a, b -> try { s.read(a, b) } catch (e: IllegalArgumentException) { failed++; throw e } }
+        assertTrue(r.complete); assertEquals(t0, r.readFrom); assertEquals(failed, r.failures); assertTrue(failed > 0)
     }
 }

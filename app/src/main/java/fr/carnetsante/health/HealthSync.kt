@@ -33,6 +33,7 @@ class HealthSync(private val context: Context) {
         val granted = client.permissionController.getGrantedPermissions()
         val denied = permissions(config) - granted
         val skippedTypes = mutableListOf<String>(); val partialTypes = mutableListOf<String>()
+        var failureBudget = TolerantRead.MAX_FAILURES // failed reads allowed for the whole sync
         val now = Instant.now()
         val history = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in granted
         val start = if (history) Instant.EPOCH else runCatching { Instant.parse(config.historyStart) }.getOrDefault(now.minus(Duration.ofDays(29)))
@@ -74,12 +75,15 @@ class HealthSync(private val context: Context) {
                     } while (page != null)
                     return out
                 }
-                val result = try { TolerantRead.read(accessibleStart, now, read = { from, to -> window(from, to) }) }
+                val result = try { TolerantRead.read(accessibleStart, now, maxFailures = failureBudget, read = { from, to -> window(from, to) }) }
                 catch (e: SecurityException) {
                     if (history || !accessibleStart.isBefore(now.minus(Duration.ofDays(29)))) throw e
                     accessibleStart = now.minus(Duration.ofDays(29))
-                    TolerantRead.read(accessibleStart, now, read = { from, to -> window(from, to) })
+                    TolerantRead.read(accessibleStart, now, maxFailures = failureBudget, read = { from, to -> window(from, to) })
                 }
+                failureBudget = (failureBudget - result.failures).coerceAtLeast(0)
+                // A capped read has handled only [readFrom, now): that is the history the next syncs may rely on.
+                val savedStart = if (result.complete) accessibleStart else result.readFrom
                 val records = result.items.distinctBy { it.metadata.id }
                 require(records.size <= 100000) { "Historique trop volumineux ; réduisez les types sélectionnés." }
                 val seen = records.map { it.metadata.id }.toSet()
@@ -90,7 +94,7 @@ class HealthSync(private val context: Context) {
                         if (e.profileId == config.profileId && e.source == Source.HEALTH_CONNECT && e.healthType == type && time != null && !time.isBefore(accessibleStart) && time.isBefore(now) && e.sourceKey !in seen) e.copy(active = false) else e
                     })
                     records.forEach { next = upsert(next, it, config.profileId) }
-                    next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly) next.sync.historyStart else accessibleStart.toString()))
+                    next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly) next.sync.historyStart else savedStart.toString()))
                 }
                 if (!result.complete) partialTypes += type else if (result.skipped > 0) skippedTypes += type
             }
@@ -130,7 +134,7 @@ class HealthSync(private val context: Context) {
             if (denied.isNotEmpty()) add("Certains types ne sont pas autorisés ; leurs échanges ont été ignorés.")
             if (!history) add("Historique limité à la période autorisée par Health Connect.")
             skippedTypes.forEach { add("${measures.single { m -> m.type == it }.label} : des enregistrements illisibles d'une autre application ont été ignorés.") }
-            partialTypes.forEach { add("${measures.single { m -> m.type == it }.label} : trop d'enregistrements illisibles, lecture partielle.") }
+            partialTypes.forEach { add("${measures.single { m -> m.type == it }.label} : trop d'enregistrements illisibles, l'historique le plus ancien n'a pas été lu.") }
             addAll(writeErrors.take(3))
         }.joinToString("\n")
     }
