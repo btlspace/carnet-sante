@@ -96,7 +96,7 @@ object Sleep {
         val withSessions = nights.filter { it.sessions.isNotEmpty() }
         fun clock(pick: (Pair<Instant, Instant>) -> Instant, first: Boolean): Int? {
             val minutes = withSessions.mapNotNull { n ->
-                val periods = n.sessions.mapNotNull { Readings.period(it) }
+                val periods = mainPeriods(n, zone)
                 val p = (if (first) periods.minByOrNull { it.first } else periods.maxByOrNull { it.second }) ?: return@mapNotNull null
                 val t = pick(p).atZone(zone); (t.hour * 60 + t.minute + 720) % 1440
             }
@@ -117,9 +117,20 @@ object Sleep {
         else -> SleepSource.NOT_READ
     }
 
-    /** Bedtime and wake time of a night: start of its first session, end of its last; null without any session. */
-    fun bounds(night: Night): Pair<Instant, Instant>? {
+    /**
+     * Sessions that give a night its bedtime and wake time: a nap, starting at or after 12:00 local on the wake date, is left out
+     * when the night has another session starting before.
+     */
+    private fun mainPeriods(night: Night, zone: ZoneId): List<Pair<Instant, Instant>> {
         val periods = night.sessions.mapNotNull { Readings.period(it) }
+        val noon = night.wakeDate.atTime(12, 0).atZone(zone).toInstant()
+        val main = periods.filter { it.first < noon }
+        return if (main.isNotEmpty()) main else periods
+    }
+
+    /** Bedtime and wake time of a night: start of its first session, end of its last, naps left out; null without any session. */
+    fun bounds(night: Night, zone: ZoneId): Pair<Instant, Instant>? {
+        val periods = mainPeriods(night, zone)
         if (periods.isEmpty()) return null
         return periods.minOf { it.first } to periods.maxOf { it.second }
     }

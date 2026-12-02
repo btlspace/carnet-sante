@@ -26,9 +26,11 @@ class DailySummaryTest {
         assertFalse(DailySummary.hasOwnSteps(base, "p1"))
         val manual = Entry(id = "s1", profileId = "p1", category = Category.ACTIVITY, title = "Pas", date = "2026-11-30T10:00:00+01:00", resource = kotlinx.serialization.json.JsonObject(emptyMap()), healthType = "Steps")
         assertFalse(DailySummary.hasOwnSteps(base.copy(entries = listOf(manual)), "p1"))
-        val published = base.copy(entries = listOf(manual.copy(publishedVersion = 1)))
+        val published = base.copy(entries = listOf(manual.copy(publishedId = "hc1", publishedVersion = 1)))
         assertTrue(DailySummary.hasOwnSteps(published, "p1"))
         assertFalse(DailySummary.hasOwnSteps(published, "p2"))
+        // A restore marks every entry published without inserting it: nothing of this app is in Health Connect.
+        assertFalse(DailySummary.hasOwnSteps(SyncPolicy.afterRestore(published), "p1"))
         assertTrue(DailySummary.hasOwnSteps(base.copy(pendingDeletes = listOf(PendingDelete("p1", "Steps", "s1"))), "p1"))
     }
     @Test fun stepsOfADayBecomeOneActivityEntry() {

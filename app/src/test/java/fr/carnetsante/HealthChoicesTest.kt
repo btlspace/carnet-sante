@@ -28,11 +28,24 @@ class HealthChoicesTest {
         assertFalse(HealthChoices.allSelected(missing, read = true)); assertTrue(HealthChoices.allSelected(missing, read = false))
         assertTrue(HealthChoices.allSelected(missing.copy(readTypes = HealthChoices.allTypes), read = true))
     }
+    private fun entry(id: String, type: String, date: String, profile: String = "p1", active: Boolean = true) =
+        Entry(id = id, profileId = profile, category = Category.MEASURE, title = type, date = date, resource = kotlinx.serialization.json.JsonObject(emptyMap()), healthType = type, active = active)
     @Test fun countLines() {
-        assertTrue(HealthChoices.countLines(SyncConfig()).isEmpty())
-        assertEquals(listOf("SpO₂ : 12 mesures lues", "Pas : 0 jour lu", "Sommeil : non autorisé"),
-            HealthChoices.countLines(SyncConfig(lastCounts = mapOf("OxygenSaturation" to 12, "Steps" to 0, "SleepSession" to -1))))
-        assertEquals(listOf("Fréquence cardiaque : 1 jour lu", "SpO₂ : 1 mesure lue", "Pas : 2 jours lus", "Séance d’activité : 3 séances lues"),
-            HealthChoices.countLines(SyncConfig(lastCounts = mapOf("ExerciseSession" to 3, "Steps" to 2, "OxygenSaturation" to 1, "HeartRate" to 1))))
+        assertTrue(HealthChoices.countLines(Snapshot()).isEmpty())
+        val vault = listOf(
+            entry("a", "OxygenSaturation", "2026-11-30T08:00:00+01:00"), entry("b", "OxygenSaturation", "2026-11-30T09:00:00+01:00"),
+            entry("c", "OxygenSaturation", "2026-11-30T10:00:00+01:00", active = false), entry("d", "OxygenSaturation", "2026-11-30T10:00:00+01:00", profile = "p2"),
+            entry("e", "Steps", "2026-11-29T00:00:00+01:00"), entry("f", "Steps", "2026-11-30T00:00:00+01:00"), entry("g", "Steps", "2026-11-30T12:00:00+01:00"))
+        val sync = SyncConfig(profileId = "p1", lastCounts = mapOf("OxygenSaturation" to 0, "Steps" to 3, "SleepSession" to -1))
+        assertEquals(listOf("SpO₂ : 0 nouvelle mesure · 2 dans le carnet", "Pas : 3 nouveaux jours · 2 dans le carnet", "Sommeil : non autorisé"),
+            HealthChoices.countLines(Snapshot(entries = vault, sync = sync)))
+        assertEquals(listOf("Fréquence cardiaque : 0 nouveau jour · 0 dans le carnet", "SpO₂ : 2 nouvelles mesures · 0 dans le carnet", "Pas : 1 nouveau jour · 0 dans le carnet",
+            "Sommeil : 3 nouvelles sessions · 0 dans le carnet", "Séance d’activité : 1 nouvelle séance · 1 dans le carnet", "Calories et distance : 1 séance mesurée"),
+            HealthChoices.countLines(Snapshot(entries = listOf(entry("s", "ExerciseSession", "2026-11-30T18:00:00+01:00")), sync = SyncConfig(profileId = "p1",
+                lastCounts = mapOf("ExerciseSession" to 1, "SessionMetrics" to 1, "Steps" to 1, "OxygenSaturation" to 2, "HeartRate" to 0, "SleepSession" to 3)))))
+        assertEquals(listOf("Séance d’activité : 2 nouvelles séances · 0 dans le carnet", "Calories et distance : non autorisé"),
+            HealthChoices.countLines(Snapshot(sync = SyncConfig(profileId = "p1", lastCounts = mapOf("ExerciseSession" to 2, "SessionMetrics" to -1)))))
+        assertEquals(listOf("Calories et distance : 4 séances mesurées"),
+            HealthChoices.countLines(Snapshot(sync = SyncConfig(profileId = "p1", lastCounts = mapOf("ExerciseSession" to 0, "SessionMetrics" to 4)))).drop(1))
     }
 }

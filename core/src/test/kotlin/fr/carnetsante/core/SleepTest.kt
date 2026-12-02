@@ -99,9 +99,20 @@ class SleepTest {
     }
     @Test fun boundsSpanAllSessions() {
         val night = Sleep.nights(state(session("2026-11-30T23:10:00+01:00", 120), session("2026-12-01T02:00:00+01:00", 300, app = "x")), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
-        val (start, end) = Sleep.bounds(night)!!
+        val (start, end) = Sleep.bounds(night, paris)!!
         assertEquals("23:10", Sleep.clock(start, paris)); assertEquals("07:00", Sleep.clock(end, paris))
-        assertNull(Sleep.bounds(Night(d("2026-12-01"), emptyList(), 0, 0, null, null)))
+        assertNull(Sleep.bounds(Night(d("2026-12-01"), emptyList(), 0, 0, null, null), paris))
+    }
+    @Test fun aNapLeavesBedtimeAndWakeTimeAlone() {
+        val nights = Sleep.nights(state(session("2026-11-30T23:00:00+01:00", 480), session("2026-12-01T14:00:00+01:00", 40, app = "x")), "p1", d("2026-12-01"), d("2026-12-01"), paris)
+        val night = nights.single(); assertEquals(2, night.sessions.size)
+        val (start, end) = Sleep.bounds(night, paris)!!
+        assertEquals("23:00", Sleep.clock(start, paris)); assertEquals("07:00", Sleep.clock(end, paris))
+        val st = Sleep.stats(nights, paris)
+        assertEquals(23 * 60, st.bedtimeMinute); assertEquals(7 * 60, st.wakeMinute)
+        // A nap alone is still a night with its own bounds.
+        val nap = Sleep.nights(state(session("2026-12-01T14:00:00+01:00", 40)), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
+        assertEquals("14:40", Sleep.clock(Sleep.bounds(nap, paris)!!.second, paris))
     }
     @Test fun hourTicksAreRoundThinnedAndClearOfTheEnds() {
         fun ticks(a: String, b: String) = Sleep.hourTicks(java.time.Instant.parse(a), java.time.Instant.parse(b), paris).map { Sleep.clock(it, paris) }

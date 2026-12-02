@@ -269,7 +269,9 @@ private const val RECENT_INTAKES = 5
     val sleep = entry.category == Category.SLEEP
     // An intake shows its status alone in the value card; the dose and the rest stay under "Informations".
     val intake = entry.category == Category.INTAKE
-    val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title) else entry.title
+    // A session read with the generic title of Health Connect is named after its activity, as in the lists.
+    val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title)
+        else if (type == "ExerciseSession") HealthData.exerciseName(entry) else entry.title
     FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }

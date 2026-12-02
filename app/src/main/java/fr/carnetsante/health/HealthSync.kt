@@ -143,7 +143,13 @@ class HealthSync(private val context: Context) {
             }
             counts[type] = read
         }
-        if ("ExerciseSession" in config.readTypes) enrichSessions(client, repo, config, granted)
+        // Calories and distance of the sessions: their permissions may be missing on an install that granted the types before they were asked.
+        val sessionsRead = "ExerciseSession" in config.readTypes && HealthPermission.getReadPermission(ExerciseSessionRecord::class) in granted
+        val metricsDenied = sessionsRead && sessionMetrics.none { it in granted }
+        if (sessionsRead) {
+            if (metricsDenied) counts["SessionMetrics"] = -1
+            else { onStep("Calories et distance des séances"); counts["SessionMetrics"] = enrichSessions(client, repo, config, granted) }
+        }
         onStep("Envoi vers Health Connect")
         val writeErrors = mutableListOf<String>()
         for (entry in repo.state.value.entries) {
@@ -178,6 +184,7 @@ class HealthSync(private val context: Context) {
             add("Synchronisation terminée.")
             if (denied.isNotEmpty()) add("Certains types ne sont pas autorisés ; leurs échanges ont été ignorés.")
             if (!history) add("Historique limité à la période autorisée par Health Connect.")
+            if (metricsDenied) add("Calories et distance des séances : non autorisées. Touchez « Autoriser les types enregistrés » dans les réglages Health Connect.")
             skippedTypes.forEach { add("${measures.single { m -> m.type == it }.label} : des enregistrements illisibles d'une autre application ont été ignorés.") }
             partialTypes.forEach { add("${measures.single { m -> m.type == it }.label} : trop d'enregistrements illisibles, l'historique le plus ancien n'a pas été lu.") }
             addAll(writeErrors.take(3))
@@ -245,19 +252,19 @@ class HealthSync(private val context: Context) {
     /**
      * Calories and distance of the sessions read without them, aggregated by Health Connect over each session for its source app only
      * (another app's walk at the same time must not count). Most recent first, at most [MAX_ENRICHED] per sync; a session whose
-     * reading fails is marked measured without values, so that it is not tried again at every sync.
+     * reading fails is marked measured without values, so that it is not tried again at every sync. Returns the number of sessions measured.
      */
-    private suspend fun enrichSessions(client: HealthConnectClient, repo: VaultRepository, config: SyncConfig, granted: Set<String>) {
+    private suspend fun enrichSessions(client: HealthConnectClient, repo: VaultRepository, config: SyncConfig, granted: Set<String>): Int {
         val metrics = buildSet<AggregateMetric<*>> {
             if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
             if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
             if (HealthPermission.getReadPermission(DistanceRecord::class) in granted) add(DistanceRecord.DISTANCE_TOTAL)
         }
-        if (metrics.isEmpty()) return
+        if (metrics.isEmpty()) return 0
         val sessions = repo.state.value.entries.filter {
             it.active && it.source == Source.HEALTH_CONNECT && it.profileId == config.profileId && it.healthType == "ExerciseSession" && !Exercise.details(it).measured
         }.sortedByDescending { runCatching { Instant.parse(it.date) }.getOrNull() }.take(MAX_ENRICHED)
-        if (sessions.isEmpty()) return
+        if (sessions.isEmpty()) return 0
         val measured = mutableMapOf<String, Triple<Double?, Double?, Double?>>()
         for (e in sessions) {
             currentCoroutineContext().ensureActive()
@@ -271,10 +278,11 @@ class HealthSync(private val context: Context) {
             // Anything else may be passing (Health Connect busy): the rest waits for the next sync, what was measured is kept.
             catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (x: Exception) { break }
         }
-        if (measured.isEmpty()) return
+        if (measured.isEmpty()) return 0
         repo.update { initial ->
             require(initial.sync.profileId == config.profileId)
             initial.copy(entries = initial.entries.map { e -> measured[e.id]?.takeIf { e.active && !Exercise.details(e).measured }?.let { (a, t, d) -> Exercise.withMetrics(e, a, t, d) } ?: e })
         }
+        return measured.size
     }
 }

@@ -26,7 +26,7 @@ private fun clockRange(period: Pair<java.time.Instant, java.time.Instant>?, zone
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     val segments = remember(night) { Sleep.hypnogram(night) }
-    val bounds = remember(night) { Sleep.bounds(night) }
+    val bounds = remember(night) { Sleep.bounds(night, zone) }
     Column(Modifier.fillMaxSize()) {
         SubHeader(JournalData.nightLabel(night.wakeDate), onBack)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -78,7 +78,7 @@ private fun clockRange(period: Pair<java.time.Instant, java.time.Instant>?, zone
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(JournalData.nightLabel(night.wakeDate), style = MaterialTheme.typography.bodyLarge)
-                clockRange(Sleep.bounds(night), zone).takeIf { it.isNotEmpty() }?.let {
+                clockRange(Sleep.bounds(night, zone), zone).takeIf { it.isNotEmpty() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

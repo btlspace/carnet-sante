@@ -112,8 +112,12 @@ Distribution familiale : valider les autorisations HC sur chaque appareil. Pour 
 ## Données Health Connect plus détaillées (2026-12-02)
 
 - [ ] Après une synchro, Mesures → Pas : les jours apparaissent avec leur total (sans pas saisis dans l'app).
-- [ ] Profil et réglages → Réglages → Health Connect : le bloc « Dernière synchronisation » liste chaque type lu (« SpO₂ : 12 mesures lues », « … : non autorisé »).
+- [ ] Profil et réglages → Réglages → Health Connect : le bloc « Dernière synchronisation » liste chaque type lu, avec ce qui est nouveau et ce que le carnet contient (« SpO₂ : 0 nouvelle mesure · 42 dans le carnet », « … : non autorisé »), et sous les séances « Calories et distance : N séances mesurées » ou « non autorisé ».
 - [ ] « Autoriser les types enregistrés » demande aussi calories et distance.
+- [ ] Installation existante (types accordés avant cette version) : la synchro dit « Calories et distance des séances : non autorisées… » ; après « Autoriser les types enregistrés » et une nouvelle synchro, les séances récentes ont leurs kcal et km.
+- [ ] Les séances plus anciennes que la période autorisée par la permission des calories restent sans kcal (elles ne sont pas relues).
+- [ ] Une séance dont la source n'écrit que les calories totales : la valeur en kcal est plausible pour la séance, pas l'énergie de base d'une journée entière.
 - [ ] Mesures → Séance d'activité : chaque séance a son nom ou son type, une icône, durée · kcal · km ; la carte de statistiques et « Par activité » sont cohérentes avec la période.
 - [ ] Mesures → Sommeil : la liste montre des nuits ; une nuit avec phases s'ouvre sur l'hypnogramme, une nuit sans phases sur la phrase d'explication.
+- [ ] Une nuit avec une sieste (ex. 23:00–07:00 puis 14:00–14:40) : coucher 23:00 et lever 07:00 dans la liste, la nuit et les moyennes ; la sieste reste listée parmi les sessions.
 - [ ] Mesures → Fréquence cardiaque : une journée s'ouvre sur sa courbe ; en mode avion ou sans autorisation, une phrase et le résumé du jour.
