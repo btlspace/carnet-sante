@@ -92,4 +92,23 @@ class SleepTest {
         val none = Sleep.stats(Sleep.nights(state(plain), "p1", d("2026-12-02"), d("2026-12-02"), paris), paris)
         assertNull(none.deepPercent); assertNull(none.remPercent)
     }
+
+    @Test fun clockFormatsMinutesAndInstants() {
+        assertEquals("23:10", Sleep.clock(23 * 60 + 10)); assertEquals("07:05", Sleep.clock(7 * 60 + 5)); assertEquals("00:00", Sleep.clock(1440))
+        assertEquals("23:10", Sleep.clock(java.time.Instant.parse("2026-11-30T22:10:00Z"), paris))
+    }
+    @Test fun boundsSpanAllSessions() {
+        val night = Sleep.nights(state(session("2026-11-30T23:10:00+01:00", 120), session("2026-12-01T02:00:00+01:00", 300, app = "x")), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
+        val (start, end) = Sleep.bounds(night)!!
+        assertEquals("23:10", Sleep.clock(start, paris)); assertEquals("07:00", Sleep.clock(end, paris))
+        assertNull(Sleep.bounds(Night(d("2026-12-01"), emptyList(), 0, 0, null, null)))
+    }
+    @Test fun hourTicksAreRoundThinnedAndClearOfTheEnds() {
+        fun ticks(a: String, b: String) = Sleep.hourTicks(java.time.Instant.parse(a), java.time.Instant.parse(b), paris).map { Sleep.clock(it, paris) }
+        // 23:10 → 07:05: 00:00 … 06:00 qualify (07:00 is too close to the end), thinned to three.
+        assertEquals(listOf("00:00", "03:00", "06:00"), ticks("2026-11-30T22:10:00Z", "2026-12-01T06:05:00Z"))
+        // 23:50 → 02:20: 00:00 is too close to the start.
+        assertEquals(listOf("01:00"), ticks("2026-11-30T22:50:00Z", "2026-12-01T01:20:00Z"))
+        assertEquals(emptyList(), ticks("2026-11-30T22:10:00Z", "2026-11-30T22:50:00Z"))
+    }
 }

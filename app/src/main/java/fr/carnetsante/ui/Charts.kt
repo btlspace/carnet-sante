@@ -5,19 +5,30 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.Clinical
+import fr.carnetsante.core.Sleep
+import fr.carnetsante.core.SleepLevel
+import fr.carnetsante.core.SleepSegment
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.roundToInt
 
 /**
  * Line chart of daily points; two values per point (blood pressure) draw two lines. [band] is a reference range
@@ -93,5 +104,92 @@ import java.time.LocalDate
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** Row of a stage on the hypnogram, from the top; UNKNOWN has no row of its own. */
+private fun hypnogramRow(level: SleepLevel): Int? = when (level) { SleepLevel.AWAKE -> 0; SleepLevel.REM -> 1; SleepLevel.LIGHT -> 2; SleepLevel.DEEP -> 3; SleepLevel.UNKNOWN -> null }
+
+/**
+ * Stages over a night as a step chart: four rows, Éveil, Paradoxal, Léger and Profond from top to bottom, each stretch a
+ * rounded bar on its row joined to the next by a thin line. A stretch without stage detail (UNKNOWN) is a neutral band across
+ * the two middle rows. Times under the axis: bedtime, wake time and up to three round hours in between.
+ */
+@Composable fun Hypnogram(segments: List<SleepSegment>, modifier: Modifier = Modifier, height: Dp = 140.dp, zone: ZoneId = ZoneId.systemDefault()) {
+    if (segments.isEmpty()) return
+    val stageColors = sleepStageColors() // deep, light, REM, awake, other
+    val unknown = MaterialTheme.colorScheme.outlineVariant
+    val grid = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val connector = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    fun color(level: SleepLevel) = when (level) {
+        SleepLevel.DEEP -> stageColors[0]; SleepLevel.LIGHT -> stageColors[1]; SleepLevel.REM -> stageColors[2]; SleepLevel.AWAKE -> stageColors[3]; SleepLevel.UNKNOWN -> unknown
+    }
+    val start = segments.minOf { it.start }; val end = segments.maxOf { it.end }
+    val span = Duration.between(start, end).toMillis().coerceAtLeast(1L).toFloat()
+    fun fraction(t: java.time.Instant) = (Duration.between(start, t).toMillis() / span).coerceIn(0f, 1f)
+    val rows = listOf("Éveil", "Paradoxal", "Léger", "Profond")
+    val asleep = segments.firstOrNull { it.level != SleepLevel.AWAKE }?.start ?: start
+    val totals = listOf(SleepLevel.AWAKE to "éveil", SleepLevel.REM to "paradoxal", SleepLevel.LIGHT to "léger", SleepLevel.DEEP to "profond", SleepLevel.UNKNOWN to "sans détail des phases")
+        .mapNotNull { (level, label) ->
+            val minutes = segments.filter { it.level == level }.sumOf { Duration.between(it.start, it.end).seconds } / 60
+            if (minutes > 0) "$label ${Sleep.duration(minutes)}" else null
+        }
+    val description = (listOf("Hypnogramme : endormi à ${Sleep.clock(asleep, zone)}", "réveil à ${Sleep.clock(end, zone)}") + totals).joinToString(", ")
+    val labels = listOf(0f to Sleep.clock(start, zone), 1f to Sleep.clock(end, zone)) + Sleep.hourTicks(start, end, zone).map { fraction(it) to Sleep.clock(it, zone) }
+    Row(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
+        Column(Modifier.height(height).padding(end = 8.dp)) {
+            rows.forEach { label ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(height)) {
+                val band = size.height / rows.size
+                val bar = minOf(10.dp.toPx(), band * 0.6f)
+                fun y(row: Int) = band * (row + 0.5f)
+                fun x(t: java.time.Instant) = fraction(t) * size.width
+                rows.indices.forEach { i -> drawLine(grid, Offset(0f, y(i)), Offset(size.width, y(i)), 1f) }
+                // Thin connectors first, so that the bars cover their ends.
+                segments.zipWithNext().forEach { (a, b) ->
+                    val from = hypnogramRow(a.level); val to = hypnogramRow(b.level)
+                    // Only between stretches that follow each other; a gap between two sessions is left open.
+                    if (from != null && to != null && from != to && Duration.between(a.end, b.start).abs() <= Duration.ofMinutes(5)) {
+                        drawLine(connector, Offset(x(b.start), y(from)), Offset(x(b.start), y(to)), 1.dp.toPx())
+                    }
+                }
+                segments.forEach { s ->
+                    val left = x(s.start); val width = (x(s.end) - left).coerceAtLeast(2.dp.toPx())
+                    val row = hypnogramRow(s.level)
+                    if (row == null) {
+                        val top = y(1) - bar / 2; val bottom = y(2) + bar / 2
+                        drawRoundRect(unknown, Offset(left, top), Size(width, bottom - top), CornerRadius(bar / 2))
+                    } else drawRoundRect(color(s.level), Offset(left, y(row) - bar / 2), Size(width, bar), CornerRadius(minOf(bar, width) / 2))
+                }
+            }
+            TimeAxis(labels, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * Time labels placed under a chart at a fraction of its width, centred and kept inside it. The first two (start and end)
+ * are always shown; a further label that would run into one already placed is left out.
+ */
+@Composable private fun TimeAxis(labels: List<Pair<Float, String>>, modifier: Modifier = Modifier) {
+    Layout(content = { labels.forEach { (_, text) -> Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } }, modifier = modifier) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val width = constraints.maxWidth
+        val height = placeables.maxOfOrNull { it.height } ?: 0
+        val gap = 8.dp.roundToPx()
+        layout(width, height) {
+            val taken = mutableListOf<IntRange>()
+            placeables.forEachIndexed { i, p ->
+                val x = (labels[i].first * width - p.width / 2f).roundToInt().coerceIn(0, (width - p.width).coerceAtLeast(0))
+                val range = (x - gap)..(x + p.width + gap)
+                if (i < 2 || taken.none { it.first <= range.last && range.first <= it.last }) { p.placeRelative(x, 0); taken += range }
+            }
+        }
     }
 }

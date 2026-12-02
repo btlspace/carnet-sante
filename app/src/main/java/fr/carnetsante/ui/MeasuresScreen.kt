@@ -162,6 +162,17 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     var openedDay by rememberSaveable(title) { mutableStateOf<String?>(null) }
     BackHandler(enabled = openedDay != null) { openedDay = null }
     val from = if (period == 0L) null else today.minusDays(period)
+    // Sleep is listed by night (sessions of one wake-up day put together), most recent first; a night opens on its hypnogram.
+    val sleep = measureType == "SleepSession"
+    val allNights = remember(ui.snapshot, ui.selectedProfile, sleep) {
+        if (sleep) Sleep.nights(ui.snapshot, ui.selectedProfile, LocalDate.MIN, LocalDate.MAX, zone).filter { it.sessions.isNotEmpty() }.reversed() else emptyList()
+    }
+    val nightsInPeriod = allNights.filter { from == null || !it.wakeDate.isBefore(from) }
+    var openedNight by rememberSaveable(title) { mutableStateOf<String?>(null) }
+    val night = openedNight?.let { d -> allNights.find { it.wakeDate.toString() == d } }
+    BackHandler(enabled = night != null) { openedNight = null }
+    // A night whose sessions were all deleted closes.
+    LaunchedEffect(openedNight, night == null) { if (openedNight != null && night == null) openedNight = null }
     val points = allPoints.filter { from == null || !it.first.isBefore(from) }
     val inPeriod = entries.filter { e -> from == null || (HealthData.instant(e)?.atZone(zone)?.toLocalDate()?.isBefore(from) == false) }
     // Counted over the period shown, as the chart and statistics it refers to.
@@ -169,11 +180,12 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     // Steps come as many small intervals: they are listed as daily totals rather than one row per record.
     val daily = measureType == "Steps"
     fun bare(v: Double, decimals: Int = 2) = HealthData.display(measureType, v, unit, bare = true, decimals = decimals)
-    val count = if (daily) allPoints.size else entries.size
+    val count = if (daily) allPoints.size else if (sleep) allNights.size else entries.size
     val noun = when (measureType) { "Steps" -> "jour"; "SleepSession" -> "nuit"; "ExerciseSession" -> "séance"; else -> "mesure" }
     val editableDays = remember(entries) { if (daily) HealthData.editableDays(entries, zone) else emptySet() }
     val day = openedDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    if (day != null) Column(Modifier.fillMaxSize()) {
+    if (night != null) NightScreen(night, ui, vm) { openedNight = null }
+    else if (day != null) Column(Modifier.fillMaxSize()) {
         val readings = HealthData.dayEntries(entries, day, zone)
         SubHeader(Dates.display(day.toString()), { openedDay = null }, subtitle = allPoints.find { it.first == day }?.let { "Total : ${HealthData.display(measureType, it.second.first())}" })
         if (readings.isEmpty()) EmptyState("Aucune mesure ce jour", "Les mesures de ce jour ont été supprimées.", icon)
@@ -229,7 +241,8 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                     }
                 }
             }
-            if (points.isNotEmpty() && measureType != "ExerciseSession") item("stats") {
+            if (sleep && nightsInPeriod.isNotEmpty()) item("sleep-stats") { SleepStatsRow(Sleep.stats(nightsInPeriod, zone)) }
+            if (points.isNotEmpty() && measureType != "ExerciseSession" && !sleep) item("stats") {
                 val width = points.first().second.size
                 fun stat(f: (List<Double>) -> Double) = (0 until width).joinToString(" / ") { i -> bare(f(points.map { it.second[i] }), 1) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -241,6 +254,13 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
             item("history") { SectionLabel("Historique") }
             if (daily) items(points.reversed(), key = { "d-" + it.first }) { (day, values) ->
                 DayRow(day, HealthData.display(measureType, values.first()), onClick = if (day in editableDays) { { openedDay = day.toString() } } else null)
+            }
+            else if (sleep) {
+                val rows = nightsInPeriod.take(shown)
+                items(rows, key = { "n-" + it.wakeDate }) { n -> NightRow(n) { openedNight = n.wakeDate.toString() } }
+                if (nightsInPeriod.size > rows.size) item("more") {
+                    TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${nightsInPeriod.size - rows.size} restantes)") }
+                }
             }
             else {
                 val rows = inPeriod.take(shown)
@@ -299,6 +319,19 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     }
     if (onClick != null) Surface(onClick = onClick, color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(), content = content)
     else Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(), content = content)
+}
+
+/** Averages of the nights of the period: time asleep, bedtime and wake time, and the shares of deep and REM sleep when known. */
+@Composable private fun SleepStatsRow(stats: SleepStats) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (stats.nights > 0) StatTile("Moy. endormi", Sleep.duration(stats.asleepMinutes), Modifier.weight(1f))
+            stats.bedtimeMinute?.let { StatTile("Coucher moyen", Sleep.clock(it), Modifier.weight(1f)) }
+            stats.wakeMinute?.let { StatTile("Lever moyen", Sleep.clock(it), Modifier.weight(1f)) }
+        }
+        val shares = listOfNotNull(stats.deepPercent?.let { "Profond $it %" }, stats.remPercent?.let { "Paradoxal $it %" })
+        if (shares.isNotEmpty()) Text(shares.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+    }
 }
 
 @Composable internal fun StatTile(label: String, value: String, modifier: Modifier) {

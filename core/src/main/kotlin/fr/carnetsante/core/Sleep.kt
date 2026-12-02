@@ -6,6 +6,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /** Minutes spent in each sleep stage of a night. */
 data class SleepStages(val deep: Long, val light: Long, val rem: Long, val awake: Long, val other: Long)
@@ -113,6 +115,38 @@ object Sleep {
         snapshot.sync.profileId != profileId -> SleepSource.OTHER_PROFILE
         TYPE in snapshot.sync.readTypes -> SleepSource.HEALTH_CONNECT
         else -> SleepSource.NOT_READ
+    }
+
+    /** Bedtime and wake time of a night: start of its first session, end of its last; null without any session. */
+    fun bounds(night: Night): Pair<Instant, Instant>? {
+        val periods = night.sessions.mapNotNull { Readings.period(it) }
+        if (periods.isEmpty()) return null
+        return periods.minOf { it.first } to periods.maxOf { it.second }
+    }
+
+    /** "23:10" from minutes after midnight (1390), as [SleepStats.bedtimeMinute] and [SleepStats.wakeMinute] give them. */
+    fun clock(minute: Int): String = String.format(Locale.ROOT, "%02d:%02d", Math.floorMod(minute, 1440) / 60, Math.floorMod(minute, 1440) % 60)
+
+    /** "23:10" for an instant, in [zone]. */
+    fun clock(instant: Instant, zone: ZoneId): String = instant.atZone(zone).let { clock(it.hour * 60 + it.minute) }
+
+    /**
+     * Round local hours strictly between [start] and [end] to label a night's time axis, at most [max] of them, evenly
+     * thinned; hours closer than [margin] to either end are left out so that they do not run into the start and end labels.
+     */
+    fun hourTicks(start: Instant, end: Instant, zone: ZoneId, max: Int = 3, margin: Duration = Duration.ofMinutes(40)): List<Instant> {
+        if (max <= 0 || end <= start) return emptyList()
+        val hours = mutableListOf<Instant>()
+        var t = start.atZone(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant()
+        while (t < end) {
+            if (Duration.between(start, t) >= margin && Duration.between(t, end) >= margin) hours += t
+            t = t.plus(Duration.ofHours(1))
+        }
+        if (hours.size <= max) return hours
+        val step = (hours.size + max - 1) / max
+        // Centred so that the kept hours sit evenly inside the night rather than crowd its start.
+        val offset = (hours.size - 1 - (max - 1) * step).coerceAtLeast(0) / 2
+        return (0 until max).map { offset + it * step }.filter { it < hours.size }.map { hours[it] }
     }
 
     /** "7 h 12" from 432 minutes, "45 min" under an hour. */
