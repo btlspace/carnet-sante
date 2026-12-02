@@ -103,6 +103,12 @@ import fr.carnetsante.health.HealthChoices
                 HorizontalDivider()
                 ActionItem(Icons.Outlined.VerifiedUser, "Autoriser les types enregistrés", "Ouvre la demande d'autorisation Health Connect", enabled = !ui.busy && linked, onClick = onPermission)
                 ActionItem(Icons.Outlined.Sync, "Synchroniser maintenant", if (ui.syncing) "Synchronisation en cours…" else "Dernier échange : ${ui.snapshot.sync.lastSync.ifBlank { "aucun" }.let { if (it == "aucun") it else Dates.display(it, short = true) }}", enabled = !ui.busy && !ui.syncing && linked, onClick = vm::sync)
+                // What the last sync read per type: tells a type that was not allowed apart from one that had nothing to read.
+                val counts = HealthChoices.countLines(ui.snapshot.sync)
+                if (counts.isNotEmpty() && !ui.syncing) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Dernière synchronisation", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    counts.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
                 ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, if (vm.health.available()) "Ouvrir Health Connect" else "Installer Health Connect", onClick = onHealthSettings)
             }
     

@@ -108,3 +108,12 @@ Distribution familiale : valider les autorisations HC sur chaque appareil. Pour 
 - [ ] Pendant la synchro : naviguer, ajouter une mesure ou une note ; la ligne sous la barre du haut nomme le type lu ; la saisie est toujours là à la fin.
 - [ ] Verrouiller pendant la synchro puis déverrouiller : pas d'erreur, la synchro repart.
 - [ ] Message de fin de synchro affiché une fois terminée.
+
+## Données Health Connect plus détaillées (2026-12-02)
+
+- [ ] Après une synchro, Mesures → Pas : les jours apparaissent avec leur total (sans pas saisis dans l'app).
+- [ ] Profil et réglages → Réglages → Health Connect : le bloc « Dernière synchronisation » liste chaque type lu (« SpO₂ : 12 mesures lues », « … : non autorisé »).
+- [ ] « Autoriser les types enregistrés » demande aussi calories et distance.
+- [ ] Mesures → Séance d'activité : chaque séance a son nom ou son type, une icône, durée · kcal · km ; la carte de statistiques et « Par activité » sont cohérentes avec la période.
+- [ ] Mesures → Sommeil : la liste montre des nuits ; une nuit avec phases s'ouvre sur l'hypnogramme, une nuit sans phases sur la phrase d'explication.
+- [ ] Mesures → Fréquence cardiaque : une journée s'ouvre sur sa courbe ; en mode avion ou sans autorisation, une phrase et le résumé du jour.
