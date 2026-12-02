@@ -43,7 +43,7 @@ class MainActivity : FragmentActivity() {
         override fun createIntent(context: Context, input: Pair<String, String>): Intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.second).putExtra(Intent.EXTRA_TITLE, input.first)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
     }) { systemFlow = false; vm.saveOutput(it) }
-    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { systemFlow = false; vm.healthPermissionsAnswered() }
+    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted -> systemFlow = false; vm.healthPermissionsAnswered(granted) }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { systemFlow = false; vm.resumed() }
     private var authenticating = false
     private lateinit var prompt: BiometricPrompt

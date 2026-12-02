@@ -127,8 +127,7 @@ class HealthSync(private val context: Context) {
                 aggregates["sleep_$label"] = (result[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes() ?: 0L).toDouble()
             }
         }
-        repo.update { SourceNames.relabel(it, ::appLabel) }
-        repo.update { it.copy(sync = it.sync.copy(lastSync = now.toString(), aggregates = aggregates)) }
+        repo.update { SourceNames.relabel(it, ::appLabel).let { s -> s.copy(sync = s.sync.copy(lastSync = now.toString(), aggregates = aggregates)) } }
         return buildList {
             add("Synchronisation terminée.")
             if (denied.isNotEmpty()) add("Certains types ne sont pas autorisés ; leurs échanges ont été ignorés.")
