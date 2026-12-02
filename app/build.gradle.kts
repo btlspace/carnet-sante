@@ -6,7 +6,7 @@ plugins {
 }
 android {
     namespace = "fr.carnetsante"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "fr.carnetsante"
         minSdk = 31
