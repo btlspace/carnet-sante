@@ -110,6 +110,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val pending = withContext(Dispatchers.IO) { reminders.pending() }
         if (pending.isNotEmpty()) {
             repo.update { Reminders.merge(it, pending, ZoneId.systemDefault()) }
+            backups.update(BackupPolicy::changed)
             // Only the answers that this persisted merge has seen: one given meanwhile waits for the next.
             withContext(Dispatchers.IO) { reminders.removePending(pending) }
         }
@@ -160,7 +161,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         backups.update(BackupPolicy::changed)
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
-    fun deleteProfile(id: String) = runTask { it.update { s -> s.deleteProfile(id) } }
+    fun deleteProfile(id: String) = runTask { it.update { s -> s.deleteProfile(id) }; backups.update(BackupPolicy::changed) }
     fun saveEntry(input: ClinicalInput, prior: Entry? = null) = runTask { repo ->
         val profile = prior?.profileId ?: ui.value.selectedProfile
         require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
@@ -177,8 +178,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun deleteEntry(id: String, published: Boolean) = runTask { repo -> repo.update { s -> s.deleteEntry(id, published) }; backups.update(BackupPolicy::changed) }
     fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; backups.update(BackupPolicy::changed) }
-    fun deleteDossier(id: String) = runTask { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() } }
-    fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) } }
+    fun deleteDossier(id: String) = runTask { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; backups.update(BackupPolicy::changed) }
+    fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; backups.update(BackupPolicy::changed) }
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
         val pending = Triple(uri, type, profile)
         if (ui.value.unlocked && !ui.value.busy) consumeInput(pending) else { input = pending; message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.") }
@@ -251,8 +252,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 val bytes = withContext(Dispatchers.IO) {
                     when (format) {
                         "pdf" -> Documents.summaryPdf(state, selection)
-                        "json" -> Fhir.export(state, selection, repo.documents(state.attachmentIds(selection))).toString().toByteArray()
-                        "zip" -> Exports.zip(state, selection, repo.documents(state.attachmentIds(selection)))
+                        // The clear PDFs are wiped once the export bytes are made.
+                        "json" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Fhir.export(state, selection, pdfs).toString().toByteArray() } finally { pdfs.values.forEach { it.fill(0) } } }
+                        "zip" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Exports.zip(state, selection, pdfs) } finally { pdfs.values.forEach { it.fill(0) } } }
                         "csv" -> if (csvTables.size == 1) csvTables.values.single().toByteArray() else zipFiles(csvTables.mapValues { it.value.toByteArray() })
                         else -> error("Format inconnu")
                     }
