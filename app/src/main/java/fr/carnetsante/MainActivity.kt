@@ -43,7 +43,7 @@ class MainActivity : FragmentActivity() {
         override fun createIntent(context: Context, input: Pair<String, String>): Intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.second).putExtra(Intent.EXTRA_TITLE, input.first)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
     }) { systemFlow = false; vm.saveOutput(it) }
-    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { systemFlow = false; vm.message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.") }
+    private val healthPermissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { systemFlow = false; vm.healthPermissionsAnswered() }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { systemFlow = false; vm.resumed() }
     private var authenticating = false
     private lateinit var prompt: BiometricPrompt
@@ -109,6 +109,12 @@ class MainActivity : FragmentActivity() {
         }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.output.collect { output ->
             if (output != null) { vm.outputLaunched(); systemFlow = true; saver.launch(output.file.name to output.mime) }
+        } } }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.healthRequest.collect { request ->
+            if (request != null) {
+                vm.healthRequestLaunched(); systemFlow = true
+                runCatching { healthPermissions.launch(request) }.onFailure { systemFlow = false; vm.message("Health Connect n'est pas disponible sur cet appareil.") }
+            }
         } } }
     }
     private fun authenticate() {

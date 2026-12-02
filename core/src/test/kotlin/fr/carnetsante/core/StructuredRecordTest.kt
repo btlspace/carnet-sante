@@ -229,4 +229,60 @@ class StructuredRecordTest {
         val r = Clinical.result(imported(5.0, "ng/mL", 1e308, 1e308, "g/L"), "")
         assertEquals("", r.low); assertEquals("", r.high); assertEquals("", r.flag())
     }
+    @Test fun aCalculatedFlagFollowsTheValueWhenAReportIsEdited() {
+        val entry = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-01-10", results = listOf(
+            ResultInput("Glycémie à jeun", "1", "g/L", high = "1,05"), ResultInput("Ferritine", "40", "µg/L", low = "30", high = "300", interpretation = "A"))))
+        val (glucose, ferritin) = Clinical.results(entry)
+        assertEquals("", glucose.interpretation); assertEquals("N", glucose.flag())
+        assertEquals("H", glucose.copy(value = "2").flag())
+        assertEquals("A", ferritin.interpretation, "an explicit flag is kept")
+        assertEquals(listOf("Glycémie à jeun : 2 g/L (norme < 1,05 g/L) · Élevé"), Clinical.resultLines(listOf(glucose.copy(value = "2"))))
+    }
+
+    @Test fun examNotesSurviveAFhirExportAndImport() {
+        val p = Profile("p", "Camille", "1980-01-01")
+        val exam = Clinical.create(p.id, ClinicalInput(Category.EXAM, "Échographie", "2026-10-02", "À refaire dans un an", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie.")))
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = listOf(exam)), Selection(p.id))
+        val patient = bundle.array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "Patient" }.text("id")
+        val imported = Fhir.apply(Snapshot(profiles = listOf(p)), Fhir.preview(bundle.toString()), mapOf("Patient/$patient" to p.id)).entries.single { it.category == Category.EXAM }
+        assertEquals("À refaire dans un an", imported.notes)
+        assertEquals("Pas d'anomalie.", imported.resource.text("conclusion"))
+    }
+    @Test fun examNotesWrittenAsAnAnnotationByAnotherBuildAreReadToo() {
+        fun report(value: Pair<String, JsonElement>) = buildJsonObject {
+            put("resourceType", "DiagnosticReport")
+            putJsonArray("extension") { add(buildJsonObject { put("url", Clinical.REPORT_NOTE_EXTENSION); put(value.first, value.second) }) }
+        }
+        assertEquals("À refaire", Clinical.reportNotes(report("valueString" to JsonPrimitive("À refaire"))))
+        assertEquals("À refaire", Clinical.reportNotes(report("valueAnnotation" to buildJsonObject { put("text", "À refaire") })))
+        // Written by this build as valueString.
+        val exam = Clinical.create("p", ClinicalInput(Category.EXAM, "Échographie", "2026-10-02", "À refaire", details = mapOf("examType" to "Échographie")))
+        assertEquals("À refaire", exam.resource.array("extension").single().jsonObject.text("valueString"))
+    }
+    @Test fun reportCsvKeepsTheStoredNumberAndTheComparatorApart() {
+        val e = Clinical.create("p", ClinicalInput(Category.LAB, "Bilan", "2026-11-17", results = listOf(
+            ResultInput("Troponine", "0,0004", "µg/L"), ResultInput("Glycémie", "1,23456", "g/L"), ResultInput("CRP", "0,5", "mg/L", comparator = "<"))))
+        val csv = Exports.csv(Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(e)), Selection("p")).getValue("lab.csv").lines()
+        assertEquals("id,date,titre,comparateur,valeur,unite,source,notes", csv[0])
+        assertTrue(csv[1].contains("\"Bilan — Troponine\",\"\",\"0,0004\",\"µg/L\""), csv[1])
+        assertTrue(csv[2].contains("\"Bilan — Glycémie\",\"\",\"1,23456\",\"g/L\""), csv[2])
+        assertTrue(csv[3].contains("\"Bilan — CRP\",\"<\",\"0,5\",\"mg/L\""), csv[3])
+        // A single imported lab observation: same columns, same number format, no scientific notation.
+        fun observation(id: String, value: Double, comparator: String) = Entry(id = id, profileId = "p", category = Category.LAB, title = "Observation $id", date = "2026-11-18", source = Source.FHIR,
+            resource = buildJsonObject { put("resourceType", "Observation"); put("status", "final"); put("code", buildJsonObject { put("text", "Observation $id") })
+                put("valueQuantity", buildJsonObject { put("value", value); put("unit", "mg/L"); if (comparator.isNotEmpty()) put("comparator", comparator) }) })
+        val single = Exports.csv(Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(observation("crp", 0.5, "<"), observation("tiny", 0.0004, ""))), Selection("p")).getValue("lab.csv").lines()
+        assertTrue(single.any { it.contains("\"Observation crp\",\"<\",\"0,5\",\"mg/L\"") }, single.toString())
+        assertTrue(single.any { it.contains("\"Observation tiny\",\"\",\"0,0004\",\"mg/L\"") }, single.toString())
+    }
+    @Test fun criticalFlagsCountAsAbnormalAndKeepTheirCode() {
+        fun withFlag(code: String) = Clinical.result(buildJsonObject {
+            put("resourceType", "Observation"); put("code", buildJsonObject { put("text", "Potassium") })
+            put("valueQuantity", buildJsonObject { put("value", 6.8); put("unit", "mmol/L") })
+            putJsonArray("interpretation") { add(buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("code", code) }) } }) }
+        }, "")
+        for (code in listOf("HH", "LL", "AA")) { val r = withFlag(code); assertTrue(r.abnormal(), code); assertEquals(code, r.flag()) }
+        assertEquals(listOf("Potassium : 6,8 mmol/L · Très élevé (critique)"), Clinical.resultLines(listOf(withFlag("HH"))))
+        assertFalse(withFlag("N").abnormal())
+    }
 }

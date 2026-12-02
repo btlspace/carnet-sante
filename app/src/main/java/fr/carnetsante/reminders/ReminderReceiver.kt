@@ -25,12 +25,16 @@ class ReminderReceiver : BroadcastReceiver() {
                 // Read before scheduleNext, which prunes: an alarm already on its way for a dose answered meanwhile shows nothing.
                 val answered = Reminders.alreadyAnswered(store.alarms()[id], store.pending(), id, occurrence)
                 // Recorded as delivered first, so that an apply() meanwhile cannot set this dose again; a repeated alarm shows nothing.
-                val fresh = intent.getBooleanExtra(EXTRA_SNOOZED, false) || ReminderScheduler(context, store).scheduleNext(id, occurrence)
+                val snoozed = intent.getBooleanExtra(EXTRA_SNOOZED, false)
+                if (snoozed) ReminderScheduler(context, store).snoozeFired(id)
+                val fresh = snoozed || ReminderScheduler(context, store).scheduleNext(id, occurrence)
                 val at = runCatching { OffsetDateTime.parse(occurrence).atZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
                 val schedule = store.schedules().find { it.id == id }
                 // An alarm delivered long after its dose (the phone was off, Doze) shows nothing, as apply() would not set it.
                 val recent = at != null && at.toInstant() >= Instant.now().minus(Duration.ofHours(Reminders.LATE_HOURS))
-                if (fresh && !answered && recent && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
+                // A dose no longer in the schedule (a « Plus tard » whose time was changed meanwhile) shows nothing: its answer would be dropped.
+                val current = schedule?.let { Reminders.isDose(it, occurrence, ZoneId.systemDefault()) } == true
+                if (fresh && !answered && recent && current && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
             }
             ACTION_TAKEN, ACTION_SKIPPED -> {
                 store.addPending(PendingIntake(id, occurrence, if (intent.action == ACTION_TAKEN) "completed" else "not-done", fhirDateTime(OffsetDateTime.now())))

@@ -112,4 +112,81 @@ class CoreTest {
         assertEquals(result.entries.single().version, result.entries.single().publishedVersion)
         assertEquals("", result.sync.profileId)
     }
+    @Test fun aNonPdfBinaryLinkedFromAReportIsKeptAndExportedAgain() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"p","name":[{"text":"Alice"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"r","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/p"},"presentedForm":[{"contentType":"image/png","url":"Binary/img","title":"Cliché"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}}]}"""
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent)), Fhir.preview(raw), mapOf("Patient/p" to "parent"))
+        // Kept as its own record, like a Binary nothing links to, instead of being dropped.
+        val image = state.entries.single { it.resource.text("resourceType") == "Binary" }
+        assertEquals("iVBORw0KGgo=", image.resource.text("data"))
+        val bundle = Fhir.export(state, Selection("parent")).toString()
+        assertTrue(bundle.contains("iVBORw0KGgo="))
+        assertTrue(bundle.contains("Binary/${image.id}"))
+    }
+    @Test fun aLinkedImageGoesOnlyToThePatientWhoseReportLinksIt() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"r","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"Observation","id":"o","status":"final","code":{"text":"Poids"},"subject":{"reference":"Patient/b"},"valueQuantity":{"value":20,"unit":"kg"}}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}},""" +
+            """{"resource":{"resourceType":"Binary","id":"loose","contentType":"text/plain","data":"aGk="}}]}"""
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent, child)), Fhir.preview(raw), mapOf("Patient/a" to "parent", "Patient/b" to "child"))
+        assertEquals(listOf("parent"), state.entries.filter { it.sourceKey == "Binary/img" }.map { it.profileId })
+        // A Binary nothing links to is unchanged: it still goes to every mapped profile.
+        assertEquals(setOf("parent", "child"), state.entries.filter { it.sourceKey == "Binary/loose" }.map { it.profileId }.toSet())
+    }
+    @Test fun aBinaryLinkedFromTwoPatientsIsRefused() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"ra","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"rb","status":"final","code":{"text":"Radiographie"},"subject":{"reference":"Patient/b"},"presentedForm":[{"contentType":"image/png","url":"Binary/img"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"img","contentType":"image/png","data":"iVBORw0KGgo="}}]}"""
+        val e = assertFailsWith<IllegalArgumentException> { Fhir.preview(raw) }
+        assertEquals("Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils.", e.message)
+    }
+    @Test fun aPdfLinkedFromTwoPatientsReportsGoesToEachProfile() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"ra","status":"final","code":{"text":"Bilan"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"application/pdf","url":"Binary/pdf"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"rb","status":"final","code":{"text":"Bilan"},"subject":{"reference":"Patient/b"},"presentedForm":[{"contentType":"application/pdf","url":"Binary/pdf"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"pdf","contentType":"application/pdf","data":"JVBERi0xLjQK"}}]}"""
+        // A PDF becomes each linking profile's own document: nothing of one patient lands in the other's record.
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent, child)), Fhir.preview(raw), mapOf("Patient/a" to "parent", "Patient/b" to "child"))
+        assertEquals(setOf("parent", "child"), state.documents.map { it.profileId }.toSet())
+        state.entries.filter { it.category == Category.LAB }.forEach { report ->
+            assertEquals(state.documents.single { it.profileId == report.profileId }.id, report.attachmentIds.single())
+        }
+        assertTrue(state.entries.none { it.resource.text("resourceType") == "Binary" })
+    }
+    @Test fun aPressureListingDiastolicFirstReadsSystolicFirst() {
+        val e = Clinical.create("p", ClinicalInput(Category.MEASURE, "Tension", "2026-11-17T08:00:00+01:00", measure = "BloodPressure", value = "120", secondValue = "80"))
+        val reversed = e.copy(resource = JsonObject(e.resource + ("component" to JsonArray(e.resource.array("component").reversed()))))
+        assertEquals("120 / 80 mmHg", Clinical.summary(reversed))
+        assertEquals(listOf("120", "80"), Clinical.componentQuantities(reversed).map { it.text("value").removeSuffix(".0") })
+    }
+    @Test fun aPressureRowOfTheCsvHasItsValueAndUnit() {
+        val e = Clinical.create("p", ClinicalInput(Category.MEASURE, "Tension", "2026-11-17T08:00:00+01:00", measure = "BloodPressure", value = "120", secondValue = "80"))
+        val w = Clinical.create("p", ClinicalInput(Category.MEASURE, "Poids", "2026-11-17T08:05:00+01:00", measure = "Weight", value = "70"))
+        val lines = Exports.csv(Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(e, w)), Selection("p")).getValue("measure.csv").split("\r\n")
+        val pressure = lines.single { it.contains(e.id) }
+        assertEquals(listOf(e.id, e.date, "Tension", "", "120 / 80", "mmHg"), pressure.removeSurrounding("\"").split("\",\"").take(6))
+        // Every row keeps the header's eight cells.
+        assertTrue(lines.all { it.split("\",\"").size == 8 || it == lines.first() })
+        assertEquals(8, lines.first().split(",").size)
+    }
+    @Test fun aPressureCodeOfAnotherSystemIsNotTakenForLoinc() {
+        val e = Clinical.create("p", ClinicalInput(Category.MEASURE, "Tension", "2026-11-17T08:00:00+01:00", measure = "BloodPressure", value = "120", secondValue = "80"))
+        // Another code system that happens to use the same codes, listed the other way round: array order stays.
+        val foreign = JsonArray(e.resource.array("component").reversed().map { c ->
+            val o = c.jsonObject; val code = o.obj("code").array("coding").first().jsonObject.text("code")
+            JsonObject(o + ("code" to buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("system", "https://example.test/codes"); put("code", code) }) } }))
+        })
+        val other = e.copy(resource = JsonObject(e.resource + ("component" to foreign)))
+        assertEquals(listOf("80", "120"), Clinical.componentQuantities(other).map { it.text("value").removeSuffix(".0") })
+        // A coding without system is still read by its code.
+        val bare = e.copy(resource = JsonObject(e.resource + ("component" to JsonArray(foreign.map { c -> val o = c.jsonObject
+            JsonObject(o + ("code" to buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("code", o.obj("code").array("coding").first().jsonObject.text("code")) }) } })) }))))
+        assertEquals(listOf("120", "80"), Clinical.componentQuantities(bare).map { it.text("value").removeSuffix(".0") })
+    }
 }

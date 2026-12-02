@@ -1,6 +1,7 @@
 package fr.carnetsante.health
 
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
@@ -15,6 +16,9 @@ import fr.carnetsante.storage.VaultRepository
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.time.*
+
+private const val MAX_RECORDS = 100000
+private class HistoryTooLarge : RuntimeException()
 
 class HealthSync(private val context: Context) {
     fun available() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
@@ -33,6 +37,10 @@ class HealthSync(private val context: Context) {
         require(config.profileId.isNotEmpty()) { "Associez d'abord un profil à Health Connect." }
         val granted = client.permissionController.getGrantedPermissions()
         val denied = permissions(config) - granted
+        // Nothing granted at all (refused or never asked): say so rather than report a finished sync.
+        if (permissions(config).isNotEmpty() && denied.size == permissions(config).size) return "Aucune autorisation Health Connect accordée. Vous pouvez les accorder dans Profil et réglages."
+        val skippedTypes = mutableListOf<String>(); val partialTypes = mutableListOf<String>()
+        var failureBudget = TolerantRead.MAX_FAILURES // failed reads allowed for the whole sync
         val now = Instant.now()
         val history = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in granted
         val start = if (history) Instant.EPOCH else runCatching { Instant.parse(config.historyStart) }.getOrDefault(now.minus(Duration.ofDays(29)))
@@ -42,10 +50,10 @@ class HealthSync(private val context: Context) {
             if (HealthPermission.getReadPermission(recordType) !in granted) continue
             if (type in DailySummary.types) { readDaily(client, repo, config, type, history, start, now); continue }
             var token = repo.state.value.sync.tokens[type]
-            var fullRead = token == null
+            var fullRead = token == null; var recentOnly = false
             if (token != null) {
                 do {
-                    val changes = client.getChanges(token!!)
+                    val changes = try { client.getChanges(token!!) } catch (e: IllegalArgumentException) { fullRead = true; recentOnly = true; break } // unreadable record written by another app
                     if (changes.changesTokenExpired) { fullRead = true; break }
                     repo.update { initial ->
                         require(initial.sync.profileId == config.profileId)
@@ -65,28 +73,42 @@ class HealthSync(private val context: Context) {
             if (fullRead) {
                 // Capture the cursor BEFORE reading; subsequent changes repair the read window race.
                 val nextToken = client.getChangesToken(ChangesTokenRequest(setOf(recordType)))
-                val records = mutableListOf<Record>(); var page: String? = null
-                var accessibleStart = start
-                do {
-                    val result = try { client.readRecords(ReadRecordsRequest(recordType, TimeRangeFilter.between(accessibleStart, now), pageSize = 500, pageToken = page)) }
-                    catch (e: SecurityException) {
-                        if (page != null || history || accessibleStart >= now.minus(Duration.ofDays(29))) throw e
-                        accessibleStart = now.minus(Duration.ofDays(29))
-                        client.readRecords(ReadRecordsRequest(recordType, TimeRangeFilter.between(accessibleStart, now), pageSize = 500))
-                    }
-                    records += result.records; page = result.pageToken; currentCoroutineContext().ensureActive()
-                    require(records.size <= 100000) { "Historique trop volumineux ; réduisez les types sélectionnés." }
-                } while (page != null)
+                // After a getChanges failure only a recent window is re-read: a new unreadable record must not cost a full-history bisect at every sync.
+                var accessibleStart = if (recentOnly) maxOf(start, (runCatching { Instant.parse(config.lastSync) }.getOrNull() ?: now).minus(Duration.ofDays(7))) else start
+                var collected = 0 // records kept so far, to stop a huge history page by page rather than once it is all in memory
+                suspend fun window(from: Instant, to: Instant): List<Record> {
+                    val out = mutableListOf<Record>(); var page: String? = null
+                    do {
+                        val read = client.readRecords(ReadRecordsRequest(recordType, TimeRangeFilter.between(from, to), pageSize = 500, pageToken = page))
+                        out += read.records; page = read.pageToken; currentCoroutineContext().ensureActive()
+                        if (collected + out.size > MAX_RECORDS) throw HistoryTooLarge()
+                    } while (page != null)
+                    collected += out.size
+                    return out
+                }
+                // Not an IllegalArgumentException inside the tolerant read, which would take it for an unreadable record.
+                suspend fun tolerant(from: Instant) = try { collected = 0; TolerantRead.read(from, now, maxFailures = failureBudget, read = { a, b -> window(a, b) }) }
+                    catch (e: HistoryTooLarge) { throw IllegalArgumentException("Historique trop volumineux ; réduisez les types sélectionnés.") }
+                val result = try { tolerant(accessibleStart) }
+                catch (e: SecurityException) {
+                    if (history || !accessibleStart.isBefore(now.minus(Duration.ofDays(29)))) throw e
+                    accessibleStart = now.minus(Duration.ofDays(29))
+                    tolerant(accessibleStart)
+                }
+                failureBudget = (failureBudget - result.failures).coerceAtLeast(0)
+                // A capped read keeps historyStart as it was: that field is shared by every type and bounds the aggregates.
+                val records = result.items.distinctBy { it.metadata.id }
                 val seen = records.map { it.metadata.id }.toSet()
                 repo.update { initial ->
                     require(initial.sync.profileId == config.profileId)
-                    var next = initial.copy(entries = initial.entries.map { e ->
+                    var next = if (!result.complete) initial else initial.copy(entries = initial.entries.map { e ->
                         val time = runCatching { Instant.parse(e.date) }.getOrNull()
                         if (e.profileId == config.profileId && e.source == Source.HEALTH_CONNECT && e.healthType == type && time != null && !time.isBefore(accessibleStart) && time.isBefore(now) && e.sourceKey !in seen) e.copy(active = false) else e
                     })
                     records.forEach { next = upsert(next, it, config.profileId) }
-                    next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = accessibleStart.toString()))
+                    next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly || !result.complete) next.sync.historyStart else accessibleStart.toString()))
                 }
+                if (!result.complete) partialTypes += type else if (result.skipped > 0) skippedTypes += type
             }
         }
         val writeErrors = mutableListOf<String>()
@@ -117,18 +139,25 @@ class HealthSync(private val context: Context) {
                 aggregates["sleep_$label"] = (result[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes() ?: 0L).toDouble()
             }
         }
-        repo.update { it.copy(sync = it.sync.copy(lastSync = now.toString(), aggregates = aggregates)) }
+        repo.update { SourceNames.relabel(it, ::appLabel).let { s -> s.copy(sync = s.sync.copy(lastSync = now.toString(), aggregates = aggregates)) } }
         return buildList {
             add("Synchronisation terminée.")
             if (denied.isNotEmpty()) add("Certains types ne sont pas autorisés ; leurs échanges ont été ignorés.")
             if (!history) add("Historique limité à la période autorisée par Health Connect.")
+            skippedTypes.forEach { add("${measures.single { m -> m.type == it }.label} : des enregistrements illisibles d'une autre application ont été ignorés.") }
+            partialTypes.forEach { add("${measures.single { m -> m.type == it }.label} : trop d'enregistrements illisibles, l'historique le plus ancien n'a pas été lu.") }
             addAll(writeErrors.take(3))
         }.joinToString("\n")
+    }
+    private val appLabels = mutableMapOf<String, String?>()
+    private fun appLabel(packageName: String): String? = if (packageName in appLabels) appLabels[packageName] else {
+        val label = try { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(packageName, 0)).toString() } catch (e: PackageManager.NameNotFoundException) { null }
+        appLabels[packageName] = label; label
     }
     private fun upsert(state: Snapshot, record: Record, profile: String): Snapshot {
         if (record.metadata.dataOrigin.packageName == context.packageName) return state
         val prior = state.entries.find { it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.sourceKey == record.metadata.id }
-        val entry = HealthMapper.fromRecord(record, profile).copy(id = prior?.id ?: newId())
+        val entry = HealthMapper.fromRecord(record, profile).copy(id = prior?.id ?: newId(), sourceLabel = SourceNames.label(record.metadata.dataOrigin.packageName, ::appLabel))
         return state.copy(entries = state.entries.filterNot { it.id == entry.id } + entry)
     }
     /**

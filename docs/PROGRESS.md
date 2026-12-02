@@ -89,6 +89,22 @@ Reportées :
 - Fiche urgence : « à discuter » dans l'audit.
 - Limites Health Connect connues, à valider sur appareil : premier import d'un long historique, historique refusé, écart de pas et de fréquence cardiaque avec l'application Health Connect, relecture complète d'un type sans donnée à chaque synchronisation, verrouillage pendant une copie de sauvegarde.
 
+## Nouveau système de design et vue Historique — 2026-12-01
+
+- User request: implement the validated design mockup, and add a timeline view for vaccinations, consultations, reports and the rest.
+- Design system (`Theme.kt`, `Fonts.kt`, `Design.kt`): pale green-grey ground, white bordered cards, pine green accent, rust for out-of-range values (always with a word and an icon), Figtree variable font with tabular figures (OFL licence in `docs/licenses`), 12 and 20 dp radii. Shared pieces: `CarnetCard`, `SectionLabel`, `ListRow`, `StatusTag`, `FlagTag`, `RangeBar`.
+- Carnet: Résumé / Historique switch. Résumé shows "L'essentiel" (current allergies, treatments, history), an alert when the latest lab report has out-of-range results, and a grid of categories. Historique is a timeline of every medical record by year, most recent first, with category filter chips.
+- Biology: "Par analyse / Par bilan", out-of-range analytes first with their position against the lab range. Analyte screen with latest value, change since the previous result, chart with the normal band, history. Report details list out-of-range results first.
+- Forms: filled "Enregistrer" button, chips for short choice lists, compact result rows that expand for details, exact date by default with "Je ne connais que le mois ou l'année".
+- Verification: 4 new JVM tests in `RecordOrganisationTest` (range position, timeline, summary, change between results); 13 screens rendered with desktop Compose and reviewed against the mockup; Android build, lint and tests run in GitHub Actions on the pull request.
+
+## Health Connect et premier lancement — 2026-12-01
+
+- Sync error « startTime must be before endTime »: Health Connect's connect-client 1.1.0 throws `IllegalArgumentException` when it converts a zero-length record (steps, sleep session or stage, exercise session) written by another app, in `readRecords` and `getChanges`. One such record made the whole sync fail. `health/TolerantRead.kt` now halves the time range around an unreadable record and skips a one-millisecond window; budget of 400 failed reads shared by a whole sync, the most recent data read first (a capped read leaves out the oldest history and says so); after a `getChanges` failure only the 7 days before the last sync are re-read.
+- Source names: `health/SourceNames.kt` gives the display name (Android's label if the app is installed, else a table of known apps, else the package name). `<queries>` added to the manifest; already-imported entries are relabelled at each sync.
+- First launch: four-step tour (`OnboardingFlow.kt`, `ui/Onboarding.kt`, flag in `OnboardingSettings.kt`) that explains why each permission is needed. « Tout autoriser » for Health Connect (`health/HealthChoices.kt`); « Tout sélectionner » and « Enregistrer et autoriser » in Réglages; automatic sync after the permission answer.
+- Device validation pending: the sync fix, source names and first-launch tour are listed in `docs/DEVICE-VALIDATION.md`, section « Synchro Health Connect et premier lancement (1er décembre) ».
+
 ## Barre unique — 2026-12-01
 
 - Single top bar: opened pages (`SubHeader`) show their back arrow, title, subtitle and actions in the shell's one bar instead of a second bar under it, with a short fade between the tab home, a page and the search; the search is a field in that bar, reachable from every tab (records of the current profile, as before), closed by back, by choosing a tab or by changing profile.

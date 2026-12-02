@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -60,6 +61,8 @@ object ReminderNotifications {
             .setPublicVersion(lockScreen)
             .setWhen(occurrence.toInstant().toEpochMilli()).setShowWhen(true)
             .setAutoCancel(true)
+            // The dose as written, offset included, read back by [shown].
+            .addExtras(Bundle().apply { putString(ReminderReceiver.EXTRA_OCCURRENCE, at) })
             .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .addAction(0, "Pris", answer(context, ReminderReceiver.ACTION_TAKEN, "taken", id, at, seconds))
             .addAction(0, "Plus tard", answer(context, ReminderReceiver.ACTION_SNOOZE, "snooze", id, at, seconds))
@@ -74,6 +77,12 @@ object ReminderNotifications {
     fun cancel(context: Context, id: String, occurrence: String) {
         val seconds = runCatching { OffsetDateTime.parse(occurrence.trim()).toEpochSecond() }.getOrNull() ?: return
         NotificationManagerCompat.from(context).cancel(id, notificationId(id, seconds))
+    }
+
+    /** The doses (ISO date-times with offset) of the notifications of a treatment on screen now. */
+    fun shown(context: Context, id: String): List<String> {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
+        return manager.activeNotifications.filter { it.tag == id }.mapNotNull { it.notification.extras.getString(ReminderReceiver.EXTRA_OCCURRENCE) }
     }
 
     /** Removes every notification of a treatment that no longer has reminders. */

@@ -34,6 +34,24 @@ object HealthData {
 
     fun isRecord(entry: Entry): Boolean = entry.category in recordCategories
 
+    /**
+     * What the « Lier des éléments » dialog of a dossier offers, most recent first: the profile's active records, and whatever
+     * is already linked to it (a measure linked before measures were kept out of dossiers), so that it can be unlinked.
+     */
+    fun linkCandidates(snapshot: Snapshot, profileId: String, dossierId: String): List<Entry> {
+        val linked = snapshot.links.filter { it.dossierId == dossierId }.map { it.entryId }.toSet()
+        return snapshot.entries.filter { it.profileId == profileId && (it.id in linked || (it.active && isRecord(it))) }.sortedByDescending { it.date }
+    }
+
+    /**
+     * The dossiers the « Dossiers de suivi » section of an entry's details lists: every dossier of its profile for a record;
+     * for anything else only the dossiers it is already in, to unlink it. Empty: no section.
+     */
+    fun dossierChoices(snapshot: Snapshot, entry: Entry): List<Dossier> {
+        val mine = snapshot.dossiers.filter { it.profileId == entry.profileId }
+        return if (isRecord(entry)) mine else mine.filter { Link(it.id, entry.id) in snapshot.links }
+    }
+
     /** Health Connect type of a measure, also recognised from the LOINC code of imported FHIR observations. */
     fun measureType(entry: Entry): String? = Readings.measureType(entry)
 
@@ -53,8 +71,16 @@ object HealthData {
         val rank = mapOf(Source.MANUAL to 0, Source.FHIR to 1, Source.HEALTH_CONNECT to 2)
         return entries.groupBy { e ->
             val minute = instant(e)?.truncatedTo(ChronoUnit.MINUTES)?.toString() ?: e.date
-            Triple(measureType(e) ?: "${e.title}|${Clinical.unit(e)}", minute, Clinical.summary(e))
+            // Period readings (steps, sleep) are only the same reading when they cover the same period: two step
+            // intervals starting within one minute are distinct; overlapping ones are left to dedupeIntervals.
+            Triple(measureType(e) ?: "${e.title}|${Clinical.unit(e)}", period(e)?.toString() ?: minute, Clinical.summary(e))
         }.values.map { group -> group.minWith(compareBy<Entry> { rank[it.source] ?: 3 }.thenBy { it.sourceLabel }.thenBy { it.id }) }
+    }
+
+    /** Whether the last Health Connect synchronisation ([lastSync], an ISO instant) happened on the current local day. */
+    fun syncedToday(lastSync: String, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Boolean {
+        val at = runCatching { Instant.parse(lastSync) }.getOrNull() ?: runCatching { OffsetDateTime.parse(lastSync).toInstant() }.getOrNull() ?: return false
+        return at.atZone(zone).toLocalDate() == today
     }
 
     /** Start and end of a reading that covers a period (steps, sleep, exercise), or null for a point reading. */
@@ -100,19 +126,19 @@ object HealthData {
         }
     }
 
-    /** Numeric measures that do not map to a known type (imported FHIR observations), grouped by title and unit. */
+    /** Numeric measures and activities that do not map to a known type (imported FHIR observations), grouped by title and unit. */
     fun otherSeries(snapshot: Snapshot, profileId: String): Map<String, List<Entry>> =
-        snapshot.entries.filter { it.profileId == profileId && it.active && it.category == Category.MEASURE && measureType(it) == null && Clinical.value(it) != null }
+        snapshot.entries.filter { it.profileId == profileId && it.active && (it.category == Category.MEASURE || it.category == Category.ACTIVITY) && measureType(it) == null && Clinical.value(it) != null }
             .groupBy { "${it.title}|${Clinical.unit(it)}" }
             .mapValues { (_, list) -> dedupe(list).sortedByDescending { instant(it) ?: Instant.EPOCH } }
 
     /**
-     * Imported observations of no known type that cannot form a numeric series (a text or coded value, or an activity of
-     * no known type), most recent first: listed apart on the Mesures screen, so they can still be seen and deleted.
+     * Imported measures and activities of no known type that cannot form a numeric series (a text or coded value; numeric
+     * ones are in [otherSeries]), most recent first: listed apart on the Mesures screen, so they can still be seen and deleted.
      */
     fun otherObservations(snapshot: Snapshot, profileId: String): List<Entry> =
         snapshot.entries.filter { it.profileId == profileId && it.active && it.category in setOf(Category.MEASURE, Category.ACTIVITY) && measureType(it) == null }
-            .filterNot { it.category == Category.MEASURE && Clinical.value(it) != null }
+            .filterNot { Clinical.value(it) != null }
             .sortedByDescending { instant(it) ?: Instant.EPOCH }
 
     /** One result of one report, with the report it comes from. */
@@ -137,6 +163,9 @@ object HealthData {
         entries.flatMap { e -> Clinical.results(e).map { LabPoint(e, it) } }.groupBy { analyteKey(it.result) }
             .mapValues { (_, list) -> list.sortedByDescending { instant(it.entry) ?: Instant.EPOCH } }
 
+    /** Results of a report: its contained observations and the separate observations an imported report references. */
+    fun reportResults(snapshot: Snapshot, report: Entry): List<ResultInput> =
+        Clinical.results(report) + referencedResults(snapshot, report).flatMap { Clinical.results(it) }
 
     /** What an analyte's chart shows: the results in the latest result's unit, and how many plottable results are in another unit. */
     data class LabPlot(val points: List<LabPoint>, val otherUnit: Int)
@@ -223,8 +252,7 @@ object HealthData {
      * referenced observations, as on its details screen.
      */
     fun latestAbnormalReport(snapshot: Snapshot, profileId: String): Pair<Entry, Int>? {
-        fun results(report: Entry) = Clinical.results(report) + referencedResults(snapshot, report).flatMap { Clinical.results(it) }
-        val (last, found) = records(snapshot, profileId, Category.LAB).asSequence().map { it to results(it) }.firstOrNull { it.second.isNotEmpty() } ?: return null
+        val (last, found) = records(snapshot, profileId, Category.LAB).asSequence().map { it to reportResults(snapshot, it) }.firstOrNull { it.second.isNotEmpty() } ?: return null
         val abnormal = found.count { it.abnormal() }
         return if (abnormal > 0) last to abnormal else null
     }
@@ -318,7 +346,7 @@ object HealthData {
 
     /** A height in centimetres, from cm, m or inches (in, UCUM [in_i]); null for any other unit. */
     fun centimetres(value: Double, unit: String): Double? = when (unitKey(unit)) {
-        "cm" -> value; "m" -> value * 100.0; "in", "[in_i]" -> value * 2.54
+        "cm" -> value; "m" -> value * 100.0; "mm" -> value / 10.0; "in", "[in_i]" -> value * 2.54
         else -> null
     }
 
@@ -326,12 +354,13 @@ object HealthData {
      * BMI from the latest weight and height readings. Imported readings keep their own unit: only units that convert
      * without doubt are used (the written unit, else the UCUM code); with any other unit there is no BMI.
      */
-    fun bmiFrom(weight: Entry?, height: Entry?): Double? {
-        fun units(e: Entry) = listOf(Clinical.unit(e), e.resource.obj("valueQuantity").text("code"))
-        val w = weight?.let { e -> Clinical.value(e)?.let { v -> units(e).firstNotNullOfOrNull { kilograms(v, it) } } }
-        val h = height?.let { e -> Clinical.value(e)?.let { v -> units(e).firstNotNullOfOrNull { centimetres(v, it) } } }
-        return bmi(w, h)
-    }
+    fun bmiFrom(weight: Entry?, height: Entry?): Double? = bmi(weight?.let(::kilograms), height?.let(::centimetres))
+
+    /** A weight reading in kilograms, from its written unit or else its UCUM code; null for any other unit. */
+    fun kilograms(entry: Entry): Double? = Clinical.value(entry)?.let { v -> quantityUnits(entry).firstNotNullOfOrNull { kilograms(v, it) } }
+    /** A height reading in centimetres, from its written unit or else its UCUM code; null for any other unit. */
+    fun centimetres(entry: Entry): Double? = Clinical.value(entry)?.let { v -> quantityUnits(entry).firstNotNullOfOrNull { centimetres(v, it) } }
+    private fun quantityUnits(e: Entry) = listOf(Clinical.unit(e), e.resource.obj("valueQuantity").text("code"))
 
     fun bmiLabel(bmi: Double): String = when {
         bmi < 18.5 -> "Insuffisance pondérale"
@@ -343,7 +372,7 @@ object HealthData {
     /** Numeric values of a reading as recorded, in its own unit: one value, or systolic and diastolic for blood pressure. */
     private fun rawValues(entry: Entry): List<Double> = quantities(entry).mapNotNull { it.text("value").toDoubleOrNull() }
     private fun quantities(entry: Entry): List<JsonObject> = (entry.resource["valueQuantity"] as? JsonObject)?.let { listOf(it) }
-        ?: entry.resource.array("component").mapNotNull { (it as? JsonObject)?.get("valueQuantity") as? JsonObject }
+        ?: Clinical.componentQuantities(entry)
 
     /**
      * Numeric values of a reading in the app's unit for its type (what charts and statistics use): converted when the
@@ -400,9 +429,12 @@ object HealthData {
     fun dayEntries(entries: List<Entry>, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Entry> =
         entries.filter { day(it, zone) == day }.sortedByDescending { instant(it) ?: Instant.EPOCH }
 
-    /** Days with a reading entered by hand: their total opens on its readings, so that a wrong count can be corrected or removed. */
+    /**
+     * Days with a reading entered by hand or imported from a file (anything but Health Connect, which the carnet does not
+     * own): their total opens on its readings, so that a wrong count can be corrected or removed.
+     */
     fun editableDays(entries: List<Entry>, zone: ZoneId = ZoneId.systemDefault()): Set<LocalDate> =
-        entries.filter { it.source == Source.MANUAL }.mapNotNull { day(it, zone) }.toSet()
+        entries.filter { it.source != Source.HEALTH_CONNECT }.mapNotNull { day(it, zone) }.toSet()
 
     /** One point per day (mean of the day's readings, or their total with [sum]), so dense series such as watch heart rate stay readable. */
     fun chartPoints(entries: List<Entry>, zone: ZoneId = ZoneId.systemDefault(), sum: Boolean = false): List<Pair<LocalDate, List<Double>>> {

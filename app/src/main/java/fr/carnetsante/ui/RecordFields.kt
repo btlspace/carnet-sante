@@ -253,6 +253,7 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
 }
 
 /** One analyte followed across every lab report: last value against its range, chart with the range, history. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun AnalyteScreen(title: String, points: List<HealthData.LabPoint>, ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -271,10 +272,11 @@ private val comparatorOptions = listOf("" to "=", "<" to "<", "<=" to "≤", ">=
                 CarnetCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Dernier résultat · ${day(last)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(Clinical.formatResult(last.result), style = MaterialTheme.typography.displayMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        // The value and its unit stay whole: when the tag does not fit beside them it goes to the next line.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(Clinical.formatResult(last.result), style = MaterialTheme.typography.displayMedium,
                                 color = if (last.result.abnormal()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                            FlagTag(last.result.flag(), showNormal = true)
+                            FlagTag(last.result.flag(), Modifier.align(Alignment.CenterVertically), showNormal = true)
                         }
                         RangeBar(last.result, Modifier.padding(vertical = 4.dp))
                         Clinical.formatRange(last.result).takeIf { it.isNotEmpty() }?.let { Text("Norme du laboratoire : $it $unit".trim(), style = MaterialTheme.typography.bodyLarge) }

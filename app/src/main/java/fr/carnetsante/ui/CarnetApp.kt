@@ -45,6 +45,8 @@ private const val JOURNAL_TAB = 2
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
+    val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
+    if (!onboarded && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // The profile page (identity, body metrics, family, settings): opened from the profile sheet, full screen, without tabs.
     var profilePage by rememberSaveable { mutableStateOf(false) }
@@ -312,8 +314,8 @@ private const val RECENT_INTAKES = 5
                 ActionItem(Icons.Outlined.PictureAsPdf, name, "Ouvrir dans le lecteur sécurisé", enabled = !ui.busy) { vm.viewDocument(id, entry.profileId) }
             }
         }
-        if (HealthData.isRecord(entry)) Section("Dossiers de suivi") {
-            val folders = ui.snapshot.dossiers.filter { it.profileId == entry.profileId }
+        val folders = HealthData.dossierChoices(ui.snapshot, entry)
+        if (HealthData.isRecord(entry) || folders.isNotEmpty()) Section("Dossiers de suivi") {
             if (folders.isEmpty()) Text("Créez un dossier depuis Carnet, carte « Dossiers de suivi », pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
         }

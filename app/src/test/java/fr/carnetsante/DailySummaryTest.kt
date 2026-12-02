@@ -30,15 +30,17 @@ class DailySummaryTest {
         assertEquals("daily:Steps:2026-11-30", e.sourceKey)
         assertEquals(Source.HEALTH_CONNECT, e.source)
         assertEquals("Pas", e.title)
-        assertEquals("2026-11-29T23:00:00Z", e.date)
-        assertEquals("2026-11-29T23:00:00Z", e.resource.obj("effectivePeriod").text("start"))
-        assertEquals("2026-11-30T23:00:00Z", e.resource.obj("effectivePeriod").text("end"))
+        assertEquals("2026-11-30T00:00:00+01:00", e.date)
+        // The entry is filed under its local day, which the export period filter reads from the date.
+        assertEquals("2026-11-30", e.date.take(10))
+        assertEquals("2026-11-30T00:00:00+01:00", e.resource.obj("effectivePeriod").text("start"))
+        assertEquals("2026-12-01T00:00:00+01:00", e.resource.obj("effectivePeriod").text("end"))
         assertTrue(e.resource.toString().contains("\"activity\""))
         assertEquals("{\"daily\":true}", extension(e))
     }
     @Test fun todayEndsNow() {
         val e = DailySummary.entry(steps(LocalDate.of(2026, 12, 1), 1200.0), "p1", zone, now)
-        assertEquals("2026-12-01T10:00:00Z", e.resource.obj("effectivePeriod").text("end"))
+        assertEquals("2026-12-01T11:00:00+01:00", e.resource.obj("effectivePeriod").text("end"))
     }
     @Test fun heartRateKeepsAverageMinAndMaxButNoSamples() {
         val e = DailySummary.entry(DailyValue("HeartRate", nov30, 64.0, 48.0, 131.0), "p1", zone, now)
@@ -99,6 +101,31 @@ class DailySummaryTest {
         val inside = DailySummary.entry(steps(nov30, 100.0), "p1", zone, now).copy(id = "inside", sourceKey = "abc-in")
         val merged = merge(base.copy(entries = listOf(old, inside)), listOf(steps(nov30, 8421.0)))
         assertEquals(listOf("old", DailySummary.sourceKey("Steps", nov30)), merged.entries.map { if (it.id == "old") it.id else it.sourceKey })
+    }
+    private val knee = Dossier("d1", "p1", "Genou")
+    private fun legacy(id: String, day: LocalDate) = DailySummary.entry(steps(day, 100.0), "p1", zone, now).copy(id = id, sourceKey = "abc-$id")
+    @Test fun linkOfARemovedEntryMovesToTheSummaryOfItsDay() {
+        val state = base.copy(entries = listOf(legacy("l1", nov30)), dossiers = listOf(knee), links = listOf(Link("d1", "l1"))).validate()
+        val merged = merge(state, listOf(steps(nov30, 8421.0))).validate()
+        assertEquals(listOf(Link("d1", summary(merged, nov30).id)), merged.links)
+    }
+    @Test fun twoRemovedEntriesOfADayLinkedToOneDossierLeaveOneLink() {
+        val state = base.copy(entries = listOf(legacy("l1", nov30), legacy("l2", nov30)), dossiers = listOf(knee), links = listOf(Link("d1", "l1"), Link("d1", "l2"))).validate()
+        val merged = merge(state, listOf(steps(nov30, 8421.0))).validate()
+        assertEquals(listOf(Link("d1", summary(merged, nov30).id)), merged.links)
+    }
+    @Test fun linkOfAnEntryOfAClearedDayIsDropped() {
+        val first = merge(base, listOf(steps(nov30, 1500.0)))
+        val state = first.copy(entries = first.entries + legacy("l1", nov30), dossiers = listOf(knee), links = listOf(Link("d1", "l1"), Link("d1", summary(first, nov30).id))).validate()
+        val merged = merge(state, emptyList(), cleared = setOf(nov30)).validate()
+        assertTrue(merged.entries.isEmpty())
+        assertTrue(merged.links.isEmpty())
+    }
+    @Test fun linkOfAnUntouchedDayIsKept() {
+        val nov29 = LocalDate.of(2026, 11, 29)
+        val state = base.copy(entries = listOf(legacy("l1", nov29)), dossiers = listOf(knee), links = listOf(Link("d1", "l1"))).validate()
+        val merged = merge(state, listOf(steps(nov30, 8421.0))).validate()
+        assertEquals(listOf(Link("d1", "l1")), merged.links)
     }
     @Test fun fullReadWhenNoSummaryYetOrATokenIsLeft() {
         val summary = DailySummary.entry(steps(nov30, 8421.0), "p1", zone, now)

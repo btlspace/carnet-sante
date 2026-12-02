@@ -75,6 +75,18 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 - [ ] PDF exporté depuis un dossier de suivi : seules les fiches de ce dossier y figurent.
 - [ ] Export du Journal « humeur-prises » en PDF puis CSV : moyennes d'humeur à côté de l'observance des prises, conformes à l'écran.
 
+## Synchro Health Connect et premier lancement (1er décembre)
+- [ ] Synchro Health Connect sur le téléphone où « startTime must be before endTime » apparaissait : la synchro se termine sans erreur, et tout message final est lisible.
+- [ ] Une fiche importée affiche le nom de l'application dans « Source » (et non le nom de paquet) ; les anciennes fiches sont renommées après une synchro.
+- [ ] Installation neuve : les quatre étapes du parcours s'affichent dans l'ordre. « Passer » ferme le parcours, qui ne revient pas au lancement suivant.
+- [ ] « Tout autoriser » ouvre l'écran Health Connect d'Android, puis lance la synchro après la réponse.
+- [ ] Refus de tout dans l'écran d'Android : pas de plantage, message clair.
+- [ ] « Revoir la présentation » relance le parcours sans l'étape profil.
+- [ ] Réglages : « Tout sélectionner » coche chaque colonne ; « Enregistrer et autoriser » ouvre l'écran d'Android.
+- [ ] Carnet déjà associé à un profil : « Revoir la présentation » depuis un autre profil puis « Tout autoriser » : l'association Health Connect reste sur le premier profil.
+- [ ] Retour arrière pendant le parcours : l'étape précédente revient.
+- [ ] Rotation de l'écran sur chaque étape du parcours : mise en page correcte, aucune étape perdue.
+
 ## Commandes
 `./gradlew :app:connectedDebugAndroidTest`
 
