@@ -32,6 +32,8 @@ class HealthSync(private val context: Context) {
         require(config.profileId.isNotEmpty()) { "Associez d'abord un profil à Health Connect." }
         val granted = client.permissionController.getGrantedPermissions()
         val denied = permissions(config) - granted
+        // Nothing granted at all (refused or never asked): say so rather than report a finished sync.
+        if (permissions(config).isNotEmpty() && denied.size == permissions(config).size) return "Aucune autorisation Health Connect accordée. Vous pouvez les accorder dans Profil et réglages."
         val skippedTypes = mutableListOf<String>(); val partialTypes = mutableListOf<String>()
         var failureBudget = TolerantRead.MAX_FAILURES // failed reads allowed for the whole sync
         val now = Instant.now()
@@ -82,8 +84,7 @@ class HealthSync(private val context: Context) {
                     TolerantRead.read(accessibleStart, now, maxFailures = failureBudget, read = { from, to -> window(from, to) })
                 }
                 failureBudget = (failureBudget - result.failures).coerceAtLeast(0)
-                // A capped read has handled only [readFrom, now): that is the history the next syncs may rely on.
-                val savedStart = if (result.complete) accessibleStart else result.readFrom
+                // A capped read keeps historyStart as it was: that field is shared by every type and bounds the aggregates.
                 val records = result.items.distinctBy { it.metadata.id }
                 require(records.size <= 100000) { "Historique trop volumineux ; réduisez les types sélectionnés." }
                 val seen = records.map { it.metadata.id }.toSet()
@@ -94,7 +95,7 @@ class HealthSync(private val context: Context) {
                         if (e.profileId == config.profileId && e.source == Source.HEALTH_CONNECT && e.healthType == type && time != null && !time.isBefore(accessibleStart) && time.isBefore(now) && e.sourceKey !in seen) e.copy(active = false) else e
                     })
                     records.forEach { next = upsert(next, it, config.profileId) }
-                    next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly) next.sync.historyStart else savedStart.toString()))
+                    next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly || !result.complete) next.sync.historyStart else accessibleStart.toString()))
                 }
                 if (!result.complete) partialTypes += type else if (result.skipped > 0) skippedTypes += type
             }

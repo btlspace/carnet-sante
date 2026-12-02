@@ -320,8 +320,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun healthRequestLaunched() { mutableHealthRequest.value = null }
     /** The permission screen has been answered: exchange right away when the vault is open and linked. */
-    fun healthPermissionsAnswered(granted: Set<String>) {
-        if (granted.isEmpty()) { message("Aucune autorisation accordée. Vous pourrez les accorder plus tard dans Profil et réglages."); return }
+    fun healthPermissionsAnswered() {
         val state = ui.value
         if (state.unlocked && state.snapshot.sync.profileId.isNotEmpty()) sync() else message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.")
     }

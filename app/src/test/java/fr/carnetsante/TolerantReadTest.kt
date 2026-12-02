@@ -78,6 +78,9 @@ class TolerantReadTest {
         assertTrue(r.items.all { !it.isBefore(r.readFrom) })
         assertTrue(items.filter { it.isBefore(r.readFrom) }.none { it in r.items })
         assertTrue(r.readFrom.isAfter(t0))
+        // The cap came after the latest unreadable instant was isolated, and nothing readable after readFrom is missing.
+        assertTrue(r.skipped >= 1)
+        assertEquals(items.filter { !it.isBefore(r.readFrom) && it !in bads }, r.items)
     }
 
     @Test fun completeReadReportsItsStart() = runBlocking {
