@@ -59,11 +59,12 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     // Intakes of today that answer none of today's doses: written by hand, or for another day's dose.
     val answers = doses.mapNotNull { it.intake?.id }.toSet()
     val oneOffs = JournalData.intakes(snapshot, profileId).filter { it.id !in answers && Periods.localDay(it.date, zone) == today }
+    val daily = HomeData.daily(snapshot, profileId)
     return HomeModel(
         greeting = HomeData.greeting(snapshot.profiles.find { it.id == profileId }?.name.orEmpty()), date = Dates.display(today.toString()),
         alerts = HomeData.alerts(snapshot, profileId, today, zone, notificationsOn, advice), doses = doses, oneOffs = oneOffs,
         moods = JournalData.moodsOn(snapshot, profileId, today, zone), night = Sleep.night(snapshot, profileId, today, zone), wakeDate = today,
-        tiles = HomeData.tiles(snapshot, profileId, today, zone), now = now, backup = backup,
+        tiles = HomeData.tiles(snapshot, profileId, today, zone), now = now, showMood = daily, showNight = daily, backup = backup,
     )
 }
 

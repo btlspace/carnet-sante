@@ -57,9 +57,10 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     }
     val week = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.intakeWeek(ui.snapshot, ui.selectedProfile, today, zone) }
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
-    // Switched off per kind of profile (an animal has no mood nor sleep card).
-    val showMood = true
-    val showSleep = true
+    // An animal has no mood nor sleep card, and no such row in the add sheet.
+    val daily = HomeData.daily(ui.snapshot, ui.selectedProfile)
+    val showMood = daily
+    val showSleep = daily
     BackHandler(enabled = opened != null) { opened = if (opened == "sleep-series") "sleep" else null }
     val page = opened
     val other = page?.takeIf { it.startsWith("other:") }?.let { others[it.removePrefix("other:")] }
@@ -132,7 +133,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             else -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
         }
     }
-    if (adding) AddTrackingSheet(onDismiss = { adding = false }, onMood = { adding = false; newMood = true }, onSleep = { adding = false; sleepNote = true },
+    if (adding) AddTrackingSheet(daily, onDismiss = { adding = false }, onMood = { adding = false; newMood = true }, onSleep = { adding = false; sleepNote = true },
         onIntake = { adding = false; newIntake = true }) { adding = false; newType = it }
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type,
@@ -179,17 +180,19 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     TrendCard("Prises", value ?: "Aucune prise", "7 derniers jours", Category.INTAKE.icon, Category.INTAKE.tone(), emptyList(), empty = value == null, onClick = onClick)
 }
 
-/** « Ajouter au suivi »: a mood, a sleep note or an intake, then the measure types. */
+/** « Ajouter au suivi »: a mood and a sleep note when [daily], an intake, then the measure types. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddTrackingSheet(onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit, onType: (String) -> Unit) {
+@Composable private fun AddTrackingSheet(daily: Boolean, onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit, onType: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au suivi", style = MaterialTheme.typography.titleLarge)
             CarnetCard {
-                ListRow("Humeur", onClick = onMood, leading = { CategoryBadge(Category.MOOD, 36.dp) })
-                RowDivider()
-                ListRow("Note de sommeil", onClick = onSleep, leading = { CategoryBadge(Category.SLEEP, 36.dp) })
-                RowDivider()
+                if (daily) {
+                    ListRow("Humeur", onClick = onMood, leading = { CategoryBadge(Category.MOOD, 36.dp) })
+                    RowDivider()
+                    ListRow("Note de sommeil", onClick = onSleep, leading = { CategoryBadge(Category.SLEEP, 36.dp) })
+                    RowDivider()
+                }
                 ListRow("Prise de médicament", onClick = onIntake, leading = { CategoryBadge(Category.INTAKE, 36.dp) })
             }
             MeasureTypeGrid(onType)

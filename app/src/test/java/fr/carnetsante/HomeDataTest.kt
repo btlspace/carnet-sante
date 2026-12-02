@@ -39,6 +39,12 @@ class HomeDataTest {
         assertEquals("Bonjour", HomeData.greeting("  "))
     }
 
+    @Test fun dailyNotesAreForPeopleOnly() {
+        val s = Snapshot(profiles = profiles + Profile("a1", "Rex", kind = ProfileKind.ANIMAL, species = "chien")).validate()
+        assertTrue(HomeData.daily(s, "p1"))
+        assertFalse(HomeData.daily(s, "a1"))
+    }
+
     @Test fun emptyProfile() {
         val s = snapshot()
         assertTrue(alerts(s, notificationsOn = false).isEmpty())

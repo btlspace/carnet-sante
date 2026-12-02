@@ -38,6 +38,9 @@ object HomeData {
     /** « Bonjour Sam »: the first word of the profile name, or just « Bonjour » when it is blank. */
     fun greeting(name: String): String = name.trim().split(Regex("\\s+")).firstOrNull { it.isNotEmpty() }?.let { "Bonjour $it" } ?: "Bonjour"
 
+    /** Whether [profileId] keeps a mood and sleep diary (on Accueil and in Suivi): a person does, an animal does not. */
+    fun daily(snapshot: Snapshot, profileId: String): Boolean = !snapshot.isAnimal(profileId)
+
     /** The rows of « À surveiller », all of them in display order: low stocks (as [StockAlert.of] sorts them), abnormal report, boosters, notifications, backup. */
     fun alerts(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, notificationsOn: Boolean, backup: BackupAdvice): List<HomeAlert> {
         val out = mutableListOf<HomeAlert>()
