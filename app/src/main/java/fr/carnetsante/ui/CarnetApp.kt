@@ -34,11 +34,7 @@ import fr.carnetsante.*
 import fr.carnetsante.core.*
 
 private data class Tab(val title: String, val icon: ImageVector)
-private val tabs = listOf(
-    Tab("Carnet", Icons.Outlined.MedicalInformation), Tab("Mesures", Icons.Outlined.MonitorHeart),
-    Tab("Journal", Icons.Outlined.Today),
-)
-private const val JOURNAL_TAB = 2
+private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlined.Insights, Icons.Outlined.MedicalInformation)) { title, icon -> Tab(title, icon) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(
@@ -49,13 +45,19 @@ private const val JOURNAL_TAB = 2
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
     if (!onboarded && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(ShellTabs.HOME) }
     // The profile page (identity, body metrics, family, settings): opened from the profile sheet, full screen, without tabs.
     var profilePage by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = profilePage) { profilePage = false }
-    // The search replaces the tab's content and turns the bar into its field; declared after the profile page's handler so it wins.
+    // The search replaces the tab's content and turns the bar into its field.
     var searching by rememberSaveable { mutableStateOf(false) }
+    // Back on the home of Suivi or Carnet shows Accueil; on Accueil it leaves the app. Registered before the tab content, so a
+    // page opened inside a tab, whose handler is registered later, closes first; the profile page and the search never overlap it.
+    BackHandler(enabled = !profilePage && !searching && ShellTabs.back(tab) != null) { ShellTabs.back(tab)?.let { tab = it } }
+    BackHandler(enabled = profilePage) { profilePage = false }
+    // Declared after the profile page's handler so it wins.
     BackHandler(enabled = searching) { searching = false }
+    // A page of Suivi asked from Accueil (a tile's series): consumed by Suivi once shown.
+    var seriesTarget by remember { mutableStateOf<String?>(null) }
     // The tab home's state (Résumé or Historique, open page, scroll) is kept while the search or the profile page covers it,
     // and dropped when another tab or profile is shown, which still opens on its home.
     val tabStates = rememberSaveableStateHolder()
@@ -68,8 +70,8 @@ private const val JOURNAL_TAB = 2
     val snackbar = remember { SnackbarHostState() }
     val bar = remember { ShellBarState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
-    // A reminder notification was tapped: its dose is answered from the Journal tab.
-    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; searching = false; tab = JOURNAL_TAB } }
+    // A reminder notification was tapped: its dose is answered from Accueil.
+    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; searching = false; tab = ShellTabs.HOME } }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -97,7 +99,7 @@ private const val JOURNAL_TAB = 2
         bottomBar = {
             if (!profilePage) NavigationBar {
                 tabs.forEachIndexed { index, item ->
-                    NavigationBarItem(selected = tab == index || (index == 0 && tab !in tabs.indices), onClick = { tab = index; searching = false }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
+                    NavigationBarItem(selected = ShellTabs.valid(tab) == index, onClick = { tab = index; searching = false }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
                 }
             }
         },
@@ -121,16 +123,16 @@ private const val JOURNAL_TAB = 2
             } else key(ui.selectedProfile, tab) {
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
                 else tabStates.SaveableStateProvider(tabKey) {
-                    when (tab) {
-                        1 -> MeasuresScreen(ui, vm)
-                        JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
+                    when (ShellTabs.valid(tab)) {
+                        ShellTabs.HOME -> HomeScreen(ui, vm, onPick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING })
+                        ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null })
                         else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                     }
                 }
             }
         } }
     } }
-    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; searching = false; profilePage = true }, onSelect = { profileSheet = false; searching = false; vm.selectProfile(it) },
+    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; searching = false; profilePage = true }, onSelect = { profileSheet = false; searching = false; vm.selectProfile(it); tab = ShellTabs.HOME },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onEdit = { profileSheet = false; editingProfile = profile; profileForm = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }

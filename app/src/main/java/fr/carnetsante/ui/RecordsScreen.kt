@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -43,7 +42,6 @@ import fr.carnetsante.core.*
     var editing by remember { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
     val directory = directoryName?.let { DirectoryKind.valueOf(it) }
-    val backup by vm.backups.state.collectAsStateWithLifecycle()
     BackHandler(enabled = category != null || dossiers || directory != null) { if (dossiers) dossiers = false else if (directory != null) directoryName = null else categoryName = null }
     when {
         dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })
@@ -64,7 +62,7 @@ import fr.carnetsante.core.*
                     }
                 }
                 if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
-                else summaryItems(ui, vm, backup, { exportFormat = "backup" }, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
+                else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
             }
             ExtendedFloatingActionButton(
                 onClick = { if (!ui.busy) adding = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
@@ -94,9 +92,7 @@ internal fun boosterText(due: VaccineDue, today: LocalDate): String {
     }
 }
 
-private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onOpen: (String) -> Unit) {
-    val today = LocalDate.now(); val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
-    if (advice != BackupAdvice.NONE) item("backup") { BackupCard(backup, advice, today, onBackup, onLater = vm::snoozeBackup) }
+private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onOpen: (String) -> Unit) {
     item("essentials") {
         CarnetCard {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -121,19 +117,6 @@ private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup:
                         }
                     },
                 )
-            }
-        }
-    }
-    val boosters = Vaccines.soon(ui.snapshot, ui.selectedProfile, today)
-    if (boosters.isNotEmpty()) item("boosters") {
-        CarnetCard {
-            Text("RAPPELS DE VACCINS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp))
-            boosters.forEachIndexed { index, due ->
-                if (index > 0) RowDivider()
-                val tone = Category.VACCINE.tone()
-                ListRow(due.entry.title, supporting = boosterText(due, today), onClick = { onOpen(due.entry.id) },
-                    leading = { IconBadge(Category.VACCINE.icon, if (due.overdue(today)) Tone(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) else tone) })
             }
         }
     }
