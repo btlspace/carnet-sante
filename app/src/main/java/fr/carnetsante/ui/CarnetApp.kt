@@ -355,10 +355,13 @@ private const val RECENT_INTAKES = 5
             AttachmentSection(files, onAdd = { pick("attach:${entry.id}") }, onRemove = { removing = entry.attachmentIds[it] }, enabled = !ui.busy,
                 removable = removable, onOpen = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) })
         }
+        // A record goes in any dossier of its profile, or in a new one; anything else can only leave those it is in.
         val folders = HealthData.dossierChoices(ui.snapshot, entry)
-        if (HealthData.isRecord(entry) || folders.isNotEmpty()) Section("Dossiers de suivi") {
-            if (folders.isEmpty()) Text("Créez un dossier depuis Carnet, carte « Dossiers de suivi », pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-            folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
+        if (HealthData.isRecord(entry) || folders.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel("Dossiers")
+            val inside = ui.snapshot.links.filter { it.entryId == entry.id }.map { it.dossierId }.toSet()
+            DossierPicker(folders, inside, enabled = !ui.busy, onChange = { vm.setDossiers(entry.id, it) },
+                onCreate = { vm.createDossier(it, entry.profileId, entryId = entry.id) }, addable = HealthData.isRecord(entry))
         }
         TextButton(onClick = { raw = !raw }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
             Icon(Icons.Outlined.Code, null); Spacer(Modifier.width(8.dp))
@@ -396,21 +399,28 @@ private const val RECENT_INTAKES = 5
 /**
  * [EntryForm] wired to the vault: the PDFs it picks wait in [UiState.formPdfs] and are saved with the record, or wiped when
  * the form is closed without saving. [onClose] runs once the record is saved; a save refused because another operation is
- * running keeps the form open, its PDFs too.
+ * running keeps the form open, its PDFs too. A record also chooses its dossiers, written with it; a new one opened from a
+ * dossier ([initialDossier]) starts in it.
  */
 @Composable fun VaultEntryForm(
     prior: Entry?, ui: UiState, vm: CarnetViewModel, onClose: () -> Unit, initialCategory: Category = Category.MEASURE,
-    onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null,
+    onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null, initialDossier: String? = null,
 ) {
     val pick = LocalPicker.current
     // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
     // once it leaves, even without « Fermer » (rotation, parent closed). A save has already taken its PDFs out of the list.
     DisposableEffect(Unit) { vm.clearAttachments(); onDispose { vm.clearAttachments() } }
+    val profileId = prior?.profileId ?: ui.selectedProfile
+    // Only a record has dossiers; for anything else none is shown and the save keeps its links (null).
+    val record = HealthData.isRecord(prior?.category ?: initialInput?.category ?: initialCategory)
+    var dossierIds by remember { mutableStateOf(prior?.let { p -> ui.snapshot.links.filter { it.entryId == p.id }.map { it.dossierId }.toSet() } ?: setOfNotNull(initialDossier)) }
+    val dossiers = ui.snapshot.dossiers.filter { it.profileId == profileId }
     EntryForm(prior, initialCategory, onDismiss = { vm.clearAttachments(); onClose() }, notificationsOff = !ui.reminderAccess.notifications,
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
-        onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy) {
+        onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,
+        onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, profileId)?.let { dossierIds = dossierIds + it } }) {
         // Read when saving, not from the last composition: a PDF picked just before is included.
-        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs))) onClose()
+        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null))) onClose()
     }
 }
 

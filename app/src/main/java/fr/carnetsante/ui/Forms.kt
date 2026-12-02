@@ -143,7 +143,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
     notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, initialTitle: String = "", initialPractitioner: String = "",
     initialInput: ClinicalInput? = null, pdfs: List<PendingPdf> = emptyList(), onPickPdf: () -> Unit = {}, onDropPdf: (Int) -> Unit = {},
-    attachEnabled: Boolean = true,
+    attachEnabled: Boolean = true, dossierIds: Set<String>? = null, dossiers: List<Dossier> = emptyList(),
+    onDossiers: (Set<String>) -> Unit = {}, onNewDossier: (String) -> Unit = {},
     onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
@@ -287,6 +288,11 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (HealthData.isRecord(category) && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Document", style = MaterialTheme.typography.labelLarge)
             AttachmentSection(pdfs.map { it.name to it.bytes.size.toLong() }, onAdd = onPickPdf, onRemove = onDropPdf, enabled = attachEnabled)
+        }
+        // The record's dossiers ([dossierIds] null: none shown, its links are kept), saved with it.
+        if (dossierIds != null && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Dossiers", style = MaterialTheme.typography.labelLarge)
+            DossierPicker(dossiers, dossierIds, enabled = attachEnabled, onChange = onDossiers, onCreate = onNewDossier)
         }
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
     }

@@ -246,6 +246,19 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun mergeDirectory(from: DirectoryCard, into: DirectoryItem) = runTask { it.update { s -> Directory.merge(s, from, into) }; backups.update(BackupPolicy::changed) }
     fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; backups.update(BackupPolicy::changed) }
     fun deleteDossier(id: String) = runTask { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; backups.update(BackupPolicy::changed) }
+    /**
+     * Creates the dossier [title] of [profileId] and returns its id, so that the form that asked can select it at once; with
+     * [entryId] (a stored record's detail) the record is put in it in the same write. Returns null, with a message, when
+     * another operation is still running: nothing is created.
+     */
+    fun createDossier(title: String, profileId: String, entryId: String? = null): String? {
+        if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return null }
+        val dossier = Dossier(newId(), profileId, title.trim())
+        runTask { repo -> repo.update { it.addDossier(dossier, entryId) }; backups.update(BackupPolicy::changed) }
+        return dossier.id
+    }
+    /** Makes [ids] the dossiers of the stored entry [entryId] (its detail's picker). */
+    fun setDossiers(entryId: String, ids: Set<String>) = runTask { repo -> repo.update { it.setDossiers(entryId, ids) }; backups.update(BackupPolicy::changed) }
     fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; backups.update(BackupPolicy::changed) }
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
         val pending = Triple(uri, type, profile)

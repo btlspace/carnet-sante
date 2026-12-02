@@ -51,7 +51,7 @@ object HealthData {
     }
 
     /**
-     * The dossiers the « Dossiers de suivi » section of an entry's details lists: every dossier of its profile for a record;
+     * The dossiers the « Dossiers » picker of an entry's details offers: every dossier of its profile for a record;
      * for anything else only the dossiers it is already in, to unlink it. Empty: no section.
      */
     fun dossierChoices(snapshot: Snapshot, entry: Entry): List<Dossier> {
