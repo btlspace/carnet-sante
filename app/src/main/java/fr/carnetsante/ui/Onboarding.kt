@@ -44,11 +44,13 @@ import fr.carnetsante.health.HealthChoices
     BackHandler(enabled = back != null) { back?.let { vm.message(null); stepName = it.name } }
     LaunchedEffect(hasProfile) { if (step == PROFILE && hasProfile) advance(clear = false) }
     val access = ui.reminderAccess
+    // Replaying the tour must not move an existing Health Connect link to the profile on screen.
+    val healthProfile = ui.snapshot.sync.profileId.ifEmpty { ui.selectedProfile }
     OnboardingScreen(
-        step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message,
+        step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == healthProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message,
         onNext = { advance() }, onSkip = { vm.message(null); vm.onboarding.finish() }, onCreateProfile = { profileForm = true }, onRestore = { onPick("restore") },
         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms,
-        onAllowAllHealth = { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, ui.selectedProfile, vm.health.historyAvailable()), askPermission = true) },
+        onAllowAllHealth = { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) },
     )
     if (profileForm) ProfileForm(null, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (ui.restoreBytes != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)

@@ -55,6 +55,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] Refus de tout dans l'écran d'Android : pas de plantage, message clair.
 - [ ] « Revoir la présentation » relance le parcours sans l'étape profil.
 - [ ] Réglages : « Tout sélectionner » coche chaque colonne ; « Enregistrer et autoriser » ouvre l'écran d'Android.
+- [ ] Carnet déjà associé à un profil : « Revoir la présentation » depuis un autre profil puis « Tout autoriser » : l'association Health Connect reste sur le premier profil.
 - [ ] Retour arrière pendant le parcours : l'étape précédente revient.
 - [ ] Rotation de l'écran sur chaque étape du parcours : mise en page correcte, aucune étape perdue.
 
