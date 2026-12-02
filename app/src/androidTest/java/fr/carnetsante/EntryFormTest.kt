@@ -28,12 +28,14 @@ class EntryFormTest {
         }
     }
 
+    /** The empty PDF row: « Joindre un PDF » marked « Facultatif » (a date field's « Facultatif » placeholder is another node). */
+    private val optionalPdfRow = hasText("Joindre un PDF") and hasText("Facultatif")
+
     @Test fun savesWithoutPdf() {
         var saved: ClinicalInput? = null
         compose.setContent { CarnetTheme { EntryForm(null, Category.CONSULTATION, onDismiss = {}, onSave = { saved = it }) } }
         // The PDF row is offered and said optional; saving does not wait for it.
-        compose.onNodeWithText("Joindre un PDF").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Facultatif").assertExists()
+        compose.onNode(optionalPdfRow).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Enregistrer").assertIsEnabled().performClick()
         compose.runOnIdle {
             assertNotNull(saved)
@@ -56,9 +58,9 @@ class EntryFormTest {
         // The chosen file: its name, its size, and ✕ to take it back.
         compose.onNodeWithText("ordonnance.pdf").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("1,2 Mo").assertIsDisplayed()
-        compose.onNodeWithText("Facultatif").assertDoesNotExist()
+        compose.onNode(optionalPdfRow).assertDoesNotExist()
         compose.onNodeWithContentDescription("Retirer ordonnance.pdf").performClick()
         compose.onNodeWithText("ordonnance.pdf").assertDoesNotExist()
-        compose.onNodeWithText("Facultatif").assertExists()
+        compose.onNode(optionalPdfRow).assertExists()
     }
 }

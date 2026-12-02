@@ -403,9 +403,12 @@ private const val RECENT_INTAKES = 5
     onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null,
 ) {
     val pick = LocalPicker.current
+    // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
+    // once it leaves, even without « Fermer » (rotation, parent closed). A save has already taken its PDFs out of the list.
+    DisposableEffect(Unit) { vm.clearAttachments(); onDispose { vm.clearAttachments() } }
     EntryForm(prior, initialCategory, onDismiss = { vm.clearAttachments(); onClose() }, notificationsOff = !ui.reminderAccess.notifications,
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
-        onDropPdf = vm::dropAttachment) {
+        onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy) {
         // Read when saving, not from the last composition: a PDF picked just before is included.
         if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs))) onClose()
     }

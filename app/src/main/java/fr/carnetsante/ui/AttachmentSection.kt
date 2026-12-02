@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -40,8 +42,9 @@ private val dashedShape = RoundedCornerShape(12.dp)
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         files.forEachIndexed { index, (name, size) ->
-            CarnetCard(onClick = onOpen?.takeIf { enabled }?.let { open -> { open(index) } }) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            CarnetCard {
+                val open = onOpen?.let { Modifier.clickable(enabled = enabled, onClickLabel = "Ouvrir le PDF", role = Role.Button) { it(index) } } ?: Modifier
+                Row(Modifier.fillMaxWidth().then(open).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Outlined.PictureAsPdf, null, tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
@@ -57,8 +60,10 @@ private val dashedShape = RoundedCornerShape(12.dp)
         Row(
             Modifier.fillMaxWidth().clip(dashedShape)
                 .drawBehind {
+                    // Inset by half the stroke: drawn on the edge, half of it would be clipped away.
                     val stroke = 1.dp.toPx()
-                    drawRoundRect(outline, cornerRadius = CornerRadius(12.dp.toPx()),
+                    drawRoundRect(outline, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius(12.dp.toPx() - stroke / 2),
                         style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
                 }
                 .clickable(enabled = enabled, role = Role.Button, onClick = onAdd)

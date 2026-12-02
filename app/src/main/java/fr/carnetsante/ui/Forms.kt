@@ -143,6 +143,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
     notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, initialTitle: String = "", initialPractitioner: String = "",
     initialInput: ClinicalInput? = null, pdfs: List<PendingPdf> = emptyList(), onPickPdf: () -> Unit = {}, onDropPdf: (Int) -> Unit = {},
+    attachEnabled: Boolean = true,
     onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
@@ -285,7 +286,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         // Any record may keep its PDFs (chosen here, saved with it); saving never depends on them.
         if (HealthData.isRecord(category) && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Document", style = MaterialTheme.typography.labelLarge)
-            AttachmentSection(pdfs.map { it.name to it.bytes.size.toLong() }, onAdd = onPickPdf, onRemove = onDropPdf)
+            AttachmentSection(pdfs.map { it.name to it.bytes.size.toLong() }, onAdd = onPickPdf, onRemove = onDropPdf, enabled = attachEnabled)
         }
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
     }
