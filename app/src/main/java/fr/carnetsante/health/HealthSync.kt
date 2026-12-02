@@ -15,6 +15,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.time.*
 
+private const val MAX_RECORDS = 100000
+private class HistoryTooLarge : RuntimeException()
+
 class HealthSync(private val context: Context) {
     fun available() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
     private fun client(): HealthConnectClient {
@@ -69,24 +72,29 @@ class HealthSync(private val context: Context) {
                 val nextToken = client.getChangesToken(ChangesTokenRequest(setOf(recordType)))
                 // After a getChanges failure only a recent window is re-read: a new unreadable record must not cost a full-history bisect at every sync.
                 var accessibleStart = if (recentOnly) maxOf(start, (runCatching { Instant.parse(config.lastSync) }.getOrNull() ?: now).minus(Duration.ofDays(7))) else start
+                var collected = 0 // records kept so far, to stop a huge history page by page rather than once it is all in memory
                 suspend fun window(from: Instant, to: Instant): List<Record> {
                     val out = mutableListOf<Record>(); var page: String? = null
                     do {
                         val read = client.readRecords(ReadRecordsRequest(recordType, TimeRangeFilter.between(from, to), pageSize = 500, pageToken = page))
                         out += read.records; page = read.pageToken; currentCoroutineContext().ensureActive()
+                        if (collected + out.size > MAX_RECORDS) throw HistoryTooLarge()
                     } while (page != null)
+                    collected += out.size
                     return out
                 }
-                val result = try { TolerantRead.read(accessibleStart, now, maxFailures = failureBudget, read = { from, to -> window(from, to) }) }
+                // Not an IllegalArgumentException inside the tolerant read, which would take it for an unreadable record.
+                suspend fun tolerant(from: Instant) = try { collected = 0; TolerantRead.read(from, now, maxFailures = failureBudget, read = { a, b -> window(a, b) }) }
+                    catch (e: HistoryTooLarge) { throw IllegalArgumentException("Historique trop volumineux ; réduisez les types sélectionnés.") }
+                val result = try { tolerant(accessibleStart) }
                 catch (e: SecurityException) {
                     if (history || !accessibleStart.isBefore(now.minus(Duration.ofDays(29)))) throw e
                     accessibleStart = now.minus(Duration.ofDays(29))
-                    TolerantRead.read(accessibleStart, now, maxFailures = failureBudget, read = { from, to -> window(from, to) })
+                    tolerant(accessibleStart)
                 }
                 failureBudget = (failureBudget - result.failures).coerceAtLeast(0)
                 // A capped read keeps historyStart as it was: that field is shared by every type and bounds the aggregates.
                 val records = result.items.distinctBy { it.metadata.id }
-                require(records.size <= 100000) { "Historique trop volumineux ; réduisez les types sélectionnés." }
                 val seen = records.map { it.metadata.id }.toSet()
                 repo.update { initial ->
                     require(initial.sync.profileId == config.profileId)
