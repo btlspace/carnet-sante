@@ -104,8 +104,10 @@ private fun practitionerLabel(c: Category) = when (c) {
     // A measure keeps its stored date (even partial, from earlier versions) until its date or time field is changed.
     var dateTouched by remember { mutableStateOf(false) }
     var precision by remember { mutableStateOf(when (prior?.date?.length) { 4 -> Precision.YEAR; 7 -> Precision.MONTH; else -> Precision.DAY }) }
-    var year by remember { mutableStateOf(prior?.date?.takeIf { it.length == 4 || it.length == 7 }?.take(4) ?: LocalDate.now().year.toString()) }
-    var month by remember { mutableStateOf(prior?.date?.takeIf { it.length == 7 }?.substring(5, 7)?.toIntOrNull()?.toString() ?: LocalDate.now().monthValue.toString()) }
+    // Switching an exact old date to « Mois » or « Année » keeps its month and year, not today's.
+    val priorMonth = remember(prior) { Dates.monthYear(prior?.date, LocalDate.now()) }
+    var year by remember { mutableStateOf(priorMonth.year.toString()) }
+    var month by remember { mutableStateOf(priorMonth.monthValue.toString()) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var professional by remember { mutableStateOf(prior?.practitioner.orEmpty()) }
     var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
