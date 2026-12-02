@@ -112,6 +112,10 @@ enum class TagTone { ALERT, ACTIVE, NEUTRAL }
         "H" -> StatusTag("Élevé", TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
         "L" -> StatusTag("Bas", TagTone.ALERT, Icons.Outlined.ArrowDownward, modifier)
         "A" -> StatusTag("Anormal", TagTone.ALERT, Icons.Outlined.PriorityHigh, modifier)
+        // Critical codes from an imported file keep their own wording.
+        "HH" -> StatusTag("Très élevé", TagTone.ALERT, Icons.Outlined.ArrowUpward, modifier)
+        "LL" -> StatusTag("Très bas", TagTone.ALERT, Icons.Outlined.ArrowDownward, modifier)
+        "AA" -> StatusTag("Anormal (critique)", TagTone.ALERT, Icons.Outlined.PriorityHigh, modifier)
         "N" -> if (showNormal) StatusTag("Dans les normes", TagTone.ACTIVE, Icons.Outlined.Check, modifier)
     }
 }
@@ -125,7 +129,7 @@ enum class TagTone { ALERT, ACTIVE, NEUTRAL }
     val scheme = MaterialTheme.colorScheme
     val track = scheme.surfaceContainerHighest; val band = rangeBandColor(); val ring = scheme.surfaceContainerLowest
     val dot = if (result.abnormal()) scheme.error else scheme.onSurface
-    val where = when (result.flag()) { "H" -> "au-dessus de la norme"; "L" -> "en dessous de la norme"; else -> "dans la norme" }
+    val where = when (result.flag()) { "H", "HH" -> "au-dessus de la norme"; "L", "LL" -> "en dessous de la norme"; else -> "dans la norme" }
     val description = "${Clinical.formatResult(result)}, $where ${Clinical.formatRange(result)}"
     Canvas(modifier.fillMaxWidth().height(14.dp).semantics { contentDescription = description }) {
         val bar = 6.dp.toPx(); val top = (size.height - bar) / 2; val radius = CornerRadius(bar / 2)

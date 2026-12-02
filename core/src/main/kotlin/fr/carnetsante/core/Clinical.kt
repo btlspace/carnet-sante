@@ -26,7 +26,7 @@ data class ResultInput(
 ) {
     fun isBlank() = name.isBlank() && value.isBlank()
     fun number(): Double? = value.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() }
-    /** N, L, H or A; blank when nothing can be said. */
+    /** N, L, H or A (or, imported, the critical LL, HH, AA, kept as they are); blank when nothing can be said. */
     fun flag(): String {
         if (interpretation.isNotBlank()) return interpretation
         val v = number() ?: return ""
@@ -34,8 +34,12 @@ data class ResultInput(
         val lo = low.replace(',', '.').toDoubleOrNull(); val hi = high.replace(',', '.').toDoubleOrNull()
         return when { lo == null && hi == null -> ""; lo != null && v < lo -> "L"; hi != null && v > hi -> "H"; else -> "N" }
     }
-    fun abnormal() = flag() in setOf("L", "H", "A")
+    /** Out of range, critical codes included. */
+    fun abnormal() = flag() in ABNORMAL_FLAGS
 }
+
+/** Interpretation codes of an out-of-range result: low, high, abnormal and their critical forms (HL7 v3). */
+val ABNORMAL_FLAGS = setOf("L", "H", "A", "LL", "HH", "AA")
 
 data class ClinicalInput(
     val category: Category, val title: String, val date: String, val notes: String = "", val practitioner: String = "",
@@ -412,7 +416,7 @@ object Clinical {
     /** One printable line per result of a report: "Glycémie à jeun : 1,12 g/L (norme 0,7 – 1,05) · Élevé". */
     fun resultLines(results: List<ResultInput>): List<String> = results.map { r ->
         val range = formatRange(r).let { if (it.isEmpty()) "" else " (norme $it${if (r.unit.isBlank()) "" else " ${r.unit}"})" }
-        val flag = r.flag().takeIf { it in setOf("L", "H", "A") }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
+        val flag = r.flag().takeIf { r.abnormal() }?.let { f -> Vocabulary.interpretations.find { it.code == f }?.label }?.let { " · $it" }.orEmpty()
         "${r.name} : ${formatResult(r)}$range$flag"
     }
     /** "3,5 – 5,0" or "< 5,0", blank without a reference range. */

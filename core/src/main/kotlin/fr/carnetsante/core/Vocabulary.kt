@@ -135,7 +135,8 @@ object Vocabulary {
     val qualitativeValues = listOf("Négatif", "Positif", "Absence", "Présence", "Non détecté", "Détecté", "Normal", "Anormal", "Douteux")
 
     /** HL7 v3 ObservationInterpretation codes used in result flags. */
-    val interpretations = listOf(Option("", "Non précisée"), Option("N", "Normal"), Option("L", "Bas"), Option("H", "Élevé"), Option("A", "Anormal"))
+    val interpretations = listOf(Option("", "Non précisée"), Option("N", "Normal"), Option("L", "Bas"), Option("H", "Élevé"), Option("A", "Anormal"),
+        Option("LL", "Très bas (critique)"), Option("HH", "Très élevé (critique)"), Option("AA", "Anormal (critique)"))
 
     // ---- Examens ----
 

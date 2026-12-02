@@ -268,4 +268,14 @@ class StructuredRecordTest {
         assertTrue(csv[2].contains("\"Bilan — Glycémie\",\"\",\"1,23456\",\"g/L\""), csv[2])
         assertTrue(csv[3].contains("\"Bilan — CRP\",\"<\",\"0,5\",\"mg/L\""), csv[3])
     }
+    @Test fun criticalFlagsCountAsAbnormalAndKeepTheirCode() {
+        fun withFlag(code: String) = Clinical.result(buildJsonObject {
+            put("resourceType", "Observation"); put("code", buildJsonObject { put("text", "Potassium") })
+            put("valueQuantity", buildJsonObject { put("value", 6.8); put("unit", "mmol/L") })
+            putJsonArray("interpretation") { add(buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("code", code) }) } }) }
+        }, "")
+        for (code in listOf("HH", "LL", "AA")) { val r = withFlag(code); assertTrue(r.abnormal(), code); assertEquals(code, r.flag()) }
+        assertEquals(listOf("Potassium : 6,8 mmol/L · Très élevé (critique)"), Clinical.resultLines(listOf(withFlag("HH"))))
+        assertFalse(withFlag("N").abnormal())
+    }
 }
