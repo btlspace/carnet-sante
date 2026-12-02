@@ -47,6 +47,13 @@ class CoreTest {
         assertFailsWith<ImportConflict> { Fhir.apply(first, changed, mapOf("Patient/p" to "parent")) }
         assertEquals(1, Fhir.apply(first, changed, mapOf("Patient/p" to "parent"), replaceConflicts = true).entries.size)
     }
+    @Test fun importedListItemWithoutReferenceLinksNothing() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"p","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"List","id":"l","status":"current","mode":"working","title":"Genou","subject":{"reference":"Patient/p"},"entry":[{"item":{"display":"Radio sans référence"}}]}}]}"""
+        val manual = entry("manual")
+        val imported = Fhir.apply(Snapshot(profiles = listOf(parent), entries = listOf(manual)), Fhir.preview(raw), mapOf("Patient/p" to "parent"))
+        assertEquals("Genou", imported.dossiers.single().title)
+        assertTrue(imported.links.isEmpty(), "Une saisie manuelle a été rattachée au dossier importé : ${imported.links}")
+    }
     @Test fun mixedPatientReferenceIsRejected() {
         val raw = """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"a"}},{"resource":{"resourceType":"Patient","id":"b"}},{"resource":{"resourceType":"Observation","id":"o","status":"final","code":{"text":"x"},"subject":{"reference":"Patient/a"},"derivedFrom":[{"reference":"Patient/b"}]}}]}"""
         assertFailsWith<IllegalArgumentException> { Fhir.preview(raw) }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +55,12 @@ private const val JOURNAL_TAB = 2
     // The search replaces the tab's content and turns the bar into its field; declared after the profile page's handler so it wins.
     var searching by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = searching) { searching = false }
+    // The tab home's state (Résumé or Historique, open page, scroll) is kept while the search or the profile page covers it,
+    // and dropped when another tab or profile is shown, which still opens on its home.
+    val tabStates = rememberSaveableStateHolder()
+    val tabKey = "${ui.selectedProfile}/$tab"
+    var shownTabKey by rememberSaveable { mutableStateOf(tabKey) }
+    LaunchedEffect(tabKey) { if (shownTabKey != tabKey) { tabStates.removeState(shownTabKey); shownTabKey = tabKey } }
     var profileSheet by remember { mutableStateOf(false) }
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
@@ -111,10 +118,12 @@ private const val JOURNAL_TAB = 2
                 }
             } else key(ui.selectedProfile, tab) {
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
-                else when (tab) {
-                    1 -> MeasuresScreen(ui, vm)
-                    JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
-                    else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
+                else tabStates.SaveableStateProvider(tabKey) {
+                    when (tab) {
+                        1 -> MeasuresScreen(ui, vm)
+                        JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
+                        else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
+                    }
                 }
             }
         } }

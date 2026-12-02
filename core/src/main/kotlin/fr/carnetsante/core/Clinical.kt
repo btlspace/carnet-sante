@@ -203,6 +203,10 @@ object Clinical {
                     detail("lot").takeIf { it.isNotEmpty() }?.let { put("lotNumber", it) }
                     if (input.practitioner.isNotBlank()) putJsonArray("performer") { add(buildJsonObject { putJsonObject("actor") { put("display", input.practitioner.trim()) } }) }
                     detail("doseNumber").takeIf { it.isNotEmpty() }?.let { d -> putJsonArray("protocolApplied") { add(buildJsonObject { put("doseNumberString", d) }) } }
+                    detail("nextDose").takeIf { it.isNotEmpty() }?.let { d ->
+                        require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(d) && runCatching { java.time.LocalDate.parse(d) }.isSuccess) { "Prochain rappel : date invalide." }
+                        putJsonArray("extension") { add(buildJsonObject { put("url", NEXT_DOSE_EXTENSION); put("valueDate", d) }) }
+                    }
                 }
                 "Condition" -> {
                     val status = detail("clinicalStatus")
@@ -259,6 +263,14 @@ object Clinical {
     /** Local extension holding a treatment's reminder mode (`on` or `named`); absent when there is no reminder. */
     const val REMINDER_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/reminder"
     const val PRESCRIBED_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/prescribed-medication"
+    /**
+     * Local extension holding the date of a vaccine's next dose (booster), as `valueDate`. R4 puts it in a separate
+     * ImmunizationRecommendation; one date on the injection itself is what a family record needs.
+     */
+    const val NEXT_DOSE_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/next-dose"
+    /** The next dose written with [NEXT_DOSE_EXTENSION], null when absent or unreadable. */
+    fun nextDose(resource: JsonObject): java.time.LocalDate? = resource.array("extension").mapNotNull { it as? JsonObject }
+        .firstOrNull { it.text("url") == NEXT_DOSE_EXTENSION }?.text("valueDate")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
     const val MAX_TIMES = 8
 
     /** "20:00, 08:00,08:00" becomes "08:00,20:00": HH:MM only, sorted, no duplicate, at most [MAX_TIMES]. */
@@ -397,7 +409,7 @@ object Clinical {
                 "reaction" to (r.array("reaction").firstOrNull() as? JsonObject)?.array("manifestation")?.firstOrNull()?.jsonObject?.text("text").orEmpty(),
                 "criticality" to r.text("criticality"), "clinicalStatus" to status("clinicalStatus"), "verification" to status("verificationStatus"))
             "Immunization" -> mapOf("doseNumber" to (r.array("protocolApplied").firstOrNull() as? JsonObject)?.let { it.text("doseNumberString").ifBlank { it.text("doseNumberPositiveInt") } }.orEmpty(),
-                "lot" to r.text("lotNumber"))
+                "lot" to r.text("lotNumber"), "nextDose" to nextDose(r)?.toString().orEmpty())
             "Condition" -> mapOf("conditionKind" to Vocabulary.conditionKinds.find { it.label == (r.array("category").firstOrNull() as? JsonObject)?.text("text") }?.code.orEmpty(),
                 "clinicalStatus" to status("clinicalStatus"), "endDate" to r.text("abatementDateTime"))
             else -> emptyMap()

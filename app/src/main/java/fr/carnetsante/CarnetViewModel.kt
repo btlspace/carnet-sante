@@ -107,6 +107,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             withContext(Dispatchers.Default + NonCancellable) {
                 try { if (reminders.replace(Reminders.schedules(snapshot))) scheduler.apply() } catch (e: Exception) { /* kept until the next change */ }
                 try { StockAlerts.replace(context, Directory.alertDays(snapshot, LocalDate.now())) } catch (e: Exception) { /* kept until the next change */ }
+                try { VaccineAlerts.replace(context, Vaccines.alertDays(snapshot)) } catch (e: Exception) { /* kept until the next change */ }
             }
         } } }
     }

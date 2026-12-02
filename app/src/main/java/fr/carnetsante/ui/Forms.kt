@@ -147,7 +147,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             details = if (structured) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList())
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie."; return }
         onSave(input)
-        val switchedOn = category == Category.TREATMENT && input.details["reminder"] in Reminders.MODES && prior?.let { Clinical.details(it)["reminder"] } !in Reminders.MODES
+        val switchedOn = (category == Category.TREATMENT && input.details["reminder"] in Reminders.MODES && prior?.let { Clinical.details(it)["reminder"] } !in Reminders.MODES) ||
+            (category == Category.VACCINE && !input.details["nextDose"].isNullOrEmpty() && prior?.let { Clinical.details(it)["nextDose"] }.isNullOrEmpty())
         if (notificationsOff && switchedOn) onAllowNotifications()
     }
 

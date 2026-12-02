@@ -82,6 +82,17 @@ import fr.carnetsante.core.*
 
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
 private fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
+/** « Rappel en retard depuis le 20 oct. 2026 », « Rappel dans 12 jours, le 14 déc. 2026 », « Rappel aujourd'hui ». */
+internal fun boosterText(due: VaccineDue, today: LocalDate): String {
+    val date = Dates.display(due.date.toString(), short = true)
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, due.date)
+    return when {
+        days < 0 -> "Rappel en retard depuis le $date"
+        days == 0L -> "Rappel prévu aujourd'hui"
+        days == 1L -> "Rappel prévu demain"
+        else -> "Rappel dans $days jours, le $date"
+    }
+}
 
 private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onOpen: (String) -> Unit) {
     val today = LocalDate.now(); val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
@@ -110,6 +121,19 @@ private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup:
                         }
                     },
                 )
+            }
+        }
+    }
+    val boosters = Vaccines.soon(ui.snapshot, ui.selectedProfile, today)
+    if (boosters.isNotEmpty()) item("boosters") {
+        CarnetCard {
+            Text("RAPPELS DE VACCINS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp))
+            boosters.forEachIndexed { index, due ->
+                if (index > 0) RowDivider()
+                val tone = Category.VACCINE.tone()
+                ListRow(due.entry.title, supporting = boosterText(due, today), onClick = { onOpen(due.entry.id) },
+                    leading = { IconBadge(Category.VACCINE.icon, if (due.overdue(today)) Tone(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) else tone) })
             }
         }
     }

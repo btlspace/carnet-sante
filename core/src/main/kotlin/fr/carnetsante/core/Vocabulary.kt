@@ -239,6 +239,7 @@ object Vocabulary {
         Category.VACCINE -> listOf(
             FieldSpec("doseNumber", "Dose", FieldKind.SUGGEST, doseNumbers),
             FieldSpec("lot", "Numéro de lot", FieldKind.TEXT, supporting = "Inscrit sur l'étiquette collée dans le carnet de vaccination"),
+            FieldSpec("nextDose", "Prochain rappel", FieldKind.DATE, supporting = "Facultatif : une notification discrète vous le rappellera"),
         )
         Category.CONDITION -> listOf(
             FieldSpec("conditionKind", "Nature", FieldKind.CHOICE, conditionKinds, "disease"),

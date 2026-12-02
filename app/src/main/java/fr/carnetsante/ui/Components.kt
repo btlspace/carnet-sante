@@ -204,7 +204,7 @@ private object PastOrToday : SelectableDates {
     )
     if (open) {
         val now = LocalDate.now().year
-        val years = minOf(1900, value?.year ?: now)..maxOf(now + if (pastOnly) 0 else 5, value?.year ?: now)
+        val years = minOf(1900, value?.year ?: now)..maxOf(now + if (pastOnly) 0 else 25, value?.year ?: now) // an adult dTP booster comes 20 years later
         val state = rememberDatePickerState(
             initialSelectedDateMillis = value?.let(Dates::toPickerMillis), yearRange = years,
             selectableDates = if (pastOnly) PastOrToday else DatePickerDefaults.AllDates,

@@ -55,6 +55,8 @@ import fr.carnetsante.core.*
                 val partial = value.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
                 DateField(spec.label, Dates.parseDay(value), { onChange(spec.key, it?.toString().orEmpty()) }, allowClear = true, placeholder = "Facultatif",
                     pastOnly = !Dates.futureAllowed(category, spec.key), supporting = partial?.let { "Date enregistrée : $it" })
+                if (spec.key == "nextDose" && value.isNotEmpty() && notificationsOff)
+                    Notice("Les notifications sont désactivées : ce rappel ne s'affichera pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
             }
         }
     }
