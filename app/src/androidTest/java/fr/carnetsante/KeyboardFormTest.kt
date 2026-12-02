@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -81,5 +83,28 @@ class KeyboardFormTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals("Le second retour quitte la page", 1, dismissed) }
+    }
+
+    /** Some keyboards close on back and still let the dialog see that press: it must not leave the form either. */
+    @Test fun backArrivingRightAfterTheKeyboardLeftKeepsTheForm() {
+        var dismissed = 0
+        var keyboard: SoftwareKeyboardController? = null
+        compose.setContent { CarnetTheme { FullScreenDialog("Formulaire", onDismiss = { dismissed++ }, confirmLabel = "Enregistrer") {
+            ProbeKeyboard()
+            keyboard = LocalSoftwareKeyboardController.current
+            var name by remember { mutableStateOf("") }
+            Field("Nom", name, { name = it })
+        } } }
+        compose.onNodeWithText("Nom").performClick()
+        assumeTrue("Pas de clavier logiciel sur cet appareil", waitForKeyboard(true))
+        compose.runOnUiThread { keyboard!!.hide() }
+        assertTrue(waitForKeyboard(false))
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals("Un retour juste après la fermeture du clavier ne quitte pas la page", 0, dismissed) }
+        Thread.sleep(600)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(1, dismissed) }
     }
 }
