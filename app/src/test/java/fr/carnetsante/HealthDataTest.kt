@@ -1,7 +1,10 @@
 package fr.carnetsante
 
 import fr.carnetsante.core.*
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import fr.carnetsante.health.ExerciseTypes
 import fr.carnetsante.ui.HealthData
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.*
@@ -232,5 +235,28 @@ class HealthDataTest {
         assertEquals(listOf("d1"), HealthData.dossierChoices(s, weight).map { it.id })
         assertEquals(emptyList<Dossier>(), HealthData.dossierChoices(s, pulse))
         assertEquals(listOf("d1", "d2"), HealthData.dossierChoices(s, visit).map { it.id })
+    }
+
+    private fun session(title: String, payload: String, minutes: String = "45"): Entry {
+        val e = span("ExerciseSession", "2026-12-01T10:00:00+01:00", "2026-12-01T10:45:00+01:00", minutes, "Montre")
+        val ext = JsonObject(mapOf("url" to JsonPrimitive("https://carnet.invalid/fhir/StructureDefinition/health-connect-record"), "valueString" to JsonPrimitive(payload)))
+        return e.copy(title = title, resource = JsonObject(e.resource + ("extension" to JsonArray(listOf(ext)))))
+    }
+
+    @Test fun exerciseNameFallsBackToType() {
+        val running = """{"exerciseType":${ExerciseSessionRecord.EXERCISE_TYPE_RUNNING}}"""
+        assertEquals("Course à pied", HealthData.exerciseName(session("Séance d’activité", running)))
+        // Sessions read before the fix may carry the generic title with a straight apostrophe.
+        assertEquals("Course à pied", HealthData.exerciseName(session("Séance d'activité", running)))
+        assertEquals("Course à pied", HealthData.exerciseName(session("", running)))
+        assertEquals("Footing du dimanche", HealthData.exerciseName(session("Footing du dimanche", running)))
+        assertEquals(ExerciseTypes.FALLBACK, HealthData.exerciseName(session("Séance d’activité", "{}")))
+    }
+
+    @Test fun summaryOfASession() {
+        val full = session("Course", """{"exerciseType":56,"activeCalories":312.4,"totalCalories":400.0,"distance":5230.0,"metrics":true}""")
+        assertEquals("45 min · 312 kcal · 5,2 km", HealthData.summary(full))
+        assertEquals("1 h 10 · 400 kcal", HealthData.summary(session("Vélo", """{"totalCalories":400.0}""", minutes = "70")))
+        assertEquals("45 min", HealthData.summary(session("Yoga", "{}")))
     }
 }

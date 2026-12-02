@@ -1,6 +1,7 @@
 package fr.carnetsante.ui
 
 import fr.carnetsante.core.*
+import fr.carnetsante.health.ExerciseTypes
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 import java.time.LocalDate
@@ -119,11 +120,32 @@ object HealthData {
         val type = measureType(entry)
         val value = Clinical.value(entry)
         val parts = rawValues(entry)
+        if (type == "ExerciseSession") exerciseSummary(entry).takeIf { it.isNotBlank() }?.let { return it }
         return when {
             value != null -> display(type, value, Clinical.unit(entry))
             parts.size == 2 -> "${number(parts[0])} / ${number(parts[1])} mmHg"
             else -> Clinical.summary(entry)
         }
+    }
+
+    /** Duration of an exercise session in minutes: the value entered or read, otherwise the length of its period. */
+    fun exerciseMinutes(entry: Entry): Double? = Clinical.value(entry) ?: Exercise.details(entry).minutes.takeIf { it > 0 }?.toDouble()
+
+    /** Name of a session: the source app's title, or its type in French when the title is blank or only the generic « Séance d’activité ». */
+    fun exerciseName(entry: Entry): String {
+        val title = entry.title.trim()
+        val generic = title.isBlank() || title.replace('\'', '’').equals(ExerciseTypes.FALLBACK, ignoreCase = true)
+        return if (generic) ExerciseTypes.label(Exercise.details(entry).type) else title
+    }
+
+    /** "45 min · 312 kcal · 5,2 km": duration, calories and distance of a session, missing parts left out. */
+    fun exerciseSummary(entry: Entry): String {
+        val d = Exercise.details(entry)
+        return listOfNotNull(
+            exerciseMinutes(entry)?.let { display("ExerciseSession", it) },
+            d.calories?.let { "${Math.round(it)} kcal" },
+            d.distanceMeters?.takeIf { it > 0 }?.let { "${number(it / 1000, 1)} km" },
+        ).joinToString(" · ")
     }
 
     /** Numeric measures and activities that do not map to a known type (imported FHIR observations), grouped by title and unit. */
