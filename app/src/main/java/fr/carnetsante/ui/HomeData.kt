@@ -1,0 +1,85 @@
+package fr.carnetsante.ui
+
+import fr.carnetsante.BackupAdvice
+import fr.carnetsante.core.*
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+
+/** The low stocks of the selected profile, for the Journal. */
+fun lowStocks(snapshot: Snapshot, profileId: String, today: LocalDate = LocalDate.now()): List<Pair<DirectoryCard, StockStatus>> =
+    Directory.cards(snapshot, DirectoryKind.MEDICATION, profileId).mapNotNull { c -> Directory.stock(c, today)?.takeIf { it.low }?.let { c to it } }
+
+/** One row of « À surveiller ». */
+sealed interface HomeAlert {
+    data class LowStock(val card: DirectoryCard, val stock: StockStatus) : HomeAlert
+    data class AbnormalReport(val report: Entry, val count: Int) : HomeAlert
+    data class Booster(val due: VaccineDue) : HomeAlert
+    data object NotificationsOff : HomeAlert
+    data class Backup(val advice: BackupAdvice) : HomeAlert
+}
+
+/** A tile of « En un coup d'œil ». [points] are the last 30 days, as `HealthData.chartPoints` returns them. */
+data class HomeTile(val type: String, val value: String, val date: String, val points: List<Pair<LocalDate, List<Double>>>)
+
+/** Planned doses answered « completed » over planned doses, or the number of intakes noted when nothing is planned. */
+data class IntakeWeek(val taken: Int, val planned: Int, val noted: Int)
+
+/** What the home page shows, computed from the vault: pure functions, nothing reads the clock. */
+object HomeData {
+    const val ALERT_ROWS = 4
+    const val TILES = 4
+    const val REPORT_DAYS = 30L
+    const val TILE_DAYS = 30L
+    private const val WEEK_DAYS = 7L
+
+    /** « Bonjour Sam »: the first word of the profile name, or just « Bonjour » when it is blank. */
+    fun greeting(name: String): String = name.trim().split(Regex("\\s+")).firstOrNull { it.isNotEmpty() }?.let { "Bonjour $it" } ?: "Bonjour"
+
+    /** The rows of « À surveiller », all of them in display order: low stocks, abnormal report, boosters, notifications, backup. */
+    fun alerts(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, notificationsOn: Boolean, backup: BackupAdvice): List<HomeAlert> {
+        val out = mutableListOf<HomeAlert>()
+        lowStocks(snapshot, profileId, today).forEach { (card, stock) -> out += HomeAlert.LowStock(card, stock) }
+        HealthData.latestAbnormalReport(snapshot, profileId)?.let { (report, count) ->
+            val day = localDay(report.date, zone)
+            if (day != null && !day.isBefore(today.minusDays(REPORT_DAYS))) out += HomeAlert.AbnormalReport(report, count)
+        }
+        Vaccines.soon(snapshot, profileId, today).forEach { out += HomeAlert.Booster(it) }
+        if (!notificationsOn && Reminders.schedules(snapshot).any { it.profileId == profileId }) out += HomeAlert.NotificationsOff
+        if (backup != BackupAdvice.NONE) out += HomeAlert.Backup(backup)
+        return out
+    }
+
+    /** The tiles of « En un coup d'œil »: measure types read in the last [TILE_DAYS] days, most recent first, at most [TILES]. */
+    fun tiles(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId): List<HomeTile> {
+        val from = today.minusDays(TILE_DAYS)
+        val candidates = (HealthData.vitalTypes + listOf("Steps", "ExerciseSession")).mapNotNull { type ->
+            val list = HealthData.series(snapshot, profileId, type)
+            val last = list.firstOrNull() ?: return@mapNotNull null
+            if (list.none { e -> HealthData.day(e, zone)?.let { !it.isBefore(from) } == true }) return@mapNotNull null
+            val all = HealthData.chartPoints(list.take(2000), zone, sum = HealthData.summed(type))
+            val (value, day) = if (type == "ExerciseSession") {
+                listOfNotNull(HealthData.exerciseName(last), HealthData.exerciseMinutes(last)?.let { HealthData.display(type, it) }).joinToString(" · ") to HealthData.day(last, zone)
+            } else if (type == "Steps") {
+                all.lastOrNull()?.let { (d, v) -> HealthData.display(type, v.first()) to d } ?: return@mapNotNull null
+            } else HealthData.summary(last) to HealthData.day(last, zone)
+            if (day == null) return@mapNotNull null
+            (HealthData.instant(last) ?: java.time.Instant.EPOCH) to HomeTile(type, value, if (day == today) "Aujourd'hui" else Dates.display(day.toString(), short = true), all.filter { !it.first.isBefore(from) })
+        }
+        return candidates.sortedByDescending { it.first }.take(TILES).map { it.second }
+    }
+
+    /** The week ending [today]: doses answered « completed » over doses planned, and the intakes noted in these 7 local days. */
+    fun intakeWeek(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId): IntakeWeek {
+        val days = (WEEK_DAYS - 1 downTo 0L).map { today.minusDays(it) }
+        val doses = days.flatMap { Reminders.dueOn(snapshot, profileId, it, zone) }
+        val taken = doses.count { d -> d.intake?.let { Journal.details(it)["intakeStatus"] } == "completed" }
+        val window = days.toSet()
+        val noted = snapshot.entries.count { it.active && it.profileId == profileId && it.category == Category.INTAKE && localDay(it.date, zone) in window }
+        return IntakeWeek(taken, doses.size, noted)
+    }
+
+    /** The local day of a stored date: an instant is read in [zone], a bare day is that day; null when unreadable. */
+    private fun localDay(value: String, zone: ZoneId): LocalDate? =
+        runCatching { OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDate() }.getOrNull() ?: Dates.parseDay(value)
+}
