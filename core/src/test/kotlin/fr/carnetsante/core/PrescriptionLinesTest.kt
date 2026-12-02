@@ -66,4 +66,82 @@ class PrescriptionLinesTest {
         val title = Prescriptions.defaultTitle(List(10) { PrescriptionLine("Médicament numéro $it") })
         assertTrue(title.length <= 81 && title.endsWith("…"), title)
     }
+
+    private fun threeLines() = Clinical.create("p", ClinicalInput(Category.PRESCRIPTION, "", "2026-11-12", practitioner = "Dr Martin", lines = listOf(
+        PrescriptionLine("Lévothyrox 75 µg", "1 comprimé", "1 fois par jour", "3 mois", 2, "le matin à jeun"),
+        PrescriptionLine("Paracétamol 1 g", "1 comprimé si douleur", "3 fois par jour maximum", "5 jours"),
+        PrescriptionLine("Vitamine D", "1 ampoule", "", "", 1),
+    )), id = "ord1")
+
+    private fun exported(e: Entry): List<JsonObject> {
+        val bundle = Fhir.export(Snapshot(profiles = listOf(Profile("p", "Patient fictif", "1980-01-01")), entries = listOf(e)), Selection("p"))
+        return bundle.array("entry").map { it.jsonObject.obj("resource") }.filter { it.text("resourceType") == "MedicationRequest" }
+    }
+
+    @Test fun exportWritesOneRequestPerLineInOneGroup() {
+        val requests = exported(threeLines())
+        assertEquals(listOf("ord1", "ord1-2", "ord1-3"), requests.map { it.text("id") })
+        assertEquals(setOf("ord1"), requests.map { it.obj("groupIdentifier").text("value") }.toSet())
+        assertTrue(requests.none { it.containsKey("contained") })
+        assertTrue(requests.none { r -> r.array("extension").any { it.jsonObject.text("url") == Clinical.PRESCRIBED_EXTENSION } })
+        assertEquals(listOf("Lévothyrox 75 µg", "Paracétamol 1 g", "Vitamine D"), requests.map { it.obj("medicationCodeableConcept").text("text") })
+        fun duration(r: JsonObject) = r.array("extension").map { it.jsonObject }.filter { it.text("url") == Prescriptions.DURATION_EXTENSION }.map { it.text("valueString") }
+        assertEquals(listOf(listOf("3 mois"), listOf("5 jours"), emptyList()), requests.map(::duration))
+        assertEquals(listOf("1 comprimé", "1 comprimé si douleur", "1 ampoule"), requests.map { it.array("dosageInstruction").single().jsonObject.text("text") })
+        assertEquals(listOf("2", "", "1"), requests.map { it.obj("dispenseRequest").text("numberOfRepeatsAllowed") })
+        assertEquals("le matin à jeun", requests[0].array("dosageInstruction").single().jsonObject.text("patientInstruction"))
+        assertEquals("", requests[1].array("dosageInstruction").single().jsonObject.text("patientInstruction"))
+        assertEquals(listOf("1 fois par jour", "3 fois par jour maximum", ""), requests.map { it.array("dosageInstruction").single().jsonObject.obj("timing").obj("code").text("text") })
+    }
+
+    @Test fun legacyPrescriptionStillExportsOneRequestPerName() {
+        val requests = exported(legacy())
+        assertEquals(listOf("old", "old-2"), requests.map { it.text("id") })
+        assertEquals(listOf("Lévothyrox", "Vitamine D"), requests.map { it.obj("medicationCodeableConcept").text("text") })
+        assertEquals("1 cp le matin", requests[0].array("dosageInstruction").single().jsonObject.text("text"))
+        assertFalse(requests[1].containsKey("dosageInstruction"))
+        assertTrue(requests.none { r -> r.array("extension").any { it.jsonObject.text("url") == Clinical.PRESCRIBED_EXTENSION } })
+    }
+
+    @Test fun negativeRenewalsAreClamped() {
+        val e = Clinical.create("p", ClinicalInput(Category.PRESCRIPTION, "", "2026-11-12", lines = listOf(PrescriptionLine("A", renewals = -3))))
+        assertEquals(0, Prescriptions.lines(e).single().renewals)
+        assertEquals("non renouvelable", Prescriptions.summary(PrescriptionLine("A", renewals = -3)))
+    }
+
+    @Test fun defaultTitleDoesNotSplitASurrogatePair() {
+        val title = Prescriptions.defaultTitle(listOf(PrescriptionLine("x".repeat(66) + "\uD83D\uDC8A" + "yyy")))
+        assertTrue(title.endsWith("…"))
+        assertTrue(!title.dropLast(1).last().isHighSurrogate(), title)
+    }
+
+    @Test fun durationGivesEndDate() {
+        assertEquals("2027-02-12", Prescriptions.endDate("2026-11-12", "3 mois"))
+        assertEquals("2026-11-22", Prescriptions.endDate("2026-11-12", "10 jours"))
+        assertEquals("2026-11-26", Prescriptions.endDate("2026-11-12", "2 semaines"))
+        assertEquals("2027-11-12", Prescriptions.endDate("2026-11-12", "1 an"))
+        assertEquals("2026-11-19", Prescriptions.endDate("2026-11-12", "Pendant 7 J"))
+        assertEquals("2028-11-12", Prescriptions.endDate("2026-11-12", "2 Années"))
+        assertEquals("2026-12-10", Prescriptions.endDate("2026-11-12", "4 sem"))
+        assertEquals("2026-11-22", Prescriptions.endDate("2026-11-12T08:00:00+01:00", "10j"))
+    }
+
+    @Test fun unreadableDurationGivesNoEndDate() {
+        assertNull(Prescriptions.endDate("2026-11-12", "jusqu'à nouvel ordre"))
+        assertNull(Prescriptions.endDate("2026-11-12", ""))
+        assertNull(Prescriptions.endDate("2026-11-12", "1,5 mois"))
+        assertNull(Prescriptions.endDate("2026-11-12", "0 jour"))
+        assertNull(Prescriptions.endDate("2026-11", "3 mois"))
+        assertNull(Prescriptions.endDate("", "3 mois"))
+    }
+
+    @Test fun treatmentInputCopiesTheLine() {
+        val e = threeLines()
+        val input = Prescriptions.treatmentInput(e, Prescriptions.lines(e)[0])
+        assertEquals(Category.TREATMENT, input.category)
+        assertEquals("Lévothyrox 75 µg", input.title); assertEquals("2026-11-12", input.date); assertEquals("Dr Martin", input.practitioner)
+        assertEquals(mapOf("dose" to "1 comprimé", "frequency" to "1 fois par jour", "endDate" to "2027-02-12"), input.details)
+        val bare = Prescriptions.treatmentInput(e, PrescriptionLine("Vitamine D"))
+        assertEquals(emptyMap(), bare.details)
+    }
 }

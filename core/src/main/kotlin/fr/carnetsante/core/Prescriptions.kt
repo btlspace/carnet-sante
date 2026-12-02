@@ -33,13 +33,16 @@ object Prescriptions {
         val names = lines.map { it.medication.trim() }.filter { it.isNotEmpty() }
         if (names.isEmpty()) return "Ordonnance"
         val title = "Ordonnance · " + names.joinToString(", ")
-        return if (title.length > 80) title.take(80).trimEnd() + "…" else title
+        if (title.length <= 80) return title
+        // Never end on the first half of a surrogate pair.
+        val cut = if (title[79].isHighSurrogate()) 79 else 80
+        return title.take(cut).trimEnd() + "…"
     }
 
     /** The line's rules on one line: dose · frequency · duration · renewals · instructions, empty parts skipped. */
     fun summary(line: PrescriptionLine): String = listOf(
         line.dose, line.frequency, line.duration,
-        when (line.renewals) { 0 -> "non renouvelable"; 1 -> "1 renouvellement"; else -> "${line.renewals} renouvellements" },
+        when (line.renewals.coerceAtLeast(0)) { 0 -> "non renouvelable"; 1 -> "1 renouvellement"; else -> "${line.renewals} renouvellements" },
         line.instructions,
     ).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" · ")
 
@@ -48,7 +51,7 @@ object Prescriptions {
      * the title and the former `posology`, `renewals` and `medications` details.
      */
     internal fun resolve(input: ClinicalInput): List<PrescriptionLine> {
-        val given = input.lines.filterNot { it.isBlank() }
+        val given = input.lines.filterNot { it.isBlank() }.map { if (it.renewals < 0) it.copy(renewals = 0) else it }
         val lines = if (input.lines.isNotEmpty()) given else {
             val title = input.title.trim()
             val others = input.details["medications"].orEmpty().lines().map { it.trim() }
@@ -74,6 +77,34 @@ object Prescriptions {
         if (line.renewals > 0) putJsonObject("dispenseRequest") { put("numberOfRepeatsAllowed", line.renewals) }
         val duration = line.duration.trim()
         if (duration.isNotEmpty()) putJsonArray("extension") { add(buildJsonObject { put("url", DURATION_EXTENSION); put("valueString", duration) }) }
+    }
+
+    private val durationPattern = Regex("""(?:^|\s)(\d+)\s*(jours?|j|semaines?|sem|mois|ans?|annees?)(?:\s|$)""")
+    private val fullDay = Regex("""^(\d{4}-\d{2}-\d{2})(?:T.*)?$""")
+
+    /** The ISO end date of a course starting on [start] (a full day) and lasting [duration] (« 3 mois », « 10 jours »...), or null. */
+    fun endDate(start: String, duration: String): String? {
+        val from = fullDay.matchEntire(start.trim())?.groupValues?.get(1)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return null
+        if (Regex("""\d[.,]\d""").containsMatchIn(duration)) return null
+        val match = durationPattern.find(Vocabulary.key(duration)) ?: return null
+        val amount = match.groupValues[1].toLongOrNull()?.takeIf { it in 1..1200 } ?: return null
+        val unit = match.groupValues[2]
+        return when {
+            unit.startsWith("j") -> from.plusDays(amount)
+            unit.startsWith("s") -> from.plusWeeks(amount)
+            unit == "mois" -> from.plusMonths(amount)
+            else -> from.plusYears(amount)
+        }.toString()
+    }
+
+    /** A treatment prefilled from [line] of the prescription [entry]: same medication, dose, frequency and, when the duration is readable, end date. */
+    fun treatmentInput(entry: Entry, line: PrescriptionLine): ClinicalInput {
+        val details = buildMap {
+            line.dose.trim().takeIf { it.isNotEmpty() }?.let { put("dose", it) }
+            line.frequency.trim().takeIf { it.isNotEmpty() }?.let { put("frequency", it) }
+            endDate(entry.date, line.duration)?.let { put("endDate", it) }
+        }
+        return ClinicalInput(Category.TREATMENT, line.medication.trim(), entry.date, practitioner = entry.practitioner, details = details)
     }
 
     private fun read(r: JsonObject): PrescriptionLine {
