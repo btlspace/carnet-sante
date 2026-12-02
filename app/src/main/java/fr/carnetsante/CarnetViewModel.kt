@@ -28,6 +28,8 @@ data class UiState(
     val selectedProfile: String = "", val message: String? = null, val preview: ImportPreview? = null,
     val pendingPdf: PendingPdf? = null, val viewer: File? = null, val restoreFile: File? = null,
     val reminderPrompt: ReminderPrompt? = null, val reminderAccess: ReminderAccess = ReminderAccess(),
+    /** A Health Connect exchange runs in the background: the app stays usable, only a thin banner says so. [syncStep] names the type being read. */
+    val syncing: Boolean = false, val syncStep: String = "",
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
@@ -51,6 +53,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var collector: Job? = null
     private var operation: Job? = null
     private var unlocking: Job? = null
+    private var syncJob: Job? = null
     private var epoch = 0
     private var input: Triple<Uri, String, String>? = null
     private var prompt: ReminderPrompt? = null
@@ -143,7 +146,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
     fun lock() {
-        epoch++; operation?.cancel(); unlocking?.cancel(); collector?.cancel(); prompt = null; mutableHealthRequest.value = null
+        epoch++; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         val prior = repository; repository = null; master?.fill(0); master = null
         ui.value.pendingPdf?.bytes?.fill(0)
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
@@ -328,6 +331,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun restore(password: CharArray) = runTask { old ->
+        // The background exchange writes into the vault being replaced: stopped first.
+        stopSync()
         val restoreEpoch = epoch
         var staged: VaultRepository? = null
         var stage: File? = null
@@ -366,9 +371,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** The permission screen has been answered: exchange right away when the vault is open and linked. */
     fun healthPermissionsAnswered() {
         val state = ui.value
-        if (state.unlocked && state.snapshot.sync.profileId.isNotEmpty()) sync() else message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.")
+        // An exchange begun under the former permissions starts again with the new ones.
+        if (state.unlocked && state.snapshot.sync.profileId.isNotEmpty()) { val expected = epoch; viewModelScope.launch { stopSync(); if (expected == epoch) sync() } } else message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.")
     }
     fun configureHealth(config: SyncConfig, askPermission: Boolean = false) = runTask { repo ->
+        // An exchange under the former settings would write for a profile or types no longer chosen.
+        stopSync()
         var saved = config
         repo.update { old ->
             val changed = old.sync.profileId != config.profileId || old.sync.readTypes != config.readTypes || old.sync.readHistory != config.readHistory
@@ -378,7 +386,28 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (!askPermission || config.profileId.isEmpty()) message("Réglages enregistrés. Autorisez les échanges dans Health Connect.")
         else health.permissions(saved).let { if (it.isEmpty()) message("Choisissez au moins un type de donnée.") else mutableHealthRequest.value = it }
     }
-    fun sync() = runTask { repo -> message(health.sync(repo)) }
+    /**
+     * Exchanges with Health Connect in the background, outside [runTask]: [UiState.busy] stays false, so every screen stays usable
+     * while it runs. Each write goes through [VaultRepository.update], which applies it to the latest state: the user's own changes
+     * made meanwhile are kept. Does nothing while an exchange already runs.
+     */
+    fun sync() {
+        val repo = repository ?: return
+        if (!ui.value.unlocked || syncJob?.isActive == true) return
+        val expected = epoch
+        mutableUi.update { it.copy(syncing = true, syncStep = "") }
+        syncJob = viewModelScope.launch {
+            try {
+                val result = health.sync(repo) { step -> if (expected == epoch) mutableUi.update { it.copy(syncStep = step) } }
+                if (expected == epoch && repository === repo) message(result)
+            }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (expected == epoch && repository === repo) message(safeError(e)) }
+            finally { if (expected == epoch) mutableUi.update { it.copy(syncing = false, syncStep = "") } }
+        }
+    }
+    /** Cancels the background exchange and waits until it no longer writes. */
+    private suspend fun stopSync() { syncJob?.cancelAndJoin(); syncJob = null }
     private fun safeError(error: Exception): String = when (error) {
         is ImportConflict -> "Conflit d'import : activez « Remplacer les versions différentes » si vous souhaitez les remplacer."
         is javax.crypto.AEADBadTagException -> "Phrase secrète incorrecte ou sauvegarde altérée."

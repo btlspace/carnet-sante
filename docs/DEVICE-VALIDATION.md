@@ -101,3 +101,10 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 
 Distribution familiale : valider les autorisations HC sur chaque appareil. Pour une publication Play ultérieure, compléter les déclarations de types de données et de confidentialité avant distribution.
+
+## Synchronisation en arrière-plan (2026-12-02)
+
+- [ ] Présentation, étape Health Connect, « Tout autoriser » : la ligne « Synchronisation en cours en arrière-plan » s'affiche et « Continuer »/« Passer » restent actifs.
+- [ ] Pendant la synchro : naviguer, ajouter une mesure ou une note ; la ligne sous la barre du haut nomme le type lu ; la saisie est toujours là à la fin.
+- [ ] Verrouiller pendant la synchro puis déverrouiller : pas d'erreur, la synchro repart.
+- [ ] Message de fin de synchro affiché une fois terminée.

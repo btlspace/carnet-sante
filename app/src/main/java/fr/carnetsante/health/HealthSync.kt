@@ -32,7 +32,8 @@ class HealthSync(private val context: Context) {
         config.writeTypes.forEach { HealthMapper.types[it]?.let { type -> add(HealthPermission.getWritePermission(type)) } }
         if (config.readHistory && historyAvailable()) add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
     }
-    suspend fun sync(repo: VaultRepository): String {
+    /** [onStep] receives the name of the type being read, then of the writing step, for the background banner. */
+    suspend fun sync(repo: VaultRepository, onStep: (String) -> Unit = {}): String {
         val client = client(); val config = repo.state.value.sync
         require(config.profileId.isNotEmpty()) { "Associez d'abord un profil à Health Connect." }
         val granted = client.permissionController.getGrantedPermissions()
@@ -48,6 +49,7 @@ class HealthSync(private val context: Context) {
             currentCoroutineContext().ensureActive()
             val recordType = HealthMapper.types[type] ?: continue
             if (HealthPermission.getReadPermission(recordType) !in granted) continue
+            onStep(measures.firstOrNull { it.type == type }?.label ?: type)
             if (type in DailySummary.types) { readDaily(client, repo, config, type, history, start, now); continue }
             var token = repo.state.value.sync.tokens[type]
             var fullRead = token == null; var recentOnly = false
@@ -58,13 +60,15 @@ class HealthSync(private val context: Context) {
                     repo.update { initial ->
                         require(initial.sync.profileId == config.profileId)
                         var next = initial
+                        // Upserts are merged in batches; a deletion first flushes the upserts before it, so that the order is kept.
+                        val batch = mutableListOf<Record>()
                         changes.changes.forEach { change ->
-                            next = when (change) {
-                                is UpsertionChange -> upsert(next, change.record, config.profileId)
-                                is DeletionChange -> SyncPolicy.sourceDeleted(next, config.profileId, change.recordId)
-                                else -> next
+                            when (change) {
+                                is UpsertionChange -> batch += change.record
+                                is DeletionChange -> { next = upsertAll(next, batch, config.profileId); batch.clear(); next = SyncPolicy.sourceDeleted(next, config.profileId, change.recordId) }
                             }
                         }
+                        next = upsertAll(next, batch, config.profileId)
                         next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to changes.nextChangesToken)))
                     }
                     token = changes.nextChangesToken
@@ -105,12 +109,13 @@ class HealthSync(private val context: Context) {
                         val time = runCatching { Instant.parse(e.date) }.getOrNull()
                         if (e.profileId == config.profileId && e.source == Source.HEALTH_CONNECT && e.healthType == type && time != null && !time.isBefore(accessibleStart) && time.isBefore(now) && e.sourceKey !in seen) e.copy(active = false) else e
                     })
-                    records.forEach { next = upsert(next, it, config.profileId) }
+                    next = upsertAll(next, records, config.profileId)
                     next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly || !result.complete) next.sync.historyStart else accessibleStart.toString()))
                 }
                 if (!result.complete) partialTypes += type else if (result.skipped > 0) skippedTypes += type
             }
         }
+        onStep("Envoi vers Health Connect")
         val writeErrors = mutableListOf<String>()
         for (entry in repo.state.value.entries) {
             if (!SyncPolicy.canPublish(entry, entry.healthType, config) || entry.version <= entry.publishedVersion) continue
@@ -154,12 +159,10 @@ class HealthSync(private val context: Context) {
         val label = try { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(packageName, 0)).toString() } catch (e: PackageManager.NameNotFoundException) { null }
         appLabels[packageName] = label; label
     }
-    private fun upsert(state: Snapshot, record: Record, profile: String): Snapshot {
-        if (record.metadata.dataOrigin.packageName == context.packageName) return state
-        val prior = state.entries.find { it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.sourceKey == record.metadata.id }
-        val entry = HealthMapper.fromRecord(record, profile).copy(id = prior?.id ?: newId(), sourceLabel = SourceNames.label(record.metadata.dataOrigin.packageName, ::appLabel))
-        return state.copy(entries = state.entries.filterNot { it.id == entry.id } + entry)
-    }
+    /** Records written by other apps, merged in one pass (records of this app are its own entries, already in the vault). */
+    private fun upsertAll(state: Snapshot, records: List<Record>, profile: String): Snapshot = SyncPolicy.upsertAll(state, profile,
+        records.filter { it.metadata.dataOrigin.packageName != context.packageName }
+            .map { HealthMapper.fromRecord(it, profile).copy(sourceLabel = SourceNames.label(it.metadata.dataOrigin.packageName, ::appLabel)) })
     /**
      * Steps and heart rate: one summary per local day, aggregated by Health Connect, instead of every record and sample.
      * Steps written by this app are subtracted; the heart rate average, minimum and maximum include the records this app published.
