@@ -27,6 +27,25 @@ class VaultIntegrationTest {
         job.cancelAndJoin()
         assertFalse(file.exists())
     }
+    @Test fun summaryPdfRendersEverySection() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entries = (1..60).map { i ->
+            val input = when (i % 4) {
+                0 -> ClinicalInput(Category.ALLERGY, "Allergie $i", "2010", details = mapOf("reaction" to "Urticaire"))
+                1 -> ClinicalInput(Category.TREATMENT, "Traitement $i", "2026-01-01", details = mapOf("status" to "active", "dose" to "1 comprimé"))
+                2 -> ClinicalInput(Category.LAB, "Bilan $i", "2026-%02d-10".format(i % 12 + 1), results = listOf(ResultInput("Ferritine", "250", "µg/L", low = "30", high = "200")))
+                else -> ClinicalInput(Category.VACCINE, "Vaccin $i", "2025-10-20")
+            }
+            Clinical.create("p", input, id = "e$i")
+        }
+        val state = Snapshot(profiles = listOf(Profile("p", "Camille", birthDate = "1980-03-12")), entries = entries)
+        val bytes = Documents.summaryPdf(state, Selection("p"))
+        assertEquals("%PDF", String(bytes, 0, 4, Charsets.ISO_8859_1))
+        val file = File(context.cacheDir, "summary-test-${System.nanoTime()}.pdf").apply { writeBytes(bytes) }
+        try {
+            android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)).use { assertTrue(it.pageCount >= 2) }
+        } finally { file.delete() }
+    }
     @Test fun encryptedRepositoryRoundTripAndProfileIsolation() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }

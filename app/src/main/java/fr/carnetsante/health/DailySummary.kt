@@ -1,0 +1,88 @@
+package fr.carnetsante.health
+
+import fr.carnetsante.core.*
+import kotlinx.serialization.json.*
+import java.time.*
+
+/** One day of a Health Connect type, as aggregated by Health Connect: [value] is the total (steps) or the average (heart rate). */
+data class DailyValue(val type: String, val day: LocalDate, val value: Double, val min: Double? = null, val max: Double? = null)
+
+/** Steps and heart rate are kept as one entry per local day instead of one entry per record with every raw sample. */
+object DailySummary {
+    val types = setOf("Steps", "HeartRate")
+    const val MAX_HISTORY_DAYS = 3650L
+    fun sourceKey(type: String, day: LocalDate) = "daily:$type:$day"
+
+    fun entry(v: DailyValue, profileId: String, zone: ZoneId, now: Instant, id: String = newId()): Entry {
+        require(v.type in types)
+        val m = measures.single { it.type == v.type }
+        val activity = v.type == "Steps"
+        val start = v.day.atStartOfDay(zone).toInstant(); val end = minOf(v.day.plusDays(1).atStartOfDay(zone).toInstant(), now)
+        val resource = buildJsonObject {
+            put("resourceType", "Observation"); put("status", "final"); put("code", coding("http://loinc.org", m.code, m.label))
+            putJsonObject("subject") { put("reference", "Patient/$profileId") }
+            putJsonArray("category") { add(coding("http://terminology.hl7.org/CodeSystem/observation-category", if (activity) "activity" else "vital-signs")) }
+            putJsonObject("effectivePeriod") { put("start", start.toString()); put("end", end.toString()) }
+            putJsonObject("valueQuantity") { put("value", v.value); put("unit", m.unit); put("system", "http://unitsofmeasure.org"); put("code", m.ucum) }
+            putJsonArray("extension") {
+                add(buildJsonObject {
+                    put("url", "https://carnet.invalid/fhir/StructureDefinition/health-connect-record")
+                    put("valueString", buildJsonObject { put("daily", true); v.min?.let { put("min", it) }; v.max?.let { put("max", it) } }.toString())
+                })
+            }
+        }
+        return Entry(id = id, profileId = profileId, category = if (activity) Category.ACTIVITY else Category.MEASURE,
+            title = if (activity) m.label else "Fréquence cardiaque (moyenne)", date = start.toString(),
+            source = Source.HEALTH_CONNECT, sourceKey = sourceKey(v.type, v.day), sourceLabel = "Health Connect", resource = resource, healthType = v.type)
+    }
+
+    /** First day to read again: the day before the last sync, or the first allowed day on a first read. */
+    fun firstDay(lastSync: String, start: Instant, now: Instant, zone: ZoneId): LocalDate {
+        val last = runCatching { Instant.parse(lastSync) }.getOrNull()
+        return last?.atZone(zone)?.toLocalDate()?.minusDays(1) ?: maxOf(start, now.minus(Duration.ofDays(MAX_HISTORY_DAYS))).atZone(zone).toLocalDate()
+    }
+
+    /**
+     * Whether [type] must be read over the whole allowed history instead of from the day before the last sync: no daily summary
+     * of the profile yet, or a change token left by the per-record reading of earlier versions.
+     */
+    fun needsFullRead(state: Snapshot, profileId: String, type: String): Boolean = type in state.sync.tokens ||
+        state.entries.none { it.source == Source.HEALTH_CONNECT && it.profileId == profileId && it.healthType == type && it.sourceKey.startsWith("daily:$type:") }
+
+    /**
+     * Steps written by this app (published manual entries) come back in the Health Connect totals: [own] (the same days read for
+     * this app only) is subtracted per day, never below 0. A day left at 0 that this app's records alone made is dropped.
+     */
+    fun withoutOwn(values: List<DailyValue>, own: List<DailyValue>): List<DailyValue> {
+        val mine = own.associate { it.day to it.value }
+        return values.mapNotNull { v ->
+            val ownValue = mine[v.day] ?: return@mapNotNull v
+            val rest = (v.value - ownValue).coerceAtLeast(0.0)
+            if (rest == 0.0 && ownValue > 0.0) null else v.copy(value = rest)
+        }
+    }
+
+    /**
+     * Replaces the Health Connect entries of [type] for the days [from]..[to] by [values], and removes the per-record entries of that
+     * type of those days. Entries of days outside [from]..[to] were not read again and are kept.
+     */
+    fun merge(state: Snapshot, profileId: String, type: String, from: LocalDate, to: LocalDate, values: List<DailyValue>, zone: ZoneId, now: Instant): Snapshot {
+        val fresh = values.filter { it.type == type && it.day in from..to }.associateBy { it.day }
+        val done = mutableSetOf<LocalDate>()
+        val entries = state.entries.mapNotNull { e ->
+            if (e.source != Source.HEALTH_CONNECT || e.profileId != profileId || e.healthType != type) return@mapNotNull e
+            if (!e.sourceKey.startsWith("daily:")) {
+                val day = runCatching { Instant.parse(e.date).atZone(zone).toLocalDate() }.getOrNull()
+                return@mapNotNull if (day != null && day in from..to) null else e
+            }
+            val day = runCatching { LocalDate.parse(e.sourceKey.removePrefix("daily:$type:")) }.getOrNull() ?: return@mapNotNull null
+            if (day !in from..to) return@mapNotNull e
+            val v = fresh[day] ?: return@mapNotNull null
+            if (!done.add(day)) return@mapNotNull null
+            // An unchanged summary keeps its instance, so that nothing is written again.
+            entry(v, profileId, zone, now, e.id).copy(active = e.active).takeIf { it != e } ?: e
+        }
+        val added = fresh.values.filter { it.day !in done }.sortedBy { it.day }.map { entry(it, profileId, zone, now) }
+        return state.copy(entries = entries + added)
+    }
+}

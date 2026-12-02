@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import fr.carnetsante.*
 import fr.carnetsante.core.*
 
@@ -34,10 +36,11 @@ import fr.carnetsante.core.*
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
-    var exporting by remember { mutableStateOf(false) }
+    var exportFormat by remember { mutableStateOf<String?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
+    val backup by vm.backups.state.collectAsStateWithLifecycle()
     BackHandler(enabled = category != null) { categoryName = null }
     when {
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
@@ -46,7 +49,7 @@ import fr.carnetsante.core.*
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item("title") {
                     ScreenTitle("Carnet de santé") {
-                        IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") }
+                        IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") }
                     }
                 }
                 item("view") {
@@ -56,7 +59,7 @@ import fr.carnetsante.core.*
                     }
                 }
                 if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
-                else summaryItems(ui, { categoryName = it.name }) { detailId = it }
+                else summaryItems(ui, vm, backup, { exportFormat = "backup" }, { categoryName = it.name }) { detailId = it }
             }
             ExtendedFloatingActionButton(
                 onClick = { if (!ui.busy) adding = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
@@ -69,13 +72,15 @@ import fr.carnetsante.core.*
     newEntry?.let { c -> EntryForm(null, c, onDismiss = { newEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); newEntry = null } }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
     editing?.let { e -> EntryForm(e, onDismiss = { editing = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editing = null } }
-    if (exporting) ExportDialog(Selection(ui.selectedProfile), ui.snapshot, ui.busy, { exporting = false }) { format, password -> vm.export(format, Selection(ui.selectedProfile), password); exporting = false }
+    exportFormat?.let { initial -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exportFormat = null }, initialFormat = initial) { format, selection, password -> vm.export(format, selection, password); exportFormat = null } }
 }
 
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
 private fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
 
-private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Unit, onOpen: (String) -> Unit) {
+private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onOpen: (String) -> Unit) {
+    val today = LocalDate.now(); val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
+    if (advice != BackupAdvice.NONE) item("backup") { BackupCard(backup, advice, today, onBackup, onLater = vm::snoozeBackup) }
     item("essentials") {
         CarnetCard {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
