@@ -26,7 +26,7 @@ concurrency:
 # '"ubuntu-latest"' (Settings → Secrets and variables → Actions → Variables).
 jobs:
   build:
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "linux", "x64", "android"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -87,7 +87,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     environment: dev
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "linux", "x64", "android"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 25
     permissions:
       contents: write
@@ -169,7 +169,7 @@ jobs:
     name: Debug APK prerelease
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "linux", "x64", "android"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 10
     # Une seule republication à la fois ; l'ordre est garanti plus bas par la
     # garde de monotonie (la file d'attente ne le garantit pas).
@@ -179,6 +179,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      # apksigner et aapt2 : présents d'office sur les machines GitHub, à
+      # installer sur le runner auto-hébergé.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '13114758'
+          packages: 'platform-tools build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
       - uses: actions/download-artifact@v8
         with:
           name: carnet-sante-debug-${{ github.run_number }}
@@ -231,9 +242,9 @@ jobs:
             --notes "APK debug (paquet fr.carnetsante.debug, installable à côté de la release) construit depuis $GITHUB_SHA. Signé par la clé debug publique du dépôt : pour les essais, sans données réelles."
   device:
     # Tests sur émulateur : PR prêtes seulement (pas les brouillons), ou à la
-    # demande. Le label kvm désigne un runner où /dev/kvm est accessible.
+    # demande.
     if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.device_tests)
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "linux", "x64", "android", "kvm"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -245,10 +256,15 @@ jobs:
         with:
           # Le runner auto-hébergé garde ~/.gradle entre deux exécutions.
           cache-disabled: ${{ runner.environment == 'self-hosted' }}
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '13114758'
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
       - name: Check KVM
         run: |
-          # Runner auto-hébergé : l'utilisateur du runner est dans le groupe
-          # kvm. Machine GitHub : on ouvre /dev/kvm avec sudo.
+          # Runner auto-hébergé : l'utilisateur du runner a accès à /dev/kvm
+          # (docs/CI-RUNNER.md). Machine GitHub : on l'ouvre avec sudo.
           if [[ ! -w /dev/kvm ]]; then
             sudo -n chmod 666 /dev/kvm || { echo '::error::/dev/kvm inaccessible. Voir docs/CI-RUNNER.md.'; exit 1; }
           fi

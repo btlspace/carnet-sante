@@ -38,7 +38,7 @@ Les tests sur appareil vérifient le stockage SQLCipher et un parcours Compose d
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit sur `main`**, y compris les commits de merge. Il publie ensuite un APK de test installable et son empreinte SHA-256 dans un artefact dédié `carnet-sante-debug-<numéro>`, conservé 14 jours. Les jobs tournent sur un runner auto-hébergé (PC sous WSL2) : voir [docs/CI-RUNNER.md](docs/CI-RUNNER.md) pour l'installer, ou pour revenir aux machines GitHub.
+Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit sur `main`**, y compris les commits de merge. Il publie ensuite un APK de test installable et son empreinte SHA-256 dans un artefact dédié `carnet-sante-debug-<numéro>`, conservé 14 jours. Les jobs tournent sur un runner auto-hébergé (PC poste-ci, WSL2) : voir [docs/CI-RUNNER.md](docs/CI-RUNNER.md) pour l'installer, ou pour revenir aux machines GitHub.
 
 Téléchargement : **GitHub → Actions → Android checks and APK → exécution réussie → Artifacts → carnet-sante-debug-…**. Le résumé de l'exécution propose aussi un lien direct. Extraire `app-debug.apk` de l'archive ZIP pour l'installer. Les pull requests vers `main` exécutent les mêmes vérifications et publient aussi un APK de test `carnet-sante-debug-pr-<numéro>`, pour essayer une modification avant de la fusionner.
 
