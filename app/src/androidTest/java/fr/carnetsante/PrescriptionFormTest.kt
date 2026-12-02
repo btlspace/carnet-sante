@@ -45,4 +45,16 @@ class PrescriptionFormTest {
         }
         typed.forEach { compose.onNodeWithText(Prescriptions.summary(it)).assertIsDisplayed() }
     }
+
+    @Test fun treatmentFromMonthDatedPrescriptionKeepsTheMonth() {
+        val prescription = Clinical.create("adult", ClinicalInput(Category.PRESCRIPTION, "", "2026-11", lines = listOf(PrescriptionLine("Amoxicilline 1 g"))))
+        val input = Prescriptions.treatmentInput(prescription, Prescriptions.lines(prescription).single())
+        var saved: ClinicalInput? = null
+        compose.setContent { CarnetTheme { EntryForm(null, onDismiss = {}, initialInput = input, onSave = { saved = it }) } }
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle {
+            assertEquals(Category.TREATMENT, saved?.category)
+            assertEquals("2026-11", saved?.date)
+        }
+    }
 }

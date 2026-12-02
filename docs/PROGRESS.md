@@ -78,7 +78,7 @@ Faites :
 - Health Connect : un résumé par jour pour les pas et la fréquence cardiaque, relecture de l'historique autorisé à la mise à jour, pas de l'application elle-même soustraits.
 - Synthèse PDF structurée pour le médecin, limitée au dossier lorsqu'elle en vient ; test instrumenté `summaryPdfRendersEverySection`.
 - Export du Journal « humeur-prises » : humeur et observance côte à côte.
-- Navigation à trois onglets (Carnet, Mesures, Journal) ; les dossiers de suivi s'ouvrent depuis une carte du Carnet.
+- Navigation à trois onglets (Carnet, Mesures, Journal), devenus depuis Accueil, Suivi et Carnet (2026-12-02) ; les dossiers de suivi s'ouvrent depuis une carte du Carnet.
 - CI : Dependabot mensuel (Gradle et GitHub Actions) et tests sur émulateur à chaque pull request.
 - Validation sur appareil : cases à cocher ajoutées à `docs/DEVICE-VALIDATION.md` (« Audit du 1er décembre »), à exécuter par Sam.
 
@@ -109,3 +109,11 @@ Reportées :
 
 - Single top bar: opened pages (`SubHeader`) show their back arrow, title, subtitle and actions in the shell's one bar instead of a second bar under it, with a short fade between the tab home, a page and the search; the search is a field in that bar, reachable from every tab (records of the current profile, as before), closed by back, by choosing a tab or by changing profile.
 - Debug channel for the private F-Droid repository (#27): debug builds use package `fr.carnetsante.debug` and the versioned public debug key `app/debug.keystore`; `main` republishes the rolling `debug-latest` prerelease. Ruling: separate package rather than shared signature, so a debug build never replaces the signed release or its vault.
+
+## Accueil, Suivi, Carnet — 2026-12-02
+
+- User request: a central home page as the entry point with the essential actions, because the Carnet, Mesures and Journal tabs were hard to tell apart. Spec: [superpowers/specs/2026-12-02-accueil-central-design.md](superpowers/specs/2026-12-02-accueil-central-design.md).
+- Three tabs, Accueil, Suivi and Carnet; the app opens on Accueil, as does a newly selected profile or a tapped reminder. Back on the home of Suivi or Carnet returns to Accueil (`ui/ShellTabs.kt`).
+- Accueil (`HomeScreen.kt`, computed in `HomeData.kt`): « À surveiller » (low stocks, recent out-of-range report, vaccine boosters, notifications off, backup), « Aujourd'hui » (doses, mood, last night), four add buttons, and up to four tiles that open their series in Suivi.
+- Suivi (`TrackingScreen.kt`) merges Mesures and Journal: mood, sleep and intakes « Au quotidien », then the measure cards as before; sleep's « Durées et moyennes » opens the duration curve. The backup and booster cards leave the Carnet summary.
+- Verification: JVM tests `HomeDataTest` and `ShellTabsTest`; Android build, lint and emulator tests in GitHub Actions. Device checks in `docs/DEVICE-VALIDATION.md`, section « Accueil, Suivi, Carnet (2 décembre) ».

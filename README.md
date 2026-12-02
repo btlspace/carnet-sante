@@ -7,12 +7,12 @@ Carnet de santé familial pour **Android 12+**, en français, écrit en Kotlin e
 - Coffre commun protégé par biométrie forte ou code système ; profils parent/enfant séparés.
 - Saisie de mesures, biologie numérique, traitements, prescriptions déclarées, allergies, vaccins, antécédents, consultations et examens.
 - PDF chiffrés, lecteur intégré, classement et dossiers de suivi avec liens multiples.
-- Trois onglets : **Carnet** (dossier médical par rubrique : consultations, vaccins, allergies, antécédents, traitements, ordonnances, analyses, examens, documents ; une carte « Dossiers de suivi » y ouvre les dossiers de suivi), **Mesures** (une fiche par type avec dernière valeur, courbe, statistiques et historique ; activité et sommeil à part), **Journal** (notes du quotidien : humeur du jour, nuit dernière et prises du jour, tendance sur 30 jours et historiques). Le nom en haut de l'écran ouvre la liste des profils ; sa ligne **Profil et réglages** ouvre la page du profil (identité, poids, taille, IMC, famille, réglages). Sans profil, l'écran d'accueil propose « Créer un profil » et « Réglages et sauvegardes » (restauration d'une sauvegarde, import).
-- Journal : humeur (smiley et curseurs), notes de sommeil reliées aux nuits Health Connect, export PDF ou CSV par jour, semaine ou mois.
+- Trois onglets, l'application s'ouvre sur le premier : **Accueil** (ce qui demande une action : stocks bas, résultats hors normes récents, rappels de vaccins, notifications coupées, sauvegarde ; les prises du jour, l'humeur et la nuit dernière ; quatre boutons d'ajout ; les dernières mesures en un coup d'œil), **Suivi** (ce qui évolue dans le temps : humeur, sommeil et prises au quotidien, puis une fiche par type de mesure avec dernière valeur, courbe, statistiques et historique ; activité à part), **Carnet** (dossier médical par rubrique : consultations, vaccins, allergies, antécédents, traitements, ordonnances, analyses, examens, documents ; une carte « Dossiers de suivi » y ouvre les dossiers de suivi). Sur l'accueil de Suivi ou de Carnet, le bouton retour revient à Accueil. Le nom en haut de l'écran ouvre la liste des profils ; sa ligne **Profil et réglages** ouvre la page du profil (identité, poids, taille, IMC, famille, réglages). Sans profil, l'écran d'accueil propose « Créer un profil » et « Réglages et sauvegardes » (restauration d'une sauvegarde, import).
+- Suivi : humeur (smiley et curseurs), notes de sommeil reliées aux nuits Health Connect, export PDF ou CSV par jour, semaine ou mois.
 - Prises de médicaments ponctuelles ou en réponse à un rappel quotidien discret ; export par période.
 - Les mesures lues en double dans Health Connect (même mesure écrite par deux applications, séances qui se chevauchent) ne sont affichées qu'une fois ; le coffre conserve tous les enregistrements.
-- Import FHIR R4 JSON avec aperçu et affectation des patients ; export PDF, FHIR/JSON, CSV et ZIP avec pièces jointes. La boîte d'export plein écran (Format, Données, Période) permet de choisir les rubriques et la période. La synthèse PDF commence par une page structurée (allergies, traitements en cours, antécédents, derniers résultats hors normes en gras, vaccinations) avant le détail ; exportée depuis un dossier de suivi, elle ne contient que les fiches de ce dossier. L'export du Journal inclut « humeur-prises » (moyennes d'humeur et observance des prises).
-- Sauvegarde complète `.csbk` chiffrée par phrase secrète, écrite et lue en flux (format `CSBK0002`, les sauvegardes `CSBK0001` restent restaurables) ; restauration sur un autre appareil. Une carte du Carnet propose la sauvegarde dès le premier profil, insiste après 30 jours avec au moins une modification depuis la dernière sauvegarde, ou après 20 modifications (« Plus tard » la masque 7 jours) ; la date de la dernière sauvegarde figure dans les réglages.
+- Import FHIR R4 JSON avec aperçu et affectation des patients ; export PDF, FHIR/JSON, CSV et ZIP avec pièces jointes. La boîte d'export plein écran (Format, Données, Période) permet de choisir les rubriques et la période. La synthèse PDF commence par une page structurée (allergies, traitements en cours, antécédents, derniers résultats hors normes en gras, vaccinations) avant le détail ; exportée depuis un dossier de suivi, elle ne contient que les fiches de ce dossier. L'export de Suivi (humeur, sommeil et prises) inclut « humeur-prises » (moyennes d'humeur et observance des prises).
+- Sauvegarde complète `.csbk` chiffrée par phrase secrète, écrite et lue en flux (format `CSBK0002`, les sauvegardes `CSBK0001` restent restaurables) ; restauration sur un autre appareil. Une ligne d'Accueil propose la sauvegarde dès le premier profil, insiste après 30 jours avec au moins une modification depuis la dernière sauvegarde, ou après 20 modifications (« Plus tard » la masque 7 jours) ; la date de la dernière sauvegarde figure dans les réglages.
 - Health Connect : poids, taille, tension, fréquence cardiaque, glycémie, SpO₂, température, pas, sommeil et activité. Lecture/écriture par type, après déverrouillage et pour un seul profil associé. Pas et fréquence cardiaque sont conservés en un résumé par jour ; les pas publiés par l'application elle-même sont soustraits.
 
 L'OCR et le LLM locaux sont réservés à une prochaine étape. Aucun modèle ni appel à un service d'IA n'est inclus.
@@ -85,4 +85,18 @@ Voir [la matrice de validation sur appareil](docs/DEVICE-VALIDATION.md) et [le r
 
 ## Organisation
 
-`core/` : modèle, invariants de profils, FHIR, chiffrement et archives. `app/` : stockage Android, Health Connect, cycle de vie et interface Compose. [Conception approuvée](docs/superpowers/specs/2026-11-17-carnet-sante-design.md).
+`core/` : modèle, invariants de profils, FHIR, chiffrement et archives. `app/` : stockage Android, Health Connect, cycle de vie et interface Compose. [Conception approuvée](docs/superpowers/specs/2026-11-17-carnet-sante-design.md). Le design de l'interface suit la [maquette Carnet santé](https://claude.ai/artifact/TXag93ZaG17q4B87c4oLPt) (privée), source de vérité décrite dans [AGENTS.md](AGENTS.md).
+
+## Confidentialité
+
+Ce que l'application fait des données, permission par permission : [PRIVACY.md](PRIVACY.md). La même politique est résumée dans l'application, écran **Confidentialité**.
+
+Carnet Santé aide à garder une trace ; il ne pose pas de diagnostic et ne remplace pas l'avis d'un professionnel de santé.
+
+## Contribuer
+
+Les issues passent par des modèles (bug, idée, tâche technique). Avant une PR, lire [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUCT.md). Une faille de sécurité se signale en privé : [SECURITY.md](SECURITY.md). Les agents suivent en plus [AGENTS.md](AGENTS.md).
+
+## Licence
+
+Carnet Santé est un logiciel libre sous licence **GNU GPL version 3 ou ultérieure** (`GPL-3.0-or-later`), voir [LICENSE](LICENSE). La police Figtree est sous licence SIL Open Font License ([docs/licenses/Figtree-OFL.txt](docs/licenses/Figtree-OFL.txt)).

@@ -1,0 +1,60 @@
+# Étiquettes du dépôt, synchronisées par .github/workflows/labels.yml à chaque
+# modification de ce fichier sur main. Ajouter ou modifier ici, pas dans GitHub.
+# Une étiquette retirée de ce fichier n'est pas supprimée de GitHub.
+- name: bug
+  color: "d73a4a"
+  description: Quelque chose ne fonctionne pas
+- name: fonctionnalité
+  color: "a2eeef"
+  description: Nouvelle fonction
+- name: amélioration
+  color: "84b6eb"
+  description: Amélioration d'une fonction existante
+- name: tâche
+  color: "c5def5"
+  description: Travail interne déjà cadré
+- name: documentation
+  color: "0075ca"
+  description: Documentation, README, politique de confidentialité
+- name: question
+  color: "d876e3"
+  description: Demande d'information
+- name: à trier
+  color: "fbca04"
+  description: Pas encore examinée par le mainteneur
+- name: confirmé
+  color: "0e8a16"
+  description: Reproduit ou accepté
+- name: besoin d'infos
+  color: "fef2c0"
+  description: En attente d'une réponse de l'auteur
+- name: ne sera pas fait
+  color: "ffffff"
+  description: Hors du périmètre du projet
+- name: doublon
+  color: "cfd3d7"
+  description: Existe déjà dans une autre issue
+- name: sécurité
+  color: "b60205"
+  description: Sécurité ou confidentialité des données
+- name: health-connect
+  color: "5319e7"
+  description: Échanges avec Health Connect
+- name: sauvegarde
+  color: "1d76db"
+  description: Sauvegarde et restauration .csbk
+- name: export-fhir
+  color: "006b75"
+  description: Export, import, FHIR
+- name: rappels
+  color: "e99695"
+  description: Traitements, prises et rappels
+- name: interface
+  color: "bfdadc"
+  description: Écrans, navigation, accessibilité
+- name: bon premier ticket
+  color: "7057ff"
+  description: Accessible pour une première contribution
+- name: aide bienvenue
+  color: "008672"
+  description: Le mainteneur accueille volontiers une PR

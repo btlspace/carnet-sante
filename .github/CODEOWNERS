@@ -1,0 +1,11 @@
+# Le mainteneur relit tout. Les chemins ci-dessous exécutent du code avec la
+# clé de signature release après fusion sur main : relecture ligne à ligne.
+*                       @btlspace
+/.github/               @btlspace
+/scripts/               @btlspace
+/gradle/                @btlspace
+*.gradle.kts            @btlspace
+gradle.properties       @btlspace
+/app/src/main/AndroidManifest.xml @btlspace
+/PRIVACY.md             @btlspace
+/LICENSE                @btlspace

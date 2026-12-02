@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une faille de sécurité
+    url: https://github.com/btlspace/carnet-sante/security/advisories/new
+    about: En privé, jamais dans une issue publique.
+  - name: Politique de confidentialité
+    url: https://github.com/btlspace/carnet-sante/blob/main/PRIVACY.md
+    about: Ce que l'application fait (et ne fait pas) de vos données.

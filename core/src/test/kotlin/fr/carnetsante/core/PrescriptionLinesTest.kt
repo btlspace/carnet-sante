@@ -94,6 +94,34 @@ class PrescriptionLinesTest {
         assertEquals(listOf("1 fois par jour", "3 fois par jour maximum", ""), requests.map { it.array("dosageInstruction").single().jsonObject.obj("timing").obj("code").text("text") })
     }
 
+    /** A MedicationRequest from another system, with its own contained request and a coded, structured dosage. */
+    private fun importedWithContained(): Entry {
+        val resource = Json.parseToJsonElement("""
+            {"resourceType":"MedicationRequest","id":"ext","status":"active","intent":"order","authoredOn":"2026-10-01",
+             "contained":[{"resourceType":"MedicationRequest","id":"prev","status":"completed","intent":"order",
+                           "medicationCodeableConcept":{"text":"Ancien traitement"}}],
+             "priorPrescription":{"reference":"#prev"},
+             "medicationCodeableConcept":{"coding":[{"system":"http://snomed.info/sct","code":"387517004","display":"Paracetamol"}],"text":"Paracétamol 500 mg"},
+             "dosageInstruction":[{"text":"1 comprimé 3 fois par jour","route":{"text":"orale"},
+                                   "timing":{"repeat":{"frequency":3,"period":1,"periodUnit":"d"}},
+                                   "doseAndRate":[{"doseQuantity":{"value":1,"unit":"comprimé"}}]}],
+             "dispenseRequest":{"quantity":{"value":30,"unit":"comprimé"},"numberOfRepeatsAllowed":1}}
+        """.trimIndent()).jsonObject
+        return Entry(id = "ext", profileId = "p", category = Category.PRESCRIPTION, title = "Paracétamol 500 mg", date = "2026-10-01",
+            source = Source.FHIR, sourceKey = "MedicationRequest/ext", sourceLabel = "FHIR R4", resource = resource)
+    }
+
+    @Test fun importedRequestWithContainedRequestIsReadAndExportedUnchanged() {
+        val e = importedWithContained()
+        // Its contained request is not one of the app's lines: the prescription shows its own medication only.
+        assertEquals(listOf("Paracétamol 500 mg"), Prescriptions.lines(e).map { it.medication })
+        val exported = exported(e).single()
+        assertEquals("ext", exported.text("id"))
+        assertFalse(exported.containsKey("groupIdentifier"))
+        for (key in listOf("contained", "priorPrescription", "medicationCodeableConcept", "dosageInstruction", "dispenseRequest", "intent", "authoredOn"))
+            assertEquals(e.resource[key], exported[key], key)
+    }
+
     @Test fun legacyPrescriptionStillExportsOneRequestPerName() {
         val requests = exported(legacy())
         assertEquals(listOf("old", "old-2"), requests.map { it.text("id") })
@@ -116,14 +144,15 @@ class PrescriptionLinesTest {
     }
 
     @Test fun durationGivesEndDate() {
-        assertEquals("2027-02-12", Prescriptions.endDate("2026-11-12", "3 mois"))
-        assertEquals("2026-11-22", Prescriptions.endDate("2026-11-12", "10 jours"))
-        assertEquals("2026-11-26", Prescriptions.endDate("2026-11-12", "2 semaines"))
-        assertEquals("2027-11-12", Prescriptions.endDate("2026-11-12", "1 an"))
-        assertEquals("2026-11-19", Prescriptions.endDate("2026-11-12", "Pendant 7 J"))
-        assertEquals("2028-11-12", Prescriptions.endDate("2026-11-12", "2 Années"))
-        assertEquals("2026-12-10", Prescriptions.endDate("2026-11-12", "4 sem"))
-        assertEquals("2026-11-22", Prescriptions.endDate("2026-11-12T08:00:00+01:00", "10j"))
+        assertEquals("2027-02-11", Prescriptions.endDate("2026-11-12", "3 mois"))
+        assertEquals("2026-11-21", Prescriptions.endDate("2026-11-12", "10 jours"))
+        assertEquals("2026-11-25", Prescriptions.endDate("2026-11-12", "2 semaines"))
+        assertEquals("2027-11-11", Prescriptions.endDate("2026-11-12", "1 an"))
+        assertEquals("2026-11-18", Prescriptions.endDate("2026-11-12", "Pendant 7 J"))
+        assertEquals("2028-11-11", Prescriptions.endDate("2026-11-12", "2 Années"))
+        assertEquals("2026-12-09", Prescriptions.endDate("2026-11-12", "4 sem"))
+        assertEquals("2026-11-21", Prescriptions.endDate("2026-11-12T08:00:00+01:00", "10j"))
+        assertEquals("2026-11-12", Prescriptions.endDate("2026-11-12", "1 jour"))
     }
 
     @Test fun unreadableDurationGivesNoEndDate() {
@@ -140,7 +169,7 @@ class PrescriptionLinesTest {
         val input = Prescriptions.treatmentInput(e, Prescriptions.lines(e)[0])
         assertEquals(Category.TREATMENT, input.category)
         assertEquals("Lévothyrox 75 µg", input.title); assertEquals("2026-11-12", input.date); assertEquals("Dr Martin", input.practitioner)
-        assertEquals(mapOf("dose" to "1 comprimé", "frequency" to "1 fois par jour", "endDate" to "2027-02-12"), input.details)
+        assertEquals(mapOf("dose" to "1 comprimé", "frequency" to "1 fois par jour", "endDate" to "2027-02-11"), input.details)
         val bare = Prescriptions.treatmentInput(e, PrescriptionLine("Vitamine D"))
         assertEquals(emptyMap(), bare.details)
     }

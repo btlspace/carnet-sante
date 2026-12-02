@@ -21,11 +21,18 @@ object Prescriptions {
     /** Local extension holding the duration of a line (a MedicationRequest has no field for it). */
     const val DURATION_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/prescription-duration"
 
-    /** The lines of a prescription, in order; blank ones are dropped. */
+    private val lineId = Regex("""l\d+""")
+
+    /**
+     * The lines of a prescription, in order; blank ones are dropped. Only a prescription written in the app has lines in
+     * `contained` (ids `l2`, `l3`...): an imported request keeps its contained resources as they are, so that it is shown
+     * and exported with its own data.
+     */
     fun lines(entry: Entry): List<PrescriptionLine> {
         val r = entry.resource
         val first = read(r).let { if (it.medication.isBlank()) it.copy(medication = entry.title) else it }
-        val contained = r.array("contained").mapNotNull { it as? JsonObject }.filter { it.text("resourceType") == "MedicationRequest" }.map(::read)
+        val contained = if (entry.source != Source.MANUAL) emptyList() else r.array("contained").mapNotNull { it as? JsonObject }
+            .filter { it.text("resourceType") == "MedicationRequest" && lineId.matches(it.text("id")) }.map(::read)
         val legacy = Clinical.prescribed(r).map { PrescriptionLine(it) }
         return (listOf(first) + contained + legacy).filterNot { it.isBlank() }
     }
@@ -86,7 +93,7 @@ object Prescriptions {
     private val durationPattern = Regex("""(?:^|\s)(\d+)\s*(jours?|j|semaines?|sem|mois|ans?|annees?)(?:\s|$)""")
     private val fullDay = Regex("""^(\d{4}-\d{2}-\d{2})(?:T.*)?$""")
 
-    /** The ISO end date of a course starting on [start] (a full day) and lasting [duration] (« 3 mois », « 10 jours »...), or null. */
+    /** The ISO last day (inclusive, as treatments read `endDate`) of a course starting on [start] (a full day) and lasting [duration] (« 3 mois », « 10 jours »...), or null. */
     fun endDate(start: String, duration: String): String? {
         val from = fullDay.matchEntire(start.trim())?.groupValues?.get(1)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return null
         if (Regex("""\d[.,]\d""").containsMatchIn(duration)) return null
@@ -98,7 +105,7 @@ object Prescriptions {
             unit.startsWith("s") -> from.plusWeeks(amount)
             unit == "mois" -> from.plusMonths(amount)
             else -> from.plusYears(amount)
-        }.toString()
+        }.minusDays(1).toString()
     }
 
     /** A treatment prefilled from [line] of the prescription [entry]: same medication, dose, frequency and, when the duration is readable, end date. */

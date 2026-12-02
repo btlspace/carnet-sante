@@ -58,10 +58,6 @@ private fun cardCount(n: Int) = if (n == 0) "Aucune fiche" else "$n fiche${if (n
     }
 }
 
-/** The low stocks of the selected profile, for the Journal. */
-fun lowStocks(snapshot: Snapshot, profileId: String, today: LocalDate = LocalDate.now()): List<Pair<DirectoryCard, StockStatus>> =
-    Directory.cards(snapshot, DirectoryKind.MEDICATION, profileId).mapNotNull { c -> Directory.stock(c, today)?.takeIf { it.low }?.let { c to it } }
-
 /** "18 comprimés · environ 9 jours", "Épuisé", "Stock non suivi". */
 fun stockLine(card: DirectoryCard, stock: StockStatus?): String = when {
     stock == null -> "Stock non suivi"

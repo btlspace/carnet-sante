@@ -1,0 +1,36 @@
+name: Tâche technique
+description: Travail interne déjà cadré (maintenance, refactorisation, CI, suite d'une revue). Pour le mainteneur et ses agents.
+title: "[Tâche] "
+labels: ["tâche"]
+body:
+  - type: textarea
+    id: contexte
+    attributes:
+      label: Contexte
+      description: Pourquoi ce travail est nécessaire. Lien vers l'issue, la PR ou la revue d'origine.
+    validations:
+      required: true
+  - type: textarea
+    id: travail
+    attributes:
+      label: Travail à faire
+      description: Liste des changements attendus.
+      placeholder: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: criteres
+    attributes:
+      label: Critères d'acceptation
+      description: Comment savoir que c'est fini (tests, comportement observable).
+    validations:
+      required: true
+  - type: textarea
+    id: risques
+    attributes:
+      label: Risques et points d'attention
+      description: Données du coffre, migration, permissions, signature, Health Connect. Écrire « Aucun » sinon.
+    validations:
+      required: true

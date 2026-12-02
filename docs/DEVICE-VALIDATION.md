@@ -20,26 +20,26 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 10. Comparer pas/sommeil aux agrégats HC avec deux applications sources superposées ; vérifier période autorisée et fuseaux.
 11. Après restauration, reconfirmer HC ; aucune republication globale spontanée.
 12. TalkBack, police 200 %, thème sombre, petit écran, mode avion ; vérifier parcours complet et messages d'erreur.
-13. Journal → Exporter, humeur, par semaine, PDF puis CSV : fichiers enregistrés, contenu conforme à l'écran ; les périodes sans donnée sont omises, et seule une plage sans aucune donnée affiche « Aucune note… ».
-14. Journal → Exporter avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
+13. Suivi → « Exporter l'humeur, le sommeil et les prises », humeur, par semaine, PDF puis CSV : fichiers enregistrés, contenu conforme à l'écran ; les périodes sans donnée sont omises, et seule une plage sans aucune donnée affiche « Aucune note… ».
+14. Suivi → « Exporter l'humeur, le sommeil et les prises » avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
 15. Profil associé à Health Connect avec lecture du sommeil, nuit écrite par une montre avec phases : la carte Nuit dernière affiche durée et phases après synchronisation ; une note s'enregistre et ressort dans l'export Sommeil par semaine.
-16. Journal → Nouvelle humeur : toucher une seule fois le curseur Stress (non renseigné) vers 7 sans glisser : la valeur affichée et enregistrée est 7, pas 0. Toucher tout à gauche : 0.
-17. Navigation : trois onglets (Carnet, Mesures, Journal). Les dossiers de suivi s'ouvrent depuis la carte « Dossiers de suivi » du Carnet (vue Résumé) ; la flèche et le bouton Retour d'Android ramènent au Carnet. Toucher le nom en haut de l'écran, puis « Profil et réglages » : la page du profil s'ouvre en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Journal.
+16. Accueil → toucher un visage de « Comment allez-vous aujourd'hui ? » ; dans le formulaire, toucher une seule fois le curseur Stress (non renseigné) vers 7 sans glisser : la valeur affichée et enregistrée est 7, pas 0. Toucher tout à gauche : 0.
+17. Navigation : trois onglets (Accueil, Suivi, Carnet), l'application s'ouvre sur Accueil. Sur l'accueil de Suivi ou de Carnet, le bouton Retour d'Android ramène à Accueil ; sur Accueil, il quitte l'application. Les dossiers de suivi s'ouvrent depuis la carte « Dossiers de suivi » du Carnet (vue Résumé) ; la flèche et le bouton Retour d'Android ramènent au Carnet. Toucher le nom en haut de l'écran, puis « Profil et réglages » : la page du profil s'ouvre en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Accueil.
 18. Pendant l'ouverture du coffre (juste après l'empreinte), passer à une autre appli, verrouillage « Immédiatement » : au retour, le déverrouillage est redemandé ; avec « Après 1 minute », le coffre est verrouillé au retour après plus d'une minute.
 
 ## Rappels de médicaments
 - [ ] Traitement en cours, rappel discret à H+2 min, écran éteint : notification « Rappel de prise · Prévue à HH:MM », aucun nom visible sur l'écran verrouillé.
 - [ ] `adb shell dumpsys deviceidle force-idle` puis attente de l'heure : la notification arrive (heure exacte autorisée) ou à quelques minutes près (refusée, avis dans Profil et réglages → Réglages).
-- [ ] « Pris » sur la notification, coffre verrouillé, puis déverrouillage : une prise apparaît dans « Prises du jour », une seule même après un second « Pris ».
+- [ ] « Pris » sur la notification, coffre verrouillé, puis déverrouillage : une prise apparaît dans « Aujourd'hui » d'Accueil, une seule même après un second « Pris ».
 - [ ] « Plus tard » : la notification revient 10 minutes après.
-- [ ] Rappels à 08:00 et 08:30 : « Plus tard » sur 08:00, puis prise de 08:30 notée dans le Journal : le rappel de 08:00 revient quand même 10 minutes après ; noter la prise de 08:00 dans le Journal annule son « Plus tard ».
+- [ ] Rappels à 08:00 et 08:30 : « Plus tard » sur 08:00, puis prise de 08:30 notée dans « Aujourd'hui » d'Accueil : le rappel de 08:00 revient quand même 10 minutes après ; noter la prise de 08:00 dans Accueil annule son « Plus tard ».
 - [ ] Redémarrage du téléphone, puis changement manuel de fuseau horaire : le rappel suivant sonne à l'heure locale prévue.
 - [ ] Traitement passé à « Suspendu » ou supprimé : plus de notification.
 - [ ] Notifications refusées : nom en haut de l'écran → Profil et réglages → Réglages → « Rappels de médicaments » l'indique avec un bouton pour corriger.
 - [ ] `adb shell run-as fr.carnetsante cat shared_prefs/carnet_reminders.xml` en mode discret : ni nom de médicament ni prénom.
 - [ ] Heure exacte refusée, appli ouverte entre l'heure prévue et l'arrivée tardive du rappel : le rappel arrive quand même.
 - [ ] Rappel manqué téléphone éteint : affiché une seule fois après le redémarrage s'il a moins de 2 heures de retard, sinon pas affiché.
-- [ ] Rappels à 08:00 et 08:30 ; à 07:45, prise de 08:30 notée « Pris » dans le Journal, puis coffre verrouillé : 08:00 sonne, 08:30 ne sonne pas, même après un redémarrage ou un déverrouillage entre les deux.
+- [ ] Rappels à 08:00 et 08:30 ; à 07:45, prise de 08:30 notée « Pris » dans « Aujourd'hui » d'Accueil, puis coffre verrouillé : 08:00 sonne, 08:30 ne sonne pas, même après un redémarrage ou un déverrouillage entre les deux.
 - [ ] Autorisation « Alarmes et rappels » retirée : les rappels reprennent (approximatifs) au lancement suivant de l'appli.
 - [ ] Installation neuve sur Android 13+, notifications jamais accordées : dans le Carnet, créer un traitement « Rappel discret » à 08:00. Sous le choix du rappel, l'avis « Les notifications sont désactivées » propose « Autoriser » ; à l'enregistrement, Android demande l'autorisation. Refusée deux fois : l'enregistrement suivant d'un rappel ouvre les réglages de notification de l'appli.
 - [ ] « Plus tard » puis redémarrage du téléphone dans les 10 minutes : noter le comportement (le report n'est pas conservé ; la dose suivante sonne à son heure).
@@ -73,7 +73,7 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 - [ ] Boîte d'export plein écran avec les sections Format, Données et Période : choix des rubriques et de la période respectés dans le fichier produit.
 - [ ] Synthèse PDF ouverte dans un lecteur : première page structurée (allergies, traitements en cours, antécédents, derniers résultats hors normes en gras, vaccinations), puis le détail.
 - [ ] PDF exporté depuis un dossier de suivi : seules les fiches de ce dossier y figurent.
-- [ ] Export du Journal « humeur-prises » en PDF puis CSV : moyennes d'humeur à côté de l'observance des prises, conformes à l'écran.
+- [ ] Suivi → « Exporter l'humeur, le sommeil et les prises », « humeur-prises » en PDF puis CSV : moyennes d'humeur à côté de l'observance des prises, conformes à l'écran.
 
 ## Synchro Health Connect et premier lancement (1er décembre)
 - [ ] Synchro Health Connect sur le téléphone où « startTime must be before endTime » apparaissait : la synchro se termine sans erreur, et tout message final est lisible.
@@ -117,13 +117,27 @@ Distribution familiale : valider les autorisations HC sur chaque appareil. Pour 
 
 ## Données Health Connect plus détaillées (2026-12-02)
 
-- [ ] Après une synchro, Mesures → Pas : les jours apparaissent avec leur total (sans pas saisis dans l'app).
+- [ ] Après une synchro, Suivi → Pas : les jours apparaissent avec leur total (sans pas saisis dans l'app).
 - [ ] Profil et réglages → Réglages → Health Connect : le bloc « Dernière synchronisation » liste chaque type lu, avec ce qui est nouveau et ce que le carnet contient (« SpO₂ : 0 nouvelle mesure · 42 dans le carnet », « … : non autorisé »), et sous les séances « Calories et distance : N séances mesurées » ou « non autorisé ».
 - [ ] « Autoriser les types enregistrés » demande aussi calories et distance.
 - [ ] Installation existante (types accordés avant cette version) : la synchro dit « Calories et distance des séances : non autorisées… » ; après « Autoriser les types enregistrés » et une nouvelle synchro, les séances récentes ont leurs kcal et km.
 - [ ] Les séances plus anciennes que la période autorisée par la permission des calories restent sans kcal (elles ne sont pas relues).
 - [ ] Une séance dont la source n'écrit que les calories totales : la valeur en kcal est plausible pour la séance, pas l'énergie de base d'une journée entière.
-- [ ] Mesures → Séance d'activité : chaque séance a son nom ou son type, une icône, durée · kcal · km ; la carte de statistiques et « Par activité » sont cohérentes avec la période.
-- [ ] Mesures → Sommeil : la liste montre des nuits ; une nuit avec phases s'ouvre sur l'hypnogramme, une nuit sans phases sur la phrase d'explication.
+- [ ] Suivi → Séance d'activité : chaque séance a son nom ou son type, une icône, durée · kcal · km ; la carte de statistiques et « Par activité » sont cohérentes avec la période.
+- [ ] Suivi → Sommeil : la liste montre des nuits ; une nuit avec phases s'ouvre sur l'hypnogramme, une nuit sans phases sur la phrase d'explication.
 - [ ] Une nuit avec une sieste (ex. 23:00–07:00 puis 14:00–14:40) : coucher 23:00 et lever 07:00 dans la liste, la nuit et les moyennes ; la sieste reste listée parmi les sessions.
-- [ ] Mesures → Fréquence cardiaque : une journée s'ouvre sur sa courbe ; en mode avion ou sans autorisation, une phrase et le résumé du jour.
+- [ ] Suivi → Fréquence cardiaque : une journée s'ouvre sur sa courbe ; en mode avion ou sans autorisation, une phrase et le résumé du jour.
+
+## Accueil, Suivi, Carnet (2 décembre)
+
+- [ ] Après déverrouillage, l'application s'ouvre sur Accueil.
+- [ ] Une notification de rappel touchée ouvre Accueil avec sa question de prise.
+- [ ] « Pris » sur Accueil met à jour la ligne de la prise et le stock du médicament.
+- [ ] Un visage de « Comment allez-vous aujourd'hui ? » ouvre la saisie d'humeur à ce niveau.
+- [ ] « Un document » ouvre le choix du PDF.
+- [ ] Une tuile d'« En un coup d'œil » ouvre sa série dans Suivi ; retour revient à l'accueil de Suivi, puis à Accueil, puis quitte l'application.
+- [ ] Chaque alerte d'« À surveiller » ouvre sa cible.
+- [ ] « Plus tard » masque la ligne de sauvegarde.
+- [ ] Suivi › Sommeil › « Durées et moyennes » affiche la courbe.
+- [ ] La recherche fonctionne depuis les trois onglets.
+- [ ] Thème sombre et grande taille de police : les quatre boutons d'ajout restent lisibles.

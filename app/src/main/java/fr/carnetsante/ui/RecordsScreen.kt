@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -33,8 +32,6 @@ import fr.carnetsante.core.*
 @Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit = {}) {
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var directoryName by rememberSaveable { mutableStateOf<String?>(null) }
-    // The card to open with the directory list, when the stock alert names it.
-    var directoryKey by rememberSaveable { mutableStateOf<String?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
     var dossiers by rememberSaveable { mutableStateOf(false) }
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -45,11 +42,10 @@ import fr.carnetsante.core.*
     var editing by remember { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
     val directory = directoryName?.let { DirectoryKind.valueOf(it) }
-    val backup by vm.backups.state.collectAsStateWithLifecycle()
-    BackHandler(enabled = category != null || dossiers || directory != null) { if (dossiers) dossiers = false else if (directory != null) { directoryName = null; directoryKey = null } else categoryName = null }
+    BackHandler(enabled = category != null || dossiers || directory != null) { if (dossiers) dossiers = false else if (directory != null) directoryName = null else categoryName = null }
     when {
         dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })
-        directory != null -> DirectoryListScreen(ui, vm, directory, onBack = { directoryName = null; directoryKey = null }, onAllowNotifications, openKey = directoryKey)
+        directory != null -> DirectoryListScreen(ui, vm, directory, onBack = { directoryName = null }, onAllowNotifications)
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
             // The bottom padding leaves the last card clear of the "Ajouter" button.
@@ -66,8 +62,7 @@ import fr.carnetsante.core.*
                     }
                 }
                 if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
-                else summaryItems(ui, vm, backup, { exportFormat = "backup" }, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name },
-                    onMedication = { directoryKey = it.key; directoryName = DirectoryKind.MEDICATION.name }) { detailId = it }
+                else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
             }
             ExtendedFloatingActionButton(
                 onClick = { if (!ui.busy) adding = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
@@ -84,7 +79,8 @@ import fr.carnetsante.core.*
 }
 
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
-private fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
+/** « 12 mars 2026 » from a stored date, without its time. */
+internal fun day(entry: Entry) = Dates.display(entry.date, short = true).substringBefore(" ·")
 /** « Rappel en retard depuis le 20 oct. 2026 », « Rappel dans 12 jours, le 14 déc. 2026 », « Rappel aujourd'hui ». */
 internal fun boosterText(due: VaccineDue, today: LocalDate): String {
     val date = Dates.display(due.date.toString(), short = true)
@@ -97,11 +93,7 @@ internal fun boosterText(due: VaccineDue, today: LocalDate): String {
     }
 }
 
-private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup: BackupState, onBackup: () -> Unit, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onMedication: (DirectoryCard) -> Unit, onOpen: (String) -> Unit) {
-    val today = LocalDate.now(); val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
-    if (advice != BackupAdvice.NONE) item("backup") { BackupCard(backup, advice, today, onBackup, onLater = vm::snoozeBackup) }
-    val lowStock = StockAlert.of(ui.snapshot, ui.selectedProfile, today)
-    if (lowStock.isNotEmpty()) item("low-stock") { LowStockAlertCard(lowStock, onMedication) }
+private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onOpen: (String) -> Unit) {
     item("essentials") {
         CarnetCard {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -126,19 +118,6 @@ private fun LazyListScope.summaryItems(ui: UiState, vm: CarnetViewModel, backup:
                         }
                     },
                 )
-            }
-        }
-    }
-    val boosters = Vaccines.soon(ui.snapshot, ui.selectedProfile, today)
-    if (boosters.isNotEmpty()) item("boosters") {
-        CarnetCard {
-            Text("RAPPELS DE VACCINS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp))
-            boosters.forEachIndexed { index, due ->
-                if (index > 0) RowDivider()
-                val tone = Category.VACCINE.tone()
-                ListRow(due.entry.title, supporting = boosterText(due, today), onClick = { onOpen(due.entry.id) },
-                    leading = { IconBadge(Category.VACCINE.icon, if (due.overdue(today)) Tone(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) else tone) })
             }
         }
     }
@@ -327,12 +306,13 @@ private fun emptyText(category: Category) = when (category) {
     else -> "Rien dans cette rubrique pour l'instant."
 }
 
+/** What can be added to the record: a PDF, then each category. Without [showPdf], for Accueil, neither the PDF card nor the sentence about measures. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit) {
+@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au carnet", style = MaterialTheme.typography.titleLarge)
-            CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
+            if (showPdf) CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Icon(Icons.Outlined.UploadFile, null, Modifier.size(32.dp))
                     Column(Modifier.weight(1f)) {
@@ -353,7 +333,7 @@ private fun emptyText(category: Category) = when (category) {
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Text("Les mesures (tension, glycémie…) se saisissent dans l'onglet Mesures, le poids et la taille dans votre profil (touchez votre nom en haut de l'écran, puis Profil et réglages).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (showPdf) Text("Les mesures (tension, glycémie…) se saisissent dans l'onglet Suivi, le poids et la taille dans votre profil (touchez votre nom en haut de l'écran, puis Profil et réglages).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

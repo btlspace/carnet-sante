@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter
  */
 enum class DoseState { TAKEN, SKIPPED, UNKNOWN, LATE, UPCOMING }
 
-/** What the Journal tab shows, computed from the vault. Pure java.time: unit tested on the JVM. */
+/** The mood, sleep and intake notes that Accueil and Suivi show, computed from the vault. Pure java.time: unit tested on the JVM. */
 object JournalData {
     /** Active mood notes of a profile, most recent first. */
     fun moods(snapshot: Snapshot, profileId: String): List<Entry> =
