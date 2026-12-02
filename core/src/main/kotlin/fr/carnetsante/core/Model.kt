@@ -32,7 +32,9 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
 @Serializable data class SyncConfig(
     val profileId: String = "", val readTypes: Set<String> = emptySet(), val writeTypes: Set<String> = emptySet(),
     val tokens: Map<String, String> = emptyMap(), val lastSync: String = "", val readHistory: Boolean = false,
-    val historyStart: String = "", val aggregates: Map<String, Double> = emptyMap()
+    val historyStart: String = "", val aggregates: Map<String, Double> = emptyMap(),
+    /** Items read per type by the last sync (records, or days for daily types); -1 when reading was not allowed. Shown as a diagnostic. */
+    val lastCounts: Map<String, Int> = emptyMap()
 )
 @Serializable data class PendingDelete(val profileId: String, val type: String, val clientId: String)
 @Serializable data class Snapshot(

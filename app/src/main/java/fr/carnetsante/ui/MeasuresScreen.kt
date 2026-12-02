@@ -19,6 +19,7 @@ import fr.carnetsante.*
 import fr.carnetsante.core.*
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * Measures by type, as in a health app: one card per vital sign with its last value and trend, then activity.
@@ -97,6 +98,12 @@ private fun linkedTotals(ui: UiState, type: String): Map<String, Double> {
 private data class Latest(val value: String, val date: String)
 
 private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate, List<Double>>>, aggregates: Map<String, Double>): Latest? {
+    // The last session itself, « Course à pied · 45 min », rather than the day's total.
+    if (type == "ExerciseSession") {
+        val last = list.firstOrNull() ?: return null
+        val value = listOfNotNull(HealthData.exerciseName(last), HealthData.exerciseMinutes(last)?.let { HealthData.display(type, it) }).joinToString(" · ")
+        return Latest(value, Dates.display(last.date, short = true))
+    }
     if (HealthData.summed(type) && type != "SleepSession") {
         aggregates["day"]?.takeIf { it > 0 }?.let { return Latest(HealthData.display(type, it), "Aujourd'hui") }
         val (day, values) = points.lastOrNull() ?: return null
@@ -130,6 +137,9 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
     }
 }
 
+/** Prefix of the source key of a daily heart-rate summary, followed by its day. */
+private const val HEART_DAILY = "daily:HeartRate:"
+
 private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L to "Tout")
 
 /** Full history of one type of reading: last value, chart over a period, statistics and every reading. */
@@ -155,6 +165,21 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     var openedDay by rememberSaveable(title) { mutableStateOf<String?>(null) }
     BackHandler(enabled = openedDay != null) { openedDay = null }
     val from = if (period == 0L) null else today.minusDays(period)
+    // Sleep is listed by night (sessions of one wake-up day put together), most recent first; a night opens on its hypnogram.
+    val sleep = measureType == "SleepSession"
+    val allNights = remember(ui.snapshot, ui.selectedProfile, sleep) {
+        if (sleep) Sleep.nights(ui.snapshot, ui.selectedProfile, LocalDate.MIN, LocalDate.MAX, zone).filter { it.sessions.isNotEmpty() }.reversed() else emptyList()
+    }
+    val nightsInPeriod = allNights.filter { from == null || !it.wakeDate.isBefore(from) }
+    var openedNight by rememberSaveable(title) { mutableStateOf<String?>(null) }
+    val night = openedNight?.let { d -> allNights.find { it.wakeDate.toString() == d } }
+    BackHandler(enabled = night != null) { openedNight = null }
+    // A day of heart rate opened on its curve, read from Health Connect; a reading entered by hand still opens its details.
+    var openedHeart by rememberSaveable(title) { mutableStateOf<String?>(null) }
+    val heartDay = if (measureType == "HeartRate") openedHeart?.let { runCatching { LocalDate.parse(it) }.getOrNull() } else null
+    BackHandler(enabled = heartDay != null) { openedHeart = null }
+    // A night whose sessions were all deleted closes.
+    LaunchedEffect(openedNight, night == null) { if (openedNight != null && night == null) openedNight = null }
     val points = allPoints.filter { from == null || !it.first.isBefore(from) }
     val inPeriod = entries.filter { e -> from == null || (HealthData.instant(e)?.atZone(zone)?.toLocalDate()?.isBefore(from) == false) }
     // Counted over the period shown, as the chart and statistics it refers to.
@@ -162,11 +187,13 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     // Steps come as many small intervals: they are listed as daily totals rather than one row per record.
     val daily = measureType == "Steps"
     fun bare(v: Double, decimals: Int = 2) = HealthData.display(measureType, v, unit, bare = true, decimals = decimals)
-    val count = if (daily) allPoints.size else entries.size
+    val count = if (daily) allPoints.size else if (sleep) allNights.size else entries.size
     val noun = when (measureType) { "Steps" -> "jour"; "SleepSession" -> "nuit"; "ExerciseSession" -> "séance"; else -> "mesure" }
     val editableDays = remember(entries) { if (daily) HealthData.editableDays(entries, zone) else emptySet() }
     val day = openedDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    if (day != null) Column(Modifier.fillMaxSize()) {
+    if (night != null) NightScreen(night, ui, vm) { openedNight = null }
+    else if (heartDay != null) HeartDayScreen(heartDay, entries.find { it.sourceKey == HEART_DAILY + heartDay }, ui, vm) { openedHeart = null }
+    else if (day != null) Column(Modifier.fillMaxSize()) {
         val readings = HealthData.dayEntries(entries, day, zone)
         SubHeader(Dates.display(day.toString()), { openedDay = null }, subtitle = allPoints.find { it.first == day }?.let { "Total : ${HealthData.display(measureType, it.second.first())}" })
         if (readings.isEmpty()) EmptyState("Aucune mesure ce jour", "Les mesures de ce jour ont été supprimées.", icon)
@@ -201,12 +228,18 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                     }
                 }
             }
+            if (measureType == "ExerciseSession" && inPeriod.isNotEmpty()) item("exercise-stats") {
+                // A fixed period counts its first day too (`from` is inclusive); « Tout » runs from the oldest session of the list to today.
+                val days = if (period > 0) period + 1 else inPeriod.mapNotNull { HealthData.instant(it)?.atZone(zone)?.toLocalDate() }.minOrNull()
+                    ?.let { ChronoUnit.DAYS.between(it, today) + 1 }?.coerceAtLeast(1L) ?: 1L
+                ExerciseStatsCard(Exercise.stats(inPeriod, days))
+            }
             item("chart") {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else {
-                            Text(if (measureType == "SleepSession") "Durée par nuit" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (measureType == "SleepSession") "Durée par nuit" else if (measureType == "ExerciseSession") "Durée par jour" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             LineChart(points, if (measureType == "Steps") "pas" else unit, format = { bare(it, 1) })
                             if (points.first().second.size == 2) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Legend("Systolique", MaterialTheme.colorScheme.primary); Legend("Diastolique", MaterialTheme.colorScheme.tertiary)
@@ -216,7 +249,8 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                     }
                 }
             }
-            if (points.isNotEmpty()) item("stats") {
+            if (sleep && nightsInPeriod.isNotEmpty()) item("sleep-stats") { SleepStatsRow(Sleep.stats(nightsInPeriod, zone)) }
+            if (points.isNotEmpty() && measureType != "ExerciseSession" && !sleep) item("stats") {
                 val width = points.first().second.size
                 fun stat(f: (List<Double>) -> Double) = (0 until width).joinToString(" / ") { i -> bare(f(points.map { it.second[i] }), 1) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -229,9 +263,23 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
             if (daily) items(points.reversed(), key = { "d-" + it.first }) { (day, values) ->
                 DayRow(day, HealthData.display(measureType, values.first()), onClick = if (day in editableDays) { { openedDay = day.toString() } } else null)
             }
+            else if (sleep) {
+                val rows = nightsInPeriod.take(shown)
+                items(rows, key = { "n-" + it.wakeDate }) { n -> NightRow(n) { openedNight = n.wakeDate.toString() } }
+                if (nightsInPeriod.size > rows.size) item("more") {
+                    TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${nightsInPeriod.size - rows.size} restantes)") }
+                }
+            }
             else {
                 val rows = inPeriod.take(shown)
-                items(rows, key = { it.id }) { e -> ReadingRow(e) { detailId = e.id } }
+                items(rows, key = { it.id }) { e ->
+                    val summaryDay = if (measureType == "HeartRate" && e.sourceKey.startsWith(HEART_DAILY)) runCatching { LocalDate.parse(e.sourceKey.removePrefix(HEART_DAILY)) }.getOrNull() else null
+                    when {
+                        measureType == "ExerciseSession" -> ExerciseRow(e) { detailId = e.id }
+                        summaryDay != null -> ReadingRow(e, Dates.display(summaryDay.toString(), short = true), HealthData.heartDayText(e)) { openedHeart = summaryDay.toString() }
+                        else -> ReadingRow(e) { detailId = e.id }
+                    }
+                }
                 if (inPeriod.size > rows.size) item("more") {
                     TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${inPeriod.size - rows.size} restantes)") }
                 }
@@ -288,7 +336,20 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     else Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(), content = content)
 }
 
-@Composable private fun StatTile(label: String, value: String, modifier: Modifier) {
+/** Averages of the nights of the period: time asleep, bedtime and wake time, and the shares of deep and REM sleep when known. */
+@Composable private fun SleepStatsRow(stats: SleepStats) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (stats.nights > 0) StatTile("Moy. endormi", Sleep.duration(stats.asleepMinutes), Modifier.weight(1f))
+            stats.bedtimeMinute?.let { StatTile("Coucher moyen", Sleep.clock(it), Modifier.weight(1f)) }
+            stats.wakeMinute?.let { StatTile("Lever moyen", Sleep.clock(it), Modifier.weight(1f)) }
+        }
+        val shares = listOfNotNull(stats.deepPercent?.let { "Profond $it %" }, stats.remPercent?.let { "Paradoxal $it %" })
+        if (shares.isNotEmpty()) Text(shares.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+@Composable internal fun StatTile(label: String, value: String, modifier: Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -304,17 +365,15 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
     }
 }
 
-@Composable private fun ReadingRow(entry: Entry, onClick: () -> Unit) {
+@Composable private fun ReadingRow(entry: Entry, date: String = Dates.display(entry.date, short = true), value: String = HealthData.summary(entry), onClick: () -> Unit) {
     val origin = entry.sourceLabel.ifBlank { entry.source.label }
-    val sessionTitle = entry.title.takeIf { HealthData.measureType(entry) == "ExerciseSession" && it.isNotBlank() && it != HealthData.label("ExerciseSession") }
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(sessionTitle ?: Dates.display(entry.date, short = true), style = MaterialTheme.typography.bodyLarge)
-                Text(listOfNotNull(if (sessionTitle != null) Dates.display(entry.date, short = true) else null, origin).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(date, style = MaterialTheme.typography.bodyLarge)
+                Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(HealthData.summary(entry), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

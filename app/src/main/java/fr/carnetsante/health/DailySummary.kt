@@ -58,6 +58,15 @@ object DailySummary {
         state.entries.none { it.source == Source.HEALTH_CONNECT && it.profileId == profileId && it.healthType == type && it.sourceKey.startsWith("daily:$type:") }
 
     /**
+     * Whether this app has steps of [profileId] in Health Connect: a published manual Steps entry, or one whose deletion is pending.
+     * Published means inserted by this install ([Entry.publishedId]): a restore marks every entry up to date without inserting it.
+     * Without any, nothing is subtracted: an origin filter on a package that never wrote may be ignored and return the full total.
+     */
+    fun hasOwnSteps(state: Snapshot, profileId: String): Boolean =
+        state.entries.any { it.source == Source.MANUAL && it.profileId == profileId && it.healthType == "Steps" && it.publishedId.isNotEmpty() } ||
+            state.pendingDeletes.any { it.profileId == profileId && it.type == "Steps" }
+
+    /**
      * Steps written by this app (published manual entries) come back in the Health Connect totals: [own] (the same days read for
      * this app only) is subtracted per day, never below 0. A day left at 0 that this app's records alone made is dropped.
      */

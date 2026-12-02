@@ -380,7 +380,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         var saved = config
         repo.update { old ->
             val changed = old.sync.profileId != config.profileId || old.sync.readTypes != config.readTypes || old.sync.readHistory != config.readHistory
-            saved = if (changed) config.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "") else config
+            saved = if (changed) config.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "", lastCounts = emptyMap()) else config
             old.copy(sync = saved, pendingDeletes = old.pendingDeletes.filter { it.profileId == config.profileId })
         }
         if (!askPermission || config.profileId.isEmpty()) message("Réglages enregistrés. Autorisez les échanges dans Health Connect.")
@@ -406,6 +406,26 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             finally { if (expected == epoch) mutableUi.update { it.copy(syncing = false, syncStep = "") } }
         }
     }
+    /**
+     * Heart rate of [day] for the selected profile, read on demand in Health Connect and never stored. Outside [runTask]: the day
+     * screen shows its own sentence on failure, and the summary of the day stays displayed.
+     */
+    suspend fun heartRateDay(day: LocalDate): Result<List<HeartPoint>> = try {
+        if (!health.available()) throw HeartRateUnavailable("Health Connect n'est pas disponible sur ce téléphone.")
+        val state = ui.value
+        if (!state.unlocked || state.snapshot.sync.profileId.isEmpty() || state.snapshot.sync.profileId != state.selectedProfile) throw HeartRateUnavailable("Ce profil n'est pas associé à Health Connect.")
+        val points = withContext(Dispatchers.IO) {
+            if (!health.canReadHeartRate()) throw HeartRateUnavailable("La lecture de la fréquence cardiaque n'est pas autorisée dans Health Connect.")
+            // Without the history permission, Health Connect refuses days older than the 30 days before the first grant.
+            try { health.heartRateDay(day, ZoneId.systemDefault()) } catch (e: SecurityException) { throw HeartRateUnavailable("Health Connect ne donne pas accès à cette journée.") }
+        }
+        Result.success(points)
+    }
+    catch (e: CancellationException) { throw e }
+    catch (e: HeartRateUnavailable) { Result.failure(e) }
+    catch (e: Exception) { Result.failure(HeartRateUnavailable("La fréquence cardiaque de cette journée n'a pas pu être lue.")) }
+    /** A failure of [heartRateDay] whose message can be shown as it is. */
+    class HeartRateUnavailable(message: String) : Exception(message)
     /** Cancels the background exchange and waits until it no longer writes. */
     private suspend fun stopSync() { syncJob?.cancelAndJoin(); syncJob = null }
     private fun safeError(error: Exception): String = when (error) {

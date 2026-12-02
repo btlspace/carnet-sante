@@ -1,7 +1,13 @@
 package fr.carnetsante.ui
 
 import fr.carnetsante.core.*
+import fr.carnetsante.health.ExerciseTypes
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -111,19 +117,66 @@ object HealthData {
     /** A value written for people: "7 h 32" of sleep, "8 432 pas", otherwise the number and its unit. [bare] drops the unit. */
     fun display(type: String?, value: Double, unit: String = "", bare: Boolean = false, decimals: Int = 2): String = when (type) {
         "SleepSession", "ExerciseSession" -> Math.round(value).let { m -> if (m >= 60) "${m / 60} h ${(m % 60).toString().padStart(2, '0')}" else "$m min" }
-        "Steps" -> "%,d".format(java.util.Locale.FRANCE, Math.round(value)).replace('\u202F', '\u00A0') + if (bare) "" else " pas"
+        "Steps" -> grouped(value) + if (bare) "" else " pas"
         else -> if (bare) number(value, decimals) else "${number(value, decimals)} $unit".trim()
     }
+
+    /** A whole number with French thousands grouping (non-breaking space): "8 432". */
+    fun grouped(value: Double): String = "%,d".format(java.util.Locale.FRANCE, Math.round(value)).replace('\u202F', '\u00A0')
+
+    /** Calories of a session: "1 234 kcal". */
+    fun kcal(value: Double): String = "${grouped(value)} kcal"
 
     fun summary(entry: Entry): String {
         val type = measureType(entry)
         val value = Clinical.value(entry)
         val parts = rawValues(entry)
+        if (type == "ExerciseSession") exerciseSummary(entry).takeIf { it.isNotBlank() }?.let { return it }
         return when {
             value != null -> display(type, value, Clinical.unit(entry))
             parts.size == 2 -> "${number(parts[0])} / ${number(parts[1])} mmHg"
             else -> Clinical.summary(entry)
         }
+    }
+
+    /**
+     * Minimum and maximum of a day's heart rate, from the health-connect-record extension of a daily summary
+     * ({"daily":true,"min":..,"max":..}); null for any other entry or when either is missing.
+     */
+    fun heartRange(entry: Entry): Pair<Double, Double>? = runCatching {
+        val ext = entry.resource.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url").endsWith("health-connect-record") } ?: return@runCatching null
+        val payload = Json.parseToJsonElement(ext.text("valueString")).jsonObject
+        if ((payload["daily"] as? JsonPrimitive)?.booleanOrNull != true) return@runCatching null
+        val min = (payload["min"] as? JsonPrimitive)?.doubleOrNull ?: return@runCatching null
+        val max = (payload["max"] as? JsonPrimitive)?.doubleOrNull ?: return@runCatching null
+        min to max
+    }.getOrNull()
+
+    /** Row text of a daily heart-rate summary: « moy. 72 · 54–131 bpm », or « moy. 72 bpm » without its range; whole numbers. */
+    fun heartDayText(entry: Entry): String {
+        val avg = Clinical.value(entry)?.let { Math.round(it).toString() } ?: return summary(entry)
+        val range = heartRange(entry)?.let { (min, max) -> " · ${Math.round(min)}–${Math.round(max)}" }.orEmpty()
+        return "moy. $avg$range bpm"
+    }
+
+    /** Duration of an exercise session in minutes: the value entered or read, otherwise the length of its period. */
+    fun exerciseMinutes(entry: Entry): Double? = Clinical.value(entry) ?: Exercise.details(entry).minutes.takeIf { it > 0 }?.toDouble()
+
+    /** Name of a session: the source app's title, or its type in French when the title is blank or only the generic « Séance d’activité ». */
+    fun exerciseName(entry: Entry): String {
+        val title = entry.title.trim()
+        val generic = title.isBlank() || title.replace('\'', '’').equals(ExerciseTypes.FALLBACK, ignoreCase = true)
+        return if (generic) ExerciseTypes.label(Exercise.details(entry).type) else title
+    }
+
+    /** "45 min · 312 kcal · 5,2 km": duration, calories and distance of a session, missing parts left out. */
+    fun exerciseSummary(entry: Entry): String {
+        val d = Exercise.details(entry)
+        return listOfNotNull(
+            exerciseMinutes(entry)?.let { display("ExerciseSession", it) },
+            d.calories?.let { kcal(it) },
+            d.distanceMeters?.takeIf { it > 0 }?.let { "${number(it / 1000, 1)} km" },
+        ).joinToString(" · ")
     }
 
     /** Numeric measures and activities that do not map to a known type (imported FHIR observations), grouped by title and unit. */

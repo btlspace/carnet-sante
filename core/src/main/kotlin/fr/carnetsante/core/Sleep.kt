@@ -1,16 +1,28 @@
 package fr.carnetsante.core
 
 import kotlinx.serialization.json.*
+import kotlin.math.roundToInt
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /** Minutes spent in each sleep stage of a night. */
 data class SleepStages(val deep: Long, val light: Long, val rem: Long, val awake: Long, val other: Long)
 
 /** One night, attached to its wake-up date: the deduplicated sleep sessions that end that day and the sleep quality note, if any. */
 data class Night(val wakeDate: LocalDate, val sessions: List<Entry>, val inBedMinutes: Long, val asleepMinutes: Long, val stages: SleepStages?, val note: Entry?)
+
+/** Stage of a hypnogram segment. */
+enum class SleepLevel { AWAKE, REM, LIGHT, DEEP, UNKNOWN }
+
+/** One stretch of a night spent in a single [SleepLevel]. */
+data class SleepSegment(val start: Instant, val end: Instant, val level: SleepLevel)
+
+/** Averages over several nights; bedtime and wake time are minutes after local midnight, percents are shares of sleep time. */
+data class SleepStats(val nights: Int, val asleepMinutes: Long, val bedtimeMinute: Int?, val wakeMinute: Int?, val deepPercent: Int?, val remPercent: Int?)
 
 /** Why a profile has, or has no, sleep data from the phone. */
 enum class SleepSource { HEALTH_CONNECT, NOT_READ, OTHER_PROFILE, NOT_LINKED }
@@ -69,12 +81,83 @@ object Sleep {
         return Night(day, sessions, min(inBed), min(asleep), stages, note)
     }
 
+    private fun level(kind: Int) = when (kind) { 1, 3, 7 -> SleepLevel.AWAKE; 6 -> SleepLevel.REM; 4 -> SleepLevel.LIGHT; 5 -> SleepLevel.DEEP; else -> SleepLevel.UNKNOWN }
+
+    /** Stage segments of a night, clipped to their session and sorted by start; a session without stages is one UNKNOWN segment. */
+    fun hypnogram(night: Night): List<SleepSegment> = night.sessions.flatMap { s ->
+        val (start, end) = Readings.period(s) ?: return@flatMap emptyList<SleepSegment>()
+        val own = stages(s)
+        if (own.isEmpty()) listOf(SleepSegment(start, end, SleepLevel.UNKNOWN))
+        else own.mapNotNull { (a, b, kind) -> val x = maxOf(a, start); val y = minOf(b, end); if (y > x) SleepSegment(x, y, level(kind)) else null }
+    }.sortedBy { it.start }
+
+    /** Averages over [nights]; clock times are averaged on a clock shifted by 12 h so that 22:30 and 00:30 give 23:30. */
+    fun stats(nights: List<Night>, zone: ZoneId): SleepStats {
+        val withSessions = nights.filter { it.sessions.isNotEmpty() }
+        fun clock(pick: (Pair<Instant, Instant>) -> Instant, first: Boolean): Int? {
+            val minutes = withSessions.mapNotNull { n ->
+                val periods = mainPeriods(n, zone)
+                val p = (if (first) periods.minByOrNull { it.first } else periods.maxByOrNull { it.second }) ?: return@mapNotNull null
+                val t = pick(p).atZone(zone); (t.hour * 60 + t.minute + 720) % 1440
+            }
+            return if (minutes.isEmpty()) null else (minutes.average().roundToInt() - 720 + 1440) % 1440
+        }
+        val staged = nights.mapNotNull { it.stages }
+        val sleep = staged.sumOf { it.deep + it.light + it.rem }
+        fun percent(part: Long) = if (sleep > 0) Math.round(part * 100.0 / sleep).toInt() else null
+        return SleepStats(withSessions.size, if (withSessions.isEmpty()) 0 else withSessions.sumOf { it.asleepMinutes } / withSessions.size,
+            clock({ it.first }, true), clock({ it.second }, false), percent(staged.sumOf { it.deep }), percent(staged.sumOf { it.rem }))
+    }
+
     /** What the screens say about where sleep data comes from for a profile. */
     fun source(snapshot: Snapshot, profileId: String): SleepSource = when {
         snapshot.sync.profileId.isBlank() -> SleepSource.NOT_LINKED
         snapshot.sync.profileId != profileId -> SleepSource.OTHER_PROFILE
         TYPE in snapshot.sync.readTypes -> SleepSource.HEALTH_CONNECT
         else -> SleepSource.NOT_READ
+    }
+
+    /**
+     * Sessions that give a night its bedtime and wake time: a nap, starting at or after 12:00 local on the wake date, is left out
+     * when the night has another session starting before.
+     */
+    private fun mainPeriods(night: Night, zone: ZoneId): List<Pair<Instant, Instant>> {
+        val periods = night.sessions.mapNotNull { Readings.period(it) }
+        val noon = night.wakeDate.atTime(12, 0).atZone(zone).toInstant()
+        val main = periods.filter { it.first < noon }
+        return if (main.isNotEmpty()) main else periods
+    }
+
+    /** Bedtime and wake time of a night: start of its first session, end of its last, naps left out; null without any session. */
+    fun bounds(night: Night, zone: ZoneId): Pair<Instant, Instant>? {
+        val periods = mainPeriods(night, zone)
+        if (periods.isEmpty()) return null
+        return periods.minOf { it.first } to periods.maxOf { it.second }
+    }
+
+    /** "23:10" from minutes after midnight (1390), as [SleepStats.bedtimeMinute] and [SleepStats.wakeMinute] give them. */
+    fun clock(minute: Int): String = String.format(Locale.ROOT, "%02d:%02d", Math.floorMod(minute, 1440) / 60, Math.floorMod(minute, 1440) % 60)
+
+    /** "23:10" for an instant, in [zone]. */
+    fun clock(instant: Instant, zone: ZoneId): String = instant.atZone(zone).let { clock(it.hour * 60 + it.minute) }
+
+    /**
+     * Round local hours strictly between [start] and [end] to label a night's time axis, at most [max] of them, evenly
+     * thinned; hours closer than [margin] to either end are left out so that they do not run into the start and end labels.
+     */
+    fun hourTicks(start: Instant, end: Instant, zone: ZoneId, max: Int = 3, margin: Duration = Duration.ofMinutes(40)): List<Instant> {
+        if (max <= 0 || end <= start) return emptyList()
+        val hours = mutableListOf<Instant>()
+        var t = start.atZone(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant()
+        while (t < end) {
+            if (Duration.between(start, t) >= margin && Duration.between(t, end) >= margin) hours += t
+            t = t.plus(Duration.ofHours(1))
+        }
+        if (hours.size <= max) return hours
+        val step = (hours.size + max - 1) / max
+        // Centred so that the kept hours sit evenly inside the night rather than crowd its start.
+        val offset = (hours.size - 1 - (max - 1) * step).coerceAtLeast(0) / 2
+        return (0 until max).map { offset + it * step }.filter { it < hours.size }.map { hours[it] }
     }
 
     /** "7 h 12" from 432 minutes, "45 min" under an hour. */
