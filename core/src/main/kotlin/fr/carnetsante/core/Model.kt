@@ -112,6 +112,26 @@ fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot
     return copy(entries = remaining, links = links.filterNot { it.entryId == id }, documents = documents.filter { it.id in used }, pendingDeletes = pending).validate()
 }
 /**
+ * Adds or replaces [entry], with [attached] documents (new or already stored) appended to its attachments. [dossierIds],
+ * when given, become the entry's dossiers (ids of another profile's or unknown dossiers are left out); null keeps its links.
+ */
+fun Snapshot.putEntry(entry: Entry, attached: List<Document> = emptyList(), dossierIds: Set<String>? = null): Snapshot {
+    val stored = entry.copy(attachmentIds = (entry.attachmentIds + attached.map { it.id }).distinct())
+    val added = attached.distinctBy { it.id }.filter { d -> documents.none { it.id == d.id } }
+    val kept = dossiers.filter { it.profileId == entry.profileId }.map { it.id }.toSet()
+    val nextLinks = if (dossierIds == null) links else links.filterNot { it.entryId == entry.id } + dossierIds.filter { it in kept }.map { Link(it, entry.id) }
+    return copy(entries = entries.filterNot { it.id == entry.id } + stored, documents = documents + added, links = nextLinks).validate()
+}
+/** Removes [documentId] from the attachments of [entryId]; the document goes when no other entry uses it (its file with it). */
+fun Snapshot.detach(entryId: String, documentId: String): Snapshot {
+    require(entries.any { it.id == entryId }) { "Élément introuvable." }
+    val next = entries.map { e ->
+        if (e.id != entryId) e else e.copy(attachmentIds = e.attachmentIds - documentId, attachmentReferences = e.attachmentReferences.filterValues { it != documentId })
+    }
+    val used = next.flatMap { it.attachmentIds }.toSet()
+    return copy(entries = next, documents = documents.filter { it.id in used || it.id != documentId }).validate()
+}
+/**
  * Adds or replaces [profile]. An animal's carnet is never linked to Health Connect: the link of a person who becomes an
  * animal is removed. When the kind changes, the stored practitioner and facility cards named only by this profile's
  * records move with it to its new side, unless that side already has a card of the same name.

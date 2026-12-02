@@ -18,6 +18,11 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
+/**
+ * What a form saves besides its fields: PDFs to attach, and the dossiers of the entry. [dossierIds] null keeps the entry's
+ * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo] is not stored yet.
+ */
+data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null)
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
@@ -30,6 +35,8 @@ data class UiState(
     val reminderPrompt: ReminderPrompt? = null, val reminderAccess: ReminderAccess = ReminderAccess(),
     /** A Health Connect exchange runs in the background: the app stays usable, only a thin banner says so. [syncStep] names the type being read. */
     val syncing: Boolean = false, val syncStep: String = "",
+    /** PDFs chosen in the open entry form, kept until it saves (then wiped) or is dismissed ([clearAttachments]). */
+    val formPdfs: List<PendingPdf> = emptyList(),
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
@@ -148,7 +155,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun lock() {
         epoch++; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         val prior = repository; repository = null; master?.fill(0); master = null
-        ui.value.pendingPdf?.bytes?.fill(0)
+        ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.forEach { it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively() } } }
     }
@@ -173,11 +180,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
     fun deleteProfile(id: String) = runTask { it.update { s -> s.deleteProfile(id) }; backups.update(BackupPolicy::changed) }
-    fun saveEntry(input: ClinicalInput, prior: Entry? = null) = runTask { repo ->
-        val profile = prior?.profileId ?: ui.value.selectedProfile
-        require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
-        val entry = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
-        repo.update { it.copy(entries = it.entries.filterNot { e -> e.id == entry.id } + entry) }
+    fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()) = runTask { repo ->
+        // Taken from the form at once (this runs before the caller closes it), so that dismissing the form does not wipe them mid-save.
+        mutableUi.update { s -> s.copy(formPdfs = s.formPdfs.filterNot { p -> extras.pdfs.any { it === p } }) }
+        val entry = try {
+            val profile = prior?.profileId ?: ui.value.selectedProfile
+            require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
+            val revised = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
+            repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
+            revised
+        } finally { extras.pdfs.forEach { it.bytes.fill(0) } }
         backups.update(BackupPolicy::changed)
         // An answer given in the app removes the reminder still shown for that dose.
         if (entry.category == Category.INTAKE) Journal.details(entry)["scheduled"]?.let { at ->
@@ -187,6 +199,36 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+    /** Reads the PDF at [uri] (same checks as an imported PDF) into the open form's [UiState.formPdfs]. */
+    fun pickAttachment(uri: Uri) = runTask {
+        val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024) }
+        val name = try { checkPdf(bytes); withContext(Dispatchers.IO) { Documents.name(context, uri) } } catch (e: Exception) { bytes.fill(0); throw e }
+        mutableUi.update { it.copy(formPdfs = it.formPdfs + PendingPdf(name, bytes, it.selectedProfile)) }
+    }
+    fun dropAttachment(index: Int) {
+        val pdf = ui.value.formPdfs.getOrNull(index) ?: return
+        mutableUi.update { s -> s.copy(formPdfs = s.formPdfs.filterNot { it === pdf }) }
+        pdf.bytes.fill(0)
+    }
+    /** Wipes the PDFs of a form closed without saving. */
+    fun clearAttachments() {
+        val pdfs = ui.value.formPdfs
+        mutableUi.update { it.copy(formPdfs = emptyList()) }
+        pdfs.forEach { it.bytes.fill(0) }
+    }
+    /** Attaches the PDF at [uri] to the stored entry [entryId], from its detail. */
+    fun attachTo(entryId: String, uri: Uri) = runTask { repo ->
+        val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024) }
+        try {
+            checkPdf(bytes)
+            val name = withContext(Dispatchers.IO) { Documents.name(context, uri) }
+            val entry = repo.state.value.entries.single { it.id == entryId }
+            repo.saveEntry(entry, listOf(name to bytes), null, null)
+        } finally { bytes.fill(0) }
+        backups.update(BackupPolicy::changed)
+    }
+    /** Removes a PDF from an entry; its encrypted file is deleted when no other entry uses it. */
+    fun detach(entryId: String, documentId: String) = runTask { repo -> repo.update { it.detach(entryId, documentId) }; backups.update(BackupPolicy::changed) }
     fun deleteEntry(id: String, published: Boolean) = runTask { repo -> repo.update { s -> s.deleteEntry(id, published) }; backups.update(BackupPolicy::changed) }
     /** Stores the details of a directory card; [formerName] is the name it had, kept as an alias when it changes. */
     fun saveDirectoryItem(item: DirectoryItem, formerName: String = "") = runTask { it.update { s -> Directory.save(s, item, formerName) }; backups.update(BackupPolicy::changed) }
