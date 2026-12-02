@@ -210,10 +210,6 @@ jobs:
             --notes "APK debug (paquet fr.carnetsante.debug, installable à côté de la release) construit depuis $GITHUB_SHA. Signé par la clé debug publique du dépôt : pour les essais, sans données réelles."
   device:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.device_tests)
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [28, 30, 33, 35]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -227,12 +223,12 @@ jobs:
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 35
           arch: x86_64
           profile: pixel_2
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=fr.carnetsante.KeyboardFormTest
+          script: ./gradlew :app:connectedDebugAndroidTest
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: device-results-${{ matrix.api }}
+          name: device-results
           path: app/build/reports/androidTests/
