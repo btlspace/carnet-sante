@@ -15,11 +15,20 @@ android {
         versionCode = providers.environmentVariable("CARNET_VERSION_CODE").orNull?.toInt() ?: 1
         versionName = providers.environmentVariable("CARNET_VERSION_NAME").orNull ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["appLabel"] = "Carnet Santé"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     signingConfigs {
+        // Clé debug publique versionnée : tous les APK debug, locaux comme CI,
+        // portent la même signature et se mettent donc à jour entre eux.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("releaseLocal") {
             val path = providers.environmentVariable("CARNET_KEYSTORE").orNull
             if (path != null) {
@@ -31,6 +40,13 @@ android {
         }
     }
     buildTypes {
+        // Paquet distinct : le build debug s'installe à côté de la release
+        // (coffre et données séparés) au lieu de la remplacer.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["appLabel"] = "Carnet Santé (debug)"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

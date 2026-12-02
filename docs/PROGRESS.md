@@ -108,3 +108,4 @@ Reportées :
 ## Barre unique — 2026-12-01
 
 - Single top bar: opened pages (`SubHeader`) show their back arrow, title, subtitle and actions in the shell's one bar instead of a second bar under it, with a short fade between the tab home, a page and the search; the search is a field in that bar, reachable from every tab (records of the current profile, as before), closed by back, by choosing a tab or by changing profile.
+- Debug channel for the private F-Droid repository (#27): debug builds use package `fr.carnetsante.debug` and the versioned public debug key `app/debug.keystore`; `main` republishes the rolling `debug-latest` prerelease. Ruling: separate package rather than shared signature, so a debug build never replaces the signed release or its vault.
