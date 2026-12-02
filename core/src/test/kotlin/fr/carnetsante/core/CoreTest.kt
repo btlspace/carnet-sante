@@ -164,4 +164,28 @@ class CoreTest {
         assertEquals("120 / 80 mmHg", Clinical.summary(reversed))
         assertEquals(listOf("120", "80"), Clinical.componentQuantities(reversed).map { it.text("value").removeSuffix(".0") })
     }
+    @Test fun aPressureRowOfTheCsvHasItsValueAndUnit() {
+        val e = Clinical.create("p", ClinicalInput(Category.MEASURE, "Tension", "2026-11-17T08:00:00+01:00", measure = "BloodPressure", value = "120", secondValue = "80"))
+        val w = Clinical.create("p", ClinicalInput(Category.MEASURE, "Poids", "2026-11-17T08:05:00+01:00", measure = "Weight", value = "70"))
+        val lines = Exports.csv(Snapshot(profiles = listOf(Profile("p", "Alice")), entries = listOf(e, w)), Selection("p")).getValue("measure.csv").split("\r\n")
+        val pressure = lines.single { it.contains(e.id) }
+        assertEquals(listOf(e.id, e.date, "Tension", "", "120 / 80", "mmHg"), pressure.removeSurrounding("\"").split("\",\"").take(6))
+        // Every row keeps the header's eight cells.
+        assertTrue(lines.all { it.split("\",\"").size == 8 || it == lines.first() })
+        assertEquals(8, lines.first().split(",").size)
+    }
+    @Test fun aPressureCodeOfAnotherSystemIsNotTakenForLoinc() {
+        val e = Clinical.create("p", ClinicalInput(Category.MEASURE, "Tension", "2026-11-17T08:00:00+01:00", measure = "BloodPressure", value = "120", secondValue = "80"))
+        // Another code system that happens to use the same codes, listed the other way round: array order stays.
+        val foreign = JsonArray(e.resource.array("component").reversed().map { c ->
+            val o = c.jsonObject; val code = o.obj("code").array("coding").first().jsonObject.text("code")
+            JsonObject(o + ("code" to buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("system", "https://example.test/codes"); put("code", code) }) } }))
+        })
+        val other = e.copy(resource = JsonObject(e.resource + ("component" to foreign)))
+        assertEquals(listOf("80", "120"), Clinical.componentQuantities(other).map { it.text("value").removeSuffix(".0") })
+        // A coding without system is still read by its code.
+        val bare = e.copy(resource = JsonObject(e.resource + ("component" to JsonArray(foreign.map { c -> val o = c.jsonObject
+            JsonObject(o + ("code" to buildJsonObject { putJsonArray("coding") { add(buildJsonObject { put("code", o.obj("code").array("coding").first().jsonObject.text("code")) }) } })) }))))
+        assertEquals(listOf("120", "80"), Clinical.componentQuantities(bare).map { it.text("value").removeSuffix(".0") })
+    }
 }

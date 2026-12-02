@@ -449,12 +449,22 @@ object Clinical {
      */
     fun componentQuantities(entry: Entry): List<JsonObject> {
         val components = entry.resource.array("component").mapNotNull { it as? JsonObject }
-        fun code(c: JsonObject) = c.obj("code").array("coding").mapNotNull { (it as? JsonObject)?.text("code") }
+        // A code of another system (present and not LOINC) is not a LOINC code, even when it reads the same.
+        fun code(c: JsonObject) = c.obj("code").array("coding").mapNotNull { it as? JsonObject }
+            .filter { it.text("system").let { s -> s.isEmpty() || s == "http://loinc.org" } }.map { it.text("code") }
         val pressure = PRESSURE_CODES.map { code -> components.find { code in code(it) } }
         val ordered = if (pressure.all { it != null }) pressure.filterNotNull() else components
         return ordered.mapNotNull { it["valueQuantity"] as? JsonObject }
     }
     fun unit(entry: Entry): String = entry.resource.obj("valueQuantity").text("unit")
+
+    /** "120 / 80" and its unit for an observation made of two numeric components (a blood pressure); null otherwise. */
+    fun pairValue(entry: Entry): Pair<String, String>? {
+        val parts = componentQuantities(entry)
+        val numbers = parts.mapNotNull { (it["value"] as? JsonPrimitive)?.doubleOrNull }
+        if (parts.size != 2 || numbers.size != 2) return null
+        return "${format(numbers[0])} / ${format(numbers[1])}" to parts.first().text("unit")
+    }
     fun summary(entry: Entry): String {
         if (entry.category in Journal.categories) return Journal.summary(entry)
         if (entry.resource.text("resourceType") == "DiagnosticReport") {
@@ -463,8 +473,7 @@ object Clinical {
         }
         val value = value(entry)
         if (value != null) return "${format(value)} ${unit(entry)}".trim()
-        val parts = componentQuantities(entry).mapNotNull { (it["value"] as? JsonPrimitive)?.doubleOrNull }
-        if (parts.size == 2) return "${format(parts[0])} / ${format(parts[1])} mmHg"
+        pairValue(entry)?.let { (text, _) -> return "$text mmHg" }
         // An imported observation may hold a text or a coded value instead of a number.
         val r = entry.resource
         val coded = r.obj("valueCodeableConcept")
