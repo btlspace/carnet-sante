@@ -16,7 +16,19 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
     EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), INTAKE("Prises de médicaments"), OTHER("Autres ressources")
 }
 @Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }
-@Serializable data class Profile(val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown")
+/** A person, or a pet: an animal has its own medications and its own practitioners (veterinarians), apart from the people's. */
+@Serializable enum class ProfileKind(val label: String) { HUMAN("Personne"), ANIMAL("Animal") }
+/**
+ * A carnet. [icon] is the emoji shown in its avatar (initials when empty); [species] says what an animal is (chien, chat…).
+ */
+@Serializable data class Profile(
+    val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown",
+    val kind: ProfileKind = ProfileKind.HUMAN, val icon: String = "", val species: String = "",
+) {
+    val animal: Boolean get() = kind == ProfileKind.ANIMAL
+}
+/** Whether [profileId] is an animal's carnet. */
+fun Snapshot.isAnimal(profileId: String): Boolean = profiles.find { it.id == profileId }?.animal == true
 @Serializable data class Entry(
     val id: String = newId(), val profileId: String, val category: Category, val title: String,
     val date: String = "", val notes: String = "", val practitioner: String = "",
@@ -53,6 +65,7 @@ fun Snapshot.validate(): Snapshot {
     unique(profiles.map { it.id }); unique(entries.map { it.id }); unique(documents.map { it.id }); unique(dossiers.map { it.id }); unique(directory.map { it.id })
     val patients = profiles.map { it.id }.toSet()
     require(profiles.all { it.name.isNotBlank() }) { "Le nom du profil est obligatoire." }
+    require(profiles.all { it.icon.length <= 16 && it.species.length <= 80 }) { "Icône ou espèce invalide." }
     require(entries.all { it.profileId in patients } && documents.all { it.profileId in patients } && dossiers.all { it.profileId in patients }) { "Profil introuvable." }
     val docs = documents.associateBy { it.id }; val records = entries.associateBy { it.id }; val folders = dossiers.associateBy { it.id }
     require(entries.all { e -> e.attachmentIds.all { docs[it]?.profileId == e.profileId } }) { "Pièce jointe d'un autre profil." }
@@ -61,6 +74,7 @@ fun Snapshot.validate(): Snapshot {
     // An imported intake keeps its file's reference, which may by chance name an entry of another profile: only intakes entered here are checked.
     require(entries.all { e -> e.category != Category.INTAKE || e.source != Source.MANUAL || Journal.treatmentId(e)?.let { records[it] }?.let { it.profileId == e.profileId } ?: true }) { "Prise liée au traitement d'un autre profil." }
     require(sync.profileId.isEmpty() || sync.profileId in patients)
+    require(!isAnimal(sync.profileId)) { "Health Connect ne peut pas être associé au carnet d'un animal." }
     Directory.validate(this)
     return this
 }

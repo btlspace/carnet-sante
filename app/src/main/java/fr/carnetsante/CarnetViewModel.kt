@@ -235,7 +235,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask { repo ->
         val preview = ui.value.preview ?: return@runTask
-        val newProfiles = preview.patients.filter { mapping[it.key] == "new" }.associate { it.key to Profile(name = it.name, birthDate = it.birthDate, gender = it.gender) }
+        val newProfiles = preview.patients.filter { mapping[it.key] == "new" }.associate { it.key to Profile(name = it.name, birthDate = it.birthDate, gender = it.gender, kind = if (it.animal) ProfileKind.ANIMAL else ProfileKind.HUMAN, species = it.species) }
         val resolved = mapping.mapValues { (k, v) -> newProfiles[k]?.id ?: v }
         // Preview the complete operation before changing the repository, including newly created profiles.
         Fhir.apply(repo.state.value.copy(profiles = repo.state.value.profiles + newProfiles.values), preview, resolved, replace)
