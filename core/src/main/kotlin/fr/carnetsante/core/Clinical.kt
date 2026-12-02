@@ -236,9 +236,13 @@ object Clinical {
      */
     const val REPORT_NOTE_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/report-note"
 
-    /** Notes of a report written with [REPORT_NOTE_EXTENSION], blank when there are none. */
+    /**
+     * Notes of a report written with [REPORT_NOTE_EXTENSION], blank when there are none. Written as `valueString`; a
+     * `valueAnnotation` (written by another build of the app) is read too, so that its notes are not lost.
+     */
     fun reportNotes(resource: JsonObject): String = resource.array("extension").mapNotNull { it as? JsonObject }
-        .filter { it.text("url") == REPORT_NOTE_EXTENSION }.map { it.text("valueString") }.filter { it.isNotBlank() }.joinToString("\n")
+        .filter { it.text("url") == REPORT_NOTE_EXTENSION }.map { it.text("valueString").ifBlank { it.obj("valueAnnotation").text("text") } }
+        .filter { it.isNotBlank() }.joinToString("\n")
 
     /** Local extension marking a result's interpretation as computed from its reference range rather than chosen. */
     const val COMPUTED_FLAG_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/computed-interpretation"

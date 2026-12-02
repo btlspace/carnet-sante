@@ -88,7 +88,9 @@ import java.time.ZoneId
 private fun linkedTotals(ui: UiState, type: String): Map<String, Double> {
     if (ui.snapshot.sync.profileId != ui.selectedProfile) return emptyMap()
     val prefix = when (type) { "Steps" -> "steps_"; "SleepSession" -> "sleep_"; else -> return emptyMap() }
-    return ui.snapshot.sync.aggregates.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    val totals = ui.snapshot.sync.aggregates.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    // The day total is only "today's" when the last synchronisation happened today; otherwise the dated readings are used.
+    return if (HealthData.syncedToday(ui.snapshot.sync.lastSync)) totals else totals - "day"
 }
 
 /** Latest value of a type: today's or the last day's total for steps and activity, otherwise the last reading. */

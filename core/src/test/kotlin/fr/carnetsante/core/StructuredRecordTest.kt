@@ -238,4 +238,25 @@ class StructuredRecordTest {
         assertEquals("A", ferritin.interpretation, "an explicit flag is kept")
         assertEquals(listOf("Glycémie à jeun : 2 g/L (norme < 1,05 g/L) · Élevé"), Clinical.resultLines(listOf(glucose.copy(value = "2"))))
     }
+
+    @Test fun examNotesSurviveAFhirExportAndImport() {
+        val p = Profile("p", "Camille", "1980-01-01")
+        val exam = Clinical.create(p.id, ClinicalInput(Category.EXAM, "Échographie", "2026-10-02", "À refaire dans un an", details = mapOf("examType" to "Échographie", "conclusion" to "Pas d'anomalie.")))
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = listOf(exam)), Selection(p.id))
+        val patient = bundle.array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "Patient" }.text("id")
+        val imported = Fhir.apply(Snapshot(profiles = listOf(p)), Fhir.preview(bundle.toString()), mapOf("Patient/$patient" to p.id)).entries.single { it.category == Category.EXAM }
+        assertEquals("À refaire dans un an", imported.notes)
+        assertEquals("Pas d'anomalie.", imported.resource.text("conclusion"))
+    }
+    @Test fun examNotesWrittenAsAnAnnotationByAnotherBuildAreReadToo() {
+        fun report(value: Pair<String, JsonElement>) = buildJsonObject {
+            put("resourceType", "DiagnosticReport")
+            putJsonArray("extension") { add(buildJsonObject { put("url", Clinical.REPORT_NOTE_EXTENSION); put(value.first, value.second) }) }
+        }
+        assertEquals("À refaire", Clinical.reportNotes(report("valueString" to JsonPrimitive("À refaire"))))
+        assertEquals("À refaire", Clinical.reportNotes(report("valueAnnotation" to buildJsonObject { put("text", "À refaire") })))
+        // Written by this build as valueString.
+        val exam = Clinical.create("p", ClinicalInput(Category.EXAM, "Échographie", "2026-10-02", "À refaire", details = mapOf("examType" to "Échographie")))
+        assertEquals("À refaire", exam.resource.array("extension").single().jsonObject.text("valueString"))
+    }
 }

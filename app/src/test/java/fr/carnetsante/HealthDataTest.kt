@@ -171,10 +171,23 @@ class HealthDataTest {
         val pounds = imported(Category.MEASURE, "29463-7", "Poids", 154.0, "lb")
         val kilos = imported(Category.MEASURE, "29463-7", "Poids kg", 70.0, "kg")
         val floors = imported(Category.ACTIVITY, "x-floors", "Étages", 12.0, "étages")
-        val snapshot = Snapshot(profiles = listOf(profile), entries = listOf(pounds, kilos, floors))
+        val smoking = Entry(id = "Tabac", profileId = "p1", category = Category.MEASURE, title = "Tabac", date = "2026-11-17", source = Source.FHIR, resource = kotlinx.serialization.json.buildJsonObject {
+            put("resourceType", JsonPrimitive("Observation")); put("valueCodeableConcept", JsonObject(mapOf("text" to JsonPrimitive("Ancien fumeur"))))
+        })
+        val snapshot = Snapshot(profiles = listOf(profile), entries = listOf(pounds, kilos, floors, smoking))
         // Merge with PR #3: the weight in pounds stays in the Weight series, converted to kg (never mixed raw).
         assertEquals(setOf("Poids", "Poids kg"), HealthData.series(snapshot, "p1", "Weight").map { it.id }.toSet())
         assertEquals(69.85, HealthData.values(pounds).single(), 0.01)
         assertEquals(setOf("Étages|étages"), HealthData.otherSeries(snapshot, "p1").keys)
+        // Merge with PR #3 (second pass): an observation without a number is listed under « Autres observations », not as a series.
+        assertEquals(listOf("Tabac"), HealthData.otherObservations(snapshot, "p1").map { it.id })
+        assertEquals("Ancien fumeur", HealthData.summary(smoking))
+    }
+
+    @Test fun aDayTotalSynchronisedYesterdayIsNotTodays() {
+        val today = LocalDate.of(2026, 12, 2)
+        assertTrue(HealthData.syncedToday("2026-12-01T23:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("2026-12-01T21:30:00Z", today, paris))
+        assertFalse(HealthData.syncedToday("", today, paris))
     }
 }
