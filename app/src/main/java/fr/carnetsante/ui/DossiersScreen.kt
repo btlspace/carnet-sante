@@ -2,10 +2,13 @@ package fr.carnetsante.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -13,16 +16,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun DossiersScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, onBack: () -> Unit) {
     var form by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<Dossier?>(null) }
     var opened by remember { mutableStateOf<String?>(null) }; var linking by remember { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
     var editingEntry by remember { mutableStateOf<Entry?>(null) }; var exporting by remember { mutableStateOf(false) }
+    // A record created from a dossier: its category is chosen first, then its form opens already in the dossier.
+    var adding by remember { mutableStateOf(false) }; var newEntry by remember { mutableStateOf<Category?>(null) }
     val dossiers = ui.snapshot.dossiers.filter { it.profileId == ui.selectedProfile }.sortedBy { it.title.lowercase() }
     val folder = dossiers.find { it.id == opened }
     BackHandler { if (folder != null) opened = null else onBack() }
@@ -60,8 +68,9 @@ import fr.carnetsante.core.*
             item("folder-header") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (folder.notes.isNotBlank()) Text(folder.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { linking = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Link, null); Spacer(Modifier.width(8.dp)); Text("Lier des éléments") }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Nouvel élément") }
+                        OutlinedButton(onClick = { linking = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Link, null); Spacer(Modifier.width(8.dp)); Text("Lier des éléments") }
                         OutlinedIconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le dossier") }
                         OutlinedIconButton(onClick = { deleting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer le dossier") }
                     }
@@ -101,6 +110,25 @@ import fr.carnetsante.core.*
         vm.deleteDossier(folder.id); deleting = false; opened = null
     }
     detail?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { detail = null }, { editingEntry = e; detail = null }) } }
-    editingEntry?.let { e -> EntryForm(e, onDismiss = { editingEntry = null }, notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it, e); editingEntry = null } }
+    editingEntry?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications) }
+    if (adding && folder != null) NewRecordSheet(folder.title, onDismiss = { adding = false }) { adding = false; newEntry = it }
+    newEntry?.let { c -> folder?.let { f -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications, initialDossier = f.id) } }
     if (exporting && folder != null) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id) { format, selection, password -> vm.export(format, selection, password); exporting = false }
+}
+
+/** The categories a record created from the dossier [title] can have. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun NewRecordSheet(title: String, onDismiss: () -> Unit, onCategory: (Category) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Text("Ajouter à « $title »", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            HealthData.addableCategories.forEach { c ->
+                ListItem(
+                    headlineContent = { Text(c.addLabel) }, leadingContent = { CategoryBadge(c, 36.dp) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable(role = Role.Button) { onCategory(c) },
+                )
+            }
+        }
+    }
 }

@@ -38,7 +38,7 @@ class MainActivity : FragmentActivity() {
     private var requestedProfile = ""
     // Each result ends the system flow it was launched for: a dialog that leaves the activity started (the notification
     // permission) never goes through onStart, so its exemption from the lock delay would otherwise last until the next one.
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> systemFlow = false; if (uri != null) vm.receiveInput(uri, requestedType, requestedProfile) }
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> systemFlow = false; if (uri != null) receivePicked(uri) }
     private val saver = registerForActivityResult(object : ActivityResultContract<Pair<String, String>, Uri?>() {
         override fun createIntent(context: Context, input: Pair<String, String>): Intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.second).putExtra(Intent.EXTRA_TITLE, input.first)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
@@ -82,7 +82,7 @@ class MainActivity : FragmentActivity() {
                 CarnetApp(vm, onUnlock = ::authenticate, onPick = { type ->
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true
-                    picker.launch(when (type) { "pdf" -> arrayOf("application/pdf"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
+                    picker.launch(when (type.substringBefore(':')) { "pdf", "attach" -> arrayOf("application/pdf"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
                 }, onHealthPermission = {
                     systemFlow = true
                     runCatching { healthPermissions.launch(vm.health.permissions(vm.ui.value.snapshot.sync)) }.onFailure { systemFlow = false; vm.message("Health Connect n'est pas disponible sur cet appareil.") }
@@ -130,6 +130,17 @@ class MainActivity : FragmentActivity() {
         try { vm.keys.prepare() } catch (e: Exception) { vm.message("La clé du coffre est indisponible. Une sauvegarde chiffrée sera nécessaire pour une restauration sur une installation neuve."); return }
         authenticating = true
         prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Ouvrir Carnet Santé").setSubtitle("Déverrouiller votre coffre familial").setAllowedAuthenticators(authenticators).build())
+    }
+    /**
+     * A PDF picked for a record goes to the open form ("attach") or straight to the stored record ("attach:<entryId>");
+     * the other files are imports. A record's PDF is not kept for a later unlock: its form or detail closed with the vault.
+     */
+    private fun receivePicked(uri: Uri) {
+        val type = requestedType
+        if (type == "attach" || type.startsWith("attach:")) {
+            if (!vm.ui.value.unlocked) { vm.message("Déverrouillez le carnet, puis joignez le PDF à nouveau."); return }
+            if (type == "attach") vm.pickAttachment(uri) else vm.attachTo(type.removePrefix("attach:"), uri)
+        } else vm.receiveInput(uri, type, requestedProfile)
     }
     @Suppress("DEPRECATION") private fun handleShare(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "application/pdf") {

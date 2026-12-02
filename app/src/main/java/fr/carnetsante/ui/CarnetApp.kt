@@ -82,7 +82,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         vm.message(null)
     }
     // The one top bar: the tab's home, or the last page opened (SubHeader registers it through LocalShellBar).
-    CompositionLocalProvider(LocalShellBar provides bar) { Scaffold(
+    CompositionLocalProvider(LocalShellBar provides bar, LocalPicker provides onPick) { Scaffold(
         topBar = {
             Column {
                 ShellTopBar(
@@ -268,6 +268,8 @@ private const val RECENT_INTAKES = 5
     var noteIntake by remember { mutableStateOf(false) }; var allIntakes by remember { mutableStateOf(false) }
     var openedCard by remember { mutableStateOf<String?>(null) }
     var newTreatment by remember { mutableStateOf<PrescriptionLine?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    val pick = LocalPicker.current
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
     val mood = Journal.level(entry)?.takeIf { entry.category == Category.MOOD }
@@ -350,16 +352,22 @@ private const val RECENT_INTAKES = 5
             if (intakes.size > RECENT_INTAKES) { ActionItem(Icons.Outlined.History, if (allIntakes) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises") { allIntakes = !allIntakes }; RowDivider() }
             ActionItem(Icons.Outlined.Add, "Noter une prise", enabled = !ui.busy) { noteIntake = true }
         }
-        if (entry.attachmentIds.isNotEmpty()) Section("Documents") {
-            entry.attachmentIds.forEach { id ->
-                val name = ui.snapshot.documents.find { it.id == id }?.name ?: "Document"
-                ActionItem(Icons.Outlined.PictureAsPdf, name, "Ouvrir dans le lecteur sécurisé", enabled = !ui.busy) { vm.viewDocument(id, entry.profileId) }
-            }
+        // Every record can receive PDFs after the fact; each one opens in the secure viewer, and is removed after a confirmation.
+        if (HealthData.isRecord(entry) || entry.attachmentIds.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel("Documents")
+            val files = entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
+            // An imported document is its PDF: its only one is not removed, the document itself is deleted instead.
+            val removable = !(entry.resource.text("resourceType") == "DocumentReference" && entry.attachmentIds.size <= 1)
+            AttachmentSection(files, onAdd = { pick("attach:${entry.id}") }, onRemove = { removing = entry.attachmentIds[it] }, enabled = !ui.busy,
+                removable = removable, onOpen = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) })
         }
+        // A record goes in any dossier of its profile, or in a new one; anything else can only leave those it is in.
         val folders = HealthData.dossierChoices(ui.snapshot, entry)
-        if (HealthData.isRecord(entry) || folders.isNotEmpty()) Section("Dossiers de suivi") {
-            if (folders.isEmpty()) Text("Créez un dossier depuis Carnet, carte « Dossiers de suivi », pour y regrouper cet élément.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-            folders.forEach { d -> CheckRow(d.title, Link(d.id, entry.id) in ui.snapshot.links, { vm.toggleLink(d.id, entry.id) }, enabled = !ui.busy) }
+        if (HealthData.isRecord(entry) || folders.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel("Dossiers")
+            val inside = ui.snapshot.links.filter { it.entryId == entry.id }.map { it.dossierId }.toSet()
+            DossierPicker(folders, inside, enabled = !ui.busy, onChange = { vm.setDossiers(entry.id, it) },
+                onCreate = { vm.createDossier(it, entry.profileId, entryId = entry.id) }, addable = HealthData.isRecord(entry))
         }
         TextButton(onClick = { raw = !raw }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
             Icon(Icons.Outlined.Code, null); Spacer(Modifier.width(8.dp))
@@ -372,15 +380,18 @@ private const val RECENT_INTAKES = 5
     }
     newTreatment?.let { line ->
         // Prefilled from the line: medication, dose, frequency, the prescription's date and, when the duration reads, the end date.
-        EntryForm(null, Category.TREATMENT, onDismiss = { newTreatment = null }, notificationsOff = !ui.reminderAccess.notifications, initialInput = Prescriptions.treatmentInput(entry, line)) {
-            vm.saveEntry(it); newTreatment = null
-        }
+        VaultEntryForm(null, ui, vm, onClose = { newTreatment = null }, initialCategory = Category.TREATMENT, initialInput = Prescriptions.treatmentInput(entry, line))
     }
     openedCard?.let { key ->
         (listOfNotNull(Directory.practitionerOf(ui.snapshot, entry)) + Directory.medicationsOf(ui.snapshot, entry)).find { it.key == key }
             ?.let { c -> DirectoryDetails(c, ui, vm, onDismiss = { openedCard = null }, onAllowNotifications = {}, onKey = { openedCard = it }) }
     }
     if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }) { vm.saveEntry(it); noteIntake = false }
+    removing?.let { id ->
+        val name = ui.snapshot.documents.find { it.id == id }?.name ?: "Ce document"
+        Confirm("Retirer ce PDF ?", "« $name » ne sera plus joint à cet élément. Le fichier chiffré est effacé s'il n'est joint à aucun autre élément.",
+            onDismiss = { removing = null }, confirmLabel = "Retirer", destructive = true) { vm.detach(entry.id, id); removing = null }
+    }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, icon = { Icon(Icons.Outlined.DeleteOutline, null) }, title = { Text("Supprimer cet élément ?") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("L'élément et ses liens seront retirés du carnet.")
@@ -389,6 +400,34 @@ private const val RECENT_INTAKES = 5
         }
     }, confirmButton = { TextButton(onClick = { vm.deleteEntry(entry.id, removeHealth); onDismiss() }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } })
+}
+
+/**
+ * [EntryForm] wired to the vault: the PDFs it picks wait in [UiState.formPdfs] and are saved with the record, or wiped when
+ * the form is closed without saving. [onClose] runs once the record is saved; a save refused because another operation is
+ * running keeps the form open, its PDFs too. A record also chooses its dossiers, written with it; a new one opened from a
+ * dossier ([initialDossier]) starts in it.
+ */
+@Composable fun VaultEntryForm(
+    prior: Entry?, ui: UiState, vm: CarnetViewModel, onClose: () -> Unit, initialCategory: Category = Category.MEASURE,
+    onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null, initialDossier: String? = null,
+) {
+    val pick = LocalPicker.current
+    // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
+    // once it leaves, even without « Fermer » (rotation, parent closed). A save has already taken its PDFs out of the list.
+    DisposableEffect(Unit) { vm.clearAttachments(); onDispose { vm.clearAttachments() } }
+    val profileId = prior?.profileId ?: ui.selectedProfile
+    // Only a record has dossiers; for anything else none is shown and the save keeps its links (null).
+    val record = HealthData.isRecord(prior?.category ?: initialInput?.category ?: initialCategory)
+    var dossierIds by remember { mutableStateOf(prior?.let { p -> ui.snapshot.links.filter { it.entryId == p.id }.map { it.dossierId }.toSet() } ?: setOfNotNull(initialDossier)) }
+    val dossiers = ui.snapshot.dossiers.filter { it.profileId == profileId }
+    EntryForm(prior, initialCategory, onDismiss = { vm.clearAttachments(); onClose() }, notificationsOff = !ui.reminderAccess.notifications,
+        onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
+        onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,
+        onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, profileId)?.let { dossierIds = dossierIds + it } }) {
+        // Read when saving, not from the last composition: a PDF picked just before is included.
+        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null))) onClose()
+    }
 }
 
 /** The Health Connect exchange runs in the background: one discreet line under the top bar, never a blocking screen. */

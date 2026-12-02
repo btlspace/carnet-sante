@@ -134,21 +134,45 @@ object Fhir {
         // A Binary an attachment links to is stored once, as the attachment's document, only when it became one (a PDF);
         // any other linked Binary (an image…) is kept as its own record, like a Binary nothing links to.
         val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.filter { it in preview.binaries }.toSet()
-        preview.resources.filterNot { it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
+        // A DocumentReference shaped exactly as [export] writes a record's PDF, whose PDFs all came in the file and which points
+        // to a record of the same file and patient, gives that record its PDFs instead of becoming a document of its own.
+        // Anything more (a type, a description, an author…) would be lost in the record: such a document stays one, and so
+        // does one a dossier (List) of the file lists, so that the dossier keeps it ([export] never lists these documents).
+        val byKey = preview.resources.associateBy { it.key }
+        val listed = preview.resources.filter { it.resource.text("resourceType") == "List" }.flatMap { l -> l.resource.array("entry").mapNotNull { (it as? JsonObject)?.obj("item")?.text("reference") } }.toSet()
+        val carried = mutableMapOf<String, List<JsonObject>>(); val absorbed = mutableSetOf<String>()
+        preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" && it.key !in listed && onlyRelatedPdfs(it.resource) }.forEach { item ->
+            val target = item.resource.obj("context").array("related").firstNotNullOfOrNull { ref ->
+                byKey[(ref as? JsonObject)?.text("reference")]?.takeIf { it.patient == item.patient && it.resource.text("resourceType") !in shared + setOf("Patient", "List", "Binary", "DocumentReference") }
+            } ?: return@forEach
+            val pdfs = attachments(item.resource)
+            if (pdfs.isEmpty() || pdfs.any { it.text("url") !in preview.binaries }) return@forEach
+            carried[target.key] = carried[target.key].orEmpty() + pdfs; absorbed += item.key
+        }
+        // A PDF already stored in this profile (same content) is reused, never stored twice.
+        fun stored(a: JsonObject, profile: String): String? {
+            val bytes = preview.binaries[a.text("url")] ?: return null
+            val hash = Crypto.sha256(bytes)
+            val existing = documents.find { it.profileId == profile && it.sha256 == hash }
+            return (existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }).id
+        }
+        preview.resources.filterNot { it.key in absorbed || it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
             targets.forEach { profile ->
                 val prior = entries.find { it.profileId == profile && it.source == Source.FHIR && it.sourceKey == item.key }
                 if (prior != null && prior.resource != item.resource && !replaceConflicts) conflicts += title(item.resource)
                 if (prior == null || (replaceConflicts && prior.resource != item.resource)) {
-                    val attachmentRefs = attachments(item.resource).mapNotNull { a ->
-                        val bytes = preview.binaries[a.text("url")] ?: return@mapNotNull null
-                        val hash = Crypto.sha256(bytes)
-                        val existing = documents.find { it.profileId == profile && it.sha256 == hash }
-                        val doc = existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }
-                        a.text("url") to doc.id
-                    }.toMap()
-                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(item.resource) }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentRefs.values.distinct(), version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
+                    val attachmentRefs = attachments(item.resource).mapNotNull { a -> stored(a, profile)?.let { a.text("url") to it } }.toMap()
+                    val attachmentIds = (attachmentRefs.values + carried[item.key].orEmpty().mapNotNull { stored(it, profile) }).distinct()
+                    val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(item.resource), title = title(item.resource), date = date(item.resource), notes = item.resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(item.resource) }.ifBlank { if (category(item.resource) == Category.LAB) item.resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = item.resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs)
                     entries.removeAll { it.id == entry.id }; entries += entry
+                } else if (prior.resource == item.resource) {
+                    // The record is unchanged, but the file may carry PDFs added to it since: those it lacks (by content)
+                    // are attached, none is removed, and the record counts as revised only when one is added.
+                    val held = documents.filter { it.id in prior.attachmentIds }.map { it.sha256 }.toSet()
+                    val added = carried[item.key].orEmpty().filter { a -> preview.binaries[a.text("url")]?.let { Crypto.sha256(it) !in held } == true }
+                        .mapNotNull { stored(it, profile) }.filterNot { it in prior.attachmentIds }.distinct()
+                    if (added.isNotEmpty()) entries[entries.indexOfFirst { it.id == prior.id }] = prior.copy(attachmentIds = prior.attachmentIds + added, version = prior.version + 1)
                 }
             }
         }
@@ -242,6 +266,18 @@ object Fhir {
                     buildJsonObject { put("contentType", "application/pdf"); put("url", "Binary/$id"); put("title", doc.name); put("size", doc.size) }
                 })))
             }
+            // Any other record keeps each of its PDFs as a DocumentReference pointing to it.
+            val related = if (type in setOf("DocumentReference", "DiagnosticReport")) emptyList() else e.attachmentIds.mapIndexed { n, id ->
+                val doc = state.documents.single { it.id == id }
+                buildJsonObject {
+                    put("resourceType", "DocumentReference"); put("id", "${e.id}-doc-${n + 1}"); put("status", "current")
+                    putJsonObject("subject") { put("reference", "Patient/${profile.id}") }
+                    putJsonArray("content") { add(buildJsonObject { putJsonObject("attachment") {
+                        put("contentType", "application/pdf"); put("url", "Binary/$id"); put("title", doc.name); put("size", doc.size)
+                    } }) }
+                    putJsonObject("context") { putJsonArray("related") { add(buildJsonObject { put("reference", "$type/${e.id}") }) } }
+                }
+            }
             // A prescription of several medications: one MedicationRequest per line, grouped by the prescription's id.
             // Line 1 stays the main resource; each other line carries only its own rules, never those of line 1.
             val lines = if (type == "MedicationRequest") Prescriptions.lines(e) else emptyList()
@@ -256,6 +292,7 @@ object Fhir {
                 }
                 lines.forEachIndexed { index, line -> output += request(if (index == 0) e.id else "${e.id}-${index + 1}", line) }
             } else output += r
+            output += related
             output += buildJsonObject {
                 put("resourceType", "Provenance"); put("id", "source-${e.id}")
                 putJsonArray("target") { add(buildJsonObject { put("reference", "$type/${e.id}") }) }
@@ -282,6 +319,15 @@ object Fhir {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") { output.forEach { r -> add(buildJsonObject { put("fullUrl", "https://carnet.invalid/fhir/${r.text("resourceType")}/${r.text("id")}"); put("resource", r) }) } }
         }
+    }
+    /** Whether a DocumentReference holds nothing beyond what [export] writes for the PDF of another record. */
+    private fun onlyRelatedPdfs(r: JsonObject): Boolean {
+        fun JsonElement?.only(vararg keys: String) = this is JsonObject && this.keys.all { it in keys }
+        val content = r["content"] as? JsonArray; val related = r.obj("context")["related"] as? JsonArray
+        return r.only("resourceType", "id", "status", "subject", "content", "context") && r.text("status") == "current" &&
+            (r["subject"] == null || r["subject"].only("reference")) &&
+            !content.isNullOrEmpty() && content.all { it.only("attachment") && (it as JsonObject)["attachment"].only("contentType", "url", "title", "size") } &&
+            r["context"].only("related") && related?.size == 1 && related.single().only("reference")
     }
     /** Attachments of a resource: DocumentReference content and DiagnosticReport presented form. */
     fun attachments(r: JsonObject): List<JsonObject> = when (r.text("resourceType")) {
