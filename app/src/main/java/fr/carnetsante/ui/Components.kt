@@ -377,8 +377,13 @@ fun initials(name: String): String =
     )
 }
 
-/** Header of a screen opened from a list, with a back arrow. */
+/**
+ * Header of a screen opened from a list, with a back arrow.
+ * Must not be called inside a `Dialog` or bottom sheet opened from the shell: it would register in the bar behind it.
+ */
 @Composable fun SubHeader(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    // Inside the shell, the page shows in the shell's one top bar; elsewhere (a test, a preview) it draws itself here.
+    if (rememberBarPage(TitledPage(title, subtitle, onBack, actions))) return
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {

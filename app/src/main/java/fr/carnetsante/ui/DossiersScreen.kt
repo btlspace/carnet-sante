@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +28,7 @@ import fr.carnetsante.core.*
     BackHandler { if (folder != null) opened = null else onBack() }
     Column(Modifier.fillMaxSize()) {
     if (folder == null) SubHeader("Dossiers de suivi", onBack, subtitle = "Rendez-vous, documents et résultats d'un même suivi.")
+    else SubHeader(folder.title, { opened = null }) { IconButton(onClick = { editing = folder; form = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier le dossier") } }
     LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (folder == null) {
             if (dossiers.isEmpty()) item("empty") {
@@ -59,11 +59,6 @@ import fr.carnetsante.core.*
         } else {
             item("folder-header") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { opened = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Tous les dossiers") }
-                        Text(folder.title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        IconButton(onClick = { editing = folder; form = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier le dossier") }
-                    }
                     if (folder.notes.isNotBlank()) Text(folder.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(onClick = { linking = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Link, null); Spacer(Modifier.width(8.dp)); Text("Lier des éléments") }

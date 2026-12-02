@@ -104,3 +104,7 @@ Reportées :
 - Source names: `health/SourceNames.kt` gives the display name (Android's label if the app is installed, else a table of known apps, else the package name). `<queries>` added to the manifest; already-imported entries are relabelled at each sync.
 - First launch: four-step tour (`OnboardingFlow.kt`, `ui/Onboarding.kt`, flag in `OnboardingSettings.kt`) that explains why each permission is needed. « Tout autoriser » for Health Connect (`health/HealthChoices.kt`); « Tout sélectionner » and « Enregistrer et autoriser » in Réglages; automatic sync after the permission answer.
 - Device validation pending: the sync fix, source names and first-launch tour are listed in `docs/DEVICE-VALIDATION.md`, section « Synchro Health Connect et premier lancement (1er décembre) ».
+
+## Barre unique — 2026-12-01
+
+- Single top bar: opened pages (`SubHeader`) show their back arrow, title, subtitle and actions in the shell's one bar instead of a second bar under it, with a short fade between the tab home, a page and the search; the search is a field in that bar, reachable from every tab (records of the current profile, as before), closed by back, by choosing a tab or by changing profile.

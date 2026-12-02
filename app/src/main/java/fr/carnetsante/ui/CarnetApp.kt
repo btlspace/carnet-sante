@@ -51,30 +51,36 @@ private const val JOURNAL_TAB = 2
     // The profile page (identity, body metrics, family, settings): opened from the profile sheet, full screen, without tabs.
     var profilePage by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = profilePage) { profilePage = false }
+    // The search replaces the tab's content and turns the bar into its field; declared after the profile page's handler so it wins.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = searching) { searching = false }
     var profileSheet by remember { mutableStateOf(false) }
     var profileForm by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<Profile?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val bar = remember { ShellBarState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     // A reminder notification was tapped: its dose is answered from the Journal tab.
-    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; tab = JOURNAL_TAB } }
+    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; searching = false; tab = JOURNAL_TAB } }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
         vm.message(null)
     }
-    Scaffold(
+    // The one top bar: the tab's home, or the last page opened (SubHeader registers it through LocalShellBar).
+    CompositionLocalProvider(LocalShellBar provides bar) { Scaffold(
         topBar = {
-            if (profilePage) Column {
-                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else Column {
-                TopAppBar(
-                    title = {
+            Column {
+                ShellTopBar(
+                    bar,
+                    home = {
                         if (profile != null) ProfileSwitcher(profile) { profileSheet = true }
                         else Text("Carnet Santé", fontWeight = FontWeight.SemiBold)
                     },
-                    actions = { IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") } },
+                    homeActions = {
+                        if (profile != null) IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, "Rechercher dans le carnet") }
+                        IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") }
+                    },
                 )
                 if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
             }
@@ -82,7 +88,7 @@ private const val JOURNAL_TAB = 2
         bottomBar = {
             if (!profilePage) NavigationBar {
                 tabs.forEachIndexed { index, item ->
-                    NavigationBarItem(selected = tab == index || (index == 0 && tab !in tabs.indices), onClick = { tab = index }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
+                    NavigationBarItem(selected = tab == index || (index == 0 && tab !in tabs.indices), onClick = { tab = index; searching = false }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
                 }
             }
         },
@@ -103,15 +109,16 @@ private const val JOURNAL_TAB = 2
                     }
                 }
             } else key(ui.selectedProfile, tab) {
-                when (tab) {
+                if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
+                else when (tab) {
                     1 -> MeasuresScreen(ui, vm)
                     JOURNAL_TAB -> JournalScreen(ui, vm, onAllowNotifications)
                     else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
                 }
             }
         }
-    }
-    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; profilePage = true }, onSelect = { profileSheet = false; vm.selectProfile(it) },
+    } }
+    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; searching = false; profilePage = true }, onSelect = { profileSheet = false; searching = false; vm.selectProfile(it) },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onEdit = { profileSheet = false; editingProfile = profile; profileForm = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
