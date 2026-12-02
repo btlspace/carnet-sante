@@ -12,10 +12,13 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class HomeDataTest {
     private val paris = ZoneId.of("Europe/Paris")
     private val today = LocalDate.parse("2026-12-02")
+    /** The end of [today] in Paris: every dose of the day is due. */
+    private val evening = ZonedDateTime.of(today.atTime(23, 59), paris)
     private val profiles = listOf(Profile("p1", "Sam"), Profile("p2", "Lou"))
 
     private fun treatment(title: String, profile: String = "p1", times: String = "08:00,20:00", reminder: String = "on") =
@@ -39,6 +42,11 @@ class HomeDataTest {
         assertEquals("Bonjour", HomeData.greeting("  "))
     }
 
+    @Test fun dateLineHasTheWeekdayAndNoYear() {
+        assertEquals("Mercredi 2 décembre", HomeData.dateLine(LocalDate.parse("2026-12-02")))
+        assertEquals("Dimanche 1er mars", HomeData.dateLine(LocalDate.parse("2026-03-01")))
+    }
+
     @Test fun dailyNotesAreForPeopleOnly() {
         val s = Snapshot(profiles = profiles + Profile("a1", "Rex", kind = ProfileKind.ANIMAL, species = "chien")).validate()
         assertTrue(HomeData.daily(s, "p1"))
@@ -49,7 +57,7 @@ class HomeDataTest {
         val s = snapshot()
         assertTrue(alerts(s, notificationsOn = false).isEmpty())
         assertTrue(HomeData.tiles(s, "p1", today, paris).isEmpty())
-        assertEquals(IntakeWeek(0, 0, 0), HomeData.intakeWeek(s, "p1", today, paris))
+        assertEquals(IntakeWeek(0, 0, 0), HomeData.intakeWeek(s, "p1", evening))
     }
 
     @Test fun alertsAreOrderedAndCapped() {
@@ -107,7 +115,18 @@ class HomeDataTest {
         val manual = Clinical.create("p1", ClinicalInput(Category.INTAKE, "Paracétamol 1 g", "2026-11-30T12:00:00+01:00", details = mapOf("dose" to "1 g", "intakeStatus" to "completed")))
         val s = snapshot(t, answer("2026-11-27", "08:00", "completed"), answer("2026-11-30", "20:00", "completed"), answer("2026-12-02", "08:00", "completed"),
             answer("2026-12-01", "08:00", "not-done"), manual)
-        assertEquals(IntakeWeek(taken = 3, planned = 14, noted = 5), HomeData.intakeWeek(s, "p1", today, paris))
+        assertEquals(IntakeWeek(taken = 3, planned = 14, noted = 5), HomeData.intakeWeek(s, "p1", evening))
+    }
+
+    @Test fun aDoseLaterTodayIsNotPlannedYetUnlessAnswered() {
+        val t = treatment("Lévothyroxine 75 µg")
+        val bare = snapshot(t)
+        val noon = ZonedDateTime.of(today.atTime(12, 0), paris)
+        // Six full days of two doses, then today's 08:00: the 20:00 dose is not due yet.
+        assertEquals(IntakeWeek(taken = 0, planned = 13, noted = 0), HomeData.intakeWeek(bare, "p1", noon))
+        val evening20 = Reminders.dueOn(bare, "p1", today, paris).single { it.scheduled.toLocalTime().toString() == "20:00" }
+        val early = snapshot(t, Clinical.create("p1", JournalData.doseInput(evening20, "completed", "2026-12-02T11:30:00+01:00")))
+        assertEquals(IntakeWeek(taken = 1, planned = 14, noted = 1), HomeData.intakeWeek(early, "p1", noon))
     }
 
     @Test fun todayFollowsTheClock() {
@@ -117,7 +136,7 @@ class HomeDataTest {
         val next = LocalDate.parse("2026-12-03")
         assertEquals(Dates.display("2026-12-02", short = true), HomeData.tiles(s, "p1", next, paris).single().date)
         // 2026-11-26 is the first day of the window ending on the 2nd, and falls out of the one ending on the 3rd.
-        assertEquals(1, HomeData.intakeWeek(s, "p1", today, paris).noted)
-        assertEquals(0, HomeData.intakeWeek(s, "p1", next, paris).noted)
+        assertEquals(1, HomeData.intakeWeek(s, "p1", evening).noted)
+        assertEquals(0, HomeData.intakeWeek(s, "p1", ZonedDateTime.of(next.atTime(23, 59), paris)).noted)
     }
 }

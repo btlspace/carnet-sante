@@ -52,7 +52,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     var searching by rememberSaveable { mutableStateOf(false) }
     // Back on the home of Suivi or Carnet shows Accueil; on Accueil it leaves the app. Registered before the tab content, so a
     // page opened inside a tab, whose handler is registered later, closes first; the profile page and the search never overlap it.
-    BackHandler(enabled = !profilePage && !searching && ShellTabs.back(ShellTabs.valid(tab)) != null) { ShellTabs.back(ShellTabs.valid(tab))?.let { tab = it } }
+    TabHomeBack(tab, enabled = !profilePage && !searching) { tab = it }
     BackHandler(enabled = profilePage) { profilePage = false }
     // Declared after the profile page's handler so it wins.
     BackHandler(enabled = searching) { searching = false }

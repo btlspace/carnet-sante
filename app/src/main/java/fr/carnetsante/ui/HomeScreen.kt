@@ -38,8 +38,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * Everything the page draws, built once per snapshot and minute. [backup] gives the wording of a backup alert; [showMood] and
- * [showNight] switch the mood and the night of « Aujourd'hui » off (for an animal profile).
+ * Everything the page draws, built once per snapshot and minute (its alerts and tiles once per day). [backup] gives the wording
+ * of a backup alert; [showMood] and [showNight] switch the mood and the night of « Aujourd'hui » off (for an animal profile).
  */
 data class HomeModel(val greeting: String, val date: String, val alerts: List<HomeAlert>, val doses: List<Dose>, val oneOffs: List<Entry>,
     val moods: List<Entry>, val night: Night?, val wakeDate: LocalDate, val tiles: List<HomeTile>, val now: ZonedDateTime,
@@ -51,20 +51,19 @@ class HomeActions(val onAlert: (HomeAlert) -> Unit, val onAllowNotifications: ()
     val onAddIntake: () -> Unit, val onAddMeasure: () -> Unit, val onAddDocument: () -> Unit, val onAddOther: () -> Unit,
     val onTile: (String) -> Unit, val onAllTracking: () -> Unit)
 
-/** The model of Accueil for [profileId] at [now]: greeting, alerts, today's doses, moods and night, and the tiles. */
-private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime, zone: ZoneId, notificationsOn: Boolean, backup: BackupState): HomeModel {
+/** The model of Accueil for [profileId] at [now]: greeting, today's doses, moods and night, around [alerts] and [tiles] computed once a day. */
+private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime, zone: ZoneId, backup: BackupState, alerts: List<HomeAlert>, tiles: List<HomeTile>): HomeModel {
     val today = now.toLocalDate()
-    val advice = BackupPolicy.advice(backup, today, snapshot.profiles.isNotEmpty())
     val doses = Reminders.dueOn(snapshot, profileId, today, zone)
     // Intakes of today that answer none of today's doses: written by hand, or for another day's dose.
     val answers = doses.mapNotNull { it.intake?.id }.toSet()
     val oneOffs = JournalData.intakes(snapshot, profileId).filter { it.id !in answers && Periods.localDay(it.date, zone) == today }
     val daily = HomeData.daily(snapshot, profileId)
     return HomeModel(
-        greeting = HomeData.greeting(snapshot.profiles.find { it.id == profileId }?.name.orEmpty()), date = Dates.display(today.toString()),
-        alerts = HomeData.alerts(snapshot, profileId, today, zone, notificationsOn, advice), doses = doses, oneOffs = oneOffs,
+        greeting = HomeData.greeting(snapshot.profiles.find { it.id == profileId }?.name.orEmpty()), date = HomeData.dateLine(today),
+        alerts = alerts, doses = doses, oneOffs = oneOffs,
         moods = JournalData.moodsOn(snapshot, profileId, today, zone), night = Sleep.night(snapshot, profileId, today, zone), wakeDate = today,
-        tiles = HomeData.tiles(snapshot, profileId, today, zone), now = now, showMood = daily, showNight = daily, backup = backup,
+        tiles = tiles, now = now, showMood = daily, showNight = daily, backup = backup,
     )
 }
 
@@ -90,7 +89,13 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
     val backup by vm.backups.state.collectAsStateWithLifecycle()
     val notificationsOn = ui.reminderAccess.notifications
-    val model = remember(ui.snapshot, ui.selectedProfile, now, backup, notificationsOn) { homeModel(ui.snapshot, ui.selectedProfile, now, zone, notificationsOn, backup) }
+    // Alerts and tiles change with the day; the doses, the moods and the night with the minute.
+    val today = now.toLocalDate()
+    val alerts = remember(ui.snapshot, ui.selectedProfile, today, backup, notificationsOn) {
+        HomeData.alerts(ui.snapshot, ui.selectedProfile, today, zone, notificationsOn, BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty()))
+    }
+    val tiles = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.tiles(ui.snapshot, ui.selectedProfile, today, zone) }
+    val model = remember(ui.snapshot, ui.selectedProfile, now, backup, alerts, tiles) { homeModel(ui.snapshot, ui.selectedProfile, now, zone, backup, alerts, tiles) }
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     val actions = HomeActions(
         onAlert = { alert ->
@@ -299,13 +304,16 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     }
 }
 
-/** A tile: label and date, the last value, and the 30-day sparkline when there are two points. Read as « label, value, date ». */
+/** A tile: the label, the date on its own line, the last value, and the 30-day sparkline when there are two points. Read as « label, value, date ». */
 @Composable private fun TileCard(tile: HomeTile, modifier: Modifier, onClick: () -> Unit) {
     val label = HealthData.label(tile.type)
     val description = "$label, ${tile.value}, ${tile.date}"
     CarnetCard(modifier, onClick = onClick) {
         Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("$label · ${tile.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column {
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tile.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (tile.points.size >= 2) Sparkline(tile.points, Modifier.padding(top = 4.dp).fillMaxWidth().height(28.dp), color = measureTone(tile.type).content)
         }

@@ -78,7 +78,7 @@ Faites :
 - Health Connect : un résumé par jour pour les pas et la fréquence cardiaque, relecture de l'historique autorisé à la mise à jour, pas de l'application elle-même soustraits.
 - Synthèse PDF structurée pour le médecin, limitée au dossier lorsqu'elle en vient ; test instrumenté `summaryPdfRendersEverySection`.
 - Export du Journal « humeur-prises » : humeur et observance côte à côte.
-- Navigation à trois onglets (Carnet, Mesures, Journal) ; les dossiers de suivi s'ouvrent depuis une carte du Carnet.
+- Navigation à trois onglets (Carnet, Mesures, Journal), devenus depuis Accueil, Suivi et Carnet (2026-12-02) ; les dossiers de suivi s'ouvrent depuis une carte du Carnet.
 - CI : Dependabot mensuel (Gradle et GitHub Actions) et tests sur émulateur à chaque pull request.
 - Validation sur appareil : cases à cocher ajoutées à `docs/DEVICE-VALIDATION.md` (« Audit du 1er décembre »), à exécuter par Sam.
 

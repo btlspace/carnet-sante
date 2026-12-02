@@ -55,7 +55,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val sleepPoints = remember(ui.snapshot, ui.selectedProfile, today) {
         HealthData.chartPoints(HealthData.series(ui.snapshot, ui.selectedProfile, "SleepSession").take(2000), zone, sum = true).filter { !it.first.isBefore(today.minusDays(29)) }
     }
-    val week = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.intakeWeek(ui.snapshot, ui.selectedProfile, today, zone) }
+    // Per minute: a dose of today counts as planned once its time has come.
+    val week = remember(ui.snapshot, ui.selectedProfile, now) { HomeData.intakeWeek(ui.snapshot, ui.selectedProfile, now) }
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     // An animal has no mood nor sleep card, and no such row in the add sheet.
     val daily = HomeData.daily(ui.snapshot, ui.selectedProfile)

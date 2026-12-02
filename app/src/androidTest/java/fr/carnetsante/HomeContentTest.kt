@@ -26,7 +26,7 @@ class HomeContentTest {
 
     private fun model(alerts: List<HomeAlert> = emptyList(), doses: List<Dose> = emptyList(), tiles: List<HomeTile> = emptyList(), now: ZonedDateTime = ZonedDateTime.now(),
                       showMood: Boolean = true, showNight: Boolean = true) =
-        HomeModel("Bonjour Sam", "2 décembre 2026", alerts, doses, emptyList(), emptyList(), null, now.toLocalDate(), tiles, now, showMood = showMood, showNight = showNight)
+        HomeModel("Bonjour Sam", "Mercredi 2 décembre", alerts, doses, emptyList(), emptyList(), null, now.toLocalDate(), tiles, now, showMood = showMood, showNight = showNight)
 
     private fun show(model: HomeModel) = compose.setContent { CarnetTheme { HomeContent(model, false, actions) } }
 

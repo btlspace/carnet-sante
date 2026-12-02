@@ -6,6 +6,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** The low stocks of a profile, unsorted: [StockAlert.of] orders them for Accueil. */
 fun lowStocks(snapshot: Snapshot, profileId: String, today: LocalDate = LocalDate.now()): List<Pair<DirectoryCard, StockStatus>> =
@@ -37,6 +40,13 @@ object HomeData {
 
     /** « Bonjour Sam »: the first word of the profile name, or just « Bonjour » when it is blank. */
     fun greeting(name: String): String = name.trim().split(Regex("\\s+")).firstOrNull { it.isNotEmpty() }?.let { "Bonjour $it" } ?: "Bonjour"
+
+    /** « Mercredi 2 décembre », « Dimanche 1er mars »: weekday, day and month of [today], without the year. */
+    fun dateLine(today: LocalDate): String {
+        val weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) }
+        val day = if (today.dayOfMonth == 1) "1er" else today.dayOfMonth.toString()
+        return "$weekday $day ${today.month.getDisplayName(TextStyle.FULL, Locale.FRENCH)}"
+    }
 
     /** Whether [profileId] keeps a mood and sleep diary (on Accueil and in Suivi): a person does, an animal does not. */
     fun daily(snapshot: Snapshot, profileId: String): Boolean = !snapshot.isAnimal(profileId)
@@ -74,10 +84,15 @@ object HomeData {
         return candidates.sortedByDescending { it.first }.take(TILES).map { it.second }
     }
 
-    /** The week ending [today]: doses answered « completed » over doses planned, and the intakes noted in these 7 local days. */
-    fun intakeWeek(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId): IntakeWeek {
+    /**
+     * The 7 local days ending on the day of [now], in its zone: doses answered « completed » over doses planned, and the intakes
+     * noted. A dose of today not due yet at [now] is not planned, unless it is already answered.
+     */
+    fun intakeWeek(snapshot: Snapshot, profileId: String, now: ZonedDateTime): IntakeWeek {
+        val zone = now.zone
+        val today = now.toLocalDate()
         val days = (WEEK_DAYS - 1 downTo 0L).map { today.minusDays(it) }
-        val doses = days.flatMap { Reminders.dueOn(snapshot, profileId, it, zone) }
+        val doses = days.flatMap { Reminders.dueOn(snapshot, profileId, it, zone) }.filter { it.intake != null || !it.scheduled.isAfter(now) }
         val taken = doses.count { d -> d.intake?.let { Journal.details(it)["intakeStatus"] } == "completed" }
         val window = days.toSet()
         val noted = snapshot.entries.count { it.active && it.profileId == profileId && it.category == Category.INTAKE && localDay(it.date, zone) in window }
