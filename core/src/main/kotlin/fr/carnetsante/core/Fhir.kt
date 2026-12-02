@@ -71,13 +71,16 @@ object Fhir {
             val linker = owners.getValue(key)
             attachments(r).map { resolve(it.text("url")) }.filter { resources[it]?.text("resourceType") == "Binary" }.forEach { linkOwners.getOrPut(it) { mutableSetOf() }.addAll(linker) }
         }
-        // A Binary linked from two patients' resources would mix their records: refused like any resource of two patients.
-        require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 } && linkOwners.values.all { it.size <= 1 }) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
+        // A PDF Binary becomes each linking profile's own document; any other linked Binary is kept as one record, so linked
+        // from two patients' resources it would mix their records: refused like any resource of two patients.
+        fun becomesDocument(r: JsonObject) = r.text("contentType") == "application/pdf" && r.text("data").isNotEmpty()
+        val mixed = linkOwners.any { (key, linkers) -> linkers.size > 1 && !becomesDocument(resources.getValue(key)) }
+        require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 } && !mixed) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
         if (patients.isEmpty()) patients["unassigned"] = ImportPatient("unassigned", "Patient à associer")
         val warnings = mutableListOf<String>()
         val binaries = mutableMapOf<String, ByteArray>()
         resources.filterValues { it.text("resourceType") == "Binary" }.forEach { (key, r) ->
-            if (r.text("contentType") == "application/pdf" && r.text("data").isNotEmpty()) {
+            if (becomesDocument(r)) {
                 val bytes = Base64.getDecoder().decode(r.text("data")); checkPdf(bytes); binaries[key] = bytes
                 aliases.filterValues { it == key }.keys.forEach { binaries[it] = bytes }
             }

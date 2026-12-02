@@ -144,4 +144,18 @@ class CoreTest {
         val e = assertFailsWith<IllegalArgumentException> { Fhir.preview(raw) }
         assertEquals("Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils.", e.message)
     }
+    @Test fun aPdfLinkedFromTwoPatientsReportsGoesToEachProfile() {
+        val raw = """{"resourceType":"Bundle","type":"collection","entry":[""" +
+            """{"resource":{"resourceType":"Patient","id":"a","name":[{"text":"Alice"}]}},{"resource":{"resourceType":"Patient","id":"b","name":[{"text":"Lou"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"ra","status":"final","code":{"text":"Bilan"},"subject":{"reference":"Patient/a"},"presentedForm":[{"contentType":"application/pdf","url":"Binary/pdf"}]}},""" +
+            """{"resource":{"resourceType":"DiagnosticReport","id":"rb","status":"final","code":{"text":"Bilan"},"subject":{"reference":"Patient/b"},"presentedForm":[{"contentType":"application/pdf","url":"Binary/pdf"}]}},""" +
+            """{"resource":{"resourceType":"Binary","id":"pdf","contentType":"application/pdf","data":"JVBERi0xLjQK"}}]}"""
+        // A PDF becomes each linking profile's own document: nothing of one patient lands in the other's record.
+        val state = Fhir.apply(Snapshot(profiles = listOf(parent, child)), Fhir.preview(raw), mapOf("Patient/a" to "parent", "Patient/b" to "child"))
+        assertEquals(setOf("parent", "child"), state.documents.map { it.profileId }.toSet())
+        state.entries.filter { it.category == Category.LAB }.forEach { report ->
+            assertEquals(state.documents.single { it.profileId == report.profileId }.id, report.attachmentIds.single())
+        }
+        assertTrue(state.entries.none { it.resource.text("resourceType") == "Binary" })
+    }
 }
