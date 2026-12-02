@@ -64,12 +64,23 @@ object Fhir {
                 }
             }
         }
-        require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 }) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
+        // A Binary an attachment links to belongs to the patient of the resource(s) linking to it: ownership does not flow
+        // from a report to its Binary otherwise, and an image of one patient must not land in every profile.
+        val linkOwners = mutableMapOf<String, MutableSet<String>>()
+        resources.forEach { (key, r) ->
+            val linker = owners.getValue(key)
+            attachments(r).map { resolve(it.text("url")) }.filter { resources[it]?.text("resourceType") == "Binary" }.forEach { linkOwners.getOrPut(it) { mutableSetOf() }.addAll(linker) }
+        }
+        // A PDF Binary becomes each linking profile's own document; any other linked Binary is kept as one record, so linked
+        // from two patients' resources it would mix their records: refused like any resource of two patients.
+        fun becomesDocument(r: JsonObject) = r.text("contentType") == "application/pdf" && r.text("data").isNotEmpty()
+        val mixed = linkOwners.any { (key, linkers) -> linkers.size > 1 && !becomesDocument(resources.getValue(key)) }
+        require(resources.all { (k, r) -> r.text("resourceType") in shared || owners.getValue(k).size <= 1 } && !mixed) { "Une ressource relie plusieurs patients. Import refusé pour préserver la séparation des profils." }
         if (patients.isEmpty()) patients["unassigned"] = ImportPatient("unassigned", "Patient à associer")
         val warnings = mutableListOf<String>()
         val binaries = mutableMapOf<String, ByteArray>()
         resources.filterValues { it.text("resourceType") == "Binary" }.forEach { (key, r) ->
-            if (r.text("contentType") == "application/pdf" && r.text("data").isNotEmpty()) {
+            if (becomesDocument(r)) {
                 val bytes = Base64.getDecoder().decode(r.text("data")); checkPdf(bytes); binaries[key] = bytes
                 aliases.filterValues { it == key }.keys.forEach { binaries[it] = bytes }
             }
@@ -103,7 +114,7 @@ object Fhir {
                 }
                 r = JsonObject(r + ("presentedForm" to JsonArray(forms)))
             }
-            val patient = owners.getValue(key).singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
+            val patient = owners.getValue(key).singleOrNull() ?: linkOwners[key]?.singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
             require(patient.isNotEmpty() || r.text("resourceType") in shared || r.text("resourceType") == "Binary") { "Patient indéterminé pour $key dans ce dossier multipatient." }
             ImportResource(key, rewrite(r) { aliases[it] ?: it }, patient)
         }
@@ -114,7 +125,9 @@ object Fhir {
         require(mapping.values.distinct().size == mapping.values.size) { "Deux patients ne peuvent pas être fusionnés dans un même profil lors de cet import." }
         val entries = state.entries.toMutableList(); val documents = state.documents.toMutableList(); val dossiers = state.dossiers.toMutableList(); val links = state.links.toMutableList()
         val conflicts = mutableListOf<String>()
-        val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.toSet()
+        // A Binary an attachment links to is stored once, as the attachment's document, only when it became one (a PDF);
+        // any other linked Binary (an image…) is kept as its own record, like a Binary nothing links to.
+        val linkedBinaries = preview.resources.flatMap { attachments(it.resource).map { a -> a.text("url") } }.filter { it in preview.binaries }.toSet()
         preview.resources.filterNot { it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
             targets.forEach { profile ->

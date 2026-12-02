@@ -25,7 +25,7 @@ object HealthMapper {
             "Weight" -> WeightRecord(time = time, zoneOffset = offset, weight = Mass.kilograms(v), metadata = metadata)
             "Height" -> HeightRecord(time = time, zoneOffset = offset, height = Length.meters(v / 100.0), metadata = metadata)
             "BloodPressure" -> {
-                val parts = e.resource.array("component").map { it.jsonObject.obj("valueQuantity")["value"]!!.jsonPrimitive.double }
+                val parts = Clinical.componentQuantities(e).map { it["value"]!!.jsonPrimitive.double }
                 BloodPressureRecord(time = time, zoneOffset = offset, systolic = Pressure.millimetersOfMercury(parts[0]), diastolic = Pressure.millimetersOfMercury(parts[1]), metadata = metadata)
             }
             "HeartRate" -> HeartRateRecord(startTime = time, startZoneOffset = offset, endTime = time.plusSeconds(1), endZoneOffset = offset, samples = listOf(HeartRateRecord.Sample(time, v.toLong())), metadata = metadata)

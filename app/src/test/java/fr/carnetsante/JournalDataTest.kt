@@ -32,6 +32,22 @@ class JournalDataTest {
         assertEquals(listOf(LocalDate.parse("2026-11-30") to listOf(3.0), LocalDate.parse("2026-12-01") to listOf(5.0)),
             JournalData.moodPoints(JournalData.moods(snapshot, "p1"), paris))
     }
+    @Test fun sleepHistoryReachesOlderNotesPeriodByPeriod() {
+        val today = LocalDate.parse("2026-12-01")
+        fun note(daysAgo: Long) = Clinical.create("p1", ClinicalInput(Category.SLEEP, "Nuit", today.minusDays(daysAgo).toString(), value = "3"))
+        val s = Snapshot(profiles = listOf(Profile("p1", "Sam")), entries = listOf(note(5), note(40), note(200)))
+        val first = JournalData.sleepWindow(s, "p1", today.minusDays(29), today, paris)
+        assertEquals(listOf(today.minusDays(5)), first.nights.map { it.wakeDate })
+        // One more period back.
+        assertEquals(today.minusDays(59), first.older)
+        val second = JournalData.sleepWindow(s, "p1", first.older!!, today, paris)
+        assertEquals(listOf(today.minusDays(5), today.minusDays(40)), second.nights.map { it.wakeDate })
+        // Nothing between 60 and 199 days: the next step goes straight to the next older note.
+        assertEquals(today.minusDays(200), second.older)
+        val third = JournalData.sleepWindow(s, "p1", second.older!!, today, paris)
+        assertEquals(3, third.nights.size)
+        assertNull(third.older)
+    }
     @Test fun nightLabelNamesBothDays() {
         assertEquals("Nuit du 30/11 au 01/12", JournalData.nightLabel(LocalDate.parse("2026-12-01")))
     }

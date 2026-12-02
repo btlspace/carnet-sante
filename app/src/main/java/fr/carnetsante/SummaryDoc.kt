@@ -61,7 +61,7 @@ object SummaryDoc {
             out += PdfBlock.Text("${Dates.display(e.date, short = true)} · ${e.category.label}", bold = true)
             Clinical.summaryLines(e).forEach { out += PdfBlock.Text(it) }
             // An exam's outcome is its conclusion; a lab report's conclusion is already its notes.
-            if (e.category == Category.EXAM) Clinical.details(e)["conclusion"]?.takeIf { it.isNotBlank() }?.let { out += PdfBlock.Text("Conclusion : $it") }
+            Clinical.detailLines(e).forEach { (label, value) -> out += PdfBlock.Text("$label : $value") }
             if (e.notes.isNotBlank()) out += PdfBlock.Text(e.notes)
             if (e.practitioner.isNotBlank()) out += PdfBlock.Text("Professionnel : ${e.practitioner}")
             out += PdfBlock.Text("Source : ${e.sourceLabel.ifBlank { e.source.label }}", muted = true)

@@ -82,7 +82,7 @@ import fr.carnetsante.core.*
     }
     if (form) DossierForm(editing, ui.selectedProfile, { form = false }) { vm.saveDossier(it); form = false }
     if (linking && folder != null) FullScreenDialog("Lier à « ${folder.title} »", { linking = false }, confirmLabel = "Terminer", onConfirm = { linking = false }) {
-        val candidates = ui.snapshot.entries.filter { it.profileId == ui.selectedProfile && it.active && HealthData.isRecord(it) }.sortedByDescending { it.date }
+        val candidates = HealthData.linkCandidates(ui.snapshot, ui.selectedProfile, folder.id)
         if (candidates.isEmpty()) Text("Le carnet de ce profil est vide.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         candidates.forEach { e ->
             val linked = Link(folder.id, e.id) in ui.snapshot.links

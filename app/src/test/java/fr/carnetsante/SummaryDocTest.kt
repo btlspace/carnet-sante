@@ -34,9 +34,9 @@ class SummaryDocTest {
     @Test fun examConclusionIsInTheDetail() {
         val exam = make(Category.EXAM, "IRM du genou", "2026-11-20", mapOf("conclusion" to "Pas de lésion méniscale"))
         val detail = section(blocks(state(exam)), "DÉTAIL")
-        assertTrue(PdfBlock.Text("Conclusion : Pas de lésion méniscale") in detail)
+        assertTrue(PdfBlock.Text("Conclusion du compte rendu : Pas de lésion méniscale") in detail)
         val lab = Clinical.create("a", ClinicalInput(Category.LAB, "Bilan", "2026-11-20", notes = "Contrôle dans 3 mois", results = listOf(ResultInput("Glycémie", "0,9", "g/L"))))
-        assertFalse(text(section(blocks(state(lab)), "DÉTAIL")).contains("Conclusion :"))
+        assertFalse(text(section(blocks(state(lab)), "DÉTAIL")).contains("Conclusion"))
     }
 
     @Test fun allergiesAndAbnormalResultsAreBold() {

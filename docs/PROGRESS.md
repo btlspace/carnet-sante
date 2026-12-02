@@ -88,3 +88,12 @@ Reportées :
 - `targetSdk` 36 : sans effet hors Google Play, à valider d'abord sur téléphone ; reste à 35.
 - Fiche urgence : « à discuter » dans l'audit.
 - Limites Health Connect connues, à valider sur appareil : premier import d'un long historique, historique refusé, écart de pas et de fréquence cardiaque avec l'application Health Connect, relecture complète d'un type sans donnée à chaque synchronisation, verrouillage pendant une copie de sauvegarde.
+
+## Nouveau système de design et vue Historique — 2026-12-01
+
+- User request: implement the validated design mockup, and add a timeline view for vaccinations, consultations, reports and the rest.
+- Design system (`Theme.kt`, `Fonts.kt`, `Design.kt`): pale green-grey ground, white bordered cards, pine green accent, rust for out-of-range values (always with a word and an icon), Figtree variable font with tabular figures (OFL licence in `docs/licenses`), 12 and 20 dp radii. Shared pieces: `CarnetCard`, `SectionLabel`, `ListRow`, `StatusTag`, `FlagTag`, `RangeBar`.
+- Carnet: Résumé / Historique switch. Résumé shows "L'essentiel" (current allergies, treatments, history), an alert when the latest lab report has out-of-range results, and a grid of categories. Historique is a timeline of every medical record by year, most recent first, with category filter chips.
+- Biology: "Par analyse / Par bilan", out-of-range analytes first with their position against the lab range. Analyte screen with latest value, change since the previous result, chart with the normal band, history. Report details list out-of-range results first.
+- Forms: filled "Enregistrer" button, chips for short choice lists, compact result rows that expand for details, exact date by default with "Je ne connais que le mois ou l'année".
+- Verification: 4 new JVM tests in `RecordOrganisationTest` (range position, timeline, summary, change between results); 13 screens rendered with desktop Compose and reviewed against the mockup; Android build, lint and tests run in GitHub Actions on the pull request.
