@@ -67,6 +67,36 @@ class RelatedRecordsTest {
         } finally { root.deleteRecursively(); key.fill(0) }
     }
 
+    /**
+     * A detail can show another profile's record (a directory card lists the records of every profile): a record created
+     * from it goes in that record's profile, not the selected one, so the link is valid and nothing typed is lost.
+     */
+    @Test fun linkedRecordFromAnotherProfileGoesInItsProfile() {
+        val childVisit = Clinical.create("child", ClinicalInput(Category.CONSULTATION, "Pédiatrie", "2026-11-20", practitioner = "Dr Martin"), id = "cvisit")
+        val input = HealthData.linkedInput(childVisit, Category.PRESCRIPTION).copy(lines = listOf(PrescriptionLine("Amoxicilline 250 mg")))
+        // What VaultEntryForm passes when opened from that detail, with « adult » selected.
+        val extras = EntryExtras(relatedTo = childVisit.id, profileId = childVisit.profileId)
+        assertEquals("child", entryProfile(null, extras, selected = "adult"))
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }
+        val key = Crypto.randomKey()
+        try {
+            runBlocking {
+                val repo = VaultRepository(context, root, key)
+                repo.open()
+                repo.update { it.copy(profiles = listOf(Profile("adult", "Adult"), Profile("child", "Child")), entries = listOf(childVisit)) }
+                // In the selected profile the link would be refused.
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { repo.saveEntry(Clinical.create("adult", input, id = "wrong"), emptyList(), null, relatedTo = childVisit.id) }
+                }
+                repo.saveEntry(Clinical.create(entryProfile(null, extras, "adult"), input, id = "crx"), emptyList(), null, relatedTo = extras.relatedTo)
+                assertEquals("child", repo.state.value.entries.single { it.id == "crx" }.profileId)
+                assertEquals(listOf("crx"), repo.state.value.relatedTo("cvisit").map { it.id })
+                repo.close()
+            }
+        } finally { root.deleteRecursively(); key.fill(0) }
+    }
+
     /** « Lier à un élément existant » finds a record of the same day first; its row reads « Même jour » and its menu removes the link. */
     @Test fun linksExistingAndUnlinks() {
         val prescription = Clinical.create("adult", ClinicalInput(Category.PRESCRIPTION, "Ordonnance · Lévothyrox", "2026-11-12"), id = "rx")
@@ -99,14 +129,13 @@ class RelatedRecordsTest {
         compose.onNodeWithText("Chercher dans le carnet").assertDoesNotExist()
         compose.onNodeWithText("ÉLÉMENTS LIÉS · 1").assertIsDisplayed()
         compose.onNodeWithText("Même jour").assertIsDisplayed()
-        // While the app is busy the link stays.
-        busy = true
+        // While the app is busy the link stays: a long press opens no menu.
+        compose.runOnIdle { busy = true }
         compose.onNodeWithText("Lier à un élément existant").assertIsNotEnabled()
         compose.onNodeWithText("Ordonnance · Lévothyrox").performTouchInput { longClick() }
-        compose.onNodeWithText("Retirer le lien").assertIsNotEnabled()
-        compose.onNodeWithText("Retirer le lien").performClick()
-        compose.runOnIdle { assertTrue(snapshot.related("visit", "rx")) }
-        busy = false
+        compose.onNodeWithText("Retirer le lien").assertDoesNotExist()
+        compose.runOnIdle { busy = false }
+        compose.onNodeWithText("Ordonnance · Lévothyrox").performTouchInput { longClick() }
         compose.onNodeWithText("Retirer le lien").assertIsEnabled().performClick()
         compose.runOnIdle { assertFalse(snapshot.related("visit", "rx")) }
         compose.onNodeWithText("Ordonnance · Lévothyrox").assertDoesNotExist()

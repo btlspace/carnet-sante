@@ -21,8 +21,11 @@ data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: Str
 /**
  * What a form saves besides its fields: PDFs to attach, and the dossiers of the entry. [dossierIds] null keeps the entry's
  * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo], when given, links the entry to that record.
+ * [profileId], when given, is the profile a new entry goes in (that of the record it is linked to); see [entryProfile].
  */
-data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null)
+data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null)
+/** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
+fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
@@ -193,7 +196,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Taken from the form at once (this runs before the caller closes it), so that dismissing the form does not wipe them mid-save.
         mutableUi.update { s -> s.copy(formPdfs = s.formPdfs.filterNot { p -> extras.pdfs.any { it === p } }) }
         val entry = try {
-            val profile = prior?.profileId ?: ui.value.selectedProfile
+            val profile = entryProfile(prior, extras, ui.value.selectedProfile)
             require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
             val revised = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)

@@ -49,7 +49,7 @@ import fr.carnetsante.core.*
     if (choosing) ModalBottomSheet(onDismissRequest = { choosing = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text("Ajouter un élément lié", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            HealthData.recordCategories.forEach { c ->
+            linkedCategories.forEach { c ->
                 ListItem(
                     headlineContent = { Text(c.addLabel) }, leadingContent = { CategoryBadge(c, 36.dp) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -60,14 +60,18 @@ import fr.carnetsante.core.*
     }
 }
 
-/** A linked record: it opens on a tap; its menu, on a long press, takes the link away. */
+/** What « Ajouter une ordonnance, un examen… » offers: what a consultation most often brings first, then the other records. */
+private val linkedCategories = listOf(Category.PRESCRIPTION, Category.EXAM, Category.LAB, Category.DOCUMENT).let { first -> first + HealthData.recordCategories.filterNot { it in first } }
+
+/** A linked record: it opens on a tap; its menu, on a long press, takes the link away (not while another operation runs). */
 @Composable private fun RelatedRow(other: Entry, sameDay: Boolean, enabled: Boolean, onOpen: () -> Unit, onUnlink: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
         ListRow(
             other.title.ifBlank { other.category.addLabel }, supporting = relatedLine(other, sameDay), chevron = true,
             leading = { CategoryBadge(other.category, 36.dp) },
-            modifier = Modifier.combinedClickable(role = Role.Button, onLongClickLabel = "Retirer le lien", onLongClick = { menu = true }, onClick = onOpen),
+            modifier = Modifier.combinedClickable(role = Role.Button, onLongClickLabel = "Retirer le lien",
+                onLongClick = if (enabled) ({ menu = true }) else null, onClick = onOpen),
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Retirer le lien") }, leadingIcon = { Icon(Icons.Outlined.LinkOff, null) }, enabled = enabled,
