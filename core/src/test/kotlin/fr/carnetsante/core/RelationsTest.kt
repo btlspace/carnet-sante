@@ -148,6 +148,16 @@ class RelationsTest {
         assertEquals(emptyList(), again.imported("Observation/o9").related)
         assertEquals(next.importedLinks(), again.importedLinks())
     }
+    @Test fun labResultsAreLinkedThroughTheirReport() {
+        val visit = """{"resourceType":"Encounter","id":"visit","status":"finished","class":{"code":"AMB"},"subject":{"reference":"Patient/p"}}"""
+        fun result(id: String) = """{"resourceType":"Observation","id":"$id","status":"final","code":{"text":"$id"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"},"extension":[${extension("Encounter/visit")}]}"""
+        val report = """{"resourceType":"DiagnosticReport","id":"dr","status":"final","code":{"text":"Bilan"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"},
+            "result":[{"reference":"Observation/r1"},{"reference":"Observation/r2"}]}"""
+        // The visit pointing at a result is dropped too: the report carries the link for its results.
+        val visitToResult = visit.replace(""""status":"finished"""", """"status":"finished","extension":[${extension("Observation/r1")}]""")
+        val next = Fhir.apply(state, Fhir.preview(bundle(visitToResult, report, result("r1"), result("r2"))), mapOf("Patient/p" to "a")).validate()
+        assertEquals(setOf(setOf("Encounter/visit", "DiagnosticReport/dr")), next.importedLinks())
+    }
     @Test fun linkRoundTrips() {
         val p = Profile("a", "Alice")
         val visit = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03"), id = "visit").copy(related = listOf("lab"))

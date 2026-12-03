@@ -214,10 +214,13 @@ object Fhir {
         // two records when both came in this file, added to the links the record already held. Any other reference is dropped.
         fun recordKey(key: String, profile: String): String = lineFor(key, profile) ?: key
         val versions = state.entries.associate { it.id to it.version }
-        preview.resources.filterNot { it.key in absorbed }.forEach { item ->
+        // A result a report of the file lists is shown within that report, never on its own: the report carries the link.
+        val results = preview.resources.filter { it.resource.text("resourceType") == "DiagnosticReport" }
+            .flatMapTo(HashSet()) { r -> r.resource.array("result").mapNotNull { (it as? JsonObject)?.text("reference")?.takeIf { ref -> ref.isNotEmpty() } } }
+        preview.resources.filterNot { it.key in absorbed || it.key in results }.forEach { item ->
             // Only records of this file and patient: an entry imported earlier from another file may share a key by chance.
             val references = linkReferences(item.resource) { byKey[it]?.resource?.text("resourceType") == "Encounter" }
-                .filter { key -> key !in absorbed && byKey[key]?.patient == item.patient }
+                .filter { key -> key !in absorbed && key !in results && byKey[key]?.patient == item.patient }
             if (references.isEmpty()) return@forEach
             val profiles = if (item.patient.isEmpty()) mapping.values.toSet() else setOfNotNull(mapping[item.patient])
             profiles.forEach { profile ->
