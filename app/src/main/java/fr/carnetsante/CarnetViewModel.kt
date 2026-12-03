@@ -20,9 +20,12 @@ import java.time.ZoneId
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
 /**
  * What a form saves besides its fields: PDFs to attach, and the dossiers of the entry. [dossierIds] null keeps the entry's
- * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo] is not stored yet.
+ * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo], when given, links the entry to that record.
+ * [profileId], when given, is the profile a new entry goes in (that of the record it is linked to); see [entryProfile].
  */
-data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null)
+data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null)
+/** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
+fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
@@ -193,7 +196,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Taken from the form at once (this runs before the caller closes it), so that dismissing the form does not wipe them mid-save.
         mutableUi.update { s -> s.copy(formPdfs = s.formPdfs.filterNot { p -> extras.pdfs.any { it === p } }) }
         val entry = try {
-            val profile = prior?.profileId ?: ui.value.selectedProfile
+            val profile = entryProfile(prior, extras, ui.value.selectedProfile)
             require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
             val revised = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
@@ -259,6 +262,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** Makes [ids] the dossiers of the stored entry [entryId] (its detail's picker). */
     fun setDossiers(entryId: String, ids: Set<String>) = runTask { repo -> repo.update { it.setDossiers(entryId, ids) }; backups.update(BackupPolicy::changed) }
+    /** Links the stored records [entryId] and [otherId] (« Lier à un élément existant » of a detail). */
+    fun relate(entryId: String, otherId: String) = runTask { repo -> repo.update { it.relate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
+    /** Removes the link between [entryId] and [otherId], whichever side holds it (« Retirer le lien »). */
+    fun unrelate(entryId: String, otherId: String) = runTask { repo -> repo.update { it.unrelate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
     fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; backups.update(BackupPolicy::changed) }
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
         val pending = Triple(uri, type, profile)

@@ -269,6 +269,9 @@ private const val RECENT_INTAKES = 5
     var openedCard by remember { mutableStateOf<String?>(null) }
     var newTreatment by remember { mutableStateOf<PrescriptionLine?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
+    // Linked records: one opened from the section (and edited from there), a new one being entered, the search for one to link.
+    var openedRelated by remember { mutableStateOf<String?>(null) }; var editingRelated by remember { mutableStateOf<Entry?>(null) }
+    var newRelated by remember { mutableStateOf<Category?>(null) }; var linking by remember { mutableStateOf(false) }
     val pick = LocalPicker.current
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
@@ -352,6 +355,14 @@ private const val RECENT_INTAKES = 5
             if (intakes.size > RECENT_INTAKES) { ActionItem(Icons.Outlined.History, if (allIntakes) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises") { allIntakes = !allIntakes }; RowDivider() }
             ActionItem(Icons.Outlined.Add, "Noter une prise", enabled = !ui.busy) { noteIntake = true }
         }
+        // A record links freely to the profile's other records (mockup « Consultation »), read both ways: a new one entered from
+        // here starts on its day with its practitioner; an existing one comes from a search, same day first.
+        val related = remember(ui.snapshot, entry) { ui.snapshot.relatedTo(entry.id) }
+        // Only a Carnet record adds links; anything else linked to one (an imported measure) shows its links, to open or remove them.
+        val linkable = HealthData.isRecord(entry) && relatable(entry)
+        if (linkable || related.isNotEmpty()) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
+            onUnlink = { vm.unrelate(entry.id, it.id) }, onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy,
+            addable = linkable)
         // Every record can receive PDFs after the fact; each one opens in the secure viewer, and is removed after a confirmation.
         if (HealthData.isRecord(entry) || entry.attachmentIds.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionLabel("Documents")
@@ -382,6 +393,16 @@ private const val RECENT_INTAKES = 5
         // Prefilled from the line: medication, dose, frequency, the prescription's date and, when the duration reads, the end date.
         VaultEntryForm(null, ui, vm, onClose = { newTreatment = null }, initialCategory = Category.TREATMENT, initialInput = Prescriptions.treatmentInput(entry, line))
     }
+    newRelated?.let { c ->
+        VaultEntryForm(null, ui, vm, onClose = { newRelated = null }, initialCategory = c, initialInput = HealthData.linkedInput(entry, c),
+            relatedTo = entry.id, profileId = entry.profileId)
+    }
+    if (linking) RelatedPicker(remember(ui.snapshot, entry) { HealthData.relatedCandidates(ui.snapshot, entry) },
+        onPick = { vm.relate(entry.id, it.id); linking = false }, onDismiss = { linking = false }, enabled = !ui.busy)
+    openedRelated?.let { id ->
+        ui.snapshot.entries.find { it.id == id }?.let { other -> EntryDetails(other, ui, vm, onDismiss = { openedRelated = null }, onEdit = { editingRelated = other; openedRelated = null }) }
+    }
+    editingRelated?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingRelated = null }) }
     openedCard?.let { key ->
         (listOfNotNull(Directory.practitionerOf(ui.snapshot, entry)) + Directory.medicationsOf(ui.snapshot, entry)).find { it.key == key }
             ?.let { c -> DirectoryDetails(c, ui, vm, onDismiss = { openedCard = null }, onAllowNotifications = {}, onKey = { openedCard = it }) }
@@ -406,27 +427,30 @@ private const val RECENT_INTAKES = 5
  * [EntryForm] wired to the vault: the PDFs it picks wait in [UiState.formPdfs] and are saved with the record, or wiped when
  * the form is closed without saving. [onClose] runs once the record is saved; a save refused because another operation is
  * running keeps the form open, its PDFs too. A record also chooses its dossiers, written with it; a new one opened from a
- * dossier ([initialDossier]) starts in it.
+ * dossier ([initialDossier]) starts in it. A new record created from another one's details is linked to it ([relatedTo]) as
+ * it is saved, and goes in that record's profile ([profileId]), which may not be the selected one (a directory card opens the
+ * records of every profile); a new record otherwise goes in the selected profile, an edited one stays in its own.
  */
 @Composable fun VaultEntryForm(
     prior: Entry?, ui: UiState, vm: CarnetViewModel, onClose: () -> Unit, initialCategory: Category = Category.MEASURE,
-    onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null, initialDossier: String? = null,
+    onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null, initialDossier: String? = null, relatedTo: String? = null,
+    profileId: String? = null,
 ) {
     val pick = LocalPicker.current
     // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
     // once it leaves, even without « Fermer » (rotation, parent closed). A save has already taken its PDFs out of the list.
     DisposableEffect(Unit) { vm.clearAttachments(); onDispose { vm.clearAttachments() } }
-    val profileId = prior?.profileId ?: ui.selectedProfile
+    val owner = prior?.profileId ?: profileId ?: ui.selectedProfile
     // Only a record has dossiers; for anything else none is shown and the save keeps its links (null).
     val record = HealthData.isRecord(prior?.category ?: initialInput?.category ?: initialCategory)
     var dossierIds by remember { mutableStateOf(prior?.let { p -> ui.snapshot.links.filter { it.entryId == p.id }.map { it.dossierId }.toSet() } ?: setOfNotNull(initialDossier)) }
-    val dossiers = ui.snapshot.dossiers.filter { it.profileId == profileId }
+    val dossiers = ui.snapshot.dossiers.filter { it.profileId == owner }
     EntryForm(prior, initialCategory, onDismiss = { vm.clearAttachments(); onClose() }, notificationsOff = !ui.reminderAccess.notifications,
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
         onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,
-        onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, profileId)?.let { dossierIds = dossierIds + it } }) {
+        onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, owner)?.let { dossierIds = dossierIds + it } }) {
         // Read when saving, not from the last composition: a PDF picked just before is included.
-        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null))) onClose()
+        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner))) onClose()
     }
 }
 

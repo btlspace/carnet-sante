@@ -5,7 +5,11 @@ import org.hl7.fhir.common.hapi.validation.validator.FhirInstanceValidator
 import org.junit.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlin.test.assertFalse
 
 class FhirConformanceTest {
     @Test fun manualClinicalBundleConformsToOfficialR4BaseDefinitions() {
@@ -81,5 +85,93 @@ class FhirConformanceTest {
         val context = FhirContext.forR4()
         val result = context.newValidator().registerValidatorModule(FhirInstanceValidator(context)).validateWithResult(bundle.toString())
         assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
+    }
+    private fun assertValid(bundle: JsonObject) {
+        val context = FhirContext.forR4()
+        val result = context.newValidator().registerValidatorModule(FhirInstanceValidator(context)).validateWithResult(bundle.toString())
+        assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
+    }
+    private fun JsonObject.resources() = array("entry").map { it.jsonObject.obj("resource") }
+    private fun JsonObject.relatedRecords() = array("extension").map { it.jsonObject }.filter { it.text("url") == Fhir.RELATED_RECORD }.map { it.obj("valueReference").text("reference") }
+    @Test fun consultationLinkExportsAsEncounterReference() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val pdf = "%PDF-1.4\nordonnance scannée".toByteArray()
+        val scan = Document("doc-1", p.id, "scan.pdf", Crypto.sha256(pdf), pdf.size.toLong())
+        val visit = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand"), id = "visit")
+        // The link is stored on either side: the record that is not the consultation always points to it.
+        val prescription = Clinical.create(p.id, ClinicalInput(Category.PRESCRIPTION, "", "2026-11-03", lines = listOf(PrescriptionLine("Lévothyrox 75 µg", "1 comprimé"), PrescriptionLine("Vitamine D"))), id = "ord")
+            .copy(related = listOf("visit"))
+        val lab = Clinical.create(p.id, ClinicalInput(Category.LAB, "Bilan", "2026-11-03", results = listOf(ResultInput("CRP", "0.5", "mg/L"))), id = "lab")
+        val treatment = Clinical.create(p.id, ClinicalInput(Category.TREATMENT, "Amoxicilline 1 g", "2026-11-03", details = mapOf("status" to "active", "dose" to "1 comprimé")), id = "treatment")
+        val vaccine = Clinical.create(p.id, ClinicalInput(Category.VACCINE, "Grippe", "2026-11-03"), id = "vaccine")
+        val condition = Clinical.create(p.id, ClinicalInput(Category.CONDITION, "Hypertension", "2026-11-03"), id = "condition")
+        val measure = Clinical.create(p.id, ClinicalInput(Category.MEASURE, "Poids", "2026-11-03T09:30:00+01:00", value = "70", unit = "kg"), id = "measure")
+        val document = Clinical.create(p.id, ClinicalInput(Category.DOCUMENT, "Courrier", "2026-11-03"), id = "letter").copy(attachmentIds = listOf(scan.id), related = listOf("visit"))
+        val linkedVisit = visit.copy(related = listOf("lab", "treatment", "vaccine", "condition", "measure"))
+        val state = Snapshot(profiles = listOf(p), entries = listOf(linkedVisit, prescription, lab, treatment, vaccine, condition, measure, document), documents = listOf(scan)).validate()
+        val bundle = Fhir.export(state, Selection(p.id), mapOf(scan.id to pdf))
+        val byId = bundle.resources().associateBy { it.text("id") }
+        listOf("ord", "lab", "vaccine", "condition", "measure").forEach { assertEquals("Encounter/visit", byId.getValue(it).obj("encounter").text("reference"), it) }
+        assertEquals("Encounter/visit", byId.getValue("treatment").obj("context").text("reference"))
+        assertEquals(listOf("Encounter/visit"), byId.getValue("letter").obj("context").array("encounter").map { it.jsonObject.text("reference") })
+        // A prescription of several lines is linked through its first line only.
+        assertFalse(byId.getValue("ord-2").containsKey("encounter"))
+        assertTrue(bundle.resources().none { it.relatedRecords().isNotEmpty() }, "a link to a consultation needs no extension")
+        assertValid(bundle)
+    }
+    @Test fun otherLinksExportAsExtension() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val visit = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03"), id = "visit")
+        val followUp = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Contrôle", "2026-11-20"), id = "follow-up").copy(related = listOf("visit"))
+        val prescription = Clinical.create(p.id, ClinicalInput(Category.PRESCRIPTION, "", "2026-11-03", lines = listOf(PrescriptionLine("Lévothyrox 75 µg"), PrescriptionLine("Vitamine D"))), id = "ord")
+        val lab = Clinical.create(p.id, ClinicalInput(Category.LAB, "Bilan", "2026-11-03", results = listOf(ResultInput("CRP", "0.5", "mg/L"))), id = "lab").copy(related = listOf("ord", "old"))
+        val old = Clinical.create(p.id, ClinicalInput(Category.EXAM, "Radio", "2020-01-01"), id = "old")
+        // A second consultation linked to a record that already points to one: the link goes to the extension.
+        val measure = Clinical.create(p.id, ClinicalInput(Category.MEASURE, "Poids", "2026-11-03T09:30:00+01:00", value = "70", unit = "kg"), id = "measure").copy(related = listOf("visit", "follow-up"))
+        // A link removed since the record came in a file leaves its extension in the stored resource: it is not exported.
+        val stale = kotlinx.serialization.json.buildJsonObject { put("url", Fhir.RELATED_RECORD); putJsonObject("valueReference") { put("reference", "${old.resource.text("resourceType")}/old") } }
+        val imported = prescription.copy(resource = JsonObject(prescription.resource + ("extension" to kotlinx.serialization.json.JsonArray(prescription.resource.array("extension") + stale))))
+        val state = Snapshot(profiles = listOf(p), entries = listOf(visit, followUp, imported, lab, old, measure)).validate()
+        val bundle = Fhir.export(state, Selection(p.id, from = "2026-11-01"), emptyMap())
+        val byId = bundle.resources().associateBy { it.text("id") }
+        assertEquals(listOf("Encounter/visit"), byId.getValue("follow-up").relatedRecords(), "two consultations are linked through the extension")
+        // Only links whose two records are exported: the old exam is outside the selection.
+        assertEquals(listOf("MedicationRequest/ord"), byId.getValue("lab").relatedRecords())
+        assertFalse("old" in byId, "a stale extension does not pull its record into the export")
+        assertFalse(byId.getValue("lab").containsKey("encounter"))
+        assertTrue(byId.getValue("ord").relatedRecords().isEmpty() && byId.getValue("ord-2").relatedRecords().isEmpty(), "the link is written on the side that holds it")
+        assertEquals("Encounter/visit", byId.getValue("measure").obj("encounter").text("reference"))
+        assertEquals(listOf("Encounter/follow-up"), byId.getValue("measure").relatedRecords())
+        assertValid(bundle)
+    }
+    @Test fun linkedBinaryExportsValid() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val visit = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03"), id = "visit")
+        fun binary(id: String, related: List<String> = emptyList()) = Entry(id = id, profileId = p.id, category = Category.OTHER, title = "Image", date = "2026-11-03", source = Source.FHIR, sourceKey = "Binary/$id",
+            resource = kotlinx.serialization.json.buildJsonObject { put("resourceType", "Binary"); put("contentType", "image/png"); put("data", "iVBORw0KGgo=") }, related = related)
+        // A Binary cannot carry an extension: the link goes to the other record, or is left out when neither can.
+        val state = Snapshot(profiles = listOf(p), entries = listOf(visit, binary("img", listOf("visit")), binary("img2", listOf("img")))).validate()
+        val bundle = Fhir.export(state, Selection(p.id))
+        val byId = bundle.resources().associateBy { it.text("id") }
+        assertEquals(listOf("Binary/img"), byId.getValue("visit").relatedRecords())
+        assertFalse(byId.getValue("img").containsKey("extension")); assertFalse(byId.getValue("img2").containsKey("extension"))
+        assertValid(bundle)
+    }
+    @Test fun documentWithoutPdfExportsValid() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val letter = Clinical.create(p.id, ClinicalInput(Category.DOCUMENT, "Courrier du cardiologue", "2026-11-03"), id = "letter")
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = listOf(letter)).validate(), Selection(p.id))
+        val reference = bundle.resources().single { it.text("resourceType") == "DocumentReference" }
+        val attachment = reference.array("content").single().jsonObject.obj("attachment")
+        assertEquals("Courrier du cardiologue", attachment.text("title")); assertFalse(attachment.containsKey("url"))
+        assertValid(bundle)
+        // Imported back, it is a document without PDF, then exported the same way.
+        val imported = Fhir.apply(Snapshot(profiles = listOf(p)), Fhir.preview(bundle.toString()), mapOf("Patient/${p.id}" to p.id)).validate()
+        val document = imported.entries.single { it.resource.text("resourceType") == "DocumentReference" }
+        assertEquals(Category.DOCUMENT, document.category); assertEquals("Courrier du cardiologue", document.title)
+        assertTrue(document.attachmentIds.isEmpty() && imported.documents.isEmpty())
+        val again = Fhir.export(imported, Selection(p.id))
+        assertEquals(reference.array("content"), again.resources().single { it.text("resourceType") == "DocumentReference" }.array("content"))
+        assertValid(again)
     }
 }

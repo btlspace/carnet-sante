@@ -237,6 +237,106 @@ class HealthDataTest {
         assertEquals(listOf("d1", "d2"), HealthData.dossierChoices(s, visit).map { it.id })
     }
 
+    @Test fun relatedCandidatesSameDayFirst() {
+        fun record(id: String, category: Category, date: String, profileId: String = "p1") =
+            Clinical.create(profileId, ClinicalInput(category, "Élément $id", date, practitioner = "Dr Martin"), id = id, requireResults = false)
+        val prescription = record("rx", Category.PRESCRIPTION, "2026-11-12T18:30:00+01:00")
+        val exam = record("exam", Category.EXAM, "2026-11-13")
+        val lab = record("lab", Category.LAB, "2026-11-05")
+        val older = record("old", Category.CONDITION, "2019")
+        // Already linked, either way: not offered again.
+        val vaccine = record("vac", Category.VACCINE, "2026-11-12")
+        val letter = record("doc", Category.DOCUMENT, "2026-11-12").copy(related = listOf("visit"))
+        val visit = record("visit", Category.CONSULTATION, "2026-11-12").copy(related = listOf("vac"))
+        // Another profile, a measure, a Health Connect entry and a removed record are never offered.
+        val elsewhere = record("p2visit", Category.CONSULTATION, "2026-11-12", profileId = "p2")
+        val weight = reading("Weight", "2026-11-12T08:00:00+01:00", "70", source = Source.MANUAL)
+        val synced = record("hc", Category.CONDITION, "2026-11-12").copy(source = Source.HEALTH_CONNECT)
+        val removed = record("gone", Category.EXAM, "2026-11-12").copy(active = false)
+        val s = Snapshot(profiles = listOf(profile, Profile("p2", "Léo")),
+            entries = listOf(older, lab, exam, prescription, vaccine, letter, visit, elsewhere, weight, synced, removed))
+        // Same day first, then by distance in days (one day after before a week before), then the undated.
+        assertEquals(listOf("rx", "exam", "lab", "old"), HealthData.relatedCandidates(s, visit, paris).map { it.id })
+        // From the prescription, at 18:30 that day: the three records of its day (not linked to it), same-day ties by id.
+        assertEquals(listOf("doc", "vac", "visit", "exam", "lab", "old"), HealthData.relatedCandidates(s, prescription, paris).map { it.id })
+        assertTrue(HealthData.sameDay(visit, prescription, paris))
+        assertFalse(HealthData.sameDay(visit, exam, paris))
+        assertFalse(HealthData.sameDay(older, older, paris))
+        // A record created from the consultation starts on its day, with its practitioner.
+        assertEquals(ClinicalInput(Category.PRESCRIPTION, "", "2026-11-12", practitioner = "Dr Martin"), HealthData.linkedInput(prescription, Category.PRESCRIPTION, paris))
+        assertEquals("2019", HealthData.linkedInput(older, Category.EXAM, paris).date)
+    }
+
+    private fun record(id: String, category: Category, date: String, related: List<String> = emptyList()) =
+        Clinical.create("p1", ClinicalInput(category, "Élément $id", date), id = id, requireResults = false).copy(related = related)
+
+    private fun blocks(entries: List<Entry>, category: Category? = null) =
+        HealthData.timelineBlocks(Snapshot(profiles = listOf(profile), entries = entries), "p1", category, paris).map { (year, list) -> year to list.map { b -> b.map { it.id } } }
+
+    @Test fun linkedSameDayEntriesFormOneBlock() {
+        // The links are stored on one side only, here on the prescription and on the letter; the chain makes one block.
+        val visit = record("visit", Category.CONSULTATION, "2026-11-12T09:30:00+01:00")
+        val rx = record("rx", Category.PRESCRIPTION, "2026-11-12", related = listOf("visit"))
+        val letter = record("doc", Category.DOCUMENT, "2026-11-12", related = listOf("rx"))
+        val lab = record("lab", Category.LAB, "2026-11-05")
+        val expected = listOf("2026" to listOf(listOf("visit", "rx", "doc"), listOf("lab")))
+        assertEquals(expected, blocks(listOf(lab, letter, rx, visit)))
+        // Neither the order of the entries nor the side holding a link changes anything.
+        assertEquals(expected, blocks(listOf(visit, rx, letter, lab).reversed()))
+        assertEquals(expected, blocks(listOf(visit.copy(related = listOf("rx")), rx.copy(related = emptyList()), letter, lab)))
+    }
+
+    @Test fun unlinkedSameDayEntriesStaySeparate() {
+        val exam = record("exam", Category.EXAM, "2026-09-03")
+        val visit = record("visit", Category.CONSULTATION, "2026-09-03")
+        val shown = blocks(listOf(exam, visit))
+        assertEquals(1, shown.size)
+        assertEquals(setOf(listOf("exam"), listOf("visit")), shown.single().second.toSet())
+        assertEquals(2, shown.single().second.size)
+    }
+
+    @Test fun linkAcrossDaysDoesNotGroup() {
+        // A link to the next day, a link through an entry of another day and a link to a month do not group.
+        val visit = record("visit", Category.CONSULTATION, "2026-11-12")
+        val exam = record("exam", Category.EXAM, "2026-11-13", related = listOf("visit"))
+        val rx = record("rx", Category.PRESCRIPTION, "2026-11-12", related = listOf("exam"))
+        val old = record("old", Category.CONDITION, "2026-11", related = listOf("visit"))
+        val shown = blocks(listOf(visit, exam, rx, old)).single().second
+        assertEquals(4, shown.size)
+        assertTrue(shown.all { it.size == 1 })
+        // The day is read on this device: 22:30 UTC is 23:30 in Paris, still the 12th; 23:30 UTC is already the 13th.
+        val late = record("late", Category.PRESCRIPTION, "2026-11-12T22:30:00Z", related = listOf("visit"))
+        assertEquals(listOf(listOf("visit", "late")), blocks(listOf(visit, late)).single().second)
+        val next = record("next", Category.PRESCRIPTION, "2026-11-12T23:30:00Z", related = listOf("visit"))
+        assertEquals(2, blocks(listOf(visit, next)).single().second.size)
+    }
+
+    @Test fun consultationLeadsTheBlock() {
+        // Without a consultation, the earliest time leads, an entry with a day only after timed ones; then the category order, then the id.
+        val rx = record("rx", Category.PRESCRIPTION, "2026-11-12T08:00:00+01:00")
+        val lab = record("lab", Category.LAB, "2026-11-12T10:00:00+01:00", related = listOf("rx"))
+        val exam2 = record("b-exam", Category.EXAM, "2026-11-12", related = listOf("lab"))
+        val exam1 = record("a-exam", Category.EXAM, "2026-11-12", related = listOf("rx"))
+        val doc = record("doc", Category.DOCUMENT, "2026-11-12", related = listOf("rx"))
+        assertEquals(listOf(listOf("rx", "lab", "a-exam", "b-exam", "doc")), blocks(listOf(doc, exam2, exam1, lab, rx)).single().second)
+        // A consultation leads whatever its time.
+        val visit = record("visit", Category.CONSULTATION, "2026-11-12T17:00:00+01:00", related = listOf("doc"))
+        assertEquals(listOf(listOf("visit", "rx", "lab", "a-exam", "b-exam", "doc")), blocks(listOf(doc, exam2, visit, exam1, lab, rx)).single().second)
+        // The block sits in the year list where its head would: before an entry of the 11th, after one of the 13th.
+        val before = record("z", Category.VACCINE, "2026-11-13")
+        val after = record("a", Category.VACCINE, "2026-11-11")
+        assertEquals(listOf(listOf("z"), listOf("visit", "rx", "lab", "a-exam", "b-exam", "doc"), listOf("a")),
+            blocks(listOf(after, doc, exam2, visit, before, exam1, lab, rx)).single().second)
+    }
+
+    @Test fun categoryFilterUngroups() {
+        val visit = record("visit", Category.CONSULTATION, "2026-11-12")
+        val rx = record("rx", Category.PRESCRIPTION, "2026-11-12", related = listOf("visit"))
+        val rx2 = record("rx2", Category.PRESCRIPTION, "2026-11-12", related = listOf("rx"))
+        assertEquals(listOf("2026" to listOf(listOf("rx"), listOf("rx2"))), blocks(listOf(visit, rx, rx2), Category.PRESCRIPTION))
+        assertEquals(listOf("2026" to listOf(listOf("visit", "rx", "rx2"))), blocks(listOf(visit, rx, rx2)))
+    }
+
     private fun session(title: String, payload: String, minutes: String = "45"): Entry {
         val e = span("ExerciseSession", "2026-12-01T10:00:00+01:00", "2026-12-01T10:45:00+01:00", minutes, "Montre")
         val ext = JsonObject(mapOf("url" to JsonPrimitive("https://carnet.invalid/fhir/StructureDefinition/health-connect-record"), "valueString" to JsonPrimitive(payload)))

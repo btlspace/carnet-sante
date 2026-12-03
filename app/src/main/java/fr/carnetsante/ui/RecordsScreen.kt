@@ -2,6 +2,7 @@ package fr.carnetsante.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -191,39 +193,70 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
             }
         }
     }
-    val shown = if (active == null) all else HealthData.timeline(ui.snapshot, ui.selectedProfile, active)
-    shown.forEach { (year, list) ->
+    val shown = HealthData.timelineBlocks(ui.snapshot, ui.selectedProfile, active)
+    shown.forEach { (year, blocks) ->
         item("history-$year") {
             Column {
                 SectionLabel(year, Modifier.padding(bottom = 8.dp))
-                list.forEachIndexed { index, entry -> TimelineRow(entry, first = index == 0, last = index == list.lastIndex) { onOpen(entry.id) } }
+                blocks.forEachIndexed { index, block -> TimelineBlock(block, first = index == 0, last = index == blocks.lastIndex, onOpen = onOpen) }
             }
         }
     }
 }
 
-/** One event of the timeline: the category badge on a vertical rail, then date, kind, title and what stands out. */
-@Composable private fun TimelineRow(entry: Entry, first: Boolean, last: Boolean, onClick: () -> Unit) {
+/**
+ * One block of the timeline: the category badge of its head on a vertical rail, then one card. A lone record is the
+ * card itself (date, kind, title and what stands out). Records of the same day linked to it follow as rows of the same
+ * card, separated by a thin line, each with a small category badge, its title and a short detail; each row opens alone.
+ */
+@Composable private fun TimelineBlock(block: List<Entry>, first: Boolean, last: Boolean, onOpen: (String) -> Unit) {
     val rail = MaterialTheme.colorScheme.outlineVariant
+    val head = block.first()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.width(40.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             if (!first) Box(Modifier.width(2.dp).height(12.dp).background(rail))
             if (!last) Box(Modifier.padding(top = 30.dp).width(2.dp).fillMaxHeight().background(rail))
-            Box(Modifier.padding(top = 10.dp)) { CategoryBadge(entry.category, 40.dp) }
+            Box(Modifier.padding(top = 10.dp)) { CategoryBadge(head.category, 40.dp) }
         }
-        CarnetCard(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 10.dp), onClick = onClick) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val abnormal = if (entry.category == Category.LAB) Clinical.results(entry).count { it.abnormal() } else 0
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("${day(entry)} · ${entry.category.addLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val detail = listOf(if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), entry.practitioner, if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "").filter { it.isNotBlank() }.joinToString(" · ")
-                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (abnormal > 0) StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward, Modifier.padding(top = 4.dp))
-                }
-                val value = HealthData.summary(entry)
-                if (value.isNotBlank()) Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 104.dp))
+        val card = Modifier.weight(1f).padding(bottom = if (last) 0.dp else 10.dp)
+        if (block.size == 1) CarnetCard(card, onClick = { onOpen(head.id) }) { TimelineHead(head) }
+        else CarnetCard(card) {
+            Box(Modifier.clickable(onClickLabel = "Ouvrir", role = Role.Button) { onOpen(head.id) }) { TimelineHead(head) }
+            block.drop(1).forEach { entry ->
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                TimelineLinkedRow(entry) { onOpen(entry.id) }
             }
+        }
+    }
+}
+
+/** The card content of a record in the timeline: date, kind, title and what stands out. */
+@Composable private fun TimelineHead(entry: Entry) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val abnormal = if (entry.category == Category.LAB) Clinical.results(entry).count { it.abnormal() } else 0
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${day(entry)} · ${entry.category.addLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val detail = listOf(if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), entry.practitioner, if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "").filter { it.isNotBlank() }.joinToString(" · ")
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (abnormal > 0) StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward, Modifier.padding(top = 4.dp))
+        }
+        val value = HealthData.summary(entry)
+        if (value.isNotBlank()) Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 104.dp))
+    }
+}
+
+/** A record of the same day linked to the head of its block: small category badge, title and a short detail. */
+@Composable private fun TimelineLinkedRow(entry: Entry, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Ouvrir", role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        CategoryBadge(entry.category, 24.dp)
+        Column(Modifier.weight(1f)) {
+            Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val abnormal = if (entry.category == Category.LAB) Clinical.results(entry).count { it.abnormal() } else 0
+            val detail = listOf(if (abnormal > 0) "$abnormal hors normes" else if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "")
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

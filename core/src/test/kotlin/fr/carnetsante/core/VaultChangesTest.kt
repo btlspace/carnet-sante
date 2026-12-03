@@ -74,6 +74,14 @@ class VaultChangesTest {
         assertEquals(next.dossiers.toSet(), result.dossiers.toSet()); assertEquals(next.sync, result.sync); assertEquals(next.pendingDeletes, result.pendingDeletes)
     }
 
+    @Test fun deletingALinkedEntryRewritesTheOtherSide() {
+        val linked = state.relate("e1", "e2").relate("e3", "e2")
+        val next = linked.deleteEntry("e2")
+        val c = next.changesFrom(linked)
+        assertEquals(listOf("e2"), c.entries.deletes); assertEquals(setOf("e1", "e3"), c.entries.upserts.map { it.id }.toSet())
+        assertEquals(next.entries.toSet(), linked.applying(c, next).entries.toSet())
+    }
+
     @Test fun directoryChangesAreWritten() {
         val doctor = DirectoryItem("p1", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405")
         val pills = DirectoryItem("m1", DirectoryKind.MEDICATION, "Doliprane", profileId = "a", form = "comprimé",

@@ -21,17 +21,20 @@ object Prescriptions {
     /** Local extension holding the duration of a line (a MedicationRequest has no field for it). */
     const val DURATION_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/prescription-duration"
 
+    /** System of the identifier grouping the MedicationRequests of one prescription's lines on export, its value the line 1 id. */
+    const val GROUP = "https://carnet.invalid/fhir/prescription"
+
     private val lineId = Regex("""l\d+""")
 
     /**
-     * The lines of a prescription, in order; blank ones are dropped. Only a prescription written in the app has lines in
-     * `contained` (ids `l2`, `l3`...): an imported request keeps its contained resources as they are, so that it is shown
-     * and exported with its own data.
+     * The lines of a prescription, in order; blank ones are dropped. Only a prescription written in the app, or exported by
+     * it and imported back (its resource carries the [GROUP] identifier), has lines in `contained` (ids `l2`, `l3`...): any
+     * other imported request keeps its contained resources as they are, so that it is shown and exported with its own data.
      */
     fun lines(entry: Entry): List<PrescriptionLine> {
         val r = entry.resource
         val first = read(r).let { if (it.medication.isBlank()) it.copy(medication = entry.title) else it }
-        val contained = if (entry.source != Source.MANUAL) emptyList() else r.array("contained").mapNotNull { it as? JsonObject }
+        val contained = if (entry.source != Source.MANUAL && r.obj("groupIdentifier").text("system") != GROUP) emptyList() else r.array("contained").mapNotNull { it as? JsonObject }
             .filter { it.text("resourceType") == "MedicationRequest" && lineId.matches(it.text("id")) }.map(::read)
         val legacy = Clinical.prescribed(r).map { PrescriptionLine(it) }
         return (listOf(first) + contained + legacy).filterNot { it.isBlank() }
@@ -116,6 +119,14 @@ object Prescriptions {
             endDate(entry.date, line.duration)?.let { put("endDate", it) }
         }
         return ClinicalInput(Category.TREATMENT, line.medication.trim(), entry.date, practitioner = entry.practitioner, details = details)
+    }
+
+    /** Line [request] of an exported prescription as its contained line number [n] (`l2`, `l3`...). */
+    internal fun containedLine(n: Int, request: JsonObject): JsonObject = buildJsonObject {
+        put("resourceType", "MedicationRequest"); put("id", "l$n")
+        put("status", request.text("status").ifEmpty { "active" }); put("intent", request.text("intent").ifEmpty { "proposal" })
+        (request["subject"] as? JsonObject)?.let { put("subject", it) }
+        write(this, read(request))
     }
 
     private fun read(r: JsonObject): PrescriptionLine {

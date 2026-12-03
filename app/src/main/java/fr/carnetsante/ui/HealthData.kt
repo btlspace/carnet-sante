@@ -59,6 +59,36 @@ object HealthData {
         return if (isRecord(entry)) mine else mine.filter { Link(it.id, entry.id) in snapshot.links }
     }
 
+    /**
+     * What « Lier à un élément existant » offers in [entry]'s details: the active Carnet records of its profile (none read
+     * from Health Connect, which are never linked; no result shown inside its report), except the entry itself and those
+     * already linked to it either way. Those of the same day first, then the nearest in date, before or after it, then the
+     * undated ones; ties most recent first.
+     */
+    fun relatedCandidates(snapshot: Snapshot, entry: Entry, zone: ZoneId = ZoneId.systemDefault()): List<Entry> {
+        val linked = entry.related.toSet() + snapshot.entries.filter { entry.id in it.related }.map { it.id }
+        val mine = snapshot.entries.filter { it.profileId == entry.profileId && it.active }
+        val nested = mine.filter { it.resource.text("resourceType") == "DiagnosticReport" }.flatMap { referencedResults(snapshot, it) }.map { it.id }.toSet()
+        val day = linkDay(entry, zone)
+        fun distance(e: Entry): Long = day?.let { d -> linkDay(e, zone)?.let { kotlin.math.abs(ChronoUnit.DAYS.between(d, it)) } } ?: Long.MAX_VALUE
+        return mine.filter { it.id != entry.id && isRecord(it) && relatable(it) && it.id !in linked && it.id !in nested }
+            .sortedWith(compareBy<Entry> { distance(it) }.thenByDescending { it.date }.thenBy { it.id })
+    }
+
+    /** Whether [a] and [b] are dated the same day, as read on this device: a linked row then reads « Même jour ». */
+    fun sameDay(a: Entry, b: Entry, zone: ZoneId = ZoneId.systemDefault()): Boolean = linkDay(a, zone)?.let { it == linkDay(b, zone) } ?: false
+
+    /**
+     * What the form of a [category] record created from [entry]'s details starts with: its day (a month or a year when that
+     * is all it has) and its practitioner.
+     */
+    fun linkedInput(entry: Entry, category: Category, zone: ZoneId = ZoneId.systemDefault()): ClinicalInput =
+        ClinicalInput(category, "", linkDay(entry, zone)?.toString() ?: entry.date.trim(), practitioner = entry.practitioner)
+
+    /** The local day of an entry with a full date; a month, a year or no date has none. */
+    private fun linkDay(entry: Entry, zone: ZoneId): LocalDate? =
+        if (entry.date.trim().length >= 10) Dates.localDateTime(entry.date.trim(), zone)?.toLocalDate() else null
+
     /** Health Connect type of a measure, also recognised from the LOINC code of imported FHIR observations. */
     fun measureType(entry: Entry): String? = Readings.measureType(entry)
 
@@ -328,6 +358,49 @@ object HealthData {
         recordCategories.filter { category == null || it == category }.flatMap { records(snapshot, profileId, it) }
             .sortedWith(compareByDescending<Entry> { it.date.take(10) }.thenBy { it.title }.thenBy { it.id })
             .groupBy { it.date.take(4).ifBlank { "Sans date" } }.toList()
+
+    /**
+     * The "Historique" view in blocks: the records of one day linked to each other (either way, directly or through other
+     * records of that day) make one block; a record linked to nothing that day is a block of its own. A month or a year is
+     * not a day: such a record is never grouped. The block's head comes first ([headOrder]), and the block sits in the year
+     * list where its head would in [timeline]. With [category], every record is shown alone.
+     */
+    fun timelineBlocks(snapshot: Snapshot, profileId: String, category: Category? = null, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, List<List<Entry>>>> {
+        val years = timeline(snapshot, profileId, category)
+        if (category != null) return years.map { (year, list) -> year to list.map { listOf(it) } }
+        val shown = years.flatMap { it.second }
+        val days = shown.associate { it.id to linkDay(it, zone) }
+        val links = mutableMapOf<String, MutableSet<String>>()
+        shown.forEach { e ->
+            e.related.filter { it != e.id && days[e.id] != null && days[it] == days[e.id] }.forEach { other ->
+                links.getOrPut(e.id) { mutableSetOf() } += other
+                links.getOrPut(other) { mutableSetOf() } += e.id
+            }
+        }
+        val byId = shown.associateBy { it.id }
+        val placed = mutableSetOf<String>()
+        val blocks = shown.mapNotNull { start ->
+            if (!placed.add(start.id)) return@mapNotNull null
+            val block = mutableListOf(start)
+            var i = 0
+            while (i < block.size) {
+                links[block[i].id].orEmpty().filter { placed.add(it) }.forEach { block += byId.getValue(it) }
+                i++
+            }
+            block.sortedWith(headOrder(zone))
+        }
+        val position = shown.withIndex().associate { (i, e) -> e.id to i }
+        return blocks.sortedBy { position.getValue(it.first().id) }.groupBy { it.first().date.take(4).ifBlank { "Sans date" } }.toList()
+    }
+
+    /**
+     * Order within a block of one day: the consultation, else the earliest time (a record with a day only after the timed
+     * ones), then the category order, then the id. Nothing stored changes it, so a block does not reorder after an edit.
+     */
+    private fun headOrder(zone: ZoneId): Comparator<Entry> =
+        compareBy<Entry> { it.category != Category.CONSULTATION }
+            .thenBy(nullsLast()) { e -> e.date.trim().takeIf { it.length > 10 }?.let { Dates.localDateTime(it, zone)?.toLocalTime() } }
+            .thenBy { it.category.ordinal }.thenBy { it.id }
 
     /** Fractions (0 to 1) of a range bar: where the reference range starts and ends, and where the value sits. */
     data class RangePosition(val bandStart: Float, val bandEnd: Float, val value: Float)

@@ -53,7 +53,7 @@ class JournalMoodTest {
         val state = Snapshot(profiles = listOf(Profile("p1", "Sam")), entries = listOf(mood()))
         val preview = Fhir.preview(Fhir.export(state, Selection("p1")).toString())
         val imported = Fhir.apply(Snapshot(profiles = listOf(Profile("p2", "Sam"))), preview, preview.patients.associate { it.key to "p2" })
-        // Every exported resource comes with a Provenance, which the importer keeps as OTHER (existing behaviour).
-        assertEquals(listOf(Category.MOOD), imported.entries.map { it.category }.filter { it != Category.OTHER })
+        // The Provenance written with each resource is not a record.
+        assertEquals(listOf(Category.MOOD), imported.entries.map { it.category })
     }
 }
