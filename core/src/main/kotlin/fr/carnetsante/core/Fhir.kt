@@ -186,7 +186,8 @@ object Fhir {
             return (existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }).id
         }
         fun carriedFor(key: String, profile: String) = carried[key].orEmpty() + (if (folds(profile, key)) linesOf.getValue(key).flatMap { carried[it].orEmpty() } else emptyList())
-        preview.resources.filterNot { it.key in absorbed || it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
+        // A Provenance says where a resource comes from ([export] writes one per record): it is not a record of its own.
+        preview.resources.filterNot { it.key in absorbed || it.resource.text("resourceType") in setOf("Patient", "List", "Provenance") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
             targets.forEach { profile ->
                 if (lineFor(item.key, profile) != null) return@forEach

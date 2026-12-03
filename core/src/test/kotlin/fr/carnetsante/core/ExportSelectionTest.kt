@@ -49,6 +49,16 @@ class ExportSelectionTest {
         assertTrue("documents/doc-a.pdf" in names)
         assertTrue("documents/doc-scan.pdf" in names)
     }
+    @Test fun provenanceIsNotImportedAsARecord() {
+        val docs = mapOf("doc-a" to pdfA)
+        val bundle = Fhir.export(state, Selection("a"), docs)
+        assertTrue(bundle.toString().contains("\"resourceType\":\"Provenance\""))
+        val first = Fhir.apply(Snapshot(profiles = listOf(a)), Fhir.preview(bundle.toString()), mapOf("Patient/a" to "a")).validate()
+        assertEquals(listOf("lab-a", "measure-a"), first.entries.map { it.title }.sorted())
+        // Each round trip gives the same records, never one more.
+        val second = Fhir.apply(Snapshot(profiles = listOf(a)), Fhir.preview(Fhir.export(first, Selection("a"), first.documents.associate { it.id to pdfA }).toString()), mapOf("Patient/a" to "a")).validate()
+        assertEquals(listOf("lab-a", "measure-a"), second.entries.map { it.title }.sorted())
+    }
     @Test fun categoriesSetNarrowsTheSelection() {
         assertEquals(setOf(Category.LAB), state.select(Selection("a", categories = setOf(Category.LAB))).map { it.category }.toSet())
         assertEquals(state.select(Selection("a")), state.select(Selection("a", categories = null)))
