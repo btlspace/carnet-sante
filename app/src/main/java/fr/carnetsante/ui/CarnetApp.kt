@@ -1,6 +1,11 @@
 package fr.carnetsante.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +88,12 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
         vm.message(null)
     }
+    // A task that succeeded says so briefly, with a check: « Mesure enregistrée ».
+    LaunchedEffect(ui.notice) {
+        val notice = ui.notice ?: return@LaunchedEffect
+        snackbar.showSnackbar(Confirmation(notice))
+        vm.notice(null)
+    }
     // The one top bar: the tab's home, or the last page opened (SubHeader registers it through LocalShellBar).
     CompositionLocalProvider(LocalShellBar provides bar, LocalPicker provides onPick) { Scaffold(
         topBar = {
@@ -97,7 +110,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                         IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") }
                     },
                 )
-                if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+                TaskBanner(ui.busy, ui.task)
                 if (ui.syncing) SyncBanner(ui.syncStep)
             }
         },
@@ -108,7 +121,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar) { data -> CarnetSnackbar(data) } },
     ) { padding ->
         val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
         CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
@@ -171,7 +184,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             Button(onClick = onUnlock, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(Icons.Outlined.LockOpen, null); Spacer(Modifier.width(10.dp)); Text("Ouvrir mon carnet", style = MaterialTheme.typography.titleMedium)
             }
-            if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            TaskBanner(ui.busy, ui.task)
             ui.message?.let { Notice(it, error = true) }
         }
     }
@@ -462,5 +475,41 @@ private const val RECENT_INTAKES = 5
         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
         Text(if (step.isEmpty()) "Synchronisation Health Connect…" else "Synchronisation Health Connect · $step",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A short confirmation: drawn with a check, gone after a few seconds. */
+private class Confirmation(override val message: String) : SnackbarVisuals {
+    override val actionLabel: String? = null
+    override val withDismissAction = false
+    override val duration = SnackbarDuration.Short
+}
+
+/** The snackbar of the shell: a [Confirmation] carries a check before its text; other messages are drawn as usual. */
+@Composable private fun CarnetSnackbar(data: SnackbarData) {
+    if (data.visuals !is Confirmation) { Snackbar(data); return }
+    Snackbar(Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Outlined.CheckCircle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.inversePrimary)
+            Text(data.visuals.message)
+        }
+    }
+}
+
+/**
+ * The running task under the bar: the progress line at once, then after a short wait its name (« Enregistrement… »), so
+ * that a long task never looks frozen while a quick one does not flash text.
+ */
+@Composable fun TaskBanner(busy: Boolean, task: String) {
+    val named by produceState(false, busy) { value = false; if (busy) { kotlinx.coroutines.delay(400); value = true } }
+    Column {
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+        AnimatedVisibility(busy && named, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                Text(task.ifEmpty { "Un instant…" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }

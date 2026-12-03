@@ -22,6 +22,7 @@ class HomeContentTest {
         onAnswer = { dose, status -> answered = dose to status; calls += "answer" }, onOpenEntry = { calls += "open:$it" }, onMood = { calls += "mood:$it" },
         onNightNote = { calls += "night" }, onAddIntake = { calls += "intake" }, onAddMeasure = { calls += "measure" }, onAddDocument = { calls += "document" },
         onAddOther = { calls += "other" }, onTile = { calls += "tile:$it" }, onAllTracking = { calls += "tracking" },
+        onMoodDetails = { calls += "details" },
     )
 
     private fun model(alerts: List<HomeAlert> = emptyList(), doses: List<Dose> = emptyList(), tiles: List<HomeTile> = emptyList(), now: ZonedDateTime = ZonedDateTime.now(),
@@ -55,6 +56,14 @@ class HomeContentTest {
         show(model())
         compose.onNodeWithContentDescription("Content").performClick()
         compose.runOnIdle { assertEquals(listOf("mood:4"), calls) }
+    }
+
+    @Test fun aNotedMoodConfirmsAndOffersItsDetails() {
+        show(model().copy(noted = NotedMood(4, "14:32")))
+        compose.onNodeWithText("noté à 14:32", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Content").assertIsSelected()
+        compose.onNodeWithText("Ajouter des détails").performClick()
+        compose.runOnIdle { assertEquals(listOf("details"), calls) }
     }
 
     @Test fun lowStockAlertOpens() {

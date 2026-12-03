@@ -191,6 +191,24 @@ fun measureIcon(type: String): ImageVector = when (type) {
     else -> Category.MEASURE.tone()
 }
 
+/**
+ * Colour of a mood face, from red (1) to teal (5): a pale ground with the icon in the hue. A chosen face is filled
+ * with [Tone.content] and draws its icon in [moodChosenIcon]. Neutral amber for an unknown level.
+ */
+@Composable @ReadOnlyComposable fun moodTone(level: Int): Tone {
+    val dark = LocalDarkTheme.current
+    return when (level) {
+        1 -> if (dark) Tone(Color(0xFF4A1512), Color(0xFFFFB4AB)) else Tone(Color(0xFFFDECEA), Color(0xFF8C1D18))
+        2 -> if (dark) Tone(Color(0xFF4A2410), Color(0xFFFFB68F)) else Tone(Color(0xFFFEF3EC), Color(0xFFB3400E))
+        4 -> if (dark) Tone(Color(0xFF1F3510), Color(0xFFB5D99A)) else Tone(Color(0xFFEEF6E4), Color(0xFF2E5212))
+        5 -> if (dark) Tone(Color(0xFF0A3A32), Color(0xFF8FD9C8)) else Tone(Color(0xFFE6F7F2), Color(0xFF0B5147))
+        else -> if (dark) Tone(Color(0xFF3F2E00), Color(0xFFF2C14E)) else Tone(Color(0xFFFCF1DF), Color(0xFF6B4500))
+    }
+}
+
+/** Icon colour on a chosen mood face: white on the full hue, the dark ground on the light hue of the dark theme. */
+@Composable @ReadOnlyComposable fun moodChosenIcon(level: Int): Color = if (LocalDarkTheme.current) moodTone(level).container else Color.White
+
 /** Face of a mood level, from 1 (very sad) to 5 (joyful); neutral for an unknown level. */
 fun moodIcon(level: Int): ImageVector = when (level) {
     1 -> Icons.Outlined.SentimentVeryDissatisfied

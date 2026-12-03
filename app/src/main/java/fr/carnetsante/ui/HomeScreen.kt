@@ -1,6 +1,20 @@
 package fr.carnetsante.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,13 +58,16 @@ import java.time.ZonedDateTime
  */
 data class HomeModel(val greeting: String, val date: String, val alerts: List<HomeAlert>, val doses: List<Dose>, val oneOffs: List<Entry>,
     val moods: List<Entry>, val night: Night?, val wakeDate: LocalDate, val tiles: List<HomeTile>, val now: ZonedDateTime,
-    val showMood: Boolean = true, val showNight: Boolean = true, val backup: BackupState = BackupState())
+    val showMood: Boolean = true, val showNight: Boolean = true, val backup: BackupState = BackupState(), val noted: NotedMood? = null)
+
+/** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Ajouter des détails ». */
+data class NotedMood(val level: Int, val time: String)
 
 /** What the page asks for; every callback is a plain lambda so the content can be tested without a view model. */
 class HomeActions(val onAlert: (HomeAlert) -> Unit, val onAllowNotifications: () -> Unit, val onBackupLater: () -> Unit,
     val onAnswer: (Dose, String) -> Unit, val onOpenEntry: (String) -> Unit, val onMood: (Int) -> Unit, val onNightNote: () -> Unit,
     val onAddIntake: () -> Unit, val onAddMeasure: () -> Unit, val onAddDocument: () -> Unit, val onAddOther: () -> Unit,
-    val onTile: (String) -> Unit, val onAllTracking: () -> Unit)
+    val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {})
 
 /** The model of Accueil for [profileId] at [now]: greeting, today's doses, moods and night, around [alerts] and [tiles] computed once a day. */
 private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime, zone: ZoneId, backup: BackupState, alerts: List<HomeAlert>, tiles: List<HomeTile>): HomeModel {
@@ -74,7 +91,10 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
  * the Suivi tab.
  */
 @Composable fun HomeScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onOpenSeries: (String) -> Unit, onTracking: () -> Unit) {
-    var newMood by remember { mutableStateOf<Int?>(null) }
+    // A face saves the mood at once (level and date); « Ajouter des détails » then opens the saved note in its form.
+    // The mood saved by the last face: its level, its date, and the moods that existed before it, so the new one is told apart
+    // from an earlier note of the same level and minute.
+    var noted by remember { mutableStateOf<Triple<Int, String, Set<String>>?>(null) }
     var sleepNote by remember { mutableStateOf(false) }
     var newIntake by remember { mutableStateOf(false) }
     var addingMeasure by remember { mutableStateOf(false) }
@@ -97,7 +117,19 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         HomeData.alerts(ui.snapshot, ui.selectedProfile, today, zone, notificationsOn, BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty()))
     }
     val tiles = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.tiles(ui.snapshot, ui.selectedProfile, today, zone) }
-    val model = remember(ui.snapshot, ui.selectedProfile, now, backup, alerts, tiles) { homeModel(ui.snapshot, ui.selectedProfile, now, zone, backup, alerts, tiles) }
+    // The note saved by the last face, once the vault has it: the mood of that level that was not there before the tap.
+    val saved = remember(ui.snapshot, noted) {
+        noted?.let { (level, _, before) -> ui.snapshot.entries.lastOrNull { it.category == Category.MOOD && Journal.level(it) == level && it.id !in before } }
+    }
+    // The confirmation shows only once the note is in the vault, so a failed save is never presented as recorded.
+    val model = remember(ui.snapshot, ui.selectedProfile, now, backup, alerts, tiles, noted, saved) {
+        homeModel(ui.snapshot, ui.selectedProfile, now, zone, backup, alerts, tiles)
+            .copy(noted = noted?.takeIf { saved != null }?.let { (level, date, _) -> NotedMood(level, Dates.localDateTime(date)?.toLocalTime()?.let(Dates::time).orEmpty()) })
+    }
+    // The confirmation stays half a minute, then the faces are free again. A save that failed (its error is shown by the view
+    // model) frees them at once.
+    LaunchedEffect(noted) { if (noted != null) { delay(30_000); noted = null } }
+    LaunchedEffect(ui.message) { if (ui.message != null && saved == null) noted = null }
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     val actions = HomeActions(
         onAlert = { alert ->
@@ -111,15 +143,21 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         },
         onAllowNotifications = onAllowNotifications, onBackupLater = vm::snoozeBackup,
         onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },
-        onOpenEntry = { detailId = it }, onMood = { newMood = it }, onNightNote = { sleepNote = true },
+        onOpenEntry = { detailId = it },
+        onMood = { level ->
+            val date = nowDateTime()
+            val before = ui.snapshot.entries.filter { it.category == Category.MOOD }.mapTo(HashSet()) { it.id }
+            if (vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", date, value = level.toString()))) noted = Triple(level, date, before)
+        },
+        onNightNote = { sleepNote = true },
         onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { addingOther = true },
         onTile = onOpenSeries, onAllTracking = onTracking,
+        onMoodDetails = { saved?.let { editing = it; noted = null } },
     )
     // The same bar on the three tabs: on Accueil, the export is the carnet's.
     TabBarActions { IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") } }
     HomeContent(model, ui.busy, actions)
 
-    newMood?.let { level -> MoodForm(null, level, onDismiss = { newMood = null }) { vm.saveEntry(it); newMood = null } }
     // Opened only by « Noter ma nuit », when last night has no note yet.
     if (sleepNote) SleepNoteForm(null, model.wakeDate, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
         vm.saveEntry(it); sleepNote = false
@@ -162,12 +200,13 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
 /** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
 @Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions) {
     val intakes = model.doses.isNotEmpty() || model.oneOffs.isNotEmpty()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // One item per section, 24 dp apart with the top margin of its label (rule 16); a section that comes or goes slides the others instead of jumping.
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item("greeting") { HomeGreeting(model.greeting, model.date) }
-        if (model.alerts.isNotEmpty()) item("alerts") { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) }
-        if (intakes || model.showMood || model.showNight) item("today") { HomeToday(model, busy, actions) }
-        item("add") { HomeAdd(busy, actions) }
-        if (model.tiles.isNotEmpty()) item("tiles") { HomeTiles(model.tiles, actions) }
+        if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
+        if (intakes || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
+        item("add") { Box(Modifier.animateItem()) { HomeAdd(busy, actions) } }
+        if (model.tiles.isNotEmpty()) item("tiles") { Box(Modifier.animateItem()) { HomeTiles(model.tiles, actions) } }
     }
 }
 
@@ -244,7 +283,11 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 if (drawn) RowDivider(); drawn = true
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("Comment allez-vous aujourd'hui ?", style = MaterialTheme.typography.titleMedium)
-                    MoodPicker(null, { if (!busy) actions.onMood(it) }, showPrompt = false)
+                    // One touch saves the mood; the face stays chosen while the confirmation shows.
+                    MoodPicker(model.noted?.level, { if (!busy) actions.onMood(it) }, showPrompt = false)
+                    AnimatedVisibility(model.noted != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        model.noted?.let { NotedMoodStrip(it, busy, actions.onMoodDetails) }
+                    }
                 }
                 model.moods.forEach { e -> RowDivider(); MoodRow(e) { actions.onOpenEntry(e.id) } }
             }
@@ -253,6 +296,21 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 NightRow(model.night, busy, actions)
             }
         }
+    }
+}
+
+/** « Bien, noté à 14:32 » under the faces, and « Ajouter des détails » to open the full form on that note. */
+@Composable private fun NotedMoodStrip(noted: NotedMood, busy: Boolean, onDetails: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(scheme.surfaceContainerHigh).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+        .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(20.dp), tint = scheme.primary)
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(JournalData.levelLabel(noted.level)) }
+            append(if (noted.time.isEmpty()) ", noté" else ", noté à ${noted.time}")
+        }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        // Waits for the save to finish: the note must exist before its form opens.
+        TextButton(onClick = onDetails, enabled = !busy) { Text("Ajouter des détails") }
     }
 }
 

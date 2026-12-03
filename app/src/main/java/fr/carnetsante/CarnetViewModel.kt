@@ -40,6 +40,10 @@ data class UiState(
     val syncing: Boolean = false, val syncStep: String = "",
     /** PDFs chosen in the open entry form, kept until it saves (then wiped) or is dismissed ([clearAttachments]). */
     val formPdfs: List<PendingPdf> = emptyList(),
+    /** What the running task does, named under the bar while [busy] (« Enregistrement… », « Préparation de l'export… »). */
+    val task: String = "",
+    /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
+    val notice: String? = null,
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
@@ -77,7 +81,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun unlock() {
         if (ui.value.unlocked || ui.value.busy) return
         val expected = epoch
-        mutableUi.update { it.copy(busy = true) }
+        mutableUi.update { it.copy(busy = true, task = "Ouverture du carnet…") }
         operation = viewModelScope.launch {
             var opened = false
             var merged = true
@@ -163,34 +167,43 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively() } } }
     }
-    private fun runTask(block: suspend (VaultRepository) -> Unit) {
+    fun notice(text: String?) { mutableUi.update { it.copy(notice = text) } }
+    /**
+     * Runs [block] on the vault, one task at a time. [task] names it under the bar while it runs; [done], computed once it
+     * has succeeded, is the confirmation shown after it (none when null).
+     */
+    private fun runTask(task: String = "Enregistrement…", done: (() -> String?)? = null, block: suspend (VaultRepository) -> Unit) {
         val repo = repository ?: return
         if (ui.value.busy) return
         val expected = epoch
-        mutableUi.update { it.copy(busy = true, message = null) }
+        mutableUi.update { it.copy(busy = true, task = task, message = null, notice = null) }
         operation = viewModelScope.launch {
-            try { block(repo) }
+            try {
+                block(repo)
+                val text = done?.invoke()
+                if (text != null && expected == epoch) notice(text)
+            }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (expected == epoch) message(safeError(e)) }
-            finally { if (expected == epoch) mutableUi.update { it.copy(busy = false) } }
+            finally { if (expected == epoch) mutableUi.update { it.copy(busy = false, task = "") } }
         }
     }
     fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id) }; closeViewer() }
-    fun saveProfile(profile: Profile) = runTask { repo ->
+    fun saveProfile(profile: Profile) = runTask(done = { "Profil enregistré" }) { repo ->
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
         repo.update { it.putProfile(profile) }
         backups.update(BackupPolicy::changed)
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
-    fun deleteProfile(id: String) = runTask { it.update { s -> s.deleteProfile(id) }; backups.update(BackupPolicy::changed) }
+    fun deleteProfile(id: String) = runTask("Suppression…", { "Profil supprimé" }) { it.update { s -> s.deleteProfile(id) }; backups.update(BackupPolicy::changed) }
     /**
      * Saves an entry with its [extras]. Returns false, with a message, when another operation is still running: nothing is
      * saved and the form's PDFs stay in [UiState.formPdfs], so the form can stay open and save again.
      */
     fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()): Boolean {
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return false }
-        runTask { repo -> storeEntry(repo, input, prior, extras) }
+        runTask(done = { Feedback.saved(input.category, prior != null) }) { repo -> storeEntry(repo, input, prior, extras) }
         return true
     }
     private suspend fun storeEntry(repo: VaultRepository, input: ClinicalInput, prior: Entry?, extras: EntryExtras) {
@@ -213,7 +226,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     /** Reads the PDF at [uri] (same checks as an imported PDF) into the open form's [UiState.formPdfs]. */
-    fun pickAttachment(uri: Uri) = runTask {
+    fun pickAttachment(uri: Uri) = runTask("Lecture du PDF…") {
         val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024) }
         val name = try { checkPdf(bytes); withContext(Dispatchers.IO) { Documents.name(context, uri) } } catch (e: Exception) { bytes.fill(0); throw e }
         mutableUi.update { it.copy(formPdfs = it.formPdfs + PendingPdf(name, bytes, it.selectedProfile)) }
@@ -230,7 +243,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         pdfs.forEach { it.bytes.fill(0) }
     }
     /** Attaches the PDF at [uri] to the stored entry [entryId], from its detail. */
-    fun attachTo(entryId: String, uri: Uri) = runTask { repo ->
+    fun attachTo(entryId: String, uri: Uri) = runTask("Ajout du PDF…", { "PDF joint" }) { repo ->
         val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024) }
         try {
             checkPdf(bytes)
@@ -242,14 +255,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         backups.update(BackupPolicy::changed)
     }
     /** Removes a PDF from an entry; its encrypted file is deleted when no other entry uses it. */
-    fun detach(entryId: String, documentId: String) = runTask { repo -> repo.update { it.detach(entryId, documentId) }; backups.update(BackupPolicy::changed) }
-    fun deleteEntry(id: String, published: Boolean) = runTask { repo -> repo.update { s -> s.deleteEntry(id, published) }; backups.update(BackupPolicy::changed) }
+    fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; backups.update(BackupPolicy::changed) }
+    fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; backups.update(BackupPolicy::changed) }
     /** Stores the details of a directory card; [formerName] is the name it had, kept as an alias when it changes. */
-    fun saveDirectoryItem(item: DirectoryItem, formerName: String = "") = runTask { it.update { s -> Directory.save(s, item, formerName) }; backups.update(BackupPolicy::changed) }
-    fun deleteDirectoryItem(id: String) = runTask { it.update { s -> Directory.delete(s, id) }; backups.update(BackupPolicy::changed) }
-    fun mergeDirectory(from: DirectoryCard, into: DirectoryItem) = runTask { it.update { s -> Directory.merge(s, from, into) }; backups.update(BackupPolicy::changed) }
-    fun saveDossier(folder: Dossier) = runTask { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; backups.update(BackupPolicy::changed) }
-    fun deleteDossier(id: String) = runTask { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; backups.update(BackupPolicy::changed) }
+    fun saveDirectoryItem(item: DirectoryItem, formerName: String = "") = runTask(done = { "Fiche enregistrée" }) { it.update { s -> Directory.save(s, item, formerName) }; backups.update(BackupPolicy::changed) }
+    fun deleteDirectoryItem(id: String) = runTask("Suppression…", { "Fiche supprimée" }) { it.update { s -> Directory.delete(s, id) }; backups.update(BackupPolicy::changed) }
+    fun mergeDirectory(from: DirectoryCard, into: DirectoryItem) = runTask(done = { "Fiches fusionnées" }) { it.update { s -> Directory.merge(s, from, into) }; backups.update(BackupPolicy::changed) }
+    fun saveDossier(folder: Dossier) = runTask(done = { "Dossier enregistré" }) { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; backups.update(BackupPolicy::changed) }
+    fun deleteDossier(id: String) = runTask("Suppression…", { "Dossier supprimé" }) { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; backups.update(BackupPolicy::changed) }
     /**
      * Creates the dossier [title] of [profileId] and returns its id, so that the form that asked can select it at once; with
      * [entryId] (a stored record's detail) the record is put in it in the same write. Returns null, with a message, when
@@ -258,21 +271,21 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun createDossier(title: String, profileId: String, entryId: String? = null): String? {
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return null }
         val dossier = Dossier(newId(), profileId, title.trim())
-        runTask { repo -> repo.update { it.addDossier(dossier, entryId) }; backups.update(BackupPolicy::changed) }
+        runTask(done = { "Dossier créé" }) { repo -> repo.update { it.addDossier(dossier, entryId) }; backups.update(BackupPolicy::changed) }
         return dossier.id
     }
     /** Makes [ids] the dossiers of the stored entry [entryId] (its detail's picker). */
     fun setDossiers(entryId: String, ids: Set<String>) = runTask { repo -> repo.update { it.setDossiers(entryId, ids) }; backups.update(BackupPolicy::changed) }
     /** Links the stored records [entryId] and [otherId] (« Lier à un élément existant » of a detail). */
-    fun relate(entryId: String, otherId: String) = runTask { repo -> repo.update { it.relate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
+    fun relate(entryId: String, otherId: String) = runTask(done = { "Éléments liés" }) { repo -> repo.update { it.relate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
     /** Removes the link between [entryId] and [otherId], whichever side holds it (« Retirer le lien »). */
-    fun unrelate(entryId: String, otherId: String) = runTask { repo -> repo.update { it.unrelate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
+    fun unrelate(entryId: String, otherId: String) = runTask("Suppression…", { "Lien retiré" }) { repo -> repo.update { it.unrelate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
     fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; backups.update(BackupPolicy::changed) }
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
         val pending = Triple(uri, type, profile)
         if (ui.value.unlocked && !ui.value.busy) consumeInput(pending) else { input = pending; message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.") }
     }
-    private fun consumeInput(pending: Triple<Uri, String, String>) = runTask {
+    private fun consumeInput(pending: Triple<Uri, String, String>) = runTask("Lecture du fichier…") {
         val (uri, type, profile) = pending
         when (type) {
             "pdf" -> {
@@ -300,13 +313,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(pendingPdf = null, preview = null, restoreFile = null) }
         if (restoreFile != null) viewModelScope.launch(Dispatchers.IO + NonCancellable) { restoreFile.delete() }
     }
-    fun savePdf(input: ClinicalInput) = runTask { repo ->
+    fun savePdf(input: ClinicalInput) = runTask(done = { "Document ajouté au carnet" }) { repo ->
         val pdf = ui.value.pendingPdf ?: return@runTask
         repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
         backups.update(BackupPolicy::changed)
         pdf.bytes.fill(0); mutableUi.update { it.copy(pendingPdf = null) }
     }
-    fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask { repo ->
+    fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask("Import en cours…") { repo ->
         val preview = ui.value.preview ?: return@runTask
         val newProfiles = preview.patients.filter { mapping[it.key] == "new" }.associate { it.key to Profile(name = it.name, birthDate = it.birthDate, gender = it.gender, kind = if (it.animal) ProfileKind.ANIMAL else ProfileKind.HUMAN, species = it.species) }
         val resolved = mapping.mapValues { (k, v) -> newProfiles[k]?.id ?: v }
@@ -316,7 +329,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         backups.update(BackupPolicy::changed)
         mutableUi.update { it.copy(preview = null, message = "Import FHIR terminé.") }
     }
-    fun viewDocument(id: String, profileId: String) = runTask { repo ->
+    fun viewDocument(id: String, profileId: String) = runTask("Ouverture du document…") { repo ->
         val bytes = repo.readDocument(id, profileId)
         val closed = CompletableDeferred<Unit>(); viewerClosed = closed
         try {
@@ -328,7 +341,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** Closes the PDF viewer, if open, and ends the viewDocument() task waiting on it (never `viewer = null` alone). */
     fun closeViewer() { mutableUi.update { it.copy(viewer = null) }; viewerClosed?.complete(Unit) }
-    fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) = runTask { repo ->
+    fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) = runTask("Préparation de l'export…") { repo ->
         try {
             val state = repo.state.value
             val csvTables = if (format == "csv") Exports.csv(state, selection) else emptyMap()
@@ -353,7 +366,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         } finally { password.fill('\u0000') }
     }
     /** Mood (and later sleep and doses) of the period, as one PDF or as CSV: one file for one kind of note, a ZIP for several. */
-    fun exportJournal(request: JournalExportRequest, format: String) = runTask { repo ->
+    fun exportJournal(request: JournalExportRequest, format: String) = runTask("Préparation de l'export…") { repo ->
         require(request.kinds.isNotEmpty() && !request.from.isAfter(request.to)) { "Choisissez au moins une catégorie et une période valide." }
         val state = repo.state.value; val zone = ZoneId.systemDefault(); val day = LocalDate.now(zone)
         when (format) {
@@ -403,7 +416,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             finally { withContext(Dispatchers.IO) { output.file.parentFile?.deleteRecursively() } }
         }
     }
-    fun restore(password: CharArray) = runTask { old ->
+    fun restore(password: CharArray) = runTask("Restauration…") { old ->
         // The background exchange writes into the vault being replaced: stopped first.
         stopSync()
         val restoreEpoch = epoch
@@ -447,7 +460,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // An exchange begun under the former permissions starts again with the new ones.
         if (state.unlocked && state.snapshot.sync.profileId.isNotEmpty()) { val expected = epoch; viewModelScope.launch { stopSync(); if (expected == epoch) sync() } } else message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.")
     }
-    fun configureHealth(config: SyncConfig, askPermission: Boolean = false) = runTask { repo ->
+    fun configureHealth(config: SyncConfig, askPermission: Boolean = false) = runTask(done = { "Réglages enregistrés" }) { repo ->
         // An exchange under the former settings would write for a profile or types no longer chosen.
         stopSync()
         var saved = config

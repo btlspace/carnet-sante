@@ -133,7 +133,7 @@ Distribution familiale : valider les autorisations HC sur chaque appareil. Pour 
 - [ ] Après déverrouillage, l'application s'ouvre sur Accueil.
 - [ ] Une notification de rappel touchée ouvre Accueil avec sa question de prise.
 - [ ] « Pris » sur Accueil met à jour la ligne de la prise et le stock du médicament.
-- [ ] Un visage de « Comment allez-vous aujourd'hui ? » ouvre la saisie d'humeur à ce niveau.
+- [ ] Un visage de « Comment allez-vous aujourd'hui ? » enregistre l'humeur aussitôt (bandeau « …, noté à HH:MM ») ; « Ajouter des détails » ouvre cette note dans son formulaire.
 - [ ] « Document » ouvre le choix du PDF.
 - [ ] Une tuile d'« En un coup d'œil » ouvre sa série dans Suivi ; retour revient à l'accueil de Suivi, puis à Accueil, puis quitte l'application.
 - [ ] Chaque alerte d'« À surveiller » ouvre sa cible.
@@ -164,3 +164,13 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés de la C
 - [ ] Depuis une consultation, « Ajouter une ordonnance, un examen… » puis « Ordonnance » : date et professionnel repris ; après l'enregistrement, « Éléments liés · 1 » des deux côtés avec « Même jour ». « Lier à un élément existant » propose d'abord les éléments du même jour ; « Retirer le lien » par appui long.
 - [ ] Carnet → Historique : la consultation et l'ordonnance liées le même jour forment un seul bloc (un badge sur le rail, la consultation en tête, l'ordonnance en rangée dessous) ; chaque rangée ouvre son élément. Deux éléments du même jour non liés restent deux cartes. Le filtre « Ordonnances » montre l'ordonnance seule. Un lien vers un autre jour ne regroupe pas.
 - [ ] Exporter le carnet en FHIR (JSON) puis l'importer dans une installation neuve : ordonnances à plusieurs lignes, résultats, PDF joints et liens entre éléments reviennent à l'identique, sans doublon ; un second import n'ajoute rien.
+
+## Retour visuel et humeur en un toucher (2 décembre, soir)
+
+- [ ] Accueil : toucher un visage le met en avant (couleur pleine, anneau), affiche « Bien, noté à 14:32 » et ajoute la ligne d'humeur ; le bandeau disparaît après une trentaine de secondes.
+- [ ] « Ajouter des détails » ouvre la note qui vient d'être enregistrée (pas une nouvelle) ; Enregistrer la met à jour.
+- [ ] Chaque enregistrement (mesure, prise, document, fiche, dossier) finit par une confirmation brève avec une coche ; une suppression dit « … supprimé ».
+- [ ] Pendant un export, une restauration ou l'ouverture d'un PDF, la ligne sous la barre dit ce qui se passe (« Préparation de l'export… ») au-delà d'une fraction de seconde.
+- [ ] Écran de verrouillage : « Ouverture du carnet… » sous le bouton pendant l'ouverture.
+- [ ] TalkBack annonce la confirmation et le bandeau d'humeur.
+- [ ] Visages d'humeur en thème sombre : couleurs lisibles, visage choisi bien distinct.

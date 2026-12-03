@@ -1,7 +1,6 @@
 package fr.carnetsante.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -11,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -21,25 +22,34 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Five faces from "Très triste" to "Joyeux". The chosen one carries a ring and its label below the row, so the
- * choice never rests on colour alone. Without [showPrompt] nothing is shown below the row until a face is chosen,
- * for a card whose title already asks the question.
+ * Five faces from "Très triste" to "Joyeux", each in its own colour ([moodTone]). The chosen one is filled, larger
+ * (56 dp drawn over its 52 dp slot) and ringed, and its label is shown below the row, so the choice never rests on
+ * colour alone. Without [showPrompt] nothing is shown below the row until a face is chosen, for a card whose title
+ * already asks the question.
  */
 @Composable fun MoodPicker(selected: Int?, onPick: (Int) -> Unit, showPrompt: Boolean = true) {
-    val tone = Category.MOOD.tone()
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
             Vocabulary.moodLevels.forEach { option ->
                 val level = option.code.toInt(); val chosen = level == selected
+                val tone = moodTone(level)
                 Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(if (chosen) tone.container else scheme.surfaceContainerHigh)
-                        .then(if (chosen) Modifier.border(2.dp, scheme.primary, CircleShape) else Modifier)
+                    Modifier.size(52.dp)
+                        // Drawn before the clip, so the disc and its ring may exceed the slot: the row keeps its spacing.
+                        .drawBehind {
+                            if (chosen) {
+                                drawCircle(tone.content, radius = 28.dp.toPx())
+                                // A 2 dp ring, 3 dp away from the disc; the gap shows the card behind.
+                                drawCircle(tone.content, radius = 32.dp.toPx(), style = Stroke(2.dp.toPx()))
+                            }
+                        }
+                        .clip(CircleShape).then(if (chosen) Modifier else Modifier.background(tone.container))
                         .selectable(selected = chosen, role = Role.RadioButton, onClick = { onPick(level) })
                         .semantics { contentDescription = option.label },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(moodIcon(level), null, Modifier.size(28.dp), tint = if (chosen) tone.content else scheme.onSurfaceVariant)
+                    Icon(moodIcon(level), null, Modifier.size(if (chosen) 32.dp else 30.dp), tint = if (chosen) moodChosenIcon(level) else tone.content)
                 }
             }
         }
