@@ -28,6 +28,22 @@ class EntryFormTest {
         }
     }
 
+    @Test fun treatmentOfAKnownMedicationAsksNeitherNameNorRoute() {
+        val item = DirectoryItem(kind = DirectoryKind.MEDICATION, name = "Lévothyroxine 75 µg", profileId = "adult", form = "comprimé", route = "Voie orale")
+        val card = DirectoryCard(DirectoryKind.MEDICATION, item.name, item, emptyList(), "adult")
+        var saved: ClinicalInput? = null
+        compose.setContent { CarnetTheme { EntryForm(null, onDismiss = {}, initialInput = ClinicalInput(Category.TREATMENT, item.name, "2026-11-01"),
+            medicationCard = { card }, onSave = { saved = it }) } }
+        compose.onNodeWithText("Comprimés · voie orale · de la fiche du médicament").assertIsDisplayed()
+        compose.onAllNodesWithText("Voie").assertCountEquals(0)
+        compose.onAllNodesWithText("Médicament (nom et dosage)").assertCountEquals(0)
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle {
+            assertEquals(item.name, saved?.title)
+            assertEquals("Voie orale", saved?.details?.get("route"))
+        }
+    }
+
     /** The empty PDF row: « Joindre un PDF » marked « Facultatif » (a date field's « Facultatif » placeholder is another node). */
     private val optionalPdfRow = hasText("Joindre un PDF") and hasText("Facultatif")
 

@@ -8,7 +8,7 @@ class MedicationPageTest {
     private val profiles = listOf(Profile("p1", "Camille"))
     private fun treatment(status: String, date: String, dose: String = "1 comprimé", frequency: String = "le matin") =
         Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", date, practitioner = "Dr Martin",
-            details = mapOf("status" to status, "dose" to dose, "frequency" to frequency, "route" to "Orale", "times" to "08:00", "reminder" to "on")))
+            details = mapOf("status" to status, "dose" to dose, "frequency" to frequency, "route" to "Voie orale", "times" to "08:00", "reminder" to "on")))
     private fun prescription(date: String, vararg lines: PrescriptionLine) =
         Clinical.create("p1", ClinicalInput(Category.PRESCRIPTION, "", date, practitioner = "Dr Martin", lines = lines.toList()))
     private fun card(vararg entries: Entry): DirectoryCard =
@@ -57,9 +57,27 @@ class MedicationPageTest {
         val stopped = Clinical.revise(t, MedicationPage.stopInput(t, LocalDate.of(2026, 12, 3)))
         val d = Clinical.details(stopped)
         assertEquals("stopped", d["status"]); assertEquals("2026-12-03", d["endDate"])
-        assertEquals("1 comprimé", d["dose"]); assertEquals("le matin", d["frequency"]); assertEquals("Orale", d["route"]); assertEquals("08:00", d["times"])
+        assertEquals("1 comprimé", d["dose"]); assertEquals("le matin", d["frequency"]); assertEquals("Voie orale", d["route"]); assertEquals("08:00", d["times"])
         assertEquals(t.title, stopped.title); assertEquals(t.date, stopped.date); assertEquals("Dr Martin", stopped.practitioner)
         assertFalse(MedicationPage.inProgress(stopped))
         assertFailsWith<IllegalArgumentException> { MedicationPage.stopInput(prescription("2026-11-12", PrescriptionLine("X")), LocalDate.of(2026, 12, 3)) }
+    }
+
+    @Test fun theRouteBelongsToTheMedication() {
+        val old = treatment("completed", "2025-03-01")
+        val bare = card(old)
+        assertEquals("Voie orale", MedicationPage.route(bare), "an older treatment gives its route until the card has one")
+        assertEquals("voie orale", MedicationPage.describe(bare))
+        assertEquals("Voie rectale", MedicationPage.withRoute(mapOf("route" to "Voie rectale"), bare)["route"], "no route on the card: an older treatment keeps its own")
+        assertEquals("Voie orale", MedicationPage.withRoute(mapOf("dose" to "1 comprimé"), bare)["route"], "a new treatment takes the route of the others")
+        var s = Snapshot(profiles = profiles, entries = listOf(old)).validate()
+        s = Directory.save(s, DirectoryItem(kind = DirectoryKind.MEDICATION, name = "Lévothyroxine 75 µg", profileId = "p1", form = "comprimé", route = "Sublinguale"))
+        val stored = Directory.cards(s, DirectoryKind.MEDICATION, "p1").single()
+        assertEquals("Comprimés · sublinguale", MedicationPage.describe(stored))
+        assertEquals("Sublinguale", MedicationPage.withRoute(mapOf("dose" to "1 comprimé", "route" to "Voie orale"), stored)["route"])
+        assertEquals(mapOf("route" to "Voie orale"), MedicationPage.withRoute(mapOf("route" to "Voie orale"), null), "no card: the route already written stays")
+        // Merging keeps the route of either card.
+        val merged = Directory.merge(s, stored, DirectoryItem(kind = DirectoryKind.MEDICATION, name = "Levothyrox", profileId = "p1"))
+        assertEquals("Sublinguale", merged.directory.single().route)
     }
 }

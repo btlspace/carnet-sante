@@ -182,7 +182,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                 val sub = when (card.kind) {
                     DirectoryKind.PRACTITIONER -> listOf(item?.specialty.orEmpty(), item?.organization.orEmpty())
                     DirectoryKind.ORGANIZATION -> listOf(item?.organizationType.orEmpty())
-                    DirectoryKind.MEDICATION -> listOf(Directory.forms.find { it.code == item?.form }?.label.orEmpty())
+                    DirectoryKind.MEDICATION -> listOf(MedicationPage.describe(card).replaceFirstChar { it.uppercaseChar() })
                 }.filter { it.isNotBlank() }.joinToString(" · ")
                 if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (item != null && item.aliases.isNotEmpty()) Text("Aussi écrit : ${item.aliases.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -330,6 +330,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     var email by remember { mutableStateOf(prior?.email.orEmpty()) }
     var address by remember { mutableStateOf(prior?.address.orEmpty()) }
     var form by remember { mutableStateOf(prior?.form.orEmpty()) }
+    // A medication's route, written on its treatments: until the card has one, the route its treatments used.
+    var route by remember { mutableStateOf(prior?.route?.ifBlank { null } ?: card?.takeIf { it.kind == DirectoryKind.MEDICATION }?.let(MedicationPage::route).orEmpty()) }
     var alertDays by remember { mutableStateOf((prior?.alertDays ?: Directory.DEFAULT_ALERT_DAYS).toString()) }
     var notes by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var error by remember { mutableStateOf("") }
@@ -341,7 +343,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         if (email.isNotBlank() && !email.trim().matches(Regex("[^@\\s]+@[^@\\s]+"))) { error = "Adresse e-mail invalide."; return }
         val base = prior ?: DirectoryItem(kind = kind, name = name, profileId = profileId, animal = card?.animal ?: false)
         onSave(base.copy(kind = kind, name = name.trim(), specialty = specialty, organization = organization, organizationType = organizationType, phone = phone, email = email,
-            address = address, form = form, alertDays = days ?: base.alertDays, notes = notes), card?.name.orEmpty())
+            address = address, form = form, route = if (kind == DirectoryKind.MEDICATION) route.trim() else base.route, alertDays = days ?: base.alertDays, notes = notes), card?.name.orEmpty())
     }
     FullScreenDialog(if (card == null) "Nouvelle fiche" else "Compléter la fiche", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
@@ -360,6 +362,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             DirectoryKind.ORGANIZATION -> SuggestField("Type", organizationType, { organizationType = it }, Directory.organizationTypes.map { it.label })
             DirectoryKind.MEDICATION -> {
                 ChoiceField("Forme", form, listOf("" to "Non précisée") + Directory.forms.map { it.code to it.label }) { form = it }
+                SuggestField("Voie", route, { route = it }, Vocabulary.routes.map { it.label })
                 Field("Alerte de stock (jours restants)", alertDays, { alertDays = it.filter(Char::isDigit).take(3); error = "" }, keyboard = KeyboardType.Number,
                     supporting = "Une notification discrète prévient quand le stock ne couvre plus que ces jours-là.")
             }
@@ -415,9 +418,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(MedicationPage.howTaken(treatment) ?: "Dose non précisée", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                val by = listOfNotNull(treatment.practitioner.takeIf { it.isNotBlank() }?.let { "prescrit par $it" }, d["route"]?.takeIf { it.isNotBlank() }?.let { "voie ${it.lowercase()}" })
-                    .joinToString(" · ").replaceFirstChar { it.uppercaseChar() }
-                if (by.isNotEmpty()) Text(by, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The route is the medication's, shown under its name at the top of the page.
+                if (treatment.practitioner.isNotBlank()) Text("Prescrit par ${treatment.practitioner}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val status = Vocabulary.medicationStatuses.find { it.code == d["status"] }?.label ?: "En cours"
             StatusTag(status, TagTone.ACTIVE, Icons.Outlined.Check)

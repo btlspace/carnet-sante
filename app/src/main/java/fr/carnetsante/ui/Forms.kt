@@ -145,6 +145,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     initialInput: ClinicalInput? = null, pdfs: List<PendingPdf> = emptyList(), onPickPdf: () -> Unit = {}, onDropPdf: (Int) -> Unit = {},
     attachEnabled: Boolean = true, dossierIds: Set<String>? = null, dossiers: List<Dossier> = emptyList(),
     onDossiers: (Set<String>) -> Unit = {}, onNewDossier: (String) -> Unit = {},
+    medicationCard: (String) -> DirectoryCard? = { null },
     onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
@@ -184,6 +185,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     val metric = measures.single { it.type == measure }
     // A measure opened from its own screen needs no category, type, title or practitioner.
     val quick = fixedMeasure != null || (prior != null && numeric)
+    // A treatment whose medication is known (edited, or started from the medication's page or a prescription line).
+    val fixedMedication = remember { category == Category.TREATMENT && (prior?.title ?: initialInput?.title).orEmpty().isNotBlank() }
 
     fun dateValue(): String = when {
         // Untouched dates keep their original text (seconds, offset or partial precision).
@@ -200,7 +203,9 @@ private fun practitionerLabel(c: Category) = when (c) {
         else -> if (numeric) metric.label else ""
     }
     fun save() {
-        val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate" else details
+        // A treatment takes the route of its medication's card (the form no longer asks for it).
+        val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate"
+            else if (category == Category.TREATMENT) MedicationPage.withRoute(details, medicationCard(title.trim())) else details
         val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
             details = if (structured && !prescription) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList(),
             lines = if (prescription) lines else emptyList())
@@ -225,6 +230,8 @@ private fun practitionerLabel(c: Category) = when (c) {
         // A treatment names a medication (a prescription, in each of its lines): those of the directory are offered.
         val suggestions = Vocabulary.titleSuggestions(category) + if (category == Category.TREATMENT) names.medications else emptyList()
         when {
+            // A treatment started or edited from its medication names it already: shown, not asked again (mockup « Saisie d'un traitement »).
+            fixedMedication -> MedicationHeader(title, medicationCard(title)?.let(MedicationPage::describe).orEmpty())
             numeric && quick && measure != "ExerciseSession" -> {}
             prescription -> {} // its title is optional and comes after the medications
             numeric -> Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
@@ -271,7 +278,7 @@ private fun practitionerLabel(c: Category) = when (c) {
             } else Field(if (measure in setOf("SleepSession", "ExerciseSession")) "Durée (minutes)" else "Valeur (${metric.unit})", value, { value = it }, keyboard = KeyboardType.Decimal)
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
-        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications) { key, v -> details = details + (key to v); error = "" }
+        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = if (category == Category.TREATMENT) setOf("route") else emptySet()) { key, v -> details = details + (key to v); error = "" }
         // An exam offers the names of the measurements already entered in this profile's exams.
         if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
         // A prescription reads like the paper: date, prescriber, then one card per medication.
@@ -309,4 +316,18 @@ private fun practitionerLabel(c: Category) = when (c) {
             Text("Rassemblez consultations, examens, résultats et documents sans les dupliquer.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Dossier(prior?.id ?: newId(), profileId, title.trim(), notes)) }) { Text("Enregistrer") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
+}
+
+/** The medication a treatment is for, with its form and route as its card gives them: the treatment inherits them. */
+@Composable private fun MedicationHeader(name: String, description: String) {
+    CarnetCard {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CategoryBadge(Category.TREATMENT, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text(listOf(description, "de la fiche du médicament").filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

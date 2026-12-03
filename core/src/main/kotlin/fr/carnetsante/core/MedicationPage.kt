@@ -57,6 +57,28 @@ object MedicationPage {
         return ClinicalInput(Category.TREATMENT, treatment.title, treatment.date, treatment.notes, treatment.practitioner, details = details)
     }
 
+    /** How [card] is taken: the route of its card, else the one written on its most recent treatment that has one. */
+    fun route(card: DirectoryCard): String = card.item?.route?.takeIf { it.isNotBlank() }
+        ?: card.entries.filter { it.category == Category.TREATMENT }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+            .firstNotNullOfOrNull { Clinical.details(it)["route"]?.takeIf(String::isNotBlank) }.orEmpty()
+
+    /** « Comprimés · voie orale »: the form and the route of [card], whichever are known. */
+    fun describe(card: DirectoryCard): String = listOfNotNull(
+        Directory.forms.find { it.code == card.item?.form }?.label,
+        route(card).takeIf { it.isNotBlank() }?.replaceFirstChar { it.lowercaseChar() },
+    ).joinToString(" · ")
+
+    /**
+     * The details of a treatment of [card] as saved by the form, which no longer asks for the route: the route stored on
+     * the medication's card when it has one, else the route [details] already held (an older treatment keeps its own),
+     * else the one another treatment of the medication gives.
+     */
+    fun withRoute(details: Map<String, String>, card: DirectoryCard?): Map<String, String> {
+        val route = card?.item?.route?.takeIf { it.isNotBlank() }
+            ?: details["route"]?.takeIf { it.isNotBlank() } ?: card?.let(::route).orEmpty()
+        return if (route.isNotBlank()) details + ("route" to route) else details
+    }
+
     /** « 1 comprimé, le matin »: how [treatment] is taken, or null when neither dose nor frequency is known. */
     fun howTaken(treatment: Entry): String? {
         val d = Clinical.details(treatment)

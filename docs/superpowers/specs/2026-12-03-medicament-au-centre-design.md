@@ -23,4 +23,13 @@ Maquette « Maquette Carnet santé » : écrans « Détail d'une ordonnance » e
 
 ## Hors champ
 
-La saisie d'un traitement redemande encore le nom et la voie ; la liste « Traitements » du Carnet reste une liste de traitements (chaque ligne ouvre la page du médicament). À reprendre si Sam le souhaite.
+La liste « Traitements » du Carnet reste une liste de traitements (chaque ligne ouvre la page du médicament). À reprendre si Sam le souhaite.
+
+## Suite : la saisie d'un traitement (3 décembre 2026)
+
+Sam a demandé que le formulaire de traitement ne redemande plus le nom ni la voie.
+
+- Un traitement dont le médicament est connu (modifié, commencé depuis la page du médicament ou depuis une ligne d'ordonnance) affiche le médicament en tête, avec sa forme et sa voie, sans champ à remplir. Un nouveau traitement saisi depuis « Ajouter » demande encore le nom, avec les médicaments du répertoire proposés.
+- La voie appartient au médicament : un champ « Voie » s'ajoute à sa fiche (`DirectoryItem.route`, vide par défaut, donc sans migration). Tant que la fiche n'en a pas, la page reprend celle du dernier traitement qui en a une.
+- À l'enregistrement, le traitement reçoit la voie de la fiche ; sans voie sur la fiche, il garde la sienne. La voie reste donc écrite dans chaque `MedicationStatement` exporté.
+- Maquette : écran « Saisie d'un traitement » (médicament en tête, plus de champ Voie) et « Page d'un médicament » (forme et voie sous le nom).

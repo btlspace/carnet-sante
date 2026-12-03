@@ -30,6 +30,8 @@ import kotlin.math.floor
     val organizationType: String = "",
     /** Medication: one of [Directory.forms] (comprimé, gélule…), the unit of the stock. */
     val form: String = "",
+    /** Medication: how it is taken (Orale, Cutanée…, see [Vocabulary.routes]); written on each of its treatments. */
+    val route: String = "",
     val notes: String = "", val alertDays: Int = Directory.DEFAULT_ALERT_DAYS, val stock: List<StockEvent> = emptyList(),
     /** Practitioner or facility of the animals' carnets (a veterinarian, a veterinary clinic), apart from the people's. */
     val animal: Boolean = false,
@@ -162,7 +164,7 @@ object Directory {
             aliases = (into.aliases + from.name + other?.aliases.orEmpty()).filter { key(it) != key(into.name) }.distinctBy(::key),
             specialty = pick(into.specialty, other?.specialty), phone = pick(into.phone, other?.phone), email = pick(into.email, other?.email),
             address = pick(into.address, other?.address), organization = pick(into.organization, other?.organization),
-            organizationType = pick(into.organizationType, other?.organizationType), form = pick(into.form, other?.form),
+            organizationType = pick(into.organizationType, other?.organizationType), form = pick(into.form, other?.form), route = pick(into.route, other?.route),
             notes = listOf(into.notes, other?.notes.orEmpty()).filter { it.isNotBlank() }.distinct().joinToString("\n"),
             stock = (into.stock + other?.stock.orEmpty()).distinctBy { it.id },
         )
@@ -170,7 +172,7 @@ object Directory {
     }
     private fun clean(item: DirectoryItem) = item.copy(
         name = item.name.trim(), specialty = item.specialty.trim(), phone = item.phone.trim(), email = item.email.trim(), address = item.address.trim(),
-        organization = item.organization.trim(), organizationType = item.organizationType.trim(), form = item.form.trim(), notes = item.notes.trim(),
+        organization = item.organization.trim(), organizationType = item.organizationType.trim(), form = item.form.trim(), route = item.route.trim(), notes = item.notes.trim(),
         profileId = if (item.kind == DirectoryKind.MEDICATION) item.profileId else "",
     )
 

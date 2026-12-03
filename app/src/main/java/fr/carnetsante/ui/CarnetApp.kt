@@ -463,7 +463,8 @@ private const val RECENT_INTAKES = 5
     EntryForm(prior, initialCategory, onDismiss = { vm.clearAttachments(); onClose() }, notificationsOff = !ui.reminderAccess.notifications,
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
         onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,
-        onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, owner)?.let { dossierIds = dossierIds + it } }) {
+        onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, owner)?.let { dossierIds = dossierIds + it } },
+        medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }) {
         // Read when saving, not from the last composition: a PDF picked just before is included.
         if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner))) onClose()
     }

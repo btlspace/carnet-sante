@@ -35,8 +35,8 @@ import fr.carnetsante.core.*
  * Category-specific fields, drawn from [Vocabulary.fields]: drop-down lists, suggestions, text and dates. A reminder chosen
  * while notifications are off ([notificationsOff]) is followed by a notice that offers to allow them.
  */
-@Composable fun DetailFields(category: Category, values: Map<String, String>, notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, onChange: (String, String) -> Unit) {
-    Vocabulary.fields(category).forEach { spec ->
+@Composable fun DetailFields(category: Category, values: Map<String, String>, notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, hidden: Set<String> = emptySet(), onChange: (String, String) -> Unit) {
+    Vocabulary.fields(category).filterNot { it.key in hidden }.forEach { spec ->
         val value = values[spec.key] ?: spec.default
         // An end date only makes sense once a condition is over.
         if (spec.key == "endDate" && category == Category.CONDITION && (values["clinicalStatus"] ?: "active") == "active") return@forEach
