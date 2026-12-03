@@ -141,3 +141,17 @@ Distribution familiale : valider les autorisations HC sur chaque appareil. Pour 
 - [ ] Suivi › Sommeil › « Durées et moyennes » affiche la courbe.
 - [ ] La recherche fonctionne depuis les trois onglets.
 - [ ] Thème sombre et grande taille de police : les quatre boutons d'ajout restent lisibles.
+
+## Saisie des ordonnances (3 décembre)
+
+Cases à cocher après exécution sur appareil ; les tests instrumentés de la CI ne remplacent pas ces essais.
+
+- [ ] Coffre réel d'une version précédente (ordonnances, comptes rendus et dossiers existants) ouvert après la mise à jour : aucune perte. Une ancienne ordonnance s'ouvre avec son ancienne posologie dans « Dose » et son ancien titre dans « Intitulé » ; ses dossiers sont toujours là.
+- [ ] Ordonnance à trois médicaments (« Ajouter un médicament ») avec dose, durée, fréquence et renouvellement, sans intitulé : le titre généré est « Ordonnance · » suivi des médicaments ; le détail montre chaque ligne.
+- [ ] Dans le détail de cette ordonnance, « Créer le traitement » sur une ligne : le formulaire du traitement est prérempli ; une fois enregistré, la ligne n'offre plus l'action.
+- [ ] Éditeur de résultats d'un bilan avec le clavier HeliBoard (et le clavier Google) : la touche « Suivant » passe du nom à la valeur, puis à l'unité, puis aux normes et au résultat suivant, sans fermer le clavier ni perdre la saisie.
+- [ ] Enregistrer une ordonnance, un bilan et un examen sans PDF : rien n'est refusé. Facultatif : « Joindre un PDF » dans le formulaire puis dans le détail ; ✕ sur un document demande confirmation et le retire ; le PDF s'ouvre après verrouillage et déverrouillage.
+- [ ] Section « Dossiers » du formulaire et du détail : les dossiers en puces avec ✕ ; « Ajouter à un dossier » ouvre la feuille avec recherche ; « Nouveau dossier… » crée le dossier et y range l'élément d'un geste. Un élément créé depuis un dossier y est déjà rangé.
+- [ ] Depuis une consultation, « Ajouter une ordonnance, un examen… » puis « Ordonnance » : date et professionnel repris ; après l'enregistrement, « Éléments liés · 1 » des deux côtés avec « Même jour ». « Lier à un élément existant » propose d'abord les éléments du même jour ; « Retirer le lien » par appui long.
+- [ ] Carnet → Historique : la consultation et l'ordonnance liées le même jour forment un seul bloc (un badge sur le rail, la consultation en tête, l'ordonnance en rangée dessous) ; chaque rangée ouvre son élément. Deux éléments du même jour non liés restent deux cartes. Le filtre « Ordonnances » montre l'ordonnance seule. Un lien vers un autre jour ne regroupe pas.
+- [ ] Exporter le carnet en FHIR (JSON) puis l'importer dans une installation neuve : ordonnances à plusieurs lignes, résultats, PDF joints et liens entre éléments reviennent à l'identique, sans doublon ; un second import n'ajoute rien.
