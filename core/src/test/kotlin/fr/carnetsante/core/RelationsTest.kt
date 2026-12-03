@@ -158,6 +158,26 @@ class RelationsTest {
         val next = Fhir.apply(state, Fhir.preview(bundle(visitToResult, report, result("r1"), result("r2"))), mapOf("Patient/p" to "a")).validate()
         assertEquals(setOf(setOf("Encounter/visit", "DiagnosticReport/dr")), next.importedLinks())
     }
+    @Test fun removedEncounterLinkIsNotExported() {
+        val visit = """{"resourceType":"Encounter","id":"visit","status":"finished","class":{"code":"AMB"},"subject":{"reference":"Patient/p"}}"""
+        val request = """{"resourceType":"MedicationRequest","id":"ord","status":"active","intent":"order","medicationCodeableConcept":{"text":"Lévothyrox"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"}}"""
+        val letter = """{"resourceType":"DocumentReference","id":"letter","status":"current","description":"Courrier","content":[{"attachment":{"title":"Courrier"}}],"subject":{"reference":"Patient/p"},"context":{"encounter":[{"reference":"Encounter/visit"},{"reference":"Encounter/elsewhere"}]}}"""
+        // An encounter of another system, not in the vault, stays: it is the resource's own data.
+        val weight = """{"resourceType":"Observation","id":"o","status":"final","code":{"text":"Poids"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/elsewhere"}}"""
+        val imported = Fhir.apply(Snapshot(profiles = listOf(Profile("a", "Alice"))), Fhir.preview(bundle(visit, request, letter, weight)), mapOf("Patient/p" to "a")).validate()
+        val visitId = imported.imported("Encounter/visit").id
+        val apart = imported.unrelate(imported.imported("MedicationRequest/ord").id, visitId).unrelate(imported.imported("DocumentReference/letter").id, visitId)
+        val bundle = Fhir.export(apart, Selection("a", categories = setOf(Category.PRESCRIPTION, Category.DOCUMENT, Category.MEASURE)))
+        val resources = bundle.array("entry").map { it.jsonObject.obj("resource") }
+        assertTrue(resources.none { it.text("resourceType") == "Encounter" }, "the consultation is no longer pulled into the export")
+        assertFalse(resources.single { it.text("resourceType") == "MedicationRequest" }.containsKey("encounter"))
+        assertEquals(listOf("Encounter/elsewhere"), resources.single { it.text("resourceType") == "DocumentReference" }.obj("context").array("encounter").map { it.jsonObject.text("reference") })
+        assertEquals("Encounter/elsewhere", resources.single { it.text("resourceType") == "Observation" }.obj("encounter").text("reference"))
+        // Exported with the consultation, the removed links do not come back on import.
+        val all = Fhir.export(apart, Selection("a"))
+        val again = Fhir.apply(Snapshot(profiles = listOf(Profile("a", "Alice"))), Fhir.preview(all.toString()), mapOf("Patient/a" to "a")).validate()
+        assertTrue(again.entries.all { it.related.isEmpty() })
+    }
     @Test fun linkRoundTrips() {
         val p = Profile("a", "Alice")
         val visit = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03"), id = "visit").copy(related = listOf("lab"))
