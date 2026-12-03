@@ -98,6 +98,28 @@ class RelatedRecordsTest {
         } finally { root.deleteRecursively(); key.fill(0) }
     }
 
+    /** A measure imported with a link to a consultation shows that link, to open or remove it, but adds none from itself. */
+    @Test fun nonRecordShowsItsLinksWithoutActions() {
+        val glucose = Clinical.create("adult", ClinicalInput(Category.MEASURE, "Glycémie", "2026-11-12", measure = "BloodGlucose", value = "95"), id = "glu")
+            .copy(source = Source.FHIR, related = listOf("visit"))
+        var snapshot by mutableStateOf(Snapshot(profiles = listOf(Profile("adult", "Adult")), entries = listOf(visit, glucose)))
+        compose.setContent {
+            CarnetTheme {
+                val entry = snapshot.entries.single { it.id == "glu" }
+                Column {
+                    RelatedSection(entry, snapshot.relatedTo(entry.id), onOpen = {}, onUnlink = { snapshot = snapshot.unrelate(entry.id, it.id) },
+                        onAddNew = {}, onLinkExisting = {}, addable = false)
+                }
+            }
+        }
+        compose.onNodeWithText("Endocrinologie").assertIsDisplayed()
+        compose.onNodeWithText("Ajouter une ordonnance, un examen…").assertDoesNotExist()
+        compose.onNodeWithText("Lier à un élément existant").assertDoesNotExist()
+        compose.onNodeWithText("Endocrinologie").performTouchInput { longClick() }
+        compose.onNodeWithText("Retirer le lien").performClick()
+        compose.runOnIdle { assertFalse(snapshot.related("glu", "visit")) }
+    }
+
     /** « Lier à un élément existant » finds a record of the same day first; its row reads « Même jour » and its menu removes the link. */
     @Test fun linksExistingAndUnlinks() {
         val prescription = Clinical.create("adult", ClinicalInput(Category.PRESCRIPTION, "Ordonnance · Lévothyrox", "2026-11-12"), id = "rx")

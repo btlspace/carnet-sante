@@ -29,11 +29,13 @@ import fr.carnetsante.core.*
  * title, then « Même jour » or its date and what sets it apart; a tap opens it ([onOpen]) and a long press offers « Retirer
  * le lien » ([onUnlink]). Then « Ajouter une ordonnance, un examen… », a sheet of the record categories ([onAddNew]), and
  * « Lier à un élément existant » ([onLinkExisting]). [enabled] is false while another operation runs: nothing changes then.
+ * [addable] false (an entry that is not a Carnet record, such as an imported measure linked to a consultation) shows only
+ * the rows: its links can be opened and removed, none added from it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun RelatedSection(
     entry: Entry, related: List<Entry>, onOpen: (Entry) -> Unit, onUnlink: (Entry) -> Unit, onAddNew: (Category) -> Unit,
-    onLinkExisting: () -> Unit, enabled: Boolean = true,
+    onLinkExisting: () -> Unit, enabled: Boolean = true, addable: Boolean = true,
 ) {
     var choosing by remember { mutableStateOf(false) }
     Section(if (related.isEmpty()) "Éléments liés" else "Éléments liés · ${related.size}") {
@@ -41,12 +43,14 @@ import fr.carnetsante.core.*
             if (index > 0) RowDivider()
             RelatedRow(other, HealthData.sameDay(entry, other), enabled, onOpen = { onOpen(other) }, onUnlink = { onUnlink(other) })
         }
-        if (related.isNotEmpty()) RowDivider()
-        RelatedAction(Icons.Outlined.Add, "Ajouter une ordonnance, un examen…", enabled) { choosing = true }
-        RowDivider()
-        RelatedAction(Icons.Outlined.Link, "Lier à un élément existant", enabled, onLinkExisting)
+        if (addable) {
+            if (related.isNotEmpty()) RowDivider()
+            RelatedAction(Icons.Outlined.Add, "Ajouter une ordonnance, un examen…", enabled) { choosing = true }
+            RowDivider()
+            RelatedAction(Icons.Outlined.Link, "Lier à un élément existant", enabled, onLinkExisting)
+        }
     }
-    if (choosing) ModalBottomSheet(onDismissRequest = { choosing = false }) {
+    if (choosing && addable) ModalBottomSheet(onDismissRequest = { choosing = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text("Ajouter un élément lié", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             @Composable fun option(c: Category) = ListItem(

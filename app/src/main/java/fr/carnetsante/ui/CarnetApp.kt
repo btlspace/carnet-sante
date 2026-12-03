@@ -358,8 +358,11 @@ private const val RECENT_INTAKES = 5
         // A record links freely to the profile's other records (mockup « Consultation »), read both ways: a new one entered from
         // here starts on its day with its practitioner; an existing one comes from a search, same day first.
         val related = remember(ui.snapshot, entry) { ui.snapshot.relatedTo(entry.id) }
-        if ((HealthData.isRecord(entry) && relatable(entry)) || related.isNotEmpty()) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
-            onUnlink = { vm.unrelate(entry.id, it.id) }, onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy)
+        // Only a Carnet record adds links; anything else linked to one (an imported measure) shows its links, to open or remove them.
+        val linkable = HealthData.isRecord(entry) && relatable(entry)
+        if (linkable || related.isNotEmpty()) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
+            onUnlink = { vm.unrelate(entry.id, it.id) }, onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy,
+            addable = linkable)
         // Every record can receive PDFs after the fact; each one opens in the secure viewer, and is removed after a confirmation.
         if (HealthData.isRecord(entry) || entry.attachmentIds.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionLabel("Documents")
