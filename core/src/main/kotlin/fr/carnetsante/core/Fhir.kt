@@ -388,9 +388,10 @@ object Fhir {
     /**
      * The records [export] writes for [selection], with the resources it starts from, and the aliases resolving the
      * references they hold: the selection, then every record of the profile they reference, in turn. A resource names only
-     * the records it is still linked to ([withoutStaleLinks]), so a removed link pulls nothing in.
+     * the records it is still linked to ([withoutStaleLinks]), so a removed link pulls nothing in. [attachmentIds] lists
+     * the PDFs of these same records for the ZIP export.
      */
-    private fun closure(state: Snapshot, selection: Selection): Pair<List<Entry>, Map<String, Entry>> {
+    internal fun closure(state: Snapshot, selection: Selection): Pair<List<Entry>, Map<String, Entry>> {
         val own = state.entries.filter { it.profileId == selection.profileId }
         fun aliasesOf(entries: List<Entry>): Map<String, Entry> {
             val aliases = mutableMapOf<String, Entry>()

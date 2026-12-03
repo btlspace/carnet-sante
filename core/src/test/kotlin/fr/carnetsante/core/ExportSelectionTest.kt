@@ -59,6 +59,16 @@ class ExportSelectionTest {
         val second = Fhir.apply(Snapshot(profiles = listOf(a)), Fhir.preview(Fhir.export(first, Selection("a"), first.documents.associate { it.id to pdfA }).toString()), mapOf("Patient/a" to "a")).validate()
         assertEquals(listOf("lab-a", "measure-a"), second.entries.map { it.title }.sorted())
     }
+    @Test fun zipLeavesOutThePdfOfARecordNoLongerLinked() {
+        // The measure came in a file linked to the lab report, and the link was removed since: its stale extension remains.
+        val stale = buildJsonObject { put("url", Fhir.RELATED_RECORD); putJsonObject("valueReference") { put("reference", "DiagnosticReport/lab-a") } }
+        val vault = state.copy(entries = state.entries.map { if (it.id == "measure-a") it.copy(resource = JsonObject(it.resource + ("extension" to buildJsonArray { add(stale) }))) else it }).validate()
+        val selection = Selection("a", category = Category.MEASURE)
+        assertEquals(emptySet(), vault.attachmentIds(selection))
+        val names = mutableListOf<String>()
+        java.util.zip.ZipInputStream(Exports.zip(vault, selection, mapOf("doc-a" to pdfA)).inputStream()).use { zip -> generateSequence { zip.nextEntry }.forEach { names += it.name } }
+        assertTrue(names.none { it.startsWith("documents/") }, names.toString())
+    }
     @Test fun categoriesSetNarrowsTheSelection() {
         assertEquals(setOf(Category.LAB), state.select(Selection("a", categories = setOf(Category.LAB))).map { it.category }.toSet())
         assertEquals(state.select(Selection("a")), state.select(Selection("a", categories = null)))
