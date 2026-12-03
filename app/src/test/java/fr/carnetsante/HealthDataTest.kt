@@ -237,6 +237,36 @@ class HealthDataTest {
         assertEquals(listOf("d1", "d2"), HealthData.dossierChoices(s, visit).map { it.id })
     }
 
+    @Test fun relatedCandidatesSameDayFirst() {
+        fun record(id: String, category: Category, date: String, profileId: String = "p1") =
+            Clinical.create(profileId, ClinicalInput(category, "Élément $id", date, practitioner = "Dr Martin"), id = id, requireResults = false)
+        val prescription = record("rx", Category.PRESCRIPTION, "2026-11-12T18:30:00+01:00")
+        val exam = record("exam", Category.EXAM, "2026-11-13")
+        val lab = record("lab", Category.LAB, "2026-11-05")
+        val older = record("old", Category.CONDITION, "2019")
+        // Already linked, either way: not offered again.
+        val vaccine = record("vac", Category.VACCINE, "2026-11-12")
+        val letter = record("doc", Category.DOCUMENT, "2026-11-12").copy(related = listOf("visit"))
+        val visit = record("visit", Category.CONSULTATION, "2026-11-12").copy(related = listOf("vac"))
+        // Another profile, a measure, a Health Connect entry and a removed record are never offered.
+        val elsewhere = record("p2visit", Category.CONSULTATION, "2026-11-12", profileId = "p2")
+        val weight = reading("Weight", "2026-11-12T08:00:00+01:00", "70", source = Source.MANUAL)
+        val synced = record("hc", Category.CONDITION, "2026-11-12").copy(source = Source.HEALTH_CONNECT)
+        val removed = record("gone", Category.EXAM, "2026-11-12").copy(active = false)
+        val s = Snapshot(profiles = listOf(profile, Profile("p2", "Léo")),
+            entries = listOf(older, lab, exam, prescription, vaccine, letter, visit, elsewhere, weight, synced, removed))
+        // Same day first, then by distance in days (one day after before a week before), then the undated.
+        assertEquals(listOf("rx", "exam", "lab", "old"), HealthData.relatedCandidates(s, visit, paris).map { it.id })
+        // From the prescription, at 18:30 that day: the three records of its day (not linked to it), same-day ties by id.
+        assertEquals(listOf("doc", "vac", "visit", "exam", "lab", "old"), HealthData.relatedCandidates(s, prescription, paris).map { it.id })
+        assertTrue(HealthData.sameDay(visit, prescription, paris))
+        assertFalse(HealthData.sameDay(visit, exam, paris))
+        assertFalse(HealthData.sameDay(older, older, paris))
+        // A record created from the consultation starts on its day, with its practitioner.
+        assertEquals(ClinicalInput(Category.PRESCRIPTION, "", "2026-11-12", practitioner = "Dr Martin"), HealthData.linkedInput(prescription, Category.PRESCRIPTION, paris))
+        assertEquals("2019", HealthData.linkedInput(older, Category.EXAM, paris).date)
+    }
+
     private fun session(title: String, payload: String, minutes: String = "45"): Entry {
         val e = span("ExerciseSession", "2026-12-01T10:00:00+01:00", "2026-12-01T10:45:00+01:00", minutes, "Montre")
         val ext = JsonObject(mapOf("url" to JsonPrimitive("https://carnet.invalid/fhir/StructureDefinition/health-connect-record"), "valueString" to JsonPrimitive(payload)))

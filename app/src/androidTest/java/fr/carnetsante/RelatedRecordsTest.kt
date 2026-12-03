@@ -1,0 +1,115 @@
+package fr.carnetsante
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.*
+import androidx.test.platform.app.InstrumentationRegistry
+import fr.carnetsante.core.*
+import fr.carnetsante.storage.*
+import fr.carnetsante.ui.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.Assert.*
+import java.io.File
+
+class RelatedRecordsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val visit = Clinical.create("adult", ClinicalInput(Category.CONSULTATION, "Endocrinologie", "2026-11-12", practitioner = "Dr Martin"), id = "visit")
+
+    /**
+     * From a consultation's « Éléments liés », « Ajouter une ordonnance, un examen… » offers the record categories; the
+     * prescription form starts on the consultation's day with its practitioner, and the saved prescription is linked to it.
+     */
+    @Test fun createsLinkedPrescriptionFromConsultation() {
+        var adding by mutableStateOf<Category?>(null)
+        var saved: ClinicalInput? = null
+        compose.setContent {
+            CarnetTheme {
+                val c = adding
+                if (c == null) Column { RelatedSection(visit, emptyList(), onOpen = {}, onUnlink = {}, onAddNew = { adding = it }, onLinkExisting = {}) }
+                else EntryForm(null, c, onDismiss = {}, initialInput = HealthData.linkedInput(visit, c), onSave = { saved = it })
+            }
+        }
+        compose.onNodeWithText("ÉLÉMENTS LIÉS").assertIsDisplayed()
+        compose.onNodeWithText("Ajouter une ordonnance, un examen…").performClick()
+        compose.onNodeWithText("Ordonnance").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(Category.PRESCRIPTION, adding) }
+        // The practitioner comes from the consultation.
+        compose.onNodeWithText("Dr Martin").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Médicament").performScrollTo().performTextInput("Lévothyrox 75 µg")
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle {
+            val input = saved
+            assertNotNull(input)
+            assertEquals("2026-11-12", input!!.date)
+            assertEquals("Dr Martin", input.practitioner)
+        }
+        // Saved as the view model does (EntryExtras.relatedTo): the prescription is linked to the consultation, read both ways.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "vault-test-${System.nanoTime()}").apply { mkdirs() }
+        val key = Crypto.randomKey()
+        try {
+            runBlocking {
+                val repo = VaultRepository(context, root, key)
+                repo.open()
+                repo.update { it.copy(profiles = listOf(Profile("adult", "Adult")), entries = listOf(visit)) }
+                val prescription = Clinical.create("adult", saved!!, id = "rx")
+                repo.saveEntry(prescription, emptyList(), null, relatedTo = visit.id)
+                assertEquals(listOf("rx"), repo.state.value.relatedTo("visit").map { it.id })
+                assertEquals(listOf("visit"), repo.state.value.relatedTo("rx").map { it.id })
+                repo.close()
+            }
+        } finally { root.deleteRecursively(); key.fill(0) }
+    }
+
+    /** « Lier à un élément existant » finds a record of the same day first; its row reads « Même jour » and its menu removes the link. */
+    @Test fun linksExistingAndUnlinks() {
+        val prescription = Clinical.create("adult", ClinicalInput(Category.PRESCRIPTION, "Ordonnance · Lévothyrox", "2026-11-12"), id = "rx")
+        val report = Clinical.create("adult", ClinicalInput(Category.EXAM, "Échographie thyroïdienne", "2026-11-05"), id = "echo", requireResults = false)
+        var snapshot by mutableStateOf(Snapshot(profiles = listOf(Profile("adult", "Adult")), entries = listOf(visit, prescription, report)))
+        var linking by mutableStateOf(false)
+        var busy by mutableStateOf(false)
+        compose.setContent {
+            CarnetTheme {
+                val entry = snapshot.entries.single { it.id == "visit" }
+                Column {
+                    RelatedSection(entry, snapshot.relatedTo(entry.id), onOpen = {}, onUnlink = { snapshot = snapshot.unrelate(entry.id, it.id) },
+                        onAddNew = {}, onLinkExisting = { linking = true }, enabled = !busy)
+                }
+                if (linking) RelatedPicker(HealthData.relatedCandidates(snapshot, entry), onPick = { snapshot = snapshot.relate(entry.id, it.id); linking = false },
+                    onDismiss = { linking = false })
+            }
+        }
+        compose.onNodeWithText("Lier à un élément existant").performClick()
+        // Same day first: the prescription, then the earlier exam.
+        compose.onAllNodes(hasClickAction() and (hasText("Ordonnance · Lévothyrox") or hasText("Échographie thyroïdienne")))
+            .apply { get(0).assert(hasText("Ordonnance · Lévothyrox")); get(1).assert(hasText("Échographie thyroïdienne")) }
+        compose.onNodeWithText("Chercher dans le carnet").performTextInput("echo")
+        compose.onNodeWithText("Ordonnance · Lévothyrox").assertDoesNotExist()
+        // Once typed, the placeholder is gone: the field is the sheet's only text field.
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNodeWithText("Ordonnance · Lévothyrox").performClick()
+        compose.runOnIdle { assertTrue(snapshot.related("visit", "rx")) }
+        // The sheet closes; the linked row says it is from the same day.
+        compose.onNodeWithText("Chercher dans le carnet").assertDoesNotExist()
+        compose.onNodeWithText("ÉLÉMENTS LIÉS · 1").assertIsDisplayed()
+        compose.onNodeWithText("Même jour").assertIsDisplayed()
+        // While the app is busy the link stays.
+        busy = true
+        compose.onNodeWithText("Lier à un élément existant").assertIsNotEnabled()
+        compose.onNodeWithText("Ordonnance · Lévothyrox").performTouchInput { longClick() }
+        compose.onNodeWithText("Retirer le lien").assertIsNotEnabled()
+        compose.onNodeWithText("Retirer le lien").performClick()
+        compose.runOnIdle { assertTrue(snapshot.related("visit", "rx")) }
+        busy = false
+        compose.onNodeWithText("Retirer le lien").assertIsEnabled().performClick()
+        compose.runOnIdle { assertFalse(snapshot.related("visit", "rx")) }
+        compose.onNodeWithText("Ordonnance · Lévothyrox").assertDoesNotExist()
+        compose.onNodeWithText("ÉLÉMENTS LIÉS").assertIsDisplayed()
+    }
+}

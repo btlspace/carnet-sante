@@ -59,6 +59,36 @@ object HealthData {
         return if (isRecord(entry)) mine else mine.filter { Link(it.id, entry.id) in snapshot.links }
     }
 
+    /**
+     * What « Lier à un élément existant » offers in [entry]'s details: the active Carnet records of its profile (none read
+     * from Health Connect, which are never linked; no result shown inside its report), except the entry itself and those
+     * already linked to it either way. Those of the same day first, then the nearest in date, before or after it, then the
+     * undated ones; ties most recent first.
+     */
+    fun relatedCandidates(snapshot: Snapshot, entry: Entry, zone: ZoneId = ZoneId.systemDefault()): List<Entry> {
+        val linked = entry.related.toSet() + snapshot.entries.filter { entry.id in it.related }.map { it.id }
+        val mine = snapshot.entries.filter { it.profileId == entry.profileId && it.active }
+        val nested = mine.filter { it.resource.text("resourceType") == "DiagnosticReport" }.flatMap { referencedResults(snapshot, it) }.map { it.id }.toSet()
+        val day = linkDay(entry, zone)
+        fun distance(e: Entry): Long = day?.let { d -> linkDay(e, zone)?.let { kotlin.math.abs(ChronoUnit.DAYS.between(d, it)) } } ?: Long.MAX_VALUE
+        return mine.filter { it.id != entry.id && isRecord(it) && relatable(it) && it.id !in linked && it.id !in nested }
+            .sortedWith(compareBy<Entry> { distance(it) }.thenByDescending { it.date }.thenBy { it.id })
+    }
+
+    /** Whether [a] and [b] are dated the same day, as read on this device: a linked row then reads « Même jour ». */
+    fun sameDay(a: Entry, b: Entry, zone: ZoneId = ZoneId.systemDefault()): Boolean = linkDay(a, zone)?.let { it == linkDay(b, zone) } ?: false
+
+    /**
+     * What the form of a [category] record created from [entry]'s details starts with: its day (a month or a year when that
+     * is all it has) and its practitioner.
+     */
+    fun linkedInput(entry: Entry, category: Category, zone: ZoneId = ZoneId.systemDefault()): ClinicalInput =
+        ClinicalInput(category, "", linkDay(entry, zone)?.toString() ?: entry.date.trim(), practitioner = entry.practitioner)
+
+    /** The local day of an entry with a full date; a month, a year or no date has none. */
+    private fun linkDay(entry: Entry, zone: ZoneId): LocalDate? =
+        if (entry.date.trim().length >= 10) Dates.localDateTime(entry.date.trim(), zone)?.toLocalDate() else null
+
     /** Health Connect type of a measure, also recognised from the LOINC code of imported FHIR observations. */
     fun measureType(entry: Entry): String? = Readings.measureType(entry)
 

@@ -259,6 +259,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** Makes [ids] the dossiers of the stored entry [entryId] (its detail's picker). */
     fun setDossiers(entryId: String, ids: Set<String>) = runTask { repo -> repo.update { it.setDossiers(entryId, ids) }; backups.update(BackupPolicy::changed) }
+    /** Links the stored records [entryId] and [otherId] (« Lier à un élément existant » of a detail). */
+    fun relate(entryId: String, otherId: String) = runTask { repo -> repo.update { it.relate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
+    /** Removes the link between [entryId] and [otherId], whichever side holds it (« Retirer le lien »). */
+    fun unrelate(entryId: String, otherId: String) = runTask { repo -> repo.update { it.unrelate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
     fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; backups.update(BackupPolicy::changed) }
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
         val pending = Triple(uri, type, profile)
