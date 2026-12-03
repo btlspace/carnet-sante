@@ -156,4 +156,44 @@ class ShellBarTest {
         compose.onNodeWithText("Titre, note, médecin…").assertExists()
         compose.onNodeWithText("bilan").assertDoesNotExist()
     }
+
+    /** The bar as CarnetApp draws it: the tab's own icons between the search and the lock. */
+    private fun shellWithTabActions(content: @Composable () -> Unit) {
+        compose.setContent {
+            CarnetTheme {
+                val state = remember { ShellBarState() }
+                CompositionLocalProvider(LocalShellBar provides state) {
+                    Column {
+                        ShellTopBar(state, home = { Text("Sam") }, homeActions = {
+                            state.tabActions?.invoke(this)
+                            IconButton({}) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") }
+                        })
+                        content()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun aTabHomePutsItsExportInTheBarAndTakesItBack() {
+        var shown by mutableStateOf(true)
+        var exports = 0
+        shellWithTabActions { if (shown) TabBarActions { IconButton({ exports++ }) { Icon(Icons.Outlined.Add, "Exporter le carnet") } } }
+        compose.onAllNodesWithContentDescription("Exporter le carnet").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Exporter le carnet").performClick()
+        assertEquals(1, exports)
+        shown = false
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Exporter le carnet").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Verrouiller le carnet").assertExists()
+    }
+
+    @Test fun anOpenedPageHidesTheTabActions() {
+        shellWithTabActions {
+            TabBarActions { IconButton({}) { Icon(Icons.Outlined.Add, "Exporter le carnet") } }
+            Biologie()
+        }
+        compose.onNodeWithContentDescription("Exporter le carnet").assertDoesNotExist()
+        compose.onNodeWithText("Biologie").assertExists()
+    }
 }

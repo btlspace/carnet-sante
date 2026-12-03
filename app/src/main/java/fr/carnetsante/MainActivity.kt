@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -23,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import fr.carnetsante.reminders.ACTION_OPEN_REMINDER
@@ -78,7 +80,8 @@ class MainActivity : FragmentActivity() {
         // Also after a force stop, which cancels every alarm.
         lifecycleScope.launch(Dispatchers.IO) { vm.scheduler.apply() }
         setContent {
-            CarnetTheme {
+            val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
+            CarnetTheme(theme) {
                 CarnetApp(vm, onUnlock = ::authenticate, onPick = { type ->
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true

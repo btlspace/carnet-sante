@@ -7,12 +7,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
@@ -81,13 +81,12 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             SeriesScreen(HealthData.label(page), measures.firstOrNull { it.type == page }?.unit.orEmpty(), list, ui, vm, onBack = { opened = null },
                 icon = measureIcon(page), tone = measureTone(page), measureType = page)
         }
-        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item("title") {
-                ScreenTitle("Suivi", "Ce qui évolue dans le temps") {
-                    IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter au suivi") }
-                    IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter l'humeur, le sommeil et les prises") }
-                }
-            }
+        else -> Box(Modifier.fillMaxSize()) {
+          // The export sits in the shell's bar and « Ajouter » floats at the bottom: no row of icons under the bar.
+          TabBarActions { IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter l'humeur, le sommeil et les prises") } }
+          // The bottom padding leaves the last card clear of the « Ajouter » button.
+          LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item("title") { ScreenTitle("Suivi", "Ce qui évolue dans le temps") }
             item("daily") { SectionLabel("Au quotidien") }
             if (showMood) item("mood") { MoodTrendCard(moods, today, zone) { opened = "mood" } }
             if (showSleep) item("sleep") { SleepTrendCard(night, sleepPoints) { opened = "sleep" } }
@@ -118,6 +117,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                 Text("Le poids, la taille et l'IMC sont dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages. Les données lues dans Health Connect en double (même mesure écrite par deux applications) ne sont affichées qu'une fois.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             }
+          }
+          AddFab({ adding = true }, Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
     // Mood, sleep and intake notes are edited with their own forms; an imported observation is only shown.

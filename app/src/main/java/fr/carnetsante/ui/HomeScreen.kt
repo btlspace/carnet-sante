@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -83,7 +84,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var openedKey by remember { mutableStateOf<String?>(null) }
-    var exporting by remember { mutableStateOf(false) }
+    // The export of the bar opens on the PDF; the backup alert on the encrypted backup.
+    var exportFormat by remember { mutableStateOf<String?>(null) }
     val zone = ZoneId.systemDefault()
     // Ticks on each minute: « À venir » turns into « À confirmer » on time, and the page moves to the new day after midnight.
     val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
@@ -104,7 +106,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 is HomeAlert.AbnormalReport -> detailId = alert.report.id
                 is HomeAlert.Booster -> detailId = alert.due.entry.id
                 HomeAlert.NotificationsOff -> onAllowNotifications()
-                is HomeAlert.Backup -> exporting = true
+                is HomeAlert.Backup -> exportFormat = "backup"
             }
         },
         onAllowNotifications = onAllowNotifications, onBackupLater = vm::snoozeBackup,
@@ -113,6 +115,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { addingOther = true },
         onTile = onOpenSeries, onAllTracking = onTracking,
     )
+    // The same bar on the three tabs: on Accueil, the export is the carnet's.
+    TabBarActions { IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") } }
     HomeContent(model, ui.busy, actions)
 
     newMood?.let { level -> MoodForm(null, level, onDismiss = { newMood = null }) { vm.saveEntry(it); newMood = null } }
@@ -150,9 +154,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         (Directory.cards(ui.snapshot, DirectoryKind.MEDICATION, ui.selectedProfile).find { it.key == key }?.also { lastCard[0] = it } ?: lastCard[0]?.takeIf { ui.busy })
             ?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) }
     }
-    if (exporting) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, initialFormat = "backup") { format, selection, password ->
-        vm.export(format, selection, password); exporting = false
-    }
+    exportFormat?.let { initial -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exportFormat = null }, initialFormat = initial) { format, selection, password ->
+        vm.export(format, selection, password); exportFormat = null
+    } }
 }
 
 /** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
@@ -265,20 +269,21 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
 @Composable private fun HomeAdd(busy: Boolean, actions: HomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel("Ajouter")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AddButton("Une prise", Icons.Outlined.Medication, !busy, Modifier.weight(1f), actions.onAddIntake)
-            AddButton("Une mesure", Icons.Outlined.MonitorHeart, !busy, Modifier.weight(1f), actions.onAddMeasure)
-            AddButton("Un document", Icons.Outlined.UploadFile, !busy, Modifier.weight(1f), actions.onAddDocument)
+        // One word each and as tall as the tallest: with a large font a label may wrap, its button is then not taller than the others.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AddButton("Prise", Icons.Outlined.Medication, !busy, Modifier.weight(1f), actions.onAddIntake)
+            AddButton("Mesure", Icons.Outlined.MonitorHeart, !busy, Modifier.weight(1f), actions.onAddMeasure)
+            AddButton("Document", Icons.Outlined.UploadFile, !busy, Modifier.weight(1f), actions.onAddDocument)
             AddButton("Autre", Icons.Outlined.Add, !busy, Modifier.weight(1f), actions.onAddOther)
         }
     }
 }
 
-/** One button of « Ajouter »: the icon in a primary circle, the label under it. */
+/** One button of « Ajouter »: the icon in a primary circle, the label under it, both from the top so that icons line up. */
 @Composable private fun AddButton(label: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    CarnetCard(modifier) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 96.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 12.dp),
+    CarnetCard(modifier.fillMaxHeight()) {
+        Column(Modifier.fillMaxSize().heightIn(min = 96.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Ajouter", onClick = onClick).padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (enabled) scheme.primary else scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                 Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant)

@@ -37,7 +37,7 @@ class HomeContentTest {
         show(model())
         compose.onNodeWithText("Bonjour Sam").assertExists()
         compose.onNodeWithText("Comment allez-vous aujourd'hui ?").assertExists()
-        compose.onNodeWithText("Une prise").assertExists()
+        compose.onNodeWithText("Prise").assertExists()
         compose.onNodeWithText("À surveiller", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("En un coup d'œil", ignoreCase = true).assertDoesNotExist()
     }
@@ -89,7 +89,7 @@ class HomeContentTest {
     @Test fun hiddenMoodAndNightWithoutDosesHidesToday() {
         show(model(showMood = false, showNight = false))
         compose.onNodeWithText("Aujourd'hui", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithText("Une prise").assertExists()
+        compose.onNodeWithText("Prise").assertExists()
     }
 
     @Test fun nightRowWithoutNoteAsksForOne() {
@@ -100,7 +100,7 @@ class HomeContentTest {
 
     @Test fun addButtonsCallBack() {
         show(model(showMood = false, showNight = false))
-        listOf("Une prise", "Une mesure", "Un document", "Autre").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
+        listOf("Prise", "Mesure", "Document", "Autre").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
         compose.runOnIdle { assertEquals(listOf("intake", "measure", "document", "other"), calls) }
     }
 

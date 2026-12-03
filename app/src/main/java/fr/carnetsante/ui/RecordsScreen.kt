@@ -50,13 +50,11 @@ import fr.carnetsante.core.*
         directory != null -> DirectoryListScreen(ui, vm, directory, onBack = { directoryName = null }, onAllowNotifications)
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
+            // The export sits in the shell's bar: no row of icons under it.
+            TabBarActions { IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") } }
             // The bottom padding leaves the last card clear of the "Ajouter" button.
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item("title") {
-                    ScreenTitle("Carnet de santé") {
-                        IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") }
-                    }
-                }
+                item("title") { ScreenTitle("Carnet de santé") }
                 item("view") {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         SegmentedButton(selected = !history, onClick = { history = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Résumé") }
@@ -66,11 +64,7 @@ import fr.carnetsante.core.*
                 if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
                 else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
             }
-            ExtendedFloatingActionButton(
-                onClick = { if (!ui.busy) adding = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
-                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            )
+            AddFab({ adding = true }, Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
     if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it })

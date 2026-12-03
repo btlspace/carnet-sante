@@ -16,7 +16,9 @@ class PrivacyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!LockSettings(this).allowScreenshots.value) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        setContent { CarnetTheme { Surface { Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        // Read once: the theme cannot change while this page is open.
+        val theme = ThemeSettings(this).mode.value
+        setContent { CarnetTheme(theme) { Surface { Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("Vos données vous appartiennent", style = MaterialTheme.typography.headlineMedium)
             Text("Carnet Santé conserve les données et les PDF sur ce téléphone, dans un coffre chiffré. Aucun compte, serveur, traceur ou analyse d'usage n'est utilisé.")
             Text("Health Connect est facultatif. Vous choisissez un seul profil et les types à lire ou écrire. Les échanges ont lieu après déverrouillage. Seules les mesures saisies dans ce carnet peuvent être publiées ; les imports ne sont jamais republiés automatiquement.")

@@ -7,15 +7,21 @@ import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import fr.carnetsante.core.Category
 
 // Every surface token is set explicitly: the Material defaults are lavender and clash with the green brand.
@@ -61,12 +67,26 @@ private val CarnetType = Typography(
     labelLarge = type(14, 20, FontWeight.SemiBold), labelMedium = type(13, 18, FontWeight.SemiBold), labelSmall = type(12, 16, FontWeight.Medium),
 )
 
-@Composable fun CarnetTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, shapes = CarnetShapes, typography = CarnetType, content = content)
+/** The theme chosen in the settings: the phone's (default), always light or always dark. */
+enum class ThemeMode(val label: String) { SYSTEM("Système"), LIGHT("Clair"), DARK("Sombre") }
+
+/** Whether the dark palette is shown: the chosen [ThemeMode], or the phone's when it is [ThemeMode.SYSTEM]. */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
+/** [mode] wins over the phone's setting; the status bar icons follow the palette shown. */
+@Composable fun CarnetTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !dark }
+    }
+    CompositionLocalProvider(LocalDarkTheme provides dark) {
+        MaterialTheme(colorScheme = if (dark) Dark else Light, shapes = CarnetShapes, typography = CarnetType, content = content)
+    }
 }
 
 /** Colour of the "within the lab's range" zone on range bars and charts (3:1 against its track in both themes). */
-@Composable @ReadOnlyComposable fun rangeBandColor(): Color = if (isSystemInDarkTheme()) Color(0xFF5FB8A2) else Color(0xFF2E8B76)
+@Composable @ReadOnlyComposable fun rangeBandColor(): Color = if (LocalDarkTheme.current) Color(0xFF5FB8A2) else Color(0xFF2E8B76)
 
 /** A colour pair for category badges, readable in both themes (contrast ≥ 4.5:1 for the icon on its container). */
 data class Tone(val container: Color, val content: Color)
@@ -95,7 +115,7 @@ private fun Category.hue(): Hue = when (this) {
 /** Badge colours of a category. Intakes wear those of the treatment row of « L'essentiel » (neutral container, primary icon): never the violet of sleep. */
 @Composable @ReadOnlyComposable fun Category.tone(): Tone = when {
     this == Category.INTAKE -> MaterialTheme.colorScheme.let { Tone(it.surfaceContainerHigh, it.primary) }
-    isSystemInDarkTheme() -> hue().dark
+    LocalDarkTheme.current -> hue().dark
     else -> hue().light
 }
 
@@ -106,7 +126,7 @@ private fun Category.hue(): Hue = when (this) {
  */
 @Composable @ReadOnlyComposable fun sleepStageColors(): List<Color> {
     val scheme = MaterialTheme.colorScheme
-    return if (isSystemInDarkTheme()) listOf(lerp(Hue.VIOLET.dark.container, Hue.VIOLET.dark.content, 0.4f), Hue.VIOLET.dark.content, scheme.tertiary, Hue.AMBER.dark.content, scheme.outline)
+    return if (LocalDarkTheme.current) listOf(lerp(Hue.VIOLET.dark.container, Hue.VIOLET.dark.content, 0.4f), Hue.VIOLET.dark.content, scheme.tertiary, Hue.AMBER.dark.content, scheme.outline)
     else listOf(Hue.VIOLET.light.content, lerp(Hue.VIOLET.light.content, Hue.VIOLET.light.container, 0.45f), scheme.tertiary, lerp(Hue.AMBER.light.content, Hue.AMBER.light.container, 0.3f), scheme.outline)
 }
 

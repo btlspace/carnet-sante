@@ -93,6 +93,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                     },
                     homeActions = {
                         if (profile != null) IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, "Rechercher dans le carnet") }
+                        if (profile != null && !searching && !profilePage) bar.tabActions?.invoke(this)
                         IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") }
                     },
                 )

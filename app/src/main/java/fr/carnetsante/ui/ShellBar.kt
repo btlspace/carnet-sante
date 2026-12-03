@@ -30,6 +30,8 @@ class SearchPage(val query: String, val onQueryChange: (String) -> Unit, val pla
 @Stable class ShellBarState {
     var pages by mutableStateOf(BarStack<BarPage>())
     val page: BarPage? get() = pages.top
+    /** The icons a tab's home adds to the bar, between the search and the lock (the export of Suivi or Carnet). */
+    var tabActions by mutableStateOf<(@Composable RowScope.() -> Unit)?>(null)
 }
 
 val LocalShellBar = staticCompositionLocalOf<ShellBarState?> { null }
@@ -68,6 +70,20 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
     }
     DisposableEffect(state) { onDispose { state.pages = state.pages.remove(owner) } }
     return true
+}
+
+/**
+ * Shows [actions] in the bar of a tab's home while the caller is in the composition, so that no row of icons repeats
+ * the bar under it. Nothing is drawn without a shell.
+ */
+@Composable fun TabBarActions(actions: @Composable RowScope.() -> Unit) {
+    val state = LocalShellBar.current ?: return
+    val latest = rememberUpdatedState(actions)
+    val content: @Composable RowScope.() -> Unit = remember { { latest.value(this) } }
+    DisposableEffect(state) {
+        state.tabActions = content
+        onDispose { if (state.tabActions === content) state.tabActions = null }
+    }
 }
 
 /** Turns the top bar into a search field. Draws an inline field when there is no shell. */

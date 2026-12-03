@@ -134,13 +134,22 @@ Distribution familiale : valider les autorisations HC sur chaque appareil. Pour 
 - [ ] Une notification de rappel touchée ouvre Accueil avec sa question de prise.
 - [ ] « Pris » sur Accueil met à jour la ligne de la prise et le stock du médicament.
 - [ ] Un visage de « Comment allez-vous aujourd'hui ? » ouvre la saisie d'humeur à ce niveau.
-- [ ] « Un document » ouvre le choix du PDF.
+- [ ] « Document » ouvre le choix du PDF.
 - [ ] Une tuile d'« En un coup d'œil » ouvre sa série dans Suivi ; retour revient à l'accueil de Suivi, puis à Accueil, puis quitte l'application.
 - [ ] Chaque alerte d'« À surveiller » ouvre sa cible.
 - [ ] « Plus tard » masque la ligne de sauvegarde.
 - [ ] Suivi › Sommeil › « Durées et moyennes » affiche la courbe.
 - [ ] La recherche fonctionne depuis les trois onglets.
 - [ ] Thème sombre et grande taille de police : les quatre boutons d'ajout restent lisibles.
+
+## Barre, bouton « Ajouter » et thème (2 décembre, soir)
+
+- [ ] Accueil, Suivi et Carnet : la même barre (profil, recherche, export, cadenas) ; l'export de l'Accueil ouvre celui du carnet. Suivi et Carnet : aucune icône sous la barre, un seul bouton « Ajouter » en bas à droite.
+- [ ] Suivi : « Ajouter » ouvre « Ajouter au suivi » ; la dernière carte reste visible au-dessus du bouton en fin de liste.
+- [ ] Une série ouverte dans Suivi (ex. Tension) : la barre montre retour et titre, sans l'export de l'onglet.
+- [ ] Accueil : les quatre boutons d'ajout ont la même hauteur, libellés d'un mot (Prise, Mesure, Document, Autre), y compris en grande police.
+- [ ] Réglages → Affichage : Clair, Sombre et Système changent le thème tout de suite, écran de verrouillage compris, et le choix reste après redémarrage de l'application.
+- [ ] Thème Sombre avec le téléphone en clair (et l'inverse) : les icônes de la barre d'état restent lisibles.
 
 ## Saisie des ordonnances (3 décembre)
 

@@ -26,11 +26,21 @@ import fr.carnetsante.health.HealthChoices
     var config by remember(ui.snapshot.sync) { mutableStateOf(ui.snapshot.sync) }
     val lockDelay by vm.lockSettings.delaySeconds.collectAsStateWithLifecycle()
     val screenshots by vm.lockSettings.allowScreenshots.collectAsStateWithLifecycle()
+    val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
     val linked = ui.snapshot.sync.profileId.isNotEmpty()
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         SubHeader("Réglages", onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    
+            Section("Affichage") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Thème", style = MaterialTheme.typography.labelLarge)
+                    ThemeChoice(theme, vm.themeSettings::set)
+                    Text(if (theme == ThemeMode.SYSTEM) "Suit le réglage clair ou sombre du téléphone." else "Le même thème partout, quel que soit le réglage du téléphone.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
     
             Section("Sécurité") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,3 +145,13 @@ import fr.carnetsante.health.HealthChoices
 /** Leading icon of a [ListRow] placed like the icon of an [ActionItem] beside it. */
 @Composable private fun SettingIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) =
     Icon(icon, null, Modifier.padding(end = 4.dp), tint = MaterialTheme.colorScheme.primary)
+
+/** Clair, Sombre or Système, as one segmented choice; the active option carries its check. */
+@Composable fun ThemeChoice(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    val options = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, mode ->
+            SegmentedButton(selected = mode == selected, onClick = { onSelect(mode) }, shape = SegmentedButtonDefaults.itemShape(index, options.size)) { Text(mode.label) }
+        }
+    }
+}

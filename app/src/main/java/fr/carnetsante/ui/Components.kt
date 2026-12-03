@@ -460,3 +460,12 @@ fun initials(name: String): String =
         Icon(icon, null, Modifier.size(size * 0.55f), tint = tone.content)
     }
 }
+
+/** The one « Ajouter » button of a tab (Suivi, Carnet): bottom right, above the content; a list under it keeps 96 dp of bottom padding. */
+@Composable fun AddFab(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    ExtendedFloatingActionButton(
+        onClick = { if (enabled) onClick() }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
+        containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = modifier.padding(16.dp),
+    )
+}
