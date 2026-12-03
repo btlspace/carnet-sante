@@ -18,15 +18,18 @@ fun Snapshot.relate(a: String, b: String): Snapshot {
     return copy(entries = entries.map { if (it.id == a) entry.copy(related = entry.related + b, version = entry.version + 1) else it }).validate()
 }
 
-/** Removes the link between [a] and [b] from whichever side holds it, as a revision of that side; no link changes nothing. */
+/**
+ * Removes the link between [a] and [b] from whichever side holds it, and from either side the encounter reference to the
+ * other that an import made it from ([Fhir.withoutEncounterOf]), each changed side as one revision; no link changes nothing.
+ */
 fun Snapshot.unrelate(a: String, b: String): Snapshot {
     if (!related(a, b)) return this
+    val ends = entries.filter { it.id == a || it.id == b }.associateBy { it.id }
     return copy(entries = entries.map { e ->
-        when {
-            e.id == a && b in e.related -> e.copy(related = e.related - b, version = e.version + 1)
-            e.id == b && a in e.related -> e.copy(related = e.related - a, version = e.version + 1)
-            else -> e
-        }
+        val other = when (e.id) { a -> ends[b]; b -> ends[a]; else -> null } ?: return@map e
+        val related = e.related - other.id
+        val resource = Fhir.withoutEncounterOf(e.resource, other)
+        if (related == e.related && resource == e.resource) e else e.copy(related = related, resource = resource, version = e.version + 1)
     }).validate()
 }
 

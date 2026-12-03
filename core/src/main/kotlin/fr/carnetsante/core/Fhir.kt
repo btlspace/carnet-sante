@@ -387,9 +387,9 @@ object Fhir {
     }
     /**
      * The records [export] writes for [selection], with the resources it starts from, and the aliases resolving the
-     * references they hold: the selection, then every record of the profile they reference, in turn. A resource names only
-     * the records it is still linked to ([withoutStaleLinks]), so a removed link pulls nothing in. [attachmentIds] lists
-     * the PDFs of these same records for the ZIP export.
+     * references they hold: the selection, then every record of the profile they reference, in turn. Related-record
+     * extensions are left out (the vault's links write them again), so a removed link pulls nothing in. [attachmentIds]
+     * lists the PDFs of these same records for the ZIP export.
      */
     internal fun closure(state: Snapshot, selection: Selection): Pair<List<Entry>, Map<String, Entry>> {
         val own = state.entries.filter { it.profileId == selection.profileId }
@@ -402,9 +402,8 @@ object Fhir {
             }
             return aliases
         }
-        val stored = aliasesOf(own)
-        val reconciled = own.associate { it.id to it.copy(resource = withoutStaleLinks(it, stored) { a, b -> state.related(a, b) }) }
-        val aliases = stored.mapValues { (_, e) -> reconciled.getValue(e.id) }
+        val reconciled = own.associate { it.id to it.copy(resource = withoutRelatedRecords(it.resource)) }
+        val aliases = aliasesOf(own).mapValues { (_, e) -> reconciled.getValue(e.id) }
         val selected = state.select(selection).map { reconciled[it.id] ?: it }.toMutableList()
         var index = 0
         while (index < selected.size) {
@@ -413,21 +412,22 @@ object Fhir {
         return selected to aliases
     }
     /**
-     * The resource of [e] without the links it no longer holds: its related-record extensions (written again from the
-     * vault's links by [export]), and each encounter reference (`encounter`, `context`, `context.encounter`) naming a record of
-     * the vault not linked to [e]. A reference to nothing of the vault is the resource's own data, kept as it is.
+     * [r] without its encounter references (`encounter`, `context`, `context.encounter`) naming [other]: removing the link
+     * between them removes the reference that made it (see [linkReferences]), or the next export would write it again.
      */
-    private fun withoutStaleLinks(e: Entry, aliases: Map<String, Entry>, related: (String, String) -> Boolean): JsonObject {
-        var r = withoutRelatedRecords(e.resource)
-        fun stale(node: JsonElement?) = (node as? JsonObject)?.text("reference")?.takeIf { it.isNotEmpty() }?.let { aliases[it] }?.let { it.id != e.id && !related(e.id, it.id) } == true
-        if (stale(r["encounter"])) r = JsonObject(r - "encounter")
-        val context = r["context"] as? JsonObject ?: return r
-        if (stale(context)) return JsonObject(r - "context")
-        val encounters = context["encounter"] as? JsonArray ?: return r
-        val kept = encounters.filterNot(::stale)
-        if (kept.size == encounters.size) return r
+    internal fun withoutEncounterOf(r: JsonObject, other: Entry): JsonObject {
+        val type = other.resource.text("resourceType")
+        val names = setOfNotNull(other.sourceKey.takeIf { it.isNotEmpty() }, "$type/${other.id}", other.resource.text("id").takeIf { it.isNotEmpty() }?.let { "$type/$it" })
+        fun named(node: JsonElement?) = (node as? JsonObject)?.text("reference") in names
+        var out = r
+        if (named(out["encounter"])) out = JsonObject(out - "encounter")
+        val context = out["context"] as? JsonObject ?: return out
+        if (named(context)) return JsonObject(out - "context")
+        val encounters = context["encounter"] as? JsonArray ?: return out
+        val kept = encounters.filterNot(::named)
+        if (kept.size == encounters.size) return out
         val next = if (kept.isEmpty()) JsonObject(context - "encounter") else JsonObject(context + ("encounter" to JsonArray(kept)))
-        return if (next.isEmpty()) JsonObject(r - "context") else JsonObject(r + ("context" to next))
+        return if (next.isEmpty()) JsonObject(out - "context") else JsonObject(out + ("context" to next))
     }
     private fun reference(e: Entry) = "${e.resource.text("resourceType")}/${e.id}"
     /** The links of an export, as encounter references (by record id) and related-record extension references (by holder id). */

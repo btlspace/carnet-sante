@@ -158,7 +158,7 @@ class RelationsTest {
         val next = Fhir.apply(state, Fhir.preview(bundle(visitToResult, report, result("r1"), result("r2"))), mapOf("Patient/p" to "a")).validate()
         assertEquals(setOf(setOf("Encounter/visit", "DiagnosticReport/dr")), next.importedLinks())
     }
-    @Test fun removedEncounterLinkIsNotExported() {
+    @Test fun unlinkClearsTheEncounterReference() {
         val visit = """{"resourceType":"Encounter","id":"visit","status":"finished","class":{"code":"AMB"},"subject":{"reference":"Patient/p"}}"""
         val request = """{"resourceType":"MedicationRequest","id":"ord","status":"active","intent":"order","medicationCodeableConcept":{"text":"Lévothyrox"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"}}"""
         val letter = """{"resourceType":"DocumentReference","id":"letter","status":"current","description":"Courrier","content":[{"attachment":{"title":"Courrier"}}],"subject":{"reference":"Patient/p"},"context":{"encounter":[{"reference":"Encounter/visit"},{"reference":"Encounter/elsewhere"}]}}"""
@@ -167,6 +167,11 @@ class RelationsTest {
         val imported = Fhir.apply(Snapshot(profiles = listOf(Profile("a", "Alice"))), Fhir.preview(bundle(visit, request, letter, weight)), mapOf("Patient/p" to "a")).validate()
         val visitId = imported.imported("Encounter/visit").id
         val apart = imported.unrelate(imported.imported("MedicationRequest/ord").id, visitId).unrelate(imported.imported("DocumentReference/letter").id, visitId)
+        // Removing the link removes the reference that made it, in the same revision of the record.
+        val request0 = imported.imported("MedicationRequest/ord"); val request1 = apart.imported("MedicationRequest/ord")
+        assertFalse(request1.resource.containsKey("encounter")); assertEquals(request0.version + 1, request1.version)
+        assertEquals(listOf("Encounter/elsewhere"), apart.imported("DocumentReference/letter").resource.obj("context").array("encounter").map { it.jsonObject.text("reference") })
+        assertEquals(imported.imported("Encounter/visit"), apart.imported("Encounter/visit"))
         val bundle = Fhir.export(apart, Selection("a", categories = setOf(Category.PRESCRIPTION, Category.DOCUMENT, Category.MEASURE)))
         val resources = bundle.array("entry").map { it.jsonObject.obj("resource") }
         assertTrue(resources.none { it.text("resourceType") == "Encounter" }, "the consultation is no longer pulled into the export")
@@ -177,6 +182,17 @@ class RelationsTest {
         val all = Fhir.export(apart, Selection("a"))
         val again = Fhir.apply(Snapshot(profiles = listOf(Profile("a", "Alice"))), Fhir.preview(all.toString()), mapOf("Patient/a" to "a")).validate()
         assertTrue(again.entries.all { it.related.isEmpty() })
+    }
+    @Test fun encounterReferenceWithoutLinkIsExportedAsBefore() {
+        val visit = """{"resourceType":"Encounter","id":"visit","status":"finished","class":{"code":"AMB"},"subject":{"reference":"Patient/p"}}"""
+        val weight = """{"resourceType":"Observation","id":"o","status":"final","code":{"text":"Poids"},"subject":{"reference":"Patient/p"},"encounter":{"reference":"Encounter/visit"}}"""
+        val imported = Fhir.apply(Snapshot(profiles = listOf(Profile("a", "Alice"))), Fhir.preview(bundle(visit, weight)), mapOf("Patient/p" to "a")).validate()
+        // A vault that imported the file before links existed holds the reference without the link: it keeps the file's data.
+        val old = imported.copy(entries = imported.entries.map { it.copy(related = emptyList()) }).validate()
+        val resources = Fhir.export(old, Selection("a", category = Category.MEASURE)).array("entry").map { it.jsonObject.obj("resource") }
+        val visitId = old.imported("Encounter/visit").id
+        assertEquals("Encounter/$visitId", resources.single { it.text("resourceType") == "Observation" }.obj("encounter").text("reference"))
+        assertEquals(listOf(visitId), resources.filter { it.text("resourceType") == "Encounter" }.map { it.text("id") })
     }
     @Test fun linkRoundTrips() {
         val p = Profile("a", "Alice")
