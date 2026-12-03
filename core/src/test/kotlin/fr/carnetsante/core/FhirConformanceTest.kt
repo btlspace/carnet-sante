@@ -157,4 +157,21 @@ class FhirConformanceTest {
         assertFalse(byId.getValue("img").containsKey("extension")); assertFalse(byId.getValue("img2").containsKey("extension"))
         assertValid(bundle)
     }
+    @Test fun documentWithoutPdfExportsValid() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val letter = Clinical.create(p.id, ClinicalInput(Category.DOCUMENT, "Courrier du cardiologue", "2026-11-03"), id = "letter")
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = listOf(letter)).validate(), Selection(p.id))
+        val reference = bundle.resources().single { it.text("resourceType") == "DocumentReference" }
+        val attachment = reference.array("content").single().jsonObject.obj("attachment")
+        assertEquals("Courrier du cardiologue", attachment.text("title")); assertFalse(attachment.containsKey("url"))
+        assertValid(bundle)
+        // Imported back, it is a document without PDF, then exported the same way.
+        val imported = Fhir.apply(Snapshot(profiles = listOf(p)), Fhir.preview(bundle.toString()), mapOf("Patient/${p.id}" to p.id)).validate()
+        val document = imported.entries.single { it.resource.text("resourceType") == "DocumentReference" }
+        assertEquals(Category.DOCUMENT, document.category); assertEquals("Courrier du cardiologue", document.title)
+        assertTrue(document.attachmentIds.isEmpty() && imported.documents.isEmpty())
+        val again = Fhir.export(imported, Selection(p.id))
+        assertEquals(reference.array("content"), again.resources().single { it.text("resourceType") == "DocumentReference" }.array("content"))
+        assertValid(again)
+    }
 }

@@ -315,6 +315,9 @@ object Fhir {
                 }
                 r = JsonObject(r + ("content" to JsonArray(content)))
             }
+            // A document saved without PDF still needs one content (R4: 1..*): an attachment naming it, with no data or url.
+            if (type == "DocumentReference" && r.array("content").isEmpty())
+                r = JsonObject(r + ("content" to buildJsonArray { add(buildJsonObject { putJsonObject("attachment") { put("title", e.title.ifBlank { "Document" }) } }) }))
             if (type == "DiagnosticReport" && e.attachmentIds.isNotEmpty()) {
                 // A lab or exam report imported as a PDF keeps its PDF as the presented form.
                 val kept = e.resource.array("presentedForm").filter { (it as? JsonObject)?.text("url") !in e.attachmentReferences }
