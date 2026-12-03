@@ -45,7 +45,7 @@ class FhirConformanceTest {
             ClinicalInput(Category.INTAKE, "Sirop", "2026-11-17T20:00:00+01:00", details = mapOf("dose" to "une cuillère", "intakeStatus" to "not-done")),
         ).map { if (it.category == Category.TREATMENT && it.details["reminder"] == "named") Clinical.create(p.id, it, id = "levothyrox") else Clinical.create(p.id, it) }
         val directory = listOf(
-            DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Docteur Martin", phone = "01 23 45 67 89", email = "cabinet@example.org", address = "1 rue de la Paix, Paris", specialty = "Médecin généraliste"),
+            DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Docteur Martin", phone = "01 23 45 67 89", email = "cabinet@example.org", address = "1 rue de la Paix, Paris", specialty = "Médecin généraliste", website = "https://www.doctolib.fr/medecin-generaliste/paris/martin"),
             DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Dr Durand", organization = "Hôpital Nord"),
             DirectoryItem(kind = DirectoryKind.ORGANIZATION, name = "Laboratoire du centre", organizationType = "Laboratoire", aliases = listOf("Labo du centre"), phone = "01 00 00 00 00"),
             DirectoryItem(kind = DirectoryKind.ORGANIZATION, name = "Pharmacie"),

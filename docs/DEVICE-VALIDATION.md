@@ -174,3 +174,12 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés de la C
 - [ ] Écran de verrouillage : « Ouverture du carnet… » sous le bouton pendant l'ouverture.
 - [ ] TalkBack annonce la confirmation et le bandeau d'humeur.
 - [ ] Visages d'humeur en thème sombre : couleurs lisibles, visage choisi bien distinct.
+
+## Fiches soignants : lien, appel, vCard (3 décembre)
+
+- [ ] Compléter une fiche de soignant avec « doctolib.fr/… » (sans https) : le lien est enregistré avec « https:// », le quatrième bouton rond s'appelle « Doctolib » et ouvre la page dans le navigateur ou l'application Doctolib. Un lien Maiia donne « Maiia », un autre site « Site ». « javascript:… » ou « mailto:… » est refusé avec un message.
+- [ ] Boutons ronds : seuls ceux qui sont renseignés apparaissent, à leur place dans une grille de quatre. « Appeler » ouvre le composeur avec le numéro (aucun appel lancé sans confirmation). Toucher la ligne Téléphone, E-mail, Adresse ou Prise de rendez-vous fait la même chose.
+- [ ] Bouton Partager de la barre : la feuille de partage propose « Dr ….vcf » ; l'envoyer à soi-même par e-mail puis l'ouvrir : nom, spécialité, établissement, téléphone, e-mail, adresse et lien sont là, les notes non.
+- [ ] « Ajouter aux contacts du téléphone » ouvre Contacts Samsung sur un nouveau contact prérempli (y compris le site) ; rien n'est enregistré sans valider dans Contacts.
+- [ ] Même chose sur une fiche d'établissement (laboratoire, pharmacie).
+- [ ] TalkBack lit chaque bouton rond par son libellé, une seule fois.

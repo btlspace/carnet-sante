@@ -170,4 +170,33 @@ class DirectoryTest {
         assertEquals(2, Directory.medicationsOf(s, prescription).size)
         Directory.cards(s, DirectoryKind.MEDICATION, "p1").forEach { assertTrue(prescription in it.entries, "${it.name} lists the prescription") }
     }
+
+    @Test fun aWebsiteIsAnHttpAddress() {
+        assertEquals("https://www.doctolib.fr/medecin/paris/martin", Directory.webLink("  www.doctolib.fr/medecin/paris/martin "), "the scheme is added")
+        assertEquals("http://cabinet-lilas.fr", Directory.webLink("http://cabinet-lilas.fr"))
+        assertEquals("https://maiia.com/x", Directory.webLink("HTTPS://maiia.com/x"), "the scheme in lower case, as Android matches it")
+        assertEquals("https://doctolib.fr:443/a", Directory.webLink("doctolib.fr:443/a"), "a port is no scheme")
+        listOf("", "   ", "javascript:alert(1)", "mailto:a@b.fr", "tel:0102", "file:///etc/passwd", "doctolib", "https://", "https://localhost/x", "doctolib .fr", "intent://x.fr#Intent;end")
+            .forEach { assertNull(Directory.webLink(it), it) }
+    }
+
+    @Test fun aBookingSiteIsNamed() {
+        assertEquals("Doctolib", Directory.siteName("https://www.doctolib.fr/medecin/paris/martin"))
+        assertEquals("Maiia", Directory.siteName("https://www.maiia.com/medecin-generaliste/x"))
+        assertEquals("Site", Directory.siteName("https://cabinet-lilas.fr"))
+        assertEquals("Site", Directory.siteName("https://doctolib.evil.example"), "only the registered name counts, not a subdomain")
+        assertEquals("doctolib.fr › martin", Directory.displayLink("https://www.doctolib.fr/medecin/paris/martin/?pid=1"))
+        assertEquals("cabinet-lilas.fr", Directory.displayLink("https://cabinet-lilas.fr/"))
+    }
+
+    @Test fun aSavedWebsiteIsCleanedAndChecked() {
+        val s = Snapshot(profiles = profiles).validate()
+        val saved = Directory.save(s, DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Dr Martin", website = " doctolib.fr/martin "))
+        assertEquals("https://doctolib.fr/martin", saved.directory.single().website)
+        assertFailsWith<IllegalArgumentException> { Directory.save(s, DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Dr Martin", website = "javascript:alert(1)")) }
+        val merged = Directory.merge(saved, Directory.cards(saved, DirectoryKind.PRACTITIONER, "p1").single(), DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Docteur Jean Martin"))
+        assertEquals("https://doctolib.fr/martin", merged.directory.single().website, "a merge keeps the website")
+        val resource = Directory.resource(saved.directory.single())!!
+        assertTrue(resource.toString().contains("\"system\":\"url\""), "the FHIR export carries it")
+    }
 }

@@ -1,17 +1,24 @@
 package fr.carnetsante.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MergeType
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -158,6 +165,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
 @Composable fun DirectoryDetails(card: DirectoryCard, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onAllowNotifications: () -> Unit, onKey: (String) -> Unit) {
     val item = card.item
     val uri = LocalUriHandler.current
+    val context = LocalContext.current
     var editing by remember { mutableStateOf(false) }
     var stockDialog by remember { mutableStateOf<Boolean?>(null) } // true: new box, false: count
     var merging by remember { mutableStateOf(false) }
@@ -173,6 +181,9 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     val stock = if (card.kind == DirectoryKind.MEDICATION) Directory.stock(card, today) else null
     val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
     FullScreenDialog(card.kind.label(card.animal), onDismiss, back = true, actions = {
+        if (card.kind != DirectoryKind.MEDICATION) IconButton(onClick = { if (!ContactActions.share(context, base)) vm.message("Aucune application ne peut recevoir la fiche.") }) {
+            Icon(Icons.Outlined.Share, "Partager la fiche (vCard)")
+        }
         IconButton(onClick = { editing = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier la fiche") }
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -189,18 +200,42 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             }
         }
         if (card.kind != DirectoryKind.MEDICATION) {
-            val phone = item?.phone.orEmpty(); val email = item?.email.orEmpty(); val address = item?.address.orEmpty()
-            if (phone.isNotBlank() || email.isNotBlank() || address.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (phone.isNotBlank()) FilledTonalButton(onClick = { runCatching { uri.openUri("tel:" + phone.filter { it.isDigit() || it == '+' }) } }) { Icon(Icons.Outlined.Call, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Appeler") }
-                if (email.isNotBlank()) FilledTonalButton(onClick = { runCatching { uri.openUri("mailto:$email") } }) { Icon(Icons.Outlined.Email, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Écrire") }
-                if (address.isNotBlank()) FilledTonalButton(onClick = { runCatching { uri.openUri("geo:0,0?q=" + java.net.URLEncoder.encode(address.replace('\n', ' '), "UTF-8")) } }) { Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Itinéraire") }
+            val phone = item?.phone.orEmpty(); val email = item?.email.orEmpty(); val address = item?.address.orEmpty(); val website = item?.website.orEmpty()
+            val call = { runCatching { uri.openUri("tel:" + phone.filter { it.isDigit() || it == '+' }) }; Unit }
+            val write = { runCatching { uri.openUri("mailto:$email") }; Unit }
+            val route = { runCatching { uri.openUri("geo:0,0?q=" + java.net.URLEncoder.encode(address.replace('\n', ' '), "UTF-8")) }; Unit }
+            val visit = { runCatching { uri.openUri(website) }; Unit }
+            val site = Directory.siteName(website)
+            val quick = listOfNotNull(
+                (Icons.Outlined.Call to "Appeler" to call).takeIf { phone.isNotBlank() }, (Icons.Outlined.Email to "Écrire" to write).takeIf { email.isNotBlank() },
+                (Icons.Outlined.Directions to "Itinéraire" to route).takeIf { address.isNotBlank() },
+                ((if (site == "Site") Icons.Outlined.Language else Icons.Outlined.EventAvailable) to site to visit).takeIf { website.isNotBlank() },
+            )
+            if (quick.isNotEmpty()) Row(Modifier.fillMaxWidth()) {
+                quick.forEach { (look, action) -> QuickAction(look.first, look.second, Modifier.weight(1f), action) }
+                // Always four columns: the buttons keep their place whatever is filled in.
+                repeat(4 - quick.size) { Spacer(Modifier.weight(1f)) }
             }
             val lines = listOfNotNull(
-                phone.takeIf { it.isNotBlank() }?.let { "Téléphone" to it }, email.takeIf { it.isNotBlank() }?.let { "E-mail" to it },
-                address.takeIf { it.isNotBlank() }?.let { "Adresse" to it }, item?.notes?.takeIf { it.isNotBlank() }?.let { "Notes" to it },
+                phone.takeIf { it.isNotBlank() }?.let { Coordinate("Téléphone", it, Icons.Outlined.Call, call) },
+                email.takeIf { it.isNotBlank() }?.let { Coordinate("E-mail", it, null, write) },
+                address.takeIf { it.isNotBlank() }?.let { Coordinate("Adresse", it, null, route) },
+                website.takeIf { it.isNotBlank() }?.let { Coordinate(if (site == "Site") "Site internet" else "Prise de rendez-vous", Directory.displayLink(it), Icons.AutoMirrored.Outlined.OpenInNew, visit) },
             )
-            if (lines.isEmpty()) CompleteCard(card.kind, ui.busy) { editing = true }
-            else Section("Coordonnées") { lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) } }
+            if (lines.isEmpty() && item?.notes.isNullOrBlank()) CompleteCard(card.kind, ui.busy) { editing = true }
+            if (lines.isNotEmpty()) Section("Coordonnées") {
+                lines.forEachIndexed { index, line ->
+                    if (index > 0) RowDivider()
+                    val icon = line.icon
+                    ListRow(line.text, overline = line.label, strong = false, onClick = line.open, chevron = false,
+                        trailing = if (icon != null) { { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) } } else null)
+                }
+                RowDivider()
+                ActionItem(Icons.Outlined.PersonAdd, "Ajouter aux contacts du téléphone") {
+                    if (!ContactActions.addToContacts(context, base)) vm.message("Aucune application de contacts n'est disponible.")
+                }
+            }
+            item?.notes?.takeIf { it.isNotBlank() }?.let { Section("Notes") { ListRow(it, strong = false) } }
             if (card.kind == DirectoryKind.ORGANIZATION) {
                 // The practitioners of the facility's own side (people or animals).
                 val staff = ui.snapshot.directory.filter { p -> p.kind == DirectoryKind.PRACTITIONER && p.animal == card.animal && p.organization.isNotBlank() && Directory.key(p.organization) in Directory.keys(base) }
@@ -302,6 +337,21 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     }
 }
 
+/** A coordinate of a card: its row opens it (call, e-mail, map, website), [icon] marks the main ones. */
+private data class Coordinate(val label: String, val text: String, val icon: ImageVector?, val open: () -> Unit)
+
+/** A round quick action of a practitioner's or a facility's card, its label below (maquette « Fiche d'un soignant »). */
+@Composable private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // The whole column is one button, read by its label.
+    Column(modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(56.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null) }
+        }
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** Shown while a card has nothing but its name: completing it is never required. */
 @Composable private fun CompleteCard(kind: DirectoryKind, busy: Boolean, onClick: () -> Unit) {
     CarnetCard {
@@ -329,6 +379,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     var phone by remember { mutableStateOf(prior?.phone.orEmpty()) }
     var email by remember { mutableStateOf(prior?.email.orEmpty()) }
     var address by remember { mutableStateOf(prior?.address.orEmpty()) }
+    var website by remember { mutableStateOf(prior?.website.orEmpty()) }
     var form by remember { mutableStateOf(prior?.form.orEmpty()) }
     // A medication's route, written on its treatments: until the card has one, the route its treatments used.
     var route by remember { mutableStateOf(prior?.route?.ifBlank { null } ?: card?.takeIf { it.kind == DirectoryKind.MEDICATION }?.let(MedicationPage::route).orEmpty()) }
@@ -341,9 +392,10 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         val days = alertDays.trim().toIntOrNull()
         if (kind == DirectoryKind.MEDICATION && (days == null || days !in 0..365)) { error = "Alerte : un nombre de jours entre 0 et 365."; return }
         if (email.isNotBlank() && !email.trim().matches(Regex("[^@\\s]+@[^@\\s]+"))) { error = "Adresse e-mail invalide."; return }
+        val link = if (kind == DirectoryKind.MEDICATION || website.isBlank()) "" else Directory.webLink(website) ?: run { error = "Lien invalide : collez l'adresse de la page, par exemple doctolib.fr/…"; return }
         val base = prior ?: DirectoryItem(kind = kind, name = name, profileId = profileId, animal = card?.animal ?: false)
         onSave(base.copy(kind = kind, name = name.trim(), specialty = specialty, organization = organization, organizationType = organizationType, phone = phone, email = email,
-            address = address, form = form, route = if (kind == DirectoryKind.MEDICATION) route.trim() else base.route, alertDays = days ?: base.alertDays, notes = notes), card?.name.orEmpty())
+            address = address, website = if (kind == DirectoryKind.MEDICATION) base.website else link, form = form, route = if (kind == DirectoryKind.MEDICATION) route.trim() else base.route, alertDays = days ?: base.alertDays, notes = notes), card?.name.orEmpty())
     }
     FullScreenDialog(if (card == null) "Nouvelle fiche" else "Compléter la fiche", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
@@ -371,6 +423,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             Field("Téléphone", phone, { phone = it }, keyboard = KeyboardType.Phone)
             Field("E-mail", email, { email = it; error = "" }, keyboard = KeyboardType.Email)
             Field("Adresse", address, { address = it }, 2)
+            Field("Site ou page de rendez-vous", website, { website = it; error = "" }, keyboard = KeyboardType.Uri,
+                supporting = "Collez le lien de sa page Doctolib, Maiia ou de son site. Il s'ouvre depuis la fiche.")
         }
         Field("Notes (horaires, accès, conseils…)", notes, { notes = it }, 3)
         Text("Tous les champs sauf le nom sont facultatifs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

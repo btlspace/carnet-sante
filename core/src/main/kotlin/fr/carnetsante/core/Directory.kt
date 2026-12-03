@@ -24,6 +24,8 @@ import kotlin.math.floor
     val id: String = newId(), val kind: DirectoryKind, val name: String, val profileId: String = "",
     val aliases: List<String> = emptyList(),
     val specialty: String = "", val phone: String = "", val email: String = "", val address: String = "",
+    /** Practitioner or facility: its website or booking page (Doctolib, Maiia…), an http(s) address, see [Directory.webLink]. */
+    val website: String = "",
     /** Practitioner: name of the facility where they work, matched like a record. */
     val organization: String = "",
     /** Facility: one of [Directory.organizationTypes]. */
@@ -163,7 +165,7 @@ object Directory {
         val merged = into.copy(
             aliases = (into.aliases + from.name + other?.aliases.orEmpty()).filter { key(it) != key(into.name) }.distinctBy(::key),
             specialty = pick(into.specialty, other?.specialty), phone = pick(into.phone, other?.phone), email = pick(into.email, other?.email),
-            address = pick(into.address, other?.address), organization = pick(into.organization, other?.organization),
+            website = pick(into.website, other?.website), address = pick(into.address, other?.address), organization = pick(into.organization, other?.organization),
             organizationType = pick(into.organizationType, other?.organizationType), form = pick(into.form, other?.form), route = pick(into.route, other?.route),
             notes = listOf(into.notes, other?.notes.orEmpty()).filter { it.isNotBlank() }.distinct().joinToString("\n"),
             stock = (into.stock + other?.stock.orEmpty()).distinctBy { it.id },
@@ -172,7 +174,7 @@ object Directory {
     }
     private fun clean(item: DirectoryItem) = item.copy(
         name = item.name.trim(), specialty = item.specialty.trim(), phone = item.phone.trim(), email = item.email.trim(), address = item.address.trim(),
-        organization = item.organization.trim(), organizationType = item.organizationType.trim(), form = item.form.trim(), route = item.route.trim(), notes = item.notes.trim(),
+        website = webLink(item.website) ?: item.website.trim(), organization = item.organization.trim(), organizationType = item.organizationType.trim(), form = item.form.trim(), route = item.route.trim(), notes = item.notes.trim(),
         profileId = if (item.kind == DirectoryKind.MEDICATION) item.profileId else "",
     )
 
@@ -185,6 +187,7 @@ object Directory {
             require(item.alertDays in 0..365) { "Alerte : entre 0 et 365 jours." }
             require(item.stock.all { it.quantity.isFinite() && it.quantity >= 0 && it.quantity <= 100000 && runCatching { OffsetDateTime.parse(it.date) }.isSuccess }) { "Stock invalide." }
             require(item.email.isEmpty() || item.email.matches(Regex("[^@\\s]+@[^@\\s]+"))) { "Adresse e-mail invalide." }
+            require(item.website.isEmpty() || webLink(item.website) == item.website) { "Lien invalide." }
         }
         require(snapshot.directory.none { it.kind == DirectoryKind.MEDICATION && it.animal }) { "Fiche invalide." }
         // One card per name in a group: practitioners and facilities together (the people's, the animals'), each profile's medications.
@@ -323,10 +326,59 @@ object Directory {
         return "$n ${form}${if (plural) "s" else ""}"
     }
 
+    // ---- Website ----
+
+    /** Booking sites recognised by their address, named on the card's button instead of « Site ». */
+    private val sites = listOf("doctolib" to "Doctolib", "maiia" to "Maiia", "keldoc" to "Keldoc", "qare" to "Qare", "livi" to "Livi",
+        "mondocteur" to "MonDocteur", "rdvmedicaux" to "RdvMédicaux", "clicrdv" to "ClicRDV", "ameli" to "Ameli")
+
+    /**
+     * The address of a website as typed or pasted: trimmed, « https:// » added when no scheme is written. Null when it is
+     * empty, has spaces, another scheme (only http and https open a page) or no host with a dot.
+     */
+    fun webLink(raw: String): String? {
+        val text = raw.trim()
+        if (text.isEmpty() || text.any { it.isWhitespace() }) return null
+        val scheme = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):").find(text)?.groupValues?.get(1)?.lowercase()
+        val link = when {
+            scheme == null -> "https://$text"
+            // Android matches schemes case-sensitively: « HTTPS:// » would open nothing.
+            scheme == "http" || scheme == "https" -> scheme + text.substring(scheme.length)
+            // « doctolib.fr:443/… » has no scheme: a host with a port.
+            text.substringBefore('/').matches(Regex("[^:]+\\.[^:]+:\\d+")) -> "https://$text"
+            else -> return null
+        }
+        val host = host(link) ?: return null
+        return if (host.contains('.') && !host.startsWith('.') && !host.endsWith('.')) link else null
+    }
+
+    /** The host of an http(s) address, without « www. » and in lower case: « doctolib.fr ». */
+    fun host(link: String): String? {
+        val rest = link.substringAfter("://", "").takeIf { it.isNotEmpty() } ?: return null
+        val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@')
+        val host = authority.substringBefore(':').lowercase().removePrefix("www.")
+        return host.takeIf { it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c == '.' || c == '-' } }
+    }
+
+    /** The name shown on the card's link button: the booking site recognised (« Doctolib », « Maiia »…), else « Site ». */
+    fun siteName(link: String): String {
+        val host = host(link).orEmpty()
+        // The registered name, just before the top-level domain: « doctolib » in « partenaires.doctolib.fr », not in « doctolib.autre.fr ».
+        val name = host.split('.').let { it.getOrNull(it.size - 2) }
+        return sites.firstOrNull { it.first == name }?.second ?: "Site"
+    }
+
+    /** A short form of the address for the card: the host and the last part of the path, « doctolib.fr › claire-martin ». */
+    fun displayLink(link: String): String {
+        val host = host(link) ?: return link
+        val last = link.substringAfter("://").substringBefore('?').substringBefore('#').substringAfter('/', "").trimEnd('/').substringAfterLast('/')
+        return if (last.isBlank()) host else "$host › $last"
+    }
+
     // ---- FHIR ----
 
     /**
-     * The FHIR resource of a practitioner or a facility card, for the export: name, telecom, address and, for a
+     * The FHIR resource of a practitioner or a facility card, for the export: name, telecom (phone, e-mail, website), address and, for a
      * practitioner, the specialty as a qualification. Null for a medication (its stock stays in the application).
      */
     fun resource(item: DirectoryItem): JsonObject? {
@@ -337,9 +389,10 @@ object Directory {
             if (type == "Practitioner") putJsonArray("name") { add(buildJsonObject { put("text", item.name) }) } else put("name", item.name)
             if (type == "Organization" && item.aliases.isNotEmpty()) putJsonArray("alias") { item.aliases.forEach { add(it) } }
             if (type == "Organization" && item.organizationType.isNotBlank()) putJsonArray("type") { add(buildJsonObject { put("text", item.organizationType) }) }
-            if (item.phone.isNotBlank() || item.email.isNotBlank()) putJsonArray("telecom") {
+            if (item.phone.isNotBlank() || item.email.isNotBlank() || item.website.isNotBlank()) putJsonArray("telecom") {
                 if (item.phone.isNotBlank()) add(buildJsonObject { put("system", "phone"); put("value", item.phone) })
                 if (item.email.isNotBlank()) add(buildJsonObject { put("system", "email"); put("value", item.email) })
+                if (item.website.isNotBlank()) add(buildJsonObject { put("system", "url"); put("value", item.website) })
             }
             if (item.address.isNotBlank()) putJsonArray("address") { add(buildJsonObject { put("text", item.address) }) }
             if (type == "Practitioner" && item.specialty.isNotBlank()) putJsonArray("qualification") { add(buildJsonObject { putJsonObject("code") { put("text", item.specialty) } }) }
