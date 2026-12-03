@@ -144,26 +144,34 @@ object Fhir {
         // Anything more (a type, a description, an author…) would be lost in the record: such a document stays one.
         val byKey = preview.resources.associateBy { it.key }
         // A prescription of several lines comes as one MedicationRequest per line (see [export]). Lines 2..n, `<id>-<n>` in the
-        // group of `MedicationRequest/<id>` of the same file and patient, become its contained lines again, in order.
+        // group of `MedicationRequest/<id>` of the same file and patient, become its contained lines again, ordered by n (from 1:
+        // earlier builds numbered the other medications `<id>-1`, `<id>-2`…); a line without medication is left out.
         fun group(r: JsonObject) = r.obj("groupIdentifier").takeIf { r.text("resourceType") == "MedicationRequest" && it.text("system") == Prescriptions.GROUP }?.text("value")
         val lineOf = mutableMapOf<String, String>()
         preview.resources.forEach { item ->
             val value = group(item.resource)?.takeIf { it.isNotEmpty() } ?: return@forEach
             val firstKey = "MedicationRequest/$value"; val first = byKey[firstKey] ?: return@forEach
             val n = item.key.removePrefix("$firstKey-").takeIf { item.key.startsWith("$firstKey-") }?.toIntOrNull()
-            if (n != null && n >= 2 && first.patient == item.patient && group(first.resource) == value) lineOf[item.key] = firstKey
+            if (n != null && n >= 1 && first.patient == item.patient && group(first.resource) == value) lineOf[item.key] = firstKey
         }
-        val folded = lineOf.keys.groupBy { lineOf.getValue(it) }.mapValues { (first, lines) ->
-            val contained = lines.sortedBy { it.substringAfterLast('-').toInt() }.mapIndexed { i, key -> Prescriptions.containedLine(i + 2, byKey.getValue(key).resource) }
+        val linesOf = lineOf.keys.groupBy { lineOf.getValue(it) }.mapValues { (_, lines) -> lines.sortedBy { it.substringAfterLast('-').toInt() } }
+        val folded = linesOf.mapValues { (first, lines) ->
+            val contained = lines.map { byKey.getValue(it).resource }.filter { it.obj("medicationCodeableConcept").text("text").isNotBlank() }
+                .mapIndexed { i, line -> Prescriptions.containedLine(i + 2, line) }
             val r = byKey.getValue(first).resource
-            JsonObject(r + ("contained" to JsonArray(r.array("contained") + contained)))
+            if (contained.isEmpty()) r else JsonObject(r + ("contained" to JsonArray(r.array("contained") + contained)))
         }
-        fun resourceOf(item: ImportResource) = folded[item.key] ?: item.resource
+        // A profile that already holds one of the lines as a record of its own (imported before lines were regrouped) keeps
+        // them apart: regrouping there would be a conflict, then each medication twice.
+        val heldKeys = state.entries.filter { it.source == Source.FHIR }.mapTo(HashSet()) { it.profileId to it.sourceKey }
+        fun folds(profile: String, first: String) = linesOf[first]?.none { (profile to it) in heldKeys } == true
+        /** The prescription (its line 1) that line [key] belongs to in [profile], or null. */
+        fun lineFor(key: String, profile: String) = lineOf[key]?.takeIf { folds(profile, it) }
         val carried = mutableMapOf<String, List<JsonObject>>(); val absorbed = mutableSetOf<String>()
         preview.resources.filter { it.resource.text("resourceType") == "DocumentReference" && onlyRelatedPdfs(it.resource) }.forEach { item ->
             val target = item.resource.obj("context").array("related").firstNotNullOfOrNull { ref ->
                 byKey[(ref as? JsonObject)?.text("reference")]?.takeIf { it.patient == item.patient && it.resource.text("resourceType") !in shared + setOf("Patient", "List", "Binary", "DocumentReference") }
-            }?.let { byKey.getValue(lineOf[it.key] ?: it.key) } ?: return@forEach
+            } ?: return@forEach
             val pdfs = attachments(item.resource)
             if (pdfs.isEmpty() || pdfs.any { it.text("url") !in preview.binaries }) return@forEach
             carried[target.key] = carried[target.key].orEmpty() + pdfs; absorbed += item.key
@@ -175,23 +183,25 @@ object Fhir {
             val existing = documents.find { it.profileId == profile && it.sha256 == hash }
             return (existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }).id
         }
-        preview.resources.filterNot { it.key in absorbed || it.key in lineOf || it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
+        fun carriedFor(key: String, profile: String) = carried[key].orEmpty() + (if (folds(profile, key)) linesOf.getValue(key).flatMap { carried[it].orEmpty() } else emptyList())
+        preview.resources.filterNot { it.key in absorbed || it.resource.text("resourceType") in setOf("Patient", "List") || (it.resource.text("resourceType") == "Binary" && it.key in linkedBinaries) }.forEach { item ->
             val targets = if (item.patient.isEmpty()) mapping.values.toSet() else setOf(mapping.getValue(item.patient))
-            val resource = resourceOf(item)
             targets.forEach { profile ->
+                if (lineFor(item.key, profile) != null) return@forEach
+                val resource = if (folds(profile, item.key)) folded.getValue(item.key) else item.resource
                 val prior = entries.find { it.profileId == profile && it.source == Source.FHIR && it.sourceKey == item.key }
                 if (prior != null && prior.resource != resource && !replaceConflicts) conflicts += title(resource)
                 if (prior == null || (replaceConflicts && prior.resource != resource)) {
                     val attachmentRefs = attachments(resource).mapNotNull { a -> stored(a, profile)?.let { a.text("url") to it } }.toMap()
-                    val attachmentIds = (attachmentRefs.values + carried[item.key].orEmpty().mapNotNull { stored(it, profile) }).distinct()
+                    val attachmentIds = (attachmentRefs.values + carriedFor(item.key, profile).mapNotNull { stored(it, profile) }).distinct()
                     val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(resource), title = title(resource), date = date(resource), notes = resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(resource) }.ifBlank { if (category(resource) == Category.LAB) resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs, related = prior?.related.orEmpty())
-                    val titled = if (item.key in folded) entry.copy(title = Prescriptions.defaultTitle(Prescriptions.lines(entry))) else entry
+                    val titled = if (folds(profile, item.key)) entry.copy(title = Prescriptions.defaultTitle(Prescriptions.lines(entry))) else entry
                     entries.removeAll { it.id == entry.id }; entries += titled
                 } else if (prior.resource == resource) {
                     // The record is unchanged, but the file may carry PDFs added to it since: those it lacks (by content)
                     // are attached, none is removed, and the record counts as revised only when one is added.
                     val held = documents.filter { it.id in prior.attachmentIds }.map { it.sha256 }.toSet()
-                    val added = carried[item.key].orEmpty().filter { a -> preview.binaries[a.text("url")]?.let { Crypto.sha256(it) !in held } == true }
+                    val added = carriedFor(item.key, profile).filter { a -> preview.binaries[a.text("url")]?.let { Crypto.sha256(it) !in held } == true }
                         .mapNotNull { stored(it, profile) }.filterNot { it in prior.attachmentIds }.distinct()
                     if (added.isNotEmpty()) entries[entries.indexOfFirst { it.id == prior.id }] = prior.copy(attachmentIds = prior.attachmentIds + added, version = prior.version + 1)
                 }
@@ -200,18 +210,18 @@ object Fhir {
         if (conflicts.isNotEmpty()) throw ImportConflict(conflicts)
         // Links: a reference written by [export] for one (encounter field, related-record extension) becomes a link between the
         // two records when both came in this file, added to the links the record already held. Any other reference is dropped.
-        fun recordKey(key: String): String = lineOf[key] ?: key
+        fun recordKey(key: String, profile: String): String = lineFor(key, profile) ?: key
         val versions = state.entries.associate { it.id to it.version }
         preview.resources.filterNot { it.key in absorbed }.forEach { item ->
             // Only records of this file and patient: an entry imported earlier from another file may share a key by chance.
-            val targets = linkReferences(item.resource) { byKey[it]?.resource?.text("resourceType") == "Encounter" }.map(::recordKey)
+            val references = linkReferences(item.resource) { byKey[it]?.resource?.text("resourceType") == "Encounter" }
                 .filter { key -> key !in absorbed && byKey[key]?.patient == item.patient }
-            if (targets.isEmpty()) return@forEach
+            if (references.isEmpty()) return@forEach
             val profiles = if (item.patient.isEmpty()) mapping.values.toSet() else setOfNotNull(mapping[item.patient])
             profiles.forEach { profile ->
                 fun indexOf(key: String) = entries.indexOfFirst { it.profileId == profile && it.source == Source.FHIR && it.sourceKey == key }
-                val from = indexOf(recordKey(item.key)).takeIf { it >= 0 } ?: return@forEach
-                targets.forEach { key ->
+                val from = indexOf(recordKey(item.key, profile)).takeIf { it >= 0 } ?: return@forEach
+                references.map { recordKey(it, profile) }.forEach { key ->
                     val a = entries[from]; val b = indexOf(key).takeIf { it >= 0 }?.let { entries[it] }
                     if (b != null && a.id != b.id && relatable(a) && relatable(b) && b.id !in a.related && a.id !in b.related)
                         entries[from] = a.copy(related = a.related + b.id, version = if (a.version == versions[a.id]) a.version + 1 else a.version)
@@ -228,7 +238,7 @@ object Fhir {
             if (replaceConflicts) links.removeAll { it.dossierId == folderId }
             item.resource.array("entry").forEach { ref ->
                 // An item without reference names nothing: a blank key would match the first manual entry (sourceKey "").
-                val key = ref.jsonObject.obj("item").text("reference").ifBlank { return@forEach }.let { lineOf[it] ?: it }
+                val key = ref.jsonObject.obj("item").text("reference").ifBlank { return@forEach }.let { lineFor(it, profile) ?: it }
                 entries.find { it.profileId == profile && it.sourceKey == key }?.let { links += Link(folderId, it.id) }
             }
         }
@@ -249,53 +259,7 @@ object Fhir {
         while (index < selected.size) {
             references(withoutRelatedRecords(selected[index++].resource)).mapNotNull { aliases[it] }.forEach { dependency -> if (selected.none { it.id == dependency.id }) selected += dependency }
         }
-        val exported = selected.associateBy { it.id }
-        fun reference(e: Entry) = "${e.resource.text("resourceType")}/${e.id}"
-        fun holdsExtension(e: Entry) = e.resource.text("resourceType") !in setOf("Binary", "Bundle", "Parameters")
-        fun exportedReference(ref: String) = aliases[ref]?.let(::reference) ?: ref
-        // Links whose two records are exported: a record linked to a consultation names it in its encounter field when it has
-        // one that is free (or already names it); any other link is a related-record extension on the record holding it.
-        val encounters = mutableMapOf<String, MutableList<String>>(); val extensions = mutableMapOf<String, MutableList<String>>()
-        fun takesEncounter(record: Entry, visit: String): Boolean {
-            val type = record.resource.text("resourceType"); val planned = encounters[record.id].orEmpty()
-            if (visit in planned) return true
-            if (type == "DocumentReference") return record.resource["context"].let { it == null || it is JsonObject }
-            val field = encounterField[type] ?: return false
-            val current = record.resource[field] ?: return planned.isEmpty()
-            return planned.isEmpty() && (current as? JsonObject)?.text("reference")?.let(::exportedReference) == visit
-        }
-        selected.forEach { holder ->
-            holder.related.mapNotNull { exported[it] }.forEach { other ->
-                val visitOf = { e: Entry -> e.resource.text("resourceType") == "Encounter" }
-                val (record, visit) = when {
-                    visitOf(other) && !visitOf(holder) -> holder to other
-                    visitOf(holder) && !visitOf(other) -> other to holder
-                    else -> null to null
-                }
-                if (record != null && visit != null && takesEncounter(record, reference(visit))) encounters.getOrPut(record.id) { mutableListOf() }.let { if (reference(visit) !in it) it += reference(visit) }
-                // A resource that is not a DomainResource (a Binary…) has no extension: the other end takes it, or neither does.
-                else if (holdsExtension(holder)) extensions.getOrPut(holder.id) { mutableListOf() } += reference(other)
-                else if (holdsExtension(other)) extensions.getOrPut(other.id) { mutableListOf() } += reference(holder)
-            }
-        }
-        fun linked(r: JsonObject, e: Entry): JsonObject {
-            var out = r
-            encounters[e.id]?.forEach { visit ->
-                out = if (out.text("resourceType") == "DocumentReference") {
-                    val context = out.obj("context"); val held = context.array("encounter")
-                    if (held.any { (it as? JsonObject)?.text("reference") == visit }) out
-                    else JsonObject(out + ("context" to JsonObject(context + ("encounter" to JsonArray(held + buildJsonObject { put("reference", visit) })))))
-                } else encounterField.getValue(out.text("resourceType")).let { field ->
-                    if (out.obj(field).text("reference") == visit) out else JsonObject(out + (field to buildJsonObject { put("reference", visit) }))
-                }
-            }
-            extensions[e.id]?.let { refs ->
-                out = JsonObject(out + ("extension" to JsonArray(out.array("extension") + refs.map { ref ->
-                    buildJsonObject { put("url", RELATED_RECORD); putJsonObject("valueReference") { put("reference", ref) } }
-                })))
-            }
-            return out
-        }
+        val plan = linkPlan(selected, aliases)
         val output = mutableListOf<JsonObject>()
         output += buildJsonObject {
             put("resourceType", "Patient"); put("id", profile.id); put("active", true)
@@ -380,11 +344,11 @@ object Fhir {
                 }
                 // The prescription's links are written on line 1, the record other links point to.
                 // Lines 2..n do not repeat the encounter line 1 names for a link.
-                val visits = encounters[e.id].orEmpty()
+                val visits = plan.encounters[e.id].orEmpty()
                 lines.forEachIndexed { index, line ->
-                    output += if (index == 0) linked(request(e.id, line), e) else request("${e.id}-${index + 1}", line).let { if (it.obj("encounter").text("reference") in visits) JsonObject(it - "encounter") else it }
+                    output += if (index == 0) plan.apply(request(e.id, line), e.id) else request("${e.id}-${index + 1}", line).let { if (it.obj("encounter").text("reference") in visits) JsonObject(it - "encounter") else it }
                 }
-            } else output += linked(r, e)
+            } else output += plan.apply(if (type == "MedicationRequest") withoutStaleLines(r) else r, e.id)
             output += related
             output += buildJsonObject {
                 put("resourceType", "Provenance"); put("id", "source-${e.id}")
@@ -422,6 +386,70 @@ object Fhir {
         val context = r.obj("context")
         val encounters = listOf(r.obj("encounter").text("reference"), context.text("reference")) + context.array("encounter").map { (it as? JsonObject)?.text("reference").orEmpty() }
         return (extensions + encounters.filter(isEncounter)).filter { it.isNotEmpty() }.distinct()
+    }
+    private fun reference(e: Entry) = "${e.resource.text("resourceType")}/${e.id}"
+    /** The links of an export, as encounter references (by record id) and related-record extension references (by holder id). */
+    private class LinkPlan(val encounters: Map<String, List<String>>, val extensions: Map<String, List<String>>) {
+        /** Resource [r] of record [id] with its planned links written. */
+        fun apply(r: JsonObject, id: String): JsonObject {
+            var out = r
+            encounters[id]?.forEach { visit ->
+                out = if (out.text("resourceType") == "DocumentReference") {
+                    val context = out.obj("context"); val held = context.array("encounter")
+                    if (held.any { (it as? JsonObject)?.text("reference") == visit }) out
+                    else JsonObject(out + ("context" to JsonObject(context + ("encounter" to JsonArray(held + buildJsonObject { put("reference", visit) })))))
+                } else encounterField.getValue(out.text("resourceType")).let { field ->
+                    if (out.obj(field).text("reference") == visit) out else JsonObject(out + (field to buildJsonObject { put("reference", visit) }))
+                }
+            }
+            extensions[id]?.let { refs ->
+                out = JsonObject(out + ("extension" to JsonArray(out.array("extension") + refs.map { ref ->
+                    buildJsonObject { put("url", RELATED_RECORD); putJsonObject("valueReference") { put("reference", ref) } }
+                })))
+            }
+            return out
+        }
+    }
+    /** Plans the links between the records of [selected], both exported; [aliases] resolves the references the records hold. */
+    private fun linkPlan(selected: List<Entry>, aliases: Map<String, Entry>): LinkPlan {
+        val exported = selected.associateBy { it.id }
+        fun holdsExtension(e: Entry) = e.resource.text("resourceType") !in setOf("Binary", "Bundle", "Parameters")
+        fun exportedReference(ref: String) = aliases[ref]?.let(::reference) ?: ref
+        // Links whose two records are exported: a record linked to a consultation names it in its encounter field when it has
+        // one that is free (or already names it); any other link is a related-record extension on the record holding it.
+        val encounters = mutableMapOf<String, MutableList<String>>(); val extensions = mutableMapOf<String, MutableList<String>>()
+        fun takesEncounter(record: Entry, visit: String): Boolean {
+            val type = record.resource.text("resourceType"); val planned = encounters[record.id].orEmpty()
+            if (visit in planned) return true
+            if (type == "DocumentReference") return record.resource["context"].let { it == null || it is JsonObject }
+            val field = encounterField[type] ?: return false
+            val current = record.resource[field] ?: return planned.isEmpty()
+            return planned.isEmpty() && (current as? JsonObject)?.text("reference")?.let(::exportedReference) == visit
+        }
+        selected.forEach { holder ->
+            holder.related.mapNotNull { exported[it] }.forEach { other ->
+                val visitOf = { e: Entry -> e.resource.text("resourceType") == "Encounter" }
+                val (record, visit) = when {
+                    visitOf(other) && !visitOf(holder) -> holder to other
+                    visitOf(holder) && !visitOf(other) -> other to holder
+                    else -> null to null
+                }
+                if (record != null && visit != null && takesEncounter(record, reference(visit))) encounters.getOrPut(record.id) { mutableListOf() }.let { if (reference(visit) !in it) it += reference(visit) }
+                // A resource that is not a DomainResource (a Binary…) has no extension: the other end takes it, or neither does.
+                else if (holdsExtension(holder)) extensions.getOrPut(holder.id) { mutableListOf() } += reference(other)
+                else if (holdsExtension(other)) extensions.getOrPut(other.id) { mutableListOf() } += reference(holder)
+            }
+        }
+        return LinkPlan(encounters, extensions)
+    }
+    /**
+     * A prescription of one line as a plain request: without our group identifier (written again only for several lines,
+     * under the vault's id) nor contained lines left without medication, which no element would reference.
+     */
+    private fun withoutStaleLines(r: JsonObject): JsonObject {
+        if (r.obj("groupIdentifier").text("system") != Prescriptions.GROUP) return r
+        val contained = r.array("contained").filterNot { (it as? JsonObject)?.let { c -> c.text("resourceType") == "MedicationRequest" && Regex("""l\d+""").matches(c.text("id")) } == true }
+        return JsonObject(r - "groupIdentifier" - "contained" + (if (contained.isEmpty()) emptyMap() else mapOf("contained" to JsonArray(contained))))
     }
     /** [r] without its related-record extensions: the links it is exported with are those of the vault, written by [export]. */
     private fun withoutRelatedRecords(r: JsonObject): JsonObject {

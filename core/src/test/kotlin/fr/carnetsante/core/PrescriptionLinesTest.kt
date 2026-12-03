@@ -147,6 +147,58 @@ class PrescriptionLinesTest {
         assertEquals(exported(source).map { it.content() }, again.map { it.content() })
     }
 
+    /** A file as an earlier build exported a prescription of several medications: `X-1`, `X-2`… before `X`, all in X's group. */
+    private fun splitFile(vararg names: String): String {
+        fun request(id: String, name: String, dose: String = "") = """{"resource":{"resourceType":"MedicationRequest","id":"$id","status":"active","intent":"proposal","authoredOn":"2026-11-12",""" +
+            """"subject":{"reference":"Patient/p"},"groupIdentifier":{"system":"${Prescriptions.GROUP}","value":"ord"},"medicationCodeableConcept":{"text":"$name"}""" +
+            (if (dose.isEmpty()) "" else ""","dosageInstruction":[{"text":"$dose"}]""") + "}}"
+        val others = names.drop(1).mapIndexed { i, name -> request("ord-${i + 1}", name) }
+        return """{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Patient","id":"p","name":[{"text":"Alice"}]}},""" +
+            (others + request("ord", names.first(), "1 cp le matin")).joinToString(",") + "]}"
+    }
+    private val alice = Snapshot(profiles = listOf(Profile("a", "Alice")))
+
+    @Test fun earlierSplitFileFoldsInOrder() {
+        val raw = splitFile("Lévothyrox", "Vitamine D", "Fer")
+        val imported = Fhir.apply(alice, Fhir.preview(raw), mapOf("Patient/p" to "a")).validate()
+        val prescription = imported.entries.single { it.category == Category.PRESCRIPTION }
+        assertEquals(listOf("Lévothyrox", "Vitamine D", "Fer"), Prescriptions.lines(prescription).map { it.medication })
+        assertEquals("1 cp le matin", Prescriptions.lines(prescription).first().dose)
+        assertEquals(imported, Fhir.apply(imported, Fhir.preview(raw), mapOf("Patient/p" to "a")))
+    }
+
+    @Test fun vaultHoldingSplitEntriesKeepsThem() {
+        // A vault that imported such a file before lines were regrouped holds one entry per medication.
+        val raw = splitFile("Lévothyrox", "Vitamine D", "Fer")
+        val preview = Fhir.preview(raw)
+        val split = alice.copy(entries = preview.resources.filter { it.resource.text("resourceType") == "MedicationRequest" }.map {
+            Entry(profileId = "a", category = Category.PRESCRIPTION, title = Fhir.title(it.resource), date = Fhir.date(it.resource), source = Source.FHIR,
+                sourceKey = it.key, sourceLabel = "FHIR R4", resource = it.resource)
+        }).validate()
+        assertEquals(split, Fhir.apply(split, preview, mapOf("Patient/p" to "a")), "no conflict, nothing changes")
+        val replaced = Fhir.apply(split, preview, mapOf("Patient/p" to "a"), replaceConflicts = true)
+        assertEquals(listOf("Fer", "Lévothyrox", "Vitamine D"), replaced.entries.flatMap { Prescriptions.lines(it).map { l -> l.medication } }.sorted(), "no medication twice")
+    }
+
+    @Test fun blankLaterLineIsLeftOut() {
+        val raw = splitFile("Lévothyrox", " ")
+        val imported = Fhir.apply(alice, Fhir.preview(raw), mapOf("Patient/p" to "a")).validate()
+        val prescription = imported.entries.single { it.category == Category.PRESCRIPTION }
+        assertEquals(listOf("Lévothyrox"), Prescriptions.lines(prescription).map { it.medication })
+        val bundle = Fhir.export(imported, Selection("a"))
+        val request = bundle.array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "MedicationRequest" }
+        assertFalse(request.containsKey("contained")); assertFalse(request.containsKey("groupIdentifier"))
+        // A prescription left with one line (a later line was blank) exports as one plain request, with no stale group or line.
+        val stale = prescription.copy(resource = JsonObject(prescription.resource + ("contained" to buildJsonArray { add(buildJsonObject {
+            put("resourceType", "MedicationRequest"); put("id", "l2"); put("status", "active"); put("intent", "proposal"); putJsonObject("medicationCodeableConcept") { put("text", " ") } }) })))
+        val staleBundle = Fhir.export(imported.copy(entries = imported.entries.map { if (it.id == stale.id) stale else it }), Selection("a"))
+        val single = staleBundle.array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "MedicationRequest" }
+        assertFalse(single.containsKey("contained")); assertFalse(single.containsKey("groupIdentifier"))
+        val context = ca.uhn.fhir.context.FhirContext.forR4()
+        val result = context.newValidator().registerValidatorModule(org.hl7.fhir.common.hapi.validation.validator.FhirInstanceValidator(context)).validateWithResult(staleBundle.toString())
+        assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
+    }
+
     @Test fun legacyPrescriptionStillExportsOneRequestPerName() {
         val requests = exported(legacy())
         assertEquals(listOf("old", "old-2"), requests.map { it.text("id") })
