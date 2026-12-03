@@ -109,7 +109,7 @@ import fr.carnetsante.core.*
     if (deleting && folder != null) Confirm("Supprimer ce dossier ?", "Les éléments et documents liés resteront dans le carnet.", { deleting = false }, confirmLabel = "Supprimer", destructive = true) {
         vm.deleteDossier(folder.id); deleting = false; opened = null
     }
-    detail?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { detail = null }, { editingEntry = e; detail = null }) } }
+    detail?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { detail = null }, { editingEntry = e; detail = null }, onAllowNotifications = onAllowNotifications) } }
     editingEntry?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications) }
     if (adding && folder != null) NewRecordSheet(folder.title, onDismiss = { adding = false }) { adding = false; newEntry = it }
     newEntry?.let { c -> folder?.let { f -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications, initialDossier = f.id) } }

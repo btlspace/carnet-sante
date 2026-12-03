@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.CarnetViewModel
+import fr.carnetsante.EntryExtras
 import fr.carnetsante.UiState
 import fr.carnetsante.core.*
 import java.time.LocalDate
@@ -135,6 +136,22 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
 }
 
 /**
+ * A card opened from a record (a prescription's line or prescriber, a treatment, an intake), found again after each
+ * change: a rename or a merge gives it another key, and a medication named only on prescriptions has a page of its own.
+ */
+@Composable fun OpenedCard(first: DirectoryCard, profileId: String, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onAllowNotifications: () -> Unit = {}) {
+    var key by remember(first.key) { mutableStateOf(first.key) }
+    val kinds = if (first.kind == DirectoryKind.MEDICATION) listOf(DirectoryKind.MEDICATION) else listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION)
+    val found = remember(ui.snapshot, key) {
+        kinds.flatMap { Directory.cards(ui.snapshot, it, profileId) }.find { it.key == key }
+            ?: if (key == first.key && first.kind == DirectoryKind.MEDICATION) MedicationPage.cardOf(ui.snapshot, profileId, first.name) else null
+    }
+    // While a save is running the card may have no key yet: the last one shown stays open meanwhile.
+    val last = remember { arrayOfNulls<DirectoryCard>(1) }
+    (found?.also { last[0] = it } ?: last[0]?.takeIf { ui.busy })?.let { card -> DirectoryDetails(card, ui, vm, onDismiss, onAllowNotifications, onKey = { key = it }) }
+}
+
+/**
  * A card: what is known (coordinates and the actions they allow, or the stock), « Compléter la fiche », the records that
  * name it, and merging or deleting. [onKey] follows the card when saving gives it another key.
  */
@@ -147,6 +164,11 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     var deleting by remember { mutableStateOf(false) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editingEntry by remember { mutableStateOf<Entry?>(null) }
+    // A medication's page: its treatment started, stopped or taken from here.
+    var starting by remember { mutableStateOf<ClinicalInput?>(null) }
+    var stopping by remember { mutableStateOf<Entry?>(null) }
+    var taking by remember { mutableStateOf<Entry?>(null) }
+    var allIntakes by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val stock = if (card.kind == DirectoryKind.MEDICATION) Directory.stock(card, today) else null
     val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
@@ -186,6 +208,17 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                 if (staff.isNotEmpty()) Section(DirectoryKind.PRACTITIONER.plural(card.animal)) { staff.forEachIndexed { index, p -> if (index > 0) RowDivider(); ListRow(p.name, supporting = p.specialty.ifBlank { null }, strong = false) } }
             }
         } else {
+            val (current, past) = MedicationPage.treatments(card)
+            Section("Comment je le prends") {
+                current.forEachIndexed { index, t ->
+                    if (index > 0) RowDivider()
+                    TreatmentNow(t, enabled = !ui.busy, onTake = { taking = t }, onEdit = { editingEntry = t }, onStop = { stopping = t }, onRecord = { detailId = t.id })
+                }
+                if (current.isEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (past.isEmpty()) "Pas encore de traitement pour ce médicament." else "Pas de traitement en cours.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = { starting = MedicationPage.startInput(card, today) }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Commencer") }
+                }
+            }
             Section("Stock") {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (stock == null) {
@@ -215,13 +248,10 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             item?.notes?.takeIf { it.isNotBlank() }?.let { Section("Notes") { ListRow(it, strong = false) } }
             if (item == null) CompleteCard(card.kind, ui.busy) { editing = true }
         }
-        // A medication lists its prescriptions, treatments and intakes apart; other cards, every record that names them.
-        val groups = if (card.kind == DirectoryKind.MEDICATION) listOf(
-            "Ordonnances" to card.entries.filter { it.category == Category.PRESCRIPTION },
-            "Traitements" to card.entries.filter { it.category == Category.TREATMENT },
-            "Prises" to card.entries.filter { it.category == Category.INTAKE },
-        ).filter { it.second.isNotEmpty() } else listOf("Dans le carnet" to card.entries).filter { it.second.isNotEmpty() }
-        if (groups.isEmpty()) Section("Dans le carnet") {
+        // A medication shows its intakes, the prescriptions that name it and its past treatments; other cards, every record that names them.
+        if (card.kind == DirectoryKind.MEDICATION) MedicationHistory(card, allIntakes, onToggle = { allIntakes = !allIntakes }, onOpen = { detailId = it.id })
+        val groups = if (card.kind == DirectoryKind.MEDICATION) emptyList() else listOf("Dans le carnet" to card.entries).filter { it.second.isNotEmpty() }
+        if (groups.isEmpty() && card.kind != DirectoryKind.MEDICATION) Section("Dans le carnet") {
             Text("Aucun élément du carnet ne nomme cette fiche pour l'instant.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         }
         val names = ui.snapshot.profiles.associate { it.id to it.name }
@@ -258,7 +288,14 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     }
     if (deleting) Confirm("Supprimer la fiche ?", "Les coordonnées, les notes et le stock seront effacés. Les éléments du carnet gardent le nom écrit : tant qu'il y figure, le nom reste dans le répertoire, sans détail.",
         onDismiss = { deleting = false }, confirmLabel = "Supprimer", destructive = true) { vm.deleteDirectoryItem(item!!.id); deleting = false; onDismiss() }
-    detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editingEntry = entry; detailId = null }) } }
+    // A treatment opened from its medication's page shows itself (documents, dossiers, links), not the page again.
+    detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editingEntry = entry; detailId = null }, asRecord = true, onAllowNotifications = onAllowNotifications) } }
+    starting?.let { input -> VaultEntryForm(null, ui, vm, onClose = { starting = null }, initialCategory = Category.TREATMENT, onAllowNotifications = onAllowNotifications, initialInput = input, profileId = card.profileId) }
+    taking?.let { t -> IntakeForm(null, HealthData.current(ui.snapshot, t.profileId, Category.TREATMENT), preset = t, onDismiss = { taking = null }) { vm.saveEntry(it, extras = EntryExtras(profileId = t.profileId)); taking = null } }
+    stopping?.let { t ->
+        Confirm("Arrêter ce traitement ?", "Il passe dans « Avant », arrêté aujourd'hui. Ses rappels s'arrêtent ; ses prises restent dans le carnet.",
+            onDismiss = { stopping = null }, confirmLabel = "Arrêter") { vm.saveEntry(MedicationPage.stopInput(t, today), t); stopping = null }
+    }
     editingEntry?.let { e ->
         if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editingEntry = null }) { vm.saveEntry(it, e); editingEntry = null }
         else VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications)
@@ -365,4 +402,80 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         }
     }, confirmButton = { TextButton(enabled = target != null, onClick = { target?.let(onMerge) }) { Text("Fusionner") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
+}
+
+/**
+ * A treatment in progress on its medication's page (mockup « Page d'un médicament », « Comment je le prends »): how it is
+ * taken, since and until when, its reminder, then « Noter une prise », « Modifier », « Arrêter » and its record.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun TreatmentNow(treatment: Entry, enabled: Boolean, onTake: () -> Unit, onEdit: () -> Unit, onStop: () -> Unit, onRecord: () -> Unit) {
+    val d = Clinical.details(treatment)
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(MedicationPage.howTaken(treatment) ?: "Dose non précisée", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                val by = listOfNotNull(treatment.practitioner.takeIf { it.isNotBlank() }?.let { "prescrit par $it" }, d["route"]?.takeIf { it.isNotBlank() }?.let { "voie ${it.lowercase()}" })
+                    .joinToString(" · ").replaceFirstChar { it.uppercaseChar() }
+                if (by.isNotEmpty()) Text(by, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val status = Vocabulary.medicationStatuses.find { it.code == d["status"] }?.label ?: "En cours"
+            StatusTag(status, TagTone.ACTIVE, Icons.Outlined.Check)
+        }
+        val times = d["times"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.sorted()
+        val facts = listOfNotNull(
+            "Depuis" to Dates.display(treatment.date, short = true),
+            d["endDate"]?.takeIf { it.isNotBlank() }?.let { "Jusqu'au" to Dates.display(it, short = true) },
+            if (d["status"] == "active" && d["reminder"] in Reminders.MODES && times.isNotEmpty()) "Rappel" to times.joinToString(" · ") else null,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            facts.forEach { (label, value) ->
+                Column { Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value, style = MaterialTheme.typography.titleSmall) }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onTake, enabled = enabled) { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Noter une prise") }
+            if (treatment.source == Source.MANUAL) {
+                OutlinedButton(onClick = onEdit, enabled = enabled) { Text("Modifier") }
+                OutlinedButton(onClick = onStop, enabled = enabled) { Text("Arrêter") }
+            }
+        }
+    }
+    RowDivider()
+    ActionItem(Icons.Outlined.FolderOpen, "Documents, dossiers et liens", "Ce qui est joint à ce traitement", enabled = enabled, onClick = onRecord)
+}
+
+/** How many intakes a medication's page shows before « Voir les N prises ». */
+private const val RECENT_INTAKES = 5
+
+/** The rest of a medication's page: its last intakes, the prescriptions that name it (« Prescrit sur ») and its past treatments (« Avant »). */
+@Composable private fun MedicationHistory(card: DirectoryCard, all: Boolean, onToggle: () -> Unit, onOpen: (Entry) -> Unit) {
+    val intakes = MedicationPage.intakes(card)
+    if (intakes.isNotEmpty()) Section("Dernières prises") {
+        (if (all) intakes else intakes.take(RECENT_INTAKES)).forEachIndexed { index, e ->
+            if (index > 0) RowDivider()
+            ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false, onClick = { onOpen(e) }, chevron = false, trailing = { IntakeTag(e) })
+        }
+        if (intakes.size > RECENT_INTAKES) { RowDivider(); ActionItem(Icons.Outlined.History, if (all) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises", onClick = onToggle) }
+    }
+    val prescriptions = MedicationPage.prescriptions(card)
+    if (prescriptions.isNotEmpty()) Section("Prescrit sur") {
+        prescriptions.take(30).forEachIndexed { index, p ->
+            if (index > 0) RowDivider()
+            val line = MedicationPage.line(p, card)
+            ListRow("Ordonnance du ${Dates.display(p.date, short = true)}", supporting = listOfNotNull(p.practitioner.ifBlank { null }, line?.let(Prescriptions::summary)?.ifBlank { null }).joinToString(" · ").ifBlank { null },
+                onClick = { onOpen(p) }, leading = { CategoryBadge(Category.PRESCRIPTION, 36.dp) })
+        }
+    }
+    val past = MedicationPage.treatments(card).second
+    if (past.isNotEmpty()) Section("Avant") {
+        past.take(30).forEachIndexed { index, t ->
+            if (index > 0) RowDivider()
+            val d = Clinical.details(t)
+            val span = listOfNotNull(Dates.display(t.date, short = true), d["endDate"]?.takeIf { it.isNotBlank() }?.let { Dates.display(it, short = true) }).joinToString(" au ")
+            ListRow(MedicationPage.howTaken(t) ?: "Dose non précisée", supporting = listOfNotNull(span, t.practitioner.ifBlank { null }).joinToString(" · "), onClick = { onOpen(t) },
+                trailing = { StatusTag(Vocabulary.medicationStatuses.find { it.code == d["status"] }?.label ?: "Terminé") })
+        }
+    }
 }

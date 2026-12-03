@@ -124,7 +124,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     // Mood, sleep and intake notes are edited with their own forms; an imported observation is only shown.
     detailId?.let { id ->
         ui.snapshot.entries.find { it.id == id }?.let { entry ->
-            EntryDetails(entry, ui, vm, { detailId = null }, { if (entry.category in dailyKinds) { editing = entry; detailId = null } })
+            EntryDetails(entry, ui, vm, { detailId = null }, { if (entry.category in dailyKinds) { editing = entry; detailId = null } }, onAllowNotifications = onAllowNotifications)
         }
     }
     editing?.let { e ->

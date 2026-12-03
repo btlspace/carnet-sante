@@ -96,3 +96,23 @@ import fr.carnetsante.core.*
         ListRow(line.medication, supporting = Prescriptions.summary(line), leading = { CategoryBadge(Category.PRESCRIPTION, 36.dp) })
     }
 }
+
+/**
+ * The lines of a saved [prescription], each opening the page of its medication (mockup « Détail d'une ordonnance »). A
+ * medication taken now says « En cours »; one not started offers « Commencer », on a prescription entered by hand.
+ */
+@Composable fun PrescriptionLinesList(lines: List<PrescriptionLine>, snapshot: Snapshot, prescription: Entry, enabled: Boolean, onOpen: (DirectoryCard) -> Unit, onStart: (PrescriptionLine) -> Unit) {
+    val pages = remember(snapshot, prescription) { lines.map { MedicationPage.cardOf(snapshot, prescription.profileId, it.medication) } }
+    lines.forEachIndexed { index, line ->
+        if (index > 0) RowDivider()
+        val page = pages[index]
+        val taken = page != null && MedicationPage.treatments(page).first.isNotEmpty()
+        val startable = !taken && prescription.source == Source.MANUAL && line.medication.isNotBlank()
+        ListRow(line.medication, supporting = Prescriptions.summary(line), onClick = page?.let { p -> { onOpen(p) } }, leading = { CategoryBadge(Category.TREATMENT, 36.dp) },
+            trailing = when {
+                taken -> { { StatusTag("En cours", TagTone.ACTIVE, Icons.Outlined.Check) } }
+                startable -> { { OutlinedButton(onClick = { onStart(line) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Commencer") } } }
+                else -> null
+            })
+    }
+}

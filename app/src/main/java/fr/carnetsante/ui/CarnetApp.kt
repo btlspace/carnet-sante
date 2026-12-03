@@ -277,10 +277,18 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 /** How many intakes a treatment's details show before « Voir les N prises ». */
 private const val RECENT_INTAKES = 5
 
-@Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit) {
+/**
+ * The details of [entry]. A treatment opens the page of its medication (mockup « Page d'un médicament »), where it reads
+ * as « Comment je le prends »; [asRecord] shows the treatment itself instead, for its documents, dossiers and links.
+ */
+@Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit, asRecord: Boolean = false, onAllowNotifications: () -> Unit = {}) {
+    if (entry.category == Category.TREATMENT && !asRecord) {
+        val page = remember(ui.snapshot, entry) { MedicationPage.cardOf(ui.snapshot, entry.profileId, entry.title) }
+        if (page != null) { OpenedCard(page, entry.profileId, ui, vm, onDismiss, onAllowNotifications); return }
+    }
     var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
     var noteIntake by remember { mutableStateOf(false) }; var allIntakes by remember { mutableStateOf(false) }
-    var openedCard by remember { mutableStateOf<String?>(null) }
+    var opened by remember { mutableStateOf<DirectoryCard?>(null) }
     var newTreatment by remember { mutableStateOf<PrescriptionLine?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
     // Linked records: one opened from the section (and edited from there), a new one being entered, the search for one to link.
@@ -312,7 +320,8 @@ private const val RECENT_INTAKES = 5
                 // A mood note is titled "Humeur" and a sleep note names its night under the "Note de sommeil" bar: the category line would repeat it.
                 if (type == null && !(journal && (entry.title == entry.category.addLabel || sleep))) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(title, style = MaterialTheme.typography.headlineMedium)
-                Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // A prescription names its prescriber in its own section, below.
+                Text(listOf(Dates.display(entry.date), entry.practitioner.takeUnless { entry.category == Category.PRESCRIPTION }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (report) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusTag("${results.size} résultat${if (results.size > 1) "s" else ""}")
                     if (out.isNotEmpty()) StatusTag("${out.size} hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward)
@@ -334,32 +343,27 @@ private const val RECENT_INTAKES = 5
         }
         if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
         val prescribed = remember(entry) { if (entry.category == Category.PRESCRIPTION && entry.resource.text("resourceType") == "MedicationRequest") Prescriptions.lines(entry) else emptyList() }
-        if (prescribed.isNotEmpty()) Section("Médicaments · ${prescribed.size}") { PrescriptionLinesList(prescribed) }
+        // Rule 18 of the mockup: a name that has its card opens where it is shown, and no section repeats it as a link.
+        val practitionerCard = remember(ui.snapshot, entry) { Directory.practitionerOf(ui.snapshot, entry) }
+        val prescription = prescribed.isNotEmpty()
+        // A prescription names its prescriber first (mockup « Détail d'une ordonnance »), then its medications.
+        if (prescription && practitionerCard != null) Section("Prescrite par") {
+            ListRow(practitionerCard.name, supporting = practitionerCard.item?.let { listOf(it.specialty, it.organization).filter(String::isNotBlank).joinToString(" · ") }?.ifBlank { null },
+                onClick = { opened = practitionerCard }, leading = { IconBadge(practitionerCard.kind.icon, practitionerCard.kind.tone()) })
+        }
+        if (prescription) Section("Médicaments · ${prescribed.size}") {
+            PrescriptionLinesList(prescribed, ui.snapshot, entry, enabled = !ui.busy, onOpen = { opened = it }, onStart = { newTreatment = it })
+        }
         Section("Informations") {
-            val lines = Clinical.detailLines(entry).filterNot { intake && it.first == "Statut" } + listOfNotNull(
-                if (entry.practitioner.isNotBlank()) "Professionnel" to entry.practitioner else null,
-                "Source" to listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "),
-                if (entry.notes.isNotBlank()) "Notes" to entry.notes else null,
+            // An intake's medication and a record's practitioner open their card from their row.
+            val medicationCard = if (intake) Directory.medicationOf(ui.snapshot, entry) else null
+            val lines = listOfNotNull(medicationCard?.let { Triple("Médicament", it.name, it) }) +
+                Clinical.detailLines(entry).filterNot { intake && it.first == "Statut" }.map { Triple(it.first, it.second, null) } + listOfNotNull(
+                if (entry.practitioner.isNotBlank() && !(prescription && practitionerCard != null)) Triple("Professionnel", entry.practitioner, practitionerCard) else null,
+                Triple("Source", listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "), null),
+                if (entry.notes.isNotBlank()) Triple("Notes", entry.notes, null) else null,
             )
-            lines.forEachIndexed { index, (label, text) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false) }
-        }
-        // The directory cards this record names: its practitioner or facility, its medication.
-        val linkedCards = remember(ui.snapshot, entry) { listOfNotNull(Directory.practitionerOf(ui.snapshot, entry)) + Directory.medicationsOf(ui.snapshot, entry) }
-        // A prescription offers a treatment for each medication it names that has none in progress.
-        val untreated = remember(ui.snapshot, entry) {
-            if (entry.category != Category.PRESCRIPTION || entry.source != Source.MANUAL) emptyList() else {
-                val current = HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT).map { Directory.key(it.title) }.toSet()
-                Prescriptions.lines(entry).filter { Directory.key(it.medication) !in current }.distinctBy { Directory.key(it.medication) }
-            }
-        }
-        if (linkedCards.isNotEmpty() || untreated.isNotEmpty()) Section("Liens") {
-            linkedCards.forEachIndexed { index, c ->
-                if (index > 0) RowDivider()
-                val others = c.entries.count { it.id != entry.id }
-                ListRow(c.name, overline = c.kind.label, supporting = if (others == 0) "Fiche du répertoire" else "Fiche du répertoire · $others autre${if (others > 1) "s" else ""} élément${if (others > 1) "s" else ""}",
-                    onClick = { openedCard = c.key }, leading = { IconBadge(c.kind.icon, c.kind.tone()) })
-            }
-            untreated.forEachIndexed { index, line -> if (linkedCards.isNotEmpty() || index > 0) RowDivider(); ActionItem(Icons.Outlined.Medication, "Créer le traitement", line.medication, enabled = !ui.busy) { newTreatment = line } }
+            lines.forEachIndexed { index, (label, text, card) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false, onClick = card?.let { c -> { opened = c } }) }
         }
         if (entry.category == Category.TREATMENT) Section("Prises") {
             val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
@@ -414,13 +418,10 @@ private const val RECENT_INTAKES = 5
     if (linking) RelatedPicker(remember(ui.snapshot, entry) { HealthData.relatedCandidates(ui.snapshot, entry) },
         onPick = { vm.relate(entry.id, it.id); linking = false }, onDismiss = { linking = false }, enabled = !ui.busy)
     openedRelated?.let { id ->
-        ui.snapshot.entries.find { it.id == id }?.let { other -> EntryDetails(other, ui, vm, onDismiss = { openedRelated = null }, onEdit = { editingRelated = other; openedRelated = null }) }
+        ui.snapshot.entries.find { it.id == id }?.let { other -> EntryDetails(other, ui, vm, onDismiss = { openedRelated = null }, onEdit = { editingRelated = other; openedRelated = null }, onAllowNotifications = onAllowNotifications) }
     }
     editingRelated?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingRelated = null }) }
-    openedCard?.let { key ->
-        (listOfNotNull(Directory.practitionerOf(ui.snapshot, entry)) + Directory.medicationsOf(ui.snapshot, entry)).find { it.key == key }
-            ?.let { c -> DirectoryDetails(c, ui, vm, onDismiss = { openedCard = null }, onAllowNotifications = {}, onKey = { openedCard = it }) }
-    }
+    opened?.let { c -> OpenedCard(c, entry.profileId, ui, vm, onDismiss = { opened = null }, onAllowNotifications = onAllowNotifications) }
     if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }) { vm.saveEntry(it); noteIntake = false }
     removing?.let { id ->
         val name = ui.snapshot.documents.find { it.id == id }?.name ?: "Ce document"
