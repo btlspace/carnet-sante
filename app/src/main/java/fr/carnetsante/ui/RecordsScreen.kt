@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -220,7 +221,7 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
         val card = Modifier.weight(1f).padding(bottom = if (last) 0.dp else 10.dp)
         if (block.size == 1) CarnetCard(card, onClick = { onOpen(head.id) }) { TimelineHead(head) }
         else CarnetCard(card) {
-            Box(Modifier.clickable { onOpen(head.id) }) { TimelineHead(head) }
+            Box(Modifier.clickable(onClickLabel = "Ouvrir", role = Role.Button) { onOpen(head.id) }) { TimelineHead(head) }
             block.drop(1).forEach { entry ->
                 HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 TimelineLinkedRow(entry) { onOpen(entry.id) }
@@ -247,7 +248,7 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
 
 /** A record of the same day linked to the head of its block: small category badge, title and a short detail. */
 @Composable private fun TimelineLinkedRow(entry: Entry, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Ouvrir", role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         CategoryBadge(entry.category, 24.dp)
         Column(Modifier.weight(1f)) {

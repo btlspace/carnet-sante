@@ -49,19 +49,28 @@ import fr.carnetsante.core.*
     if (choosing) ModalBottomSheet(onDismissRequest = { choosing = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text("Ajouter un élément lié", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            linkedCategories.forEach { c ->
-                ListItem(
-                    headlineContent = { Text(c.addLabel) }, leadingContent = { CategoryBadge(c, 36.dp) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { choosing = false; onAddNew(c) },
-                )
+            @Composable fun option(c: Category) = ListItem(
+                headlineContent = { Text(c.addLabel) }, leadingContent = { CategoryBadge(c, 36.dp) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { choosing = false; onAddNew(c) },
+            )
+            linkedFirst.forEach { option(it) }
+            if (linkedOthers.isNotEmpty()) {
+                RowDivider()
+                SectionLabel("Autres", Modifier.padding(start = 8.dp))
+                linkedOthers.forEach { option(it) }
             }
         }
     }
 }
 
-/** What « Ajouter une ordonnance, un examen… » offers: what a consultation most often brings first, then the other records. */
-private val linkedCategories = listOf(Category.PRESCRIPTION, Category.EXAM, Category.LAB, Category.DOCUMENT).let { first -> first + HealthData.recordCategories.filterNot { it in first } }
+/**
+ * What « Ajouter une ordonnance, un examen… » offers (mockup « Ajouter un élément lié »): what a consultation most often
+ * brings first, then, under « Autres », the other kinds the mockup lists, in its order. Only Carnet records are offered.
+ */
+private val linkedFirst = listOf(Category.PRESCRIPTION, Category.EXAM, Category.LAB).filter { HealthData.isRecord(it) }
+private val linkedOthers = listOf(Category.CONSULTATION, Category.DOCUMENT, Category.VACCINE, Category.ALLERGY, Category.CONDITION, Category.MEASURE)
+    .filter { HealthData.isRecord(it) }
 
 /** A linked record: it opens on a tap; its menu, on a long press, takes the link away (not while another operation runs). */
 @Composable private fun RelatedRow(other: Entry, sameDay: Boolean, enabled: Boolean, onOpen: () -> Unit, onUnlink: () -> Unit) {

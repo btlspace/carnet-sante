@@ -37,6 +37,7 @@ class RelatedRecordsTest {
         }
         compose.onNodeWithText("ÉLÉMENTS LIÉS").assertIsDisplayed()
         compose.onNodeWithText("Ajouter une ordonnance, un examen…").performClick()
+        compose.onNodeWithText("AUTRES").assertExists()
         compose.onNodeWithText("Ordonnance").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(Category.PRESCRIPTION, adding) }
         // The practitioner comes from the consultation.
