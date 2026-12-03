@@ -253,4 +253,13 @@ class RecordOrganisationTest {
         assertEquals(175.0, HealthData.centimetres(measure(1.75, "m"))!!, 0.001)
         assertNull(HealthData.kilograms(measure(11.0, "st")))
     }
+
+    @Test fun subtitleDropsWhatRepeatsTheTitleAndNamesTheDose() {
+        val visit = Clinical.create("p", ClinicalInput(Category.CONSULTATION, "Endocrinologie", "2026-11-12", details = mapOf("specialty" to "Endocrinologie", "reason" to "Suivi")))
+        assertEquals("Suivi", HealthData.subtitle(visit))
+        val echo = Clinical.create("p", ClinicalInput(Category.EXAM, "Échographie", "2026-09-03", details = mapOf("examType" to "Echographie")), requireResults = false)
+        assertEquals("", HealthData.subtitle(echo))
+        assertEquals("Dose 2", HealthData.subtitle(Clinical.create("p", ClinicalInput(Category.VACCINE, "Grippe", "2026-10-14", details = mapOf("doseNumber" to "2")))))
+        assertEquals("Rappel", HealthData.subtitle(Clinical.create("p", ClinicalInput(Category.VACCINE, "Grippe", "2026-10-14", details = mapOf("doseNumber" to "Rappel")))))
+    }
 }

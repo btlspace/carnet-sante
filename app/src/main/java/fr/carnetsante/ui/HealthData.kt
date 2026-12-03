@@ -75,6 +75,65 @@ object HealthData {
             .sortedWith(compareBy<Entry> { distance(it) }.thenByDescending { it.date }.thenBy { it.id })
     }
 
+    /** Why a record is worth linking: each reason weighs [weight]; [label] is what the picker shows. */
+    data class Reason(val label: String, val weight: Int)
+
+    /** A record « Lier à un élément existant » puts forward, with its [reasons] (strongest first) and their total [score]. */
+    data class Suggestion(val entry: Entry, val reasons: List<Reason>) { val score: Int = reasons.sumOf { it.weight } }
+
+    /**
+     * What « Lier à un élément existant » suggests first in [entry]'s details, strongest first, at most [limit]: among
+     * [relatedCandidates], those that share something with it. A record already linked to one of its links (« Lié à
+     * Bilan ») weighs 3 for each shared one; the same day 3, plus 1 for each other record of that day (a visit, its
+     * prescription and its lab results come together); within a week 1; the same practitioner 2; a shared dossier 2.
+     * Nothing is linked without the user's tap: a shared link is a hint, not a rule (a bilan read by two doctors).
+     */
+    fun linkSuggestions(snapshot: Snapshot, entry: Entry, zone: ZoneId = ZoneId.systemDefault(), limit: Int = 5): List<Suggestion> {
+        val byId = snapshot.entries.associateBy { it.id }
+        // Links read both ways, indexed once: a vault can hold thousands of entries.
+        val adjacency = mutableMapOf<String, MutableSet<String>>()
+        snapshot.entries.forEach { e -> e.related.forEach { o -> adjacency.getOrPut(e.id) { mutableSetOf() } += o; adjacency.getOrPut(o) { mutableSetOf() } += e.id } }
+        fun neighbours(id: String): Set<String> = adjacency[id].orEmpty()
+        val mine = neighbours(entry.id)
+        val dossiers = snapshot.links.filter { it.entryId == entry.id }.map { it.dossierId }.toSet()
+        val day = linkDay(entry, zone)
+        val candidates = relatedCandidates(snapshot, entry, zone)
+        val sameDayCount = candidates.count { day != null && linkDay(it, zone) == day }
+        return candidates.mapNotNull { e ->
+            val reasons = buildList {
+                val shared = if (mine.isEmpty()) emptyList() else neighbours(e.id).intersect(mine).mapNotNull { byId[it] }
+                if (shared.isNotEmpty()) add(Reason("Lié à ${shared.first().title.ifBlank { shared.first().category.addLabel }}" +
+                    if (shared.size > 1) " et ${shared.size - 1} autre${if (shared.size > 2) "s" else ""}" else "", 3 * shared.size))
+                val other = linkDay(e, zone)
+                if (day != null && other != null) {
+                    val gap = kotlin.math.abs(ChronoUnit.DAYS.between(day, other))
+                    if (gap == 0L) add(Reason("Même jour", 3 + (sameDayCount - 1).coerceAtLeast(0)))
+                    else if (gap <= 7) add(Reason("À $gap jour${if (gap > 1) "s" else ""}", 1))
+                }
+                if (entry.practitioner.isNotBlank() && Vocabulary.key(e.practitioner) == Vocabulary.key(entry.practitioner)) add(Reason("Même soignant", 2))
+                if (dossiers.isNotEmpty() && snapshot.links.any { it.entryId == e.id && it.dossierId in dossiers }) add(Reason("Même dossier", 2))
+            }
+            if (reasons.isEmpty()) null else Suggestion(e, reasons.sortedByDescending { it.weight })
+        }.filter { it.score >= 3 }.sortedByDescending { it.score }.take(limit)
+    }
+
+    /** What a [DateTile] shows for [entry]: day and short month, month and year, the year alone, or « — ». */
+    fun dateTile(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): Pair<String, String> {
+        val d = entry.date.trim()
+        val months = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+        linkDay(entry, zone)?.let { return it.dayOfMonth.toString() to months[it.monthValue - 1] }
+        if (d.length >= 7) d.substring(5, 7).toIntOrNull()?.takeIf { it in 1..12 }?.let { return months[it - 1] to d.take(4) }
+        if (d.length >= 4 && d.take(4).all(Char::isDigit)) return d.take(4) to ""
+        return "—" to ""
+    }
+
+    /** How many records each entry is linked to, either way, for the « N liés » of the lists. */
+    fun linkCounts(snapshot: Snapshot): Map<String, Int> {
+        val pairs = mutableMapOf<String, MutableSet<String>>()
+        snapshot.entries.forEach { e -> e.related.forEach { o -> pairs.getOrPut(e.id) { mutableSetOf() } += o; pairs.getOrPut(o) { mutableSetOf() } += e.id } }
+        return pairs.mapValues { it.value.size }
+    }
+
     /** Whether [a] and [b] are dated the same day, as read on this device: a linked row then reads « Même jour ». */
     fun sameDay(a: Entry, b: Entry, zone: ZoneId = ZoneId.systemDefault()): Boolean = linkDay(a, zone)?.let { it == linkDay(b, zone) } ?: false
 
@@ -431,9 +490,43 @@ object HealthData {
             Category.TREATMENT -> if (d["status"] in setOf("completed", "stopped")) "Terminés ou arrêtés" else "En cours"
             Category.ALLERGY -> if (d["clinicalStatus"] in setOf("inactive", "resolved")) "Anciennes" else "Actives"
             Category.CONDITION -> if (d["clinicalStatus"] in setOf("inactive", "resolved")) "Passés" else "Actuels"
-            else -> entry.date.take(4).ifBlank { "Sans date" }
+            // The year as read on this device, as the date tile shows it: 2026-12-31T23:30Z is 2027 in Paris.
+            else -> linkDay(entry, ZoneId.systemDefault())?.year?.toString() ?: entry.date.take(4).ifBlank { "Sans date" }
         }
     }
+    /** The order of a category's list (mockup « Liste d'une rubrique », rule 20). */
+    enum class RecordSort(val label: String) { RECENT("Plus récentes"), OLDEST("Plus anciennes"), PRACTITIONER("Par soignant") }
+
+    /** The practitioners named in [records], most frequent first, each once (« Dr Martin » and « docteur martin » are one). */
+    fun practitioners(records: List<Entry>): List<String> = records.filter { it.practitioner.isNotBlank() }.groupBy { Vocabulary.key(it.practitioner) }
+        .values.sortedWith(compareByDescending<List<Entry>> { it.size }.thenBy { Vocabulary.key(it.first().practitioner) }).map { it.first().practitioner.trim() }
+
+    /**
+     * The groups of a category's list once searched, filtered and sorted: [query] looks in the title, practitioner, details and
+     * notes; [practitioner] keeps that practitioner's records; [withPdf] those with a document. By date, the groups are the
+     * category's ([group]); by practitioner, one group per name, « Sans soignant » last, most recent first inside.
+     */
+    fun listGroups(records: List<Entry>, category: Category, query: String = "", practitioner: String? = null, withPdf: Boolean = false,
+                   sort: RecordSort = RecordSort.RECENT): List<Pair<String, List<Entry>>> {
+        val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
+        val kept = records.filter { e ->
+            (practitioner == null || Vocabulary.key(e.practitioner) == Vocabulary.key(practitioner)) && (!withPdf || e.attachmentIds.isNotEmpty()) &&
+                (words.isEmpty() || Vocabulary.key(Clinical.searchText(e) + " " + subtitle(e)).let { text -> words.all { it in text } })
+        }
+        val recent = kept.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+        return when (sort) {
+            RecordSort.PRACTITIONER -> recent.groupBy { Vocabulary.key(it.practitioner) }.entries
+                .sortedWith(compareBy<Map.Entry<String, List<Entry>>> { it.key.isEmpty() }.thenBy { it.key })
+                .map { (key, list) -> (if (key.isEmpty()) "Sans soignant" else list.first().practitioner.trim()) to list }
+            else -> {
+                val order = groupOrder(category)
+                val list = if (sort == RecordSort.OLDEST) recent.reversed() else recent
+                val groups = list.groupBy(::group).entries.toList()
+                (if (order != null) groups.sortedBy { order.indexOf(it.key) } else groups).map { it.key to it.value }
+            }
+        }
+    }
+
     fun groupOrder(category: Category): List<String>? = when (category) {
         Category.TREATMENT -> listOf("En cours", "Terminés ou arrêtés")
         Category.ALLERGY -> listOf("Actives", "Anciennes")
@@ -459,13 +552,15 @@ object HealthData {
                 if (lines.size > 1) listOf("${lines.size} médicaments") else lines.flatMap { listOf(it.dose, it.frequency, it.duration) }
             }
             Category.ALLERGY -> listOf(label("allergyCategory"), d["reaction"], "Gravité élevée".takeIf { d["criticality"] == "high" })
-            Category.VACCINE -> listOf(d["doseNumber"])
+            // A bare number reads « Dose 2 » rather than « 2 ».
+            Category.VACCINE -> listOf(d["doseNumber"]?.let { n -> if (n.all(Char::isDigit)) "Dose $n" else n })
             Category.CONDITION -> listOf(label("conditionKind").takeIf { d["conditionKind"] != "disease" }, label("clinicalStatus").takeIf { d["clinicalStatus"] != "active" })
             Category.EXAM -> listOf(d["examType"])
             Category.LAB -> Clinical.results(entry).count { it.abnormal() }.let { n -> listOf(if (n > 0) "$n hors normes" else null) }
             else -> emptyList()
         }
-        return parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
+        // A part that only repeats the title (« Endocrinologie » for a visit named so) is left out.
+        return parts.filterNotNull().filter { it.isNotBlank() && Vocabulary.key(it) != Vocabulary.key(entry.title) }.joinToString(" · ")
     }
 
     /** Body mass index from the latest weight and height, or null if either is missing. */

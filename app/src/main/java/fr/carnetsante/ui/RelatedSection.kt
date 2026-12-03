@@ -116,12 +116,14 @@ private fun relatedLine(other: Entry, sameDay: Boolean): String {
 }
 
 /**
- * « Lier à un élément existant »: the [candidates] (see [HealthData.relatedCandidates], same day first), narrowed by a search
- * on title, category and practitioner that ignores case and accents. Picking one calls [onPick]; [enabled] false while
- * another operation runs.
+ * « Lier à un élément existant »: first « Suggestions », the [suggestions] (see [HealthData.linkSuggestions]) each with why it
+ * is offered, then « Tout le carnet », the other [candidates] (see [HealthData.relatedCandidates], same day first). A search on
+ * title, category and practitioner, ignoring case and accents, narrows them into one list. Picking one calls [onPick];
+ * [enabled] false while another operation runs.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun RelatedPicker(candidates: List<Entry>, onPick: (Entry) -> Unit, onDismiss: () -> Unit, enabled: Boolean = true) {
+@Composable fun RelatedPicker(candidates: List<Entry>, onPick: (Entry) -> Unit, onDismiss: () -> Unit, enabled: Boolean = true,
+    suggestions: List<HealthData.Suggestion> = emptyList()) {
     var query by remember { mutableStateOf("") }
     val key = Vocabulary.key(query)
     val shown = if (key.isEmpty()) candidates else candidates.filter { e ->
@@ -135,16 +137,28 @@ private fun relatedLine(other: Entry, sameDay: Boolean): String {
                 singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(),
             )
             // Only the list scrolls, under the search field; a whole carnet can be long.
+            val suggested = if (key.isEmpty()) suggestions else emptyList()
+            val ids = suggested.map { it.entry.id }.toSet()
+            val rest = shown.filterNot { it.id in ids }
+            @Composable fun row(e: Entry, why: String?) = ListItem(
+                headlineContent = { Text(e.title.ifBlank { e.category.addLabel }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                supportingContent = {
+                    Column {
+                        Text("${Dates.display(e.date, short = true)} · ${e.category.addLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (why != null) Text(why, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                leadingContent = { CategoryBadge(e.category, 36.dp) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { onPick(e) },
+            )
             LazyColumn(Modifier.weight(1f, fill = false)) {
-                items(shown, key = { it.id }) { e ->
-                    ListItem(
-                        headlineContent = { Text(e.title.ifBlank { e.category.addLabel }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text("${Dates.display(e.date, short = true)} · ${e.category.addLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { CategoryBadge(e.category, 36.dp) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { onPick(e) },
-                    )
+                if (suggested.isNotEmpty()) {
+                    item("s-label") { SectionLabel("Suggestions", Modifier.padding(start = 8.dp, top = 4.dp)) }
+                    items(suggested, key = { "s-" + it.entry.id }) { s -> row(s.entry, s.reasons.joinToString(" · ") { it.label }) }
+                    if (rest.isNotEmpty()) item("r-label") { SectionLabel("Tout le carnet", Modifier.padding(start = 8.dp, top = 12.dp)) }
                 }
+                items(rest, key = { it.id }) { e -> row(e, null) }
             }
             if (shown.isEmpty()) Text(
                 if (key.isNotEmpty()) "Aucun élément ne correspond." else "Aucun autre élément à lier dans ce carnet.",

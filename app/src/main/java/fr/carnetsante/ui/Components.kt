@@ -2,6 +2,12 @@ package fr.carnetsante.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -46,20 +52,31 @@ import fr.carnetsante.core.Profile
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Full-screen form or detail page, used instead of cramped alert dialogs for anything longer than two fields. */
+/**
+ * Full-screen form or detail page, used instead of cramped alert dialogs for anything longer than two fields. A form closes
+ * with a cross and rises into view; a page opened from a list ([back]) goes back with an arrow and slides in from the side
+ * (mockup « Système », rules 6, 10 and 19).
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable fun FullScreenDialog(
     title: String, onDismiss: () -> Unit, confirmLabel: String? = null, confirmEnabled: Boolean = true, onConfirm: () -> Unit = {},
-    dismissible: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
+    dismissible: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, back: Boolean = false, content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = { if (dismissible) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         KeyboardFirstBack { if (dismissible) onDismiss() }
+        // Shown at once to accessibility services; only the drawing eases in.
+        val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+        AnimatedVisibility(shown, enter = fadeIn(tween(180)) + if (back) slideInHorizontally(tween(240)) { it / 6 } else slideInVertically(tween(240)) { it / 10 }) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = { IconButton(onClick = onDismiss, enabled = dismissible) { Icon(Icons.Outlined.Close, "Fermer") } },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss, enabled = dismissible) {
+                            if (back) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") else Icon(Icons.Outlined.Close, "Fermer")
+                        }
+                    },
                     actions = {
                         actions()
                         if (confirmLabel != null) Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.padding(start = 4.dp, end = 12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
@@ -75,6 +92,7 @@ import java.time.LocalTime
                 Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
             )
+        }
         }
     }
 }

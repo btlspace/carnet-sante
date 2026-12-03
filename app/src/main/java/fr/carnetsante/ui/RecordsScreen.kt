@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -269,6 +271,12 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
         AnalyteScreen(HealthData.analyteLabel(analyte!!, series), series, ui, vm, onBack = { analyte = null })
         return
     }
+    var query by rememberSaveable(category) { mutableStateOf("") }
+    var sort by rememberSaveable(category) { mutableStateOf(HealthData.RecordSort.RECENT) }
+    var practitioner by rememberSaveable(category) { mutableStateOf<String?>(null) }
+    var withPdf by rememberSaveable(category) { mutableStateOf(false) }
+    val practitioners = remember(records) { HealthData.practitioners(records).take(3) }
+    val linkCounts = remember(ui.snapshot) { HealthData.linkCounts(ui.snapshot) }
     val subtitle = if (analytes.isNotEmpty()) "${count(records.size, "bilan", "bilans")} · ${analytes.size} analyse${if (analytes.size > 1) "s" else ""} suivie${if (analytes.size > 1) "s" else ""}"
         else count(records.size, "enregistrement", "enregistrements")
     Column(Modifier.fillMaxSize()) {
@@ -279,7 +287,8 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
             EmptyState("Aucun enregistrement", emptyText(category), category.icon) {
                 Button(onClick = onAdd, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (category == Category.DOCUMENT) "Importer un PDF" else "Ajouter") }
             }
-        } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // No spacing between items: the rows of a group touch to form one card; each other item keeps its gap of 10 above it.
+        } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             if (analytes.isNotEmpty()) item("mode") {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     SegmentedButton(selected = !byReport, onClick = { byReport = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Par analyse") }
@@ -291,15 +300,15 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
                 val (out, rest) = analytes.entries.sortedBy { Vocabulary.key(HealthData.analyteLabel(it.key, it.value)) }.partition { it.value.first().result.abnormal() }
                 fun supporting(list: List<HealthData.LabPoint>) = "${day(list.first().entry)} · ${count(list.size, "résultat", "résultats")}"
                 if (out.isNotEmpty()) {
-                    item("out") { SectionLabel("Hors normes · ${out.size}") }
+                    item("out") { SectionLabel("Hors normes · ${out.size}", Modifier.padding(top = 10.dp)) }
                     items(out, key = { "a-" + it.key }) { (key, list) ->
-                        CarnetCard(onClick = { analyte = key }) { ResultHighlight(list.first().result, title = HealthData.analyteLabel(key, list), supporting = supporting(list), chevron = true) }
+                        CarnetCard(Modifier.padding(top = 10.dp), onClick = { analyte = key }) { ResultHighlight(list.first().result, title = HealthData.analyteLabel(key, list), supporting = supporting(list), chevron = true) }
                     }
                 }
                 if (rest.isNotEmpty()) {
-                    item("rest") { SectionLabel((if (rest.all { it.value.first().result.flag() == "N" }) "Dans les normes" else if (out.isEmpty()) "Analyses suivies" else "Autres analyses") + " · ${rest.size}") }
+                    item("rest") { SectionLabel(modifier = Modifier.padding(top = 10.dp), text = (if (rest.all { it.value.first().result.flag() == "N" }) "Dans les normes" else if (out.isEmpty()) "Analyses suivies" else "Autres analyses") + " · ${rest.size}") }
                     item("rest-list") {
-                        CarnetCard {
+                        CarnetCard(Modifier.padding(top = 10.dp)) {
                             rest.forEachIndexed { index, (key, list) ->
                                 if (index > 0) RowDivider()
                                 ListRow(HealthData.analyteLabel(key, list), supporting = supporting(list), onClick = { analyte = key }) { ValueText(Clinical.formatResult(list.first().result), modifier = Modifier.widthIn(max = 132.dp)) }
@@ -308,16 +317,117 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
                     }
                 }
             } else {
-                val order = HealthData.groupOrder(category)
-                records.groupBy(HealthData::group).entries.sortedBy { (g, _) -> order?.indexOf(g) ?: 0 }.forEach { (group, list) ->
-                    item("g-$group") { SectionLabel(group) }
-                    items(list, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }, showCategory = false) { detailId = e.id } }
+                // Search, sort and filters (mockup « Liste d'une rubrique », rule 20), once the list is long enough to need them.
+                // An active search or filter keeps them, so it can always be cleared.
+                val filtered = query.isNotEmpty() || practitioner != null || withPdf
+                if (records.size >= LIST_TOOLS_FROM || filtered) item("tools") {
+                    val chips = practitioners + listOfNotNull(practitioner?.takeIf { p -> practitioners.none { Vocabulary.key(it) == Vocabulary.key(p) } })
+                    ListTools(query, { query = it }, sort, { sort = it }, chips, practitioner, { practitioner = it }, withPdf, { withPdf = !withPdf },
+                        hasPdf = withPdf || records.any { it.attachmentIds.isNotEmpty() })
+                }
+                val groups = HealthData.listGroups(records, category, query, practitioner, withPdf, sort)
+                if (groups.isEmpty()) item("none") {
+                    Text("Aucun enregistrement ne correspond.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp))
+                }
+                // The tile gives day and month; the year comes from the heading, else from the row.
+                val yearGroups = sort != HealthData.RecordSort.PRACTITIONER && groups.all { (g, _) -> g.length == 4 && g.all(Char::isDigit) }
+                groups.forEach { (group, list) ->
+                    // One card per group, one row per record, as the lists of the mockup (« Biologie »): each row is its own lazy
+                    // item, drawn as a slice of the card, so that a long group is composed only as it scrolls into view.
+                    item("g-$group") { SectionLabel("$group · ${list.size}", Modifier.padding(top = 10.dp, bottom = 8.dp)) }
+                    itemsIndexed(list, key = { _, e -> e.id }) { index, e ->
+                        CardSlice(index == 0, index == list.lastIndex) { RecordRow(e, linkCounts[e.id] ?: 0, showPractitioner = sort != HealthData.RecordSort.PRACTITIONER, showYear = !yearGroups) { detailId = e.id } }
+                    }
                 }
             }
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
+}
+
+/**
+ * One row of a card split into lazy items: the first carries the top corners, the last the bottom ones. Each slice draws its
+ * own outline and overlaps the one above by its width, so the outlines between rows read as the card's dividers.
+ */
+@Composable private fun CardSlice(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+    val r = 20.dp
+    val shape = RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
+    Surface(Modifier.fillMaxWidth().offset(y = if (first) 0.dp else (-1).dp), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = cardBorder(), content = content)
+}
+
+/**
+ * A record in the list of its category (mockup « Liste d'une rubrique »): its date tile, its title, its practitioner (unless
+ * the list is grouped by practitioner) and what sets it apart, then « PDF » and « N liés » pills; its value or its alert on
+ * the right, a chevron.
+ */
+@Composable private fun RecordRow(entry: Entry, links: Int, showPractitioner: Boolean, showYear: Boolean, onClick: () -> Unit) {
+    val abnormal = if (entry.category == Category.LAB) Clinical.results(entry).count { it.abnormal() } else 0
+    val year = if (showYear && entry.date.trim().length >= 10) Dates.localDateTime(entry.date.trim())?.year?.toString().orEmpty() else ""
+    val supporting = listOf(year, if (showPractitioner) entry.practitioner.trim() else "", if (entry.category == Category.LAB) "" else HealthData.subtitle(entry),
+        if (entry.active) "" else "Supprimé à la source").filter { it.isNotBlank() }.distinctBy { Vocabulary.key(it) }.joinToString(" · ")
+    val value = HealthData.summary(entry)
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        DateTile(entry)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(entry.title.ifBlank { entry.category.addLabel }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (supporting.isNotEmpty()) Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (entry.attachmentIds.isNotEmpty() || links > 0) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (entry.attachmentIds.isNotEmpty()) MiniPill(Icons.Outlined.AttachFile, "PDF")
+                if (links > 0) MiniPill(Icons.Outlined.Link, if (links > 1) "$links liés" else "1 lié")
+            }
+        }
+        when {
+            abnormal > 0 -> StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward)
+            value.isNotBlank() -> ValueText(value, modifier = Modifier.widthIn(max = 110.dp))
+        }
+        Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** From this many records a rubrique list offers search, sort and filters; below, everything fits on a screen. */
+private const val LIST_TOOLS_FROM = 4
+
+/**
+ * The search field and the chips above a rubrique list: the sort (« Plus récentes ▾ », a menu), up to three practitioners
+ * (one at a time, a second tap clears it) and « Avec PDF » when some record has one.
+ */
+@Composable private fun ListTools(
+    query: String, onQuery: (String) -> Unit, sort: HealthData.RecordSort, onSort: (HealthData.RecordSort) -> Unit,
+    practitioners: List<String>, practitioner: String?, onPractitioner: (String?) -> Unit, withPdf: Boolean, onPdf: () -> Unit, hasPdf: Boolean,
+) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(query, onQuery, placeholder = { Text("Titre, soignant, motif…") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { onQuery("") }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } }) else null,
+            singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                FilterChip(selected = false, onClick = { menu = true }, label = { Text(sort.label) },
+                    leadingIcon = { Icon(Icons.Outlined.SwapVert, null, Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, "Changer le tri", Modifier.size(18.dp)) })
+                DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                    HealthData.RecordSort.entries.forEach { s ->
+                        DropdownMenuItem(text = { Text(s.label) }, onClick = { menu = false; onSort(s) },
+                            trailingIcon = if (s == sort) ({ Icon(Icons.Outlined.Check, null) }) else null)
+                    }
+                }
+            }
+            practitioners.forEach { p ->
+                val on = practitioner?.let { Vocabulary.key(it) == Vocabulary.key(p) } == true
+                FilterChip(selected = on, onClick = { onPractitioner(if (on) null else p) }, label = { Text(p) },
+                    leadingIcon = if (on) ({ Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) }) else null)
+            }
+            if (hasPdf) FilterChip(selected = withPdf, onClick = onPdf, label = { Text("Avec PDF") },
+                leadingIcon = { Icon(if (withPdf) Icons.Outlined.Check else Icons.Outlined.AttachFile, null, Modifier.size(18.dp)) })
+        }
+    }
 }
 
 private fun emptyText(category: Category) = when (category) {

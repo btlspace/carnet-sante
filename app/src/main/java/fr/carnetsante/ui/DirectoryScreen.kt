@@ -172,7 +172,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     val today = LocalDate.now()
     val stock = if (card.kind == DirectoryKind.MEDICATION) Directory.stock(card, today) else null
     val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
-    FullScreenDialog(card.kind.label(card.animal), onDismiss, actions = {
+    FullScreenDialog(card.kind.label(card.animal), onDismiss, back = true, actions = {
         IconButton(onClick = { editing = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier la fiche") }
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

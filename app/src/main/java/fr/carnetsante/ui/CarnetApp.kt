@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -305,7 +306,10 @@ private const val RECENT_INTAKES = 5
     // A session read with the generic title of Health Connect is named after its activity, as in the lists.
     val title = if (sleep) runCatching { JournalData.nightLabel(java.time.LocalDate.parse(entry.date.take(10))) }.getOrDefault(entry.title)
         else if (type == "ExerciseSession") HealthData.exerciseName(entry) else entry.title
-    FullScreenDialog(type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, actions = {
+    // A mood note is titled "Humeur" and a sleep note names its night under the "Note de sommeil" bar: the category line would repeat it.
+    val overline = type == null && !(journal && (entry.title == entry.category.addLabel || sleep))
+    // The page names its kind once: in the line above the title, or in the bar when there is no such line.
+    FullScreenDialog(if (overline) "" else type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, back = true, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
     }) {
@@ -313,19 +317,21 @@ private const val RECENT_INTAKES = 5
         val nested = if (entry.resource.text("resourceType") == "DiagnosticReport") HealthData.referencedResults(ui.snapshot, entry) else emptyList()
         val report = results.size > 1 || (results.size == 1 && entry.resource.text("resourceType") == "DiagnosticReport")
         val (out, within) = results.partition { it.abnormal() }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        val practitionerCard = remember(ui.snapshot, entry) { Directory.practitionerOf(ui.snapshot, entry) }
+        val related = remember(ui.snapshot, entry) { ui.snapshot.relatedTo(entry.id) }
+        val prescribed = remember(entry) { if (entry.category == Category.PRESCRIPTION && entry.resource.text("resourceType") == "MedicationRequest") Prescriptions.lines(entry) else emptyList() }
+        // A record opens on a band tinted with its category (mockup « Consultation », rule 19): its date, its practitioner (which
+        // opens its card), its PDFs and links as pills. A prescription with lines names its prescriber in its own section, below; a PDF one keeps it here.
+        if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner.takeUnless { prescribed.isNotEmpty() }.orEmpty(),
+            onPractitioner = practitionerCard?.takeUnless { prescribed.isNotEmpty() }?.let { c -> { opened = c } },
+            pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0)
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp)
             else if (journal) IconBadge(if (mood != null) moodIcon(mood) else entry.category.icon, entry.category.tone(), 52.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // A mood note is titled "Humeur" and a sleep note names its night under the "Note de sommeil" bar: the category line would repeat it.
-                if (type == null && !(journal && (entry.title == entry.category.addLabel || sleep))) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(title, style = MaterialTheme.typography.headlineMedium)
-                // A prescription names its prescriber in its own section, below.
-                Text(listOf(Dates.display(entry.date), entry.practitioner.takeUnless { entry.category == Category.PRESCRIPTION }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (report) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusTag("${results.size} résultat${if (results.size > 1) "s" else ""}")
-                    if (out.isNotEmpty()) StatusTag("${out.size} hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward)
-                }
+                if (overline) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         val value = if (intake) Vocabulary.intakeStatuses.find { it.code == Clinical.details(entry)["intakeStatus"] }?.label ?: "Statut inconnu" else HealthData.summary(entry)
@@ -342,9 +348,7 @@ private const val RECENT_INTAKES = 5
             if (within.isNotEmpty()) Section(if (out.isEmpty()) "Résultats" else if (within.all { it.flag() == "N" }) "Dans les normes" else "Autres résultats") { ResultsTable(within) }
         }
         if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
-        val prescribed = remember(entry) { if (entry.category == Category.PRESCRIPTION && entry.resource.text("resourceType") == "MedicationRequest") Prescriptions.lines(entry) else emptyList() }
         // Rule 18 of the mockup: a name that has its card opens where it is shown, and no section repeats it as a link.
-        val practitionerCard = remember(ui.snapshot, entry) { Directory.practitionerOf(ui.snapshot, entry) }
         val prescription = prescribed.isNotEmpty()
         // A prescription names its prescriber first (mockup « Détail d'une ordonnance »), then its medications.
         if (prescription && practitionerCard != null) Section("Prescrite par") {
@@ -354,17 +358,21 @@ private const val RECENT_INTAKES = 5
         if (prescription) Section("Médicaments · ${prescribed.size}") {
             PrescriptionLinesList(prescribed, ui.snapshot, entry, enabled = !ui.busy, onOpen = { opened = it }, onStart = { newTreatment = it })
         }
-        Section("Informations") {
-            // An intake's medication and a record's practitioner open their card from their row.
-            val medicationCard = if (intake) Directory.medicationOf(ui.snapshot, entry) else null
-            val lines = listOfNotNull(medicationCard?.let { Triple("Médicament", it.name, it) }) +
-                Clinical.detailLines(entry).filterNot { intake && it.first == "Statut" }.map { Triple(it.first, it.second, null) } + listOfNotNull(
-                if (entry.practitioner.isNotBlank() && !(prescription && practitionerCard != null)) Triple("Professionnel", entry.practitioner, practitionerCard) else null,
-                Triple("Source", listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "), null),
-                if (entry.notes.isNotBlank()) Triple("Notes", entry.notes, null) else null,
-            )
-            lines.forEachIndexed { index, (label, text, card) -> if (index > 0) RowDivider(); ListRow(text, overline = label, strong = false, onClick = card?.let { c -> { opened = c } }) }
+        // What was written (a conclusion, the notes) reads as text in its own card; the short facts follow, label and value on
+        // one line. The date and the practitioner are under the title, and a record entered by hand does not say so.
+        val written = Vocabulary.fields(entry.category).filter { it.kind == FieldKind.LONG_TEXT }.map { it.label }.toSet()
+        val (texts, facts) = Clinical.detailLines(entry).filterNot { intake && it.first == "Statut" }
+            .filterNot { Vocabulary.key(it.second) == Vocabulary.key(entry.title) }.partition { it.first in written }
+        texts.forEach { (label, text) -> Section(label) { ReadText(text) } }
+        // An intake's medication and a record's practitioner open their card from their row (rule 18); the other facts are read only.
+        val medicationCard = if (intake) Directory.medicationOf(ui.snapshot, entry) else null
+        val cards = listOfNotNull(medicationCard?.let { "Médicament" to it }, practitionerCard?.takeUnless { prescription || overline && !journal }?.let { it.kind.label to it })
+        val shown = facts + listOfNotNull(if (entry.source == Source.MANUAL) null else "Source" to listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "))
+        if (cards.isNotEmpty() || shown.isNotEmpty()) Section("Informations") {
+            cards.forEachIndexed { index, (label, c) -> if (index > 0) RowDivider(); ListRow(c.name, overline = label, strong = false, onClick = { opened = c }) }
+            shown.forEachIndexed { index, (label, text) -> if (index > 0 || cards.isNotEmpty()) RowDivider(); FactRow(label, text) }
         }
+        if (entry.notes.isNotBlank()) Section("Notes") { ReadText(entry.notes) }
         if (entry.category == Category.TREATMENT) Section("Prises") {
             val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
             (if (allIntakes) intakes else intakes.take(RECENT_INTAKES)).forEach { e -> ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false,
@@ -375,7 +383,6 @@ private const val RECENT_INTAKES = 5
         }
         // A record links freely to the profile's other records (mockup « Consultation »), read both ways: a new one entered from
         // here starts on its day with its practitioner; an existing one comes from a search, same day first.
-        val related = remember(ui.snapshot, entry) { ui.snapshot.relatedTo(entry.id) }
         // Only a Carnet record adds links; anything else linked to one (an imported measure) shows its links, to open or remove them.
         val linkable = HealthData.isRecord(entry) && relatable(entry)
         if (linkable || related.isNotEmpty()) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
@@ -416,7 +423,8 @@ private const val RECENT_INTAKES = 5
             relatedTo = entry.id, profileId = entry.profileId)
     }
     if (linking) RelatedPicker(remember(ui.snapshot, entry) { HealthData.relatedCandidates(ui.snapshot, entry) },
-        onPick = { vm.relate(entry.id, it.id); linking = false }, onDismiss = { linking = false }, enabled = !ui.busy)
+        onPick = { vm.relate(entry.id, it.id); linking = false }, onDismiss = { linking = false }, enabled = !ui.busy,
+        suggestions = remember(ui.snapshot, entry) { HealthData.linkSuggestions(ui.snapshot, entry) })
     openedRelated?.let { id ->
         ui.snapshot.entries.find { it.id == id }?.let { other -> EntryDetails(other, ui, vm, onDismiss = { openedRelated = null }, onEdit = { editingRelated = other; openedRelated = null }, onAllowNotifications = onAllowNotifications) }
     }

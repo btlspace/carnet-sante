@@ -237,6 +237,59 @@ class HealthDataTest {
         assertEquals(listOf("d1", "d2"), HealthData.dossierChoices(s, visit).map { it.id })
     }
 
+    @Test fun linkSuggestionsWeighSharedLinksDayPractitionerAndDossier() {
+        fun record(id: String, category: Category, date: String, practitioner: String = "", related: List<String> = emptyList()) =
+            Clinical.create("p1", ClinicalInput(category, "Élément $id", date, practitioner = practitioner), id = id, requireResults = false).copy(related = related)
+        val lab = record("lab", Category.LAB, "2026-11-05")
+        val visit = record("visit", Category.CONSULTATION, "2026-11-12", "Dr Martin", related = listOf("lab"))
+        // Linked to the same bilan a week earlier: a hint, not an automatic link.
+        val gp = record("gp", Category.CONSULTATION, "2026-11-05", "Dr Lefèvre", related = listOf("lab"))
+        // Two records of the visit's day: each weighs more for the other.
+        val rx = record("rx", Category.PRESCRIPTION, "2026-11-12")
+        val doc = record("doc", Category.DOCUMENT, "2026-11-12")
+        val follow = record("follow", Category.CONSULTATION, "2025-01-10", "dr martin")
+        val echo = record("echo", Category.EXAM, "2024-09-03")
+        val far = record("far", Category.VACCINE, "2019-02-01")
+        val s = Snapshot(profiles = listOf(profile), entries = listOf(lab, visit, gp, rx, doc, follow, echo, far),
+            dossiers = listOf(Dossier("f1", "p1", "Thyroïde")), links = listOf(Link("f1", "visit"), Link("f1", "echo")))
+        val suggestions = HealthData.linkSuggestions(s, visit, paris)
+        assertEquals(listOf("doc", "rx", "gp"), suggestions.map { it.entry.id })
+        assertEquals(4, suggestions.first { it.entry.id == "rx" }.score)
+        assertEquals(listOf("Même jour"), suggestions.first { it.entry.id == "rx" }.reasons.map { it.label })
+        assertEquals(listOf("Lié à Élément lab", "À 7 jours"), suggestions.first { it.entry.id == "gp" }.reasons.map { it.label })
+        // A shared dossier alone (2) or the practitioner alone (2) stays under the threshold of 3; nothing in common: not suggested.
+        assertFalse(suggestions.any { it.entry.id in setOf("echo", "follow", "far") })
+    }
+
+    @Test fun dateTileAndLinkCounts() {
+        fun record(id: String, date: String, related: List<String> = emptyList()) =
+            Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "C $id", date), id = id, requireResults = false).copy(related = related)
+        assertEquals("12" to "nov.", HealthData.dateTile(record("a", "2026-11-12"), paris))
+        assertEquals("mars" to "2020", HealthData.dateTile(record("b", "2020-03"), paris))
+        assertEquals("2019" to "", HealthData.dateTile(record("c", "2019"), paris))
+        assertEquals("—" to "", HealthData.dateTile(record("d", "2019").copy(date = ""), paris))
+        val s = Snapshot(profiles = listOf(profile), entries = listOf(record("a", "2026-11-12", listOf("b", "c")), record("b", "2020-03", listOf("a")), record("c", "2019")))
+        assertEquals(mapOf("a" to 2, "b" to 1, "c" to 1), HealthData.linkCounts(s))
+    }
+
+    @Test fun listGroupsSearchFilterAndSort() {
+        fun record(id: String, title: String, date: String, practitioner: String = "", pdf: Boolean = false) =
+            Clinical.create("p1", ClinicalInput(Category.CONSULTATION, title, date, practitioner = practitioner), id = id, requireResults = false)
+                .copy(attachmentIds = if (pdf) listOf("d$id") else emptyList())
+        val records = listOf(record("a", "Endocrinologie", "2026-11-12", "Dr Martin", pdf = true), record("b", "Généraliste", "2026-09-03", "Dr Lefèvre"),
+            record("c", "Généraliste", "2025-05-10", "Dr Lefevre"), record("d", "Dermatologie", "2024-01-02"))
+        // « Dr Lefèvre » and « Dr Lefevre » are one practitioner, seen twice: first.
+        assertEquals(listOf("Dr Lefèvre", "Dr Martin"), HealthData.practitioners(records))
+        fun ids(groups: List<Pair<String, List<Entry>>>) = groups.flatMap { g -> g.second.map { it.id } }
+        assertEquals(listOf("a", "b", "c", "d"), ids(HealthData.listGroups(records, Category.CONSULTATION)))
+        assertEquals(listOf("d", "c", "b", "a"), ids(HealthData.listGroups(records, Category.CONSULTATION, sort = HealthData.RecordSort.OLDEST)))
+        assertEquals(listOf("b", "c"), ids(HealthData.listGroups(records, Category.CONSULTATION, query = "generaliste")))
+        assertEquals(listOf("a"), ids(HealthData.listGroups(records, Category.CONSULTATION, withPdf = true)))
+        assertEquals(listOf("a"), ids(HealthData.listGroups(records, Category.CONSULTATION, practitioner = "dr martin")))
+        // By practitioner: one group each, those without one last.
+        assertEquals("Sans soignant", HealthData.listGroups(records, Category.CONSULTATION, sort = HealthData.RecordSort.PRACTITIONER).last().first)
+    }
+
     @Test fun relatedCandidatesSameDayFirst() {
         fun record(id: String, category: Category, date: String, profileId: String = "p1") =
             Clinical.create(profileId, ClinicalInput(category, "Élément $id", date, practitioner = "Dr Martin"), id = id, requireResults = false)
