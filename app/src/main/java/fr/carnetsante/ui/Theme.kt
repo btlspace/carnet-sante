@@ -73,12 +73,13 @@ enum class ThemeMode(val label: String) { SYSTEM("Système"), LIGHT("Clair"), DA
 /** Whether the dark palette is shown: the chosen [ThemeMode], or the phone's when it is [ThemeMode.SYSTEM]. */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
-/** [mode] wins over the phone's setting; the status bar icons follow the palette shown. */
+/** [mode] wins over the phone's setting; the status and navigation bar icons follow the palette shown. */
 @Composable fun CarnetTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
-        (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !dark }
+        // The navigation bar too: with three buttons, the phone's veil behind them is light or dark after this flag, not after the phone's theme.
+        (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } }
     }
     CompositionLocalProvider(LocalDarkTheme provides dark) {
         MaterialTheme(colorScheme = if (dark) CarnetDark else CarnetLight, shapes = CarnetShapes, typography = CarnetType, content = content)

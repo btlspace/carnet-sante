@@ -57,7 +57,7 @@ class HomeDataTest {
         val s = snapshot()
         assertTrue(alerts(s, notificationsOn = false).isEmpty())
         assertTrue(HomeData.tiles(s, "p1", today, paris).isEmpty())
-        assertEquals(IntakeWeek(0, 0, 0), HomeData.intakeWeek(s, "p1", evening))
+        assertEquals(IntakeWeek(0, 0, 0), HomeData.intakeWeek(s, "p1", evening).copy(days = emptyList()))
     }
 
     @Test fun alertsAreOrderedAndCapped() {
@@ -115,7 +115,10 @@ class HomeDataTest {
         val manual = Clinical.create("p1", ClinicalInput(Category.INTAKE, "Paracétamol 1 g", "2026-11-30T12:00:00+01:00", details = mapOf("dose" to "1 g", "intakeStatus" to "completed")))
         val s = snapshot(t, answer("2026-11-27", "08:00", "completed"), answer("2026-11-30", "20:00", "completed"), answer("2026-12-02", "08:00", "completed"),
             answer("2026-12-01", "08:00", "not-done"), manual)
-        assertEquals(IntakeWeek(taken = 3, planned = 14, noted = 5), HomeData.intakeWeek(s, "p1", evening))
+        val week = HomeData.intakeWeek(s, "p1", evening)
+        // The intake noted outside the plan is counted apart: it never enters « 3 sur 14 ».
+        assertEquals(IntakeWeek(taken = 3, planned = 14, noted = 5, extra = 1), week.copy(days = emptyList()))
+        assertEquals(7, week.days.size); assertEquals(3, week.days.sumOf { it.first }); assertEquals(14, week.days.sumOf { it.second })
     }
 
     @Test fun aDoseLaterTodayIsNotPlannedYetUnlessAnswered() {
@@ -123,10 +126,10 @@ class HomeDataTest {
         val bare = snapshot(t)
         val noon = ZonedDateTime.of(today.atTime(12, 0), paris)
         // Six full days of two doses, then today's 08:00: the 20:00 dose is not due yet.
-        assertEquals(IntakeWeek(taken = 0, planned = 13, noted = 0), HomeData.intakeWeek(bare, "p1", noon))
+        assertEquals(IntakeWeek(taken = 0, planned = 13, noted = 0), HomeData.intakeWeek(bare, "p1", noon).copy(days = emptyList()))
         val evening20 = Reminders.dueOn(bare, "p1", today, paris).single { it.scheduled.toLocalTime().toString() == "20:00" }
         val early = snapshot(t, Clinical.create("p1", JournalData.doseInput(evening20, "completed", "2026-12-02T11:30:00+01:00")))
-        assertEquals(IntakeWeek(taken = 1, planned = 14, noted = 1), HomeData.intakeWeek(early, "p1", noon))
+        assertEquals(IntakeWeek(taken = 1, planned = 14, noted = 1), HomeData.intakeWeek(early, "p1", noon).copy(days = emptyList()))
     }
 
     @Test fun todayFollowsTheClock() {

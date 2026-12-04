@@ -64,6 +64,6 @@ object Exercise {
         val all = entries.map { details(it) }
         val cal = all.mapNotNull { it.calories }; val dist = all.mapNotNull { it.distanceMeters?.takeIf { d -> d > 0 } }
         val byType = all.groupBy { it.type }.map { (t, l) -> TypeShare(t, l.size, l.sumOf { it.minutes }) }.sortedByDescending { it.minutes }
-        return Stats(all.size, all.sumOf { it.minutes }, cal.sum().takeIf { it > 0 }, dist.sum().takeIf { it > 0 }, all.size * 7.0 / days.coerceAtLeast(1), byType)
+        return Stats(all.size, all.sumOf { it.minutes }, cal.sum().takeIf { it > 0 }, dist.sum().takeIf { it > 0 }, all.size * 7.0 / days.coerceAtLeast(7), byType)
     }
 }

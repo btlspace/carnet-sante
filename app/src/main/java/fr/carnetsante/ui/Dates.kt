@@ -78,11 +78,14 @@ object Dates {
             when (value.length) {
                 4 -> Year.parse(value).toString()
                 7 -> YearMonth.parse(value).format(month)
-                10 -> LocalDate.parse(value).format(dayFormat)
-                else -> OffsetDateTime.parse(value).atZoneSameInstant(zone).let { "${it.format(dayFormat)} · ${it.format(time)}" }
+                10 -> LocalDate.parse(value).let { first(it.format(dayFormat), it.dayOfMonth) }
+                else -> OffsetDateTime.parse(value).atZoneSameInstant(zone).let { "${first(it.format(dayFormat), it.dayOfMonth)} · ${it.format(time)}" }
             }
         }.getOrElse { value }
     }
+
+    /** « 1er déc. 2026 »: the first of the month is written as it is said. */
+    private fun first(text: String, dayOfMonth: Int): String = if (dayOfMonth == 1 && text.startsWith("1 ")) "1er" + text.drop(1) else text
 
     /** Month heading for the journal, e.g. "Novembre 2026"; partial dates fall back to their year. */
     fun monthHeading(value: String): String = runCatching {

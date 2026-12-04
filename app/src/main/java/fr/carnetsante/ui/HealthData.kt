@@ -216,6 +216,12 @@ object HealthData {
     fun display(type: String?, value: Double, unit: String = "", bare: Boolean = false, decimals: Int = 2): String = when (type) {
         "SleepSession", "ExerciseSession" -> Math.round(value).let { m -> if (m >= 60) "${m / 60} h ${(m % 60).toString().padStart(2, '0')}" else "$m min" }
         "Steps" -> grouped(value) + if (bare) "" else " pas"
+        // Glucose and blood pressure are written in the unit chosen in Réglages; a reading in a unit that does not convert keeps its own.
+        "BloodGlucose", "BloodPressure" -> {
+            val base = if (unit.isBlank()) value else inAppUnit(type, value, unit)
+            if (base == null) { if (bare) number(value, decimals) else "${number(value, decimals)} $unit".trim() }
+            else number(MeasureUnits.shown(type, base), maxOf(MeasureUnits.decimals(type) ?: 0, if (MeasureUnits.shown(type, 1.0) == 1.0) decimals else 0)).let { if (bare) it else "$it ${MeasureUnits.unit(type)}" }
+        }
         else -> if (bare) number(value, decimals) else "${number(value, decimals)} $unit".trim()
     }
 
@@ -232,7 +238,7 @@ object HealthData {
         if (type == "ExerciseSession") exerciseSummary(entry).takeIf { it.isNotBlank() }?.let { return it }
         return when {
             value != null -> display(type, value, Clinical.unit(entry))
-            parts.size == 2 -> "${number(parts[0])} / ${number(parts[1])} mmHg"
+            parts.size == 2 -> "${display("BloodPressure", parts[0], bare = true)} / ${display("BloodPressure", parts[1], bare = true)} ${MeasureUnits.unit("BloodPressure")}"
             else -> Clinical.summary(entry)
         }
     }

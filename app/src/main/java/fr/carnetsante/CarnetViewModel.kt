@@ -62,6 +62,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val health = HealthSync(application)
     val lockSettings = LockSettings(application)
     val themeSettings = ThemeSettings(application)
+    val unitSettings = UnitSettings(application)
     val backups = BackupStore(application)
     val onboarding = OnboardingSettings(application)
     val demo = DemoSettings(application)
@@ -69,6 +70,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val scheduler = ReminderScheduler(application, reminders)
     /** What the widgets note and show outside the vault (moods waiting, doses of the day already answered). */
     private val quickStore = QuickStore(application)
+    /** The profile shown last, found again after the app was stopped. An identifier drawn at random: it says nothing of the person. */
+    private val lastProfile = application.getSharedPreferences("carnet_settings", android.content.Context.MODE_PRIVATE)
+    private fun lastProfileKey(demoOn: Boolean) = if (demoOn) "last_profile_demo" else "last_profile"
     private val mutableUi = MutableStateFlow(UiState())
     val ui = mutableUi.asStateFlow()
     private val mutableOutput = MutableStateFlow<OutputFile?>(null)
@@ -119,7 +123,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     // notifications belong to the real carnet: they wait while the demo is open.
                     merged = demoOn || mergeAnswers(repo)
                     if (expected != epoch) return@withLock
-                    val selected = ui.value.selectedProfile.takeIf { id -> repo.state.value.profiles.any { it.id == id } } ?: repo.state.value.profiles.firstOrNull()?.id.orEmpty()
+                    val known = repo.state.value.profiles.map { it.id }
+                    val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
                     mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn)
                     observe(repo)
                     withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) keys.deleteDemo() }
@@ -341,7 +346,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-    fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id) }; closeViewer() }
+    fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id) }; closeViewer()
+        lastProfile.edit().putString(lastProfileKey(ui.value.demo), id).apply()
+    }
     fun saveProfile(profile: Profile) = runTask(done = { "Profil enregistré" }) { repo ->
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
@@ -363,7 +370,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         runTask(done = { Feedback.saved(input.category, prior != null, appointment) }) { repo -> storeEntry(repo, input, prior, extras) }
         return true
     }
-    private suspend fun storeEntry(repo: VaultRepository, input: ClinicalInput, prior: Entry?, extras: EntryExtras) {
+    private suspend fun storeEntry(repo: VaultRepository, given: ClinicalInput, prior: Entry?, extras: EntryExtras) {
+        // A reminder counts its doses from the moment it is switched on, not from the morning of that day.
+        val input = Reminders.stamped(prior, given, java.time.OffsetDateTime.now())
         // Taken from the form at once (this runs before the caller closes it), so that dismissing the form does not wipe them mid-save.
         mutableUi.update { s -> s.copy(formPdfs = s.formPdfs.filterNot { p -> extras.pdfs.any { it === p } }) }
         val entry = try {

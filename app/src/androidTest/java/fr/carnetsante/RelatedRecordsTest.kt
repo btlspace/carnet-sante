@@ -35,9 +35,9 @@ class RelatedRecordsTest {
                 else EntryForm(null, c, onDismiss = {}, initialInput = HealthData.linkedInput(visit, c), onSave = { saved = it })
             }
         }
-        compose.onNodeWithText("ÉLÉMENTS LIÉS").assertIsDisplayed()
+        compose.onNodeWithText("Éléments liés").assertIsDisplayed()
         compose.onNodeWithText("Ajouter une ordonnance, un examen…").performClick()
-        compose.onNodeWithText("AUTRES").assertExists()
+        compose.onNodeWithText("Autres").assertExists()
         compose.onNodeWithText("Ordonnance").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(Category.PRESCRIPTION, adding) }
         // The practitioner comes from the consultation.
@@ -150,7 +150,7 @@ class RelatedRecordsTest {
         compose.runOnIdle { assertTrue(snapshot.related("visit", "rx")) }
         // The sheet closes; the linked row says it is from the same day.
         compose.onNodeWithText("Chercher dans le carnet").assertDoesNotExist()
-        compose.onNodeWithText("ÉLÉMENTS LIÉS · 1").assertIsDisplayed()
+        compose.onNodeWithText("Éléments liés · 1").assertIsDisplayed()
         compose.onNodeWithText("Même jour").assertIsDisplayed()
         // While the app is busy the link stays: a long press opens no menu.
         compose.runOnIdle { busy = true }
@@ -162,6 +162,6 @@ class RelatedRecordsTest {
         compose.onNodeWithText("Retirer le lien").assertIsEnabled().performClick()
         compose.runOnIdle { assertFalse(snapshot.related("visit", "rx")) }
         compose.onNodeWithText("Ordonnance · Lévothyrox").assertDoesNotExist()
-        compose.onNodeWithText("ÉLÉMENTS LIÉS").assertIsDisplayed()
+        compose.onNodeWithText("Éléments liés").assertIsDisplayed()
     }
 }

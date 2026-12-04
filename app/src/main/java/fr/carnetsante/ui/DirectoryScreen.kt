@@ -142,7 +142,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     // While a save is running the card may have no key yet: the last one shown stays open meanwhile.
     val last = remember { arrayOfNulls<DirectoryCard>(1) }
     openedKey?.let { key -> (cards.find { it.key == key }?.also { last[0] = it } ?: last[0]?.takeIf { ui.busy })?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { if (openKey != null && openedKey == openKey) onBack() else openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) } }
-    if (adding) DirectoryForm(null, kind, ui.selectedProfile, onDismiss = { adding = false }) { item, _ -> vm.saveDirectoryItem(item); adding = false; openedKey = item.id }
+    if (adding) DirectoryForm(null, kind, ui.selectedProfile, ui.snapshot.directory, animal = animal, onDismiss = { adding = false }) { item, _ -> vm.saveDirectoryItem(item); adding = false; openedKey = item.id }
 }
 
 /**
@@ -179,7 +179,6 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     var starting by remember { mutableStateOf<ClinicalInput?>(null) }
     var stopping by remember { mutableStateOf<Entry?>(null) }
     var taking by remember { mutableStateOf<Entry?>(null) }
-    var allIntakes by remember { mutableStateOf(false) }
     // The card's history: [history] the category chosen, null for all of them.
     var historyOpen by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf<Category?>(null) }
@@ -209,10 +208,11 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         }
         if (card.kind != DirectoryKind.MEDICATION) {
             val phone = item?.phone.orEmpty(); val email = item?.email.orEmpty(); val address = item?.address.orEmpty(); val website = item?.website.orEmpty()
-            val call = { runCatching { uri.openUri("tel:" + phone.filter { it.isDigit() || it == '+' }) }; Unit }
-            val write = { runCatching { uri.openUri("mailto:$email") }; Unit }
-            val route = { runCatching { uri.openUri("geo:0,0?q=" + java.net.URLEncoder.encode(address.replace('\n', ' '), "UTF-8")) }; Unit }
-            val visit = { runCatching { uri.openUri(website) }; Unit }
+            val open = { link: String, missing: String -> openOrSay(context, uri, link, missing) }
+            val call = { open("tel:" + phone.filter { it.isDigit() || it == '+' }, "Aucune application de téléphone sur cet appareil.") }
+            val write = { open("mailto:$email", "Aucune application d'e-mail sur cet appareil.") }
+            val route = { open("geo:0,0?q=" + java.net.URLEncoder.encode(address.replace('\n', ' '), "UTF-8"), "Aucune application de cartes sur cet appareil.") }
+            val visit = { open(website, "Aucun navigateur pour ouvrir ce lien.") }
             val site = Directory.siteName(website)
             val quick = listOfNotNull(
                 (Icons.Outlined.Call to "Appeler" to call).takeIf { phone.isNotBlank() }, (Icons.Outlined.Email to "Écrire" to write).takeIf { email.isNotBlank() },
@@ -292,7 +292,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             if (item == null) CompleteCard(card.kind, ui.busy) { editing = true }
         }
         // A medication shows its intakes, the prescriptions that name it and its past treatments; other cards, every record that names them.
-        if (card.kind == DirectoryKind.MEDICATION) MedicationHistory(card, allIntakes, onToggle = { allIntakes = !allIntakes }, onOpen = { detailId = it.id })
+        if (card.kind == DirectoryKind.MEDICATION) MedicationHistory(card, onOpen = { detailId = it.id })
         // Other cards: one row per category with its latest record, opening the card's history (mockup « Fiche d'un soignant »).
         if (card.kind != DirectoryKind.MEDICATION) {
             val groups = remember(card.entries) { byCategory(card.entries) }
@@ -317,7 +317,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             }
         }
     }
-    if (editing) DirectoryForm(card, card.kind, card.profileId, onDismiss = { editing = false }) { saved, former -> vm.saveDirectoryItem(saved, former); editing = false; onKey(saved.id) }
+    if (editing) DirectoryForm(card, card.kind, card.profileId, ui.snapshot.directory, onDismiss = { editing = false }) { saved, former -> vm.saveDirectoryItem(saved, former); editing = false; onKey(saved.id) }
     stockDialog?.let { refill ->
         StockDialog(refill, item?.form.orEmpty(), onDismiss = { stockDialog = null }) { quantity ->
             val event = StockEvent(date = fhirDateTime(OffsetDateTime.now(ZoneId.systemDefault())), quantity = quantity, refill = refill)
@@ -383,7 +383,7 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
         OutlinedTextField(query, { query = it }, placeholder = { Text("Titre, motif, notes…") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
             trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } }) else null,
             singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth())
-        if (categories.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (categories.size > 1) SlidingRow {
             categories.forEach { c ->
                 val on = category == c
                 FilterChip(selected = on, onClick = { category = if (on) null else c }, label = { Text(c.label) },
@@ -445,7 +445,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
 }
 
 /** New card ([card] null) or completing one. Only the name is required; a practitioner can become a facility and back. */
-@Composable fun DirectoryForm(card: DirectoryCard?, initialKind: DirectoryKind, profileId: String, onDismiss: () -> Unit, onSave: (DirectoryItem, String) -> Unit) {
+@Composable fun DirectoryForm(card: DirectoryCard?, initialKind: DirectoryKind, profileId: String, existing: List<DirectoryItem>, animal: Boolean = card?.animal ?: false, onDismiss: () -> Unit, onSave: (DirectoryItem, String) -> Unit) {
     val prior = card?.item
     var kind by remember { mutableStateOf(prior?.kind ?: initialKind) }
     var name by remember { mutableStateOf(prior?.name ?: card?.name.orEmpty()) }
@@ -467,6 +467,16 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
         if (name.isBlank()) { error = "Indiquez un nom."; return }
         val days = alertDays.trim().toIntOrNull()
         if (kind == DirectoryKind.MEDICATION && (days == null || days !in 0..365)) { error = "Alerte : un nombre de jours entre 0 et 365."; return }
+        // The same rule as Directory.validate, said here so that the form stays open with what was typed: people and animals ([animal]) each have their own cards.
+        val mine = (listOf(name) + prior?.aliases.orEmpty()).map { Directory.key(it) }.filter { it.isNotEmpty() }.toSet()
+        val twin = existing.firstOrNull { other ->
+            other.id != prior?.id && (if (kind == DirectoryKind.MEDICATION) other.kind == DirectoryKind.MEDICATION && other.profileId == profileId
+            else other.kind != DirectoryKind.MEDICATION && other.animal == animal) && Directory.keys(other).any { it in mine }
+        }
+        if (twin != null) { error = "Une fiche porte déjà ce nom : ${twin.name}. Changez le nom, ou complétez cette fiche-là."; return }
+        if (kind != DirectoryKind.MEDICATION && phone.isNotBlank() && (phone.any { !it.isDigit() && it !in " .-+()" } || phone.count { it.isDigit() } < 3)) {
+            error = "Téléphone : des chiffres seulement, par exemple 01 23 45 67 89."; return
+        }
         if (email.isNotBlank() && !email.trim().matches(Regex("[^@\\s]+@[^@\\s]+"))) { error = "Adresse e-mail invalide."; return }
         val link = if (kind == DirectoryKind.MEDICATION || website.isBlank()) "" else Directory.webLink(website) ?: run { error = "Lien invalide : collez l'adresse de la page, par exemple doctolib.fr/…"; return }
         val base = prior ?: DirectoryItem(kind = kind, name = name, profileId = profileId, animal = card?.animal ?: false)
@@ -475,9 +485,10 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
     }
     FullScreenDialog(if (card == null) "Nouvelle fiche" else "Compléter la fiche", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
+        val changed = LocalFormChanged.current
         if (kind != DirectoryKind.MEDICATION) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION).forEachIndexed { index, k ->
-                SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(k.label) }
+                SegmentedButton(selected = kind == k, onClick = { if (kind != k) changed(); kind = k }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(k.label) }
             }
         }
         Field(when (kind) { DirectoryKind.PRACTITIONER -> "Nom (par exemple Dr Martin)"; DirectoryKind.ORGANIZATION -> "Nom de l'établissement"; DirectoryKind.MEDICATION -> "Nom, tel qu'écrit sur la boîte" },
@@ -496,7 +507,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
             }
         }
         if (kind != DirectoryKind.MEDICATION) {
-            Field("Téléphone", phone, { phone = it }, keyboard = KeyboardType.Phone)
+            Field("Téléphone", phone, { phone = it; error = "" }, keyboard = KeyboardType.Phone)
             Field("E-mail", email, { email = it; error = "" }, keyboard = KeyboardType.Email)
             Field("Adresse", address, { address = it }, 2)
             Field("Site ou page de rendez-vous", website, { website = it; error = "" }, keyboard = KeyboardType.Uri,
@@ -514,7 +525,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
     val unit = Directory.forms.find { it.code == form }?.label?.lowercase() ?: "unités"
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (refill) "Nouvelle boîte" else "Combien en reste-t-il ?") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(if (refill) "Nombre de $unit dans la boîte" else "Nombre de $unit restants", text, { text = it }, keyboard = KeyboardType.Decimal)
+            Field(if (refill) "Contenu de la boîte ($unit)" else "Nombre restant ($unit)", text, { text = it }, keyboard = KeyboardType.Decimal)
             Text(if (refill) "S'ajoute au stock actuel." else "Remplace le compte précédent. Les prises notées ensuite le feront baisser.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -578,23 +589,17 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
     ActionItem(Icons.Outlined.FolderOpen, "Documents, dossiers et liens", "Ce qui est joint à ce traitement", enabled = enabled, onClick = onRecord)
 }
 
-/** How many intakes a medication's page shows before « Voir les N prises ». */
-private const val RECENT_INTAKES = 5
-
 /** The rest of a medication's page: its last intakes, the prescriptions that name it (« Prescrit sur ») and its past treatments (« Avant »). */
-@Composable private fun MedicationHistory(card: DirectoryCard, all: Boolean, onToggle: () -> Unit, onOpen: (Entry) -> Unit) {
+@Composable private fun MedicationHistory(card: DirectoryCard, onOpen: (Entry) -> Unit) {
     val intakes = MedicationPage.intakes(card)
     if (intakes.isNotEmpty()) Section("Dernières prises") {
-        (if (all) intakes else intakes.take(RECENT_INTAKES)).forEachIndexed { index, e ->
-            if (index > 0) RowDivider()
+        LimitedRows(intakes.take(200), "prises") { e ->
             ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false, onClick = { onOpen(e) }, chevron = false, trailing = { IntakeTag(e) })
         }
-        if (intakes.size > RECENT_INTAKES) { RowDivider(); ActionItem(Icons.Outlined.History, if (all) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises", onClick = onToggle) }
     }
     val prescriptions = MedicationPage.prescriptions(card)
     if (prescriptions.isNotEmpty()) Section("Prescrit sur") {
-        prescriptions.take(30).forEachIndexed { index, p ->
-            if (index > 0) RowDivider()
+        LimitedRows(prescriptions.take(60), "ordonnances") { p ->
             val line = MedicationPage.line(p, card)
             ListRow("Ordonnance du ${Dates.display(p.date, short = true)}", supporting = listOfNotNull(p.practitioner.ifBlank { null }, line?.let(Prescriptions::summary)?.ifBlank { null }).joinToString(" · ").ifBlank { null },
                 onClick = { onOpen(p) }, leading = { CategoryBadge(Category.PRESCRIPTION, 36.dp) })
@@ -602,8 +607,7 @@ private const val RECENT_INTAKES = 5
     }
     val past = MedicationPage.treatments(card).second
     if (past.isNotEmpty()) Section("Avant") {
-        past.take(30).forEachIndexed { index, t ->
-            if (index > 0) RowDivider()
+        LimitedRows(past.take(60), "anciens traitements") { t ->
             val d = Clinical.details(t)
             val span = listOfNotNull(Dates.display(t.date, short = true), d["endDate"]?.takeIf { it.isNotBlank() }?.let { Dates.display(it, short = true) }).joinToString(" au ")
             ListRow(MedicationPage.howTaken(t) ?: "Dose non précisée", supporting = listOfNotNull(span, t.practitioner.ifBlank { null }).joinToString(" · "), onClick = { onOpen(t) },

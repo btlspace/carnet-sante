@@ -14,7 +14,7 @@ class MoodFormTest {
     @Test fun pickingASmileyAndACommentProducesAMood() {
         var saved: ClinicalInput? = null
         compose.setContent { CarnetTheme { MoodForm(null, null, onDismiss = {}, onSave = { saved = it }) } }
-        compose.onNodeWithContentDescription("Content").performClick()
+        compose.onNodeWithContentDescription("Bien").performClick()
         compose.onNodeWithText("Commentaire").performScrollTo().performTextInput("Bonne journée")
         compose.onNodeWithText("Enregistrer").performClick()
         compose.runOnIdle {

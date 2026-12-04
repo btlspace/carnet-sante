@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -48,6 +49,8 @@ import fr.carnetsante.core.*
     var editing by remember { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
     val directory = directoryName?.let { DirectoryKind.valueOf(it) }
+    // Kept here, above the pages opened from the list: coming back finds the list where it was left.
+    val listState = rememberLazyListState()
     BackHandler(enabled = category != null || dossiers || directory != null) { if (dossiers) dossiers = false else if (directory != null) directoryName = null else categoryName = null }
     when {
         dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })
@@ -59,7 +62,6 @@ import fr.carnetsante.core.*
             // The bottom padding leaves the last card clear of the "Ajouter" button.
             val filter = filterName?.let { Category.valueOf(it) }
             val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter) { historyOf(ui, filter) } else null
-            val listState = rememberLazyListState()
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
                 item("title") { ScreenTitle("Carnet de santé") }
                 item("view") {
@@ -73,7 +75,7 @@ import fr.carnetsante.core.*
             }
             // Above the title and the Résumé / Historique switch (2 items); the track stops above the « Ajouter » button.
             if (timeline != null) DateScrubber(listState, remember(timeline) { timeline.marks(lead = 2) }, Modifier.padding(bottom = 88.dp))
-            AddFab({ adding = true }, Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
+            HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
     if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it },
@@ -156,14 +158,17 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
         Category.TREATMENT -> (if (current.size > 1) "Traitements en cours" else "Traitement en cours") to "Aucun traitement en cours"
         else -> (if (current.size > 1) "Antécédents actuels" else "Antécédent actuel") to "Aucun antécédent actuel"
     }
+    // Under « gravité élevée » only the severe allergies are named; the others are counted.
+    val named = if (severe) current.filter { Clinical.details(it)["criticality"] == "high" } else current
+    val others = current.size - named.size
     val detail = when {
-        severe -> "gravité élevée"
-        category == Category.TREATMENT && current.size == 1 -> Clinical.details(current.single()).let { d -> listOfNotNull(d["dose"], d["frequency"]).filter { it.isNotBlank() }.joinToString(", ") }
+        severe -> "gravité élevée" + if (others > 0) " · $others autre${if (others > 1) "s" else ""}" else ""
+        category == Category.TREATMENT && current.size == 1 -> Clinical.details(current.single()).let { d -> listOfNotNull(d["dose"], d["frequency"]).filter { it.isNotBlank() }.joinToString(" · ") }
         else -> ""
     }
     if (current.isEmpty()) ListRow(none, overline = category.label, onClick = onClick, strong = false, leading = { IconBadge(category.icon, tone) })
     else ListRow(
-        current.take(3).joinToString(", ") { it.title } + if (current.size > 3) "…" else "", onClick = onClick,
+        named.take(3).joinToString(", ") { it.title } + if (named.size > 3) "…" else "", onClick = onClick,
         overline = listOf(heading, detail).filter { it.isNotBlank() }.joinToString(" · "), leading = { IconBadge(category.icon, tone) },
     )
 }
@@ -208,7 +213,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     val present = history.present
     val active = history.active
     if (present.size > 1) item("history-filters") {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SlidingRow(Modifier.fillMaxWidth()) {
             FilterChip(selected = active == null, onClick = { onFilter(null) }, label = { Text("Tout") }, leadingIcon = if (active == null) { { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) } } else null)
             present.forEach { c ->
                 FilterChip(selected = active == c, onClick = { onFilter(if (active == c) null else c) }, label = { Text(c.label) },
@@ -258,7 +263,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
         val abnormal = if (entry.category == Category.LAB) Clinical.results(entry).count { it.abnormal() } else 0
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("${day(entry)} · ${entry.category.addLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            MiddleText(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             val detail = listOf(if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), entry.practitioner, if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "").filter { it.isNotBlank() }.joinToString(" · ")
             if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (abnormal > 0) StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward, Modifier.padding(top = 4.dp))
@@ -274,7 +279,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         CategoryBadge(entry.category, 24.dp)
         Column(Modifier.weight(1f)) {
-            Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            MiddleText(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             val abnormal = if (entry.category == Category.LAB) Clinical.results(entry).count { it.abnormal() } else 0
             val detail = listOf(if (abnormal > 0) "$abnormal hors normes" else if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "")
                 .filter { it.isNotBlank() }.joinToString(" · ")
@@ -412,7 +417,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         DateTile(entry)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(entry.title.ifBlank { entry.category.addLabel }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            MiddleText(entry.title.ifBlank { entry.category.addLabel }, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             if (supporting.isNotEmpty()) Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (entry.attachmentIds.isNotEmpty() || links > 0) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -448,7 +453,7 @@ private const val LIST_TOOLS_FROM = 4
             singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SlidingRow {
             var menu by remember { mutableStateOf(false) }
             Box {
                 FilterChip(selected = false, onClick = { menu = true }, label = { Text(sort.label) },
@@ -489,8 +494,9 @@ private fun emptyText(category: Category) = when (category) {
 @OptIn(ExperimentalMaterial3Api::class)
 /** « Ajouter au carnet »: a PDF, an upcoming appointment ([onAppointment], a consultation dated ahead), or a record of a category. */
 @Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Opened whole and scrollable: half open, its last rows sat under the system's navigation bar and could not be reached.
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au carnet", style = MaterialTheme.typography.titleLarge)
             if (showPdf) CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

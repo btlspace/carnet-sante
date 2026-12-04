@@ -22,7 +22,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Five faces from "Très triste" to "Joyeux", each in its own colour ([moodTone]). The chosen one is filled, larger
+ * Five faces from "Très mal" to "Très bien", each in its own colour ([moodTone]). The chosen one is filled, larger
  * (56 dp drawn over its 52 dp slot) and ringed, and its label is shown below the row, so the choice never rests on
  * colour alone. Without [showPrompt] nothing is shown below the row until a face is chosen, for a card whose title
  * already asks the question.
@@ -79,7 +79,8 @@ import java.time.LocalTime
 
     FullScreenDialog(if (prior == null) "Nouvelle humeur" else "Modifier l'humeur", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
-        CarnetCard { Box(Modifier.padding(16.dp)) { MoodPicker(level, { level = it; error = "" }) } }
+        val changed = LocalFormChanged.current
+        CarnetCard { Box(Modifier.padding(16.dp)) { MoodPicker(level, { if (it != level) changed(); level = it; error = "" }) } }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField("Date", day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1.5f), short = true)
             TimeField("Heure", time, { time = it; error = "" }, Modifier.weight(1f))

@@ -161,13 +161,13 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 }
             } else key(ui.selectedProfile, tab) {
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
-                else tabStates.SaveableStateProvider(tabKey) {
+                else tabStates.SaveableStateProvider(tabKey) { Entering(Modifier.fillMaxSize()) {
                     when (ShellTabs.valid(tab)) {
                         ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING })
                         ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null })
                         else -> RecordsScreen(ui, vm, pick, onAllowNotifications)
                     }
-                }
+                } }
             }
         } }
     } }
@@ -245,7 +245,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
     val count = { p: Profile -> ui.snapshot.entries.count { it.profileId == p.id && it.active }.let { "$it élément${if (it > 1) "s" else ""}" } }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.let { current ->
                 Surface(onClick = onOpenProfile, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium,
@@ -295,7 +295,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             // Inside a category every badge would be the same: it is only shown in mixed lists.
             if (showCategory) { CategoryBadge(entry.category); Spacer(Modifier.width(14.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                MiddleText(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 val detail = HealthData.subtitle(entry)
                 Text(listOf(Dates.display(entry.date, short = true), detail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

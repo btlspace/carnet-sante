@@ -98,7 +98,7 @@ import fr.carnetsante.core.*
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CategoryBadge(e.category, 36.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        MiddleText(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                         Text(Dates.display(e.date, short = true), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Checkbox(checked = linked, onCheckedChange = null)
@@ -119,7 +119,7 @@ import fr.carnetsante.core.*
 /** The categories a record created from the dossier [title] can have. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun NewRecordSheet(title: String, onDismiss: () -> Unit, onCategory: (Category) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text("Ajouter à « $title »", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             HealthData.addableCategories.forEach { c ->

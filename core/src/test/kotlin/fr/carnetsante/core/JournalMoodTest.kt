@@ -19,7 +19,7 @@ class JournalMoodTest {
         assertEquals(mapOf("stress" to 7, "fatigue" to 3), Journal.factors(e))
         assertTrue(r.array("category").toString().contains("survey"))
         assertEquals("Journée chargée", r.array("note")[0].jsonObject.text("text"))
-        assertEquals("Content", Clinical.summary(e))
+        assertEquals("Bien", Clinical.summary(e))
         assertEquals("", e.healthType)
     }
     @Test fun secondlessDatesAreStoredWithSeconds() {

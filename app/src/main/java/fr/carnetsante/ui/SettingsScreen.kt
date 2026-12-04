@@ -33,11 +33,13 @@ import fr.carnetsante.health.HealthChoices
     val screenshots by vm.lockSettings.allowScreenshots.collectAsStateWithLifecycle()
     val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
     val backup by vm.backups.state.collectAsStateWithLifecycle()
+    // Kept above the Health Connect page: coming back finds the settings where they were left.
+    val scroll = rememberScrollState()
     if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         SubHeader("Réglages", onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 
             Section("Sauvegarde et données") {
                 val today = java.time.LocalDate.now()
@@ -48,7 +50,9 @@ import fr.carnetsante.health.HealthChoices
                     Column(Modifier.weight(1f)) {
                         Text(BackupPolicy.lastLabel(backup, today), style = MaterialTheme.typography.titleMedium)
                         val changes = backup.changes
-                        Text(if (changes == 0) "Aucune modification depuis" else "$changes modification${if (changes > 1) "s" else ""} depuis",
+                        val never = BackupPolicy.lastLabel(backup, today).startsWith("Aucune")
+                        Text(if (changes == 0) { if (never) "Rien à sauvegarder pour l'instant" else "Aucune modification depuis" }
+                            else "$changes modification${if (changes > 1) "s" else ""} ${if (never) "à sauvegarder" else "depuis"}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -69,6 +73,12 @@ import fr.carnetsante.health.HealthChoices
                 }
                 // The bar of an opened page has no lock (rule 6): the settings keep their own.
                 ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", "Le déverrouillage Android sera demandé", onClick = vm::lock)
+                // The carnet opens with the phone's own lock: its settings are one tap away.
+                val context = androidx.compose.ui.platform.LocalContext.current
+                ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, "Verrouillage du téléphone", "Code, schéma ou empreinte, dans les réglages Android") {
+                    val opened = runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+                    if (!opened) vm.message("Ouvrez les réglages Android, puis Sécurité.")
+                }
                 RowDivider()
                 ListRow("Captures d'écran", strong = false, leading = { SettingIcon(Icons.Outlined.Screenshot) },
                     supporting = if (screenshots) "Autorisées" else "Bloquées",
@@ -104,6 +114,17 @@ import fr.carnetsante.health.HealthChoices
                     Text("Thème", style = MaterialTheme.typography.labelLarge)
                     ThemeChoice(theme, vm.themeSettings::set)
                     Text(if (theme == ThemeMode.SYSTEM) "Suit le réglage clair ou sombre du téléphone." else "Le même thème partout, quel que soit le réglage du téléphone.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Section("Unités") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Glycémie", style = MaterialTheme.typography.labelLarge)
+                    UnitChoice(GlucoseUnit.entries.map { it.label }, GlucoseUnit.entries.indexOf(MeasureUnits.glucose)) { vm.unitSettings.set(GlucoseUnit.entries[it]) }
+                    Text("Tension artérielle", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    UnitChoice(PressureUnit.entries.map { it.label }, PressureUnit.entries.indexOf(MeasureUnits.pressure)) { vm.unitSettings.set(PressureUnit.entries[it]) }
+                    Text("Au départ, les unités du pays réglé sur le téléphone. Le carnet garde les mêmes valeurs : seules la saisie et la lecture changent (12,5 / 8 cmHg s'écrit 125 / 80 mmHg).",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -197,6 +218,15 @@ import fr.carnetsante.health.HealthChoices
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, mode ->
             SegmentedButton(selected = mode == selected, onClick = { onSelect(mode) }, shape = SegmentedButtonDefaults.itemShape(index, options.size)) { Text(mode.label) }
+        }
+    }
+}
+
+/** One unit among [labels], as the theme choice. */
+@Composable private fun UnitChoice(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        labels.forEachIndexed { index, label ->
+            SegmentedButton(selected = index == selected, onClick = { onSelect(index) }, shape = SegmentedButtonDefaults.itemShape(index, labels.size)) { Text(label) }
         }
     }
 }

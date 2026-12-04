@@ -48,11 +48,13 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
         onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), sex, kind, icon, if (animal) kindOf.trim() else ""))
     }
     FullScreenDialog(if (prior == null) "Nouveau profil" else "Modifier le profil", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        // On top, as in every form.
+        if (error.isNotEmpty()) Notice(error, error = true)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ProfileAvatar(name.ifBlank { "?" }, 64.dp, icon = icon)
             Column {
                 Text(name.ifBlank { if (animal) "Nouvel animal" else "Nouveau membre" }, style = MaterialTheme.typography.titleLarge)
-                Text(birth?.let { "${Dates.age(it.toString())} · né(e) le ${Dates.display(it.toString())}" } ?: "Date de naissance facultative",
+                Text(birth?.let { "${Dates.age(it.toString())} · naissance le ${Dates.display(it.toString())}" } ?: "Date de naissance facultative",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -81,7 +83,6 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
             supporting = partialBirth?.let { "Date importée incomplète ($it) : choisissez une date pour la préciser." } ?: "Dans le calendrier, touchez le mois et l'année en haut pour changer d'année, ou le crayon pour saisir la date.")
         ChoiceField("Sexe (facultatif)", if (animal && gender == "other") "unknown" else gender, if (animal) animalSexes else sexes) { gender = it }
         Notice("Tous les profils de ce téléphone s'ouvrent avec le même déverrouillage.")
-        if (error.isNotEmpty()) Notice(error, error = true)
     }
 }
 
@@ -174,8 +175,11 @@ private fun practitionerLabel(c: Category) = when (c) {
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var professional by remember { mutableStateOf(prior?.practitioner ?: initialInput?.practitioner ?: initialPractitioner) }
     var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
-    var value by remember { mutableStateOf(prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty()) }
-    var second by remember { mutableStateOf(prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty()) }
+    // A glucose or a blood pressure is typed in the unit chosen in Réglages: what is stored (mg/dL, mmHg) is shown in it.
+    var value by remember { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty())) }
+    var second by remember { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty())) }
+    // What the form showed first: untouched, the stored values are saved as they were, not converted back from a rounded display.
+    val shownFirst = remember { value to second }
     var details by remember { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
     var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by remember { mutableStateOf("") }
@@ -204,7 +208,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     // The form of an appointment (mockup « Saisie d'un rendez-vous »), chosen when it opens: one to book, or a consultation
     // dated today or later. A past consultation keeps the consultation form.
     val appointmentForm = remember { visit && (toBook || bookNow || (startDate != null && precision == Precision.DAY && !day.isBefore(LocalDate.now()))) }
-    val appointment = visit && (toBook || (precision == Precision.DAY && !day.isBefore(LocalDate.now())))
+    // A consultation noted today (one comes out of the practice) stays a consultation: only a later day turns its form into an appointment's.
+    val appointment = visit && (toBook || (precision == Precision.DAY && (day.isAfter(LocalDate.now()) || (appointmentForm && !day.isBefore(LocalDate.now())))))
     // The practitioner whose card gave the title (« Repris de la fiche de Dr Martin »), while it is unchanged.
     var titleFrom by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingLinks by remember { mutableStateOf(emptySet<String>()) }
@@ -228,6 +233,34 @@ private fun practitionerLabel(c: Category) = when (c) {
         else -> if (numeric) metric.label else ""
     }
     fun save() {
+        val today = LocalDate.now()
+        if (title.isBlank() && defaultTitle().isBlank() && !prescription) {
+            error = when (category) {
+                Category.ALLERGY -> "Indiquez l'allergène."; Category.VACCINE -> "Indiquez le vaccin."; Category.TREATMENT -> "Indiquez le médicament."
+                Category.CONDITION -> "Indiquez l'antécédent."; Category.EXAM -> "Indiquez l'intitulé de l'examen."; else -> "Indiquez un titre."
+            }
+            return
+        }
+        // A year or a month typed by hand: four digits, not before 1900, and not in the future for what already happened.
+        if (!numeric && !(visit && toBook) && precision != Precision.DAY) {
+            val y = year.trim().toIntOrNull()
+            if (y == null || year.trim().length != 4 || y < 1900) { error = "Indiquez l'année sur quatre chiffres (par exemple ${today.year})."; return }
+            val ahead = if (precision == Precision.YEAR) y > today.year else java.time.YearMonth.of(y, month.toIntOrNull()?.coerceIn(1, 12) ?: 1) > java.time.YearMonth.from(today)
+            if (ahead && !visit) { error = "Cette date est dans le futur."; return }
+        }
+        if (category == Category.VACCINE) Dates.parseDay(details["nextDose"].orEmpty())?.let { next ->
+            val injected = if (precision == Precision.DAY) day else null
+            if (injected != null && !next.isAfter(injected)) { error = "Le prochain rappel doit être après la date d'injection."; return }
+        }
+        if (visit && toBook && title.isBlank() && professional.isBlank()) { error = "Indiquez le soignant ou l'objet du rendez-vous à prendre."; return }
+        if (numeric) MeasureEntry.check(measure, value, second)?.let { error = it; return }
+        // « 12,5 / 8 » as it is said in France (centimetres of mercury) is saved in mmHg: 125 / 80.
+        val untouched = prior != null && measure == prior.healthType && (value to second) == shownFirst
+        val (first, other) = when {
+            untouched -> (Clinical.value(prior!!)?.toString() ?: Clinical.componentQuantities(prior).firstOrNull()?.text("value")).orEmpty() to Clinical.componentQuantities(prior).getOrNull(1)?.text("value").orEmpty()
+            numeric -> MeasureEntry.normalized(measure, value, second)
+            else -> value to second
+        }
         // A treatment takes the route of its medication's card (the form no longer asks for it).
         val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate"
             else if (category == Category.TREATMENT) MedicationPage.withRoute(details, medicationCard(title.trim()))
@@ -235,7 +268,7 @@ private fun practitionerLabel(c: Category) = when (c) {
             else if (visit) details + (Appointments.KEY to Appointments.encode(prep + listOfNotNull(prepDraft.trim().takeIf { it.isNotEmpty() }?.let { PrepItem(it) }))) +
                 (Appointments.BOOKING to if (toBook) Appointments.TO_BOOK else "") + (Appointments.DEADLINE to if (toBook) deadline else "")
             else details
-        val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
+        val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, first.replace(',', '.'), other.replace(',', '.'),
             details = if (structured && !prescription) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList(),
             lines = if (prescription) lines else emptyList())
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie."; return }
@@ -254,6 +287,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         }
         // Shown at the top: long forms (a full blood count) would otherwise hide it below the fold.
         if (error.isNotEmpty()) Notice(error, error = true)
+        val changed = LocalFormChanged.current
         if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
@@ -263,7 +297,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (appointmentForm) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(false to "Pris", true to "À prendre").forEachIndexed { index, (value, label) ->
-                    SegmentedButton(selected = toBook == value, onClick = { toBook = value; error = "" }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(label) }
+                    SegmentedButton(selected = toBook == value, onClick = { if (toBook != value) changed(); toBook = value; error = "" }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(label) }
                 }
             }
             if (toBook) Text("Un rendez-vous à prendre reste dans « À venir » jusqu'à ce que vous indiquiez sa date.",
@@ -317,7 +351,7 @@ private fun practitionerLabel(c: Category) = when (c) {
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 Precision.entries.forEachIndexed { index, p ->
-                    SegmentedButton(selected = precision == p, onClick = { precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }
+                    SegmentedButton(selected = precision == p, onClick = { if (precision != p) changed(); precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }
                 }
             }
             when (precision) {
@@ -332,9 +366,18 @@ private fun practitionerLabel(c: Category) = when (c) {
 
         if (numeric) {
             if (measure == "BloodPressure") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field("Systolique (mmHg)", value, { value = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                Field("Diastolique (mmHg)", second, { second = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-            } else Field(if (measure in setOf("SleepSession", "ExerciseSession")) "Durée (minutes)" else "Valeur (${metric.unit})", value, { value = it }, keyboard = KeyboardType.Decimal)
+                Field("Systolique (${MeasureUnits.unit(measure)})", value, { value = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                Field("Diastolique (${MeasureUnits.unit(measure)})", second, { second = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+            } else if (measure in setOf("SleepSession", "ExerciseSession")) {
+                // A duration is said in hours and minutes; it is stored in minutes.
+                val total = value.replace(',', '.').toDoubleOrNull()?.toInt()
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Field("Heures", total?.let { (it / 60).toString() }.orEmpty(), { h -> value = MeasureEntry.minutes(h, total?.let { (it % 60).toString() }.orEmpty()) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
+                    Field("Minutes", total?.let { (it % 60).toString() }.orEmpty(), { m -> value = MeasureEntry.minutes(total?.let { (it / 60).toString() }.orEmpty(), m) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
+                }
+                if (measure == "SleepSession") Text("Une période de sommeil : elle s'ajoute à celles déjà enregistrées pour la même nuit.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Field("Valeur (${MeasureUnits.unit(measure, metric.unit)})", value, { value = it }, keyboard = KeyboardType.Decimal, supporting = MeasureEntry.hint(measure))
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
         // An appointment names its specialty in its title (« Spécialité ou objet »).

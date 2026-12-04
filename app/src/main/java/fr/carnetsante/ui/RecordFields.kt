@@ -70,13 +70,14 @@ import fr.carnetsante.core.*
 /** A short list of exclusive options, all visible. The selected one carries a check mark, not only a colour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun ChipChoice(label: String, selected: String, options: List<Pair<String, String>>, alert: Boolean = false, onSelect: (String) -> Unit) {
+    val changed = LocalFormChanged.current
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { (id, name) ->
                 val on = id == selected
                 FilterChip(
-                    selected = on, onClick = { onSelect(id) }, label = { Text(name) },
+                    selected = on, onClick = { if (!on) changed(); onSelect(id) }, label = { Text(name) },
                     leadingIcon = if (on) { { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) } } else null,
                     colors = if (alert) FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.errorContainer, selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,

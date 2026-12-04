@@ -40,7 +40,7 @@ class OnboardingTest {
     @Test fun healthStepOffersEverythingAtOnce() {
         var asked = 0
         show(OnboardingStep.HEALTH, profileName = "Sam", onAllowAllHealth = { asked++ })
-        compose.onNodeWithText("au profil de Sam", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("au profil « Sam »", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Tout autoriser").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, asked) }
     }

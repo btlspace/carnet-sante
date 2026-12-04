@@ -27,8 +27,11 @@ sealed interface HomeAlert {
 /** A tile of « En un coup d'œil ». [points] are the last 30 days, as `HealthData.chartPoints` returns them. */
 data class HomeTile(val type: String, val value: String, val date: String, val points: List<Pair<LocalDate, List<Double>>>)
 
-/** Planned doses answered « completed » over planned doses, or the number of intakes noted when nothing is planned. */
-data class IntakeWeek(val taken: Int, val planned: Int, val noted: Int)
+/**
+ * Planned doses answered « completed » over planned doses, or the number of intakes noted when nothing is planned. [extra]
+ * counts the intakes taken outside any planned dose: they never enter [taken]. [days] gives taken and planned for each day.
+ */
+data class IntakeWeek(val taken: Int, val planned: Int, val noted: Int, val extra: Int = 0, val days: List<Pair<Int, Int>> = emptyList())
 
 /** What the home page shows, computed from the vault: pure functions, nothing reads the clock. */
 object HomeData {
@@ -92,11 +95,14 @@ object HomeData {
         val zone = now.zone
         val today = now.toLocalDate()
         val days = (WEEK_DAYS - 1 downTo 0L).map { today.minusDays(it) }
-        val doses = days.flatMap { Reminders.dueOn(snapshot, profileId, it, zone) }.filter { it.intake != null || !it.scheduled.isAfter(now) }
-        val taken = doses.count { d -> d.intake?.let { Journal.details(it)["intakeStatus"] } == "completed" }
+        fun done(intake: Entry?) = intake?.let { Journal.details(it)["intakeStatus"] } == "completed"
+        val byDay = days.map { day -> Reminders.dueOn(snapshot, profileId, day, zone).filter { it.intake != null || !it.scheduled.isAfter(now) } }
+        val doses = byDay.flatten()
+        val taken = doses.count { done(it.intake) }
         val window = days.toSet()
-        val noted = snapshot.entries.count { it.active && it.profileId == profileId && it.category == Category.INTAKE && localDay(it.date, zone) in window }
-        return IntakeWeek(taken, doses.size, noted)
+        val intakes = snapshot.entries.filter { it.active && it.profileId == profileId && it.category == Category.INTAKE && localDay(it.date, zone) in window }
+        val answers = doses.mapNotNull { it.intake?.id }.toSet()
+        return IntakeWeek(taken, doses.size, intakes.size, intakes.count { it.id !in answers && done(it) }, byDay.map { list -> list.count { done(it.intake) } to list.size })
     }
 
     /**

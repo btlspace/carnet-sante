@@ -11,6 +11,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -26,6 +28,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -34,6 +41,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -49,6 +58,8 @@ import androidx.compose.ui.window.DialogProperties
 import fr.carnetsante.core.Category
 import fr.carnetsante.core.Clinical
 import fr.carnetsante.core.Profile
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -64,8 +75,22 @@ import java.time.LocalTime
     // false when the content holds its own lazy list (given the remaining height with weight(1f)): it must not scroll twice.
     scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = { if (dismissible) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        KeyboardFirstBack { if (dismissible) onDismiss() }
+    // A form (it has a confirm button) whose fields were changed asks before it is left: nothing typed is lost by a stray back.
+    var dirty by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    var confirmTick by remember { mutableIntStateOf(0) }
+    // Always the latest [onConfirm]: a reference to a form's local function (« ::save ») is equal to the one of the composition
+    // before, so a lambda remembered on it would keep calling the old one, with the values the form had then.
+    val confirm = remember { arrayOf(onConfirm) }.also { it[0] = onConfirm }
+    val leave: () -> Unit = { if (confirmLabel != null && dirty) { leaving = true } else onDismiss() }
+    Dialog(onDismissRequest = { if (dismissible) leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        KeyboardFirstBack { if (dismissible) leave() }
+        if (leaving) AlertDialog(
+            onDismissRequest = { leaving = false }, title = { Text("Abandonner la saisie ?") }, text = { Text("Ce que vous avez saisi ne sera pas enregistré.") },
+            confirmButton = { TextButton(onClick = { leaving = false; onDismiss() }) { Text("Abandonner", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { leaving = false }) { Text("Continuer la saisie") } },
+        )
+        CompositionLocalProvider(LocalFormChanged provides { dirty = true }, LocalConfirmTick provides confirmTick) {
         // Shown at once to accessibility services; only the drawing eases in.
         val shown = remember { MutableTransitionState(false).apply { targetState = true } }
         AnimatedVisibility(shown, enter = fadeIn(tween(180)) + if (back) slideInHorizontally(tween(240)) { it / 6 } else slideInVertically(tween(240)) { it / 10 }) {
@@ -73,15 +98,15 @@ import java.time.LocalTime
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopAppBar(
-                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = { MiddleText(title, maxLines = 1) },
                     navigationIcon = {
-                        IconButton(onClick = onDismiss, enabled = dismissible) {
+                        IconButton(onClick = leave, enabled = dismissible) {
                             if (back) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") else Icon(Icons.Outlined.Close, "Fermer")
                         }
                     },
                     actions = {
                         actions()
-                        if (confirmLabel != null) Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.padding(start = 4.dp, end = 12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
+                        if (confirmLabel != null) Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled, modifier = Modifier.padding(start = 4.dp, end = 12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
                             Text(confirmLabel)
                         }
                     },
@@ -97,8 +122,14 @@ import java.time.LocalTime
             )
         }
         }
+        }
     }
 }
+
+/** Called by a field or a control of a form (text, date, choice, check box, mood face) when the person changes it: the form then asks before being left (see [FullScreenDialog]). */
+val LocalFormChanged = staticCompositionLocalOf<() -> Unit> { {} }
+/** Counts the presses on a form's confirm button: an error message scrolls back into view at each press. */
+val LocalConfirmTick = compositionLocalOf { 0 }
 
 /**
  * Back while the keyboard is open only closes the keyboard: some devices hand that back press to the dialog too,
@@ -129,8 +160,9 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
     label: String, value: String, onChange: (String) -> Unit, lines: Int = 1, modifier: Modifier = Modifier,
     keyboard: KeyboardType = KeyboardType.Text, suffix: String? = null, supporting: String? = null,
 ) {
+    val changed = LocalFormChanged.current
     OutlinedTextField(
-        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
+        value = value, onValueChange = { changed(); onChange(it) }, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         suffix = suffix?.let { { Text(it) } }, supportingText = supporting?.let { { Text(it) } },
         shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth(),
@@ -146,6 +178,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
     val colors = MaterialTheme.colorScheme
     // A tap calls onValueChange then onValueChangeFinished in the same event, before [level] is recomposed: the flag says a value was given.
     var touched by remember { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
@@ -154,7 +187,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
             if (level != null) IconButton(onClick = { onChange("") }) { Icon(Icons.Outlined.Close, "Effacer $label") }
         }
         Slider(
-            value = (level ?: 0).toFloat(), onValueChange = { touched = true; onChange(it.toInt().toString()) }, valueRange = 0f..10f, steps = 9,
+            value = (level ?: 0).toFloat(), onValueChange = { touched = true; changed(); onChange(it.toInt().toString()) }, valueRange = 0f..10f, steps = 9,
             // A tap that lands on 0 while unset does not change the value: finishing the gesture still sets it.
             onValueChangeFinished = { if (!touched && level == null) onChange("0"); touched = false },
             colors = if (level == null) SliderDefaults.colors(
@@ -169,6 +202,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ChoiceField(label: String, selected: String, options: List<Pair<String, String>>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
         OutlinedTextField(
             value = options.find { it.first == selected }?.second ?: "Choisir", onValueChange = {}, readOnly = true, singleLine = true,
@@ -178,7 +212,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (id, name) ->
                 DropdownMenuItem(
-                    text = { Text(name) }, onClick = { expanded = false; onSelect(id) },
+                    text = { Text(name) }, onClick = { expanded = false; changed(); onSelect(id) },
                     trailingIcon = if (id == selected) { { Icon(Icons.Outlined.Check, null) } } else null,
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
@@ -197,26 +231,33 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
     supporting: String? = null, keyboard: KeyboardType = KeyboardType.Text, fieldModifier: Modifier = Modifier, onNext: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
+    // The list opens under the field: the field is first brought well clear of the keyboard, or the list would have no room.
+    val bringer = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    var fieldSize by remember { mutableStateOf(IntSize.Zero) }
+    val room = with(LocalDensity.current) { 168.dp.toPx() }
     val typed = fr.carnetsante.core.Vocabulary.key(value)
     val shown = remember(typed, suggestions) {
         if (typed.isEmpty() || suggestions.any { fr.carnetsante.core.Vocabulary.key(it) == typed }) suggestions
         else suggestions.filter { fr.carnetsante.core.Vocabulary.key(it).contains(typed) }
     }
-    ExposedDropdownMenuBox(expanded = expanded && shown.isNotEmpty(), onExpandedChange = { expanded = it }, modifier = modifier) {
+    ExposedDropdownMenuBox(expanded = expanded && shown.isNotEmpty(), onExpandedChange = { expanded = it }, modifier = modifier.bringIntoViewRequester(bringer).onSizeChanged { fieldSize = it }) {
         OutlinedTextField(
-            value = value, onValueChange = { onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
+            value = value, onValueChange = { changed(); onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
             // No arrow when there is nothing to offer: it would open nothing.
             trailingIcon = if (suggestions.isEmpty()) null else { { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) } },
             // [onNext] turns the keyboard's action into « Suivant »: a field inside a chain of fields (the results editor).
             keyboardOptions = if (onNext != null) KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next) else KeyboardOptions(keyboardType = keyboard),
             keyboardActions = if (onNext != null) KeyboardActions(onNext = { expanded = false; onNext() }) else KeyboardActions.Default,
             supportingText = supporting?.let { { Text(it) } },
-            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth().then(fieldModifier),
+            shape = MaterialTheme.shapes.small, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth().then(fieldModifier)
+                .onFocusChanged { if (it.isFocused && suggestions.isNotEmpty()) scope.launch { delay(350); bringer.bringIntoView(Rect(0f, 0f, fieldSize.width.toFloat(), fieldSize.height + room)) } },
         )
         ExposedDropdownMenu(expanded = expanded && shown.isNotEmpty(), onDismissRequest = { expanded = false }) {
             shown.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option) }, onClick = { expanded = false; onChange(option) },
+                    text = { Text(option) }, onClick = { expanded = false; changed(); onChange(option) },
                     trailingIcon = if (option == value) { { Icon(Icons.Outlined.Check, null) } } else null,
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
@@ -259,9 +300,10 @@ private object PastOrToday : SelectableDates {
     allowClear: Boolean = false, pastOnly: Boolean = true, supporting: String? = null, placeholder: String = "Choisir une date", short: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
     PickerField(
         label, value?.let { Dates.display(it.toString(), short) }.orEmpty(), placeholder, Icons.Outlined.CalendarMonth, { open = true }, modifier,
-        onClear = if (allowClear && value != null) { { onChange(null) } } else null, supporting = supporting,
+        onClear = if (allowClear && value != null) { { changed(); onChange(null) } } else null, supporting = supporting,
     )
     if (open) {
         val now = LocalDate.now().year
@@ -273,7 +315,7 @@ private object PastOrToday : SelectableDates {
         DatePickerDialog(
             onDismissRequest = { open = false },
             confirmButton = {
-                TextButton(onClick = { state.selectedDateMillis?.let { onChange(Dates.fromPickerMillis(it)) }; open = false }, enabled = state.selectedDateMillis != null) { Text("Valider") }
+                TextButton(onClick = { state.selectedDateMillis?.let { changed(); onChange(Dates.fromPickerMillis(it)) }; open = false }, enabled = state.selectedDateMillis != null) { Text("Valider") }
             },
             dismissButton = { TextButton(onClick = { open = false }) { Text("Annuler") } },
         ) {
@@ -284,8 +326,9 @@ private object PastOrToday : SelectableDates {
 
 @Composable fun TimeField(label: String, value: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
     PickerField(label, Dates.time(value), "--:--", Icons.Outlined.Schedule, { open = true }, modifier)
-    if (open) TimePickerDialog(label, value, { open = false }) { onChange(it); open = false }
+    if (open) TimePickerDialog(label, value, { open = false }) { changed(); onChange(it); open = false }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -307,12 +350,13 @@ private object PastOrToday : SelectableDates {
 @Composable fun TimesField(label: String, value: String, onChange: (String) -> Unit, supporting: String? = null) {
     val times = value.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     var adding by remember { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             times.forEach { t ->
                 InputChip(
-                    selected = false, onClick = { onChange((times - t).joinToString(",")) }, label = { Text(t) },
+                    selected = false, onClick = { changed(); onChange((times - t).joinToString(",")) }, label = { Text(t) },
                     trailingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
                     modifier = Modifier.semantics { contentDescription = "Retirer $t" },
                 )
@@ -322,15 +366,16 @@ private object PastOrToday : SelectableDates {
         supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (adding) TimePickerDialog(label, LocalTime.of(8, 0), { adding = false }) { picked ->
-        onChange((times + Dates.time(picked)).distinct().sorted().joinToString(",")); adding = false
+        changed(); onChange((times + Dates.time(picked)).distinct().sorted().joinToString(",")); adding = false
     }
 }
 
 /** Whole row toggles the checkbox: a 48 dp target instead of the box alone. */
 @Composable fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true, supporting: String? = null) {
+    val changed = LocalFormChanged.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
-            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 4.dp),
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { changed(); onChange(it) }).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(horizontal = 12.dp))
@@ -342,9 +387,10 @@ private object PastOrToday : SelectableDates {
 }
 
 @Composable fun RadioRow(text: String, selected: Boolean, onSelect: () -> Unit, supporting: String? = null) {
+    val changed = LocalFormChanged.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = 6.dp),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = { if (!selected) changed(); onSelect() }).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
@@ -395,7 +441,12 @@ fun initials(name: String): String =
 @Composable fun Notice(text: String, error: Boolean = false, icon: ImageVector = if (error) Icons.Outlined.ErrorOutline else Icons.Outlined.Info, actionLabel: String? = null, onAction: () -> Unit = {}) {
     val container = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
-    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+    // An error is scrolled into view when it appears and at each new press on « Enregistrer »: the button never seems dead.
+    val bringer = remember { BringIntoViewRequester() }
+    val tick = LocalConfirmTick.current
+    if (error) LaunchedEffect(text, tick) { withFrameNanos { }; bringer.bringIntoView() }
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringer).then(if (error) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = if (actionLabel == null) 12.dp else 0.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(icon, null, Modifier.size(20.dp))
@@ -452,7 +503,7 @@ fun initials(name: String): String =
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            MiddleText(title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         actions()
@@ -487,6 +538,7 @@ fun initials(name: String): String =
     ExtendedFloatingActionButton(
         onClick = { if (enabled) onClick() }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Ajouter") },
         containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = modifier.padding(16.dp),
+        // The label is stated on the button itself: some versions of the component leave it out of the accessibility tree.
+        modifier = modifier.padding(16.dp).semantics { contentDescription = "Ajouter" },
     )
 }

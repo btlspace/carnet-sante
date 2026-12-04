@@ -197,7 +197,12 @@ object Clinical {
                         }
                         if (route.isNotEmpty()) put("route", text(route))
                     }) }
-                    if (reminder.isNotEmpty() && reminder != "off") putJsonArray("extension") { add(buildJsonObject { put("url", REMINDER_EXTENSION); put("valueCode", reminder) }) }
+                    val since = detail(Reminders.SINCE)
+                    require(since.isEmpty() || runCatching { java.time.OffsetDateTime.parse(since) }.isSuccess) { "Date du rappel illisible." }
+                    if (reminder.isNotEmpty() && reminder != "off") putJsonArray("extension") {
+                        add(buildJsonObject { put("url", REMINDER_EXTENSION); put("valueCode", reminder) })
+                        if (since.isNotEmpty()) add(buildJsonObject { put("url", REMINDER_SINCE_EXTENSION); put("valueDateTime", since) })
+                    }
                 }
                 "MedicationRequest" -> {
                     put("status", "active"); put("intent", "proposal"); put("authoredOn", input.date)
@@ -292,6 +297,8 @@ object Clinical {
 
     /** Local extension holding a treatment's reminder mode (`on` or `named`); absent when there is no reminder. */
     const val REMINDER_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/reminder"
+    /** Local extension holding the instant from which a treatment's reminder counts its doses; absent on older treatments. */
+    const val REMINDER_SINCE_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/reminder-since"
     const val PRESCRIBED_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/prescribed-medication"
     /**
      * Local extension holding the date of a vaccine's next dose (booster), as `valueDate`. R4 puts it in a separate
@@ -432,7 +439,8 @@ object Clinical {
                 mapOf("status" to r.text("status"), "dose" to dosage?.text("text").orEmpty(), "frequency" to dosage?.obj("timing")?.obj("code")?.text("text").orEmpty(),
                     "route" to dosage?.obj("route")?.text("text").orEmpty(), "endDate" to r.obj("effectivePeriod").text("end"),
                     "times" to foreignTimes(dosage?.obj("timing")?.obj("repeat")?.array("timeOfDay")),
-                    "reminder" to r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == REMINDER_EXTENSION }?.text("valueCode").orEmpty().takeIf { it == "on" || it == "named" }.orEmpty())
+                    "reminder" to r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == REMINDER_EXTENSION }?.text("valueCode").orEmpty().takeIf { it == "on" || it == "named" }.orEmpty(),
+                    Reminders.SINCE to r.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == REMINDER_SINCE_EXTENSION }?.text("valueDateTime").orEmpty())
             }
             // Legacy keys: the first line's dose and renewals and the names of the other lines (the form edits lines, see [Prescriptions]).
             "MedicationRequest" -> Prescriptions.lines(entry).let { lines -> mapOf("medications" to lines.drop(1).joinToString("\n") { it.medication },

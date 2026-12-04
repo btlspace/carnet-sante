@@ -55,6 +55,8 @@ Les widgets d'écran d'accueil et les raccourcis de l'icône sont facultatifs : 
 - **Humeur** garde hors du coffre, jusqu'au prochain déverrouillage, le niveau choisi (de 1 à 5) et l'heure, puis l'ajoute au journal de la personne affichée (ou de la première personne du carnet). Le widget montre ce niveau pendant une heure ; quiconque voit l'écran d'accueil du téléphone le voit aussi.
 - **Accès rapide** et les raccourcis n'affichent aucune donnée : ils ouvrent l'application, qui demande le déverrouillage, puis le formulaire.
 
+L'application garde aussi hors du coffre ses réglages d'affichage (thème, unités de la glycémie et de la tension) et l'identifiant opaque du dernier profil affiché (un identifiant aléatoire, sans nom), pour rouvrir le carnet sur cette personne.
+
 Ces préférences sont privées à l'application et exclues des sauvegardes Android.
 
 ## Permissions demandées

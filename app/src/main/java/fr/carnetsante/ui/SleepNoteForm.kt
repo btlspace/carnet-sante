@@ -30,7 +30,7 @@ import java.time.LocalDate
         if (error.isNotEmpty()) Notice(error, error = true)
         DateField("Date du réveil", day, { if (it != null) { day = it; error = "" } }, supporting = JournalData.nightLabel(day), short = true)
         if (day == wakeDate) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("Enregistré par le téléphone")
+            SectionLabel("Sommeil enregistré")
             CarnetCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     NightSummary(night)

@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import fr.carnetsante.core.Clinical
 import fr.carnetsante.core.ResultInput
 import fr.carnetsante.core.Vocabulary
-import java.util.Locale
 
 /*
  * Building blocks of the design system. Rules they encode:
@@ -54,10 +53,10 @@ import java.util.Locale
     else Surface(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = color, border = stroke) { Column(content = content) }
 }
 
-/** Small capital heading above a group. */
+/** Heading above a group: sentence case, 15 / 700, secondary ink, never spaced capitals (mockup « Système », rule 23). */
 @Composable fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(Locale.FRENCH), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
+        text, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
     )
 }
@@ -75,7 +74,7 @@ import java.util.Locale
         leading?.invoke()
         Column(Modifier.weight(1f)) {
             overline?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            Text(title, style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, maxLines = if (strong) 2 else 12, overflow = TextOverflow.Ellipsis)
+            if (strong) MiddleText(title, style = MaterialTheme.typography.titleMedium, maxLines = 2) else Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 12, overflow = TextOverflow.Ellipsis)
             supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         trailing?.invoke(this)

@@ -25,7 +25,7 @@ import fr.carnetsante.core.*
     val available = HealthData.recordCategories.filter { c -> ui.snapshot.entries.any { it.profileId == ui.selectedProfile && it.active && it.category == c } }
     Column(Modifier.fillMaxSize()) {
         SearchHeader(query, { query = it }, onBack)
-        if (available.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (available.size > 1) SlidingRow(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
             available.forEach { c -> FilterChip(selected = category == c, onClick = { category = if (category == c) null else c }, label = { Text(c.label) }, leadingIcon = { Icon(c.icon, null, Modifier.size(18.dp)) }) }
         }
         if (results.isEmpty()) EmptyState("Aucun résultat", if (query.isBlank()) "Le carnet de ce profil est vide." else "Essayez un autre mot.", Icons.Outlined.SearchOff)

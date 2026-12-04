@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,8 +40,7 @@ import fr.carnetsante.core.*
 ) {
     var choosing by remember { mutableStateOf(false) }
     Section(if (related.isEmpty()) "Éléments liés" else "Éléments liés · ${related.size}") {
-        related.forEachIndexed { index, other ->
-            if (index > 0) RowDivider()
+        LimitedRows(related, "éléments liés", shown = 4) { other ->
             RelatedRow(other, HealthData.sameDay(entry, other), enabled, onOpen = { onOpen(other) }, onUnlink = { onUnlink(other) })
         }
         if (addable) {
@@ -50,7 +50,7 @@ import fr.carnetsante.core.*
             RelatedAction(Icons.Outlined.Link, "Lier à un élément existant", enabled, onLinkExisting)
         }
     }
-    if (choosing && addable) ModalBottomSheet(onDismissRequest = { choosing = false }) {
+    if (choosing && addable) ModalBottomSheet(onDismissRequest = { choosing = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text("Ajouter un élément lié", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             @Composable fun option(c: Category) = ListItem(
@@ -81,8 +81,10 @@ private val linkedOthers = listOf(Category.CONSULTATION, Category.DOCUMENT, Cate
     var menu by remember { mutableStateOf(false) }
     Box {
         ListRow(
-            other.title.ifBlank { other.category.addLabel }, supporting = relatedLine(other, sameDay), chevron = true,
+            other.title.ifBlank { other.category.addLabel }, supporting = relatedLine(other, sameDay), chevron = false,
             leading = { CategoryBadge(other.category, 36.dp) },
+            // The menu is also behind a visible button: a long press alone is never found.
+            trailing = { IconButton(onClick = { menu = true }, enabled = enabled) { Icon(Icons.Outlined.MoreVert, "Options du lien avec ${other.title.ifBlank { other.category.addLabel }}") } },
             modifier = Modifier.combinedClickable(role = Role.Button, onLongClickLabel = "Retirer le lien",
                 onLongClick = if (enabled) ({ menu = true }) else null, onClick = onOpen),
         )
@@ -141,7 +143,7 @@ private fun relatedLine(other: Entry, sameDay: Boolean): String {
             val ids = suggested.map { it.entry.id }.toSet()
             val rest = shown.filterNot { it.id in ids }
             @Composable fun row(e: Entry, why: String?) = ListItem(
-                headlineContent = { Text(e.title.ifBlank { e.category.addLabel }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                headlineContent = { MiddleText(e.title.ifBlank { e.category.addLabel }, maxLines = 2) },
                 supportingContent = {
                     Column {
                         Text("${Dates.display(e.date, short = true)} · ${e.category.addLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis)

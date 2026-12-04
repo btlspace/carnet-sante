@@ -197,12 +197,13 @@ private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): S
  */
 @Composable fun ToBookActions(website: String, phone: String, enabled: Boolean, onBooked: () -> Unit) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (website.isNotBlank() || phone.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (website.isNotBlank()) OutlinedButton(onClick = { runCatching { uri.openUri(website) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            if (website.isNotBlank()) OutlinedButton(onClick = { openOrSay(context, uri, website, "Aucun navigateur pour ouvrir ce lien.") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(Icons.Outlined.EventAvailable, null); Spacer(Modifier.width(8.dp)); Text(fr.carnetsante.core.Directory.siteName(website), maxLines = 1)
             }
-            if (phone.isNotBlank()) OutlinedButton(onClick = { runCatching { uri.openUri("tel:" + phone.filter { it.isDigit() || it == '+' }) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            if (phone.isNotBlank()) OutlinedButton(onClick = { openOrSay(context, uri, "tel:" + phone.filter { it.isDigit() || it == '+' }, "Aucune application de téléphone sur cet appareil.") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(Icons.Outlined.Call, null); Spacer(Modifier.width(8.dp)); Text("Appeler", maxLines = 1)
             }
         }
@@ -258,4 +259,9 @@ private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): S
         Text(if (onBring != null) "Un élément du carnet ajouté ici est lié au rendez-vous : il s'ouvre depuis sa page, et le rendez-vous apparaît dans ses éléments liés."
             else "Cochez chaque point le jour venu, depuis la page du rendez-vous.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Opens [link] in another application, or says [missing] in a toast: a full-screen page hides the snackbar, and a silent button looks broken. */
+fun openOrSay(context: android.content.Context, uri: androidx.compose.ui.platform.UriHandler, link: String, missing: String) {
+    if (runCatching { uri.openUri(link) }.isFailure) android.widget.Toast.makeText(context, missing, android.widget.Toast.LENGTH_LONG).show()
 }

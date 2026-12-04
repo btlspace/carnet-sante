@@ -68,7 +68,7 @@ object Archives {
         snapshot.validate()
         require(snapshot.documents.sumOf { it.size } <= MAX_DOCUMENTS) { "Sauvegarde limitée à 4 Gio de pièces jointes." }
         val manifest = json.encodeToString(snapshot).toByteArray()
-        if (manifest.size > maxManifest) { manifest.fill(0); throw IllegalArgumentException("Sauvegarde impossible : le carnet dépasse 64 Mio hors pièces jointes.") }
+        if (manifest.size > maxManifest) { manifest.fill(0); throw IllegalArgumentException("Sauvegarde impossible : le carnet dépasse 64 Mo hors pièces jointes.") }
         val frames = try { FrameOutputStream(out, password) } catch (e: Throwable) { manifest.fill(0); throw e }
         val zip = ZipOutputStream(frames)
         try {
@@ -122,7 +122,7 @@ object Archives {
                     val entry = zip.nextEntry ?: break
                     val d = pending.remove(entry.name)
                     require(d != null && !entry.isDirectory) { "Archive invalide." }
-                    require(d.size in 0..MAX_PDF) { "Un PDF valide de 25 Mio maximum est attendu." }
+                    require(d.size in 0..MAX_PDF) { "Un PDF valide de 25 Mo maximum est attendu." }
                     // Read at most the declared size + 1 byte.
                     val bytes = ByteArray(d.size.toInt())
                     try {
@@ -153,7 +153,7 @@ object Archives {
     }
     private fun validateDocuments(snapshot: Snapshot, documents: Map<String, ByteArray>) {
         snapshot.validate()
-        require(snapshot.documents.sumOf { it.size } <= 256L * 1024 * 1024) { "Sauvegarde limitée à 256 Mio décompressés." }
+        require(snapshot.documents.sumOf { it.size } <= 256L * 1024 * 1024) { "Sauvegarde limitée à 256 Mo décompressés." }
         snapshot.documents.forEach { d ->
             val bytes = documents[d.id] ?: throw IllegalArgumentException("Pièce jointe absente.")
             require(bytes.size.toLong() == d.size && Crypto.sha256(bytes) == d.sha256) { "Pièce jointe corrompue." }

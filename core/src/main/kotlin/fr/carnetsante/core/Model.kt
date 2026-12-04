@@ -83,12 +83,14 @@ fun Snapshot.validate(): Snapshot {
 }
 fun Snapshot.select(s: Selection): List<Entry> {
     val linked = s.dossierId?.let { id -> links.filter { it.dossierId == id }.map { it.entryId }.toSet() }
+    // Accents, case and punctuation are ignored, and every word must be found: « levothyrox » finds « Lévothyrox 75 µg ».
+    val words = Vocabulary.key(s.query).split(" ").filter { it.isNotEmpty() }
     return entries.filter { e ->
         e.profileId == s.profileId && (s.includeInactive || e.active) && (s.category == null || e.category == s.category) &&
             (s.categories == null || e.category in s.categories) &&
             (s.source == null || s.source == e.source) && (linked == null || e.id in linked) &&
             (s.from.isEmpty() || e.date.take(10) >= s.from) && (s.to.isEmpty() || e.date.take(10) <= s.to) &&
-            (s.query.isBlank() || Clinical.searchText(e).contains(s.query, ignoreCase = true))
+            (words.isEmpty() || Vocabulary.key(Clinical.searchText(e)).let { text -> words.all { it in text } })
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 }
 /** The PDFs of the records exported for [selection]: the same records as [Fhir.export] writes. */

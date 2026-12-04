@@ -205,3 +205,18 @@ Maquette « Présentation : essayer la démo », « Accueil en mode démo », «
 - [ ] Verrouiller puis déverrouiller : la démo se rouvre, avec ce qu'on y a ajouté.
 - [ ] « Quitter » → « Commencer mon carnet » : la présentation recommence, le carnet est vide, aucune donnée de la démo n'apparaît (recherche « Camille »), aucune alerte de sauvegarde n'a été comptée.
 - [ ] Avec un vrai carnet existant : Réglages › « Revoir la présentation » › démo › Quitter : le vrai carnet revient intact, rappels compris.
+
+## Corrections du test utilisateur (décembre 2026)
+
+Maquette « Système », règles 30 à 34.
+
+- [ ] Formulaire modifié puis Retour ou croix : « Abandonner la saisie ? » ; sans modification, il se ferme tout de suite.
+- [ ] Un nom long (ordonnance de plusieurs traitements) est coupé au milieu dans les listes et les titres ; TalkBack lit le nom entier.
+- [ ] Fiche d'un médicament prescrit plus de trois fois : trois ordonnances, puis « Voir les N ordonnances » qui déplie la liste sur place.
+- [ ] Rangée de filtres du Carnet : fondu du côté où il reste des filtres, léger aller-retour à la première apparition seulement.
+- [ ] « Ajouter » s'efface quand on descend dans une liste, revient quand on remonte et aux deux bouts.
+- [ ] Suivi › Prises : « N sur M prévues » ; une prise notée sans rappel est comptée à part (« et 1 hors programme »).
+- [ ] Nouveau traitement avec rappel créé à 15:00 pour 8:00 et 20:00 : la prise de 8:00 du jour n'est pas « à confirmer ».
+- [ ] Réglages › Unités : téléphone en France, glycémie en g/L par défaut ; passer en mmol/L change la saisie, les cartes, les courbes et les fiches, sans changer les valeurs enregistrées.
+- [ ] Thème sombre de l'application avec le téléphone en clair et la barre à 3 boutons : la barre de navigation est sombre.
+- [ ] Paysage, Suivi › une mesure sans donnée : la page défile jusqu'à « Ajouter une mesure ».

@@ -7,7 +7,11 @@ import java.time.*
  * What the reminder alarms need, written outside the vault: the treatment and profile ids, the times, the first and last
  * days (`AAAA-MM-JJ` or empty) and, in `named` mode only, a label "Prénom · médicament · dose".
  */
-@Serializable data class ReminderSchedule(val id: String, val profileId: String, val times: List<String>, val start: String = "", val end: String = "", val label: String = "")
+@Serializable data class ReminderSchedule(
+    val id: String, val profileId: String, val times: List<String>, val start: String = "", val end: String = "", val label: String = "",
+    /** The instant the reminder was switched on or its times changed (ISO date-time with offset): no dose is due before it. Empty on older treatments. */
+    val since: String = "",
+)
 /** An answer given from a notification while the vault was locked, merged at the next unlock. */
 @Serializable data class PendingIntake(val treatmentId: String, val scheduled: String, val status: String, val recordedAt: String)
 /**
@@ -63,7 +67,7 @@ object Reminders {
         val end = day(d["endDate"].orEmpty(), first = false) ?: return@mapNotNull null
         val name = snapshot.profiles.find { it.id == e.profileId }?.name?.trim().orEmpty()
         val label = if (d["reminder"] == "named") listOf(name, e.title.trim(), d["dose"].orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ") else ""
-        ReminderSchedule(e.id, e.profileId, times, start, end, label)
+        ReminderSchedule(e.id, e.profileId, times, start, end, label, d[SINCE].orEmpty())
     }.sortedBy { it.id }
 
     /** First reminder strictly after [after], in its zone; null once the schedule has ended or when it cannot be read. */
@@ -210,6 +214,23 @@ object Reminders {
     }
     private fun instant(text: String): Instant? = runCatching { OffsetDateTime.parse(text.trim()).toInstant() }.getOrNull()
 
+    /** Detail of a treatment: the instant its reminder was switched on, see [stamped]. */
+    const val SINCE = "reminderSince"
+
+    /**
+     * [input] with the instant from which its reminder counts doses: [now] when the reminder is switched on or its times
+     * change, the prior instant otherwise (none for a treatment saved before this existed). A dose planned earlier in the
+     * day or the week is then neither « à confirmer » nor counted as missed.
+     */
+    fun stamped(prior: Entry?, input: ClinicalInput, now: OffsetDateTime): ClinicalInput {
+        if (input.category != Category.TREATMENT) return input
+        if (input.details["reminder"] !in MODES) return input.copy(details = input.details - SINCE)
+        val before = prior?.takeIf { it.category == Category.TREATMENT }?.let { Clinical.details(it) }
+        val same = before != null && before["reminder"] in MODES && before["times"].orEmpty() == input.details["times"].orEmpty()
+        val since = if (same) before?.get(SINCE).orEmpty() else fhirDateTime(now)
+        return input.copy(details = if (since.isEmpty()) input.details - SINCE else input.details + (SINCE to since))
+    }
+
     /** The doses of [day] for the profile's reminded treatments, by time then title, each with its active intake. */
     fun dueOn(snapshot: Snapshot, profileId: String, day: LocalDate, zone: ZoneId): List<Dose> {
         val schedules = schedules(snapshot).filter { it.profileId == profileId }
@@ -310,7 +331,8 @@ object Reminders {
         val times = times(schedule) ?: return emptyList()
         val start = bound(schedule.start) ?: return emptyList(); val end = bound(schedule.end) ?: return emptyList()
         if (start.value?.let { day < it } == true || end.value?.let { day > it } == true) return emptyList()
-        return times.map { ZonedDateTime.of(day, it, zone) }.distinctBy { it.toInstant() }.sorted()
+        val since = schedule.since.takeIf { it.isNotEmpty() }?.let { instant(it) }
+        return times.map { ZonedDateTime.of(day, it, zone) }.distinctBy { it.toInstant() }.filter { since == null || !it.toInstant().isBefore(since) }.sorted()
     }
     private fun times(schedule: ReminderSchedule): List<LocalTime>? = runCatching { schedule.times.map { LocalTime.parse(it) } }.getOrNull()?.takeIf { it.isNotEmpty() }
     /** A schedule bound: no bound when empty, null when unreadable. */

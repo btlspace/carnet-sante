@@ -114,7 +114,7 @@ import fr.carnetsante.health.HealthChoices
                             }
                         }
                         HEALTH -> {
-                            OnboardingFeature(Icons.Outlined.Download, "Lecture", "Les mesures des autres applications s'ajoutent au profil de $profileName.")
+                            OnboardingFeature(Icons.Outlined.Download, "Lecture", "Les mesures des autres applications s'ajoutent au profil « $profileName ».")
                             OnboardingFeature(Icons.Outlined.Upload, "Écriture", "Vos saisies sont partagées avec Health Connect.")
                             OnboardingFeature(Icons.Outlined.Lock, "Sous votre contrôle", "Seulement quand le carnet est ouvert. Modifiable dans les réglages.")
                         }

@@ -25,6 +25,7 @@ data class FieldSpec(
         FieldKind.SCALE -> "$value/10"
         FieldKind.TIMES -> value.split(",").filter { it.isNotBlank() }.joinToString(" · ") { it.trim() }
         FieldKind.NAMES -> value.lines().filter { it.isNotBlank() }.joinToString(" · ") { it.trim() }
+        FieldKind.DATE -> frenchDate(value)
         else -> value
     }
 }
@@ -195,7 +196,7 @@ object Vocabulary {
 
     // ---- Journal ----
 
-    val moodLevels = listOf(Option("1", "Très triste"), Option("2", "Triste"), Option("3", "Neutre"), Option("4", "Content"), Option("5", "Joyeux"))
+    val moodLevels = listOf(Option("1", "Très mal"), Option("2", "Mal"), Option("3", "Moyen"), Option("4", "Bien"), Option("5", "Très bien"))
     val sleepQualities = listOf(Option("1", "Très mauvaise"), Option("2", "Mauvaise"), Option("3", "Moyenne"), Option("4", "Bonne"), Option("5", "Excellente"))
     val intakeStatuses = listOf(Option("completed", "Prise"), Option("not-done", "Non prise"))
     val moodFactors = listOf(
@@ -227,6 +228,7 @@ object Vocabulary {
             FieldSpec("endDate", "Date de fin", FieldKind.DATE),
             FieldSpec("times", "Heures de prise", FieldKind.TIMES, supporting = "Par exemple 08:00 et 20:00"),
             FieldSpec("reminder", "Rappel quotidien", FieldKind.CHOICE, reminderModes, "off"),
+            FieldSpec(Reminders.SINCE, "Rappel depuis", FieldKind.HIDDEN),
         )
         Category.PRESCRIPTION -> emptyList() // lines are edited as PrescriptionLine, see Prescriptions
         Category.ALLERGY -> listOf(
@@ -265,3 +267,14 @@ object Vocabulary {
         else -> emptyList()
     }
 }
+
+private val frenchDay = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.FRENCH)
+private val frenchMonth = java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.FRENCH)
+/** « 16 déc. 2026 », « 1er janv. 2019 », « décembre 2026 »: a stored day or month as it is read; anything else is left as written. */
+fun frenchDate(value: String): String = runCatching {
+    when (value.length) {
+        10 -> java.time.LocalDate.parse(value).let { d -> d.format(frenchDay).let { if (d.dayOfMonth == 1) "1er" + it.drop(1) else it } }
+        7 -> java.time.YearMonth.parse(value).format(frenchMonth)
+        else -> value
+    }
+}.getOrDefault(value)

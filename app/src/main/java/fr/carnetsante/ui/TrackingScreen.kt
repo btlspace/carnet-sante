@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Straighten
@@ -14,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -65,6 +67,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     // Per minute: a dose of today counts as planned once its time has come.
     val week = remember(ui.snapshot, ui.selectedProfile, now) { HomeData.intakeWeek(ui.snapshot, ui.selectedProfile, now) }
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
+    // Kept here, above the pages opened from the list: coming back finds the list where it was left.
+    val listState = rememberLazyListState()
     BackHandler(enabled = opened != null) { opened = if (opened == "sleep-series") "sleep" else null }
     val page = opened
     val other = page?.takeIf { it.startsWith("other:") }?.let { others[it.removePrefix("other:")] }
@@ -85,7 +89,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
           // The export sits in the shell's bar and « Ajouter » floats at the bottom: no row of icons under the bar.
           TabBarActions { IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter l'humeur, le sommeil et les prises") } }
           // The bottom padding leaves the last card clear of the « Ajouter » button.
-          LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("title") { ScreenTitle("Suivi", "Ce qui évolue dans le temps") }
             item("daily") { SectionLabel("Au quotidien") }
             if (showMood) item("mood") { MoodTrendCard(moods, today, zone) { opened = "mood" } }
@@ -114,11 +118,11 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                 }
             }
             item("note") {
-                Text("Le poids, la taille et l'IMC sont dans votre profil : touchez votre nom en haut de l'écran, puis Voir le profil. Les données lues dans Health Connect en double (même mesure écrite par deux applications) ne sont affichées qu'une fois.",
+                Text("Le poids et la taille sont dans le profil.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             }
           }
-          AddFab({ adding = true }, Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
+          HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
     // Mood, sleep and intake notes are edited with their own forms; an imported observation is only shown.
@@ -163,7 +167,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val points = remember(recent) { JournalData.moodPoints(recent, zone) }
     val mean = recent.mapNotNull { Journal.level(it) }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
     val label = mean?.let { JournalData.levelLabel(it) }.orEmpty()
-    TrendCard("Humeur", label.ifEmpty { "Aucune note" }, "30 derniers jours", Category.MOOD.icon, Category.MOOD.tone(), points, empty = label.isEmpty(), onClick = onClick)
+    TrendCard("Humeur", label.ifEmpty { "Aucune note" }, "30 jours", Category.MOOD.icon, Category.MOOD.tone(), points, empty = label.isEmpty(), onClick = onClick)
 }
 
 /** Sommeil: last night's duration, else the quality of its note; the quality under the duration when both exist. */
@@ -171,24 +175,44 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val duration = night?.takeIf { it.sessions.isNotEmpty() }?.let { Sleep.duration(it.asleepMinutes) }
     val quality = night?.note?.let(Journal::summary).orEmpty()
     val value = duration ?: quality.ifEmpty { null }
-    TrendCard("Sommeil", value ?: "Aucune nuit", if (duration != null && quality.isNotEmpty()) quality else null, Category.SLEEP.icon, Category.SLEEP.tone(), points,
-        empty = value == null, onClick = onClick)
+    TrendCard("Sommeil", value ?: "Aucune nuit", if (value != null) "cette nuit" else null, Category.SLEEP.icon, Category.SLEEP.tone(), points,
+        empty = value == null, under = if (duration != null && quality.isNotEmpty()) quality else null, onClick = onClick)
 }
 
-/** Prises: planned doses taken over the last 7 days, or the intakes noted when nothing is planned. */
+/**
+ * Prises: the planned doses taken over the planned doses of the last 7 days, said as such (« prévues »); an intake noted
+ * outside the plan is counted apart, never in that ratio. Without a plan, the intakes noted.
+ */
 @Composable private fun IntakeTrendCard(week: IntakeWeek, onClick: () -> Unit) {
     val value = when {
-        week.planned > 0 -> "${week.taken} sur ${week.planned}"
+        week.planned > 0 -> "${week.taken} sur ${week.planned} prévue${if (week.planned > 1) "s" else ""}"
         week.noted > 0 -> "${week.noted} prise${if (week.noted > 1) "s" else ""} notée${if (week.noted > 1) "s" else ""}"
         else -> null
     }
-    TrendCard("Prises", value ?: "Aucune prise", "7 derniers jours", Category.INTAKE.icon, Category.INTAKE.tone(), emptyList(), empty = value == null, onClick = onClick)
+    val apart = if (week.planned > 0 && week.extra > 0) "et ${week.extra} hors programme" else null
+    val tone = Category.INTAKE.tone()
+    TrendCard("Prises", value ?: "Aucune prise", "7 jours", Category.INTAKE.icon, tone, emptyList(), empty = value == null, onClick = onClick, under = apart,
+        chart = if (week.planned > 0) ({ DoseBars(week.days, tone.content, Modifier.width(76.dp).height(28.dp)) }) else null)
+}
+
+/** One bar per day: its height says how many planned doses were taken; a day with none planned, or none taken, leaves a low mark. */
+@Composable private fun DoseBars(days: List<Pair<Int, Int>>, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier.clearAndSetSemantics { }) {
+        if (days.isEmpty()) return@Canvas
+        val gap = 3.dp.toPx(); val bar = (size.width - gap * (days.size - 1)) / days.size
+        days.forEachIndexed { index, (taken, planned) ->
+            val share = if (planned == 0) 0f else taken.toFloat() / planned
+            val height = maxOf(2.dp.toPx(), size.height * share)
+            drawRoundRect(color.copy(alpha = if (share >= 1f) 1f else if (share > 0f) 0.6f else 0.25f), topLeft = androidx.compose.ui.geometry.Offset(index * (bar + gap), size.height - height),
+                size = androidx.compose.ui.geometry.Size(bar, height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
+        }
+    }
 }
 
 /** « Ajouter au suivi »: a mood and a sleep note when [daily], an intake, then the measure types. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AddTrackingSheet(daily: Boolean, onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit, onType: (String) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // Scrolls: the rows and the measure grid are taller than a short or landscape screen.
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au suivi", style = MaterialTheme.typography.titleLarge)

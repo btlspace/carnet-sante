@@ -28,7 +28,7 @@ object Fhir {
         else -> emptyList()
     }
     fun preview(raw: String): ImportPreview {
-        require(raw.toByteArray().size <= MAX_JSON) { "Fichier FHIR trop volumineux (64 Mio maximum)." }
+        require(raw.toByteArray().size <= MAX_JSON) { "Fichier FHIR trop volumineux (64 Mo maximum)." }
         val root = json.parseToJsonElement(raw) as? JsonObject ?: error("Une ressource FHIR JSON est attendue.")
         require(root.text("fhirVersion").let { it.isEmpty() || it == "4.0.1" }) { "Seul FHIR R4 (4.0.1) est pris en charge." }
         val source = if (root.text("resourceType") == "Bundle") {
@@ -561,5 +561,5 @@ object Fhir {
 }
 
 fun checkPdf(bytes: ByteArray) {
-    require(bytes.size in 5..(25 * 1024 * 1024) && bytes.take(5).toByteArray().decodeToString() == "%PDF-") { "Un PDF valide de 25 Mio maximum est attendu." }
+    require(bytes.size in 5..(25 * 1024 * 1024) && bytes.take(5).toByteArray().decodeToString() == "%PDF-") { "Un PDF valide de 25 Mo maximum est attendu." }
 }

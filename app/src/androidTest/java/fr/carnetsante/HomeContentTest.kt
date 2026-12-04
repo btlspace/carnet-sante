@@ -90,14 +90,14 @@ class HomeContentTest {
 
     @Test fun pickingAFaceCallsBack() {
         show(model())
-        compose.onNodeWithContentDescription("Content").performClick()
+        compose.onNodeWithContentDescription("Bien").performClick()
         compose.runOnIdle { assertEquals(listOf("mood:4"), calls) }
     }
 
     @Test fun aNotedMoodConfirmsAndOffersItsDetails() {
         show(model().copy(noted = NotedMood(4, "14:32")))
         compose.onNodeWithText("noté à 14:32", substring = true).assertExists()
-        compose.onNodeWithContentDescription("Content").assertIsSelected()
+        compose.onNodeWithContentDescription("Bien").assertIsSelected()
         compose.onNodeWithText("Ajouter des détails").performClick()
         compose.runOnIdle { assertEquals(listOf("details"), calls) }
     }

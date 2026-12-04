@@ -110,7 +110,7 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
             is TitledPage -> TopAppBar(
                 title = {
                     Column {
-                        Text(page.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        MiddleText(page.title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         page.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 },

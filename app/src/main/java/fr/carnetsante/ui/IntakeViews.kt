@@ -49,7 +49,8 @@ internal fun nowDateTime(): String = Dates.dateTime(LocalDate.now(), LocalTime.n
 }
 
 @Composable private fun TimeLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(TIME_WIDTH))
+    // At least its column, and wider with a large font: « 08:00 » is never cut in two.
+    Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = TIME_WIDTH))
 }
 
 /**
@@ -199,7 +200,7 @@ private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "pri
         if (all.isEmpty()) EmptyState("Aucune prise pour l'instant", "Notez une prise depuis l'Accueil ou répondez à un rappel de traitement.", Category.INTAKE.icon)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (names.size > 1) item("filters") {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SlidingRow(Modifier.fillMaxWidth()) {
                     (listOf<String?>(null) + names).forEach { name ->
                         val on = active == name
                         FilterChip(selected = on, onClick = { filter = name }, label = { Text(name ?: "Tous") },

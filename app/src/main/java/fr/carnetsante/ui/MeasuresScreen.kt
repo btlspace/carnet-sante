@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -74,17 +75,19 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
  * of [points] when there are two of them.
  */
 @Composable internal fun TrendCard(title: String, value: String, supporting: String?, icon: ImageVector, tone: Tone, points: List<Pair<LocalDate, List<Double>>>,
-                                   empty: Boolean = false, onClick: () -> Unit) {
+                                   empty: Boolean = false, under: String? = null, chart: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             IconBadge(icon, tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Mockup « Suivi »: the label and its period on one line (« Tension · hier »), the value under it.
+                Text(listOfNotNull(title, supporting?.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (empty) Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                under?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (points.size > 1) Sparkline(points, Modifier.width(76.dp).height(28.dp), color = tone.content)
+            if (chart != null) chart() else if (points.size > 1) Sparkline(points, Modifier.width(76.dp).height(28.dp), color = tone.content)
             Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -158,7 +161,8 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
         SubHeader(title, onBack, subtitle = if (entries.isEmpty()) null else "$count $noun${if (count > 1) "s" else ""}") {
             if (measureType != null) IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter : $title") }
         }
-        if (entries.isEmpty()) {
+        // Scrolls: in landscape or with a large font, the text and its button are taller than what is left of the screen.
+        if (entries.isEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             EmptyState("Aucune mesure", "Saisissez une valeur ou autorisez la lecture de ce type dans Health Connect : touchez votre nom en haut de l'écran, puis Réglages, puis Health Connect.", icon) {
                 if (measureType != null) Button(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter une mesure") }
             }
@@ -193,7 +197,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                         if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else {
                             Text(if (measureType == "SleepSession") "Durée par nuit" else if (measureType == "ExerciseSession") "Durée par jour" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            LineChart(points, if (measureType == "Steps") "pas" else unit, format = { bare(it, 1) })
+                            LineChart(points, if (measureType == "Steps") "pas" else MeasureUnits.unit(measureType, unit), format = { bare(it, 1) })
                             if (points.first().second.size == 2) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Legend("Systolique", MaterialTheme.colorScheme.primary); Legend("Diastolique", MaterialTheme.colorScheme.tertiary)
                             }
@@ -264,7 +268,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                 Text(if (type == "Steps") "Total du jour, toutes applications" else Dates.display(last.date), style = MaterialTheme.typography.bodyMedium, color = tone.content)
                 if (previous != null && type !in HealthData.activityTypes) {
                     val delta = HealthData.values(last).zip(HealthData.values(previous)) { a, b -> a - b }
-                    val text = delta.joinToString(" / ") { d -> (if (d > 0) "+" else if (d < 0) "−" else "±") + HealthData.number(kotlin.math.abs(d)) } + if (unit.isNotBlank()) " $unit" else ""
+                    val text = delta.joinToString(" / ") { d -> (if (d > 0) "+" else if (d < 0) "−" else "±") + HealthData.number(MeasureUnits.shown(type, kotlin.math.abs(d)), MeasureUnits.decimals(type) ?: 2) } + MeasureUnits.unit(type, unit).let { if (it.isNotBlank()) " $it" else "" }
                     Text("$text depuis le ${Dates.display(previous.date, short = true).substringBefore(" ·")}", style = MaterialTheme.typography.bodySmall, color = tone.content)
                 }
             }
@@ -333,7 +337,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun AddMeasureSheet(onDismiss: () -> Unit, onType: (String) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter une mesure", style = MaterialTheme.typography.titleLarge)
             MeasureTypeGrid(onType)

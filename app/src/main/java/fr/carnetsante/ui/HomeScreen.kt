@@ -128,8 +128,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         noted?.let { (level, _, before) -> ui.snapshot.entries.lastOrNull { it.category == Category.MOOD && Journal.level(it) == level && it.id !in before } }
     }
     // The confirmation shows only once the note is in the vault, so a failed save is never presented as recorded.
-    val model = remember(ui.snapshot, ui.selectedProfile, now, backup, alerts, tiles, noted, saved) {
+    val model = remember(ui.snapshot, ui.selectedProfile, now, backup, alerts, tiles, noted, saved, ui.demo) {
         homeModel(ui.snapshot, ui.selectedProfile, now, zone, backup, alerts, tiles)
+            .let { if (ui.demo) it.copy(date = "${it.date} · carnet d'exemple") else it }
             .copy(noted = noted?.takeIf { saved != null }?.let { (level, date, _) -> NotedMood(level, Dates.localDateTime(date)?.toLocalTime()?.let(Dates::time).orEmpty()) })
     }
     // The confirmation stays half a minute, then the faces are free again. A save that failed (its error is shown by the view
@@ -271,8 +272,14 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             supporting = "${alert.report.title} · ${day(alert.report)}", onClick = open, chevron = true, leading = { AlertBadge(Icons.Outlined.ArrowUpward) })
         is HomeAlert.Booster -> ListRow(alert.due.entry.title, supporting = boosterText(alert.due, today), onClick = open, chevron = true,
             leading = { AlertBadge(Category.VACCINE.icon) })
-        HomeAlert.NotificationsOff -> ListRow("Les notifications sont désactivées", supporting = "Les rappels ne s'afficheront pas", onClick = open, chevron = true,
-            leading = { AlertBadge(Icons.Outlined.NotificationsOff) }, trailing = { TextButton(onClick = actions.onAllowNotifications) { Text("Autoriser") } })
+        // Its action under the text too: beside it, « Autoriser » pushed the title onto two lines (rule 25).
+        HomeAlert.NotificationsOff -> Column {
+            ListRow("Les notifications sont désactivées", supporting = "Les rappels ne s'afficheront pas", onClick = open, leading = { AlertBadge(Icons.Outlined.NotificationsOff) })
+            Row(Modifier.padding(start = 68.dp, end = 16.dp, bottom = 12.dp)) {
+                OutlinedButton(onClick = actions.onAllowNotifications, modifier = Modifier.heightIn(min = 48.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Autoriser") }
+            }
+        }
         // Its actions under the text, so the title is never cut (rule 25), and the action it asks for, not only « Plus tard ».
         is HomeAlert.Backup -> Column {
             ListRow(BackupPolicy.title(backup, alert.advice, today), supporting = BackupPolicy.text(backup, alert.advice), leading = { AlertBadge(Icons.Outlined.Shield) })
