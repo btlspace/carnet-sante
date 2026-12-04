@@ -190,3 +190,18 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés de la C
 - [ ] Toucher un encart ouvre « Avec Dr … » avec la puce de cette catégorie cochée ; la décocher montre tout ; la recherche (sans accents) filtre titre, motif et notes ; les éléments sont regroupés par année.
 - [ ] « Tout l'historique avec … » ouvre le même écran sans puce cochée. Un élément s'ouvre d'un toucher ; Retour revient à l'historique puis à la fiche.
 - [ ] Soignant commun à deux profils : le prénom apparaît sur chaque ligne.
+
+## Mode démo (4 décembre)
+
+Maquette « Présentation : essayer la démo », « Accueil en mode démo », « Quitter la démo » (règle 29).
+
+- [ ] Installation neuve : la première page de la présentation propose « Essayer avec des données fictives » sous « Commencer ».
+- [ ] La démo s'ouvre sur l'Accueil de Camille Martin : alerte de stock du Lévothyrox, 2 résultats hors normes, rappel DTP, prise de 8:00 à confirmer, deux rendez-vous à venir. Léo et Filou dans le menu du profil.
+- [ ] Le bandeau sombre « Mode démo » reste sous la barre sur Accueil, Suivi, Carnet et les pages ouvertes ; il est lisible en thème sombre.
+- [ ] L'icône d'export (Accueil, Carnet, Suivi, dossier) et « Sauvegarder » n'ouvrent rien et affichent le message de la démo.
+- [ ] « Restaurer une sauvegarde », « Importer un fichier FHIR », l'import d'un PDF et le partage d'un PDF vers l'application affichent le message de la démo.
+- [ ] Health Connect : aucun échange pendant la démo (pas de bandeau de synchronisation), et ses réglages répondent par le message de la démo.
+- [ ] Aucune notification de rappel pour les médicaments de la démo, y compris à 20:00 (Vitamine D3).
+- [ ] Verrouiller puis déverrouiller : la démo se rouvre, avec ce qu'on y a ajouté.
+- [ ] « Quitter » → « Commencer mon carnet » : la présentation recommence, le carnet est vide, aucune donnée de la démo n'apparaît (recherche « Camille »), aucune alerte de sauvegarde n'a été comptée.
+- [ ] Avec un vrai carnet existant : Réglages › « Revoir la présentation » › démo › Quitter : le vrai carnet revient intact, rappels compris.

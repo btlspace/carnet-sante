@@ -48,6 +48,12 @@ class VaultKeys(context: Context) {
     }
     fun staging(): File = File(base, "generation-${newId()}").apply { mkdirs() }
     fun activate(directory: File) { require(directory.parentFile == base); writeAtomic(pointer, directory.name.toByteArray()) }
+    /**
+     * The demo vault (mockup rule 29): beside the real vault's folder, never inside it, so that [cleanStaging] never sees it and
+     * a restore never replaces it. Its key is derived from the master key for that purpose only.
+     */
+    fun demoRoot(): File = File(base.parentFile, "carnet-demo").apply { mkdirs() }
+    fun deleteDemo() { File(base.parentFile, "carnet-demo").deleteRecursively() }
     fun cleanStaging() { val active = current(); base.listFiles()?.filter { it.isDirectory && it != active }?.forEach { it.deleteRecursively() } }
     private fun writeAtomic(file: AtomicFile, bytes: ByteArray) {
         val out = file.startWrite()

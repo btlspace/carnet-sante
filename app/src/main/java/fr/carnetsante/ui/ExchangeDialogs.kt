@@ -95,6 +95,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     profileId: String, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", dossierId: String? = null,
     onExport: (format: String, selection: Selection, password: CharArray) -> Unit,
 ) {
+    if (refusedInDemo(onDismiss)) return
     var format by remember { mutableStateOf(initialFormat) }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
     // Unchecked rather than checked categories: a category offered later (another format) starts checked.
     var unchecked by remember { mutableStateOf(emptySet<Category>()) }

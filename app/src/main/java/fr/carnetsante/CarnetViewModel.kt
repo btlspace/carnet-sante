@@ -49,6 +49,8 @@ data class UiState(
     val task: String = "",
     /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
     val notice: String? = null,
+    /** The open vault is the demo one (mockup rule 29): fictive data, apart from the real carnet. */
+    val demo: Boolean = false,
     /** A widget button or an app shortcut to follow once the vault is open (rule 27): the screen opens its form, then [consumeQuick]. */
     val quickAction: QuickAction? = null,
     /** The note [quickAction] is about, if any (the mood the widget shows), else "". */
@@ -62,6 +64,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val themeSettings = ThemeSettings(application)
     val backups = BackupStore(application)
     val onboarding = OnboardingSettings(application)
+    val demo = DemoSettings(application)
     val reminders = ReminderStore(application)
     val scheduler = ReminderScheduler(application, reminders)
     /** What the widgets note and show outside the vault (moods waiting, doses of the day already answered). */
@@ -103,17 +106,23 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 sessionMutex.withLock {
                     val secret = withContext(Dispatchers.IO) { keys.unlock() }
                     if (expected != epoch) { secret.fill(0); return@withLock }
-                    val repo = VaultRepository(context, keys.current(), secret)
-                    try { repo.open() } catch (e: Exception) { secret.fill(0); repo.close(); throw e }
+                    val demoOn = inDemo
+                    val repo = try { openVault(secret, demoOn, seed = demoOn && !demo.seeded) } catch (e: CancellationException) { secret.fill(0); throw e } catch (e: Exception) {
+                        secret.fill(0)
+                        // A demo that cannot open must not keep the real carnet out of reach: the next unlock opens it.
+                        if (demoOn) withContext(NonCancellable + Dispatchers.IO) { demo.set(false); keys.deleteDemo() }
+                        throw e
+                    }
                     if (expected != epoch) { secret.fill(0); repo.close(); return@withLock }
                     master = secret; repository = repo
-                    // After the assignment, so that a lock during the merge closes this repository.
-                    merged = mergeAnswers(repo)
+                    // After the assignment, so that a lock during the merge closes this repository. Answers given from
+                    // notifications belong to the real carnet: they wait while the demo is open.
+                    merged = demoOn || mergeAnswers(repo)
                     if (expected != epoch) return@withLock
                     val selected = ui.value.selectedProfile.takeIf { id -> repo.state.value.profiles.any { it.id == id } } ?: repo.state.value.profiles.firstOrNull()?.id.orEmpty()
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess())
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn)
                     observe(repo)
-                    withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively() }
+                    withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) keys.deleteDemo() }
                     opened = true
                 }
             } catch (e: CancellationException) { throw e }
@@ -123,7 +132,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 prompt?.let(::showPrompt)
                 quick?.let { (action, entry) -> quick = null; showQuick(action, entry) }
                 val pending = input; input = null
-                if (pending != null) consumeInput(pending) else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
+                if (pending != null) { if (ui.value.demo) message(DemoLimits.IMPORT) else consumeInput(pending) }
+                else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
                 // After the task above starts: runTask clears the message.
                 if (!merged) message(ANSWERS_FAILED)
             }
@@ -136,8 +146,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             mutableUi.update { current ->
                 current.copy(snapshot = snapshot, selectedProfile = current.selectedProfile.takeIf { id -> snapshot.profiles.any { it.id == id } } ?: snapshot.profiles.firstOrNull()?.id.orEmpty())
             }
-            // In order and to the end: the stored schedules and the alarms must not part.
-            withContext(Dispatchers.Default + NonCancellable) {
+            // In order and to the end: the stored schedules and the alarms must not part. The demo carnet sets no reminder,
+            // no alert and nothing for the widgets: those of the real carnet stay as they were (rules 27 and 29).
+            if (!repo.demo) withContext(Dispatchers.Default + NonCancellable) {
                 var schedulesChanged = false
                 try { if (reminders.replace(Reminders.schedules(snapshot))) { schedulesChanged = true; scheduler.apply() } } catch (e: Exception) { /* kept until the next change */ }
                 try { StockAlerts.replace(context, Directory.alertDays(snapshot, LocalDate.now())) } catch (e: Exception) { /* kept until the next change */ }
@@ -183,9 +194,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(reminderAccess = reminderAccess()) }
         mergeWaiting()
     }
-    /** Merges the answers and moods waiting outside the vault; while another operation runs, once it has ended ([runTask]). */
+    /**
+     * Merges the answers and moods waiting outside the vault; while another operation runs, once it has ended ([runTask]).
+     * They belong to the real carnet: in the demo they wait (rule 27).
+     */
     private fun mergeWaiting() {
-        if (!ui.value.unlocked || (reminders.pending().isEmpty() && quickStore.pendingMoods().isEmpty())) return
+        if (!ui.value.unlocked || ui.value.demo || (reminders.pending().isEmpty() && quickStore.pendingMoods().isEmpty())) return
         if (ui.value.busy) { mergeAfterTask = true; return }
         runTask { repo -> if (!mergeAnswers(repo)) message(ANSWERS_FAILED) }
     }
@@ -196,6 +210,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (ui.value.unlocked) showPrompt(request) else prompt = request
     }
     private fun showPrompt(request: ReminderPrompt) {
+        // A reminder of the real carnet waits until the demo is quit (rule 29).
+        if (ui.value.demo) { prompt = request; message("Ce rappel concerne votre carnet : il s'ouvrira quand vous quitterez la démo."); return }
         prompt = null
         val treatment = ui.value.snapshot.entries.find { it.id == request.treatmentId && it.category == Category.TREATMENT } ?: return
         mutableUi.update { it.copy(reminderPrompt = request, selectedProfile = treatment.profileId) }
@@ -213,6 +229,84 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun consumeQuick() { mutableUi.update { it.copy(quickAction = null, quickEntry = "") } }
     fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
+    /** The vault to open at the next unlock: the demo one while the demo mode is on. */
+    private val inDemo: Boolean get() = demo.active.value
+    /**
+     * Opens the real vault, or the demo one (rule 29) in its own folder under a key derived for it alone. With [seed] (a demo
+     * just started, or one whose preparation was cut short), the empty demo vault is filled with [DemoData]: what the visitor then
+     * adds or deletes stays until they quit.
+     */
+    private suspend fun openVault(secret: ByteArray, demoOn: Boolean, seed: Boolean = false): VaultRepository {
+        val repo = if (!demoOn) VaultRepository(context, keys.current(), secret) else {
+            val key = Crypto.derive(secret, "demo-vault")
+            try { VaultRepository(context, withContext(Dispatchers.IO) { keys.demoRoot() }, key, demo = true) } finally { key.fill(0) }
+        }
+        try {
+            repo.open()
+            if (demoOn && seed) {
+                if (repo.state.value.profiles.isEmpty()) repo.update { DemoData.snapshot(LocalDate.now(), ZoneId.systemDefault()) }
+                withContext(Dispatchers.IO) { demo.markSeeded() }
+            }
+        } catch (e: Exception) { repo.close(); throw e }
+        return repo
+    }
+    /** « Essayer avec des données fictives »: the real vault is closed untouched and a new demo carnet opens in its place. */
+    fun startDemo() = switchVault(demoOn = true)
+    /** « Quitter la démo »: the demo carnet is erased, the real one opens again, and the tour starts over. */
+    fun quitDemo() {
+        if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return }
+        switchVault(demoOn = false)
+    }
+    private fun switchVault(demoOn: Boolean) {
+        val state = ui.value
+        if (!state.unlocked || state.busy || state.demo == demoOn) return
+        val expected = epoch
+        mutableUi.update { it.copy(busy = true, task = if (demoOn) "Préparation de la démo…" else "Fermeture de la démo…", message = null, notice = null) }
+        operation = viewModelScope.launch {
+            var opened: VaultRepository? = null
+            var failed = false
+            try {
+                stopSync()
+                sessionMutex.withLock {
+                    val key = master?.copyOf() ?: error("Coffre verrouillé.")
+                    try {
+                        withContext(NonCancellable) {
+                            collector?.cancel()
+                            val prior = repository; repository = null; prior?.close()
+                            // A demo starts afresh, and quitting leaves nothing of it behind.
+                            withContext(Dispatchers.IO) { keys.deleteDemo(); demo.set(demoOn) }
+                        }
+                        val repo = openVault(key, demoOn, seed = true).also { opened = it }
+                        if (expected != epoch) return@withLock
+                        repository = repo; opened = null
+                        val merged = demoOn || mergeAnswers(repo)
+                        if (expected != epoch) return@withLock
+                        if (!demoOn) onboarding.restart()
+                        val snapshot = repo.state.value
+                        mutableUi.update { it.copy(snapshot = snapshot, selectedProfile = snapshot.profiles.firstOrNull()?.id.orEmpty(), demo = demoOn, reminderPrompt = null) }
+                        observe(repo)
+                        if (!merged) message(ANSWERS_FAILED)
+                    } finally { key.fill(0) }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { failed = expected == epoch }
+            finally {
+                opened?.close()
+                if (expected == epoch) mutableUi.update { it.copy(busy = false, task = "") }
+            }
+            if (!failed && !demoOn && expected == epoch) {
+                // Back in the real carnet: what waited during the demo goes on, as after an unlock.
+                prompt?.let(::showPrompt)
+                if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
+            }
+            // Nothing is open any more: the next unlock opens the real carnet.
+            if (failed) {
+                withContext(NonCancellable + Dispatchers.IO) { demo.set(false); keys.deleteDemo() }
+                lock()
+                message(if (demoOn) "La démo n'a pas pu s'ouvrir. Votre carnet est intact : déverrouillez-le." else "La démo n'a pas pu se fermer. Déverrouillez le carnet pour continuer.")
+            }
+        }
+    }
     fun lock() {
         epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         val prior = repository; repository = null; master?.fill(0); master = null
@@ -252,14 +346,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
         repo.update { it.putProfile(profile) }
-        backups.update(BackupPolicy::changed)
+        markChanged()
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
-    fun deleteProfile(id: String) = runTask("Suppression…", { "Profil supprimé" }) { it.update { s -> s.deleteProfile(id) }; backups.update(BackupPolicy::changed) }
+    fun deleteProfile(id: String) = runTask("Suppression…", { "Profil supprimé" }) { it.update { s -> s.deleteProfile(id) }; markChanged() }
     /**
      * Saves an entry with its [extras]. Returns false, with a message, when another operation is still running: nothing is
      * saved and the form's PDFs stay in [UiState.formPdfs], so the form can stay open and save again.
      */
+    /** Counts a change for the backup reminder; the demo carnet is never backed up. */
+    private fun markChanged() { if (repository?.demo != true) backups.update(BackupPolicy::changed) }
     fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()): Boolean {
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return false }
         val appointment = input.category == Category.CONSULTATION && (input.details[Appointments.BOOKING] == Appointments.TO_BOOK ||
@@ -282,9 +378,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
             revised
         } finally { extras.pdfs.forEach { it.bytes.fill(0) } }
-        backups.update(BackupPolicy::changed)
+        markChanged()
         // An answer given in the app removes the reminder still shown for that dose.
-        if (entry.category == Category.INTAKE) Journal.details(entry)["scheduled"]?.let { at ->
+        if (entry.category == Category.INTAKE && !repo.demo) Journal.details(entry)["scheduled"]?.let { at ->
             Journal.treatment(repo.state.value, entry)?.let { treatment ->
                 withContext(Dispatchers.IO) { scheduler.answered(treatment.id, at); scheduler.cancelSnooze(treatment.id, at) }
                 ReminderNotifications.cancel(context, treatment.id, at)
@@ -292,7 +388,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     /** Reads the PDF at [uri] (same checks as an imported PDF) into the open form's [UiState.formPdfs]. */
-    fun pickAttachment(uri: Uri) = runTask("Lecture du PDF…") {
+    fun pickAttachment(uri: Uri) = if (ui.value.demo) message(DemoLimits.IMPORT) else runTask("Lecture du PDF…") {
         val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024) }
         val name = try { checkPdf(bytes); withContext(Dispatchers.IO) { Documents.name(context, uri) } } catch (e: Exception) { bytes.fill(0); throw e }
         mutableUi.update { it.copy(formPdfs = it.formPdfs + PendingPdf(name, bytes, it.selectedProfile)) }
@@ -309,7 +405,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         pdfs.forEach { it.bytes.fill(0) }
     }
     /** Attaches the PDF at [uri] to the stored entry [entryId], from its detail. */
-    fun attachTo(entryId: String, uri: Uri) = runTask("Ajout du PDF…", { "PDF joint" }) { repo ->
+    fun attachTo(entryId: String, uri: Uri) = if (ui.value.demo) message(DemoLimits.IMPORT) else runTask("Ajout du PDF…", { "PDF joint" }) { repo ->
         val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024) }
         try {
             checkPdf(bytes)
@@ -318,17 +414,17 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             // A new PDF is a revision of the entry, as a detach is.
             repo.saveEntry(entry.copy(version = entry.version + 1), listOf(name to bytes), null, null)
         } finally { bytes.fill(0) }
-        backups.update(BackupPolicy::changed)
+        markChanged()
     }
     /** Removes a PDF from an entry; its encrypted file is deleted when no other entry uses it. */
-    fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; backups.update(BackupPolicy::changed) }
-    fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; backups.update(BackupPolicy::changed) }
+    fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; markChanged() }
+    fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; markChanged() }
     /** Stores the details of a directory card; [formerName] is the name it had, kept as an alias when it changes. */
-    fun saveDirectoryItem(item: DirectoryItem, formerName: String = "") = runTask(done = { "Fiche enregistrée" }) { it.update { s -> Directory.save(s, item, formerName) }; backups.update(BackupPolicy::changed) }
-    fun deleteDirectoryItem(id: String) = runTask("Suppression…", { "Fiche supprimée" }) { it.update { s -> Directory.delete(s, id) }; backups.update(BackupPolicy::changed) }
-    fun mergeDirectory(from: DirectoryCard, into: DirectoryItem) = runTask(done = { "Fiches fusionnées" }) { it.update { s -> Directory.merge(s, from, into) }; backups.update(BackupPolicy::changed) }
-    fun saveDossier(folder: Dossier) = runTask(done = { "Dossier enregistré" }) { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; backups.update(BackupPolicy::changed) }
-    fun deleteDossier(id: String) = runTask("Suppression…", { "Dossier supprimé" }) { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; backups.update(BackupPolicy::changed) }
+    fun saveDirectoryItem(item: DirectoryItem, formerName: String = "") = runTask(done = { "Fiche enregistrée" }) { it.update { s -> Directory.save(s, item, formerName) }; markChanged() }
+    fun deleteDirectoryItem(id: String) = runTask("Suppression…", { "Fiche supprimée" }) { it.update { s -> Directory.delete(s, id) }; markChanged() }
+    fun mergeDirectory(from: DirectoryCard, into: DirectoryItem) = runTask(done = { "Fiches fusionnées" }) { it.update { s -> Directory.merge(s, from, into) }; markChanged() }
+    fun saveDossier(folder: Dossier) = runTask(done = { "Dossier enregistré" }) { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; markChanged() }
+    fun deleteDossier(id: String) = runTask("Suppression…", { "Dossier supprimé" }) { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; markChanged() }
     /**
      * Creates the dossier [title] of [profileId] and returns its id, so that the form that asked can select it at once; with
      * [entryId] (a stored record's detail) the record is put in it in the same write. Returns null, with a message, when
@@ -337,17 +433,18 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun createDossier(title: String, profileId: String, entryId: String? = null): String? {
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return null }
         val dossier = Dossier(newId(), profileId, title.trim())
-        runTask(done = { "Dossier créé" }) { repo -> repo.update { it.addDossier(dossier, entryId) }; backups.update(BackupPolicy::changed) }
+        runTask(done = { "Dossier créé" }) { repo -> repo.update { it.addDossier(dossier, entryId) }; markChanged() }
         return dossier.id
     }
     /** Makes [ids] the dossiers of the stored entry [entryId] (its detail's picker). */
-    fun setDossiers(entryId: String, ids: Set<String>) = runTask { repo -> repo.update { it.setDossiers(entryId, ids) }; backups.update(BackupPolicy::changed) }
+    fun setDossiers(entryId: String, ids: Set<String>) = runTask { repo -> repo.update { it.setDossiers(entryId, ids) }; markChanged() }
     /** Links the stored records [entryId] and [otherId] (« Lier à un élément existant » of a detail). */
-    fun relate(entryId: String, otherId: String) = runTask(done = { "Éléments liés" }) { repo -> repo.update { it.relate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
+    fun relate(entryId: String, otherId: String) = runTask(done = { "Éléments liés" }) { repo -> repo.update { it.relate(entryId, otherId) }; markChanged() }
     /** Removes the link between [entryId] and [otherId], whichever side holds it (« Retirer le lien »). */
-    fun unrelate(entryId: String, otherId: String) = runTask("Suppression…", { "Lien retiré" }) { repo -> repo.update { it.unrelate(entryId, otherId) }; backups.update(BackupPolicy::changed) }
-    fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; backups.update(BackupPolicy::changed) }
+    fun unrelate(entryId: String, otherId: String) = runTask("Suppression…", { "Lien retiré" }) { repo -> repo.update { it.unrelate(entryId, otherId) }; markChanged() }
+    fun toggleLink(dossier: String, entry: String) = runTask { it.update { s -> val link = Link(dossier, entry); if (link in s.links) s.copy(links = s.links - link) else s.link(dossier, entry) }; markChanged() }
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
+        if (ui.value.unlocked && (ui.value.demo || inDemo)) { message(DemoLimits.IMPORT); return }
         val pending = Triple(uri, type, profile)
         if (ui.value.unlocked && !ui.value.busy) consumeInput(pending) else { input = pending; message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.") }
     }
@@ -382,7 +479,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun savePdf(input: ClinicalInput) = runTask(done = { "Document ajouté au carnet" }) { repo ->
         val pdf = ui.value.pendingPdf ?: return@runTask
         repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
-        backups.update(BackupPolicy::changed)
+        markChanged()
         pdf.bytes.fill(0); mutableUi.update { it.copy(pendingPdf = null) }
     }
     fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask("Import en cours…") { repo ->
@@ -392,7 +489,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Preview the complete operation before changing the repository, including newly created profiles.
         Fhir.apply(repo.state.value.copy(profiles = repo.state.value.profiles + newProfiles.values), preview, resolved, replace)
         repo.import(preview, resolved, replace, newProfiles.values.toList())
-        backups.update(BackupPolicy::changed)
+        markChanged()
         mutableUi.update { it.copy(preview = null, message = "Import FHIR terminé.") }
     }
     fun viewDocument(id: String, profileId: String) = runTask("Ouverture du document…") { repo ->
@@ -407,7 +504,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** Closes the PDF viewer, if open, and ends the viewDocument() task waiting on it (never `viewer = null` alone). */
     fun closeViewer() { mutableUi.update { it.copy(viewer = null) }; viewerClosed?.complete(Unit) }
-    fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) = runTask("Préparation de l'export…") { repo ->
+    fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) {
+        if (ui.value.demo) { password.fill('\u0000'); message(DemoLimits.EXPORT); return }
+        exportVault(format, selection, password)
+    }
+    private fun exportVault(format: String, selection: Selection, password: CharArray) = runTask("Préparation de l'export…") { repo ->
         try {
             val state = repo.state.value
             val csvTables = if (format == "csv") Exports.csv(state, selection) else emptyMap()
@@ -432,7 +533,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         } finally { password.fill('\u0000') }
     }
     /** Mood (and later sleep and doses) of the period, as one PDF or as CSV: one file for one kind of note, a ZIP for several. */
-    fun exportJournal(request: JournalExportRequest, format: String) = runTask("Préparation de l'export…") { repo ->
+    fun exportJournal(request: JournalExportRequest, format: String) {
+        if (ui.value.demo) { message(DemoLimits.EXPORT); return }
+        exportJournalFile(request, format)
+    }
+    private fun exportJournalFile(request: JournalExportRequest, format: String) = runTask("Préparation de l'export…") { repo ->
         require(request.kinds.isNotEmpty() && !request.from.isAfter(request.to)) { "Choisissez au moins une catégorie et une période valide." }
         val state = repo.state.value; val zone = ZoneId.systemDefault(); val day = LocalDate.now(zone)
         when (format) {
@@ -482,7 +587,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             finally { withContext(Dispatchers.IO) { output.file.parentFile?.deleteRecursively() } }
         }
     }
-    fun restore(password: CharArray) = runTask("Restauration…") { old ->
+    fun restore(password: CharArray) {
+        if (ui.value.demo) { password.fill('\u0000'); discardImport(); message(DemoLimits.IMPORT); return }
+        restoreBackup(password)
+    }
+    private fun restoreBackup(password: CharArray) = runTask("Restauration…") { old ->
         // The background exchange writes into the vault being replaced: stopped first.
         stopSync()
         val restoreEpoch = epoch
@@ -523,10 +632,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** The permission screen has been answered: exchange right away when the vault is open and linked. */
     fun healthPermissionsAnswered() {
         val state = ui.value
+        if (state.demo) return
         // An exchange begun under the former permissions starts again with the new ones.
         if (state.unlocked && state.snapshot.sync.profileId.isNotEmpty()) { val expected = epoch; viewModelScope.launch { stopSync(); if (expected == epoch) sync() } } else message("Autorisations mises à jour. Déverrouillez le carnet pour synchroniser.")
     }
-    fun configureHealth(config: SyncConfig, askPermission: Boolean = false) = runTask(done = { "Réglages enregistrés" }) { repo ->
+    fun configureHealth(config: SyncConfig, askPermission: Boolean = false) {
+        if (ui.value.demo) { message(DemoLimits.HEALTH); return }
+        saveHealth(config, askPermission)
+    }
+    private fun saveHealth(config: SyncConfig, askPermission: Boolean) = runTask(done = { "Réglages enregistrés" }) { repo ->
         // An exchange under the former settings would write for a profile or types no longer chosen.
         stopSync()
         var saved = config
@@ -545,7 +659,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun sync() {
         val repo = repository ?: return
-        if (!ui.value.unlocked || syncJob?.isActive == true) return
+        // The demo carnet never exchanges with Health Connect (rule 29).
+        if (!ui.value.unlocked || repo.demo || syncJob?.isActive == true) return
         val expected = epoch
         mutableUi.update { it.copy(syncing = true, syncStep = "") }
         syncJob = viewModelScope.launch {
@@ -563,6 +678,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * screen shows its own sentence on failure, and the summary of the day stays displayed.
      */
     suspend fun heartRateDay(day: LocalDate): Result<List<HeartPoint>> = try {
+        if (ui.value.demo) throw HeartRateUnavailable(DemoLimits.HEALTH)
         if (!health.available()) throw HeartRateUnavailable("Health Connect n'est pas disponible sur ce téléphone.")
         val state = ui.value
         if (!state.unlocked || state.snapshot.sync.profileId.isEmpty() || state.snapshot.sync.profileId != state.selectedProfile) throw HeartRateUnavailable("Ce profil n'est pas associé à Health Connect.")

@@ -51,6 +51,7 @@ import fr.carnetsante.health.HealthChoices
         step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == healthProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message, syncing = ui.syncing,
         onNext = { advance() }, onSkip = { vm.message(null); vm.onboarding.finish() }, onCreateProfile = { profileForm = true }, onRestore = { onPick("restore") },
         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms,
+        onTryDemo = vm::startDemo,
         onAllowAllHealth = { if (healthProfile.isEmpty()) vm.message("Health Connect s'associe au carnet d'une personne : créez d'abord le vôtre.") else { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) } },
     )
     if (profileForm) ProfileForm(null, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
@@ -62,6 +63,7 @@ import fr.carnetsante.health.HealthChoices
     step: OnboardingStep, index: Int, count: Int, profileName: String, access: ReminderAccess, healthAsked: Boolean, busy: Boolean, message: String?,
     onNext: () -> Unit, onSkip: () -> Unit, onCreateProfile: () -> Unit, onRestore: () -> Unit,
     onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onAllowAllHealth: () -> Unit, syncing: Boolean = false,
+    onTryDemo: () -> Unit = {},
 ) {
     val page = when (step) {
         WELCOME -> OnboardingPage(Icons.Outlined.HealthAndSafety, "Bienvenue dans votre carnet", "Quelques étapes pour le préparer. Tout reste modifiable ensuite : touchez votre nom en haut de l'écran.",
@@ -131,6 +133,16 @@ import fr.carnetsante.health.HealthChoices
                     Text(page.primary, style = MaterialTheme.typography.titleMedium)
                 }
                 page.secondary?.let { TextButton(onClick = page.onSecondary, enabled = !busy) { Text(it) } }
+                // Mockup « Présentation : essayer la démo » (rule 29): the sample carnet, in its own vault.
+                if (step == WELCOME) {
+                    OutlinedButton(onClick = onTryDemo, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Icon(Icons.Outlined.Science, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                        Text("Essayer avec des données fictives", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text("Un carnet d'exemple, séparé du vôtre. Rien n'est synchronisé ni exporté, et tout s'efface quand vous quittez la démo.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
+                }
             }
         }
     }

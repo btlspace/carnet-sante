@@ -11,7 +11,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 
-class VaultRepository(private val context: Context, val root: File, master: ByteArray) {
+/** [demo]: the vault of the demo carnet (mockup rule 29), never synchronised, exported or backed up. */
+class VaultRepository(private val context: Context, val root: File, master: ByteArray, val demo: Boolean = false) {
     private val dbKey = Crypto.derive(master, "database")
     private val fileKey = Crypto.derive(master, "documents")
     private var database: VaultDatabase? = null

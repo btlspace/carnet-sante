@@ -21,6 +21,7 @@ import java.time.LocalDate
     profileId: String, profileName: String, available: Set<Category>, busy: Boolean, onDismiss: () -> Unit, onExport: (JournalExportRequest, String) -> Unit,
     initialFrom: LocalDate = LocalDate.now().minusDays(29), initialTo: LocalDate = LocalDate.now(),
 ) {
+    if (refusedInDemo(onDismiss)) return
     var kinds by remember { mutableStateOf(available) }
     var granularity by remember { mutableStateOf(Granularity.WEEK) }
     var from by remember { mutableStateOf(initialFrom) }; var to by remember { mutableStateOf(initialTo) }

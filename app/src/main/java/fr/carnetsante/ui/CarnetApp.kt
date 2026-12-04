@@ -53,7 +53,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
-    if (!onboarded && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
+    // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
+    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
+    // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
+    val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
+    var quittingDemo by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(ShellTabs.HOME) }
     // The profile page (identity, body metrics, Health Connect) and the settings page: both opened from the profile menu, full
     // screen, without tabs (maquette, rule 28). Only one of them is open at a time.
@@ -111,7 +115,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         vm.notice(null)
     }
     // The one top bar: the tab's home, or the last page opened (SubHeader registers it through LocalShellBar).
-    CompositionLocalProvider(LocalShellBar provides bar, LocalPicker provides onPick) { Scaffold(
+    CompositionLocalProvider(LocalShellBar provides bar, LocalPicker provides pick, LocalDemoRefusal provides if (ui.demo) vm::message else null) { Scaffold(
         topBar = {
             Column {
                 ShellTopBar(
@@ -126,6 +130,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                         IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") }
                     },
                 )
+                if (ui.demo) DemoBanner(ui.busy) { quittingDemo = true }
                 TaskBanner(ui.busy, ui.task)
                 if (ui.syncing) SyncBanner(ui.syncStep)
             }
@@ -141,7 +146,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ) { padding ->
         val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
         CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
-            if (settingsPage) SettingsScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })
+            if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })
             else if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
             } else if (profile == null) {
@@ -158,9 +163,9 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
                 else tabStates.SaveableStateProvider(tabKey) {
                     when (ShellTabs.valid(tab)) {
-                        ShellTabs.HOME -> HomeScreen(ui, vm, onPick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING })
+                        ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING })
                         ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null })
-                        else -> RecordsScreen(ui, vm, onPick, onAllowNotifications)
+                        else -> RecordsScreen(ui, vm, pick, onAllowNotifications)
                     }
                 }
             }
@@ -172,6 +177,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onSettings = { profileSheet = false; searching = false; profilePage = false; settingsPage = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
+    if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir) }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
