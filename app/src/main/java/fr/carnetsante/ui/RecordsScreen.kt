@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -56,7 +57,10 @@ import fr.carnetsante.core.*
             // The export sits in the shell's bar: no row of icons under it.
             TabBarActions { IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") } }
             // The bottom padding leaves the last card clear of the "Ajouter" button.
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val filter = filterName?.let { Category.valueOf(it) }
+            val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter) { historyOf(ui, filter) } else null
+            val listState = rememberLazyListState()
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
                 item("title") { ScreenTitle("Carnet de santé") }
                 item("view") {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -64,9 +68,11 @@ import fr.carnetsante.core.*
                         SegmentedButton(selected = history, onClick = { history = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Historique") }
                     }
                 }
-                if (history) historyItems(ui, filterName?.let { Category.valueOf(it) }, { filterName = it?.name }) { detailId = it }
+                if (timeline != null) historyItems(timeline, { filterName = it?.name }) { detailId = it }
                 else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
             }
+            // Above the title and the Résumé / Historique switch (2 items); the track stops above the « Ajouter » button.
+            if (timeline != null) DateScrubber(listState, remember(timeline) { timeline.marks(lead = 2) }, Modifier.padding(bottom = 88.dp))
             AddFab({ adding = true }, Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
@@ -175,15 +181,32 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
     }
 }
 
-private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter: (Category?) -> Unit, onOpen: (String) -> Unit) {
-    val all = HealthData.timeline(ui.snapshot, ui.selectedProfile)
-    if (all.isEmpty()) {
-        item("history-empty") { EmptyState("Rien pour l'instant", "Les vaccins, consultations, bilans et documents apparaîtront ici, du plus récent au plus ancien.", Icons.Outlined.Timeline) }
-        return
+/** What the Historique shows: the categories present (for the filters), the active filter, and the blocks per year. */
+private class History(val empty: Boolean, val present: List<Category>, val active: Category?, val years: List<Pair<String, List<List<Entry>>>>) {
+    /** The date scrubber's marks (rule 26), on the lazy indexes of [historyItems] after [lead] items above it. */
+    fun marks(lead: Int): List<DateRail.Mark> {
+        if (empty) return emptyList()
+        var index = lead + (if (present.size > 1) 1 else 0)
+        return DateRail.marks(years.flatMap { (_, blocks) -> index++; blocks.map { b -> index++ to DateRail.month(b.first().date) } })
     }
+}
+
+private fun historyOf(ui: UiState, filter: Category?): History {
+    val all = HealthData.timeline(ui.snapshot, ui.selectedProfile)
+    if (all.isEmpty()) return History(true, emptyList(), null, emptyList())
     val present = HealthData.recordCategories.filter { c -> all.any { (_, list) -> list.any { it.category == c } } }
     // A filter left on a category that has just been emptied falls back to everything.
     val active = filter?.takeIf { it in present }
+    return History(false, present, active, HealthData.timelineBlocks(ui.snapshot, ui.selectedProfile, active))
+}
+
+private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -> Unit, onOpen: (String) -> Unit) {
+    if (history.empty) {
+        item("history-empty") { EmptyState("Rien pour l'instant", "Les vaccins, consultations, bilans et documents apparaîtront ici, du plus récent au plus ancien.", Icons.Outlined.Timeline) }
+        return
+    }
+    val present = history.present
+    val active = history.active
     if (present.size > 1) item("history-filters") {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = active == null, onClick = { onFilter(null) }, label = { Text("Tout") }, leadingIcon = if (active == null) { { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) } } else null)
@@ -193,13 +216,11 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
             }
         }
     }
-    val shown = HealthData.timelineBlocks(ui.snapshot, ui.selectedProfile, active)
-    shown.forEach { (year, blocks) ->
-        item("history-$year") {
-            Column {
-                SectionLabel(year, Modifier.padding(bottom = 8.dp))
-                blocks.forEachIndexed { index, block -> TimelineBlock(block, first = index == 0, last = index == blocks.lastIndex, onOpen = onOpen) }
-            }
+    // One lazy item per block, so that a long history is composed as it scrolls and the date scrubber can reach each month.
+    history.years.forEach { (year, blocks) ->
+        item("history-$year") { SectionLabel(year) }
+        itemsIndexed(blocks, key = { _, block -> "history-" + block.first().id }) { index, block ->
+            TimelineBlock(block, first = index == 0, last = index == blocks.lastIndex, onOpen = onOpen)
         }
     }
 }
@@ -214,11 +235,12 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
     val head = block.first()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.width(40.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            if (!first) Box(Modifier.width(2.dp).height(12.dp).background(rail))
+            // Each block is its own lazy item: the rail reaches up through the list's 12 dp gap to the block above.
+            if (!first) Box(Modifier.offset(y = (-BLOCK_GAP)).width(2.dp).height(BLOCK_GAP + 12.dp).background(rail))
             if (!last) Box(Modifier.padding(top = 30.dp).width(2.dp).fillMaxHeight().background(rail))
             Box(Modifier.padding(top = 10.dp)) { CategoryBadge(head.category, 40.dp) }
         }
-        val card = Modifier.weight(1f).padding(bottom = if (last) 0.dp else 10.dp)
+        val card = Modifier.weight(1f)
         if (block.size == 1) CarnetCard(card, onClick = { onOpen(head.id) }) { TimelineHead(head) }
         else CarnetCard(card) {
             Box(Modifier.clickable(onClickLabel = "Ouvrir", role = Role.Button) { onOpen(head.id) }) { TimelineHead(head) }
@@ -283,6 +305,21 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
     val linkCounts = remember(ui.snapshot) { HealthData.linkCounts(ui.snapshot) }
     val subtitle = if (analytes.isNotEmpty()) "${count(records.size, "bilan", "bilans")} · ${analytes.size} analyse${if (analytes.size > 1) "s" else ""} suivie${if (analytes.size > 1) "s" else ""}"
         else count(records.size, "enregistrement", "enregistrements")
+    // Search, sort and filters (mockup « Liste d'une rubrique », rule 20), once the list is long enough to need them.
+    // An active search or filter keeps them, so it can always be cleared.
+    val byAnalyte = analytes.isNotEmpty() && !byReport
+    val filtered = query.isNotEmpty() || practitioner != null || withPdf
+    val tools = !byAnalyte && (records.size >= LIST_TOOLS_FROM || filtered)
+    val groups = if (byAnalyte) emptyList() else HealthData.listGroups(records, category, query, practitioner, withPdf, sort)
+    // The date scrubber (rule 26) follows the lazy indexes below: the mode switch, the tools, then per group its heading and rows.
+    // A list grouped by practitioner is not in date order: no scrubber.
+    val listState = rememberLazyListState()
+    val marks = remember(groups, tools, byAnalyte, analytes.isNotEmpty(), sort) {
+        if (byAnalyte || sort == HealthData.RecordSort.PRACTITIONER) emptyList() else {
+            var index = (if (analytes.isNotEmpty()) 1 else 0) + (if (tools) 1 else 0) + (if (groups.isEmpty()) 1 else 0)
+            DateRail.marks(groups.flatMap { (_, list) -> index++; list.map { e -> index++ to DateRail.month(e.date) } })
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         SubHeader(category.label, onBack, subtitle = subtitle) {
             IconButton(onClick = onAdd, enabled = !ui.busy) { Icon(Icons.Outlined.Add, if (category == Category.DOCUMENT) "Importer un PDF" else "Ajouter : ${category.addLabel}") }
@@ -292,14 +329,14 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
                 Button(onClick = onAdd, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (category == Category.DOCUMENT) "Importer un PDF" else "Ajouter") }
             }
         // No spacing between items: the rows of a group touch to form one card; each other item keeps its gap of 10 above it.
-        } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+        } else Box(Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             if (analytes.isNotEmpty()) item("mode") {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     SegmentedButton(selected = !byReport, onClick = { byReport = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Par analyse") }
                     SegmentedButton(selected = byReport, onClick = { byReport = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Par bilan") }
                 }
             }
-            if (analytes.isNotEmpty() && !byReport) {
+            if (byAnalyte) {
                 // What is out of range comes first, with its position against the laboratory's range.
                 val (out, rest) = analytes.entries.sortedBy { Vocabulary.key(HealthData.analyteLabel(it.key, it.value)) }.partition { it.value.first().result.abnormal() }
                 fun supporting(list: List<HealthData.LabPoint>) = "${day(list.first().entry)} · ${count(list.size, "résultat", "résultats")}"
@@ -321,15 +358,11 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
                     }
                 }
             } else {
-                // Search, sort and filters (mockup « Liste d'une rubrique », rule 20), once the list is long enough to need them.
-                // An active search or filter keeps them, so it can always be cleared.
-                val filtered = query.isNotEmpty() || practitioner != null || withPdf
-                if (records.size >= LIST_TOOLS_FROM || filtered) item("tools") {
+                if (tools) item("tools") {
                     val chips = practitioners + listOfNotNull(practitioner?.takeIf { p -> practitioners.none { Vocabulary.key(it) == Vocabulary.key(p) } })
                     ListTools(query, { query = it }, sort, { sort = it }, chips, practitioner, { practitioner = it }, withPdf, { withPdf = !withPdf },
                         hasPdf = withPdf || records.any { it.attachmentIds.isNotEmpty() })
                 }
-                val groups = HealthData.listGroups(records, category, query, practitioner, withPdf, sort)
                 if (groups.isEmpty()) item("none") {
                     Text("Aucun enregistrement ne correspond.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp))
@@ -346,6 +379,8 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
                 }
             }
         }
+            DateScrubber(listState, marks)
+        }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
@@ -355,7 +390,7 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
  * One row of a card split into lazy items: the first carries the top corners, the last the bottom ones. Each slice draws its
  * own outline and overlaps the one above by its width, so the outlines between rows read as the card's dividers.
  */
-@Composable private fun CardSlice(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+@Composable internal fun CardSlice(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
     val r = 20.dp
     val shape = RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
     Surface(Modifier.fillMaxWidth().offset(y = if (first) 0.dp else (-1).dp), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -392,6 +427,9 @@ private fun LazyListScope.historyItems(ui: UiState, filter: Category?, onFilter:
         Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** The spacing of the Carnet's list, between two blocks of the Historique. */
+private val BLOCK_GAP = 12.dp
 
 /** From this many records a rubrique list offers search, sort and filters; below, everything fits on a screen. */
 private const val LIST_TOOLS_FROM = 4

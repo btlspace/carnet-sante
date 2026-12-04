@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -370,7 +372,14 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
     var category by remember(initial) { mutableStateOf(initial) }
     val categories = remember(card.entries) { byCategory(card.entries).map { it.first } }
     val groups = remember(card.entries, category, query) { historyGroups(card.entries, category, query) }
-    FullScreenDialog("Avec ${card.name}", onDismiss, back = true) {
+    // The date scrubber (rule 26) follows the lazy indexes of the list below: per year, its heading then its rows.
+    val marks = remember(groups) {
+        var index = if (groups.isEmpty()) 1 else 0
+        DateRail.marks(groups.flatMap { (_, list) -> index++; list.map { e -> index++ to DateRail.month(e.date) } })
+    }
+    val listState = rememberLazyListState()
+    // The search and the chips stay on top; only the list scrolls, with its scrubber.
+    FullScreenDialog("Avec ${card.name}", onDismiss, back = true, scroll = false) {
         OutlinedTextField(query, { query = it }, placeholder = { Text("Titre, motif, notes…") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
             trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } }) else null,
             singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth())
@@ -381,17 +390,25 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
                     leadingIcon = if (on) ({ Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) }) else null)
             }
         }
-        if (groups.isEmpty()) Text("Aucun élément ne correspond.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp))
-        groups.forEach { (year, list) ->
-            Section("$year · ${list.size}") {
-                list.forEachIndexed { index, e ->
-                    if (index > 0) RowDivider()
-                    ListRow(e.title.ifBlank { e.category.addLabel }, overline = listOfNotNull(e.category.addLabel, names[e.profileId]).joinToString(" · "),
-                        supporting = listOf(day(e), HealthData.subtitle(e)).filter { it.isNotBlank() }.distinct().joinToString(" · "),
-                        onClick = { onOpen(e) }, leading = { CategoryBadge(e.category) })
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+                if (groups.isEmpty()) item("none") {
+                    Text("Aucun élément ne correspond.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp))
+                }
+                groups.forEachIndexed { g, (year, list) ->
+                    // One card per year, one lazy item per row (as the rubrique lists), so that the scrubber reaches each month.
+                    item("y-$year") { SectionLabel("$year · ${list.size}", Modifier.padding(top = if (g == 0) 0.dp else 16.dp, bottom = 6.dp)) }
+                    itemsIndexed(list, key = { _, e -> e.id }) { index, e ->
+                        CardSlice(index == 0, index == list.lastIndex) {
+                            ListRow(e.title.ifBlank { e.category.addLabel }, overline = listOfNotNull(e.category.addLabel, names[e.profileId]).joinToString(" · "),
+                                supporting = listOf(day(e), HealthData.subtitle(e)).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                                onClick = { onOpen(e) }, leading = { CategoryBadge(e.category) })
+                        }
+                    }
                 }
             }
+            DateScrubber(listState, marks)
         }
     }
 }

@@ -60,7 +60,9 @@ import java.time.LocalTime
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable fun FullScreenDialog(
     title: String, onDismiss: () -> Unit, confirmLabel: String? = null, confirmEnabled: Boolean = true, onConfirm: () -> Unit = {},
-    dismissible: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, back: Boolean = false, content: @Composable ColumnScope.() -> Unit,
+    dismissible: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, back: Boolean = false,
+    // false when the content holds its own lazy list (given the remaining height with weight(1f)): it must not scroll twice.
+    scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = { if (dismissible) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         KeyboardFirstBack { if (dismissible) onDismiss() }
@@ -89,7 +91,8 @@ import java.time.LocalTime
         ) { padding ->
             // The keyboard is part of safeDrawing: the scrolling area ends above it, so the focused field can be scrolled into view.
             Column(
-                Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
             )
         }
