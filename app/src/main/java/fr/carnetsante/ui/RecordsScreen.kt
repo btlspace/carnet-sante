@@ -41,6 +41,7 @@ import fr.carnetsante.core.*
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
+    var newAppointment by remember { mutableStateOf(false) }
     var exportFormat by remember { mutableStateOf<String?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -69,7 +70,10 @@ import fr.carnetsante.core.*
             AddFab({ adding = true }, Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
-    if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it })
+    if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it },
+        onAppointment = { adding = false; newAppointment = true })
+    if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
+        initialInput = ClinicalInput(Category.CONSULTATION, "", LocalDate.now().plusDays(1).toString()), onAllowNotifications = onAllowNotifications)
     newEntry?.let { c -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications) }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
@@ -445,7 +449,8 @@ private fun emptyText(category: Category) = when (category) {
 
 /** What can be added to the record: a PDF, then each category. Without [showPdf], for Accueil, neither the PDF card nor the sentence about measures. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true) {
+/** « Ajouter au carnet »: a PDF, an upcoming appointment ([onAppointment], a consultation dated ahead), or a record of a category. */
+@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au carnet", style = MaterialTheme.typography.titleLarge)
@@ -455,6 +460,15 @@ private fun emptyText(category: Category) = when (category) {
                     Column(Modifier.weight(1f)) {
                         Text("Importer un PDF", style = MaterialTheme.typography.titleMedium)
                         Text("Compte rendu, ordonnance, résultats d'analyses…", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (onAppointment != null) CarnetCard(onClick = onAppointment) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconBadge(Icons.Outlined.EventAvailable, Category.CONSULTATION.tone(), 36.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text("Rendez-vous à venir", style = MaterialTheme.typography.bodyLarge)
+                        Text("Pour le préparer et l'ajouter à l'agenda", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

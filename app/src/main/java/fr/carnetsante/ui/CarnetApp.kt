@@ -292,6 +292,12 @@ private const val RECENT_INTAKES = 5
     var opened by remember { mutableStateOf<DirectoryCard?>(null) }
     var newTreatment by remember { mutableStateOf<PrescriptionLine?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
+    // An appointment (a consultation still to come, rule 22): its calendar sheet.
+    var calendar by remember { mutableStateOf(false) }
+    val zone = remember { java.time.ZoneId.systemDefault() }
+    val today = java.time.LocalDate.now()
+    val upcoming = Appointments.isUpcoming(entry, today, zone)
+    val prepItems = remember(entry) { Appointments.items(entry) }
     // Linked records: one opened from the section (and edited from there), a new one being entered, the search for one to link.
     var openedRelated by remember { mutableStateOf<String?>(null) }; var editingRelated by remember { mutableStateOf<Entry?>(null) }
     var newRelated by remember { mutableStateOf<Category?>(null) }; var linking by remember { mutableStateOf(false) }
@@ -324,7 +330,9 @@ private const val RECENT_INTAKES = 5
         // opens its card), its PDFs and links as pills. A prescription with lines names its prescriber in its own section, below; a PDF one keeps it here.
         if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner.takeUnless { prescribed.isNotEmpty() }.orEmpty(),
             onPractitioner = practitionerCard?.takeUnless { prescribed.isNotEmpty() }?.let { c -> { opened = c } },
-            pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0)
+            pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0,
+            kind = if (upcoming) "Rendez-vous · ${Appointments.inDays(Appointments.daysUntil(entry, today, zone))}" else entry.category.addLabel,
+            action = if (upcoming) { { CalendarButton(enabled = true) { calendar = true } } } else null)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp)
             else if (journal) IconBadge(if (mood != null) moodIcon(mood) else entry.category.icon, entry.category.tone(), 52.dp)
@@ -342,6 +350,17 @@ private const val RECENT_INTAKES = 5
             }
         }
         if (!entry.active) Notice("Supprimé à la source : l'historique est conservé dans le carnet.", error = true)
+        // An appointment's « À préparer » list, then what the carnet suggests bringing; a past consultation keeps its list.
+        if (Appointments.isVisit(entry) && (upcoming || prepItems.isNotEmpty())) {
+            val editable = entry.source == Source.MANUAL
+            val save = { items: List<PrepItem> -> vm.saveEntry(Appointments.withItems(entry, items), entry); Unit }
+            PrepSection(prepItems, editable, enabled = !ui.busy, onChange = save)
+            if (upcoming && editable) {
+                val points = prepItems.map { it.text }.toSet()
+                val bring = remember(ui.snapshot, entry) { Appointments.suggestions(ui.snapshot, entry).map { it to Appointments.bringText(it, Dates.display(it.date, short = true)) } }
+                BringSuggestions(bring.filter { it.second !in points }, enabled = !ui.busy) { save(prepItems + PrepItem(it)) }
+            }
+        }
         if (report) {
             // What is out of range comes first, placed against the laboratory's range.
             if (out.isNotEmpty()) Section("Hors normes") { out.forEachIndexed { index, r -> if (index > 0) RowDivider(); ResultHighlight(r) } }
@@ -373,6 +392,8 @@ private const val RECENT_INTAKES = 5
             shown.forEachIndexed { index, (label, text) -> if (index > 0 || cards.isNotEmpty()) RowDivider(); FactRow(label, text) }
         }
         if (entry.notes.isNotBlank()) Section("Notes") { ReadText(entry.notes) }
+        if (upcoming) Text("Après le ${Dates.display(entry.date.take(10), short = true)}, ce rendez-vous devient une consultation : vous pourrez y joindre le compte rendu et l'ordonnance.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
         if (entry.category == Category.TREATMENT) Section("Prises") {
             val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
             (if (allIntakes) intakes else intakes.take(RECENT_INTAKES)).forEach { e -> ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false,
@@ -429,6 +450,8 @@ private const val RECENT_INTAKES = 5
         ui.snapshot.entries.find { it.id == id }?.let { other -> EntryDetails(other, ui, vm, onDismiss = { openedRelated = null }, onEdit = { editingRelated = other; openedRelated = null }, onAllowNotifications = onAllowNotifications) }
     }
     editingRelated?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingRelated = null }) }
+    if (calendar) CalendarSheet(entry, address = Directory.practitionerOf(ui.snapshot, entry)?.item?.address.orEmpty(), onDismiss = { calendar = false },
+        onNoCalendar = { vm.message("Aucune application d'agenda n'a été trouvée sur ce téléphone.") })
     opened?.let { c -> OpenedCard(c, entry.profileId, ui, vm, onDismiss = { opened = null }, onAllowNotifications = onAllowNotifications) }
     if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }) { vm.saveEntry(it); noteIntake = false }
     removing?.let { id ->

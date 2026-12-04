@@ -21,18 +21,20 @@ import fr.carnetsante.core.Entry
 /**
  * The head of a record's page (mockup « Consultation », rule 19): a band tinted with its category, its badge and kind, its
  * title, then pills for its date, its practitioner ([onPractitioner] opens the card), its PDFs, its links and, for a lab
- * report, its results.
+ * report, its results. An appointment names itself in [kind] (« Rendez-vous · dans 6 jours ») and ends on its main
+ * [action], « Ajouter à l'agenda » (mockup « Rendez-vous à venir »).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun RecordHero(
     entry: Entry, title: String, practitioner: String, onPractitioner: (() -> Unit)?, pdfs: Int, links: Int, results: Int, abnormal: Int,
+    kind: String = entry.category.addLabel, action: (@Composable () -> Unit)? = null,
 ) {
     val tone = entry.category.tone()
     Surface(color = tone.container.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CategoryBadge(entry.category, 40.dp)
-                Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tone.content)
+                Text(kind, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tone.content)
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
             FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -43,6 +45,7 @@ import fr.carnetsante.core.Entry
                 if (results > 0) Pill(Icons.Outlined.Science, if (results > 1) "$results résultats" else "1 résultat")
                 if (abnormal > 0) StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward, Modifier.align(Alignment.CenterVertically))
             }
+            if (action != null) Box(Modifier.padding(top = 16.dp)) { action() }
         }
     }
 }

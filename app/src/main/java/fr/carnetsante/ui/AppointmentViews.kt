@@ -1,0 +1,204 @@
+package fr.carnetsante.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import fr.carnetsante.core.Appointments
+import fr.carnetsante.core.Category
+import fr.carnetsante.core.Entry
+import fr.carnetsante.core.PrepItem
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val weekday = DateTimeFormatter.ofPattern("EEE", Locale.FRENCH)
+private val dayMonth = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
+
+/** « 8 déc. à 10:30 · dans 6 jours », « 4 janv. · demain »: when the appointment is, as Accueil reads it. */
+fun appointmentWhen(entry: Entry, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String {
+    val day = Appointments.day(entry.date, zone) ?: return Dates.display(entry.date, short = true)
+    val time = Appointments.time(entry.date, zone)?.let { " à ${Dates.time(it)}" }.orEmpty()
+    return "${day.format(dayMonth)}$time · ${Appointments.inDays(Appointments.daysUntil(entry, today, zone))}"
+}
+
+/** « 2 points à préparer sur 3 », « Tout est prêt », or nothing when the list is empty. */
+fun prepSummary(items: List<PrepItem>): String? {
+    if (items.isEmpty()) return null
+    val left = items.count { !it.done }
+    return when {
+        left == 0 -> "Tout est prêt"
+        left == 1 -> "1 point à préparer sur ${items.size}"
+        else -> "$left points à préparer sur ${items.size}"
+    }
+}
+
+/** The date tile of an appointment (mockup « Accueil », « À venir »): the short weekday over the day, in the consultation's tone. */
+@Composable fun AppointmentDateTile(entry: Entry, zone: ZoneId = ZoneId.systemDefault()) {
+    val tone = Category.CONSULTATION.tone()
+    val day = Appointments.day(entry.date, zone)
+    Surface(Modifier.size(width = 48.dp, height = 56.dp).clearAndSetSemantics { }, shape = MaterialTheme.shapes.medium, color = tone.container, contentColor = tone.content) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(day?.format(weekday).orEmpty(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(day?.dayOfMonth?.toString() ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** One appointment of « À venir »: its tile, « Endocrinologie · Dr Martin », when it is, and what is left to prepare. */
+@Composable fun AppointmentRow(entry: Entry, today: LocalDate, onClick: () -> Unit) {
+    val title = listOf(entry.title, entry.practitioner).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.joinToString(" · ")
+    val prep = prepSummary(Appointments.items(entry))
+    ListRow(title, supporting = listOfNotNull(appointmentWhen(entry, today), prep).joinToString("\n"), onClick = onClick, leading = { AppointmentDateTile(entry) })
+}
+
+/**
+ * « À préparer · 1 sur 3 » on an appointment's page (mockup « Rendez-vous à venir »): one checkbox per point, done points
+ * struck through, and « Ajouter une question ou un document ». [onChange] saves the whole list; an imported consultation
+ * ([editable] false) shows its list read only.
+ */
+@Composable fun PrepSection(items: List<PrepItem>, editable: Boolean, enabled: Boolean, onChange: (List<PrepItem>) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
+    val done = items.count { it.done }
+    Section(if (items.isEmpty()) "À préparer" else "À préparer · $done sur ${items.size}") {
+        items.forEachIndexed { index, item ->
+            if (index > 0) RowDivider()
+            CheckRow(item.text, item.done, { checked -> onChange(items.mapIndexed { i, it -> if (i == index) it.copy(done = checked) else it }) }, enabled = editable && enabled)
+        }
+        if (items.isEmpty()) Text("Notez les questions à poser et les documents à apporter.", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+        if (editable) { RowDivider(); ActionItem(Icons.Outlined.Add, "Ajouter une question ou un document", enabled = enabled) { adding = true } }
+    }
+    if (adding) PrepPointDialog(onDismiss = { adding = false }) { text -> onChange(items + PrepItem(text)); adding = false }
+}
+
+/** A small dialog to write one point to prepare. */
+@Composable private fun PrepPointDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("À préparer") }, text = {
+        OutlinedTextField(text, { text = it }, label = { Text("Question ou document") }, placeholder = { Text("Demander si la dose doit changer") },
+            singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onAdd(text.trim()) }), shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth())
+    }, confirmButton = { TextButton(onClick = { onAdd(text.trim()) }, enabled = text.isNotBlank()) { Text("Ajouter") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
+}
+
+/**
+ * « À emporter, suggéré par le carnet »: records the carnet suggests bringing (linked to the appointment, or the latest of
+ * the same practitioner), each with « Ajouter », which adds « Apporter : … » to the list. Absent when there is none left.
+ */
+@Composable fun BringSuggestions(suggestions: List<Pair<Entry, String>>, enabled: Boolean, onAdd: (String) -> Unit) {
+    if (suggestions.isEmpty()) return
+    Section("À emporter, suggéré par le carnet") {
+        suggestions.forEachIndexed { index, (record, point) ->
+            if (index > 0) RowDivider()
+            ListRow(record.title, supporting = Dates.display(record.date, short = true), leading = { CategoryBadge(record.category, 36.dp) },
+                trailing = { OutlinedButton(onClick = { onAdd(point) }, enabled = enabled) { Text("Ajouter") } })
+        }
+    }
+}
+
+/**
+ * « Ajouter à l'agenda » (mockup « Ajouter un rendez-vous à l'agenda »): what the event will hold, a switch to add the reason
+ * and the list (off: a calendar is often synchronised online), then « Ouvrir l'agenda », which opens the phone's calendar
+ * app on the event to save there. [address] comes from the practitioner's card.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun CalendarSheet(entry: Entry, address: String, onDismiss: () -> Unit, onNoCalendar: () -> Unit) {
+    val context = LocalContext.current
+    var withDetails by remember { mutableStateOf(false) }
+    val event = remember(entry, address, withDetails) { AppointmentCalendar.event(entry, address, withDetails) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Ajouter à l'agenda", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
+            Text("L'agenda du téléphone s'ouvre avec ces informations ; vous validez l'événement dans l'agenda.", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+            if (event != null) {
+                FactRow("Titre", event.title)
+                FactRow("Quand", calendarWhen(entry))
+                if (event.location.isNotEmpty()) FactRow("Lieu", event.location)
+            }
+            RowDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Ajouter le motif et la liste à préparer", style = MaterialTheme.typography.titleSmall)
+                    Text("Votre agenda peut être synchronisé en ligne : laissez désactivé pour n'y mettre aucune donnée de santé.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(withDetails, { withDetails = it })
+            }
+            Button(onClick = { if (event != null && !AppointmentCalendar.open(context, event)) onNoCalendar(); onDismiss() }, enabled = event != null,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp)) { Text("Ouvrir l'agenda") }
+        }
+    }
+}
+
+/** « Mar. 8 déc., 10:30 à 11:00 », or the day alone (« toute la journée ») without a time. */
+private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): String {
+    val day = Appointments.day(entry.date, zone) ?: return Dates.display(entry.date)
+    val text = day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)).replaceFirstChar { it.titlecase(Locale.FRENCH) }
+    val time = Appointments.time(entry.date, zone) ?: return "$text, toute la journée"
+    return "$text, ${Dates.time(time)} à ${Dates.time(time.plusMinutes(AppointmentCalendar.MINUTES))}"
+}
+
+/** The primary action of an appointment's band: « Ajouter à l'agenda ». */
+@Composable fun CalendarButton(enabled: Boolean, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Icon(Icons.Outlined.EventAvailable, null); Spacer(Modifier.width(8.dp)); Text("Ajouter à l'agenda")
+    }
+}
+
+/** An optional time: « Ajouter l'heure » until one is chosen, then the time with a button to remove it. */
+@Composable fun OptionalTimeField(label: String, value: LocalTime?, onChange: (LocalTime?) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    PickerField(label, value?.let(Dates::time).orEmpty(), "--:--", Icons.Outlined.Schedule, { open = true }, modifier,
+        onClear = if (value != null) { { onChange(null) } } else null)
+    if (open) TimePickerDialog(label, value ?: LocalTime.of(9, 0), { open = false }) { onChange(it); open = false }
+}
+
+/**
+ * The « À préparer » list of an appointment's form (mockup « Saisie d'un rendez-vous »): one row per point with a button to
+ * remove it, then a field to write a new one ([draft], which the form also saves when it is left unadded). Done marks are
+ * kept; they are ticked on the appointment's page.
+ */
+@Composable fun PrepEditor(items: List<PrepItem>, draft: String, onDraft: (String) -> Unit, onChange: (List<PrepItem>) -> Unit) {
+    fun add() { if (draft.isNotBlank()) { onChange(items + PrepItem(draft.trim())); onDraft("") } }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("À préparer", style = MaterialTheme.typography.labelLarge)
+        CarnetCard {
+            items.forEachIndexed { index, item ->
+                if (index > 0) RowDivider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
+                        textDecoration = if (item.done) TextDecoration.LineThrough else null)
+                    IconButton(onClick = { onChange(items.filterIndexed { i, _ -> i != index }) }) { Icon(Icons.Outlined.Close, "Retirer : ${item.text}") }
+                }
+            }
+            if (items.isNotEmpty()) RowDivider()
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextField(draft, onDraft, placeholder = { Text("Une question, un document à apporter…") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }),
+                    colors = TextFieldDefaults.colors(focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.weight(1f))
+                IconButton(onClick = ::add, enabled = draft.isNotBlank()) { Icon(Icons.Outlined.Add, "Ajouter ce point") }
+            }
+        }
+        Text("Cochez chaque point le jour venu, depuis la page du rendez-vous.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

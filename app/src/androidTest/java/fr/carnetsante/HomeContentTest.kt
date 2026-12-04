@@ -34,6 +34,28 @@ class HomeContentTest {
     private fun lowStock(name: String, remaining: Double = 5.0) =
         HomeAlert.LowStock(DirectoryCard(DirectoryKind.MEDICATION, name, null, emptyList(), "p1"), StockStatus(remaining, "2026-12-01", 1.0, 5, 0, true))
 
+    /** « À venir » (rule 22): the next appointments, what is left to prepare, a tap opens one; beyond three, « Voir les N autres ». */
+    @Test fun upcomingAppointmentsShowAndOpen() {
+        val now = ZonedDateTime.now()
+        fun visit(id: String, days: Long, prep: String = "") = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Consultation $id", now.toLocalDate().plusDays(days).toString(),
+            practitioner = "Dr Martin", details = mapOf(Appointments.KEY to prep)), id = id)
+        val visits = listOf(visit("a", 1, "[x] Apporter le bilan\nDemander la dose\nSignaler la fatigue"), visit("b", 3), visit("c", 6), visit("d", 9))
+        show(model(now = now).copy(appointments = visits))
+        compose.onNodeWithText("À venir", ignoreCase = true).assertExists()
+        compose.onNodeWithText("Consultation a · Dr Martin").assertExists()
+        compose.onNodeWithText("2 points à préparer sur 3", substring = true).assertExists()
+        compose.onNodeWithText("Consultation d · Dr Martin").assertDoesNotExist()
+        compose.onNodeWithText("Voir l'autre rendez-vous").performClick()
+        compose.onNodeWithText("Consultation d · Dr Martin").assertExists()
+        compose.onNodeWithText("Consultation a · Dr Martin").performClick()
+        compose.runOnIdle { assertEquals(listOf("open:a"), calls) }
+    }
+
+    @Test fun noAppointmentNoSection() {
+        show(model())
+        compose.onNodeWithText("À venir", ignoreCase = true).assertDoesNotExist()
+    }
+
     @Test fun emptyProfileShowsOnlyGreetingTodayAndAdd() {
         show(model())
         compose.onNodeWithText("Bonjour Sam").assertExists()

@@ -4,8 +4,11 @@ import fr.carnetsante.core.Category
 
 /** The short confirmations shown once a task has succeeded: what was saved, in the words of the screens. */
 object Feedback {
-    /** « Mesure enregistrée », « Prise notée »… for a new entry of [category]; « Modifications enregistrées » for an [edit]. */
-    fun saved(category: Category, edit: Boolean): String = if (edit) "Modifications enregistrées" else when (category) {
+    /**
+     * « Mesure enregistrée », « Prise notée »… for a new entry of [category]; « Modifications enregistrées » for an [edit].
+     * A new consultation still to come ([appointment]) is a « Rendez-vous ».
+     */
+    fun saved(category: Category, edit: Boolean, appointment: Boolean = false): String = if (edit) "Modifications enregistrées" else if (appointment) "Rendez-vous enregistré" else when (category) {
         Category.MEASURE -> "Mesure enregistrée"
         Category.LAB -> "Bilan enregistré"
         Category.TREATMENT -> "Traitement enregistré"

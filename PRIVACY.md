@@ -65,6 +65,7 @@ L'application ne demande **pas** l'accès à Internet, à la localisation, aux c
 - Le partage d'une fiche de soignant ou d'établissement (carte de visite vCard) et « Ajouter aux contacts du téléphone » ne transmettent que ses coordonnées (nom, spécialité, établissement, téléphone, e-mail, adresse, lien), jamais ses notes ni les éléments du carnet. Le contact n'est créé qu'une fois validé dans l'application Contacts, qui le garde alors hors du coffre. L'application n'obtient aucun accès à vos contacts.
 - La sauvegarde complète `.csbk` est chiffrée par une phrase secrète que vous choisissez (Argon2id et AES-256-GCM). **Personne ne peut la récupérer à votre place** : sans elle, la sauvegarde est illisible.
 - L'import d'un fichier (FHIR, PDF, sauvegarde) ne se fait que sur votre action.
+- « Ajouter à l'agenda », sur un rendez-vous à venir, ouvre l'application d'agenda du téléphone avec un événement prérempli, que vous enregistrez vous-même. L'application ne demande aucun accès à l'agenda et ne le lit pas. Par défaut, l'événement ne contient que le nom du soignant, la date et l'adresse ; le motif et la liste à préparer n'y sont ajoutés que si vous l'activez. Un agenda peut être synchronisé en ligne : l'événement suit alors les règles de votre agenda.
 
 ## Conservation et suppression
 

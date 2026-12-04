@@ -57,6 +57,9 @@ jobs:
       - name: Publish installable APK
         id: apk
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        # Quota de stockage atteint (forfait GitHub épuisé) : l'APK manque mais
+        # le build reste vert si le code compile et passe les tests.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: carnet-sante-debug-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_number }}
@@ -64,21 +67,29 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS
           if-no-files-found: error
-          retention-days: 14
+          # Le stockage d'artefacts du dépôt est limité : un APK par PR (remplacé
+          # à chaque build) et 3 jours de conservation, soit 2 ou 3 versions.
+          overwrite: true
+          retention-days: 3
           compression-level: 0
       - name: Link APK in build summary
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         env:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |
-          printf '## APK Android\n\n[Télécharger l’APK de test et son empreinte SHA-256](%s)\n\nArchive conservée 14 jours. Extraire `app-debug.apk` pour l’installer sur Android 12 ou plus récent.\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$APK_URL" ]; then
+            printf '## APK Android\n\nAPK non publié : le quota de stockage d’artefacts GitHub est atteint.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          printf '## APK Android\n\n[Télécharger l’APK de test et son empreinte SHA-256](%s)\n\nArchive conservée 3 jours. Extraire `app-debug.apk` pour l’installer sur Android 12 ou plus récent.\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
       # Rapports seulement en cas d'échec : le stockage d'artefacts d'un dépôt
       # privé est limité, même avec un runner auto-hébergé.
       - uses: actions/upload-artifact@v7
         if: failure()
+        continue-on-error: true
         with:
           name: android-results
-          retention-days: 7
+          retention-days: 3
           path: |
             app/build/reports/
             core/build/reports/tests/
@@ -284,5 +295,5 @@ jobs:
         if: failure()
         with:
           name: device-results
-          retention-days: 7
+          retention-days: 3
           path: app/build/reports/androidTests/

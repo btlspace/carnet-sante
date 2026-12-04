@@ -58,7 +58,8 @@ import java.time.ZonedDateTime
  */
 data class HomeModel(val greeting: String, val date: String, val alerts: List<HomeAlert>, val doses: List<Dose>, val oneOffs: List<Entry>,
     val moods: List<Entry>, val night: Night?, val wakeDate: LocalDate, val tiles: List<HomeTile>, val now: ZonedDateTime,
-    val showMood: Boolean = true, val showNight: Boolean = true, val backup: BackupState = BackupState(), val noted: NotedMood? = null)
+    val showMood: Boolean = true, val showNight: Boolean = true, val backup: BackupState = BackupState(), val noted: NotedMood? = null,
+    val appointments: List<Entry> = emptyList())
 
 /** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Ajouter des détails ». */
 data class NotedMood(val level: Int, val time: String)
@@ -82,6 +83,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         alerts = alerts, doses = doses, oneOffs = oneOffs,
         moods = JournalData.moodsOn(snapshot, profileId, today, zone), night = Sleep.night(snapshot, profileId, today, zone), wakeDate = today,
         tiles = tiles, now = now, showMood = daily, showNight = daily, backup = backup,
+        appointments = Appointments.upcoming(snapshot, profileId, today, zone),
     )
 }
 
@@ -100,6 +102,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     var addingMeasure by remember { mutableStateOf(false) }
     var newType by remember { mutableStateOf<String?>(null) }
     var addingOther by remember { mutableStateOf(false) }
+    var newAppointment by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -167,7 +170,10 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
     }
-    if (addingOther) AddRecordSheet(onDismiss = { addingOther = false }, onPdf = { addingOther = false; onPick("pdf") }, onCategory = { addingOther = false; newEntry = it }, showPdf = false)
+    if (addingOther) AddRecordSheet(onDismiss = { addingOther = false }, onPdf = { addingOther = false; onPick("pdf") }, onCategory = { addingOther = false; newEntry = it }, showPdf = false,
+        onAppointment = { addingOther = false; newAppointment = true })
+    if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
+        initialInput = ClinicalInput(Category.CONSULTATION, "", today.plusDays(1).toString()), onAllowNotifications = onAllowNotifications)
     newEntry?.let { c ->
         VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications)
     }
@@ -197,7 +203,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     } }
 }
 
-/** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
+/** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « À venir », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
 @Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions) {
     val intakes = model.doses.isNotEmpty() || model.oneOffs.isNotEmpty()
     // One item per section, 24 dp apart with the top margin of its label (rule 16); a section that comes or goes slides the others instead of jumping.
@@ -205,6 +211,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         item("greeting") { HomeGreeting(model.greeting, model.date) }
         if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
         if (intakes || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
+        if (model.appointments.isNotEmpty()) item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), actions) } }
         item("add") { Box(Modifier.animateItem()) { HomeAdd(busy, actions) } }
         if (model.tiles.isNotEmpty()) item("tiles") { Box(Modifier.animateItem()) { HomeTiles(model.tiles, actions) } }
     }
@@ -321,6 +328,26 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val supporting = if (note == null) "Noter ma nuit" else listOf(Journal.summary(note), note.notes).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Voir ma note" }
     ListRow(title, supporting = supporting, chevron = true, leading = { IconBadge(Icons.Outlined.Bedtime, Category.SLEEP.tone()) },
         onClick = { if (note != null) actions.onOpenEntry(note.id) else if (!busy) actions.onNightNote() })
+}
+
+/**
+ * « À venir » (mockup « Accueil », rule 22): the next appointments, soonest first, each with when it is and what is left to
+ * prepare; beyond [Appointments.HOME_ROWS], a last row shows the others in place.
+ */
+@Composable private fun HomeAppointments(appointments: List<Entry>, today: LocalDate, actions: HomeActions) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded || appointments.size <= Appointments.HOME_ROWS) appointments else appointments.take(Appointments.HOME_ROWS)
+    val hidden = appointments.size - shown.size
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("À venir")
+        CarnetCard {
+            shown.forEachIndexed { index, e -> if (index > 0) RowDivider(); AppointmentRow(e, today) { actions.onOpenEntry(e.id) } }
+            if (hidden > 0) {
+                RowDivider()
+                ListRow(if (hidden == 1) "Voir l'autre rendez-vous" else "Voir les $hidden autres rendez-vous", strong = false, onClick = { expanded = true }, chevron = true)
+            }
+        }
+    }
 }
 
 /** « Ajouter »: four buttons on one row, disabled while a task runs. */

@@ -223,7 +223,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
 }
 
 /** A read-only field that opens a field-specific picker; the text field itself does not report clicks. */
-@Composable private fun PickerField(
+@Composable internal fun PickerField(
     label: String, text: String, placeholder: String, icon: ImageVector, onOpen: () -> Unit, modifier: Modifier = Modifier,
     onClear: (() -> Unit)? = null, supporting: String? = null,
 ) {
@@ -286,7 +286,7 @@ private object PastOrToday : SelectableDates {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun TimePickerDialog(title: String, initial: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
+@Composable internal fun TimePickerDialog(title: String, initial: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(title) },

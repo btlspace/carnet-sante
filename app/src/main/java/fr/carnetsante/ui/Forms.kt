@@ -187,12 +187,19 @@ private fun practitionerLabel(c: Category) = when (c) {
     val quick = fixedMeasure != null || (prior != null && numeric)
     // A treatment whose medication is known (edited, or started from the medication's page or a prescription line).
     val fixedMedication = remember { category == Category.TREATMENT && (prior?.title ?: initialInput?.title).orEmpty().isNotBlank() }
+    // A consultation may have a time, and when it is still to come it is an appointment with its « À préparer » list (rule 22).
+    val visit = category == Category.CONSULTATION && !document
+    var visitTime by remember { mutableStateOf(if (visit) startDate?.takeIf { it.trim().length > 10 }?.let { Dates.localDateTime(it)?.toLocalTime()?.withSecond(0)?.withNano(0) } else null) }
+    var prep by remember { mutableStateOf(Appointments.decode(details[Appointments.KEY].orEmpty())) }
+    var prepDraft by remember { mutableStateOf("") }
+    val appointment = visit && precision == Precision.DAY && !day.isBefore(LocalDate.now())
 
     fun dateValue(): String = when {
         // Untouched dates keep their original text (seconds, offset or partial precision).
         numeric -> Dates.measureDate(prior?.date, day, time, dateTouched)
         precision == Precision.YEAR -> year.trim()
         precision == Precision.MONTH -> "${year.trim()}-${month.padStart(2, '0')}"
+        visit -> visitTime?.let { Dates.dateTime(day, it) } ?: day.toString()
         prior != null && priorLocal != null && prior.date.length > 10 && day == priorLocal.toLocalDate() -> prior.date
         else -> day.toString()
     }
@@ -205,7 +212,10 @@ private fun practitionerLabel(c: Category) = when (c) {
     fun save() {
         // A treatment takes the route of its medication's card (the form no longer asks for it).
         val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate"
-            else if (category == Category.TREATMENT) MedicationPage.withRoute(details, medicationCard(title.trim())) else details
+            else if (category == Category.TREATMENT) MedicationPage.withRoute(details, medicationCard(title.trim()))
+            // A point written but not yet added is kept too.
+            else if (visit) details + (Appointments.KEY to Appointments.encode(prep + listOfNotNull(prepDraft.trim().takeIf { it.isNotEmpty() }?.let { PrepItem(it) })))
+            else details
         val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
             details = if (structured && !prescription) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList(),
             lines = if (prescription) lines else emptyList())
@@ -216,7 +226,8 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (notificationsOff && switchedOn) onAllowNotifications()
     }
 
-    FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" } else formTitle(category, prior == null), onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+    FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" }
+        else if (appointment) { if (prior == null) "Nouveau rendez-vous" else "Modifier le rendez-vous" } else formTitle(category, prior == null), onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (numeric) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CategoryBadge(category, 44.dp)
             Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
@@ -248,7 +259,11 @@ private fun practitionerLabel(c: Category) = when (c) {
             }
         } else if (!partialDate) {
             Column {
-                DateField(dateLabel(category), day, { if (it != null) day = it })
+                // A consultation may be ahead (an appointment) and have a time.
+                if (visit) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1.5f), pastOnly = false, short = true)
+                    OptionalTimeField("Heure (facultatif)", visitTime, { visitTime = it }, Modifier.weight(1f))
+                } else DateField(dateLabel(category), day, { if (it != null) day = it })
                 TextButton(onClick = { partialDate = true }) { Text("Je ne connais que le mois ou l'année") }
             }
         } else {
@@ -262,7 +277,7 @@ private fun practitionerLabel(c: Category) = when (c) {
                 }
             }
             when (precision) {
-                Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it })
+                Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it }, pastOnly = !visit)
                 Precision.MONTH -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it }
                     Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
@@ -279,6 +294,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
         if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = if (category == Category.TREATMENT) setOf("route") else emptySet()) { key, v -> details = details + (key to v); error = "" }
+        // An appointment's questions and documents to bring; a past consultation keeps its list, if it has one.
+        if (visit && (appointment || prep.isNotEmpty())) PrepEditor(prep, prepDraft, { prepDraft = it }) { prep = it }
         // An exam offers the names of the measurements already entered in this profile's exams.
         if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
         // A prescription reads like the paper: date, prescriber, then one card per medication.
