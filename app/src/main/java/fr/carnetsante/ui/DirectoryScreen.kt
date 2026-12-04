@@ -2,6 +2,7 @@ package fr.carnetsante.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
@@ -177,9 +178,14 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     var stopping by remember { mutableStateOf<Entry?>(null) }
     var taking by remember { mutableStateOf<Entry?>(null) }
     var allIntakes by remember { mutableStateOf(false) }
+    // The card's history: [history] the category chosen, null for all of them.
+    var historyOpen by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf<Category?>(null) }
     val today = LocalDate.now()
     val stock = if (card.kind == DirectoryKind.MEDICATION) Directory.stock(card, today) else null
     val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
+    val names = ui.snapshot.profiles.associate { it.id to it.name }
+    val several = card.kind != DirectoryKind.MEDICATION && card.entries.map { it.profileId }.distinct().size > 1
     FullScreenDialog(card.kind.label(card.animal), onDismiss, back = true, actions = {
         if (card.kind != DirectoryKind.MEDICATION) IconButton(onClick = { if (!ContactActions.share(context, base)) vm.message("Aucune application ne peut recevoir la fiche.") }) {
             Icon(Icons.Outlined.Share, "Partager la fiche (vCard)")
@@ -285,22 +291,21 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         }
         // A medication shows its intakes, the prescriptions that name it and its past treatments; other cards, every record that names them.
         if (card.kind == DirectoryKind.MEDICATION) MedicationHistory(card, allIntakes, onToggle = { allIntakes = !allIntakes }, onOpen = { detailId = it.id })
-        val groups = if (card.kind == DirectoryKind.MEDICATION) emptyList() else listOf("Dans le carnet" to card.entries).filter { it.second.isNotEmpty() }
-        if (groups.isEmpty() && card.kind != DirectoryKind.MEDICATION) Section("Dans le carnet") {
-            Text("Aucun élément du carnet ne nomme cette fiche pour l'instant.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-        }
-        val names = ui.snapshot.profiles.associate { it.id to it.name }
-        val several = card.kind != DirectoryKind.MEDICATION && card.entries.map { it.profileId }.distinct().size > 1
-        groups.forEach { (title, list) ->
-            Section(title) {
-                list.take(30).forEachIndexed { index, e ->
+        // Other cards: one row per category with its latest record, opening the card's history (mockup « Fiche d'un soignant »).
+        if (card.kind != DirectoryKind.MEDICATION) {
+            val groups = remember(card.entries) { byCategory(card.entries) }
+            if (groups.isEmpty()) Section("Dans le carnet") {
+                Text("Aucun élément du carnet ne nomme cette fiche pour l'instant.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            } else Section("Dans le carnet · ${card.entries.size}") {
+                groups.forEachIndexed { index, (category, list) ->
                     if (index > 0) RowDivider()
-                    val summary = when (e.category) { Category.INTAKE -> Journal.summary(e); Category.PRESCRIPTION, Category.TREATMENT -> e.practitioner; else -> "" }
-                    ListRow(e.title, overline = listOfNotNull(e.category.addLabel.takeIf { card.kind != DirectoryKind.MEDICATION }, if (several) names[e.profileId] else null).joinToString(" · ").ifBlank { null },
-                        supporting = listOf(Dates.display(e.date, short = true), summary).filter { it.isNotBlank() }.joinToString(" · "),
-                        onClick = { detailId = e.id }, leading = { CategoryBadge(e.category) })
+                    val last = list.first()
+                    ListRow(last.title.ifBlank { category.addLabel }, overline = "${category.label} · ${list.size}",
+                        supporting = listOfNotNull(day(last), if (several) names[last.profileId] else null).joinToString(" · "),
+                        onClick = { history = category; historyOpen = true }, leading = { CategoryBadge(category) })
                 }
-                if (list.size > 30) Text("Et ${list.size - 30} autres.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                RowDivider()
+                ActionItem(Icons.Outlined.Search, "Tout l'historique avec ${card.name}") { history = null; historyOpen = true }
             }
         }
         Column {
@@ -323,6 +328,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     }
     if (deleting) Confirm("Supprimer la fiche ?", "Les coordonnées, les notes et le stock seront effacés. Les éléments du carnet gardent le nom écrit : tant qu'il y figure, le nom reste dans le répertoire, sans détail.",
         onDismiss = { deleting = false }, confirmLabel = "Supprimer", destructive = true) { vm.deleteDirectoryItem(item!!.id); deleting = false; onDismiss() }
+    if (historyOpen) CardHistory(card, history, names.takeIf { several }.orEmpty(), onDismiss = { historyOpen = false }, onOpen = { detailId = it.id })
     // A treatment opened from its medication's page shows itself (documents, dossiers, links), not the page again.
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editingEntry = entry; detailId = null }, asRecord = true, onAllowNotifications = onAllowNotifications) } }
     starting?.let { input -> VaultEntryForm(null, ui, vm, onClose = { starting = null }, initialCategory = Category.TREATMENT, onAllowNotifications = onAllowNotifications, initialInput = input, profileId = card.profileId) }
@@ -334,6 +340,59 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     editingEntry?.let { e ->
         if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editingEntry = null }) { vm.saveEntry(it, e); editingEntry = null }
         else VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications)
+    }
+}
+
+/** The records naming a card, one group per category: the category of the latest record first, each group latest first. */
+internal fun byCategory(entries: List<Entry>): List<Pair<Category, List<Entry>>> =
+    entries.groupBy { it.category }.map { (category, list) -> category to list.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id }) }
+        .sortedWith(compareByDescending<Pair<Category, List<Entry>>> { it.second.first().date }.thenBy { it.first.ordinal })
+
+/**
+ * A card's history once filtered: [category] keeps that category (null: all), [query] looks in the title, practitioner,
+ * details and notes, every word. Grouped by year as read on this device, latest first.
+ */
+internal fun historyGroups(entries: List<Entry>, category: Category?, query: String): List<Pair<String, List<Entry>>> {
+    val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
+    return entries.filter { e -> (category == null || e.category == category) &&
+            (words.isEmpty() || Vocabulary.key(Clinical.searchText(e) + " " + HealthData.subtitle(e)).let { text -> words.all { it in text } }) }
+        .sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+        .groupBy { e -> Dates.localDateTime(e.date.trim())?.year?.toString() ?: e.date.trim().take(4).ifBlank { "Sans date" } }
+        .map { it.key to it.value }
+}
+
+/**
+ * Every record naming a card, with a search and one chip per category ([initial] checked, from the row touched on the card;
+ * unchecking it shows all categories). [names] gives each record's profile when the records span several.
+ */
+@Composable private fun CardHistory(card: DirectoryCard, initial: Category?, names: Map<String, String>, onDismiss: () -> Unit, onOpen: (Entry) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var category by remember(initial) { mutableStateOf(initial) }
+    val categories = remember(card.entries) { byCategory(card.entries).map { it.first } }
+    val groups = remember(card.entries, category, query) { historyGroups(card.entries, category, query) }
+    FullScreenDialog("Avec ${card.name}", onDismiss, back = true) {
+        OutlinedTextField(query, { query = it }, placeholder = { Text("Titre, motif, notes…") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } }) else null,
+            singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth())
+        if (categories.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.forEach { c ->
+                val on = category == c
+                FilterChip(selected = on, onClick = { category = if (on) null else c }, label = { Text(c.label) },
+                    leadingIcon = if (on) ({ Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) }) else null)
+            }
+        }
+        if (groups.isEmpty()) Text("Aucun élément ne correspond.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp))
+        groups.forEach { (year, list) ->
+            Section("$year · ${list.size}") {
+                list.forEachIndexed { index, e ->
+                    if (index > 0) RowDivider()
+                    ListRow(e.title.ifBlank { e.category.addLabel }, overline = listOfNotNull(e.category.addLabel, names[e.profileId]).joinToString(" · "),
+                        supporting = listOf(day(e), HealthData.subtitle(e)).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                        onClick = { onOpen(e) }, leading = { CategoryBadge(e.category) })
+                }
+            }
+        }
     }
 }
 

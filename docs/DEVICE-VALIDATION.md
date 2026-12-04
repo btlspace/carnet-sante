@@ -183,3 +183,10 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés de la C
 - [ ] « Ajouter aux contacts du téléphone » ouvre Contacts Samsung sur un nouveau contact prérempli (y compris le site) ; rien n'est enregistré sans valider dans Contacts.
 - [ ] Même chose sur une fiche d'établissement (laboratoire, pharmacie).
 - [ ] TalkBack lit chaque bouton rond par son libellé, une seule fois.
+
+## Fiche soignant : « Dans le carnet » par catégorie (4 décembre)
+
+- [ ] Sur la fiche d'un soignant nommé dans plusieurs consultations et ordonnances : un encart par catégorie (« Consultations · 8 »), avec le plus récent et sa date ; la catégorie la plus récente en tête.
+- [ ] Toucher un encart ouvre « Avec Dr … » avec la puce de cette catégorie cochée ; la décocher montre tout ; la recherche (sans accents) filtre titre, motif et notes ; les éléments sont regroupés par année.
+- [ ] « Tout l'historique avec … » ouvre le même écran sans puce cochée. Un élément s'ouvre d'un toucher ; Retour revient à l'historique puis à la fiche.
+- [ ] Soignant commun à deux profils : le prénom apparaît sur chaque ligne.
