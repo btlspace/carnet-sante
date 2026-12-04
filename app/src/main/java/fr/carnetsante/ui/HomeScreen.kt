@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
 import fr.carnetsante.core.*
+import fr.carnetsante.quick.QuickAction
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
@@ -107,6 +108,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     var newEntry by remember { mutableStateOf<Category?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
+    var newMood by remember { mutableStateOf(false) }
     var openedKey by remember { mutableStateOf<String?>(null) }
     // The export of the bar opens on the PDF; the backup alert on the encrypted backup.
     var exportFormat by remember { mutableStateOf<String?>(null) }
@@ -135,6 +137,27 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     LaunchedEffect(noted) { if (noted != null) { delay(30_000); noted = null } }
     LaunchedEffect(ui.message) { if (ui.message != null && saved == null) noted = null }
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
+    // A widget button or an app shortcut (rule 27), once the vault is open and the widget's moods merged (not busy): its form.
+    // The widget's « Ajouter des détails » opens the mood it shows; « Noter mon humeur » today's last mood, else a new one.
+    LaunchedEffect(ui.quickAction, ui.busy) {
+        val action = ui.quickAction ?: return@LaunchedEffect
+        if (ui.busy || action == QuickAction.SEARCH || action == QuickAction.TODAY) return@LaunchedEffect
+        if (action == QuickAction.MOOD && ui.snapshot.isAnimal(ui.selectedProfile)) return@LaunchedEffect
+        vm.consumeQuick()
+        when (action) {
+            QuickAction.MOOD -> {
+                val day = LocalDate.now().toString()
+                val shown = ui.quickEntry.takeIf { it.isNotEmpty() }?.let { id -> ui.snapshot.entries.find { it.id == id && it.active && it.category == Category.MOOD } }
+                val last = shown ?: ui.snapshot.entries.filter { it.active && it.profileId == ui.selectedProfile && it.category == Category.MOOD && it.date.startsWith(day) }
+                    .maxByOrNull { Dates.localDateTime(it.date) ?: java.time.LocalDateTime.MIN }
+                if (last != null) editing = last else newMood = true
+            }
+            QuickAction.MEASURE -> addingMeasure = true
+            QuickAction.INTAKE -> newIntake = true
+            QuickAction.DOCUMENT -> onPick("pdf")
+            else -> {}
+        }
+    }
     val actions = HomeActions(
         onAlert = { alert ->
             when (alert) {
@@ -166,6 +189,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     if (sleepNote) SleepNoteForm(null, model.wakeDate, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
         vm.saveEntry(it); sleepNote = false
     }
+    if (newMood) MoodForm(null, null, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
     if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
     if (addingMeasure) AddMeasureSheet(onDismiss = { addingMeasure = false }) { addingMeasure = false; newType = it }
     newType?.let { type ->

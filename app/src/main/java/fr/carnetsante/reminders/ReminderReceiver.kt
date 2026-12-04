@@ -6,6 +6,7 @@ import android.content.Intent
 import fr.carnetsante.core.PendingIntake
 import fr.carnetsante.core.Reminders
 import fr.carnetsante.core.fhirDateTime
+import fr.carnetsante.widget.Widgets
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -13,7 +14,7 @@ import java.time.ZoneId
 
 /**
  * Alarms and notification answers. An answer never opens the vault: it is queued in [ReminderStore] and merged at the
- * next unlock. Not exported; all the work is a few small synchronous writes.
+ * next unlock. Not exported; the work is a few small synchronous writes, then a refresh of the widgets.
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -45,6 +46,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 ReminderNotifications.cancel(context, id, occurrence)
             }
         }
+        // A dose that comes due, or an answer: « Prises du jour » shows it. Kept alive until the widgets are refreshed.
+        val pending = goAsync()
+        Widgets.refresh(context) { pending.finish() }
     }
 
     companion object {

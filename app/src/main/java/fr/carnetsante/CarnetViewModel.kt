@@ -8,6 +8,9 @@ import fr.carnetsante.core.*
 import fr.carnetsante.storage.*
 import fr.carnetsante.health.*
 import fr.carnetsante.reminders.*
+import fr.carnetsante.quick.QuickAction
+import fr.carnetsante.quick.QuickStore
+import fr.carnetsante.widget.Widgets
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -46,6 +49,10 @@ data class UiState(
     val task: String = "",
     /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
     val notice: String? = null,
+    /** A widget button or an app shortcut to follow once the vault is open (rule 27): the screen opens its form, then [consumeQuick]. */
+    val quickAction: QuickAction? = null,
+    /** The note [quickAction] is about, if any (the mood the widget shows), else "". */
+    val quickEntry: String = "",
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
@@ -57,6 +64,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val onboarding = OnboardingSettings(application)
     val reminders = ReminderStore(application)
     val scheduler = ReminderScheduler(application, reminders)
+    /** What the widgets note and show outside the vault (moods waiting, doses of the day already answered). */
+    private val quickStore = QuickStore(application)
     private val mutableUi = MutableStateFlow(UiState())
     val ui = mutableUi.asStateFlow()
     private val mutableOutput = MutableStateFlow<OutputFile?>(null)
@@ -72,8 +81,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var unlocking: Job? = null
     private var syncJob: Job? = null
     private var epoch = 0
+    /** A merge asked for while an operation was running: started when it ends. */
+    private var mergeAfterTask = false
     private var input: Triple<Uri, String, String>? = null
     private var prompt: ReminderPrompt? = null
+    private var quick: Pair<QuickAction, String>? = null
     private var pendingOutput: OutputFile? = null
     private var viewerClosed: CompletableDeferred<Unit>? = null
 
@@ -109,6 +121,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             finally { if (expected == epoch) mutableUi.update { it.copy(busy = false) } }
             if (opened && expected == epoch) {
                 prompt?.let(::showPrompt)
+                quick?.let { (action, entry) -> quick = null; showQuick(action, entry) }
                 val pending = input; input = null
                 if (pending != null) consumeInput(pending) else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
                 // After the task above starts: runTask clears the message.
@@ -125,28 +138,56 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
             // In order and to the end: the stored schedules and the alarms must not part.
             withContext(Dispatchers.Default + NonCancellable) {
-                try { if (reminders.replace(Reminders.schedules(snapshot))) scheduler.apply() } catch (e: Exception) { /* kept until the next change */ }
+                var schedulesChanged = false
+                try { if (reminders.replace(Reminders.schedules(snapshot))) { schedulesChanged = true; scheduler.apply() } } catch (e: Exception) { /* kept until the next change */ }
                 try { StockAlerts.replace(context, Directory.alertDays(snapshot, LocalDate.now())) } catch (e: Exception) { /* kept until the next change */ }
                 try { VaccineAlerts.replace(context, Vaccines.alertDays(snapshot)) } catch (e: Exception) { /* kept until the next change */ }
+                try { publishWidgets(snapshot, schedulesChanged) } catch (e: Exception) { /* kept until the next change */ }
             }
         } } }
     }
-    /** Adds the answers given from notifications while locked. False if they could not be written: they then stay queued. */
+    /**
+     * Adds the answers given from notifications or the « Prises du jour » widget while locked, and the moods noted from the
+     * « Humeur » widget (to the selected person, else the first person). False if they could not be written: they then stay queued.
+     */
     private suspend fun mergeAnswers(repo: VaultRepository): Boolean = try {
         val pending = withContext(Dispatchers.IO) { reminders.pending() }
-        if (pending.isNotEmpty()) {
-            repo.update { Reminders.merge(it, pending, ZoneId.systemDefault()) }
+        val moods = withContext(Dispatchers.IO) { quickStore.pendingMoods() }
+        if (pending.isNotEmpty() || moods.isNotEmpty()) {
+            val profile = QuickAccess.moodProfile(repo.state.value, ui.value.selectedProfile)
+            repo.update { QuickAccess.mergeMoods(Reminders.merge(it, pending, ZoneId.systemDefault()), moods, profile) }
             backups.update(BackupPolicy::changed)
             // Only the answers that this persisted merge has seen: one given meanwhile waits for the next.
-            withContext(Dispatchers.IO) { reminders.removePending(pending) }
+            // Each dose stays answered for the alarms once its waiting answer is gone (a « Plus tard » set before a widget's
+            // « Pris » no longer shows it), as for an intake recorded in the app.
+            withContext(Dispatchers.IO) {
+                pending.forEach { scheduler.answered(it.treatmentId, it.scheduled); scheduler.cancelSnooze(it.treatmentId, it.scheduled) }
+                reminders.removePending(pending); quickStore.removeMoods(moods)
+            }
+            Widgets.refresh(context)
         }
         true
     } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+    /**
+     * Writes outside the vault what the « Prises du jour » widget needs from it, the doses of today already answered (ids,
+     * planned times and statuses; no name), then refreshes the widgets when that changed or when the reminders did
+     * ([schedulesChanged]: a dose added or removed, a name shown or hidden).
+     */
+    private fun publishWidgets(snapshot: Snapshot, schedulesChanged: Boolean) {
+        val doneChanged = quickStore.setDoneDoses(QuickAccess.doneDoses(snapshot, LocalDate.now(), ZoneId.systemDefault()))
+        if (doneChanged || schedulesChanged) Widgets.refresh(context)
+    }
     private fun reminderAccess() = ReminderAccess(ReminderNotifications.enabled(context), scheduler.canExact())
     /** Called when the activity comes back: permissions may have changed, and answers may have been given meanwhile. */
     fun resumed() {
         mutableUi.update { it.copy(reminderAccess = reminderAccess()) }
-        if (ui.value.unlocked && !ui.value.busy && reminders.pending().isNotEmpty()) runTask { repo -> if (!mergeAnswers(repo)) message(ANSWERS_FAILED) }
+        mergeWaiting()
+    }
+    /** Merges the answers and moods waiting outside the vault; while another operation runs, once it has ended ([runTask]). */
+    private fun mergeWaiting() {
+        if (!ui.value.unlocked || (reminders.pending().isEmpty() && quickStore.pendingMoods().isEmpty())) return
+        if (ui.value.busy) { mergeAfterTask = true; return }
+        runTask { repo -> if (!mergeAnswers(repo)) message(ANSWERS_FAILED) }
     }
     /** From a reminder notification: shown now if the vault is open, otherwise after the unlock, on the treatment's profile. */
     fun openReminder(treatmentId: String, occurrence: String) {
@@ -161,9 +202,19 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // The open PDF gives way to the prompt: closed so that viewDocument() ends and the app is no longer busy.
         closeViewer()
     }
+    /** From a widget or a shortcut, on [entry] if given: followed now if the vault is open, otherwise after the unlock. */
+    fun openQuick(action: QuickAction, entry: String = "") {
+        if (ui.value.unlocked) showQuick(action, entry) else quick = action to entry
+    }
+    private fun showQuick(action: QuickAction, entry: String) {
+        mutableUi.update { it.copy(quickAction = action, quickEntry = entry) }
+        // The open PDF gives way, as for a reminder: closed so that viewDocument() ends and the app is no longer busy.
+        closeViewer()
+    }
+    fun consumeQuick() { mutableUi.update { it.copy(quickAction = null, quickEntry = "") } }
     fun dismissReminderPrompt() { mutableUi.update { it.copy(reminderPrompt = null) } }
     fun lock() {
-        epoch++; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
+        epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         val prior = repository; repository = null; master?.fill(0); master = null
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.forEach { it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
@@ -187,7 +238,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (expected == epoch) message(safeError(e)) }
-            finally { if (expected == epoch) mutableUi.update { it.copy(busy = false, task = "") } }
+            finally {
+                if (expected == epoch) {
+                    mutableUi.update { it.copy(busy = false, task = "") }
+                    // Started in the same step, so that the screens never see the app idle with a mood still waiting.
+                    if (mergeAfterTask) { mergeAfterTask = false; mergeWaiting() }
+                }
+            }
         }
     }
     fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id) }; closeViewer() }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_doses">Prises du jour</string>
+    <string name="widget_doses_description">Les prises prévues aujourd\'hui, « Pris » d\'un toucher. Sans nom de médicament, sauf « Rappel avec le nom ».</string>
+    <string name="widget_mood">Humeur</string>
+    <string name="widget_mood_description">Notez votre humeur d\'un toucher, sans ouvrir le carnet.</string>
+    <string name="widget_shortcuts">Accès rapide</string>
+    <string name="widget_shortcuts_description">Ajouter une mesure, une prise, un document, ou rechercher.</string>
+    <string name="shortcut_mood">Noter mon humeur</string>
+    <string name="shortcut_mood_short">Humeur</string>
+    <string name="shortcut_measure">Ajouter une mesure</string>
+    <string name="shortcut_measure_short">Mesure</string>
+    <string name="shortcut_document">Ajouter un document</string>
+    <string name="shortcut_document_short">Document</string>
+    <string name="shortcut_search">Rechercher</string>
+</resources>

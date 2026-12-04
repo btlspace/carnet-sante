@@ -27,7 +27,7 @@ import fr.carnetsante.core.Category
 // Every surface token is set explicitly: the Material defaults are lavender and clash with the green brand.
 // Light scheme of the design system: a calm grey-green ground, white cards, pine green for actions and one rust
 // accent ("error" slots) reserved for what needs attention: out-of-range results and severe allergies.
-private val Light = lightColorScheme(
+internal val CarnetLight = lightColorScheme(
     primary = Color(0xFF0B6B58), onPrimary = Color.White, primaryContainer = Color(0xFFD6EEE7), onPrimaryContainer = Color(0xFF0A4A3D),
     secondary = Color(0xFF55635E), onSecondary = Color.White, secondaryContainer = Color(0xFFD6EEE7), onSecondaryContainer = Color(0xFF0A4A3D),
     tertiary = Color(0xFF436278), onTertiary = Color.White, tertiaryContainer = Color(0xFFD6E7FA), onTertiaryContainer = Color(0xFF1D4A73),
@@ -39,7 +39,7 @@ private val Light = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE3EAE7), inverseSurface = Color(0xFF29322F), inverseOnSurface = Color(0xFFEDF2EF),
     inversePrimary = Color(0xFF8CD5C0), surfaceTint = Color(0xFF0B6B58), scrim = Color.Black,
 )
-private val Dark = darkColorScheme(
+internal val CarnetDark = darkColorScheme(
     primary = Color(0xFF8CD5C0), onPrimary = Color(0xFF00382F), primaryContainer = Color(0xFF005045), onPrimaryContainer = Color(0xFFA8F2DC),
     secondary = Color(0xFFB1CCC4), onSecondary = Color(0xFF1C3530), secondaryContainer = Color(0xFF334B46), onSecondaryContainer = Color(0xFFCCE8E0),
     tertiary = Color(0xFFABCAE4), onTertiary = Color(0xFF113348), tertiaryContainer = Color(0xFF2B4A5F), onTertiaryContainer = Color(0xFFC8E6FF),
@@ -81,7 +81,7 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
         (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !dark }
     }
     CompositionLocalProvider(LocalDarkTheme provides dark) {
-        MaterialTheme(colorScheme = if (dark) Dark else Light, shapes = CarnetShapes, typography = CarnetType, content = content)
+        MaterialTheme(colorScheme = if (dark) CarnetDark else CarnetLight, shapes = CarnetShapes, typography = CarnetType, content = content)
     }
 }
 

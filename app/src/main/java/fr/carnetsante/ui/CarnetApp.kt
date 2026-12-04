@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
 import fr.carnetsante.core.*
+import fr.carnetsante.quick.QuickAction
 
 private data class Tab(val title: String, val icon: ImageVector)
 private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlined.Insights, Icons.Outlined.MedicalInformation)) { title, icon -> Tab(title, icon) }
@@ -87,6 +88,17 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     // A reminder notification was tapped: its dose is answered from Accueil.
     LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; settingsPage = false; searching = false; tab = ShellTabs.HOME } }
+    // A widget button or an app shortcut (rule 27): the search here; the forms on Accueil, which consumes the action. The mood
+    // is a person's: on an animal's carnet, the person's Accueil opens instead.
+    LaunchedEffect(ui.quickAction) {
+        val action = ui.quickAction ?: return@LaunchedEffect
+        profilePage = false; settingsPage = false; searching = action == QuickAction.SEARCH; tab = ShellTabs.HOME
+        if (action == QuickAction.SEARCH || action == QuickAction.TODAY) vm.consumeQuick()
+        if (action == QuickAction.MOOD) {
+            val person = QuickAccess.moodProfile(ui.snapshot, ui.selectedProfile)
+            if (person.isEmpty()) vm.consumeQuick() else if (person != ui.selectedProfile) vm.selectProfile(person)
+        }
+    }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)

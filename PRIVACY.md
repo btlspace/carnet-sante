@@ -47,6 +47,16 @@ Health Connect est **facultatif**. Si vous l'activez, vous choisissez un seul pr
 
 Les rappels sont facultatifs. Pour sonner quand le coffre est verrouillé, ils conservent **hors du coffre**, dans les préférences privées de l'application (exclues des sauvegardes Android) : l'identifiant opaque de chaque traitement concerné, ses heures de prise, ses dates de début et de fin, l'heure des alarmes, les réponses données depuis une notification jusqu'au prochain déverrouillage, l'heure d'une prise reportée, la dernière heure à laquelle les rappels ont été programmés et, jusqu'à deux heures après l'heure prévue, les heures des prises déjà notées dans l'application, pour ne pas les rappeler. Cela vaut aussi pour un traitement **sans rappel** : son identifiant et ces heures restent alors hors du coffre jusqu'à la reprogrammation suivante des rappels (ouverture de l'application, redémarrage du téléphone ou modification d'un rappel), donc parfois plus de deux heures. Le prénom, le médicament et la dose n'y figurent qu'avec l'option « Rappel avec le nom du médicament » ; en mode discret, aucun nom n'est conservé ni affiché.
 
+## Widgets et raccourcis
+
+Les widgets d'écran d'accueil et les raccourcis de l'icône sont facultatifs : rien ne s'affiche tant que vous n'en posez pas un. Ils n'ouvrent jamais le coffre et ne montrent que ce qui est déjà gardé hors du coffre pour les rappels.
+
+- **Prises du jour** affiche les heures des prises du jour des traitements avec rappel, et le nom du médicament seulement avec « Rappel avec le nom du médicament ». Pour savoir quelles prises sont déjà notées, l'application garde aussi hors du coffre, pour la journée, l'identifiant opaque du traitement, l'heure prévue et le statut (prise ou non prise) des prises notées dans le carnet. « Pris » sur le widget est gardé comme une réponse à une notification, jusqu'au prochain déverrouillage.
+- **Humeur** garde hors du coffre, jusqu'au prochain déverrouillage, le niveau choisi (de 1 à 5) et l'heure, puis l'ajoute au journal de la personne affichée (ou de la première personne du carnet). Le widget montre ce niveau pendant une heure ; quiconque voit l'écran d'accueil du téléphone le voit aussi.
+- **Accès rapide** et les raccourcis n'affichent aucune donnée : ils ouvrent l'application, qui demande le déverrouillage, puis le formulaire.
+
+Ces préférences sont privées à l'application et exclues des sauvegardes Android.
+
 ## Permissions demandées
 
 | Permission | Pourquoi |

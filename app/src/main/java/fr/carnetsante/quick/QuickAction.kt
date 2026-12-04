@@ -1,0 +1,31 @@
+package fr.carnetsante.quick
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import fr.carnetsante.MainActivity
+
+/** Activity intent of a widget button or an app shortcut: opens the app, after the unlock, on [EXTRA_TARGET]'s form. */
+const val ACTION_QUICK = "fr.carnetsante.QUICK"
+const val EXTRA_TARGET = "target"
+/** The journal note to open, when the widget shows one (the id of the mood it noted). */
+const val EXTRA_ENTRY = "entry"
+
+/** Where a widget or a shortcut leads, once the vault is open. [code] is the value of [EXTRA_TARGET]. */
+enum class QuickAction(val code: String) {
+    MOOD("mood"), MEASURE("measure"), INTAKE("intake"), DOCUMENT("document"), SEARCH("search"), TODAY("today");
+
+    companion object {
+        fun of(intent: Intent?): QuickAction? =
+            if (intent?.action != ACTION_QUICK) null else intent.getStringExtra(EXTRA_TARGET)?.let { code -> entries.find { it.code == code } }
+    }
+}
+
+/**
+ * The intent that opens [action], on [entry] if given; each one gets its own data so that Android keeps one pending intent
+ * per target and note.
+ */
+fun quickIntent(context: Context, action: QuickAction, entry: String = ""): Intent =
+    Intent(context, MainActivity::class.java).setAction(ACTION_QUICK).setData(Uri.parse("carnet-quick://${action.code}/${Uri.encode(entry)}"))
+        .putExtra(EXTRA_TARGET, action.code).putExtra(EXTRA_ENTRY, entry)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)

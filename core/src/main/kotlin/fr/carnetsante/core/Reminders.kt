@@ -306,7 +306,7 @@ object Reminders {
     }
 
     /** The schedule's doses on [day] in [zone], one per instant (two times may meet after a gap). */
-    private fun doses(schedule: ReminderSchedule, day: LocalDate, zone: ZoneId): List<ZonedDateTime> {
+    internal fun doses(schedule: ReminderSchedule, day: LocalDate, zone: ZoneId): List<ZonedDateTime> {
         val times = times(schedule) ?: return emptyList()
         val start = bound(schedule.start) ?: return emptyList(); val end = bound(schedule.end) ?: return emptyList()
         if (start.value?.let { day < it } == true || end.value?.let { day > it } == true) return emptyList()

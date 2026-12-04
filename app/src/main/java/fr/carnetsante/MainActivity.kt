@@ -27,6 +27,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import fr.carnetsante.quick.EXTRA_ENTRY
+import fr.carnetsante.quick.QuickAction
 import fr.carnetsante.reminders.ACTION_OPEN_REMINDER
 import fr.carnetsante.reminders.ReminderNotifications
 import fr.carnetsante.reminders.ReminderReceiver
@@ -75,7 +77,7 @@ class MainActivity : FragmentActivity() {
         })
         // Reopened from the recent apps, the activity gets its first intent again: the share or reminder was already handled then.
         val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-        if (savedInstanceState == null && !replayed) { handleShare(intent); handleReminder(intent) }
+        if (savedInstanceState == null && !replayed) { handleShare(intent); handleReminder(intent); handleQuick(intent) }
         ReminderNotifications.ensureChannel(this)
         // Also after a force stop, which cancels every alarm.
         lifecycleScope.launch(Dispatchers.IO) { vm.scheduler.apply() }
@@ -158,6 +160,8 @@ class MainActivity : FragmentActivity() {
         val occurrence = intent.getStringExtra(ReminderReceiver.EXTRA_OCCURRENCE) ?: return
         vm.openReminder(id, occurrence)
     }
+    /** A widget button or an app shortcut: its form opens once the vault is open. */
+    private fun handleQuick(intent: Intent?) { QuickAction.of(intent)?.let { vm.openQuick(it, intent?.getStringExtra(EXTRA_ENTRY).orEmpty()) } }
     private fun openNotificationSettings() {
         systemFlow = true
         runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
@@ -167,7 +171,7 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         // Delivered before onStart: lock first if the grace period has run out, so that the reminder waits for the next unlock.
         if (LockPolicy.expired(backgroundAt, SystemClock.elapsedRealtime(), graceMillis)) lockNow()
-        handleShare(intent); handleReminder(intent)
+        handleShare(intent); handleReminder(intent); handleQuick(intent)
     }
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("requestedType", requestedType); outState.putString("requestedProfile", requestedProfile); super.onSaveInstanceState(outState) }
     override fun onStart() {
