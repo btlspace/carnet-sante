@@ -5,6 +5,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Schedule
@@ -12,6 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,29 +67,57 @@ fun prepSummary(items: List<PrepItem>): String? {
     }
 }
 
-/** One appointment of « À venir »: its tile, « Endocrinologie · Dr Martin », when it is, and what is left to prepare. */
+/**
+ * The tile of an appointment to book (mockup « Accueil », rule 22): a dashed outline around a phone, in the consultation's
+ * tone, or in the error colour once its deadline has passed.
+ */
+@Composable fun ToBookTile(late: Boolean) {
+    val color = if (late) MaterialTheme.colorScheme.error else Category.CONSULTATION.tone().content
+    Box(Modifier.size(width = 48.dp, height = 56.dp).clearAndSetSemantics { }.drawBehind {
+        val stroke = 1.5.dp.toPx()
+        drawRoundRect(color, topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+            size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke), cornerRadius = CornerRadius(12.dp.toPx()),
+            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+    }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Call, null, tint = color, modifier = Modifier.size(22.dp)) }
+}
+
+/**
+ * One appointment of « À venir »: its tile, « Endocrinologie · Dr Martin », when it is (or « À prendre avant fin janvier »),
+ * and what is left to prepare.
+ */
 @Composable fun AppointmentRow(entry: Entry, today: LocalDate, onClick: () -> Unit) {
     val title = listOf(entry.title, entry.practitioner).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.joinToString(" · ")
     val prep = prepSummary(Appointments.items(entry))
-    ListRow(title, supporting = listOfNotNull(appointmentWhen(entry, today), prep).joinToString("\n"), onClick = onClick, leading = { AppointmentDateTile(entry) })
+    val toBook = Appointments.toBook(entry)
+    val whenText = if (toBook) Appointments.deadlineText(Appointments.deadline(entry), today) else appointmentWhen(entry, today)
+    ListRow(title, supporting = listOfNotNull(whenText, prep).joinToString("\n"), onClick = onClick,
+        leading = { if (toBook) ToBookTile(Appointments.overdue(entry, today)) else AppointmentDateTile(entry) })
 }
 
 /**
  * « À préparer · 1 sur 3 » on an appointment's page (mockup « Rendez-vous à venir »): one checkbox per point, done points
- * struck through, and « Ajouter une question ou un document ». [onChange] saves the whole list; an imported consultation
+ * struck through (a record to bring opens with [onOpen]), « Ajouter une question » and, with [onBring], « Apporter un élément
+ * du carnet ». [onChange] saves the whole list; an imported consultation
  * ([editable] false) shows its list read only.
  */
-@Composable fun PrepSection(items: List<PrepItem>, editable: Boolean, enabled: Boolean, onChange: (List<PrepItem>) -> Unit) {
+@Composable fun PrepSection(items: List<PrepItem>, editable: Boolean, enabled: Boolean, onOpen: (String) -> Unit = {}, onBring: (() -> Unit)? = null,
+    onChange: (List<PrepItem>) -> Unit) {
     var adding by remember { mutableStateOf(false) }
     val done = items.count { it.done }
     Section(if (items.isEmpty()) "À préparer" else "À préparer · $done sur ${items.size}") {
         items.forEachIndexed { index, item ->
             if (index > 0) RowDivider()
-            CheckRow(item.text, item.done, { checked -> onChange(items.mapIndexed { i, it -> if (i == index) it.copy(done = checked) else it }) }, enabled = editable && enabled)
+            val tick = { checked: Boolean -> onChange(items.mapIndexed { i, it -> if (i == index) it.copy(done = checked) else it }) }
+            // A record to bring opens from its point; its box still ticks it.
+            val ref = item.ref
+            if (ref != null) ListRow(item.text, supporting = "Toucher pour l'ouvrir", strong = false, chevron = false, onClick = { onOpen(ref) },
+                leading = { Checkbox(item.done, tick, enabled = editable && enabled) })
+            else CheckRow(item.text, item.done, tick, enabled = editable && enabled)
         }
         if (items.isEmpty()) Text("Notez les questions à poser et les documents à apporter.", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-        if (editable) { RowDivider(); ActionItem(Icons.Outlined.Add, "Ajouter une question ou un document", enabled = enabled) { adding = true } }
+        if (editable) { RowDivider(); ActionItem(Icons.Outlined.Add, "Ajouter une question", enabled = enabled) { adding = true } }
+        if (editable && onBring != null) { RowDivider(); ActionItem(Icons.Outlined.Link, "Apporter un élément du carnet", enabled = enabled) { onBring() } }
     }
     if (adding) PrepPointDialog(onDismiss = { adding = false }) { text -> onChange(items + PrepItem(text)); adding = false }
 }
@@ -103,13 +137,13 @@ fun prepSummary(items: List<PrepItem>): String? {
  * « À emporter, suggéré par le carnet »: records the carnet suggests bringing (linked to the appointment, or the latest of
  * the same practitioner), each with « Ajouter », which adds « Apporter : … » to the list. Absent when there is none left.
  */
-@Composable fun BringSuggestions(suggestions: List<Pair<Entry, String>>, enabled: Boolean, onAdd: (String) -> Unit) {
+@Composable fun BringSuggestions(suggestions: List<Pair<Entry, String>>, enabled: Boolean, onAdd: (Entry, String) -> Unit) {
     if (suggestions.isEmpty()) return
     Section("À emporter, suggéré par le carnet") {
         suggestions.forEachIndexed { index, (record, point) ->
             if (index > 0) RowDivider()
             ListRow(record.title, supporting = Dates.display(record.date, short = true), leading = { CategoryBadge(record.category, 36.dp) },
-                trailing = { OutlinedButton(onClick = { onAdd(point) }, enabled = enabled) { Text("Ajouter") } })
+                trailing = { OutlinedButton(onClick = { onAdd(record, point) }, enabled = enabled) { Text("Ajouter") } })
         }
     }
 }
@@ -157,6 +191,25 @@ private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): S
     return "$text, ${Dates.time(time)} à ${Dates.time(time.plusMinutes(AppointmentCalendar.MINUTES))}"
 }
 
+/**
+ * The actions of an appointment to book (mockup « Rendez-vous à prendre »): its practitioner's booking page or site and
+ * phone, from their card, then « C'est pris : indiquer la date » ([onBooked]), which opens the form on « Pris ».
+ */
+@Composable fun ToBookActions(website: String, phone: String, enabled: Boolean, onBooked: () -> Unit) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (website.isNotBlank() || phone.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (website.isNotBlank()) OutlinedButton(onClick = { runCatching { uri.openUri(website) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.Outlined.EventAvailable, null); Spacer(Modifier.width(8.dp)); Text(fr.carnetsante.core.Directory.siteName(website), maxLines = 1)
+            }
+            if (phone.isNotBlank()) OutlinedButton(onClick = { runCatching { uri.openUri("tel:" + phone.filter { it.isDigit() || it == '+' }) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.Outlined.Call, null); Spacer(Modifier.width(8.dp)); Text("Appeler", maxLines = 1)
+            }
+        }
+        Button(onClick = onBooked, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("C'est pris : indiquer la date") }
+    }
+}
+
 /** The primary action of an appointment's band: « Ajouter à l'agenda ». */
 @Composable fun CalendarButton(enabled: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
@@ -177,7 +230,7 @@ private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): S
  * remove it, then a field to write a new one ([draft], which the form also saves when it is left unadded). Done marks are
  * kept; they are ticked on the appointment's page.
  */
-@Composable fun PrepEditor(items: List<PrepItem>, draft: String, onDraft: (String) -> Unit, onChange: (List<PrepItem>) -> Unit) {
+@Composable fun PrepEditor(items: List<PrepItem>, draft: String, onDraft: (String) -> Unit, onBring: (() -> Unit)? = null, onChange: (List<PrepItem>) -> Unit) {
     fun add() { if (draft.isNotBlank()) { onChange(items + PrepItem(draft.trim())); onDraft("") } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("À préparer", style = MaterialTheme.typography.labelLarge)
@@ -185,8 +238,10 @@ private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): S
             items.forEachIndexed { index, item ->
                 if (index > 0) RowDivider()
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
-                        textDecoration = if (item.done) TextDecoration.LineThrough else null)
+                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Text(item.text, style = MaterialTheme.typography.bodyLarge, textDecoration = if (item.done) TextDecoration.LineThrough else null)
+                        if (item.ref != null) Text("Lié au rendez-vous", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     IconButton(onClick = { onChange(items.filterIndexed { i, _ -> i != index }) }) { Icon(Icons.Outlined.Close, "Retirer : ${item.text}") }
                 }
             }
@@ -198,7 +253,9 @@ private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): S
                     modifier = Modifier.weight(1f))
                 IconButton(onClick = ::add, enabled = draft.isNotBlank()) { Icon(Icons.Outlined.Add, "Ajouter ce point") }
             }
+            if (onBring != null) { RowDivider(); ActionItem(Icons.Outlined.Link, "Apporter un élément du carnet", onClick = onBring) }
         }
-        Text("Cochez chaque point le jour venu, depuis la page du rendez-vous.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (onBring != null) "Un élément du carnet ajouté ici est lié au rendez-vous : il s'ouvre depuis sa page, et le rendez-vous apparaît dans ses éléments liés."
+            else "Cochez chaque point le jour venu, depuis la page du rendez-vous.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

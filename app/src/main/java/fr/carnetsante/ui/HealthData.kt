@@ -75,6 +75,14 @@ object HealthData {
             .sortedWith(compareBy<Entry> { distance(it) }.thenByDescending { it.date }.thenBy { it.id })
     }
 
+    /**
+     * The active Carnet records of [profileId] that an appointment may bring or link (« Apporter un élément du carnet »), except
+     * [except] (the appointment itself), most recent first.
+     */
+    fun carnetRecords(snapshot: Snapshot, profileId: String, except: String?): List<Entry> =
+        snapshot.entries.filter { it.profileId == profileId && it.active && it.id != except && isRecord(it) && relatable(it) }
+            .sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+
     /** Why a record is worth linking: each reason weighs [weight]; [label] is what the picker shows. */
     data class Reason(val label: String, val weight: Int)
 

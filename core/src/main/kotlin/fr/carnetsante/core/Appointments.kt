@@ -8,34 +8,54 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
-/** A point to prepare before an appointment, a question to ask or a document to bring, and whether it is done. */
-data class PrepItem(val text: String, val done: Boolean = false)
+/**
+ * A point to prepare before an appointment, a question to ask or a document to bring, and whether it is done. [ref], when
+ * set, names the carnet's record to bring (« Apporter un élément du carnet ») as a FHIR reference, « DiagnosticReport/id »
+ * (see [Appointments.refOf]): the page opens it from the point, and an export then an import keep it (see [Appointments.resolve]).
+ */
+data class PrepItem(val text: String, val done: Boolean = false, val ref: String? = null)
 
 /**
  * Upcoming appointments (mockup « Rendez-vous à venir », rule 22): an appointment is a consultation dated today or later,
  * nothing more. Once its day has passed, it reads as the consultation it became.
  *
- * Its « À préparer » list is written in the Encounter as one [PREPARATION_EXTENSION] per point (sub-extensions `text` and
- * `done`). In [ClinicalInput.details] it travels under the key `preparation` as text: one point per line, a done point
- * starting with « [x] ».
+ * Its « À préparer » list is written in the Encounter as one [PREPARATION_EXTENSION] per point (sub-extensions `text`,
+ * `done` and, for a record to bring, `entry`, a `valueReference`). In [ClinicalInput.details] it travels under the key
+ * `preparation` as text: one point per line, a done point starting with « [x] », a record's reference written
+ * « [ref:DiagnosticReport/id] » before the text.
+ *
+ * An appointment is « pris » (its date is known) or « à prendre » ([TO_BOOK]): then it has only a deadline, a day or a month,
+ * optional ([DEADLINE]), and stays upcoming until its date is entered, flagged late once the deadline has passed. Both are
+ * written in one [BOOKING_EXTENSION] (sub-extensions `state` and `deadline`); the entry's own date is the day it was noted.
  */
 object Appointments {
     const val PREPARATION_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/appointment-preparation"
     const val KEY = "preparation"
+    const val BOOKING_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/appointment-booking"
+    /** The details key of the booking state: [TO_BOOK], or empty for an appointment whose date is known. */
+    const val BOOKING = "booking"
+    const val TO_BOOK = "to-book"
+    /** The details key of the deadline of an appointment to book: « 2027-01-15 », « 2027-01 » or empty. */
+    const val DEADLINE = "deadline"
     /** How many appointments Accueil shows before « Voir les N autres ». */
     const val HOME_ROWS = 3
     private const val DONE = "[x] "
+    private val REF = Regex("^\\[ref:([A-Za-z]{1,64}/[A-Za-z0-9._-]{1,64})]\\s*(.*)$")
     private const val MAX_ITEMS = 40
     private const val MAX_LENGTH = 300
 
     /** The text form of [items]: one per line, blank ones dropped, a line break inside a point turned into a space. */
     fun encode(items: List<PrepItem>): String = items.map { it.copy(text = clean(it.text)) }.filter { it.text.isNotEmpty() }.take(MAX_ITEMS)
-        .joinToString("\n") { (if (it.done) DONE else "") + it.text }
+        .joinToString("\n") { (if (it.done) DONE else "") + (it.ref?.let { r -> "[ref:$r] " }.orEmpty()) + it.text }
 
     /** The points of a text written by [encode]. */
     fun decode(text: String): List<PrepItem> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        .map { if (it.startsWith(DONE.trim())) PrepItem(clean(it.removePrefix(DONE.trim())), true) else PrepItem(clean(it)) }
-        .filter { it.text.isNotEmpty() }.take(MAX_ITEMS)
+        .map { line ->
+            val done = line.startsWith(DONE.trim())
+            val rest = if (done) line.removePrefix(DONE.trim()).trim() else line
+            val ref = REF.matchEntire(rest)
+            PrepItem(clean(ref?.groupValues?.get(2) ?: rest), done, ref?.groupValues?.get(1))
+        }.filter { it.text.isNotEmpty() }.take(MAX_ITEMS)
 
     private fun clean(text: String) = text.replace(Regex("\\s+"), " ").trim().take(MAX_LENGTH)
 
@@ -52,6 +72,7 @@ object Appointments {
             putJsonArray("extension") {
                 add(buildJsonObject { put("url", "text"); put("valueString", item.text) })
                 add(buildJsonObject { put("url", "done"); put("valueBoolean", item.done) })
+                item.ref?.let { r -> add(buildJsonObject { put("url", "entry"); putJsonObject("valueReference") { put("reference", r) } }) }
             }
         }
     }
@@ -61,8 +82,62 @@ object Appointments {
         .filter { it.text("url") == PREPARATION_EXTENSION }.map { ext ->
             val parts = ext.array("extension").mapNotNull { it as? JsonObject }
             PrepItem(parts.firstOrNull { it.text("url") == "text" }?.text("valueString").orEmpty(),
-                parts.firstOrNull { it.text("url") == "done" }?.get("valueBoolean")?.jsonPrimitive?.booleanOrNull == true)
+                parts.firstOrNull { it.text("url") == "done" }?.get("valueBoolean")?.jsonPrimitive?.booleanOrNull == true,
+                parts.firstOrNull { it.text("url") == "entry" }?.obj("valueReference")?.text("reference")?.takeIf { it.isNotBlank() })
         })
+
+    /** The booking extension of an appointment to book with [deadline]; null for one whose date is known. */
+    internal fun bookingExtension(booking: String, deadline: String): JsonObject? {
+        if (booking != TO_BOOK) return null
+        require(deadline.isEmpty() || deadlineEnd(deadline) != null) { "À prendre avant : date invalide." }
+        return buildJsonObject {
+            put("url", BOOKING_EXTENSION)
+            putJsonArray("extension") {
+                add(buildJsonObject { put("url", "state"); put("valueCode", TO_BOOK) })
+                if (deadline.isNotEmpty()) add(buildJsonObject { put("url", "deadline"); put("valueString", deadline) })
+            }
+        }
+    }
+
+    /** The booking state and deadline written in an Encounter: (« to-book », « 2027-01 »), or two empty texts. */
+    internal fun booking(resource: JsonObject): Pair<String, String> {
+        val ext = resource.array("extension").mapNotNull { it as? JsonObject }.firstOrNull { it.text("url") == BOOKING_EXTENSION } ?: return "" to ""
+        val parts = ext.array("extension").mapNotNull { it as? JsonObject }
+        val state = parts.firstOrNull { it.text("url") == "state" }?.text("valueCode").orEmpty()
+        return if (state != TO_BOOK) "" to "" else state to parts.firstOrNull { it.text("url") == "deadline" }?.text("valueString").orEmpty()
+    }
+
+    /** Whether [entry] is an appointment still to book: it has no date yet. */
+    fun toBook(entry: Entry): Boolean = isVisit(entry) && booking(entry.resource).first == TO_BOOK
+
+    /** The deadline of an appointment to book (« 2027-01-15 », « 2027-01 »), or empty. */
+    fun deadline(entry: Entry): String = if (isVisit(entry)) booking(entry.resource).second else ""
+
+    /** The last day of a deadline: the day itself, or the last day of the month; null when it is neither. */
+    fun deadlineEnd(deadline: String): LocalDate? = deadline.trim().let { d ->
+        when (d.length) {
+            10 -> runCatching { LocalDate.parse(d) }.getOrNull()
+            7 -> runCatching { java.time.YearMonth.parse(d).atEndOfMonth() }.getOrNull()
+            else -> null
+        }
+    }
+
+    /** Whether an appointment to book is late on [today]: its deadline has passed. */
+    fun overdue(entry: Entry, today: LocalDate): Boolean = toBook(entry) && deadlineEnd(deadline(entry))?.isBefore(today) == true
+
+    /** « À prendre avant le 15 janv. », « À prendre avant fin janvier », « À prendre · en retard (fin janvier) », « À prendre ». */
+    fun deadlineText(deadline: String, today: LocalDate): String {
+        val end = deadlineEnd(deadline) ?: return "À prendre"
+        val far = end.isAfter(today.plusMonths(10)) || end.isBefore(today.minusMonths(10))
+        val fr = java.util.Locale.FRENCH
+        val text = if (deadline.trim().length == 7) "fin " + end.format(java.time.format.DateTimeFormatter.ofPattern(if (far) "MMMM yyyy" else "MMMM", fr))
+            else end.format(java.time.format.DateTimeFormatter.ofPattern(if (far) "d MMM yyyy" else "d MMM", fr))
+        return when {
+            end.isBefore(today) -> "À prendre · en retard ($text)"
+            deadline.trim().length == 7 -> "À prendre avant $text"
+            else -> "À prendre avant le $text"
+        }
+    }
 
     /** The local day of a date, in [zone] for a date and time; null for a month, a year or nothing. */
     fun day(date: String, zone: ZoneId): LocalDate? = Periods.localDay(date.trim(), zone)
@@ -76,7 +151,7 @@ object Appointments {
 
     /** Whether [entry] is an appointment still to come on [today]. */
     fun isUpcoming(entry: Entry, today: LocalDate, zone: ZoneId): Boolean =
-        isVisit(entry) && entry.active && upcoming(entry.date, today, zone)
+        isVisit(entry) && entry.active && (toBook(entry) || upcoming(entry.date, today, zone))
 
     /** The FHIR status of an Encounter dated [date] and saved at [now]: `planned` when it is still to come, else `finished`. */
     fun status(date: String, now: ZonedDateTime): String {
@@ -91,10 +166,14 @@ object Appointments {
         }
     }
 
-    /** The appointments of [profileId] still to come on [today], soonest first (on one day, those with a time first). */
+    /**
+     * The appointments of [profileId] still to come on [today]: those booked, soonest first (on one day, those with a time
+     * first), then those to book, the nearest deadline first and those without one last.
+     */
     fun upcoming(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId): List<Entry> =
         snapshot.entries.filter { it.profileId == profileId && isUpcoming(it, today, zone) }
-            .sortedWith(compareBy<Entry>({ day(it.date, zone) }, { time(it.date, zone) ?: LocalTime.MAX }, { it.title }))
+            .sortedWith(compareBy<Entry>({ toBook(it) }, { if (toBook(it)) deadlineEnd(deadline(it)) ?: LocalDate.MAX else day(it.date, zone) },
+                { if (toBook(it)) LocalTime.MAX else time(it.date, zone) ?: LocalTime.MAX }, { it.title }))
 
     /** Days from [today] to the appointment; 0 on its day. */
     fun daysUntil(entry: Entry, today: LocalDate, zone: ZoneId): Long = day(entry.date, zone)?.let { ChronoUnit.DAYS.between(today, it) } ?: 0
@@ -111,6 +190,44 @@ object Appointments {
         Category.CONSULTATION, entry.title, entry.date, entry.notes, entry.practitioner,
         details = Clinical.details(entry) - KEY + (KEY to encode(items)),
     )
+
+    /** How a point names [record]: « DiagnosticReport/id ». */
+    fun refOf(record: Entry): String = "${record.resource.text("resourceType")}/${record.id}"
+
+    /** The ids of this vault's records named in [items] (the part after « / »): the form links them to the appointment. */
+    fun refs(items: List<PrepItem>): Set<String> = items.mapNotNull { it.ref?.substringAfterLast('/') }.toSet()
+
+    /**
+     * The record of [profileId] a point names: the one with its id, or, for an appointment imported from a FHIR file, the
+     * record imported from the resource it names (its source key, « DiagnosticReport/id » in that file). Null when gone.
+     */
+    fun resolve(snapshot: Snapshot, profileId: String, ref: String): Entry? {
+        // By id alone: a PDF filed as a report becomes a DiagnosticReport once results are entered, and keeps its id.
+        val id = ref.substringAfterLast('/')
+        return snapshot.entries.find { it.profileId == profileId && it.id == id }
+            ?: snapshot.entries.find { it.profileId == profileId && it.source == Source.FHIR && it.sourceKey == ref }
+    }
+
+    /**
+     * [resource] with each point's reference naming its record's current type (« DocumentReference/id » become
+     * « DiagnosticReport/id »), [byId] holding this vault's records: what an export writes. Unchanged when all are current.
+     */
+    internal fun withCurrentRefs(resource: JsonObject, byId: Map<String, Entry>): JsonObject {
+        if (resource.text("resourceType") != "Encounter") return resource
+        var changed = false
+        val extensions = resource.array("extension").map { ext ->
+            val o = ext as? JsonObject
+            if (o == null || o.text("url") != PREPARATION_EXTENSION) return@map ext
+            JsonObject(o + ("extension" to JsonArray(o.array("extension").map { part ->
+                val p = part as? JsonObject
+                val ref = p?.takeIf { it.text("url") == "entry" }?.obj("valueReference")?.text("reference")
+                val current = ref?.let { byId[it.substringAfterLast('/')] }?.let(::refOf)
+                if (p == null || ref == null || current == null || current == ref) part
+                else { changed = true; JsonObject(p + ("valueReference" to buildJsonObject { put("reference", current) })) }
+            })))
+        }
+        return if (changed) JsonObject(resource + ("extension" to JsonArray(extensions))) else resource
+    }
 
     /** « Apporter : Bilan thyroïdien du 5 nov. 2026 », the point added from a suggestion. */
     fun bringText(record: Entry, day: String): String = clean("Apporter : ${record.title}${if (day.isBlank()) "" else " du $day"}")

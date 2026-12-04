@@ -22,7 +22,7 @@ class HomeContentTest {
         onAnswer = { dose, status -> answered = dose to status; calls += "answer" }, onOpenEntry = { calls += "open:$it" }, onMood = { calls += "mood:$it" },
         onNightNote = { calls += "night" }, onAddIntake = { calls += "intake" }, onAddMeasure = { calls += "measure" }, onAddDocument = { calls += "document" },
         onAddOther = { calls += "other" }, onTile = { calls += "tile:$it" }, onAllTracking = { calls += "tracking" },
-        onMoodDetails = { calls += "details" },
+        onMoodDetails = { calls += "details" }, onAddAppointment = { calls += "appointment" },
     )
 
     private fun model(alerts: List<HomeAlert> = emptyList(), doses: List<Dose> = emptyList(), tiles: List<HomeTile> = emptyList(), now: ZonedDateTime = ZonedDateTime.now(),
@@ -51,9 +51,23 @@ class HomeContentTest {
         compose.runOnIdle { assertEquals(listOf("open:a"), calls) }
     }
 
-    @Test fun noAppointmentNoSection() {
+    /** Without appointment, « À venir » is only its « + Rendez-vous », which opens the form. */
+    @Test fun noAppointmentOnlyTheAction() {
         show(model())
-        compose.onNodeWithText("À venir", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("À venir", ignoreCase = true).assertExists()
+        compose.onNodeWithText("Rendez-vous").performClick()
+        compose.runOnIdle { assertEquals(listOf("appointment"), calls) }
+    }
+
+    /** An appointment to book reads its deadline, late once passed. */
+    @Test fun appointmentToBookShowsItsDeadline() {
+        val now = ZonedDateTime.now()
+        fun toBook(id: String, deadline: String) = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Ophtalmologie", now.toLocalDate().toString(), practitioner = "Dr Lenoir",
+            details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK, Appointments.DEADLINE to deadline)), id = id)
+        show(model(now = now).copy(appointments = listOf(toBook("a", now.toLocalDate().minusDays(3).toString()), toBook("b", ""))))
+        compose.onNodeWithText("en retard", substring = true).assertExists()
+        compose.onAllNodesWithText("Ophtalmologie · Dr Lenoir")[1].performClick()
+        compose.runOnIdle { assertEquals(listOf("open:b"), calls) }
     }
 
     @Test fun emptyProfileShowsOnlyGreetingTodayAndAdd() {

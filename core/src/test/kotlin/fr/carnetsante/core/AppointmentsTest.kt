@@ -99,4 +99,95 @@ class AppointmentsTest {
         val encounter = bundle.array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "Encounter" }
         assertEquals("planned", encounter.text("status"))
     }
+
+    @Test fun aPointToBringKeepsItsRecord() {
+        val items = listOf(PrepItem("Apporter : Bilan thyroïdien du 5 nov.", ref = "DiagnosticReport/lab-1"), PrepItem("Question", done = true), PrepItem("Fait", true, "DocumentReference/doc_2"))
+        val text = Appointments.encode(items)
+        assertEquals("[ref:DiagnosticReport/lab-1] Apporter : Bilan thyroïdien du 5 nov.\n[x] Question\n[x] [ref:DocumentReference/doc_2] Fait", text)
+        assertEquals(items, Appointments.decode(text))
+        // Written by hand, « [ref: » with a space is only text.
+        assertEquals(listOf(PrepItem("[ref: x] mot")), Appointments.decode("[ref: x] mot"))
+        val e = visit("v", "2026-12-08", details = mapOf(Appointments.KEY to text))
+        assertEquals(items, Appointments.items(e))
+        assertEquals(setOf("lab-1", "doc_2"), Appointments.refs(items))
+    }
+
+    /** A point keeps naming its record after an export and an import into another vault, where ids change. */
+    @Test fun aPointToBringSurvivesAFhirRoundTrip() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val lab = Clinical.create(p.id, ClinicalInput(Category.LAB, "Bilan thyroïdien", "2026-11-05", results = listOf(ResultInput("TSH", "2", "mUI/L"))), id = "lab")
+        val rdv = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Endocrinologie", "2026-12-08",
+            details = mapOf(Appointments.KEY to Appointments.encode(listOf(PrepItem("Apporter : Bilan", ref = Appointments.refOf(lab)))))), id = "rdv")
+        val state = Snapshot(profiles = listOf(p), entries = listOf(lab, rdv)).relate("rdv", "lab")
+        assertEquals("lab", Appointments.resolve(state, p.id, Appointments.items(rdv).single().ref!!)?.id)
+        val bundle = Fhir.export(state, Selection(p.id), emptyMap())
+        val target = Snapshot(profiles = listOf(Profile("other", "Autre")))
+        val preview = Fhir.preview(bundle.toString())
+        val imported = Fhir.apply(target, preview, mapOf(preview.patients.single().key to "other"))
+        val visit = imported.entries.single { it.category == Category.CONSULTATION }
+        val bilan = imported.entries.single { it.category == Category.LAB }
+        assertNotEquals("lab", bilan.id)
+        assertEquals(bilan.id, Appointments.resolve(imported, "other", Appointments.items(visit).single().ref!!)?.id)
+    }
+
+    /** A PDF filed as a report becomes a DiagnosticReport once results are entered: its point still finds it and exports its new type. */
+    @Test fun aPointFollowsItsRecordWhenItsTypeChanges() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val pdf = Clinical.create(p.id, ClinicalInput(Category.DOCUMENT, "Compte rendu", "2026-11-05"), id = "doc")
+            .let { it.copy(category = Category.LAB, resource = JsonObject(it.resource + ("type" to buildJsonObject { put("text", "Bilan") }))) }
+        val rdv = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Endocrinologie", "2026-12-08",
+            details = mapOf(Appointments.KEY to Appointments.encode(listOf(PrepItem("Apporter : Compte rendu", ref = Appointments.refOf(pdf)))))), id = "rdv")
+        assertEquals("DocumentReference/doc", Appointments.items(rdv).single().ref)
+        val report = Clinical.revise(pdf.copy(source = Source.MANUAL), ClinicalInput(Category.LAB, "Compte rendu", "2026-11-05", results = listOf(ResultInput("TSH", "2", "mUI/L"))))
+        assertEquals("DiagnosticReport", report.resource.text("resourceType"))
+        val state = Snapshot(profiles = listOf(p), entries = listOf(report, rdv))
+        assertEquals("doc", Appointments.resolve(state, p.id, "DocumentReference/doc")?.id)
+        val bundle = Fhir.export(state, Selection(p.id), emptyMap())
+        val encounter = bundle.array("entry").map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "Encounter" }
+        val ref = encounter.array("extension").map { it.jsonObject }.single { it.text("url") == Appointments.PREPARATION_EXTENSION }
+            .array("extension").map { it.jsonObject }.single { it.text("url") == "entry" }.obj("valueReference").text("reference")
+        assertEquals("DiagnosticReport/doc", ref)
+    }
+
+    @Test fun anAppointmentToBookStaysUpcomingUntilItIsBooked() {
+        val noted = visit("later", "2026-11-20", details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK, Appointments.DEADLINE to "2027-01"))
+        val anytime = visit("any", "2026-10-01", details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK))
+        val late = visit("late", "2026-09-01", details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK, Appointments.DEADLINE to "2026-11-30"))
+        val booked = visit("booked", "2026-12-09")
+        assertTrue(Appointments.toBook(noted)); assertFalse(Appointments.toBook(booked))
+        assertEquals("2027-01", Appointments.deadline(noted)); assertEquals("", Appointments.deadline(anytime))
+        assertEquals("planned", noted.resource.text("status")); assertEquals("planned", late.resource.text("status"))
+        assertEquals(Appointments.TO_BOOK, Clinical.details(noted)[Appointments.BOOKING]); assertEquals("2027-01", Clinical.details(noted)[Appointments.DEADLINE])
+        assertEquals("", Clinical.details(booked)[Appointments.BOOKING].orEmpty())
+        assertTrue(Clinical.detailLines(noted).none { it.first == "Rendez-vous" || it.first == "À prendre avant" })
+        val state = Snapshot(profiles = listOf(Profile("a", "Alice")), entries = listOf(anytime, noted, booked, late))
+        // Booked first, by date; then to book, the nearest deadline first, those without one last.
+        assertEquals(listOf("booked", "late", "later", "any"), Appointments.upcoming(state, "a", today, zone).map { it.id })
+        assertTrue(Appointments.overdue(late, today)); assertFalse(Appointments.overdue(noted, today)); assertFalse(Appointments.overdue(anytime, today))
+        // Entering its date makes it an appointment like any other; the deadline goes with the state.
+        val bookedNow = Clinical.revise(noted, ClinicalInput(Category.CONSULTATION, noted.title, "2026-12-15", details = Clinical.details(noted) + (Appointments.BOOKING to "")))
+        assertFalse(Appointments.toBook(bookedNow)); assertEquals("", Appointments.deadline(bookedNow))
+        // Ticking a point keeps the state.
+        assertTrue(Appointments.toBook(Clinical.revise(noted, Appointments.withItems(noted, listOf(PrepItem("Q", true))))))
+        assertFailsWith<IllegalArgumentException> { visit("bad", "2026-12-01", details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK, Appointments.DEADLINE to "janvier")) }
+    }
+
+    @Test fun deadlineReadsAsADayAMonthOrLate() {
+        assertEquals("À prendre avant fin janvier", Appointments.deadlineText("2027-01", today))
+        assertEquals("À prendre avant le 15 janv.", Appointments.deadlineText("2027-01-15", today))
+        assertEquals("À prendre avant fin mars 2028", Appointments.deadlineText("2028-03", today))
+        assertEquals("À prendre · en retard (fin novembre)", Appointments.deadlineText("2026-11", today))
+        assertEquals("À prendre", Appointments.deadlineText("", today))
+        assertEquals(LocalDate.of(2027, 2, 28), Appointments.deadlineEnd("2027-02"))
+    }
+
+    @Test fun appointmentToBookExportsAsAValidEncounter() {
+        val p = Profile("patient-1", "Patient fictif", "1980-01-01")
+        val e = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Ophtalmologie", "2026-11-20", practitioner = "Dr Lenoir",
+            details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK, Appointments.DEADLINE to "2027-01", Appointments.KEY to "Apporter : Ordonnance")), id = "rdv")
+        val bundle = Fhir.export(Snapshot(profiles = listOf(p), entries = listOf(e)), Selection(p.id), emptyMap())
+        val context = FhirContext.forR4()
+        val result = context.newValidator().registerValidatorModule(FhirInstanceValidator(context)).validateWithResult(bundle.toString())
+        assertTrue(result.isSuccessful, result.messages.joinToString("\n") { "${it.severity}: ${it.locationString} ${it.message}" })
+    }
 }

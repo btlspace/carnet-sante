@@ -252,14 +252,16 @@ object Clinical {
                 }
                 "Encounter" -> {
                     val setting = detail("setting")
-                    put("status", Appointments.status(input.date, java.time.ZonedDateTime.now())); putJsonObject("class") { put("system", "http://terminology.hl7.org/CodeSystem/v3-ActCode"); put("code", setting); put("display", label("setting")) }
+                    // An appointment to book is planned until its date is entered, whatever the day it was noted.
+                    val booking = Appointments.bookingExtension(detail(Appointments.BOOKING), detail(Appointments.DEADLINE))
+                    put("status", if (booking != null) "planned" else Appointments.status(input.date, java.time.ZonedDateTime.now())); putJsonObject("class") { put("system", "http://terminology.hl7.org/CodeSystem/v3-ActCode"); put("code", setting); put("display", label("setting")) }
                     putJsonArray("type") { add(concept) }
                     detail("specialty").takeIf { it.isNotEmpty() }?.let { put("serviceType", text(it)) }
                     if (input.practitioner.isNotBlank()) putJsonArray("participant") { add(buildJsonObject { putJsonObject("individual") { put("display", input.practitioner.trim()) } }) }
                     putJsonObject("period") { put("start", input.date) }
                     detail("reason").takeIf { it.isNotEmpty() }?.let { r -> putJsonArray("reasonCode") { add(text(r)) } }
                     // The « À préparer » list of an appointment (rule 22).
-                    Appointments.extensions(detail(Appointments.KEY)).takeIf { it.isNotEmpty() }?.let { items -> putJsonArray("extension") { items.forEach { add(it) } } }
+                    (listOfNotNull(booking) + Appointments.extensions(detail(Appointments.KEY))).takeIf { it.isNotEmpty() }?.let { items -> putJsonArray("extension") { items.forEach { add(it) } } }
                 }
                 "DocumentReference" -> { put("status", "current"); put("description", input.title); put("type", concept) }
                 else -> put("code", concept)
@@ -421,7 +423,8 @@ object Clinical {
         fun status(key: String) = r.obj(key).array("coding").firstOrNull()?.jsonObject?.text("code").orEmpty()
         val values = when (r.text("resourceType")) {
             "Encounter" -> mapOf("specialty" to r.obj("serviceType").text("text"), "setting" to r.obj("class").text("code"),
-                "reason" to (r.array("reasonCode").firstOrNull() as? JsonObject)?.text("text").orEmpty(), Appointments.KEY to Appointments.read(r))
+                "reason" to (r.array("reasonCode").firstOrNull() as? JsonObject)?.text("text").orEmpty(), Appointments.KEY to Appointments.read(r),
+                Appointments.BOOKING to Appointments.booking(r).first, Appointments.DEADLINE to Appointments.booking(r).second)
             "DiagnosticReport" -> if (entry.category == Category.EXAM) mapOf("examType" to (r.array("category").firstOrNull() as? JsonObject)?.text("text").orEmpty().takeUnless { it == "Examen" }.orEmpty(),
                 "conclusion" to r.text("conclusion")) else emptyMap()
             "MedicationStatement" -> {

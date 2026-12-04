@@ -211,6 +211,8 @@ object Vocabulary {
             FieldSpec("reason", "Motif", FieldKind.TEXT, supporting = "Par exemple : douleur au genou, renouvellement, suivi"),
             // The « À préparer » list of an appointment: edited by its own editor and on its page, never as a plain field.
             FieldSpec(Appointments.KEY, "À préparer", FieldKind.HIDDEN),
+            FieldSpec(Appointments.BOOKING, "Rendez-vous", FieldKind.HIDDEN),
+            FieldSpec(Appointments.DEADLINE, "À prendre avant", FieldKind.HIDDEN),
         )
         Category.EXAM -> listOf(
             FieldSpec("examType", "Type d'examen", FieldKind.SUGGEST, examTypes.map { Option(it.label, it.label) }),

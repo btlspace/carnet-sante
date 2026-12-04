@@ -402,7 +402,9 @@ object Fhir {
             }
             return aliases
         }
-        val reconciled = own.associate { it.id to it.copy(resource = withoutRelatedRecords(it.resource)) }
+        // An appointment's points name their records by their current type (a PDF report may have become a structured one).
+        val byId = own.associateBy { it.id }
+        val reconciled = own.associate { it.id to it.copy(resource = Appointments.withCurrentRefs(withoutRelatedRecords(it.resource), byId)) }
         val aliases = aliasesOf(own).mapValues { (_, e) -> reconciled.getValue(e.id) }
         val selected = state.select(selection).map { reconciled[it.id] ?: it }.toMutableList()
         var index = 0

@@ -69,7 +69,7 @@ data class NotedMood(val level: Int, val time: String)
 class HomeActions(val onAlert: (HomeAlert) -> Unit, val onAllowNotifications: () -> Unit, val onBackupLater: () -> Unit,
     val onAnswer: (Dose, String) -> Unit, val onOpenEntry: (String) -> Unit, val onMood: (Int) -> Unit, val onNightNote: () -> Unit,
     val onAddIntake: () -> Unit, val onAddMeasure: () -> Unit, val onAddDocument: () -> Unit, val onAddOther: () -> Unit,
-    val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {})
+    val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {}, val onAddAppointment: () -> Unit = {})
 
 /** The model of Accueil for [profileId] at [now]: greeting, today's doses, moods and night, around [alerts] and [tiles] computed once a day. */
 private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime, zone: ZoneId, backup: BackupState, alerts: List<HomeAlert>, tiles: List<HomeTile>): HomeModel {
@@ -154,7 +154,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             if (vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", date, value = level.toString()))) noted = Triple(level, date, before)
         },
         onNightNote = { sleepNote = true },
-        onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { addingOther = true },
+        onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { addingOther = true }, onAddAppointment = { newAppointment = true },
         onTile = onOpenSeries, onAllTracking = onTracking,
         onMoodDetails = { saved?.let { editing = it; noted = null } },
     )
@@ -212,7 +212,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         item("greeting") { HomeGreeting(model.greeting, model.date) }
         if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
         if (intakes || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
-        if (model.appointments.isNotEmpty()) item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), actions) } }
+        // Always there: without appointment, the section is only its « + Rendez-vous » (rule 22).
+        item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), busy, actions) } }
         item("add") { Box(Modifier.animateItem()) { HomeAdd(busy, actions) } }
         if (model.tiles.isNotEmpty()) item("tiles") { Box(Modifier.animateItem()) { HomeTiles(model.tiles, actions) } }
     }
@@ -340,16 +341,20 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
 }
 
 /**
- * « À venir » (mockup « Accueil », rule 22): the next appointments, soonest first, each with when it is and what is left to
- * prepare; beyond [Appointments.HOME_ROWS], a last row shows the others in place.
+ * « À venir » (mockup « Accueil », rule 22): « + Rendez-vous » on its label, then the next appointments, those booked soonest
+ * first, then those to book, each with when it is and what is left to prepare; beyond [Appointments.HOME_ROWS], a last row
+ * shows the others in place. Without appointment, only the label and its action.
  */
-@Composable private fun HomeAppointments(appointments: List<Entry>, today: LocalDate, actions: HomeActions) {
+@Composable private fun HomeAppointments(appointments: List<Entry>, today: LocalDate, busy: Boolean, actions: HomeActions) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shown = if (expanded || appointments.size <= Appointments.HOME_ROWS) appointments else appointments.take(Appointments.HOME_ROWS)
     val hidden = appointments.size - shown.size
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel("À venir")
-        CarnetCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("À venir", Modifier.weight(1f))
+            TextButton(onClick = actions.onAddAppointment, enabled = !busy) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Rendez-vous") }
+        }
+        if (appointments.isNotEmpty()) CarnetCard {
             shown.forEachIndexed { index, e -> if (index > 0) RowDivider(); AppointmentRow(e, today) { actions.onOpenEntry(e.id) } }
             if (hidden > 0) {
                 RowDivider()

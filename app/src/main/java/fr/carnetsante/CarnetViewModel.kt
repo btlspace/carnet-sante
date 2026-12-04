@@ -21,9 +21,11 @@ data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: Str
 /**
  * What a form saves besides its fields: PDFs to attach, and the dossiers of the entry. [dossierIds] null keeps the entry's
  * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo], when given, links the entry to that record.
+ * [links] are records linked to the entry with it (the records an appointment's list brings), those already linked left as they are.
  * [profileId], when given, is the profile a new entry goes in (that of the record it is linked to); see [entryProfile].
  */
-data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null)
+data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null,
+    val links: Set<String> = emptySet())
 /** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
 fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
@@ -203,7 +205,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()): Boolean {
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return false }
-        val appointment = input.category == Category.CONSULTATION && Appointments.upcoming(input.date, java.time.LocalDate.now(), java.time.ZoneId.systemDefault())
+        val appointment = input.category == Category.CONSULTATION && (input.details[Appointments.BOOKING] == Appointments.TO_BOOK ||
+            Appointments.upcoming(input.date, java.time.LocalDate.now(), java.time.ZoneId.systemDefault()))
         runTask(done = { Feedback.saved(input.category, prior != null, appointment) }) { repo -> storeEntry(repo, input, prior, extras) }
         return true
     }
@@ -213,7 +216,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val entry = try {
             val profile = entryProfile(prior, extras, ui.value.selectedProfile)
             require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
-            val revised = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
+            val created = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
+            // Records named by the entry (an appointment's records to bring) are linked with it, unless already linked either way.
+            val state = repo.state.value
+            val added = extras.links.filter { id -> id != created.id && id != extras.relatedTo && id !in created.related && !state.related(created.id, id) &&
+                state.entries.any { it.id == id && it.profileId == created.profileId && relatable(it) } }
+            val revised = if (added.isEmpty()) created else created.copy(related = created.related + added)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
             revised
         } finally { extras.pdfs.forEach { it.bytes.fill(0) } }

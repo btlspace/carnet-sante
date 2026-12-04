@@ -2,6 +2,9 @@ package fr.carnetsante.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -146,6 +149,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     attachEnabled: Boolean = true, dossierIds: Set<String>? = null, dossiers: List<Dossier> = emptyList(),
     onDossiers: (Set<String>) -> Unit = {}, onNewDossier: (String) -> Unit = {},
     medicationCard: (String) -> DirectoryCard? = { null },
+    bookNow: Boolean = false, practitionerSpecialty: (String) -> String = { "" }, carnet: List<Entry> = emptyList(),
+    linked: List<Entry> = emptyList(), onLinks: (Set<String>) -> Unit = {},
     onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
@@ -154,7 +159,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     // A generated prescription title (« Ordonnance · A, B ») is left blank, so that it follows the lines again.
     var title by remember { mutableStateOf(prior?.title?.takeUnless { category == Category.PRESCRIPTION && it == Prescriptions.defaultTitle(lines) } ?: initialInput?.title ?: initialTitle) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
-    var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: initialInput?.date?.let(Dates::parseDay) ?: LocalDate.now()) }
+    // « C'est pris : indiquer la date » opens an appointment to book on tomorrow, to be changed to its real day.
+    var day by remember { mutableStateOf(if (bookNow) LocalDate.now().plusDays(1) else priorLocal?.toLocalDate() ?: initialInput?.date?.let(Dates::parseDay) ?: LocalDate.now()) }
     var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
     // A measure keeps its stored date (even partial, from earlier versions) until its date or time field is changed.
     var dateTouched by remember { mutableStateOf(false) }
@@ -192,9 +198,21 @@ private fun practitionerLabel(c: Category) = when (c) {
     var visitTime by remember { mutableStateOf(if (visit) startDate?.takeIf { it.trim().length > 10 }?.let { Dates.localDateTime(it)?.toLocalTime()?.withSecond(0)?.withNano(0) } else null) }
     var prep by remember { mutableStateOf(Appointments.decode(details[Appointments.KEY].orEmpty())) }
     var prepDraft by remember { mutableStateOf("") }
-    val appointment = visit && precision == Precision.DAY && !day.isBefore(LocalDate.now())
+    // « Pris » or « À prendre » (rule 22): an appointment to book has only an optional deadline, a day or a month.
+    var toBook by remember { mutableStateOf(visit && !bookNow && details[Appointments.BOOKING] == Appointments.TO_BOOK) }
+    var deadline by remember { mutableStateOf(if (toBook) details[Appointments.DEADLINE].orEmpty() else "") }
+    // The form of an appointment (mockup « Saisie d'un rendez-vous »), chosen when it opens: one to book, or a consultation
+    // dated today or later. A past consultation keeps the consultation form.
+    val appointmentForm = remember { visit && (toBook || bookNow || (startDate != null && precision == Precision.DAY && !day.isBefore(LocalDate.now()))) }
+    val appointment = visit && (toBook || (precision == Precision.DAY && !day.isBefore(LocalDate.now())))
+    // The practitioner whose card gave the title (« Repris de la fiche de Dr Martin »), while it is unchanged.
+    var titleFrom by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingLinks by remember { mutableStateOf(emptySet<String>()) }
+    var bringing by remember { mutableStateOf(false) }; var linking by remember { mutableStateOf(false) }
 
     fun dateValue(): String = when {
+        // An appointment to book is dated the day it was noted; its deadline is apart.
+        visit && toBook -> prior?.takeIf { Appointments.toBook(it) }?.date ?: LocalDate.now().toString()
         // Untouched dates keep their original text (seconds, offset or partial precision).
         numeric -> Dates.measureDate(prior?.date, day, time, dateTouched)
         precision == Precision.YEAR -> year.trim()
@@ -214,7 +232,8 @@ private fun practitionerLabel(c: Category) = when (c) {
         val kept = if (category == Category.CONDITION && (details["clinicalStatus"] ?: "active") == "active") details - "endDate"
             else if (category == Category.TREATMENT) MedicationPage.withRoute(details, medicationCard(title.trim()))
             // A point written but not yet added is kept too.
-            else if (visit) details + (Appointments.KEY to Appointments.encode(prep + listOfNotNull(prepDraft.trim().takeIf { it.isNotEmpty() }?.let { PrepItem(it) })))
+            else if (visit) details + (Appointments.KEY to Appointments.encode(prep + listOfNotNull(prepDraft.trim().takeIf { it.isNotEmpty() }?.let { PrepItem(it) }))) +
+                (Appointments.BOOKING to if (toBook) Appointments.TO_BOOK else "") + (Appointments.DEADLINE to if (toBook) deadline else "")
             else details
         val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, value.replace(',', '.'), second.replace(',', '.'),
             details = if (structured && !prescription) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList(),
@@ -227,7 +246,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     }
 
     FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" }
-        else if (appointment) { if (prior == null) "Nouveau rendez-vous" else "Modifier le rendez-vous" } else formTitle(category, prior == null), onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        else if (appointmentForm) "Rendez-vous" else if (appointment) { if (prior == null) "Nouveau rendez-vous" else "Modifier le rendez-vous" } else formTitle(category, prior == null),
+        onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (numeric) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CategoryBadge(category, 44.dp)
             Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
@@ -240,7 +260,23 @@ private fun practitionerLabel(c: Category) = when (c) {
         val names = LocalDirectoryNames.current
         // A treatment names a medication (a prescription, in each of its lines): those of the directory are offered.
         val suggestions = Vocabulary.titleSuggestions(category) + if (category == Category.TREATMENT) names.medications else emptyList()
-        when {
+        if (appointmentForm) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(false to "Pris", true to "À prendre").forEachIndexed { index, (value, label) ->
+                    SegmentedButton(selected = toBook == value, onClick = { toBook = value; error = "" }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(label) }
+                }
+            }
+            if (toBook) Text("Un rendez-vous à prendre reste dans « À venir » jusqu'à ce que vous indiquiez sa date.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The practitioner first: their card gives the specialty, which titles the appointment.
+            SuggestField(practitionerLabel(category), professional, { name ->
+                professional = name
+                val from = practitionerSpecialty(name)
+                if (from.isNotBlank() && (title.isBlank() || title == titleFrom?.second)) { title = from; titleFrom = name to from }
+            }, names.practitioners)
+            SuggestField("Spécialité ou objet (facultatif)", title, { title = it; error = "" }, suggestions,
+                supporting = titleFrom?.takeIf { it.second == title }?.let { "Repris de la fiche de ${it.first}. Donne son titre au rendez-vous." })
+        } else when {
             // A treatment started or edited from its medication names it already: shown, not asked again (mockup « Saisie d'un traitement »).
             fixedMedication -> MedicationHeader(title, medicationCard(title)?.let(MedicationPage::describe).orEmpty())
             numeric && quick && measure != "ExerciseSession" -> {}
@@ -257,12 +293,20 @@ private fun practitionerLabel(c: Category) = when (c) {
                 DateField("Date", day, { if (it != null) { day = it; dateTouched = true } }, Modifier.weight(1.5f), supporting = stored, short = true)
                 TimeField("Heure", time, { time = it; dateTouched = true }, Modifier.weight(1f))
             }
+        } else if (appointmentForm && toBook) {
+            DeadlineField(deadline) { deadline = it; error = "" }
+        } else if (appointmentForm) {
+            // Two fields of the same width: « Heure » stays on one line (its button removes it).
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1f), pastOnly = false, short = true)
+                OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
+            }
         } else if (!partialDate) {
             Column {
-                // A consultation may be ahead (an appointment) and have a time.
+                // A past consultation may have a time.
                 if (visit) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1.5f), pastOnly = false, short = true)
-                    OptionalTimeField("Heure (facultatif)", visitTime, { visitTime = it }, Modifier.weight(1f))
+                    DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1f), pastOnly = false, short = true)
+                    OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
                 } else DateField(dateLabel(category), day, { if (it != null) day = it })
                 TextButton(onClick = { partialDate = true }) { Text("Je ne connais que le mois ou l'année") }
             }
@@ -293,13 +337,16 @@ private fun practitionerLabel(c: Category) = when (c) {
             } else Field(if (measure in setOf("SleepSession", "ExerciseSession")) "Durée (minutes)" else "Valeur (${metric.unit})", value, { value = it }, keyboard = KeyboardType.Decimal)
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
-        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = if (category == Category.TREATMENT) setOf("route") else emptySet()) { key, v -> details = details + (key to v); error = "" }
+        // An appointment names its specialty in its title (« Spécialité ou objet »).
+        val hiddenFields = when { category == Category.TREATMENT -> setOf("route"); appointmentForm -> setOf("specialty"); else -> emptySet() }
+        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = hiddenFields) { key, v -> details = details + (key to v); error = "" }
         // An appointment's questions and documents to bring; a past consultation keeps its list, if it has one.
-        if (visit && (appointment || prep.isNotEmpty())) PrepEditor(prep, prepDraft, { prepDraft = it }) { prep = it }
+        if (visit && (appointmentForm || appointment || prep.isNotEmpty())) PrepEditor(prep, prepDraft, { prepDraft = it },
+            onBring = if (appointmentForm && carnet.isNotEmpty()) { { bringing = true } } else null) { prep = it }
         // An exam offers the names of the measurements already entered in this profile's exams.
         if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
         // A prescription reads like the paper: date, prescriber, then one card per medication.
-        if (!quick) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
+        if (!quick && !appointmentForm) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
         if (prescription) {
             PrescriptionLinesEditor(lines, names.medications) { lines = it; error = "" }
             // A fixed hint: the field keeps its height while typing.
@@ -310,6 +357,9 @@ private fun practitionerLabel(c: Category) = when (c) {
             Category.LAB -> "Commentaire du laboratoire ou notes"
             else -> "Notes (facultatif)"
         }, note, { note = it }, 3)
+        // An appointment links records from its form too (mockup « Saisie d'un rendez-vous »), saved with it.
+        if (appointmentForm && carnet.isNotEmpty()) FormLinks(linked, carnet.filter { it.id in pendingLinks }, onRemove = { id -> pendingLinks = pendingLinks - id; onLinks(pendingLinks) },
+            onAdd = { linking = true })
         // Any record may keep its PDFs (chosen here, saved with it); saving never depends on them.
         if (HealthData.isRecord(category) && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Document", style = MaterialTheme.typography.labelLarge)
@@ -321,6 +371,59 @@ private fun practitionerLabel(c: Category) = when (c) {
             DossierPicker(dossiers, dossierIds, enabled = attachEnabled, onChange = onDossiers, onCreate = onNewDossier)
         }
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
+    }
+    val brought = Appointments.refs(prep)
+    if (bringing) RelatedPicker(carnet.filter { it.id !in brought }, title = "Apporter un élément du carnet", onDismiss = { bringing = false }, onPick = { e ->
+        prep = prep + PrepItem(Appointments.bringText(e, Dates.display(e.date, short = true)), ref = Appointments.refOf(e)); bringing = false
+    })
+    val linkedIds = linked.map { it.id }.toSet()
+    if (linking) RelatedPicker(carnet.filter { it.id !in linkedIds && it.id !in pendingLinks }, onDismiss = { linking = false }, onPick = { e ->
+        pendingLinks = pendingLinks + e.id; onLinks(pendingLinks); linking = false
+    })
+}
+
+/**
+ * « À prendre avant (facultatif) » of an appointment to book: a day from the calendar, or a month alone (« 2027-01 »);
+ * empty, no deadline. Passed, the appointment is flagged late.
+ */
+@Composable private fun DeadlineField(deadline: String, onChange: (String) -> Unit) {
+    val hint = "Un jour, ou seulement le mois. Passé ce délai, le rendez-vous est signalé en retard."
+    var monthly by remember { mutableStateOf(deadline.length == 7) }
+    Column {
+        if (!monthly) {
+            DateField("À prendre avant (facultatif)", Dates.parseDay(deadline), { onChange(it?.toString().orEmpty()) }, allowClear = true, pastOnly = false,
+                supporting = hint, placeholder = "Sans délai")
+            TextButton(onClick = { monthly = true; onChange(java.time.YearMonth.now().plusMonths(1).toString()) }) { Text("Seulement le mois") }
+        } else {
+            val ym = runCatching { java.time.YearMonth.parse(deadline) }.getOrNull() ?: java.time.YearMonth.now().plusMonths(1)
+            Text("À prendre avant (facultatif)", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ChoiceField("Mois", ym.monthValue.toString(), monthNames, Modifier.weight(1.4f)) { onChange(ym.withMonth(it.toInt()).toString()) }
+                ChoiceField("Année", ym.year.toString(), (0..5).map { (java.time.Year.now().value + it).toString().let { y -> y to y } }, Modifier.weight(1f)) { onChange(ym.withYear(it.toInt()).toString()) }
+            }
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            Row {
+                TextButton(onClick = { monthly = false; onChange("") }) { Text("Un jour précis") }
+                TextButton(onClick = { monthly = false; onChange("") }) { Text("Sans délai") }
+            }
+        }
+    }
+}
+
+/** « Éléments liés » of an appointment's form: those already linked, read only, then those chosen here, each removable. */
+@Composable private fun FormLinks(linked: List<Entry>, added: List<Entry>, onRemove: (String) -> Unit, onAdd: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Éléments liés", style = MaterialTheme.typography.labelLarge)
+        CarnetCard {
+            (linked + added).forEachIndexed { index, e ->
+                if (index > 0) RowDivider()
+                ListRow(e.title.ifBlank { e.category.addLabel }, supporting = "${Dates.display(e.date, short = true)} · ${e.category.addLabel}", strong = false,
+                    leading = { CategoryBadge(e.category, 36.dp) },
+                    trailing = if (e in added) { { IconButton(onClick = { onRemove(e.id) }) { Icon(Icons.Outlined.Close, "Retirer : ${e.title}") } } } else null)
+            }
+            if (linked.isNotEmpty() || added.isNotEmpty()) RowDivider()
+            ActionItem(Icons.Outlined.Link, "Lier à un élément existant") { onAdd() }
+        }
     }
 }
 

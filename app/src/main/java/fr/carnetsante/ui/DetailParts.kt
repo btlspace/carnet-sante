@@ -27,7 +27,7 @@ import fr.carnetsante.core.Entry
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun RecordHero(
     entry: Entry, title: String, practitioner: String, onPractitioner: (() -> Unit)?, pdfs: Int, links: Int, results: Int, abnormal: Int,
-    kind: String = entry.category.addLabel, action: (@Composable () -> Unit)? = null,
+    kind: String = entry.category.addLabel, action: (@Composable () -> Unit)? = null, dateText: String = Dates.display(entry.date, short = true),
 ) {
     val tone = entry.category.tone()
     Surface(color = tone.container.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
@@ -38,7 +38,7 @@ import fr.carnetsante.core.Entry
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
             FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(Icons.Outlined.CalendarToday, Dates.display(entry.date, short = true))
+                Pill(Icons.Outlined.CalendarToday, dateText)
                 if (practitioner.isNotBlank()) Pill(Icons.Outlined.PersonOutline, practitioner, onPractitioner, if (onPractitioner != null) "Ouvrir la fiche de $practitioner" else null)
                 if (pdfs > 0) Pill(Icons.Outlined.AttachFile, if (pdfs > 1) "$pdfs PDF" else "1 PDF")
                 if (links > 0) Pill(Icons.Outlined.Link, if (links > 1) "$links liés" else "1 lié")

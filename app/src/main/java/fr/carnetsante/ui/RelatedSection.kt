@@ -119,11 +119,11 @@ private fun relatedLine(other: Entry, sameDay: Boolean): String {
  * « Lier à un élément existant »: first « Suggestions », the [suggestions] (see [HealthData.linkSuggestions]) each with why it
  * is offered, then « Tout le carnet », the other [candidates] (see [HealthData.relatedCandidates], same day first). A search on
  * title, category and practitioner, ignoring case and accents, narrows them into one list. Picking one calls [onPick];
- * [enabled] false while another operation runs.
+ * [enabled] false while another operation runs. [title] names what the pick is for (« Apporter un élément du carnet »).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun RelatedPicker(candidates: List<Entry>, onPick: (Entry) -> Unit, onDismiss: () -> Unit, enabled: Boolean = true,
-    suggestions: List<HealthData.Suggestion> = emptyList()) {
+    suggestions: List<HealthData.Suggestion> = emptyList(), title: String = "Lier à un élément existant") {
     var query by remember { mutableStateOf("") }
     val key = Vocabulary.key(query)
     val shown = if (key.isEmpty()) candidates else candidates.filter { e ->
@@ -131,7 +131,7 @@ private fun relatedLine(other: Entry, sameDay: Boolean): String {
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Lier à un élément existant", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
             OutlinedTextField(
                 query, { query = it }, placeholder = { Text("Chercher dans le carnet") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(),

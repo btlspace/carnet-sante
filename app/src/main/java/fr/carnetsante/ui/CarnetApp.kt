@@ -322,6 +322,9 @@ private const val RECENT_INTAKES = 5
     val zone = remember { java.time.ZoneId.systemDefault() }
     val today = java.time.LocalDate.now()
     val upcoming = Appointments.isUpcoming(entry, today, zone)
+    // An appointment to book: no date yet, its deadline instead, and « C'est pris » opens the form on its date ([booking]).
+    val toBook = Appointments.toBook(entry)
+    var booking by remember { mutableStateOf(false) }; var bringing by remember { mutableStateOf(false) }
     val prepItems = remember(entry) { Appointments.items(entry) }
     // Linked records: one opened from the section (and edited from there), a new one being entered, the search for one to link.
     var openedRelated by remember { mutableStateOf<String?>(null) }; var editingRelated by remember { mutableStateOf<Entry?>(null) }
@@ -356,8 +359,12 @@ private const val RECENT_INTAKES = 5
         if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner.takeUnless { prescribed.isNotEmpty() }.orEmpty(),
             onPractitioner = practitionerCard?.takeUnless { prescribed.isNotEmpty() }?.let { c -> { opened = c } },
             pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0,
-            kind = if (upcoming) "Rendez-vous · ${Appointments.inDays(Appointments.daysUntil(entry, today, zone))}" else entry.category.addLabel,
-            action = if (upcoming) { { CalendarButton(enabled = true) { calendar = true } } } else null)
+            kind = if (toBook) Appointments.deadlineText(Appointments.deadline(entry), today)
+                else if (upcoming) "Rendez-vous · ${Appointments.inDays(Appointments.daysUntil(entry, today, zone))}" else entry.category.addLabel,
+            dateText = if (toBook) "Noté le ${Dates.display(entry.date, short = true)}" else Dates.display(entry.date, short = true),
+            action = if (toBook) { { ToBookActions(practitionerCard?.item?.website.orEmpty(), practitionerCard?.item?.phone.orEmpty(),
+                enabled = !ui.busy && entry.source == Source.MANUAL) { booking = true } } }
+                else if (upcoming) { { CalendarButton(enabled = true) { calendar = true } } } else null)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (type != null) IconBadge(measureIcon(type), measureTone(type), 52.dp)
             else if (journal) IconBadge(if (mood != null) moodIcon(mood) else entry.category.icon, entry.category.tone(), 52.dp)
@@ -378,12 +385,13 @@ private const val RECENT_INTAKES = 5
         // An appointment's « À préparer » list, then what the carnet suggests bringing; a past consultation keeps its list.
         if (Appointments.isVisit(entry) && (upcoming || prepItems.isNotEmpty())) {
             val editable = entry.source == Source.MANUAL
-            val save = { items: List<PrepItem> -> vm.saveEntry(Appointments.withItems(entry, items), entry); Unit }
-            PrepSection(prepItems, editable, enabled = !ui.busy, onChange = save)
+            // A record brought from the carnet is linked to the appointment with the list.
+            val save = { items: List<PrepItem>, link: String? -> vm.saveEntry(Appointments.withItems(entry, items), entry, EntryExtras(links = setOfNotNull(link))); Unit }
+            PrepSection(prepItems, editable, enabled = !ui.busy, onOpen = { ref -> Appointments.resolve(ui.snapshot, entry.profileId, ref)?.let { openedRelated = it.id } ?: vm.message("Cet élément n'est plus dans le carnet.") }, onBring = if (upcoming) { { bringing = true } } else null) { save(it, null) }
             if (upcoming && editable) {
-                val points = prepItems.map { it.text }.toSet()
+                val points = prepItems.map { it.text }.toSet(); val refs = Appointments.refs(prepItems)
                 val bring = remember(ui.snapshot, entry) { Appointments.suggestions(ui.snapshot, entry).map { it to Appointments.bringText(it, Dates.display(it.date, short = true)) } }
-                BringSuggestions(bring.filter { it.second !in points }, enabled = !ui.busy) { save(prepItems + PrepItem(it)) }
+                BringSuggestions(bring.filter { it.second !in points && it.first.id !in refs }, enabled = !ui.busy) { record, point -> save(prepItems + PrepItem(point, ref = Appointments.refOf(record)), record.id) }
             }
         }
         if (report) {
@@ -417,7 +425,7 @@ private const val RECENT_INTAKES = 5
             shown.forEachIndexed { index, (label, text) -> if (index > 0 || cards.isNotEmpty()) RowDivider(); FactRow(label, text) }
         }
         if (entry.notes.isNotBlank()) Section("Notes") { ReadText(entry.notes) }
-        if (upcoming) Text("Après le ${Dates.display(entry.date.take(10), short = true)}, ce rendez-vous devient une consultation : vous pourrez y joindre le compte rendu et l'ordonnance.",
+        if (upcoming && !toBook) Text("Après le ${Dates.display(entry.date.take(10), short = true)}, ce rendez-vous devient une consultation : vous pourrez y joindre le compte rendu et l'ordonnance.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
         if (entry.category == Category.TREATMENT) Section("Prises") {
             val intakes = remember(ui.snapshot, entry) { JournalData.intakesOf(ui.snapshot, entry) }
@@ -475,6 +483,16 @@ private const val RECENT_INTAKES = 5
         ui.snapshot.entries.find { it.id == id }?.let { other -> EntryDetails(other, ui, vm, onDismiss = { openedRelated = null }, onEdit = { editingRelated = other; openedRelated = null }, onAllowNotifications = onAllowNotifications) }
     }
     editingRelated?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingRelated = null }) }
+    if (booking) VaultEntryForm(entry, ui, vm, onClose = { booking = false }, bookNow = true)
+    if (bringing) {
+        val refs = Appointments.refs(prepItems)
+        RelatedPicker(remember(ui.snapshot, entry) { HealthData.carnetRecords(ui.snapshot, entry.profileId, entry.id) }.filter { it.id !in refs }, title = "Apporter un élément du carnet",
+            onDismiss = { bringing = false }, enabled = !ui.busy, onPick = { record ->
+                vm.saveEntry(Appointments.withItems(entry, prepItems + PrepItem(Appointments.bringText(record, Dates.display(record.date, short = true)), ref = Appointments.refOf(record))), entry,
+                    EntryExtras(links = setOf(record.id)))
+                bringing = false
+            })
+    }
     if (calendar) CalendarSheet(entry, address = Directory.practitionerOf(ui.snapshot, entry)?.item?.address.orEmpty(), onDismiss = { calendar = false },
         onNoCalendar = { vm.message("Aucune application d'agenda n'a été trouvée sur ce téléphone.") })
     opened?.let { c -> OpenedCard(c, entry.profileId, ui, vm, onDismiss = { opened = null }, onAllowNotifications = onAllowNotifications) }
@@ -505,7 +523,7 @@ private const val RECENT_INTAKES = 5
 @Composable fun VaultEntryForm(
     prior: Entry?, ui: UiState, vm: CarnetViewModel, onClose: () -> Unit, initialCategory: Category = Category.MEASURE,
     onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null, initialDossier: String? = null, relatedTo: String? = null,
-    profileId: String? = null,
+    profileId: String? = null, bookNow: Boolean = false,
 ) {
     val pick = LocalPicker.current
     // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
@@ -516,13 +534,19 @@ private const val RECENT_INTAKES = 5
     val record = HealthData.isRecord(prior?.category ?: initialInput?.category ?: initialCategory)
     var dossierIds by remember { mutableStateOf(prior?.let { p -> ui.snapshot.links.filter { it.entryId == p.id }.map { it.dossierId }.toSet() } ?: setOfNotNull(initialDossier)) }
     val dossiers = ui.snapshot.dossiers.filter { it.profileId == owner }
+    var formLinks by remember { mutableStateOf(emptySet<String>()) }
     EntryForm(prior, initialCategory, onDismiss = { vm.clearAttachments(); onClose() }, notificationsOff = !ui.reminderAccess.notifications,
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
         onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,
         onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, owner)?.let { dossierIds = dossierIds + it } },
-        medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }) {
-        // Read when saving, not from the last composition: a PDF picked just before is included.
-        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner))) onClose()
+        medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }, bookNow = bookNow,
+        practitionerSpecialty = { name -> Directory.find(ui.snapshot, DirectoryKind.PRACTITIONER, owner, name)?.item?.specialty.orEmpty() },
+        carnet = remember(ui.snapshot, owner, prior) { HealthData.carnetRecords(ui.snapshot, owner, prior?.id) },
+        linked = remember(ui.snapshot, prior) { prior?.let { ui.snapshot.relatedTo(it.id) }.orEmpty() }, onLinks = { formLinks = it }) {
+        // Read when saving, not from the last composition: a PDF picked just before is included. The records the form links
+        // (its own, and those its list brings) are linked with it.
+        val brought = if (it.category == Category.CONSULTATION) Appointments.refs(Appointments.decode(it.details[Appointments.KEY].orEmpty())) else emptySet()
+        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner, links = formLinks + brought))) onClose()
     }
 }
 

@@ -44,6 +44,30 @@ class EntryFormTest {
         }
     }
 
+    /**
+     * The form of an appointment (mockup « Saisie d'un rendez-vous », rule 22): the practitioner first, whose card gives the
+     * title; « À prendre » trades the date for an optional deadline and keeps the appointment upcoming.
+     */
+    @Test fun appointmentToBookTakesItsTitleFromThePractitioner() {
+        val tomorrow = java.time.LocalDate.now().plusDays(1)
+        var saved: ClinicalInput? = null
+        compose.setContent { CarnetTheme { EntryForm(null, Category.CONSULTATION, onDismiss = {}, initialInput = ClinicalInput(Category.CONSULTATION, "", tomorrow.toString()),
+            practitionerSpecialty = { if (it == "Dr Lenoir") "Ophtalmologie" else "" }, onSave = { saved = it }) } }
+        compose.onNodeWithText("Heure").assertExists()
+        compose.onNodeWithText("Professionnel (facultatif)").performTextInput("Dr Lenoir")
+        compose.onNodeWithText("Repris de la fiche de Dr Lenoir", substring = true).assertExists()
+        compose.onNodeWithText("À prendre").performClick()
+        compose.onNodeWithText("Heure").assertDoesNotExist()
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle {
+            val input = saved!!
+            assertEquals("Ophtalmologie", input.title)
+            assertEquals(Appointments.TO_BOOK, input.details[Appointments.BOOKING])
+            assertEquals(java.time.LocalDate.now().toString(), input.date)
+            assertTrue(Appointments.toBook(Clinical.create("adult", input)))
+        }
+    }
+
     /** The empty PDF row: « Joindre un PDF » marked « Facultatif » (a date field's « Facultatif » placeholder is another node). */
     private val optionalPdfRow = hasText("Joindre un PDF") and hasText("Facultatif")
 
