@@ -50,19 +50,21 @@ jobs:
         env:
           CARNET_VERSION_CODE: ${{ github.run_number }}
           CARNET_VERSION_NAME: 0.1.0-main.${{ github.run_number }}
+      # Sur main, l'APK debug part dans la préversion debug-latest (job
+      # debug-prerelease) : pas d'artefact, pour ménager le stockage.
       - name: Calculate APK checksum
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         working-directory: app/build/outputs/apk/debug
         run: sha256sum app-debug.apk > SHA256SUMS
       - name: Publish installable APK
         id: apk
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         # Quota de stockage atteint (forfait GitHub épuisé) : l'APK manque mais
         # le build reste vert si le code compile et passe les tests.
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: carnet-sante-debug-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_number }}
+          name: carnet-sante-debug-pr-${{ github.event.pull_request.number }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS
@@ -73,7 +75,7 @@ jobs:
           retention-days: 3
           compression-level: 0
       - name: Link APK in build summary
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         env:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |
@@ -176,12 +178,29 @@ jobs:
               --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           printf '## APK release signé\n\n[Télécharger dans GitHub Releases](%s/%s/releases/tag/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$tag" >> "$GITHUB_STEP_SUMMARY"
+      # Règle du mainteneur : 2 ou 3 versions d'APK au plus. Le dépôt F-Droid
+      # garde déjà ses 3 dernières copies ; les préversions plus anciennes
+      # sont supprimées ici, avec leur tag.
+      - name: Prune old prereleases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.prerelease) | .tag_name' \
+            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+$' || true; } \
+            | sort -t. -k4,4nr | tail -n +4 \
+            | while read -r old; do
+                echo "Suppression de la préversion $old"
+                gh release delete "$old" --yes --cleanup-tag
+              done
   debug-prerelease:
     name: Debug APK prerelease
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     # Une seule republication à la fois ; l'ordre est garanti plus bas par la
     # garde de monotonie (la file d'attente ne le garantit pas).
     concurrency:
@@ -190,8 +209,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      # apksigner et aapt2 : présents d'office sur les machines GitHub, à
-      # installer sur le runner auto-hébergé.
+      # L'APK est reconstruit ici au lieu d'être repris de l'artefact du job
+      # build : le stockage d'artefacts GitHub du compte est épuisé
+      # (download-artifact échouait, debug-latest restait bloqué). Sur le
+      # runner auto-hébergé, Gradle réutilise ~/.gradle : quelques minutes.
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -201,10 +223,17 @@ jobs:
           cmdline-tools-version: '13114758'
           packages: 'platform-tools build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
-      - uses: actions/download-artifact@v8
+      - uses: gradle/actions/setup-gradle@v6
         with:
-          name: carnet-sante-debug-${{ github.run_number }}
-          path: debug-apk
+          cache-disabled: ${{ runner.environment == 'self-hosted' }}
+      - name: Build debug APK
+        env:
+          CARNET_VERSION_CODE: ${{ github.run_number }}
+          CARNET_VERSION_NAME: 0.1.0-main.${{ github.run_number }}
+        run: |
+          ./gradlew :app:assembleDebug
+          mkdir -p debug-apk
+          cp app/build/outputs/apk/debug/app-debug.apk debug-apk/app-debug.apk
       # Préversion tournante consommée par le canal debug du dépôt F-Droid
       # (btlspace/fdroid-repo) : toujours le dernier build debug de main.
       - name: Publish debug-latest prerelease

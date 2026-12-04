@@ -38,9 +38,9 @@ Les tests sur appareil vérifient le stockage SQLCipher et un parcours Compose d
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit sur `main`**, y compris les commits de merge. Il publie ensuite un APK de test installable et son empreinte SHA-256 dans un artefact dédié `carnet-sante-debug-<numéro>`, conservé 14 jours. Les jobs tournent sur un runner auto-hébergé (PC poste-ci, WSL2) : voir [docs/CI-RUNNER.md](docs/CI-RUNNER.md) pour l'installer, ou pour revenir aux machines GitHub.
+Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit sur `main`**, y compris les commits de merge. Il publie ensuite l'APK release signé (préversion `v0.1.0-main.<numéro>`) et l'APK de test (paquet `fr.carnetsante.debug`, préversion tournante `debug-latest`) dans les GitHub Releases, d'où le dépôt F-Droid privé les reprend. Les jobs tournent sur un runner auto-hébergé (PC poste-ci, WSL2) : voir [docs/CI-RUNNER.md](docs/CI-RUNNER.md) pour l'installer, ou pour revenir aux machines GitHub.
 
-Téléchargement : **GitHub → Actions → Android checks and APK → exécution réussie → Artifacts → carnet-sante-debug-…**. Le résumé de l'exécution propose aussi un lien direct. Extraire `app-debug.apk` de l'archive ZIP pour l'installer. Les pull requests vers `main` exécutent les mêmes vérifications et publient aussi un APK de test `carnet-sante-debug-pr-<numéro>`, pour essayer une modification avant de la fusionner.
+Téléchargement : F-Droid (canaux stable et debug), ou **GitHub → Releases**. Les pull requests vers `main` exécutent les mêmes vérifications et publient aussi un APK de test en artefact `carnet-sante-debug-pr-<numéro>` (3 jours, si le quota de stockage GitHub le permet), pour essayer une modification avant de la fusionner.
 
 Un second job publie un **APK release signé** dans [GitHub Releases](https://github.com/btlspace/carnet-sante/releases), sous forme de préversion à chaque commit sur `main`, une fois les secrets de signature configurés. Télécharger `carnet-sante-release.apk` directement dans les fichiers de la release. Voir [la configuration initiale](docs/RELEASES.md). Les Releases du dépôt privé nécessitent aussi une connexion GitHub autorisée.
 
