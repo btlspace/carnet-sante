@@ -52,6 +52,14 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
     return Latest(HealthData.summary(last), date ?: Dates.display(last.date, short = true))
 }
 
+/** One measure as a row of a card (the body of the profile page): its name and date, then its last value. */
+@Composable fun MeasureRow(type: String, list: List<Entry>, onClick: () -> Unit) {
+    val now = latest(type, list, emptyList(), emptyMap())
+    ListRow(HealthData.label(type), supporting = now?.date ?: "Aucune mesure", onClick = onClick,
+        leading = { Icon(measureIcon(type), null, tint = MaterialTheme.colorScheme.primary) },
+        trailing = { now?.let { ValueText(it.value) } })
+}
+
 /** One type of measure on an overview: last value, its date and the trend of the last 30 days. */
 @Composable fun MeasureCard(type: String?, list: List<Entry>, title: String = HealthData.label(type.orEmpty()), icon: ImageVector = measureIcon(type.orEmpty()),
                                     aggregates: Map<String, Double> = emptyMap(), onClick: () -> Unit) {
@@ -151,7 +159,7 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
             if (measureType != null) IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter : $title") }
         }
         if (entries.isEmpty()) {
-            EmptyState("Aucune mesure", "Saisissez une valeur ou autorisez la lecture de ce type dans Health Connect : touchez votre nom en haut de l'écran, puis Profil et réglages, puis Réglages.", icon) {
+            EmptyState("Aucune mesure", "Saisissez une valeur ou autorisez la lecture de ce type dans Health Connect : touchez votre nom en haut de l'écran, puis Réglages, puis Health Connect.", icon) {
                 if (measureType != null) Button(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter une mesure") }
             }
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -348,6 +356,6 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Profil et réglages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Le poids et la taille se saisissent dans votre profil : touchez votre nom en haut de l'écran, puis Voir le profil.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

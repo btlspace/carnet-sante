@@ -64,7 +64,7 @@ import fr.carnetsante.health.HealthChoices
     onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onAllowAllHealth: () -> Unit, syncing: Boolean = false,
 ) {
     val page = when (step) {
-        WELCOME -> OnboardingPage(Icons.Outlined.HealthAndSafety, "Bienvenue dans votre carnet", "Quelques étapes pour le préparer. Tout reste modifiable ensuite dans Profil et réglages.",
+        WELCOME -> OnboardingPage(Icons.Outlined.HealthAndSafety, "Bienvenue dans votre carnet", "Quelques étapes pour le préparer. Tout reste modifiable ensuite : touchez votre nom en haut de l'écran.",
             "Commencer", onNext)
         PROFILE -> OnboardingPage(Icons.Outlined.FamilyRestroom, "Créez votre profil", "Chaque membre de la famille a son profil. Commencez par le vôtre : un nom suffit.",
             "Créer mon profil", onCreateProfile, "Restaurer une sauvegarde", onRestore)

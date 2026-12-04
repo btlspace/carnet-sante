@@ -1,5 +1,6 @@
 package fr.carnetsante.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -247,8 +248,16 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             leading = { AlertBadge(Category.VACCINE.icon) })
         HomeAlert.NotificationsOff -> ListRow("Les notifications sont désactivées", supporting = "Les rappels ne s'afficheront pas", onClick = open, chevron = true,
             leading = { AlertBadge(Icons.Outlined.NotificationsOff) }, trailing = { TextButton(onClick = actions.onAllowNotifications) { Text("Autoriser") } })
-        is HomeAlert.Backup -> ListRow(BackupPolicy.title(backup, alert.advice, today), supporting = BackupPolicy.text(backup, alert.advice), onClick = open, chevron = true,
-            leading = { AlertBadge(Icons.Outlined.Shield) }, trailing = { TextButton(onClick = actions.onBackupLater) { Text("Plus tard") } })
+        // Its actions under the text, so the title is never cut (rule 25), and the action it asks for, not only « Plus tard ».
+        is HomeAlert.Backup -> Column {
+            ListRow(BackupPolicy.title(backup, alert.advice, today), supporting = BackupPolicy.text(backup, alert.advice), leading = { AlertBadge(Icons.Outlined.Shield) })
+            Row(Modifier.padding(start = 68.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = open, modifier = Modifier.heightIn(min = 48.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Sauvegarder") }
+                TextButton(onClick = actions.onBackupLater, modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Plus tard") }
+            }
+        }
     }
 }
 

@@ -24,18 +24,18 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 14. Suivi → « Exporter l'humeur, le sommeil et les prises » avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
 15. Profil associé à Health Connect avec lecture du sommeil, nuit écrite par une montre avec phases : la carte Nuit dernière affiche durée et phases après synchronisation ; une note s'enregistre et ressort dans l'export Sommeil par semaine.
 16. Accueil → toucher un visage de « Comment allez-vous aujourd'hui ? » ; dans le formulaire, toucher une seule fois le curseur Stress (non renseigné) vers 7 sans glisser : la valeur affichée et enregistrée est 7, pas 0. Toucher tout à gauche : 0.
-17. Navigation : trois onglets (Accueil, Suivi, Carnet), l'application s'ouvre sur Accueil. Sur l'accueil de Suivi ou de Carnet, le bouton Retour d'Android ramène à Accueil ; sur Accueil, il quitte l'application. Les dossiers de suivi s'ouvrent depuis la carte « Dossiers de suivi » du Carnet (vue Résumé) ; la flèche et le bouton Retour d'Android ramènent au Carnet. Toucher le nom en haut de l'écran, puis « Profil et réglages » : la page du profil s'ouvre en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Accueil.
+17. Navigation : trois onglets (Accueil, Suivi, Carnet), l'application s'ouvre sur Accueil. Sur l'accueil de Suivi ou de Carnet, le bouton Retour d'Android ramène à Accueil ; sur Accueil, il quitte l'application. Les dossiers de suivi s'ouvrent depuis la carte « Dossiers de suivi » du Carnet (vue Résumé) ; la flèche et le bouton Retour d'Android ramènent au Carnet. Toucher le nom en haut de l'écran : le menu montre le profil affiché, les autres profils, « Ajouter un profil » et « Réglages ». « Voir le profil » et « Réglages » ouvrent chacun leur page en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Sur l'Accueil, l'alerte de sauvegarde garde son titre entier, avec « Sauvegarder » et « Plus tard » dessous. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Accueil.
 18. Pendant l'ouverture du coffre (juste après l'empreinte), passer à une autre appli, verrouillage « Immédiatement » : au retour, le déverrouillage est redemandé ; avec « Après 1 minute », le coffre est verrouillé au retour après plus d'une minute.
 
 ## Rappels de médicaments
 - [ ] Traitement en cours, rappel discret à H+2 min, écran éteint : notification « Rappel de prise · Prévue à HH:MM », aucun nom visible sur l'écran verrouillé.
-- [ ] `adb shell dumpsys deviceidle force-idle` puis attente de l'heure : la notification arrive (heure exacte autorisée) ou à quelques minutes près (refusée, avis dans Profil et réglages → Réglages).
+- [ ] `adb shell dumpsys deviceidle force-idle` puis attente de l'heure : la notification arrive (heure exacte autorisée) ou à quelques minutes près (refusée, avis dans Réglages).
 - [ ] « Pris » sur la notification, coffre verrouillé, puis déverrouillage : une prise apparaît dans « Aujourd'hui » d'Accueil, une seule même après un second « Pris ».
 - [ ] « Plus tard » : la notification revient 10 minutes après.
 - [ ] Rappels à 08:00 et 08:30 : « Plus tard » sur 08:00, puis prise de 08:30 notée dans « Aujourd'hui » d'Accueil : le rappel de 08:00 revient quand même 10 minutes après ; noter la prise de 08:00 dans Accueil annule son « Plus tard ».
 - [ ] Redémarrage du téléphone, puis changement manuel de fuseau horaire : le rappel suivant sonne à l'heure locale prévue.
 - [ ] Traitement passé à « Suspendu » ou supprimé : plus de notification.
-- [ ] Notifications refusées : nom en haut de l'écran → Profil et réglages → Réglages → « Rappels de médicaments » l'indique avec un bouton pour corriger.
+- [ ] Notifications refusées : nom en haut de l'écran → Réglages → « Rappels de médicaments » l'indique avec un bouton pour corriger.
 - [ ] `adb shell run-as fr.carnetsante cat shared_prefs/carnet_reminders.xml` en mode discret : ni nom de médicament ni prénom.
 - [ ] Heure exacte refusée, appli ouverte entre l'heure prévue et l'arrivée tardive du rappel : le rappel arrive quand même.
 - [ ] Rappel manqué téléphone éteint : affiché une seule fois après le redémarrage s'il a moins de 2 heures de retard, sinon pas affiché.
@@ -118,7 +118,7 @@ Distribution familiale : valider les autorisations HC sur chaque appareil. Pour 
 ## Données Health Connect plus détaillées (2026-12-02)
 
 - [ ] Après une synchro, Suivi → Pas : les jours apparaissent avec leur total (sans pas saisis dans l'app).
-- [ ] Profil et réglages → Réglages → Health Connect : le bloc « Dernière synchronisation » liste chaque type lu, avec ce qui est nouveau et ce que le carnet contient (« SpO₂ : 0 nouvelle mesure · 42 dans le carnet », « … : non autorisé »), et sous les séances « Calories et distance : N séances mesurées » ou « non autorisé ».
+- [ ] Réglages → Health Connect : le bloc « Dernière synchronisation » liste chaque type lu, avec ce qui est nouveau et ce que le carnet contient (« SpO₂ : 0 nouvelle mesure · 42 dans le carnet », « … : non autorisé »), et sous les séances « Calories et distance : N séances mesurées » ou « non autorisé ».
 - [ ] « Autoriser les types enregistrés » demande aussi calories et distance.
 - [ ] Installation existante (types accordés avant cette version) : la synchro dit « Calories et distance des séances : non autorisées… » ; après « Autoriser les types enregistrés » et une nouvelle synchro, les séances récentes ont leurs kcal et km.
 - [ ] Les séances plus anciennes que la période autorisée par la permission des calories restent sans kcal (elles ne sont pas relues).

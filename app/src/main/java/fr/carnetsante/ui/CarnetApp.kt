@@ -54,14 +54,17 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
     if (!onboarded && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     var tab by rememberSaveable { mutableIntStateOf(ShellTabs.HOME) }
-    // The profile page (identity, body metrics, family, settings): opened from the profile sheet, full screen, without tabs.
+    // The profile page (identity, body metrics, Health Connect) and the settings page: both opened from the profile menu, full
+    // screen, without tabs (maquette, rule 28). Only one of them is open at a time.
     var profilePage by rememberSaveable { mutableStateOf(false) }
+    var settingsPage by rememberSaveable { mutableStateOf(false) }
+    val page = profilePage || settingsPage
     // The search replaces the tab's content and turns the bar into its field.
     var searching by rememberSaveable { mutableStateOf(false) }
     // Back on the home of Suivi or Carnet shows Accueil; on Accueil it leaves the app. Registered before the tab content, so a
     // page opened inside a tab, whose handler is registered later, closes first; the profile page and the search never overlap it.
-    TabHomeBack(tab, enabled = !profilePage && !searching) { tab = it }
-    BackHandler(enabled = profilePage) { profilePage = false }
+    TabHomeBack(tab, enabled = !page && !searching) { tab = it }
+    BackHandler(enabled = page) { profilePage = false; settingsPage = false }
     // Declared after the profile page's handler so it wins.
     BackHandler(enabled = searching) { searching = false }
     // A page of Suivi asked from Accueil (a tile's series): consumed by Suivi once shown.
@@ -83,7 +86,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val bar = remember { ShellBarState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     // A reminder notification was tapped: its dose is answered from Accueil.
-    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; searching = false; tab = ShellTabs.HOME } }
+    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; settingsPage = false; searching = false; tab = ShellTabs.HOME } }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -107,7 +110,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                     },
                     homeActions = {
                         if (profile != null) IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, "Rechercher dans le carnet") }
-                        if (profile != null && !searching && !profilePage) bar.tabActions?.invoke(this)
+                        if (profile != null && !searching && !page) bar.tabActions?.invoke(this)
                         IconButton(onClick = vm::lock) { Icon(Icons.Outlined.Lock, "Verrouiller le carnet") }
                     },
                 )
@@ -116,7 +119,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             }
         },
         bottomBar = {
-            if (!profilePage) NavigationBar {
+            if (!page) NavigationBar {
                 tabs.forEachIndexed { index, item ->
                     NavigationBarItem(selected = ShellTabs.valid(tab) == index, onClick = { tab = index; searching = false }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
                 }
@@ -126,16 +129,16 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ) { padding ->
         val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
         CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
-            if (profilePage) key(ui.selectedProfile) {
-                ProfileScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onEditProfile = { editingProfile = it; profileForm = true },
-                    onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms, onBack = { profilePage = false })
+            if (settingsPage) SettingsScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })
+            else if (profilePage) key(ui.selectedProfile) {
+                ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
             } else if (profile == null) {
                 // Without a profile, the page still leads to the settings: restoring a backup, importing.
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                     EmptyState("Bienvenue dans votre carnet", "Commencez par votre profil, puis ajoutez ceux des membres de votre famille.", Icons.Outlined.FamilyRestroom) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { editingProfile = null; profileForm = true }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
-                            OutlinedButton(onClick = { profilePage = true }) { Icon(Icons.Outlined.Settings, null); Spacer(Modifier.width(8.dp)); Text("Réglages et sauvegardes") }
+                            OutlinedButton(onClick = { settingsPage = true }) { Icon(Icons.Outlined.Settings, null); Spacer(Modifier.width(8.dp)); Text("Réglages et sauvegardes") }
                         }
                     }
                 }
@@ -151,9 +154,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             }
         } }
     } }
-    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onOpenProfile = { profileSheet = false; searching = false; profilePage = true }, onSelect = { profileSheet = false; searching = false; vm.selectProfile(it); tab = ShellTabs.HOME },
+    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false },
+        onOpenProfile = { profileSheet = false; searching = false; settingsPage = false; profilePage = true },
+        onSelect = { profileSheet = false; searching = false; vm.selectProfile(it); tab = ShellTabs.HOME },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
-        onEdit = { profileSheet = false; editingProfile = profile; profileForm = true })
+        onSettings = { profileSheet = false; searching = false; profilePage = false; settingsPage = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir) }
@@ -202,7 +207,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 
 @Composable private fun ProfileSwitcher(profile: Profile, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Changer de profil, ou ouvrir Profil et réglages", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Ouvrir le menu du profil", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProfileAvatar(profile, 36.dp)
@@ -215,33 +220,53 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     }
 }
 
+/**
+ * The profile menu, opened by the name at the top of a tab (maquette « Menu du profil », rule 28): the profile shown, which
+ * opens its page; the other profiles, one tap to switch; « Ajouter un profil »; then « Réglages ». Each action is here once.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onEdit: () -> Unit) {
+@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
+    val count = { p: Profile -> ui.snapshot.entries.count { it.profileId == p.id && it.active }.let { "$it élément${if (it > 1) "s" else ""}" } }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            // What the Profil tab used to show: identity, weight, height and BMI, family, settings.
             ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.let { current ->
-                ActionItem(Icons.Outlined.ManageAccounts, "Profil et réglages", current.name, onClick = onOpenProfile)
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Surface(onClick = onOpenProfile, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ProfileAvatar(current, 56.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(current.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(listOf(current.species.takeIf { current.animal }.orEmpty(), Dates.age(current.birthDate), count(current)).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Voir le profil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
             }
-            Text("Profils du carnet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            ui.snapshot.profiles.sortedBy { it.name.lowercase() }.forEach { p ->
-                val selected = p.id == ui.selectedProfile
+            val others = ui.snapshot.profiles.filter { it.id != ui.selectedProfile }.sortedBy { it.name.lowercase() }
+            SectionLabel(if (others.isEmpty()) "Autres profils" else "Changer de profil", Modifier.padding(start = 16.dp, top = 12.dp))
+            others.forEach { p ->
                 ListItem(
-                    headlineContent = { Text(p.name, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
-                    supportingContent = {
-                        val count = ui.snapshot.entries.count { it.profileId == p.id && it.active }
-                        Text(listOf(Dates.age(p.birthDate), "$count élément${if (count > 1) "s" else ""}").filter { it.isNotEmpty() }.joinToString(" · "))
-                    },
+                    headlineContent = { Text(p.name) },
+                    supportingContent = { Text(listOf(p.species.takeIf { p.animal }.orEmpty(), Dates.age(p.birthDate), count(p)).filter { it.isNotBlank() }.joinToString(" · ")) },
                     leadingContent = { ProfileAvatar(p) },
-                    trailingContent = if (selected) { { Icon(Icons.Outlined.CheckCircle, "Profil affiché", tint = MaterialTheme.colorScheme.primary) } } else null,
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.clickable(role = Role.Button) { onSelect(p.id) }.padding(horizontal = 8.dp),
+                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Afficher ce profil") { onSelect(p.id) }.padding(horizontal = 8.dp),
                 )
             }
+            ActionItem(Icons.Outlined.PersonAdd, "Ajouter un profil", "Une personne ou un animal", enabled = !ui.busy, onClick = onAdd)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            if (ui.snapshot.profiles.any { it.id == ui.selectedProfile }) ActionItem(Icons.Outlined.Edit, "Modifier ce profil", onClick = onEdit)
-            ActionItem(Icons.Outlined.PersonAdd, "Ajouter un profil (personne ou animal)", onClick = onAdd)
+            ListItem(
+                headlineContent = { Text("Réglages") },
+                supportingContent = { Text("Sauvegarde, sécurité, rappels, thème") },
+                leadingContent = { Icon(Icons.Outlined.Settings, null, tint = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                modifier = Modifier.clickable(role = Role.Button, onClick = onSettings).padding(horizontal = 8.dp),
+            )
         }
     }
 }

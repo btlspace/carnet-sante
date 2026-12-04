@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -18,46 +19,65 @@ import fr.carnetsante.*
 import fr.carnetsante.core.*
 import fr.carnetsante.health.HealthChoices
 
+/**
+ * « Réglages », opened from the profile menu in one tap: everything about the app and none about a profile (maquette, rule 28).
+ * The backup comes first, with its action; the detailed Health Connect choices have their own page.
+ */
 @Composable fun SettingsScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onPermission: () -> Unit, onHealthSettings: () -> Unit,
     onPrivacy: () -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onBack: () -> Unit,
 ) {
-    var export by remember { mutableStateOf(false) }
-    var config by remember(ui.snapshot.sync) { mutableStateOf(ui.snapshot.sync) }
+    var export by remember { mutableStateOf<String?>(null) }
+    var health by rememberSaveable { mutableStateOf(false) }
     val lockDelay by vm.lockSettings.delaySeconds.collectAsStateWithLifecycle()
     val screenshots by vm.lockSettings.allowScreenshots.collectAsStateWithLifecycle()
     val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
-    val linked = ui.snapshot.sync.profileId.isNotEmpty()
+    val backup by vm.backups.state.collectAsStateWithLifecycle()
+    if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         SubHeader("Réglages", onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-    
-            Section("Affichage") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Thème", style = MaterialTheme.typography.labelLarge)
-                    ThemeChoice(theme, vm.themeSettings::set)
-                    Text(if (theme == ThemeMode.SYSTEM) "Suit le réglage clair ou sombre du téléphone." else "Le même thème partout, quel que soit le réglage du téléphone.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+
+            Section("Sauvegarde et données") {
+                val today = java.time.LocalDate.now()
+                val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
+                // The state of the backup, then its action under the text (rule 25); rust only when a backup is advised (rule 1).
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Shield, null, tint = if (advice != BackupAdvice.NONE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text(BackupPolicy.lastLabel(backup, today), style = MaterialTheme.typography.titleMedium)
+                        val changes = backup.changes
+                        Text(if (changes == 0) "Aucune modification depuis" else "$changes modification${if (changes > 1) "s" else ""} depuis",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
+                Button(onClick = { export = "backup" }, enabled = !ui.busy, modifier = Modifier.padding(start = 56.dp, top = 12.dp, bottom = 14.dp).heightIn(min = 48.dp)) {
+                    Text("Sauvegarder maintenant")
+                }
+                RowDivider()
+                ActionItem(Icons.Outlined.IosShare, "Exporter le carnet", "PDF, FHIR, CSV ou ZIP", enabled = !ui.busy) { export = "pdf" }
+                ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
+                ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
             }
-    
+
             Section("Sécurité") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChoiceField("Verrouillage automatique", lockDelay.toString(), LockPolicy.choices.map { it.first.toString() to it.second }) { vm.lockSettings.setDelay(it.toInt()) }
                     Text("Délai avant verrouillage quand vous quittez l'application. L'import d'un document, l'enregistrement d'un export et Health Connect laissent toujours au moins 5 minutes.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                // The bar of an opened page has no lock (rule 6): the settings keep their own.
                 ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", "Le déverrouillage Android sera demandé", onClick = vm::lock)
                 RowDivider()
-                ListRow("Autoriser les captures d'écran", strong = false, leading = { SettingIcon(Icons.Outlined.Screenshot) },
+                ListRow("Captures d'écran", strong = false, leading = { SettingIcon(Icons.Outlined.Screenshot) },
                     supporting = if (screenshots) "Autorisées" else "Bloquées",
                     onClick = { vm.lockSettings.setAllowScreenshots(!screenshots) }, chevron = false,
                     trailing = { Switch(screenshots, onCheckedChange = vm.lockSettings::setAllowScreenshots) })
                 Text("Autorisées, les captures, l'enregistrement de l'écran et l'aperçu dans les applications récentes peuvent montrer vos données de santé, et les captures sont rangées dans la galerie, hors du coffre.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp))
             }
-    
+
             Section("Rappels de médicaments") {
                 val access = ui.reminderAccess
                 ListRow("Notifications", strong = false, leading = { SettingIcon(Icons.Outlined.Notifications) }, supporting = if (access.notifications) "Autorisées" else "Refusées : les rappels ne s'affichent pas",
@@ -71,17 +91,50 @@ import fr.carnetsante.health.HealthChoices
                 Text("Les rappels sont discrets par défaut. Choisissez « Rappel avec le nom du médicament » sur un traitement pour afficher son nom ; ce nom est alors conservé hors du coffre.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
-    
-            Section("Données") {
-                val backup by vm.backups.state.collectAsStateWithLifecycle()
-                ListRow("Sauvegarde chiffrée", strong = false, leading = { SettingIcon(Icons.Outlined.Shield) }, supporting = BackupPolicy.lastLabel(backup, java.time.LocalDate.now()))
-                RowDivider()
-                ActionItem(Icons.Outlined.IosShare, "Exporter ou sauvegarder", "PDF, FHIR, CSV, ZIP ou sauvegarde chiffrée", enabled = !ui.busy) { export = true }
-                ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
-                ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
-            }
-    
+
             Section("Health Connect") {
+                val sync = ui.snapshot.sync
+                val linked = ui.snapshot.profiles.find { it.id == sync.profileId }
+                ListRow(linked?.let { "Associé à ${it.name}" } ?: "Connexion désactivée", strong = false, leading = { SettingIcon(Icons.Outlined.MonitorHeart) },
+                    supporting = if (linked != null) healthSummary(sync) else "Choisir le profil et les types de données échangés", onClick = { health = true })
+            }
+
+            Section("Affichage") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Thème", style = MaterialTheme.typography.labelLarge)
+                    ThemeChoice(theme, vm.themeSettings::set)
+                    Text(if (theme == ThemeMode.SYSTEM) "Suit le réglage clair ou sombre du téléphone." else "Le même thème partout, quel que soit le réglage du téléphone.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Section("À propos") {
+                ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité", "Ce que l'application fait de vos données", onClick = onPrivacy)
+                ActionItem(Icons.Outlined.Explore, "Revoir la présentation", "Bienvenue, rappels et Health Connect") { vm.onboarding.restart() }
+                RowDivider()
+                // The version, as F-Droid and a bug report name it: version name, then build number.
+                ListRow("Version", strong = false, leading = { SettingIcon(Icons.Outlined.Info) }, supporting = "Numéro de build ${BuildConfig.VERSION_CODE}",
+                    trailing = { Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleMedium) })
+                Text("Données chiffrées sur ce téléphone, sans compte ni serveur.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+    export?.let { format ->
+        ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { export = null }, initialFormat = format) { f, selection, password -> vm.export(f, selection, password); export = null }
+    }
+}
+
+/** The Health Connect page of Réglages (also opened from the profile page): the linked profile, the types read and written, the sync. */
+@Composable fun HealthConnectScreen(ui: UiState, vm: CarnetViewModel, onPermission: () -> Unit, onHealthSettings: () -> Unit, onBack: () -> Unit) {
+    var config by remember(ui.snapshot.sync) { mutableStateOf(ui.snapshot.sync) }
+    val linked = ui.snapshot.sync.profileId.isNotEmpty()
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        SubHeader("Health Connect", onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            CarnetCard {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Un seul profil échange avec les applications de santé du téléphone, même lorsque vous consultez un autre profil.", style = MaterialTheme.typography.bodyMedium)
                     ChoiceField("Profil associé", config.profileId, listOf("" to "Connexion désactivée") + ui.snapshot.profiles.filter { !it.animal || it.id == config.profileId }.map { it.id to it.name }) { config = config.copy(profileId = it) }
@@ -128,18 +181,10 @@ import fr.carnetsante.health.HealthChoices
                     counts.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, if (vm.health.available()) "Ouvrir Health Connect" else "Installer Health Connect", onClick = onHealthSettings)
-            }
-    
-            Section("À propos") {
-                ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité et utilisation des données", onClick = onPrivacy)
-                ActionItem(Icons.Outlined.Explore, "Revoir la présentation", "Bienvenue, rappels et Health Connect") { vm.onboarding.restart() }
-                Text("Carnet Santé ${BuildConfig.VERSION_NAME} · Données chiffrées sur ce téléphone, sans compte ni serveur.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            }
+                        }
             Spacer(Modifier.height(16.dp))
         }
     }
-    if (export) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { export = false }) { format, selection, password -> vm.export(format, selection, password); export = false }
 }
 
 /** Leading icon of a [ListRow] placed like the icon of an [ActionItem] beside it. */

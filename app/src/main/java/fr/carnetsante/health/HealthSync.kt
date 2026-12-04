@@ -61,7 +61,7 @@ class HealthSync(private val context: Context) {
         val asked = typePermissions(config)
         val denied = asked - granted
         // Nothing granted at all (refused or never asked): say so rather than report a finished sync.
-        if (asked.isNotEmpty() && denied.size == asked.size) return "Aucune autorisation Health Connect accordée. Vous pouvez les accorder dans Profil et réglages."
+        if (asked.isNotEmpty() && denied.size == asked.size) return "Aucune autorisation Health Connect accordée. Vous pouvez les accorder dans Réglages, puis Health Connect."
         val skippedTypes = mutableListOf<String>(); val partialTypes = mutableListOf<String>()
         var failureBudget = TolerantRead.MAX_FAILURES // failed reads allowed for the whole sync
         val now = Instant.now()

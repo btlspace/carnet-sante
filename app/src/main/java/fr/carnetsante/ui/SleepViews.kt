@@ -73,7 +73,7 @@ private fun quality(note: Entry?): String = note?.let(Journal::summary).orEmpty(
 
 /** Where the night of a profile comes from, when it does not come from Health Connect; null when nothing needs saying. */
 fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sleep.source(snapshot, profileId)) {
-    SleepSource.NOT_LINKED -> "Pour retrouver les nuits de votre téléphone ou de votre montre, associez ce profil à Health Connect : touchez votre nom en haut de l'écran, puis Profil et réglages, puis Réglages."
+    SleepSource.NOT_LINKED -> "Pour retrouver les nuits de votre téléphone ou de votre montre, associez ce profil à Health Connect : touchez votre nom en haut de l'écran, puis Réglages, puis Health Connect."
     SleepSource.OTHER_PROFILE -> "Health Connect est associé à ${snapshot.profiles.find { it.id == snapshot.sync.profileId }?.name ?: "un autre profil"}."
     SleepSource.NOT_READ -> "Activez la lecture du sommeil dans les réglages Health Connect du carnet."
     SleepSource.HEALTH_CONNECT -> null

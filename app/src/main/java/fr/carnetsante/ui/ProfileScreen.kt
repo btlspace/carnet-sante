@@ -23,13 +23,12 @@ private val sexLabels = mapOf("female" to "Féminin", "male" to "Masculin", "oth
 private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
 
 /**
- * « Profil et réglages », opened from the profile sheet (touch the name at the top of the screen): who the record is
- * for (identity, body metrics), family members and the app settings. Also reachable without any profile, for a restore.
+ * The page « Profil », opened from the profile menu (touch the name at the top of the screen, then « Voir le profil »): who
+ * the record is for (identity, body metrics), its link to Health Connect and its removal. The app settings are not here:
+ * they have their own page, opened from the same menu (maquette, rule 28).
  */
 @Composable fun ProfileScreen(
-    ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit,
-    onPrivacy: () -> Unit, onEditProfile: (Profile?) -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit,
-    onBack: () -> Unit,
+    ui: UiState, vm: CarnetViewModel, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onEditProfile: (Profile) -> Unit, onBack: () -> Unit,
 ) {
     var route by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
@@ -38,7 +37,7 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
     val weight = remember(ui.snapshot, ui.selectedProfile) { HealthData.series(ui.snapshot, ui.selectedProfile, "Weight") }
     val height = remember(ui.snapshot, ui.selectedProfile) { HealthData.series(ui.snapshot, ui.selectedProfile, "Height") }
     when (val r = route) {
-        "settings" -> { SettingsScreen(ui, vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { route = null }); return }
+        "health" -> { HealthConnectScreen(ui, vm, onHealthPermission, onHealthSettings, onBack = { route = null }); return }
         "Weight", "Height" -> {
             SeriesScreen(HealthData.label(r), if (r == "Weight") "kg" else "cm", if (r == "Weight") weight else height, ui, vm, onBack = { route = null },
                 icon = measureIcon(r), tone = measureTone(r), measureType = r)
@@ -46,71 +45,55 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
         }
     }
     Column(Modifier.fillMaxSize()) {
-        SubHeader("Profil et réglages", onBack, subtitle = profile?.name)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (profile != null) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        ProfileAvatar(profile, 64.dp)
+        SubHeader("Profil", onBack)
+        if (profile == null) { LaunchedEffect(Unit) { onBack() }; return@Column }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // The identity on a tinted band, like the head of a detail page (rule 19), with its one action.
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ProfileAvatar(profile, 72.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(profile.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            val facts = listOfNotNull(
-                                profile.species.takeIf { profile.animal && it.isNotBlank() },
-                                Dates.age(profile.birthDate).ifEmpty { null },
-                                profile.birthDate.takeIf { it.isNotBlank() }?.let { "${when (profile.gender) { "female" -> "Née"; "male" -> "Né"; else -> "Naissance :" }} ${if (it.length == 10) "le " else "en "}${Dates.display(it)}".replace(": le ", ": ").replace(": en ", ": ") },
-                                (if (profile.animal) animalSexLabels else sexLabels)[profile.gender],
-                            )
-                            Text(facts.joinToString(" · ").ifEmpty { "Date de naissance non renseignée" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(profile.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(profileFacts(profile).ifEmpty { "Date de naissance non renseignée" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { onEditProfile(profile) }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier le profil") }
+                    }
+                    OutlinedButton(onClick = { onEditProfile(profile) }, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Modifier le profil")
                     }
                 }
+            }
 
-                SectionLabel("Corps")
-                MeasureCard("Weight", weight) { route = "Weight" }
-                MeasureCard("Height", height) { route = "Height" }
-                val bmi = HealthData.bmiFrom(weight.firstOrNull(), height.firstOrNull())
+            SectionLabel("Corps", Modifier.padding(top = 14.dp))
+            CarnetCard {
+                MeasureRow("Weight", weight) { route = "Weight" }
+                RowDivider()
+                MeasureRow("Height", height) { route = "Height" }
                 // The body mass index is a human measure.
-                if (!profile.animal) Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        IconBadge(Icons.Outlined.Speed, Category.MEASURE.tone())
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Indice de masse corporelle", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (bmi == null) Text("Calculé dès qu'un poids et une taille sont saisis", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else {
-                                Text(HealthData.number(bmi, 1), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                                Text(HealthData.bmiLabel(bmi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            } else {
-                EmptyState("Aucun profil", "Créez votre profil pour commencer le carnet.", Icons.Outlined.PersonAdd) {
-                    Button(onClick = { onEditProfile(null) }) { Icon(Icons.Outlined.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Créer un profil") }
+                if (!profile.animal) {
+                    RowDivider()
+                    val bmi = HealthData.bmiFrom(weight.firstOrNull(), height.firstOrNull())
+                    ListRow("Indice de masse corporelle", supporting = bmi?.let { "${HealthData.bmiLabel(it)} · calculé" } ?: "Calculé dès qu'un poids et une taille sont saisis",
+                        leading = { Icon(Icons.Outlined.Speed, null, tint = MaterialTheme.colorScheme.primary) },
+                        trailing = bmi?.let { { ValueText(HealthData.number(it, 1)) } })
                 }
             }
 
-            val others = ui.snapshot.profiles.filter { it.id != ui.selectedProfile }.sortedBy { it.name.lowercase() }
-            Section("Famille", Modifier.padding(top = 14.dp)) {
-                others.forEach { p ->
-                    ListItem(
-                        headlineContent = { Text(p.name) },
-                        supportingContent = { Text(listOf(p.species.takeIf { p.animal }.orEmpty(), Dates.age(p.birthDate)).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Afficher ce profil" }) },
-                        leadingContent = { ProfileAvatar(p) },
-                        trailingContent = { Icon(Icons.Outlined.SwapHoriz, "Afficher ce profil") },
-                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                        modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Afficher ce profil") { vm.selectProfile(p.id) },
-                    )
+            // Health Connect can never be linked to an animal.
+            if (!profile.animal) {
+                val sync = ui.snapshot.sync
+                val linked = sync.profileId == profile.id
+                SectionLabel("Applications de santé", Modifier.padding(top = 14.dp))
+                CarnetCard {
+                    ListRow(if (linked) "Associé à Health Connect" else "Non associé à Health Connect",
+                        supporting = if (linked) healthSummary(sync) else ui.snapshot.profiles.find { it.id == sync.profileId }?.let { "Health Connect échange avec ${it.name}" } ?: "Lire et écrire les mesures du téléphone",
+                        onClick = { route = "health" }, leading = { Icon(Icons.Outlined.MonitorHeart, null, tint = MaterialTheme.colorScheme.primary) })
                 }
-                ActionItem(Icons.Outlined.PersonAdd, "Ajouter un profil", "Un carnet séparé pour chaque personne ou animal", enabled = !ui.busy) { onEditProfile(null) }
+                Text("Un seul profil échange avec Health Connect.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp))
             }
 
-            Section("Application", Modifier.padding(top = 14.dp)) {
-                ActionItem(Icons.Outlined.Settings, "Réglages", "Verrouillage, sauvegarde, import, Health Connect") { route = "settings" }
-                ActionItem(Icons.Outlined.PrivacyTip, "Confidentialité", "Ce que l'application fait de vos données", onClick = onPrivacy)
-                ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", onClick = vm::lock)
-            }
-            if (profile != null) TextButton(onClick = { removing = true }, enabled = !ui.busy, modifier = Modifier.padding(top = 8.dp)) {
+            TextButton(onClick = { removing = true }, enabled = !ui.busy, modifier = Modifier.padding(top = 12.dp).heightIn(min = 48.dp)) {
                 Icon(Icons.Outlined.PersonRemove, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(8.dp))
                 Text("Supprimer le profil de ${profile.name}", color = MaterialTheme.colorScheme.error)
             }
@@ -121,5 +104,26 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
         "Supprimer ${profile.name} ?",
         "Ses données, PDF et dossiers seront supprimés du coffre. Les données déjà publiées dans Health Connect y resteront. Faites une sauvegarde si vous souhaitez les conserver.",
         { removing = false }, confirmLabel = "Supprimer", destructive = true,
-    ) { vm.deleteProfile(profile.id); removing = false }
+    ) { vm.deleteProfile(profile.id); removing = false; onBack() }
+}
+
+/** « 39 ans · Née le 14 mars 1987 · Féminin », or for an animal « Chat · 4 ans · Mâle ». */
+internal fun profileFacts(profile: Profile): String = listOfNotNull(
+    profile.species.takeIf { profile.animal && it.isNotBlank() },
+    Dates.age(profile.birthDate).ifEmpty { null },
+    profile.birthDate.takeIf { it.isNotBlank() }?.let { "${when (profile.gender) { "female" -> "Née"; "male" -> "Né"; else -> "Naissance :" }} ${if (it.length == 10) "le " else "en "}${Dates.display(it)}".replace(": le ", ": ").replace(": en ", ": ") },
+    (if (profile.animal) animalSexLabels else sexLabels)[profile.gender],
+).joinToString(" · ")
+
+/** « 8 types lus, 3 écrits · dernier échange le 4 déc. » : what the linked profile exchanges with Health Connect. */
+internal fun healthSummary(sync: SyncConfig): String {
+    val read = sync.readTypes.size; val written = sync.writeTypes.size
+    val types = when {
+        read == 0 && written == 0 -> "Aucun type choisi"
+        written == 0 -> "$read type${if (read > 1) "s" else ""} lu${if (read > 1) "s" else ""}"
+        read == 0 -> "$written type${if (written > 1) "s" else ""} écrit${if (written > 1) "s" else ""}"
+        else -> "$read type${if (read > 1) "s" else ""} lu${if (read > 1) "s" else ""}, $written écrit${if (written > 1) "s" else ""}"
+    }
+    val last = sync.lastSync.takeIf { it.isNotBlank() }?.let { "dernier échange le ${Dates.display(it, short = true)}" } ?: "aucun échange"
+    return "$types · $last"
 }
