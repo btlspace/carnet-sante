@@ -35,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -395,17 +396,21 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     }
 }
 
+/** The font scale from which a row of the page is laid out for a very large font (Android offers up to 2,0). */
+private const val LARGE_FONT = 1.5f
+
 /** « Ajouter »: four buttons on one row, disabled while a task runs. */
 @Composable private fun HomeAdd(busy: Boolean, actions: HomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel("Ajouter")
         // One word each and as tall as the tallest: with a large font a label may wrap, its button is then not taller than the others.
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AddButton("Prise", Icons.Outlined.Medication, !busy, Modifier.weight(1f), actions.onAddIntake)
-            AddButton("Mesure", Icons.Outlined.MonitorHeart, !busy, Modifier.weight(1f), actions.onAddMeasure)
-            AddButton("Document", Icons.Outlined.UploadFile, !busy, Modifier.weight(1f), actions.onAddDocument)
-            AddButton("Autre", Icons.Outlined.Add, !busy, Modifier.weight(1f), actions.onAddOther)
-        }
+        // With a very large font four buttons side by side cut their words (« Document » became « ment »): two rows of two.
+        val buttons: List<Triple<String, ImageVector, () -> Unit>> = listOf(
+            Triple("Prise", Icons.Outlined.Medication, actions.onAddIntake), Triple("Mesure", Icons.Outlined.MonitorHeart, actions.onAddMeasure),
+            Triple("Document", Icons.Outlined.UploadFile, actions.onAddDocument), Triple("Autre", Icons.Outlined.Add, actions.onAddOther))
+        buttons.chunked(if (LocalDensity.current.fontScale >= LARGE_FONT) 2 else 4).forEach { line -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            line.forEach { (label, icon, onClick) -> AddButton(label, icon, !busy, Modifier.weight(1f), onClick) }
+        } }
     }
 }
 
@@ -430,10 +435,12 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             SectionLabel("En un coup d'œil", Modifier.weight(1f))
             TextButton(onClick = actions.onAllTracking) { Text("Tout le suivi") }
         }
-        tiles.chunked(2).forEach { pair ->
+        // One tile per row with a very large font: side by side, « 125 / 80 mmHg » was cut to « 125 / 8… ».
+        val perRow = if (LocalDensity.current.fontScale >= LARGE_FONT) 1 else 2
+        tiles.chunked(perRow).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { tile -> TileCard(tile, Modifier.weight(1f)) { actions.onTile(tile.type) } }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                if (pair.size < perRow) Spacer(Modifier.weight(1f))
             }
         }
     }

@@ -9,6 +9,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -388,7 +389,8 @@ private const val RECENT_INTAKES = 5
             else if (journal) IconBadge(if (mood != null) moodIcon(mood) else entry.category.icon, entry.category.tone(), 52.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (overline) Text(entry.category.addLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                // A very long title (250 characters were typed in the test) keeps its start and its end, on four lines at most.
+                MiddleText(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, maxLines = 4)
                 Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -481,7 +483,10 @@ private const val RECENT_INTAKES = 5
             Icon(Icons.Outlined.Code, null); Spacer(Modifier.width(8.dp))
             Text(if (raw) "Masquer les données techniques" else "Voir les données techniques (FHIR)")
         }
-        if (raw) Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+        // Unfolded under the button, often below the screen: its top is brought into view.
+        val rawBringer = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        LaunchedEffect(raw) { if (raw) { kotlinx.coroutines.delay(100); rawBringer.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 600f)) } }
+        if (raw) Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(rawBringer)) {
             Text(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), entry.resource),
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp))
         }
