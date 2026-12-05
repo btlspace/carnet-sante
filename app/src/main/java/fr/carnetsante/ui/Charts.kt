@@ -51,15 +51,18 @@ import kotlin.math.roundToInt
     val colors = listOf(lineColor ?: MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
     val grid = MaterialTheme.colorScheme.outlineVariant
     val zone = rangeBandColor(); val alert = MaterialTheme.colorScheme.error; val ground = MaterialTheme.colorScheme.surfaceContainerLowest
-    val description = "${points.size} jour${if (points.size > 1) "s" else ""} de mesures, de ${format(all.min())} à ${format(all.max())} $unit" +
+    // The unit once: a [format] that already writes it (« 45 min ») does not get it twice; one value is not said as a range.
+    fun spoken(v: Double) = format(v).let { if (unit.isBlank() || it.endsWith(unit)) it else "$it $unit" }
+    val description = "${points.size} jour${if (points.size > 1) "s" else ""} de mesures, " + (if (all.min() == all.max()) spoken(all.min()) else "de ${format(all.min())} à ${spoken(all.max())}") +
         (if (band != null) ", norme ${listOfNotNull(band.first?.let { "à partir de ${format(it)}" }, band.second?.let { "jusqu'à ${format(it)}" }).joinToString(" et ")}" else "") +
         (if (lastAlert) ", dernière valeur hors norme" else "")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row {
-            Column(Modifier.height(height).padding(end = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            // One value only: its label sits at mid-height, where its point is drawn.
+            Column(Modifier.height(height).padding(end = 8.dp), verticalArrangement = if (max > min) Arrangement.SpaceBetween else Arrangement.Center) {
                 Text(format(max), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (max > min) Text(format((max + min) / 2), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(format(min), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (max > min) Text(format(min), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Canvas(Modifier.weight(1f).height(height).semantics { contentDescription = description }) {
                 val minX = points.first().first.toEpochDay().toDouble(); val spanX = (points.last().first.toEpochDay() - minX).coerceAtLeast(1.0)

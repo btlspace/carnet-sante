@@ -1,6 +1,9 @@
 package fr.carnetsante.ui
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -22,9 +25,6 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-
-/** Width of the time column of a dose or intake row, so that names line up. */
-private val TIME_WIDTH = 52.dp
 
 /** "08:03": local time of an intake or a dose, or empty. */
 private fun timeOf(value: String): String = Dates.localDateTime(value)?.toLocalTime()?.let(Dates::time).orEmpty()
@@ -48,33 +48,49 @@ internal fun nowDateTime(): String = Dates.dateTime(LocalDate.now(), LocalTime.n
     else -> StatusTag("Statut inconnu")
 }
 
-@Composable private fun TimeLabel(text: String) {
-    // At least its column, and wider with a large font: « 08:00 » is never cut in two.
-    Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = TIME_WIDTH))
+/** The words of a dose state after its time, as on the mockup « Accueil »: « 8:00 · à confirmer ». */
+private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
+    DoseState.TAKEN -> "prise à ${timeOf(dose.intake?.date.orEmpty())}"
+    DoseState.SKIPPED -> "non prise"
+    DoseState.UNKNOWN -> "statut inconnu"
+    DoseState.LATE -> "à confirmer"
+    DoseState.UPCOMING -> "à venir"
+}
+
+/** The pill badge of a dose or an intake row; a late dose takes the alert tone, so the eye finds it, its words say it too. */
+@Composable private fun PillBadge(alert: Boolean = false) {
+    if (alert) Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.errorContainer), contentAlignment = Alignment.Center) {
+        Icon(Category.TREATMENT.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
+    } else CategoryBadge(Category.TREATMENT)
 }
 
 /**
- * One planned dose of the day: its time, the medication and its dose, and its state. Without an answer, once its time is
- * passed or less than an hour away, « Pris » and « Pas pris » answer it. An answered dose opens its intake.
+ * One planned dose of the day (mockup « Accueil », « Aujourd'hui »): the medication, then its time, its state and its dose
+ * on one line that wraps with a large font. Without an answer, once its time is passed or less than an hour away,
+ * « Pris » and « Pas pris » answer it. An answered dose opens its intake.
  */
 @Composable fun DoseRow(dose: Dose, now: ZonedDateTime, busy: Boolean, onAnswer: (String) -> Unit, onOpen: (Entry) -> Unit) {
     val state = JournalData.doseState(dose, now)
     val time = Dates.time(dose.scheduled.toLocalTime())
     val name = dose.treatment.title
     Column {
-        ListRow(name, supporting = Clinical.details(dose.treatment)["dose"], onClick = dose.intake?.let { { onOpen(it) } },
-            leading = { TimeLabel(time) }, trailing = { DoseTag(dose, state) })
+        ListRow(name, supporting = listOfNotNull("$time · ${doseWords(dose, state)}", Clinical.details(dose.treatment)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
+            onClick = dose.intake?.let { { onOpen(it) } }, leading = { PillBadge(alert = state == DoseState.LATE) })
         if (dose.intake == null && now.plusHours(1).toInstant() >= dose.scheduled.toInstant())
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp + TIME_WIDTH + 12.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onAnswer("completed") }, enabled = !busy, modifier = Modifier.semantics { contentDescription = "Marquer $name $time comme pris" }) { Text("Pris") }
-                OutlinedButton(onClick = { onAnswer("not-done") }, enabled = !busy, modifier = Modifier.semantics { contentDescription = "Marquer $name $time comme non pris" }) { Text("Pas pris") }
+            Row(Modifier.fillMaxWidth().padding(start = 68.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onAnswer("completed") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme pris" }) {
+                    Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pris")
+                }
+                OutlinedButton(onClick = { onAnswer("not-done") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme non pris" }) { Text("Pas pris") }
             }
     }
 }
 
-/** An intake in a list: its time, the medication and its dose, and its status. */
+/** An intake in a list: the medication, then its time, its status and its dose. */
 @Composable fun IntakeRow(intake: Entry, onClick: () -> Unit) {
-    ListRow(intake.title, supporting = Journal.details(intake)["dose"], onClick = onClick, leading = { TimeLabel(timeOf(intake.date)) }, trailing = { IntakeTag(intake) })
+    val words = when (Journal.details(intake)["intakeStatus"]) { "completed" -> "prise"; "not-done" -> "non prise"; else -> "statut inconnu" }
+    ListRow(intake.title, supporting = listOfNotNull("${timeOf(intake.date)} · $words", Journal.details(intake)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
+        onClick = onClick, leading = { PillBadge() })
 }
 
 /**

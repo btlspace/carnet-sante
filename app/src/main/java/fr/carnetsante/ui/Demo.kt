@@ -35,17 +35,20 @@ val LocalDemoRefusal = staticCompositionLocalOf<((String) -> Unit)?> { null }
 @Composable fun DemoBanner(busy: Boolean, onQuit: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        // In landscape the phone's buttons are on the side: the band stays clear of them, « Quitter » included.
+        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
     ) {
-        Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Tight enough for its text to hold on two lines on a phone (mockup: 56 high).
+        Row(Modifier.heightIn(min = 56.dp).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.Science, null, tint = MaterialTheme.colorScheme.inversePrimary)
             Column(Modifier.weight(1f)) {
                 Text("Mode démo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text("Données fictives, séparées de votre carnet", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.85f))
             }
-            Button(onClick = onQuit, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp),
+            Button(onClick = onQuit, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.inverseOnSurface, contentColor = MaterialTheme.colorScheme.inverseSurface)) {
                 Text("Quitter", fontWeight = FontWeight.Bold)
             }
