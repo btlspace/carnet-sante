@@ -72,19 +72,28 @@ object Motion {
 @Composable fun MiddleText(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified, maxLines: Int = 2) {
     val measurer = rememberTextMeasurer()
     // Laid out whole first; when it overflows, the longest middle cut that fits its width takes its place (and again when the width changes).
-    var shown by remember(text, maxLines) { mutableStateOf(text) }
+    // [keep] is the number of characters of the cut shown, the whole text when it equals its length.
+    var keep by remember(text, maxLines) { mutableStateOf(text.length) }
     var fitted by remember(text, maxLines) { mutableStateOf(-1) }
+    val shown = middleCut(text, keep)
     Text(shown, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         modifier = if (shown == text) modifier else modifier.semantics { contentDescription = text },
         onTextLayout = { result ->
             val width = result.layoutInput.constraints.maxWidth
-            if (width != Constraints.Infinity && (result.hasVisualOverflow || (shown != text && width != fitted))) {
-                fun fits(candidate: String) = measurer.measure(candidate, result.layoutInput.style, maxLines = maxLines + 1, constraints = Constraints(maxWidth = width)).lineCount <= maxLines
-                fitted = width
-                shown = if (fits(text)) text else {
-                    var low = 2; var high = text.length - 1
-                    while (low < high) { val mid = (low + high + 1) / 2; if (fits(middleCut(text, mid))) low = mid else high = mid - 1 }
-                    middleCut(text, low)
+            if (width != Constraints.Infinity) when {
+                // The cut chosen for this width is still cut at the end by the real layout, which can differ from the measure
+                // by a hair: a few characters less, until the only ellipsis left is the one in the middle.
+                result.hasVisualOverflow && width == fitted && keep < text.length -> keep = (keep - 2).coerceAtLeast(2)
+                result.hasVisualOverflow || (keep < text.length && width != fitted) -> {
+                    // Measured as the text is drawn (same lines, same ellipsis), so that what fits here fits there.
+                    fun fits(candidate: String) = !measurer.measure(candidate, result.layoutInput.style, overflow = TextOverflow.Ellipsis, maxLines = maxLines,
+                        constraints = Constraints(maxWidth = width)).hasVisualOverflow
+                    fitted = width
+                    keep = if (fits(text)) text.length else {
+                        var low = 2; var high = text.length - 1
+                        while (low < high) { val mid = (low + high + 1) / 2; if (fits(middleCut(text, mid))) low = mid else high = mid - 1 }
+                        low
+                    }
                 }
             }
         })
