@@ -58,6 +58,6 @@ class ExportChoiceTest {
         val blocks = SummaryDoc.blocks(state, selection("a", setOf(Category.ALLERGY), available, "" to ""), today)
         assertEquals(listOf("ALLERGIES", "TRAITEMENTS EN COURS", "ANTÉCÉDENTS", "VACCINATIONS", "DÉTAIL"), blocks.filterIsInstance<PdfBlock.Heading>().map { it.text })
         assertTrue(PdfBlock.Text("Aucun antécédent renseigné.", muted = true) in blocks)
-        assertTrue(PdfBlock.Text("Rubriques : Allergies, Traitements, Antécédents, Vaccinations", muted = true) in blocks)
+        assertTrue(PdfBlock.Text("Rubriques : Allergies, Traitements, Antécédents, Vaccins", muted = true) in blocks)
     }
 }

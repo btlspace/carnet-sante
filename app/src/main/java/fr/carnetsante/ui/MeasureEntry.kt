@@ -41,7 +41,10 @@ object MeasureEntry {
     }
 
     /** What is wrong with the values typed, in words that say the limits; null when they can be saved. */
-    fun check(type: String, value: String, second: String): String? {
+    /** The lightest weight accepted for an adult person; children and animals have none. */
+    const val ADULT_WEIGHT = 20.0
+
+    fun check(type: String, value: String, second: String, adult: Boolean = false): String? {
         val m = measures.firstOrNull { it.type == type } ?: return null
         if (value.isBlank()) return if (type == "BloodPressure") "Indiquez les deux valeurs de la tension." else "Indiquez une valeur."
         val (a, b) = normalized(type, value, second)
@@ -54,6 +57,7 @@ object MeasureEntry {
             return null
         }
         if (type in setOf("SleepSession", "ExerciseSession")) return if (v <= 0 || v > m.max) "Indiquez une durée entre 1 minute et 24 heures." else null
+        if (type == "Weight" && adult && v < ADULT_WEIGHT) return "Poids d'un adulte : au moins ${HealthData.number(ADULT_WEIGHT)} kg. Vérifiez la valeur saisie."
         if (low != null && (v < low || v > m.max)) return "${m.label} : valeur attendue entre ${HealthData.number(MeasureUnits.shown(type, low))} et ${HealthData.number(MeasureUnits.shown(type, m.max))} ${MeasureUnits.unit(type, m.unit)}."
         return null
     }

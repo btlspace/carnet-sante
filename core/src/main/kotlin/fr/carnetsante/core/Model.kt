@@ -12,7 +12,7 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
 
 @Serializable enum class Category(val label: String) {
     MEASURE("Mesures"), LAB("Biologie"), TREATMENT("Traitements"), PRESCRIPTION("Ordonnances"),
-    ALLERGY("Allergies"), VACCINE("Vaccinations"), CONDITION("Antécédents"), CONSULTATION("Consultations"),
+    ALLERGY("Allergies"), VACCINE("Vaccins"), CONDITION("Antécédents"), CONSULTATION("Consultations"),
     EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), INTAKE("Prises de médicaments"), OTHER("Autres ressources")
 }
 @Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }

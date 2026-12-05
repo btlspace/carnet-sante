@@ -63,4 +63,10 @@ class MeasureEntryTest {
         assertTrue(cut.startsWith("Ordonnance · Ri")); assertTrue(cut.endsWith("traline 50 mg")); assertTrue(" … " in cut)
         assertEquals(name, middleCut(name, name.length))
     }
+
+    @Test fun anAdultWeightHasAFloorAChildOrAnAnimalHasNone() {
+        assertNull(MeasureEntry.check("Weight", "1", ""))
+        assertNull(MeasureEntry.check("Weight", "64,5", "", adult = true))
+        assertTrue(MeasureEntry.check("Weight", "1", "", adult = true)!!.contains("adulte"))
+    }
 }

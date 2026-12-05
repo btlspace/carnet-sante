@@ -146,7 +146,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         snackbarHost = { SnackbarHost(snackbar) { data -> CarnetSnackbar(data) } },
     ) { padding ->
         val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
-        CompositionLocalProvider(LocalDirectoryNames provides names) { Box(Modifier.padding(padding).fillMaxSize()) {
+        val adultSince = remember(ui.snapshot.profiles, ui.selectedProfile) { adultSince(ui.snapshot, ui.selectedProfile) }
+        CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })
             else if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
@@ -562,7 +563,7 @@ private const val RECENT_INTAKES = 5
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
         onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,
         onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, owner)?.let { dossierIds = dossierIds + it } },
-        medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }, bookNow = bookNow,
+        medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }, bookNow = bookNow, adultSince = adultSince(ui.snapshot, owner),
         practitionerSpecialty = { name -> Directory.find(ui.snapshot, DirectoryKind.PRACTITIONER, owner, name)?.item?.specialty.orEmpty() },
         carnet = remember(ui.snapshot, owner, prior) { HealthData.carnetRecords(ui.snapshot, owner, prior?.id) },
         linked = remember(ui.snapshot, prior) { prior?.let { ui.snapshot.relatedTo(it.id) }.orEmpty() }, onLinks = { formLinks = it }) {

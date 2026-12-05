@@ -128,6 +128,12 @@ import java.time.LocalTime
 
 /** Called by a field or a control of a form (text, date, choice, check box, mood face) when the person changes it: the form then asks before being left (see [FullScreenDialog]). */
 val LocalFormChanged = staticCompositionLocalOf<() -> Unit> { {} }
+/** The 18th birthday of the profile shown when it is a person whose birth date is known: from that day, a form refuses a weight no adult has. */
+val LocalAdultSince = compositionLocalOf<java.time.LocalDate?> { null }
+
+/** The 18th birthday of [profileId], or null for an animal or without a full birth date. */
+fun adultSince(snapshot: fr.carnetsante.core.Snapshot, profileId: String): java.time.LocalDate? =
+    snapshot.profiles.find { it.id == profileId }?.takeIf { it.kind == fr.carnetsante.core.ProfileKind.HUMAN }?.let { Dates.parseDay(it.birthDate) }?.plusYears(18)
 /** Counts the presses on a form's confirm button: an error message scrolls back into view at each press. */
 val LocalConfirmTick = compositionLocalOf { 0 }
 

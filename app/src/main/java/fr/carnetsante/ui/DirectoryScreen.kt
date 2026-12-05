@@ -81,9 +81,9 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     val item = card.item
     val uses = if (card.entries.isEmpty()) "" else "${card.entries.size} élément${if (card.entries.size > 1) "s" else ""} du carnet"
     return when (card.kind) {
-        DirectoryKind.PRACTITIONER -> listOf(item?.specialty.orEmpty(), item?.organization.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { uses }
+        DirectoryKind.PRACTITIONER -> listOf(item?.specialty.orEmpty(), item?.organization.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { listOf("Spécialité non renseignée", uses).filter { it.isNotBlank() }.joinToString(" · ") }
         DirectoryKind.ORGANIZATION -> listOf(item?.organizationType.orEmpty(), item?.address.orEmpty().lineSequence().firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { uses }
-        DirectoryKind.MEDICATION -> Directory.stock(card, today).let { s -> if (s == null) uses.ifBlank { "Stock non suivi" } else stockLine(card, s) }
+        DirectoryKind.MEDICATION -> Directory.stock(card, today).let { s -> if (s == null) listOf("Stock non suivi", uses).filter { it.isNotBlank() }.joinToString(" · ") else stockLine(card, s) }
     }
 }
 

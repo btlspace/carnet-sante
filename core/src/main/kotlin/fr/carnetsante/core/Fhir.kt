@@ -555,7 +555,8 @@ object Fhir {
         "Condition" -> Category.CONDITION; "AllergyIntolerance" -> Category.ALLERGY; "Immunization" -> Category.VACCINE
         "Encounter" -> Category.CONSULTATION; "Procedure" -> Category.EXAM
         "DiagnosticReport" -> if (r.array("category").toString().let { it.contains("\"LAB\"") || it.contains("laboratory") }) Category.LAB else Category.EXAM
-        "DocumentReference" -> Category.entries.find { it.label == r.obj("type").text("text") } ?: Category.DOCUMENT
+        // « Vaccinations » was the label of the vaccines until December 2026: documents written then keep their category.
+        "DocumentReference" -> r.obj("type").text("text").let { text -> if (text == "Vaccinations") Category.VACCINE else Category.entries.find { it.label == text } } ?: Category.DOCUMENT
         else -> Category.OTHER
     }
 }

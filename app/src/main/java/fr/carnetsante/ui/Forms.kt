@@ -152,6 +152,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     medicationCard: (String) -> DirectoryCard? = { null },
     bookNow: Boolean = false, practitionerSpecialty: (String) -> String = { "" }, carnet: List<Entry> = emptyList(),
     linked: List<Entry> = emptyList(), onLinks: (Set<String>) -> Unit = {},
+    // The 18th birthday of the person the entry belongs to (by default the profile shown): a weight dated from then has a floor.
+    adultSince: LocalDate? = LocalAdultSince.current,
     onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
@@ -253,7 +255,7 @@ private fun practitionerLabel(c: Category) = when (c) {
             if (injected != null && !next.isAfter(injected)) { error = "Le prochain rappel doit être après la date d'injection."; return }
         }
         if (visit && toBook && title.isBlank() && professional.isBlank()) { error = "Indiquez le soignant ou l'objet du rendez-vous à prendre."; return }
-        if (numeric) MeasureEntry.check(measure, value, second)?.let { error = it; return }
+        if (numeric) MeasureEntry.check(measure, value, second, adult = adultSince != null && !day.isBefore(adultSince))?.let { error = it; return }
         // « 12,5 / 8 » as it is said in France (centimetres of mercury) is saved in mmHg: 125 / 80.
         val untouched = prior != null && measure == prior.healthType && (value to second) == shownFirst
         val (first, other) = when {
