@@ -49,10 +49,11 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
     }
 }
 
-@Composable fun ImportDialog(preview: ImportPreview, profiles: List<Profile>, busy: Boolean, onDismiss: () -> Unit, onImport: (Map<String, String>, Boolean) -> Unit) {
+@Composable fun ImportDialog(preview: ImportPreview, profiles: List<Profile>, busy: Boolean, onDismiss: () -> Unit, onImport: (Map<String, String>, Boolean) -> Unit, qr: ScannedQr? = null) {
     var mapping by remember(preview) { mutableStateOf(preview.patients.associate { it.key to "new" }) }
     var replace by remember { mutableStateOf(false) }
-    FullScreenDialog("Vérifier l'import FHIR", onDismiss, confirmLabel = "Importer", confirmEnabled = !busy, dismissible = !busy, onConfirm = { onImport(mapping, replace) }) {
+    FullScreenDialog(if (qr != null) "Vérifier le QR code" else "Vérifier l'import FHIR", onDismiss, confirmLabel = "Importer", confirmEnabled = !busy, dismissible = !busy, onConfirm = { onImport(mapping, replace) }) {
+        if (qr != null) ScannedCardHeader(qr)
         Text("${preview.resources.size} ressource${if (preview.resources.size > 1) "s" else ""} · ${preview.patients.size} patient${if (preview.patients.size > 1) "s" else ""}", style = MaterialTheme.typography.titleMedium)
         Text("Vérifiez l'identité avant d'associer chaque patient à un profil. Les doublons identiques seront ignorés.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         preview.patients.forEach { patient ->
@@ -92,6 +93,8 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
  */
 @Composable fun ExportDialog(
     profileId: String, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", dossierId: String? = null,
+    /** Opens « Résumé en QR code » (mockup board QrResume); the row is hidden without it. */
+    onQr: (() -> Unit)? = null,
     onExport: (format: String, selection: Selection, password: CharArray) -> Unit,
 ) {
     if (refusedInDemo(onDismiss)) return
@@ -115,6 +118,9 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
         val chosenSelection = if (backup) Selection(profileId) else selection
         if (valid && chosenSelection != null) { onExport(format, chosenSelection, secret.toCharArray()); secret = ""; repeat = "" }
     }) {
+        if (onQr != null && dossierId == null) Section("Pour un soignant") {
+            ActionItem(Icons.Outlined.QrCode2, "Résumé en QR code", "À faire scanner, sans fichier", enabled = !busy, onClick = onQr)
+        }
         Section("Format") {
             Column(Modifier.padding(vertical = 4.dp)) { exportFormats.forEach { (id, label, detail) -> RadioRow(label, format == id, { format = id }, detail) } }
         }

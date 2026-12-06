@@ -55,6 +55,12 @@ data class UiState(
     val quickAction: QuickAction? = null,
     /** The note [quickAction] is about, if any (the mood the widget shows), else "". */
     val quickEntry: String = "",
+    /** The import preview comes from a scanned QR code: the card it was ([ScannedQr.card], null for plain FHIR), shown above the preview. */
+    val previewQr: ScannedQr? = null,
+    /** The QR code scanner is open. */
+    val scanning: Boolean = false,
+    /** The « Résumé en QR code » screen is open, for the selected profile. */
+    val qrSummary: Boolean = false,
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
@@ -467,6 +473,21 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 val name = withContext(Dispatchers.IO) { Documents.name(context, uri) }
                 mutableUi.update { it.copy(pendingPdf = PendingPdf(name, data, target), selectedProfile = target) }
             }
+            "qrimage" -> {
+                val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 32 * 1024 * 1024) }
+                val text = withContext(Dispatchers.Default) {
+                    // Large photos are read at most about 2000 px wide: enough for a QR code, light on memory.
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    var sample = 1; while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2000) sample *= 2
+                    val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                        ?: throw IllegalArgumentException("Cette image ne peut pas être lue.")
+                    try { QrCodes.decode(bitmap) } finally { bitmap.recycle() }
+                } ?: throw IllegalArgumentException("Aucun QR code trouvé dans cette image.")
+                val scanned = withContext(Dispatchers.Default) { HealthCards.read(text) }
+                val preview = withContext(Dispatchers.Default) { Fhir.preview(scanned.bundle) }
+                mutableUi.update { it.copy(scanning = false, preview = preview, previewQr = scanned) }
+            }
             "fhir" -> {
                 val preview = withContext(Dispatchers.Default) { Fhir.preview(Documents.read(context, uri, Fhir.MAX_JSON).decodeToString()) }
                 mutableUi.update { it.copy(preview = preview) }
@@ -482,7 +503,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun discardImport() {
         ui.value.pendingPdf?.bytes?.fill(0); val restoreFile = ui.value.restoreFile
-        mutableUi.update { it.copy(pendingPdf = null, preview = null, restoreFile = null) }
+        mutableUi.update { it.copy(pendingPdf = null, preview = null, previewQr = null, restoreFile = null) }
         if (restoreFile != null) viewModelScope.launch(Dispatchers.IO + NonCancellable) { restoreFile.delete() }
     }
     fun savePdf(input: ClinicalInput) = runTask(done = { "Document ajouté au carnet" }) { repo ->
@@ -499,7 +520,47 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         Fhir.apply(repo.state.value.copy(profiles = repo.state.value.profiles + newProfiles.values), preview, resolved, replace)
         repo.import(preview, resolved, replace, newProfiles.values.toList())
         markChanged()
-        mutableUi.update { it.copy(preview = null, message = "Import FHIR terminé.") }
+        mutableUi.update { it.copy(preview = null, previewQr = null, message = if (it.previewQr != null) "Import du QR code terminé." else "Import FHIR terminé.") }
+    }
+    /** Opens the QR code scanner (« Ajouter au carnet » › Scanner un QR code); refused in the demo, like any import. */
+    fun openScanner() {
+        if (ui.value.demo) { message(DemoLimits.IMPORT); return }
+        mutableUi.update { it.copy(scanning = true) }
+    }
+    fun closeScanner() { mutableUi.update { it.copy(scanning = false) } }
+    /**
+     * The text of a scanned QR code: a SMART Health Card or plain FHIR goes to the usual import preview, with the card
+     * shown above it; anything else closes nothing and says why. Nothing is stored before the preview is confirmed.
+     */
+    fun scannedQr(text: String) {
+        if (ui.value.busy || ui.value.preview != null) return
+        runTask("Lecture du QR code…") {
+            try {
+                val scanned = withContext(Dispatchers.Default) { HealthCards.read(text) }
+                val preview = withContext(Dispatchers.Default) { Fhir.preview(scanned.bundle) }
+                mutableUi.update { it.copy(scanning = false, preview = preview, previewQr = scanned) }
+            } catch (e: IllegalArgumentException) {
+                // Read as something else than health data: the scanner stays open on its message.
+                message(e.message ?: "Ce QR code ne peut pas être importé.")
+            }
+        }
+    }
+    /** Opens « Résumé en QR code »; refused in the demo, like any export (rule 29). */
+    fun openQrSummary() {
+        if (ui.value.demo) { message(DemoLimits.EXPORT); return }
+        mutableUi.update { it.copy(qrSummary = true) }
+    }
+    fun closeQrSummary() { mutableUi.update { it.copy(qrSummary = false) } }
+    /**
+     * The `shc:/` text of the summary of [profileId] limited to [categories], signed by this phone's key.
+     * Throws [HealthCards.TooLarge] when it no longer fits in one QR code. Runs off the main thread.
+     */
+    suspend fun healthCardText(profileId: String, categories: Set<Category>): String = withContext(Dispatchers.Default) {
+        val state = ui.value.snapshot
+        val profile = state.profiles.single { it.id == profileId }
+        val entries = QrSummary.entries(state, profileId, categories)
+        val key = HealthCardKey.publicKey()
+        HealthCards.qrText(HealthCards.jws(HealthCards.bundle(profile, entries), key, System.currentTimeMillis() / 1000, HealthCardKey::sign))
     }
     fun viewDocument(id: String, profileId: String) = runTask("Ouverture du document…") { repo ->
         val bytes = repo.readDocument(id, profileId)

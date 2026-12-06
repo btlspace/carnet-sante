@@ -68,15 +68,17 @@ Ces préférences sont privées à l'application et exclues des sauvegardes Andr
 | Notifications (`POST_NOTIFICATIONS`) | Afficher les rappels, demandée quand un rappel est activé |
 | Alarmes exactes (`SCHEDULE_EXACT_ALARM`) | Sonner à l'heure précise, facultative |
 | Démarrage (`RECEIVE_BOOT_COMPLETED`) | Reprogrammer les rappels après un redémarrage |
+| Appareil photo (`CAMERA`) | Scanner un QR code de santé, demandée à l'ouverture du scanner ; l'image n'est ni enregistrée ni envoyée, et « Choisir une image » fonctionne sans elle |
 
-L'application ne demande **pas** l'accès à Internet, à la localisation, aux contacts, à l'appareil photo ni au micro.
+L'application ne demande **pas** l'accès à Internet, à la localisation, aux contacts ni au micro.
 
 ## Exports et sauvegardes
 
 - Les exports PDF, FHIR/JSON, CSV et ZIP sont une **sortie volontaire** du coffre : ils sont lisibles par quiconque les reçoit. Ils sont préparés dans un cache privé puis enregistrés là où vous le choisissez. Une fois enregistrés hors de l'application, ils restent sous votre contrôle.
 - Le partage d'une fiche de soignant ou d'établissement (carte de visite vCard) et « Ajouter aux contacts du téléphone » ne transmettent que ses coordonnées (nom, spécialité, établissement, téléphone, e-mail, adresse, lien), jamais ses notes ni les éléments du carnet. Le contact n'est créé qu'une fois validé dans l'application Contacts, qui le garde alors hors du coffre. L'application n'obtient aucun accès à vos contacts.
 - La sauvegarde complète `.csbk` est chiffrée par une phrase secrète que vous choisissez (Argon2id et AES-256-GCM). **Personne ne peut la récupérer à votre place** : sans elle, la sauvegarde est illisible.
-- L'import d'un fichier (FHIR, PDF, sauvegarde) ne se fait que sur votre action.
+- L'import d'un fichier (FHIR, PDF, sauvegarde) ou d'un QR code scanné ne se fait que sur votre action, après un aperçu. La signature d'un QR code SMART Health Card n'est pas vérifiée, car l'application ne se connecte pas à Internet : l'aperçu le rappelle.
+- « Résumé en QR code » affiche à l'écran, sans créer de fichier, un QR code SMART Health Card de vos allergies, traitements en cours, antécédents et vaccins, avec votre nom et votre date de naissance. Il est lisible par quiconque le scanne ou le photographie, et « Partager l'image » le transmet à l'application que vous choisissez. Il est signé par une clé créée sur ce téléphone, qui ne prouve pas votre identité.
 - « Ajouter à l'agenda », sur un rendez-vous à venir, ouvre l'application d'agenda du téléphone avec un événement prérempli, que vous enregistrez vous-même. L'application ne demande aucun accès à l'agenda et ne le lit pas. Par défaut, l'événement ne contient que le nom du soignant, la date et l'adresse ; le motif et la liste à préparer n'y sont ajoutés que si vous l'activez. Un agenda peut être synchronisé en ligne : l'événement suit alors les règles de votre agenda.
 
 ## Conservation et suppression

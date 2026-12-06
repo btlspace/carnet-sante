@@ -87,7 +87,7 @@ class MainActivity : FragmentActivity() {
                 CarnetApp(vm, onUnlock = ::authenticate, onPick = { type ->
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true
-                    picker.launch(when (type.substringBefore(':')) { "pdf", "attach" -> arrayOf("application/pdf"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
+                    picker.launch(when (type.substringBefore(':')) { "pdf", "attach" -> arrayOf("application/pdf"); "qrimage" -> arrayOf("image/*"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
                 }, onHealthPermission = {
                     systemFlow = true
                     runCatching { healthPermissions.launch(vm.health.permissions(vm.ui.value.snapshot.sync)) }.onFailure { systemFlow = false; vm.message("Health Connect n'est pas disponible sur cet appareil.") }

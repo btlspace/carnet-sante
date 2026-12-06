@@ -143,7 +143,8 @@ import fr.carnetsante.health.HealthChoices
         }
     }
     export?.let { format ->
-        ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { export = null }, initialFormat = format) { f, selection, password -> vm.export(f, selection, password); export = null }
+        ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { export = null }, initialFormat = format, onExport = { f, selection, password -> vm.export(f, selection, password); export = null },
+            onQr = { export = null; vm.openQrSummary() })
     }
 }
 

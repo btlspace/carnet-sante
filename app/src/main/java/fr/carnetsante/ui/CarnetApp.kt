@@ -56,7 +56,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
     if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
-    val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
+    val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
     var quittingDemo by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(ShellTabs.HOME) }
     // The profile page (identity, body metrics, Health Connect) and the settings page: both opened from the profile menu, full
@@ -180,7 +180,9 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
-    ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir) }
+    if (ui.scanning) QrScannerDialog(ui, vm) { pick("qrimage") }
+    if (ui.qrSummary) QrSummaryDialog(ui, vm)
+    ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir, qr = ui.previewQr) }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
