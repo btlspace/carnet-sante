@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
@@ -233,7 +232,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         ProfileAvatar(profile, 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) {
-            Text(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            MiddleText(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Outlined.ExpandMore, null)
@@ -255,7 +254,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         ProfileAvatar(current, 56.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(current.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            MiddleText(current.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
                             Text(listOf(current.species.takeIf { current.animal }.orEmpty(), Dates.age(current.birthDate), count(current)).filter { it.isNotBlank() }.joinToString(" · "),
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -299,8 +298,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 MiddleText(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 val detail = HealthData.subtitle(entry)
-                Text(listOf(Dates.display(entry.date, short = true), detail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                MiddleText(listOf(Dates.display(entry.date, short = true), detail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 val meta = buildList {
                     if (showCategory) add(entry.category.label)
                     if (entry.attachmentIds.isNotEmpty()) add("PDF")
@@ -579,8 +578,8 @@ private const val RECENT_INTAKES = 5
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-        Text(if (step.isEmpty()) "Synchronisation Health Connect…" else "Synchronisation Health Connect · $step",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        MiddleText(if (step.isEmpty()) "Synchronisation Health Connect…" else "Synchronisation Health Connect · $step",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -614,7 +613,7 @@ private class Confirmation(override val message: String) : SnackbarVisuals {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                Text(task.ifEmpty { "Un instant…" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MiddleText(task.ifEmpty { "Un instant…" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }

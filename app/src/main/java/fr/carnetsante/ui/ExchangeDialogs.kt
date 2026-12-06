@@ -9,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.ExportChoice
 import fr.carnetsante.ExportPeriod
@@ -32,7 +31,7 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.error)
                 Column(Modifier.weight(1f)) {
-                    Text(pdf.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    MiddleText(pdf.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                     Text("Pour $profileName · ${"%.1f".format(java.util.Locale.FRANCE, pdf.bytes.size / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

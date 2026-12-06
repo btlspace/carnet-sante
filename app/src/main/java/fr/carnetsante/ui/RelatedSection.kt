@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.*
 
@@ -146,8 +145,8 @@ private fun relatedLine(other: Entry, sameDay: Boolean): String {
                 headlineContent = { MiddleText(e.title.ifBlank { e.category.addLabel }, maxLines = 2) },
                 supportingContent = {
                     Column {
-                        Text("${Dates.display(e.date, short = true)} · ${e.category.addLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (why != null) Text(why, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        MiddleText("${Dates.display(e.date, short = true)} · ${e.category.addLabel}", maxLines = 1)
+                        if (why != null) MiddleText(why, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     }
                 },
                 leadingContent = { CategoryBadge(e.category, 36.dp) },

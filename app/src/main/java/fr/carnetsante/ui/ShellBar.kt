@@ -18,7 +18,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** What an opened page shows in the top bar. */
@@ -111,7 +110,7 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
                 title = {
                     Column {
                         MiddleText(page.title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                        page.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        page.subtitle?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
                     }
                 },
                 navigationIcon = { BarBack(page.onBack) },
@@ -133,7 +132,7 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
     TextField(
         value = page.query, onValueChange = page.onQueryChange, modifier = Modifier.fillMaxWidth().padding(end = 8.dp).focusRequester(focus),
         textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = { Text(page.placeholder, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = RoundedCornerShape(28.dp),
+        placeholder = { MiddleText(page.placeholder, style = MaterialTheme.typography.bodyLarge, maxLines = 1) }, singleLine = true, shape = RoundedCornerShape(28.dp),
         colors = TextFieldDefaults.colors(focusedContainerColor = container, unfocusedContainerColor = container, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         // Results are live: the keyboard's search key only gets the keyboard out of their way.

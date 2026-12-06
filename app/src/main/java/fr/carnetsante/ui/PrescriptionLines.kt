@@ -10,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.*
 
@@ -44,8 +43,8 @@ import fr.carnetsante.core.*
                 ) {
                     CategoryBadge(Category.PRESCRIPTION, 36.dp)
                     Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                        Text(line.medication.ifBlank { "Nouveau médicament" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (!expanded && !line.isBlank()) Text(Prescriptions.summary(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        MiddleText(line.medication.ifBlank { "Nouveau médicament" }, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                        if (!expanded && !line.isBlank()) MiddleText(Prescriptions.summary(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
                     }
                     if (lines.size > 1) LineMenu(line) {
                         ids.removeAt(index)

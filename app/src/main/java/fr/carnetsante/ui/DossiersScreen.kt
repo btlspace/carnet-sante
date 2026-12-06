@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -57,7 +56,7 @@ import fr.carnetsante.core.*
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(d.title, style = MaterialTheme.typography.titleMedium)
                                 Text(if (count == 0) "Aucun élément lié" else "$count élément${if (count > 1) "s" else ""} lié${if (count > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (d.notes.isNotBlank()) Text(d.notes, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (d.notes.isNotBlank()) MiddleText(d.notes, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                             }
                             Icon(Icons.Outlined.ChevronRight, null)
                         }
