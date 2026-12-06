@@ -220,3 +220,10 @@ Maquette « Système », règles 30 à 34.
 - [ ] Réglages › Unités : téléphone en France, glycémie en g/L par défaut ; passer en mmol/L change la saisie, les cartes, les courbes et les fiches, sans changer les valeurs enregistrées.
 - [ ] Thème sombre de l'application avec le téléphone en clair et la barre à 3 boutons : la barre de navigation est sombre.
 - [ ] Paysage, Suivi › une mesure sans donnée : la page défile jusqu'à « Ajouter une mesure ».
+
+## Cible Android 16 (`targetSdk` 36) et dépendances (6 décembre)
+- [ ] Après la mise à jour, le coffre réel s'ouvre (empreinte puis code) et les données sont toutes là : SQLCipher 4.21 et sqlite 2.7 relisent le fichier existant.
+- [ ] Retour prédictif : sur un formulaire plein écran, glisser depuis le bord affiche l'aperçu de retour ; avec le clavier ouvert, le premier retour ferme seulement le clavier ; un second retour quitte le formulaire avec la demande de confirmation s'il y a des changements.
+- [ ] Sur l'accueil de Suivi ou de Carnet, le retour ramène à Accueil ; sur Accueil, il quitte l'application avec l'animation de retour à l'écran d'accueil.
+- [ ] Barres système : aucun contenu caché sous la barre d'état ni sous la barre de navigation, en thème clair et sombre.
+- [ ] Health Connect : la synchronisation et l'écran des permissions fonctionnent ; un rappel de prise et une alerte de vaccin arrivent à l'heure ; les widgets se mettent à jour.

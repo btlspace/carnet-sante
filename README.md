@@ -19,7 +19,7 @@ L'OCR et le LLM locaux sont réservés à une prochaine étape. Aucun modèle ni
 
 ## Compiler et tester
 
-Prérequis : JDK 17, Android SDK avec plateforme 36 et Build Tools 35.0.0. Android Studio peut installer les composants manquants. `minSdk=31`, `targetSdk=35`, `compileSdk=36`.
+Prérequis : JDK 17, Android SDK avec plateforme 37.1 et Build Tools 35.0.0. Android Studio peut installer les composants manquants. `minSdk=31`, `targetSdk=36` (minimum exigé par Google Play depuis le 31 août 2026), `compileSdk=37.1`.
 
 ```sh
 git clone https://github.com/btlspace/carnet-sante.git
@@ -44,7 +44,7 @@ Téléchargement : F-Droid (canaux stable et debug), ou **GitHub → Releases**.
 
 Un second job publie un **APK release signé** dans [GitHub Releases](https://github.com/btlspace/carnet-sante/releases), sous forme de préversion à chaque commit sur `main`, une fois les secrets de signature configurés. Télécharger `carnet-sante-release.apk` directement dans les fichiers de la release. Voir [la configuration initiale](docs/RELEASES.md). Les Releases du dépôt privé nécessitent aussi une connexion GitHub autorisée.
 
-Le job `device` exécute les tests instrumentés (`connectedDebugAndroidTest`, émulateur Android 35) à chaque pull request prête vers `main` (pas sur les brouillons, mais dès qu'une PR sort du brouillon) ; il reste lançable à la main depuis Actions avec l'option « Run instrumented Android tests ». Dependabot propose chaque mois, en un groupe par écosystème (Gradle et GitHub Actions), les mises à jour mineures et correctives. L'APK debug est un paquet distinct (`fr.carnetsante.debug`, « Carnet Santé (debug) ») signé par la clé debug publique versionnée `app/debug.keystore` : il s'installe à côté de la release, est destiné aux essais et ne doit pas recevoir de données réelles. À chaque push sur `main`, il est aussi republié dans la préversion `debug-latest`, consommée par le canal debug du dépôt F-Droid privé. Voir [docs/RELEASES.md](docs/RELEASES.md#apk-debug-et-dépôt-f-droid).
+Le job `device` exécute les tests instrumentés (`connectedDebugAndroidTest`, émulateur Android 36) à chaque pull request prête vers `main` (pas sur les brouillons, mais dès qu'une PR sort du brouillon) ; il reste lançable à la main depuis Actions avec l'option « Run instrumented Android tests ». Dependabot propose chaque mois, en un groupe par écosystème (Gradle et GitHub Actions), les mises à jour mineures et correctives. L'APK debug est un paquet distinct (`fr.carnetsante.debug`, « Carnet Santé (debug) ») signé par la clé debug publique versionnée `app/debug.keystore` : il s'installe à côté de la release, est destiné aux essais et ne doit pas recevoir de données réelles. À chaque push sur `main`, il est aussi republié dans la préversion `debug-latest`, consommée par le canal debug du dépôt F-Droid privé. Voir [docs/RELEASES.md](docs/RELEASES.md#apk-debug-et-dépôt-f-droid).
 
 ## Signature de distribution
 

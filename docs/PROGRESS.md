@@ -85,7 +85,7 @@ Faites :
 Reportées :
 - Reformatage automatique du code : après la fusion des PR #5 et #6, pour ne pas les mettre en conflit.
 - Rappels de vaccins : touchent le formulaire des vaccins, que la PR #6 modifie ; après sa fusion.
-- `targetSdk` 36 : sans effet hors Google Play, à valider d'abord sur téléphone ; reste à 35.
+- `targetSdk` 36 : fait le 2026-12-06 (exigence Google Play), avec la mise à jour groupée des dépendances ; à valider sur téléphone (`docs/DEVICE-VALIDATION.md`).
 - Fiche urgence : « à discuter » dans l'audit.
 - Limites Health Connect connues, à valider sur appareil : premier import d'un long historique, historique refusé, écart de pas et de fréquence cardiaque avec l'application Health Connect, relecture complète d'un type sans donnée à chaque synchronisation, verrouillage pendant une copie de sauvegarde.
 
