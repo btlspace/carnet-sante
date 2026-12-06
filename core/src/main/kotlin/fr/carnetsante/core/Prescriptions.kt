@@ -40,15 +40,39 @@ object Prescriptions {
         return (listOf(first) + contained + legacy).filterNot { it.isBlank() }
     }
 
-    /** « Ordonnance · A, B », cut at 80 characters. */
+    /**
+     * « Ordonnance · A, B », whole: the place that shows it cuts it in the middle when it is too long for it (rule 30),
+     * so the stored title carries no ellipsis of its own.
+     */
     fun defaultTitle(lines: List<PrescriptionLine>): String {
         val names = lines.map { it.medication.trim() }.filter { it.isNotEmpty() }
-        if (names.isEmpty()) return "Ordonnance"
-        val title = "Ordonnance · " + names.joinToString(", ")
+        return if (names.isEmpty()) "Ordonnance" else "Ordonnance · " + names.joinToString(", ")
+    }
+
+    /** The generated title as it was stored before: cut at 80 characters, with an ellipsis at the end. */
+    private fun cutTitle(lines: List<PrescriptionLine>): String {
+        val title = defaultTitle(lines)
         if (title.length <= 80) return title
-        // Never end on the first half of a surrogate pair.
+        // It never ended on the first half of a surrogate pair.
         val cut = if (title[79].isHighSurrogate()) 79 else 80
         return title.take(cut).trimEnd() + "…"
+    }
+
+    /** Whether [title] is the one generated from [lines], today's or the cut one of an older version. */
+    fun isDefaultTitle(title: String, lines: List<PrescriptionLine>): Boolean = title == defaultTitle(lines) || title == cutTitle(lines)
+
+    /**
+     * The prescriptions whose generated title was stored cut at the end get it whole again; a title typed by hand is
+     * left as it is. Read each time the carnet is loaded: nothing else changes, so two devices agree without an exchange.
+     */
+    fun wholeTitles(snapshot: Snapshot): Snapshot {
+        if (snapshot.entries.none { it.category == Category.PRESCRIPTION && it.title.endsWith("…") }) return snapshot
+        return snapshot.copy(entries = snapshot.entries.map { e ->
+            if (e.category != Category.PRESCRIPTION || !e.title.endsWith("…")) return@map e
+            val lines = lines(e)
+            val whole = defaultTitle(lines)
+            if (e.title != whole && e.title == cutTitle(lines)) e.copy(title = whole) else e
+        })
     }
 
     /** The line's rules on one line: dose · frequency · duration · renewals · instructions, empty parts skipped. */

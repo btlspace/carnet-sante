@@ -160,7 +160,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     // A prescription's lines; an older one reads back as lines too (its posology becomes the first dose).
     var lines by remember { mutableStateOf(if (category != Category.PRESCRIPTION) emptyList() else prior?.let(Prescriptions::lines)?.ifEmpty { null } ?: listOf(PrescriptionLine(""))) }
     // A generated prescription title (« Ordonnance · A, B ») is left blank, so that it follows the lines again.
-    var title by remember { mutableStateOf(prior?.title?.takeUnless { category == Category.PRESCRIPTION && it == Prescriptions.defaultTitle(lines) } ?: initialInput?.title ?: initialTitle) }
+    var title by remember { mutableStateOf(prior?.title?.takeUnless { category == Category.PRESCRIPTION && Prescriptions.isDefaultTitle(it, lines) } ?: initialInput?.title ?: initialTitle) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
     // « C'est pris : indiquer la date » opens an appointment to book on tomorrow, to be changed to its real day.
     var day by remember { mutableStateOf(if (bookNow) LocalDate.now().plusDays(1) else priorLocal?.toLocalDate() ?: initialInput?.date?.let(Dates::parseDay) ?: LocalDate.now()) }

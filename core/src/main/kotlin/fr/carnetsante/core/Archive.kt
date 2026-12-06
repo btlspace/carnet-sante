@@ -115,7 +115,7 @@ object Archives {
                 val first = zip.nextEntry
                 require(first != null && !first.isDirectory && first.name == "snapshot.json") { "Archive invalide." }
                 val manifest = readCapped(zip, MAX_SNAPSHOT) ?: throw IllegalArgumentException("Sauvegarde invalide : manifeste trop volumineux.")
-                val snapshot = try { json.decodeFromString<Snapshot>(manifest.decodeToString()).validate() } finally { manifest.fill(0) }
+                val snapshot = try { json.decodeFromString<Snapshot>(manifest.decodeToString()).let(Prescriptions::wholeTitles).validate() } finally { manifest.fill(0) }
                 require(snapshot.documents.sumOf { it.size } <= MAX_DOCUMENTS) { "Sauvegarde limitée à 4 Gio de pièces jointes." }
                 val pending = snapshot.documents.associateByTo(LinkedHashMap()) { "documents/${it.id}.pdf" }
                 while (true) {
@@ -144,7 +144,7 @@ object Archives {
         val plain = try { Crypto.decrypt(key, bytes.copyOfRange(24, bytes.size), "CSBK0001:${salt.joinToString("") { "%02x".format(it) }}") } finally { key.fill(0) }
         try {
             val files = unzipFiles(plain)
-            val snapshot = json.decodeFromString<Snapshot>(files.remove("snapshot.json")?.decodeToString() ?: error("Manifeste manquant.")).validate()
+            val snapshot = json.decodeFromString<Snapshot>(files.remove("snapshot.json")?.decodeToString() ?: error("Manifeste manquant.")).let(Prescriptions::wholeTitles).validate()
             val documents = snapshot.documents.associate { d -> d.id to (files.remove("documents/${d.id}.pdf") ?: error("Pièce jointe manquante.")) }
             require(files.isEmpty()) { "Fichiers inattendus dans la sauvegarde." }
             validateDocuments(snapshot, documents)

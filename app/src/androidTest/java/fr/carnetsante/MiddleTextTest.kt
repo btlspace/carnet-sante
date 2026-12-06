@@ -22,8 +22,10 @@ import org.junit.Assert.*
 /** Rule 30: a long text is cut once, in the middle; the layout never adds a second cut at the end. */
 class MiddleTextTest {
     @get:Rule val compose = createComposeRule()
-    private val title = "Ordonnance · Ritaline LI 10 mg, Ritaline LP 20 mg, Mélatonine 2 mg, Sertraline 50mg, Sertraline 25mg"
-    private val detail = "Dr Sarah CORNUD · 5 médicaments"
+    // The title a prescription of five lines gets: whole, so that the only ellipsis is the one of the screen.
+    private val title = fr.carnetsante.core.Prescriptions.defaultTitle(listOf("Lévothyrox 75 µg", "Paracétamol 1 g", "Vitamine D 100 000 UI", "Amoxicilline 500 mg", "Amoxicilline 1 g")
+        .map { fr.carnetsante.core.PrescriptionLine(it) })
+    private val detail = "Dr Camille Martin-Lefèvre · 5 médicaments"
 
     private fun layoutOf(description: String): Pair<String, TextLayoutResult> {
         val node = compose.onNodeWithContentDescription(description).fetchSemanticsNode()
@@ -52,6 +54,7 @@ class MiddleTextTest {
                 if (compose.onAllNodesWithContentDescription(whole).fetchSemanticsNodes().isEmpty()) continue
                 val (shown, layout) = layoutOf(whole)
                 assertTrue("coupe au milieu à $w dp : $shown", shown.contains(" … "))
+                assertEquals("une seule coupe à $w dp : $shown", 1, shown.count { it == '…' })
                 assertFalse("seconde coupe à la fin à $w dp : $shown", layout.hasVisualOverflow)
             }
         }

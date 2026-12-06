@@ -62,9 +62,27 @@ class PrescriptionLinesTest {
         assertEquals("1 comprimé · 1 renouvellement", Prescriptions.summary(PrescriptionLine("L", dose = "1 comprimé", renewals = 1)))
     }
 
-    @Test fun defaultTitleIsCut() {
-        val title = Prescriptions.defaultTitle(List(10) { PrescriptionLine("Médicament numéro $it") })
-        assertTrue(title.length <= 81 && title.endsWith("…"), title)
+    @Test fun defaultTitleIsWhole() {
+        // The screen cuts a long title in the middle (rule 30): the stored one has no ellipsis of its own.
+        val lines = List(10) { PrescriptionLine("Médicament numéro $it") }
+        val title = Prescriptions.defaultTitle(lines)
+        assertTrue(title.endsWith("Médicament numéro 9") && "…" !in title, title)
+        assertEquals("Ordonnance", Prescriptions.defaultTitle(emptyList()))
+    }
+
+    @Test fun aTitleStoredCutByAnOlderVersionIsWholeAgain() {
+        val lines = listOf("Lévothyrox 75 µg", "Paracétamol 1 g", "Vitamine D 100 000 UI", "Amoxicilline 500 mg", "Amoxicilline 1 g").map { PrescriptionLine(it) }
+        val whole = Prescriptions.defaultTitle(lines)
+        val cut = whole.take(80).trimEnd() + "…"
+        assertTrue(whole.length > 80 && Prescriptions.isDefaultTitle(cut, lines) && Prescriptions.isDefaultTitle(whole, lines))
+        val made = Clinical.create("p", ClinicalInput(Category.PRESCRIPTION, "", "2026-11-25", lines = lines), id = "o1")
+        assertEquals(whole, made.title)
+        val typed = made.copy(id = "o2", title = "Renouvellement de l'hiver…")
+        val state = Snapshot(profiles = listOf(Profile("p", "Patient fictif", "1980-01-01")), entries = listOf(made.copy(title = cut), typed))
+        val read = Prescriptions.wholeTitles(state)
+        assertEquals(listOf(whole, "Renouvellement de l'hiver…"), read.entries.map { it.title })
+        assertEquals(made, read.entries.first())
+        assertEquals(read, Prescriptions.wholeTitles(read))
     }
 
     private fun threeLines() = Clinical.create("p", ClinicalInput(Category.PRESCRIPTION, "", "2026-11-12", practitioner = "Dr Martin", lines = listOf(
@@ -214,10 +232,11 @@ class PrescriptionLinesTest {
         assertEquals("non renouvelable", Prescriptions.summary(PrescriptionLine("A", renewals = -3)))
     }
 
-    @Test fun defaultTitleDoesNotSplitASurrogatePair() {
-        val title = Prescriptions.defaultTitle(listOf(PrescriptionLine("x".repeat(66) + "\uD83D\uDC8A" + "yyy")))
-        assertTrue(title.endsWith("…"))
-        assertTrue(!title.dropLast(1).last().isHighSurrogate(), title)
+    @Test fun aCutTitleThatAvoidedASurrogatePairIsRecognised() {
+        val lines = listOf(PrescriptionLine("x".repeat(66) + "\uD83D\uDC8A" + "yyy"))
+        val whole = Prescriptions.defaultTitle(lines)
+        assertTrue(whole[79].isHighSurrogate())
+        assertTrue(Prescriptions.isDefaultTitle(whole.take(79) + "…", lines))
     }
 
     @Test fun durationGivesEndDate() {

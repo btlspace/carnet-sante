@@ -78,7 +78,7 @@ abstract class VaultDatabase : RoomDatabase() {
             links = dao.links().map { Link(it.dossierId, it.entryId) },
             sync = settings?.let { json.decodeFromString<SyncConfig>(it.sync) } ?: SyncConfig(),
             pendingDeletes = settings?.let { json.decodeFromString<List<PendingDelete>>(it.deletes) } ?: emptyList(),
-            directory = dao.directory().map { json.decodeFromString<DirectoryItem>(it.payload) }).withoutDanglingRelations().validate()
+            directory = dao.directory().map { json.decodeFromString<DirectoryItem>(it.payload) }).withoutDanglingRelations().let(Prescriptions::wholeTitles).validate()
     }
     suspend fun write(state: Snapshot) = withTransaction {
         state.validate(); val dao = dao()
