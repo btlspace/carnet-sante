@@ -73,7 +73,7 @@ object SleepDiaries {
         val lights = clocks.lightsOff?.let { lastBefore(it, onset ?: end, strict = onset == null) }
         val bed = clocks.bed?.let { lastBefore(it, lights ?: onset ?: end, strict = lights == null && onset == null) }
         val first = bed ?: lights ?: onset
-        require(first == null || Duration.between(first, end).toHours() < 24) { "Vérifiez les heures : la nuit dépasserait 24 heures." }
+        require(first == null || Duration.between(first, end).toHours() < 24) { "Vérifiez l'ordre des heures : coucher, extinction des lumières, endormissement, puis réveil, en moins de 24 heures." }
         val awakenings = clocks.awakenings.map { (a, b) ->
             val start = lastBefore(a, end, strict = true)
             require(onset == null || start > onset) { "Un réveil dans la nuit se place entre l'endormissement et le réveil." }
