@@ -529,7 +529,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             else {
                 val bytes = withContext(Dispatchers.IO) {
                     when (format) {
-                        "pdf" -> Documents.summaryPdf(state, selection)
+                        "pdf" -> Documents.blocksPdf(SummaryDoc.blocks(state, selection, LocalDate.now()), context)
                         // The clear PDFs are wiped once the export bytes are made.
                         "json" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Fhir.export(state, selection, pdfs).toString().toByteArray() } finally { pdfs.values.forEach { it.fill(0) } } }
                         "zip" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Exports.zip(state, selection, pdfs) } finally { pdfs.values.forEach { it.fill(0) } } }
@@ -550,7 +550,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         require(request.kinds.isNotEmpty() && !request.from.isAfter(request.to)) { "Choisissez au moins une catégorie et une période valide." }
         val state = repo.state.value; val zone = ZoneId.systemDefault(); val day = LocalDate.now(zone)
         when (format) {
-            "pdf" -> publish(withContext(Dispatchers.IO) { Documents.textPdf(JournalExport.lines(state, request, zone)) }, "journal-$day.pdf", "application/pdf")
+            "pdf" -> publish(withContext(Dispatchers.IO) { Documents.blocksPdf(JournalExport.lines(state, request, zone).map { PdfBlock.Text(it) }, context) }, "journal-$day.pdf", "application/pdf")
             "csv" -> {
                 val tables = JournalExport.csv(state, request, zone)
                 if (tables.size == 1) publish(tables.values.single().toByteArray(), "journal-$day.csv", "text/csv")

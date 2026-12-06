@@ -6,15 +6,6 @@ import fr.carnetsante.ui.HealthData
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** One element of a laid-out PDF; [fr.carnetsante.storage.Documents.blocksPdf] draws them. */
-sealed interface PdfBlock {
-    data class Title(val text: String) : PdfBlock
-    data class Heading(val text: String) : PdfBlock
-    data class Text(val text: String, val bold: Boolean = false, val muted: Boolean = false) : PdfBlock
-    data class Row(val label: String, val value: String, val bold: Boolean = false) : PdfBlock
-    data object Space : PdfBlock
-}
-
 /**
  * The summary PDF "for the doctor": identity, then fixed sections (allergies, current treatments, history, latest lab
  * report with its out-of-range results, vaccinations) taken from the profile's active records, then the detail of the
