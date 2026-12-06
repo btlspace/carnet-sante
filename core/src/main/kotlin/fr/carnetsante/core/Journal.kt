@@ -50,12 +50,18 @@ object Journal {
         return Entry(id, profileId, Category.MOOD, input.title.trim(), date, input.notes, input.practitioner, resource = resource)
     }
 
-    /** A sleep note is dated on the wake-up day only (no time), unlike a mood note. */
+    /**
+     * A sleep note is dated on the wake-up day only (no time), unlike a mood note. It carries the quality of the night, the
+     * hours of the sleep diary ([SleepDiaries]) as components, or both.
+     */
     private fun createSleep(profileId: String, input: ClinicalInput, id: String): Entry {
         val day = input.date.trim()
         require(day.length == 10 && runCatching { LocalDate.parse(day) }.isSuccess) { "Indiquez la date du réveil." }
         val level = input.value.trim().toIntOrNull()
-        require(level != null && Vocabulary.sleepQualities.any { it.code == "$level" }) { "Choisissez la qualité de la nuit." }
+        require(input.value.isBlank() || (level != null && Vocabulary.sleepQualities.any { it.code == "$level" })) { "Choisissez la qualité de la nuit." }
+        require(input.details.keys.all { it in SleepDiaries.keys }) { "Champ inconnu." }
+        val diary = SleepDiaries.components(input.details, LocalDate.parse(day))
+        require(level != null || diary.isNotEmpty()) { "Choisissez la qualité de la nuit ou notez au moins une heure." }
         val resource = buildJsonObject {
             put("resourceType", "Observation"); put("id", id)
             putJsonObject("subject") { put("reference", "Patient/$profileId") }
@@ -63,7 +69,8 @@ object Journal {
             putJsonArray("category") { add(coding(OBSERVATION_CATEGORY, "survey")) }
             put("code", coding(SYSTEM, "sleep-quality", "Qualité du sommeil"))
             put("effectiveDateTime", day)
-            put("valueInteger", level)
+            if (level != null) put("valueInteger", level)
+            if (diary.isNotEmpty()) putJsonArray("component") { diary.forEach { add(it) } }
             if (input.notes.isNotBlank()) putJsonArray("note") { add(buildJsonObject { put("text", input.notes) }) }
         }
         return Entry(id, profileId, Category.SLEEP, input.title.trim(), day, input.notes, input.practitioner, resource = resource)
@@ -144,9 +151,14 @@ object Journal {
         val n = (o["valueInteger"] as? JsonPrimitive)?.intOrNull
         if (n == null || Vocabulary.moodFactors.none { it.code == key }) null else key to n
     }.toMap()
-    fun details(entry: Entry): Map<String, String> = if (entry.category == Category.INTAKE) intakeDetails(entry) else factors(entry).mapValues { it.value.toString() }
-    /** "Prise · 1 comprimé", "Non prise", or the mood or sleep quality label. */
+    fun details(entry: Entry): Map<String, String> = when (entry.category) {
+        Category.INTAKE -> intakeDetails(entry)
+        Category.SLEEP -> SleepDiaries.details(entry)
+        else -> factors(entry).mapValues { it.value.toString() }
+    }
+    /** "Prise · 1 comprimé", "Non prise", or the mood or sleep quality label; "Carnet du sommeil" for a night with hours but no quality. */
     fun summary(entry: Entry): String = if (entry.category == Category.INTAKE) intakeDetails(entry).let { d ->
         when (d["intakeStatus"]) { "completed" -> listOfNotNull("Prise", d["dose"]).joinToString(" · "); "not-done" -> "Non prise"; else -> "" }
-    } else (if (entry.category == Category.SLEEP) Vocabulary.sleepQualities else Vocabulary.moodLevels).find { it.code == level(entry)?.toString() }?.label.orEmpty()
+    } else (if (entry.category == Category.SLEEP) Vocabulary.sleepQualities else Vocabulary.moodLevels).find { it.code == level(entry)?.toString() }?.label
+        ?: if (SleepDiaries.of(entry) != null) "Carnet du sommeil" else ""
 }
