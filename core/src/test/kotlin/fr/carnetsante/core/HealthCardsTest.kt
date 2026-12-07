@@ -186,6 +186,27 @@ class HealthCardsTest {
         assertEquals(key(true), key(false))
     }
 
+    @Test fun sameUrlTwiceIsRefused() {
+        val bundle = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                add(buildJsonObject { put("fullUrl", "resource:1"); putJsonObject("resource") { put("resourceType", "AllergyIntolerance"); putJsonObject("code") { put("text", "Pollen") } } })
+                add(buildJsonObject { put("fullUrl", "resource:1"); putJsonObject("resource") { put("resourceType", "MedicationStatement"); putJsonObject("medicationCodeableConcept") { put("text", "Doliprane") } } })
+            }
+        }
+        assertFailsWith<IllegalArgumentException> { HealthCards.withLastingKeys(bundle) }
+    }
+
+    @Test fun conceptWithoutCodeKeepsItsName() {
+        val allergy = Entry(profileId = "me", category = Category.ALLERGY, title = "Pollen", resource = buildJsonObject {
+            put("resourceType", "AllergyIntolerance"); putJsonObject("patient") { put("reference", "Patient/me") }
+            putJsonObject("code") { put("text", "Pollen de bouleau"); putJsonArray("coding") { add(buildJsonObject { put("system", "http://snomed.info/sct"); put("display", "Bouleau") }) } } })
+        val code = HealthCards.bundle(profile, listOf(allergy)).array("entry")[1].jsonObject.obj("resource").obj("code")
+        assertEquals("Pollen de bouleau", code.text("text"))
+        assertEquals("Bouleau", code.array("coding")[0].jsonObject.text("display"))
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })

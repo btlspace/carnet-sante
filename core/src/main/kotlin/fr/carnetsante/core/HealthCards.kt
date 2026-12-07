@@ -100,12 +100,13 @@ object HealthCards {
                 val ref = element.text("reference")
                 if (ref.startsWith("Patient/")) buildJsonObject { put("reference", "resource:0") } else null
             } else {
-                val hasCoding = element["coding"] is JsonArray && element.array("coding").isNotEmpty()
+                // Coded only when a coding carries a code: a system and a display alone do not name anything.
+                val hasCoding = element["coding"] is JsonArray && element.array("coding").any { (it as? JsonObject)?.text("code")?.isNotBlank() == true }
                 val out = linkedMapOf<String, JsonElement>()
                 element.forEach { (k, v) ->
                     if (top && k in dropped) return@forEach
                     if (!top && (k == "extension" || k == "note")) return@forEach   // notes stay private at any depth
-                    if (k == "display" && !top && element.text("system").isNotEmpty()) return@forEach   // Coding.display
+                    if (k == "display" && !top && element.text("system").isNotEmpty() && element.text("code").isNotBlank()) return@forEach   // Coding.display
                     if (k == "text" && hasCoding) return@forEach                                       // CodeableConcept.text, when coded
                     minify(v, false)?.let { out[k] = it }
                 }
@@ -246,7 +247,9 @@ object HealthCards {
         // A single Patient gets a fixed key: a corrected name or birth date must not change the key of every record
         // pointing to it (they would then conflict with the ones imported before).
         val onePatient = entries.count { it.obj("resource").text("resourceType") == "Patient" } == 1
-        val byUrl = entries.filter { it.text("fullUrl").startsWith("resource:") }.associateBy { it.text("fullUrl") }
+        val named = entries.filter { it.text("fullUrl").startsWith("resource:") }
+        require(named.map { it.text("fullUrl") }.toSet().size == named.size) { "Ce QR code est mal formé : deux ressources portent la même adresse." }
+        val byUrl = named.associateBy { it.text("fullUrl") }
         val keys = mutableMapOf<String, String>()
         val visiting = mutableSetOf<String>()
         fun key(url: String): String = keys[url] ?: run {
