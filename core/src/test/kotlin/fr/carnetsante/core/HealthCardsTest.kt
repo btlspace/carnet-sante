@@ -98,6 +98,14 @@ class HealthCardsTest {
         assertTrue(preview.patients.single().animal); assertEquals("Chat", preview.patients.single().species)
     }
 
+    @Test fun pdfFiledInARubricStaysOut() {
+        val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
+            put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })
+        val bundle = HealthCards.bundle(profile, state.entries + pdf)
+        assertEquals(state.entries.size + 1, bundle.array("entry").size)
+        Fhir.preview(HealthCards.read(HealthCards.qrText(HealthCards.jws(bundle, pub, 0, ::sign))).bundle)
+    }
+
     @Test fun absurdIssueDateIsDropped() {
         val b64 = Base64.getUrlEncoder().withoutPadding()
         val payload = """{"iss":"https://x.example","nbf":1e30,"vc":{"type":["${HealthCards.CARD_TYPE}"],"credentialSubject":{"fhirBundle":{"resourceType":"Bundle","type":"collection","entry":[]}}}}"""

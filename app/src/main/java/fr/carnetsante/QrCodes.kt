@@ -63,7 +63,8 @@ object QrCodes {
 
     /** The text of the QR code in [source], or null when none is found. */
     fun decode(source: LuminanceSource): String? = try {
-        MultiFormatReader().apply { setHints(hints) }.decode(BinaryBitmap(HybridBinarizer(source))).text
+        // The two-argument decode: the one-argument one resets the hints (QR only, TRY_HARDER, UTF-8).
+        MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(source)), hints).text
     } catch (_: NotFoundException) { null } catch (_: Exception) { null }
 
     /** The text of a QR code in a picture, or null. */

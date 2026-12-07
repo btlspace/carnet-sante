@@ -58,7 +58,7 @@ object HealthCards {
             }) }
         }
         // Two records that become identical once minified (same allergy entered twice) are written once.
-        val resources = (listOf(patient) + entries.map { e -> minify(withMedicationConcept(e)) as JsonObject }).distinct()
+        val resources = (listOf(patient) + entries.filter(::fits).map { e -> minify(withMedicationConcept(e)) as JsonObject }).distinct()
         return buildJsonObject {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") { resources.forEachIndexed { i, r -> add(buildJsonObject { put("fullUrl", "resource:$i"); put("resource", r) }) } }
@@ -76,6 +76,9 @@ object HealthCards {
         val name = e.title.ifBlank { r.obj("medicationReference").text("display") }.ifBlank { "Médicament" }
         return JsonObject(r - "medicationReference" + ("medicationCodeableConcept" to buildJsonObject { put("text", name) }))
     }
+
+    /** Whether [e] can go in a card: a clinical record, not a PDF filed in the rubric (a DocumentReference whose file stays in the vault). */
+    fun fits(e: Entry): Boolean = e.resource.text("resourceType") !in setOf("DocumentReference", "Binary", "List", "Provenance")
 
     /** Keys dropped from every resource: identity and narrative (IG), local extensions, links to other records, free notes. */
     private val dropped = setOf("id", "meta", "text", "extension", "modifierExtension", "contained", "identifier", "note",

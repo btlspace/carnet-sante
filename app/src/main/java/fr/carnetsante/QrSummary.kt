@@ -22,5 +22,5 @@ object QrSummary {
             Category.ALLERGY, Category.TREATMENT -> HealthData.current(state, profileId, c)
             else -> HealthData.records(state, profileId, c)
         }
-    }
+    }.filter { HealthCards.fits(it) }
 }

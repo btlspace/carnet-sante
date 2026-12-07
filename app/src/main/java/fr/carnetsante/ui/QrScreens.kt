@@ -148,7 +148,8 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
     LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
     var torch by remember { mutableStateOf(false) }
     var last by remember { mutableStateOf("") }
-    val onText: (String) -> Unit = { text -> if (text != last) { last = text; vm.scannedQr(text) } }
+    // A code is remembered only once the view model has taken it: one seen while busy is tried again on the next frame.
+    val onText: (String) -> Unit = { text -> if (text != last && vm.scannedQr(text)) last = text }
     Dialog(onDismissRequest = vm::closeScanner, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color(0xFF0F1A17))) {
             if (allowed) CameraPreview(torch, onText, Modifier.fillMaxSize())

@@ -532,8 +532,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * The text of a scanned QR code: a SMART Health Card or plain FHIR goes to the usual import preview, with the card
      * shown above it; anything else closes nothing and says why. Nothing is stored before the preview is confirmed.
      */
-    fun scannedQr(text: String) {
-        if (ui.value.busy || ui.value.preview != null) return
+    fun scannedQr(text: String): Boolean {
+        if (ui.value.busy || ui.value.preview != null || repository == null) return false
         runTask("Lecture du QR code…") {
             try {
                 val scanned = withContext(Dispatchers.Default) { HealthCards.read(text) }
@@ -544,6 +544,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 message(e.message ?: "Ce QR code ne peut pas être importé.")
             }
         }
+        return true
     }
     /** Opens « Résumé en QR code »; refused in the demo, like any export (rule 29). */
     fun openQrSummary() {
