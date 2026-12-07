@@ -16,6 +16,7 @@ object Feedback {
         Category.ALLERGY -> "Allergie enregistrée"
         Category.VACCINE -> "Vaccin enregistré"
         Category.CONDITION -> "Antécédent enregistré"
+        Category.FAMILY -> "Antécédent familial enregistré"
         Category.CONSULTATION -> "Consultation enregistrée"
         Category.EXAM -> "Examen enregistré"
         Category.DOCUMENT -> "Document enregistré"

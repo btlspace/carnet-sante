@@ -529,7 +529,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             else {
                 val bytes = withContext(Dispatchers.IO) {
                     when (format) {
-                        "pdf" -> Documents.summaryPdf(state, selection)
+                        "pdf" -> Documents.blocksPdf(SummaryDoc.blocks(state, selection, LocalDate.now()), context)
                         // The clear PDFs are wiped once the export bytes are made.
                         "json" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Fhir.export(state, selection, pdfs).toString().toByteArray() } finally { pdfs.values.forEach { it.fill(0) } } }
                         "zip" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Exports.zip(state, selection, pdfs) } finally { pdfs.values.forEach { it.fill(0) } } }
@@ -541,6 +541,25 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         } finally { password.fill('\u0000') }
     }
+    /** The health summary of [profileId] (mockup, rule 37) as a PDF handed to the file picker. */
+    fun exportSummary(profileId: String, options: SummaryDoc.Options) {
+        if (ui.value.demo) { message(DemoLimits.EXPORT); return }
+        runTask("Préparation de l'export…") { repo ->
+            val day = LocalDate.now()
+            publish(withContext(Dispatchers.IO) { Documents.blocksPdf(SummaryDoc.summary(repo.state.value, profileId, day, options), context) }, "resume-sante-$day.pdf", "application/pdf")
+        }
+    }
+    /** Shows the health summary as it would be exported, in the viewer of the app: nothing leaves the vault. */
+    fun previewSummary(profileId: String, options: SummaryDoc.Options) = runTask("Préparation de l'aperçu…") { repo ->
+        val bytes = withContext(Dispatchers.IO) { Documents.blocksPdf(SummaryDoc.summary(repo.state.value, profileId, LocalDate.now(), options), context) }
+        val closed = CompletableDeferred<Unit>(); viewerClosed = closed
+        try {
+            Documents.withTemporaryPdf(context, bytes) { file ->
+                mutableUi.update { it.copy(viewer = file) }
+                closed.await()
+            }
+        } finally { bytes.fill(0); viewerClosed = null; mutableUi.update { it.copy(viewer = null) } }
+    }
     /** Mood (and later sleep and doses) of the period, as one PDF or as CSV: one file for one kind of note, a ZIP for several. */
     fun exportJournal(request: JournalExportRequest, format: String) {
         if (ui.value.demo) { message(DemoLimits.EXPORT); return }
@@ -550,7 +569,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         require(request.kinds.isNotEmpty() && !request.from.isAfter(request.to)) { "Choisissez au moins une catégorie et une période valide." }
         val state = repo.state.value; val zone = ZoneId.systemDefault(); val day = LocalDate.now(zone)
         when (format) {
-            "pdf" -> publish(withContext(Dispatchers.IO) { Documents.textPdf(JournalExport.lines(state, request, zone)) }, "journal-$day.pdf", "application/pdf")
+            "pdf" -> publish(withContext(Dispatchers.IO) { Documents.blocksPdf(JournalDoc.blocks(state, request, zone, day), context) }, "journal-$day.pdf", "application/pdf")
             "csv" -> {
                 val tables = JournalExport.csv(state, request, zone)
                 if (tables.size == 1) publish(tables.values.single().toByteArray(), "journal-$day.csv", "text/csv")

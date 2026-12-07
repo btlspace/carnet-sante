@@ -57,6 +57,19 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
                             Text(profileFacts(profile).ifEmpty { "Date de naissance non renseignée" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    // Masked until asked for: the screen may be seen by someone else (rule 37).
+                    if (profile.nir.isNotEmpty()) {
+                        var shown by remember(profile.id) { mutableStateOf(false) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Numéro de sécurité sociale", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(if (shown) Nir.format(profile.nir) else Nir.masked(profile.nir), style = MaterialTheme.typography.bodyLarge)
+                            }
+                            IconButton(onClick = { shown = !shown }, modifier = Modifier.size(48.dp)) {
+                                Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (shown) "Masquer le numéro de sécurité sociale" else "Afficher le numéro de sécurité sociale")
+                            }
+                        }
+                    }
                     OutlinedButton(onClick = { onEditProfile(profile) }, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Modifier le profil")
                     }
