@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Résumé de santé (PDF)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+.p{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#fff;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;font-size:10px;line-height:14px;padding:40px 40px 0}
+.p *{box-sizing:border-box}
+.p h2{margin:18px 0 0;padding-bottom:5px;border-bottom:1px solid #0B6B58;font-size:11px;line-height:14px;font-weight:700;color:#0B6B58}
+.p table{width:515px;border-collapse:collapse;table-layout:fixed}
+.p th{text-align:left;font-size:8px;line-height:12px;font-weight:600;color:#55635E;padding:6px 8px 3px 0;vertical-align:bottom}
+.p td{padding:5px 8px 5px 0;border-top:0.5px solid #DCE4E0;vertical-align:top}
+.p tbody tr:first-child td{border-top:0.5px solid #AEBAB5}
+.p td:first-child{font-weight:600}
+.p .m{color:#55635E}
+</style>
+</helmet>
+<div class="p" style="width: 595px; height: 842px">
+
+  <div style="display: flex; align-items: flex-end; gap: 24px; padding-bottom: 12px; border-bottom: 1.5px solid #0B6B58">
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">Camille Martin</h1>
+      <div style="margin-top: 2px">Née le 14 mars 1987 · 39 ans · Féminin</div>
+      <div>N° de sécurité sociale : 2 87 03 75 116 042 31</div>
+    </div>
+    <div style="text-align: right">
+      <div style="font-size: 11px; font-weight: 700; color: #0B6B58">Résumé de santé</div>
+      <div class="m">Édité le 6 déc. 2026</div>
+    </div>
+  </div>
+
+  <h2>Allergies</h2>
+  <table><thead><tr><th scope="col" style="width: 28%">Allergène</th><th scope="col" style="width: 30%">Réaction</th><th scope="col" style="width: 22%">Gravité</th><th scope="col" style="width: 20%">Depuis</th></tr></thead><tbody><tr><td style="color: #B3400E; font-weight: 700">Pénicilline</td><td>Urticaire</td><td style="color: #B3400E; font-weight: 700">Élevée</td><td>2009</td></tr></tbody></table>
+  <h2>Traitements en cours</h2>
+  <table><thead><tr><th scope="col" style="width: 28%">Médicament</th><th scope="col" style="width: 30%">Posologie</th><th scope="col" style="width: 22%">Depuis</th><th scope="col" style="width: 20%">Prescrit par</th></tr></thead><tbody><tr><td>Lévothyrox 75 µg</td><td>1 comprimé le matin à jeun</td><td>mars 2020</td><td>Dr Lefèvre</td></tr><tr><td>Vitamine D 100 000 UI</td><td>1 ampoule tous les 3 mois</td><td>oct. 2025</td><td>Dr Lefèvre</td></tr></tbody></table>
+  <h2>Antécédents médicaux</h2>
+  <table><thead><tr><th scope="col" style="width: 28%">Antécédent</th><th scope="col" style="width: 30%">Nature</th><th scope="col" style="width: 22%">Depuis</th><th scope="col" style="width: 20%">État</th></tr></thead><tbody><tr><td>Hypothyroïdie</td><td>Maladie chronique</td><td>mars 2020</td><td>Actuel</td></tr><tr><td>Appendicectomie</td><td>Opération</td><td>1998</td><td>Passé</td></tr></tbody></table>
+  <h2>Antécédents familiaux</h2>
+  <table><thead><tr><th scope="col" style="width: 28%">Maladie</th><th scope="col" style="width: 30%">Membre de la famille</th><th scope="col" style="width: 22%">Âge au diagnostic</th><th scope="col" style="width: 20%"></th></tr></thead><tbody><tr><td>Diabète de type 2</td><td>Père</td><td>52 ans</td><td></td></tr><tr><td>Cancer du sein</td><td>Grand-mère maternelle</td><td>Vers 60 ans</td><td>Décédée de cette maladie</td></tr></tbody></table>
+  <h2>Vaccins</h2>
+  <table><thead><tr><th scope="col" style="width: 28%">Vaccin</th><th scope="col" style="width: 30%">Date</th><th scope="col" style="width: 22%">Dose</th><th scope="col" style="width: 20%">Prochain rappel</th></tr></thead><tbody><tr><td>Diphtérie, tétanos, poliomyélite</td><td>14 oct. 2026</td><td>Rappel</td><td>14 oct. 2046</td></tr><tr><td>Grippe saisonnière</td><td>3 nov. 2026</td><td></td><td></td></tr><tr><td>Covid-19</td><td>12 janv. 2024</td><td>3e dose</td><td></td></tr></tbody></table>
+
+  <div style="margin-top: auto; padding: 8px 0 22px; border-top: 0.5px solid #AEBAB5; display: flex; gap: 24px; font-size: 8px; line-height: 12px; color: #55635E">
+    <span style="flex: 1">Informations saisies par la personne ou importées dans son carnet. Ce document n'est pas un avis médical.</span>
+    <span>Carnet santé · Camille Martin · 1/1</span>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":595,"height":842}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

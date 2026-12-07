@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Quitter la démo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.feat{display:flex;align-items:center;gap:16px;padding:10px 16px;min-height:64px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border-radius:28px;font-size:16px;font-weight:700}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px">
+  <header class="bar" style="padding: 0 4px 0 16px">
+    <span style="display: flex; align-items: center; gap: 10px; flex: 1"><span class="av">CM</span><span><span style="font-size: 15px; font-weight: 600; line-height: 20px; display: block">Camille Martin</span><span class="d">39 ans</span></span></span>
+    <span class="ib"></span><span class="ib"></span><span class="ib"></span>
+  </header>
+  <div style="display: flex; align-items: center; gap: 12px; margin: 0 16px 4px; padding: 4px 4px 4px 16px; min-height: 56px; border-radius: 16px; background: #14211D; color: #fff"><svg class="i" style="color: #9FDCCB" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.4-2.6L14 9.5V3"/><path d="M7.5 15h9"/></svg><span style="flex: 1; font-size: 15px; font-weight: 700">Mode démo</span><span style="height: 48px; padding: 0 18px; border-radius: 24px; background: #fff; color: #14211D; font-size: 14px; font-weight: 700; display: flex; align-items: center">Quitter</span></div>
+  <div style="padding: 4px 24px"><div style="font-size: 28px; line-height: 36px; font-weight: 700">Bonjour Camille</div><div class="d" style="font-size: 15px; line-height: 22px">Mercredi 2 décembre · carnet d'exemple</div></div>
+  <div style="position: absolute; inset: 0; background: rgba(20, 33, 29, 0.48)" aria-hidden="true"></div>
+  <section role="dialog" aria-modal="true" aria-labelledby="qt" style="position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 28px 28px 0 0; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <span style="width: 32px; height: 4px; border-radius: 2px; background: #7C8984; margin: 12px auto 4px" aria-hidden="true"></span>
+    <h2 id="qt" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">Quitter la démo ?</h2>
+    <p style="margin: 0; font-size: 16px; line-height: 24px; color: #55635E">Le carnet d'exemple de Camille, Léo et Filou est effacé de ce téléphone, avec ce que vous y avez ajouté.</p>
+    <div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-radius: 16px; background: #EAF1EE"><svg class="i ico" style="margin-top: 2px" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span style="flex: 1; font-size: 14px; line-height: 20px">Rien n'est sorti de la démo : aucun export, aucun échange avec Health Connect, aucune notification de rappel. Votre carnet n'a pas été touché.</span></div>
+    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+      <a class="btn" href="Bienvenue.dc.html" style="height: 56px; background: #0B6B58; color: #fff">Commencer mon carnet</a>
+      <a class="btn" href="DemoAccueil.dc.html" style="height: 48px; color: #0B6B58; font-size: 15px">Rester dans la démo</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 16px;flex:none}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:18px 24px 8px}
+.chipi{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.sub{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:72px;margin:0 16px}
+.sub+.sub{margin-top:8px}
+.sub .v{display:block;font-size:20px;line-height:26px;font-weight:700}
+.sub svg.sp{width:92px;height:32px;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1200px">
+
+  <header class="bar">
+    <a href="MenuProfil.dc.html" style="display: flex; align-items: center; gap: 10px; height: 48px; border: 0; background: none; padding: 0; flex: 1; text-align: left" aria-label="Changer de profil, Camille Martin">
+      <span class="av">CM</span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; line-height: 20px; display: flex; align-items: center; gap: 4px">Camille Martin<svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><span class="d">39 ans</span></span>
+    </a>
+    <a class="ib" href="Recherche.dc.html" aria-label="Rechercher dans le carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a>
+    <button class="ib" aria-label="Exporter l'humeur, le sommeil et les prises"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
+    <button class="ib" aria-label="Verrouiller le carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+  </header>
+
+  <div style="display: flex; align-items: center; padding: 4px 24px 0 24px">
+    <div style="flex: 1">
+      <h1 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em">Suivi</h1>
+      <div class="d" style="font-size: 15px; line-height: 22px">Ce qui évolue dans le temps</div>
+    </div>
+  </div>
+
+  <h2 class="sec">Au quotidien</h2>
+  <a class="card sub" href="#">
+    <span class="chipi" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Humeur · 30 jours</span><span class="v">Plutôt bien</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><path d="M2 20 14 16 26 22 38 12 50 15 62 10 74 14 90 9" fill="none" stroke="#6B4500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="card sub" href="Sommeil.dc.html">
+    <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Sommeil · cette nuit</span><span class="v">7 h 12</span><span class="d">Note : réveillée deux fois</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><path d="M2 14 14 20 26 12 38 18 50 10 62 16 74 13 90 17" fill="none" stroke="#4A3B7A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="card sub" href="#">
+    <span class="chipi" style="background: #EAF1EE; color: #0B6B58"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Prises · 7 jours</span><span class="v">13 sur 14 prévues</span><span class="d">et 2 hors programme</span></span>
+    <svg class="sp" viewBox="0 0 92 32" role="img" aria-label="Prises prises chaque jour : 2, 2, 2, 1, 2, 2, 2"><g fill="#0B6B58"><rect x="2" y="4" width="9" height="26" rx="2"/><rect x="15" y="4" width="9" height="26" rx="2"/><rect x="28" y="4" width="9" height="26" rx="2"/><rect x="41" y="17" width="9" height="13" rx="2"/><rect x="54" y="4" width="9" height="26" rx="2"/><rect x="67" y="4" width="9" height="26" rx="2"/><rect x="80" y="4" width="9" height="26" rx="2"/></g></svg>
+  </a>
+
+  <h2 class="sec">Signes vitaux</h2>
+  <a class="card sub" href="#">
+    <span class="chipi" style="background: #FBDAD6; color: #8C1D18"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Tension · hier</span><span class="v">124 / 78 mmHg</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><path d="M2 18 14 14 26 19 38 12 50 16 62 11 74 15 90 13" fill="none" stroke="#8C1D18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="card sub" href="#">
+    <span class="chipi" style="background: #FBDAD6; color: #8C1D18"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Fréquence cardiaque · aujourd'hui</span><span class="v">64 bpm</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><path d="M2 16 14 18 26 12 38 17 50 14 62 19 74 13 90 16" fill="none" stroke="#8C1D18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="card sub" href="Glycemie.dc.html">
+    <span class="chipi" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Glycémie · 28 nov.</span><span class="v">0,96 g/L</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><path d="M2 17 14 16 26 18 38 15 50 16 62 14 74 16 90 15" fill="none" stroke="#1D4A73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+
+  <h2 class="sec">Activité</h2>
+  <a class="card sub" href="#">
+    <span class="chipi" style="background: #DCEDC8; color: #2E5212"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Pas · aujourd'hui</span><span class="v">6 240</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><path d="M2 20 14 12 26 22 38 8 50 18 62 10 74 14 90 9" fill="none" stroke="#2E5212" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="card sub" href="#">
+    <span class="chipi" style="background: #DCEDC8; color: #2E5212"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.51a2 2 0 1 1-2.83-2.82l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.37-6.36a2 2 0 1 1 2.83 2.82l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Séances · dim. 29 nov.</span><span class="v">Course à pied · 45 min</span></span>
+  </a>
+
+  <p class="d" style="margin: 16px 24px 88px">Le poids et la taille sont dans le profil.</p>
+
+  <button style="position: absolute; right: 16px; bottom: 96px; height: 56px; padding: 0 20px 0 16px; border: 0; border-radius: 16px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 16px rgba(11,107,88,.28)">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter
+  </button>
+
+  <nav class="nav" aria-label="Navigation principale" style="margin-top: auto; height: 80px; display: flex; background: #fff; border-top: 1px solid #DCE4E0; flex: none">
+    <a href="Main.dc.html"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>Accueil</a>
+    <a href="Suivi.dc.html" aria-current="page" style="color: #0A4A3D; font-weight: 700"><span style="background: #D6EEE7"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>Suivi</a>
+    <a href="Carnet.dc.html"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M12 7v6M9 10h6"/></svg></span>Carnet</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

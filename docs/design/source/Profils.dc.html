@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nouveau profil animal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 12px 0 4px;gap:4px;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff;font-size:15px;font-weight:600}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.f{display:flex;flex-direction:column;gap:6px}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%}
+.seg{display:flex;height:44px;border:1px solid #7C8984;border-radius:22px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.ic{width:52px;height:52px;border-radius:26px;border:1px solid #DCE4E0;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;padding:0}
+.ic.on{border:2px solid #0B6B58;background:#D6EEE7}
+.note{border-radius:12px;background:#EAF1EE;padding:12px 14px;font-size:14px;line-height:20px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px">
+
+  <header class="bar">
+    <a class="ib" href="Main.dc.html" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
+    <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouveau profil</h1>
+    <button class="save">Enregistrer</button>
+  </header>
+
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 12px 16px 0">
+    <div style="display: flex; align-items: center; gap: 16px">
+      <span style="width: 64px; height: 64px; border-radius: 32px; background: #D6EEE7; display: flex; align-items: center; justify-content: center; font-size: 33px" aria-hidden="true">🐱</span>
+      <span><span style="display: block; font-size: 20px; line-height: 26px; font-weight: 700">Filou</span><span class="d" style="font-size: 14px">Chat · 4 ans</span></span>
+    </div>
+
+    <div class="seg" role="group" aria-label="Type de profil">
+      <button aria-pressed="false">Personne</button>
+      <button class="on" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Animal</button>
+    </div>
+    <p class="d" style="margin: -4px 0 0">Un animal a ses propres médicaments et ses propres soignants (vétérinaires, cliniques), séparés de ceux des personnes.</p>
+
+    <div class="f"><label for="nom">Nom</label><input class="in" id="nom" value="Filou"></div>
+    <div class="f"><label for="esp">Espèce <span style="font-weight: 400; color: #55635E">(facultatif)</span></label><input class="in" id="esp" value="Chat"></div>
+
+    <div class="f" role="group" aria-labelledby="lic"><span class="lab" id="lic">Icône</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button class="ic" aria-pressed="false" aria-label="Initiales" style="font-size: 14px; font-weight: 600">F</button>
+        <button class="ic" aria-pressed="false">🐶</button>
+        <button class="ic on" aria-pressed="true">🐱</button>
+        <button class="ic" aria-pressed="false">🐰</button>
+        <button class="ic" aria-pressed="false">🐹</button>
+        <button class="ic" aria-pressed="false">🐴</button>
+        <button class="ic" aria-pressed="false">🦜</button>
+        <button class="ic" aria-pressed="false">🐢</button>
+        <button class="ic" aria-pressed="false">🐾</button>
+      </div>
+    </div>
+
+    <div class="f"><label for="sexe">Sexe <span style="font-weight: 400; color: #55635E">(facultatif)</span></label><select class="in" id="sexe"><option>Mâle</option><option>Femelle</option><option>Inconnu</option></select></div>
+
+    <div class="note">Sur un profil animal, l'Accueil n'affiche ni l'humeur ni la nuit, et le Suivi n'a pas de cartes Humeur et Sommeil dans « Au quotidien » (le sommeil mesuré par un appareil reste sous « Activité »). Les alertes, les prises, les ajouts et les mesures restent.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

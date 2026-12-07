@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bilan annuel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 8px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:60px}
+.row+.row,.blk+.blk{border-top:1px solid #E9EFEC}
+.blk{padding:14px 16px 16px}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.v small{font-size:13px;font-weight:500;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:20px 24px 8px}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;background:#FCEBE1;color:#B3400E;font-size:13px;font-weight:600}
+.tag .i{width:14px;height:14px;stroke-width:2.4}
+.rng{position:relative;height:6px;border-radius:3px;background:#E3EAE7}
+.rng i{position:absolute;top:0;bottom:0;border-radius:3px;background:#2E8B76}
+.rng b{position:absolute;top:-4px;width:14px;height:14px;margin-left:-7px;border-radius:7px;border:2px solid #fff;background:#B3400E}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1120px">
+
+  <header class="bar">
+    <a class="ib" href="Biologie.dc.html" aria-label="Retour à la biologie"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1"></div>
+    <a class="ib" href="SaisieBilan.dc.html" aria-label="Modifier le bilan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg></a>
+    <button class="ib" aria-label="Supprimer le bilan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  </header>
+
+  <div style="padding: 0 24px 4px">
+    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #D6E7FA; color: #1D4A73; display: flex; align-items: center; justify-content: center"><svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg></span><span style="font-size: 14px; font-weight: 600; color: #0B6B58">Bilan biologique</span></div>
+    <h1 style="margin: 2px 0 4px; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em">Bilan annuel</h1>
+    <div style="font-size: 15px; line-height: 22px; color: #55635E">12 novembre 2026 · Laboratoire Bio Centre</div>
+    <div style="display: flex; gap: 8px; margin-top: 12px">
+      <span class="tag" style="background: #EAF1EE; color: #14211D; padding: 0 10px; height: 28px; border-radius: 14px">8 résultats</span>
+      <span class="tag" style="padding: 0 10px; height: 28px; border-radius: 14px">2 hors normes</span>
+    </div>
+  </div>
+
+  <h2 class="sec">Hors normes</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="blk" href="Glycemie.dc.html" style="display: block">
+      <span style="display: flex; align-items: flex-start; gap: 8px">
+        <span class="t" style="flex: 1">Glycémie à jeun</span>
+        <span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Élevé</span>
+        <span class="v" style="color: #B3400E">1,12 <small style="color: #B3400E">g/L</small></span>
+      </span>
+      <span class="rng" style="display: block; margin-top: 14px" role="img" aria-label="1,12 g/L, au-dessus de la norme 0,70 à 1,05"><i style="left: 25%; width: 43.75%"></i><b style="left: 77.5%"></b></span>
+      <span class="d" style="display: block; margin-top: 8px">Norme : 0,70 – 1,05 g/L</span>
+    </a>
+    <a class="blk" href="#" style="display: block">
+      <span style="display: flex; align-items: flex-start; gap: 8px">
+        <span class="t" style="flex: 1">Cholestérol LDL</span>
+        <span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Élevé</span>
+        <span class="v" style="color: #B3400E">1,62 <small style="color: #B3400E">g/L</small></span>
+      </span>
+      <span class="rng" style="display: block; margin-top: 14px" role="img" aria-label="1,62 g/L, juste au-dessus de la norme, inférieure à 1,60"><i style="left: 0; width: 66.7%"></i><b style="left: 68.5%"></b></span>
+      <span class="d" style="display: block; margin-top: 8px">Norme : &lt; 1,60 g/L</span>
+    </a>
+  </div>
+
+  <h2 class="sec">Dans les normes</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">Hémoglobine</span><span class="d">Norme : 13 – 17 g/dL</span></span><span class="v">13,4 <small>g/dL</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">Leucocytes</span><span class="d">Norme : 4 – 10 G/L</span></span><span class="v">6,2 <small>G/L</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">Plaquettes</span><span class="d">Norme : 150 – 400 G/L</span></span><span class="v">245 <small>G/L</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">Ferritine</span><span class="d">Norme : 30 – 300 µg/L</span></span><span class="v">85 <small>µg/L</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">CRP</span><span class="d">Norme : &lt; 5 mg/L</span></span><span class="v">&lt; 0,5 <small>mg/L</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">Sérologie toxoplasmose (IgG)</span><span class="d">Résultat qualitatif</span></span><span class="v">Négatif</span></a>
+  </div>
+
+  <h2 class="sec">Informations</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="row"><span style="flex: 1"><span class="d" style="display: block">Professionnel</span><span class="t" style="font-weight: 500">Laboratoire Bio Centre</span></span></div>
+        <a class="row" href="#" style="color: #0B6B58"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg><span class="t" style="flex: 1">Ajouter à un dossier de suivi</span></a>
+  </div>
+
+  <a href="#" style="align-self: flex-start; margin: 8px 12px 0; height: 48px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #55635E; text-decoration: underline">Voir les données techniques (FHIR)</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1120}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

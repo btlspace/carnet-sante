@@ -1,27 +1,116 @@
 # Carnet Santé
 
-Carnet de santé familial pour **Android 12+**, en français, écrit en Kotlin et Jetpack Compose. Fonctionnement local, sans compte ni serveur.
+**Le carnet de santé de toute la famille, chiffré, sur votre téléphone.** Mesures, traitements, rendez-vous, analyses, humeur et sommeil, pour vous, vos enfants et vos animaux. Sans compte, sans serveur, sans publicité.
 
-## Fonctions
+Application Android 12+ libre (GPL-3.0-or-later), en français, écrite en Kotlin et Jetpack Compose.
 
-- Coffre commun protégé par biométrie forte ou code système ; profils parent/enfant séparés.
-- Saisie de mesures, biologie numérique, traitements, prescriptions déclarées, allergies, vaccins, antécédents, consultations et examens.
-- Suivi de grossesse : une grossesse en cours se note avec une seule date (dernières règles, début de grossesse ou terme prévu) ; l'application calcule le terme et l'avancement en semaines d'aménorrhée, et propose le calendrier des étapes du suivi en France (source : service-public.gouv.fr), à relier aux rendez-vous et aux éléments du carnet. Ce sont des repères, sans conseil médical, sans rappel ni alerte de retard.
-- PDF chiffrés, lecteur intégré, classement et dossiers de suivi avec liens multiples.
-- Trois onglets, l'application s'ouvre sur le premier : **Accueil** (ce qui demande une action : stocks bas, résultats hors normes récents, rappels de vaccins, notifications coupées, sauvegarde ; les prises du jour, l'humeur et la nuit dernière ; quatre boutons d'ajout ; les dernières mesures en un coup d'œil), **Suivi** (ce qui évolue dans le temps : humeur, sommeil et prises au quotidien, puis une fiche par type de mesure avec dernière valeur, courbe, statistiques et historique ; activité à part), **Carnet** (dossier médical par rubrique : consultations, vaccins, allergies, antécédents, traitements, ordonnances, analyses, examens, documents ; une carte « Dossiers de suivi » y ouvre les dossiers de suivi). Sur l'accueil de Suivi ou de Carnet, le bouton retour revient à Accueil. Le nom en haut de l'écran ouvre le menu du profil : le profil affiché (**Voir le profil** : identité, poids, taille, IMC, Health Connect, suppression), les autres profils à toucher pour changer, « Ajouter un profil », puis **Réglages** (sauvegarde, sécurité, rappels, Health Connect, thème, à propos). Sans profil, l'écran d'accueil propose « Créer un profil » et « Réglages et sauvegardes » (restauration d'une sauvegarde, import).
-- Suivi : humeur (smiley et curseurs), notes de sommeil reliées aux nuits Health Connect, export PDF ou CSV par jour, semaine ou mois.
-- Prises de médicaments ponctuelles ou en réponse à un rappel quotidien discret ; export par période.
-- Les mesures lues en double dans Health Connect (même mesure écrite par deux applications, séances qui se chevauchent) ne sont affichées qu'une fois ; le coffre conserve tous les enregistrements.
-- Import FHIR R4 JSON avec aperçu et affectation des patients. Une seule page « Exporter », rangée par destinataire : pour un soignant (résumé de santé d'une page, carnet détaillé, humeur, sommeil et prises), pour un autre logiciel (FHIR/JSON, CSV, ZIP avec pièces jointes) et la sauvegarde chiffrée. Le résumé de santé tient sur une page A4 : allergies, traitements en cours, antécédents médicaux, antécédents familiaux et vaccins, avec le numéro de sécurité sociale si vous l'avez renseigné et laissé coché. Le carnet détaillé donne les rubriques et la période choisies, après les résultats hors normes du dernier bilan ; exporté depuis un dossier de suivi, il ne contient que les fiches de ce dossier. Tous les PDF partagent la même mise en page (en-tête d'identité, tableaux, pied de page numéroté).
-- Antécédents familiaux (maladie, membre de la famille, âge au diagnostic) et numéro de sécurité sociale facultatif sur le profil, vérifié par sa clé et masqué à l'écran.
-- Sauvegarde complète `.csbk` chiffrée par phrase secrète, écrite et lue en flux (format `CSBK0002`, les sauvegardes `CSBK0001` restent restaurables) ; restauration sur un autre appareil. Une ligne d'Accueil propose la sauvegarde dès le premier profil, insiste après 30 jours avec au moins une modification depuis la dernière sauvegarde, ou après 20 modifications (« Plus tard » la masque 7 jours) ; la date de la dernière sauvegarde figure dans les réglages.
-- Health Connect : poids, taille, tension, fréquence cardiaque, glycémie, SpO₂, température, pas, sommeil et activité. Lecture/écriture par type, après déverrouillage et pour un seul profil associé. Pas et fréquence cardiaque sont conservés en un résumé par jour ; les pas publiés par l'application elle-même sont soustraits.
+<p align="center">
+  <img src="docs/captures/01-accueil.png" width="240" alt="Accueil : ce qui demande une action et les prises du jour">
+  <img src="docs/captures/03-suivi.png" width="240" alt="Suivi : humeur, sommeil, prises et mesures dans le temps">
+  <img src="docs/captures/04-carnet.png" width="240" alt="Carnet : l'essentiel à montrer à un soignant et les rubriques">
+</p>
 
-L'OCR et le LLM locaux sont réservés à une prochaine étape. Aucun modèle ni appel à un service d'IA n'est inclus.
+<p align="center"><sub>Captures prises en mode démo : Camille, Léo et Filou sont fictifs.</sub></p>
+
+> Carnet Santé aide à garder une trace. Il ne pose pas de diagnostic et ne remplace pas l'avis d'un professionnel de santé.
+
+## Sommaire
+
+- [Ce que fait l'application](#ce-que-fait-lapplication)
+- [Vos données restent chez vous](#vos-données-restent-chez-vous)
+- [Installer](#installer)
+- [Compiler et tester](#compiler-et-tester)
+- [Interopérabilité et limites](#interopérabilité-et-limites)
+- [Design](#design)
+- [Contribuer](#contribuer) · [Licence](#licence)
+
+## Ce que fait l'application
+
+L'application tient en trois onglets. Le nom en haut de l'écran ouvre le menu du profil (changer de profil, voir le profil, réglages) ; la loupe cherche dans tout le carnet ; l'icône de partage mène à la page **Exporter**.
+
+### Accueil : ce qui compte aujourd'hui
+
+- **À surveiller** : stock de médicament bientôt épuisé, résultats hors normes récents, rappels de vaccins, notifications coupées, sauvegarde à faire.
+- **Aujourd'hui** : les prises du jour à confirmer en un toucher, l'humeur du jour, la nuit dernière.
+- **À venir** : les rendez-vous pris et ceux à prendre, avec ce qu'il faut préparer.
+- Des boutons d'ajout rapide (prise, mesure, document…) et les dernières mesures en un coup d'œil.
+
+### Suivi : ce qui évolue dans le temps
+
+- **Humeur** : un smiley, des curseurs (stress, anxiété, fatigue, énergie, ennui, irritabilité) et une note.
+- **Sommeil** : les nuits de Health Connect, avec une note et un commentaire par nuit.
+- **Prises** : « 11 sur 13 prévues », les prises hors programme à part.
+- **Mesures** : poids, taille, tension, fréquence cardiaque, glycémie, SpO₂, température, pas et activité, chacune avec sa courbe, ses statistiques et son historique. Les unités suivent celles du pays du téléphone et se changent dans les réglages.
+
+<p align="center">
+  <img src="docs/captures/05-humeur.png" width="240" alt="Saisie de l'humeur">
+  <img src="docs/captures/06-sommeil.png" width="240" alt="Liste des nuits">
+  <img src="docs/captures/02-accueil-bas.png" width="240" alt="Prises du jour sur l'Accueil">
+</p>
+
+### Carnet : le dossier médical
+
+- **L'essentiel** à montrer à un soignant : allergies, traitements en cours, antécédents.
+- **Rubriques** : consultations, vaccins, allergies, antécédents (dont familiaux), traitements, ordonnances, analyses biologiques, examens, documents PDF chiffrés avec lecteur intégré.
+- **Médicaments** : une page par médicament réunit ses traitements, ses prises, son stock et ses ordonnances. Les rappels de prise sont discrets par défaut (sans nom de médicament).
+- **Répertoire** des soignants et établissements : appel, itinéraire, lien de prise de rendez-vous, carte de visite (vCard).
+- **Dossiers de suivi** pour regrouper ce qui concerne un même problème de santé, et des liens entre les éléments (une ordonnance et ses médicaments, une consultation et son compte rendu).
+- **Historique** daté de tout le carnet, avec un sélecteur de date pour remonter vite dans le temps.
+- **Suivi de grossesse** : une seule date suffit (dernières règles, début de grossesse ou terme prévu) ; l'application calcule le terme et les semaines d'aménorrhée et propose le calendrier des étapes du suivi en France (source : service-public.gouv.fr), à relier aux rendez-vous. Ce sont des repères, sans conseil médical.
+
+<p align="center">
+  <img src="docs/captures/07-medicament.png" width="240" alt="Page d'un médicament">
+  <img src="docs/captures/08-soignant.png" width="240" alt="Fiche d'un soignant">
+  <img src="docs/captures/12-grossesse.png" width="240" alt="Suivi de grossesse">
+</p>
+
+### Toute la famille, animaux compris
+
+Un profil par personne : adulte, enfant ou animal. Un animal a ses vétérinaires et ses médicaments, et une icône emoji au choix. On passe d'un profil à l'autre depuis le nom en haut de l'écran.
+
+### Exporter et partager avec un soignant
+
+Une seule page **Exporter**, rangée par destinataire :
+
+- **Pour un soignant** : un **résumé de santé** d'une page A4 (allergies, traitements, antécédents personnels et familiaux, vaccins, numéro de sécurité sociale si vous le souhaitez), le carnet détaillé par rubrique et par période, l'humeur, le sommeil et les prises. Tous les PDF partagent la même mise en page.
+- **Pour un autre logiciel** : FHIR R4 (JSON), CSV, ZIP avec les pièces jointes.
+- **Sauvegarde** complète chiffrée par phrase secrète, restaurable sur un autre téléphone. L'Accueil rappelle de la faire.
+
+<p align="center">
+  <img src="docs/captures/09-exporter.png" width="240" alt="Page Exporter">
+  <img src="docs/captures/10-menu-profil.png" width="240" alt="Menu du profil : Camille, Léo et Filou">
+  <img src="docs/captures/13-accueil-sombre.png" width="240" alt="Accueil en thème sombre">
+</p>
+
+### Et aussi
+
+- **Health Connect** (facultatif) : lecture et écriture par type de mesure, pour un seul profil associé ; les doublons entre applications ne sont affichés qu'une fois.
+- **Widgets d'écran d'accueil** : accès rapide (mesure, prise, document, recherche), humeur du jour, prises du jour. Ils n'ouvrent jamais le coffre.
+- **Mode démo** : dès le premier lancement, « Essayer avec des données fictives » ouvre un carnet d'exemple (Camille, Léo et le chat Filou) dans un coffre séparé, sans jamais toucher au vrai.
+- **Import FHIR R4** avec aperçu et choix du profil de destination.
+- Thème clair ou sombre, grandes polices et affichage agrandi pris en charge.
+
+## Vos données restent chez vous
+
+- **Coffre chiffré** : base SQLCipher et documents AES-256-GCM dans le stockage privé ; la clé est protégée par le Keystore Android et ne s'ouvre qu'après la biométrie forte ou le code du téléphone.
+- **Verrouillage automatique** après un délai réglable (immédiat, 1, 5 ou 15 minutes).
+- **Aucun accès réseau** applicatif, aucun traceur, aucun compte. Captures d'écran bloquées par défaut, sauvegardes automatiques d'Android désactivées.
+- **Sauvegarde `.csbk`** chiffrée par Argon2id et AES-256-GCM. Sans la phrase secrète, personne ne peut la récupérer, pas même nous.
+- Les exports lisibles (PDF, CSV, FHIR) sont une sortie volontaire du coffre, enregistrée là où vous le choisissez.
+
+Ce qui est gardé hors du coffre pour que les rappels et les widgets fonctionnent coffre verrouillé, et chaque permission demandée, sont détaillés dans [PRIVACY.md](PRIVACY.md). La même politique est résumée dans l'application, écran **Confidentialité**.
+
+## Installer
+
+Les APK signés sont publiés dans les [GitHub Releases](https://github.com/btlspace/carnet-sante/releases) : télécharger `carnet-sante-release.apk`. Les mises à jour exigent la même clé de signature ; voir [docs/RELEASES.md](docs/RELEASES.md).
+
+Un APK de test (`fr.carnetsante.debug`, « Carnet Santé (debug) ») s'installe à côté de la version normale. Il est signé par une clé publique et ne doit pas recevoir de données réelles.
+
+Avant d'y mettre de vraies données, voir [la matrice de validation sur appareil](docs/DEVICE-VALIDATION.md) et [le relevé des vérifications](docs/VERIFICATION.md).
 
 ## Compiler et tester
 
-Prérequis : JDK 17, Android SDK avec plateforme 37.1 et Build Tools 35.0.0. Android Studio peut installer les composants manquants. `minSdk=31`, `targetSdk=36` (minimum exigé par Google Play depuis le 31 août 2026), `compileSdk=37.1`.
+Prérequis : JDK 17, Android SDK avec plateforme 37.1 et Build Tools 35.0.0 (Android Studio peut installer les composants manquants). `minSdk=31`, `targetSdk=36`, `compileSdk=37.1`.
 
 ```sh
 git clone https://github.com/btlspace/carnet-sante.git
@@ -32,25 +121,15 @@ cd carnet-sante
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Les tests du module `core` incluent une validation des exports générés contre les définitions de base FHIR R4 avec HAPI. Les dépendances de validation ne sont pas embarquées dans l'application.
-
-Les tests sur appareil vérifient le stockage SQLCipher et un parcours Compose de saisie :
+Les tests du module `core` valident les exports générés contre les définitions de base FHIR R4 avec HAPI (dépendances de test, non embarquées). Les tests sur appareil vérifient le stockage SQLCipher et un parcours de saisie :
 
 ```sh
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-Le workflow GitHub Actions compile, teste et analyse le code à **chaque commit sur `main`**, y compris les commits de merge. Il publie ensuite l'APK release signé (préversion `v0.1.0-main.<numéro>`) et l'APK de test (paquet `fr.carnetsante.debug`, préversion tournante `debug-latest`) dans les GitHub Releases, d'où le dépôt F-Droid privé les reprend. Les jobs tournent sur un runner auto-hébergé (PC poste-ci, WSL2) : voir [docs/CI-RUNNER.md](docs/CI-RUNNER.md) pour l'installer, ou pour revenir aux machines GitHub.
+GitHub Actions compile, teste et analyse chaque pull request vers `main` et chaque commit sur `main` ; les APK publiés dans les Releases viennent uniquement de `main`. Dependabot propose chaque mois les mises à jour mineures et correctives, groupées par écosystème. Détails de la publication et des secrets de signature : [docs/RELEASES.md](docs/RELEASES.md).
 
-Téléchargement : F-Droid (canaux stable et debug), ou **GitHub → Releases**. Les pull requests vers `main` exécutent les mêmes vérifications et publient aussi un APK de test en artefact `carnet-sante-debug-pr-<numéro>` (3 jours, si le quota de stockage GitHub le permet), pour essayer une modification avant de la fusionner.
-
-Un second job publie un **APK release signé** dans [GitHub Releases](https://github.com/btlspace/carnet-sante/releases), sous forme de préversion à chaque commit sur `main`, une fois les secrets de signature configurés. Télécharger `carnet-sante-release.apk` directement dans les fichiers de la release. Voir [la configuration initiale](docs/RELEASES.md). Les Releases du dépôt privé nécessitent aussi une connexion GitHub autorisée.
-
-Le job `device` exécute les tests instrumentés (`connectedDebugAndroidTest`, émulateur Android 36) à chaque pull request prête vers `main` (pas sur les brouillons, mais dès qu'une PR sort du brouillon) ; il reste lançable à la main depuis Actions avec l'option « Run instrumented Android tests ». Dependabot propose chaque mois, en un groupe par écosystème (Gradle et GitHub Actions), les mises à jour mineures et correctives. L'APK debug est un paquet distinct (`fr.carnetsante.debug`, « Carnet Santé (debug) ») signé par la clé debug publique versionnée `app/debug.keystore` : il s'installe à côté de la release, est destiné aux essais et ne doit pas recevoir de données réelles. À chaque push sur `main`, il est aussi republié dans la préversion `debug-latest`, consommée par le canal debug du dépôt F-Droid privé. Voir [docs/RELEASES.md](docs/RELEASES.md#apk-debug-et-dépôt-f-droid).
-
-## Signature de distribution
-
-L'APK debug est réservé aux essais. Pour produire un APK release avec votre clé pérenne :
+Pour produire un APK release avec votre propre clé :
 
 ```sh
 export CARNET_KEYSTORE=/chemin/prive/carnet-sante.jks
@@ -60,44 +139,32 @@ export CARNET_KEY_PASSWORD="$CARNET_STORE_PASSWORD"
 ./gradlew :app:assembleRelease
 ```
 
-Conserver la clé de signature et son secret hors du dépôt. La même clé et un `versionCode` supérieur sont nécessaires pour les mises à jour. Aucun keystore de distribution ni mot de passe n'est versionné.
+Aucun keystore de distribution ni mot de passe n'est versionné.
 
-## Protection des données
+### Organisation du code
 
-Base Room/SQLCipher et documents AES-256-GCM dans le stockage privé. Clé maître enveloppée par Android Keystore après authentification système. Verrouillage automatique après un délai réglable hors de l'application (immédiat, 1, 5 ou 15 minutes ; 5 minutes par défaut), sans reverrouillage pendant le choix d'un fichier, l'enregistrement d'un export ou les écrans Health Connect. Captures d'écran bloquées par défaut (autorisables dans Réglages → Sécurité) et sauvegardes Android automatiques désactivées. Aucun accès réseau applicatif, traceur, journalisation technique des données de santé ou compte utilisateur.
+- `core/` : modèle, invariants de profils, FHIR, chiffrement, archives, données du mode démo. Pur Kotlin/JVM.
+- `app/` : stockage Android, Health Connect, rappels, widgets, cycle de vie et interface Compose.
+- `docs/superpowers/specs/` : la conception de chaque fonction et ses raisons ([conception d'origine](docs/superpowers/specs/2026-11-17-carnet-sante-design.md)).
 
-Rappels de médicaments : pour sonner coffre verrouillé, ils gardent hors du coffre, dans les préférences privées de l'application (exclues des sauvegardes Android), l'identifiant opaque de chaque traitement rappelé, ses heures de prise, ses dates de début et de fin, l'heure des alarmes posées, les réponses données depuis une notification (identifiant, heure prévue, prise ou non, heure de la réponse) jusqu'au prochain déverrouillage, l'heure prévue d'une prise reportée avec « Plus tard » et, pendant deux heures au plus après l'heure prévue, les heures des prises déjà notées dans l'application, pour ne pas les rappeler ; cela vaut aussi pour un traitement sans rappel, dont l'identifiant et ces heures restent alors hors du coffre, pour un rappel activé ensuite, jusqu'à ce que les rappels soient reprogrammés plus de deux heures après la prise (lancement de l'appli, redémarrage du téléphone ou modification d'un rappel). Ils gardent aussi la dernière heure à laquelle les rappels ont été programmés, pour qu'un recul de l'horloge ne fasse pas revenir une prise. En mode « Rappel avec le nom du médicament » seulement, le libellé « Prénom · médicament · dose » y est aussi conservé pour être affiché ; en mode discret, aucun nom. Permissions demandées pour les rappels : notifications (`POST_NOTIFICATIONS`, demandée quand un rappel est activé), alarmes exactes (`SCHEDULE_EXACT_ALARM`, facultative) et redémarrage (`RECEIVE_BOOT_COMPLETED`, pour reprogrammer les rappels).
+## Interopérabilité et limites
 
-Les exports lisibles sont une sortie volontaire du coffre. Ils sont préparés dans un cache privé, puis enregistrés avec le sélecteur Android ; nettoyage après transfert, expiration et redémarrage. Les copies déjà enregistrées hors du coffre restent sous le contrôle de l'utilisateur.
-
-Les sauvegardes utilisent Argon2id (64 Mio, trois passes) et AES-256-GCM. La restauration valide les références et empreintes des PDF, prépare une nouvelle génération du coffre puis remplace atomiquement le pointeur actif. Sans phrase secrète ni ancien appareil accessible, aucune récupération par serveur n'est possible.
-
-## Interopérabilité et limites explicites
-
-- FHIR **R4 4.0.1**, ressources JSON et Bundles ; pas de serveur FHIR ni de connexion à Mon espace santé.
-- Les types interprétés sont documentés dans [FHIR.md](docs/FHIR.md). Les autres ressources sont conservées sans interprétation. Les patients contenus doivent être fournis comme ressources séparées.
-- Les liens externes ne sont jamais téléchargés automatiquement. Le carnet détaillé en PDF nomme les PDF joints ; les originaux sont dans le ZIP ou les ressources Binary de l'export JSON.
-- La saisie biologique structurée est numérique ; un résultat qualitatif peut être conservé dans son PDF et ses notes.
-- PDF : 25 Mio maximum ; JSON FHIR : 64 Mio et 20 000 ressources ; sauvegarde : 128 Mio comprimés / 256 Mio décomprimés. Ces limites préviennent des traitements démesurés sur téléphone.
-- Health Connect est facultatif. Sur Android 12–13, installer son application ; sur Android 14+, utiliser le module système. Les droits historiques et types disponibles dépendent du système.
-- Une mesure publiée garde son type ; une correction de type exige une nouvelle saisie et, si souhaité, la suppression explicite de l'ancienne publication. Les imports ne sont jamais republiés automatiquement.
+- FHIR **R4 4.0.1**, ressources JSON et Bundles ; pas de serveur FHIR ni de connexion à Mon espace santé. Les types interprétés sont décrits dans [docs/FHIR.md](docs/FHIR.md) ; les autres ressources sont conservées telles quelles.
+- La biologie structurée est numérique ; un résultat qualitatif se garde dans son PDF et ses notes.
+- Limites de taille : PDF 25 Mio, JSON FHIR 64 Mio et 20 000 ressources, sauvegarde 128 Mio comprimés.
+- Health Connect est facultatif : sur Android 12–13, installer son application ; sur Android 14+, il est intégré au système.
+- Les liens externes ne sont jamais téléchargés automatiquement. L'OCR et l'IA locale ne sont pas encore inclus ; aucun service d'IA n'est appelé.
 - Aucun diagnostic, calcul de posologie ou certification de profils FHIR nationaux n'est revendiqué.
 
-Voir [la matrice de validation sur appareil](docs/DEVICE-VALIDATION.md) et [le relevé des vérifications](docs/VERIFICATION.md) avant d'utiliser de vraies données.
+## Design
 
-## Organisation
+L'interface suit une maquette de design, source de vérité décrite dans [AGENTS.md](AGENTS.md#design--la-maquette-est-la-source-de-vérité) : toute modification de l'interface commence par la maquette, puis le code suit. Une copie lisible est dans [docs/design](docs/design/README.md) : une image par page (accueil, carnet, médicaments, rendez-vous, sommeil, grossesse, export, système de design) et les sources des écrans.
 
-`core/` : modèle, invariants de profils, FHIR, chiffrement et archives. `app/` : stockage Android, Health Connect, cycle de vie et interface Compose. [Conception approuvée](docs/superpowers/specs/2026-11-17-carnet-sante-design.md). Le design de l'interface suit la [maquette Carnet santé](https://claude.ai/artifact/TXag93ZaG17q4B87c4oLPt) (privée), source de vérité décrite dans [AGENTS.md](AGENTS.md).
-
-## Confidentialité
-
-Ce que l'application fait des données, permission par permission : [PRIVACY.md](PRIVACY.md). La même politique est résumée dans l'application, écran **Confidentialité**.
-
-Carnet Santé aide à garder une trace ; il ne pose pas de diagnostic et ne remplace pas l'avis d'un professionnel de santé.
+<p align="center"><a href="docs/design/pages/accueil.png"><img src="docs/design/pages/accueil.png" width="820" alt="Page Accueil et navigation de la maquette"></a></p>
 
 ## Contribuer
 
-Les issues passent par des modèles (bug, idée, tâche technique). Avant une PR, lire [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUCT.md). Une faille de sécurité se signale en privé : [SECURITY.md](SECURITY.md). Les agents suivent en plus [AGENTS.md](AGENTS.md).
+Les issues passent par des modèles (bug, idée, tâche technique). Avant une PR, lire [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUCT.md). Une faille de sécurité se signale en privé : [SECURITY.md](SECURITY.md). Les agents suivent en plus [AGENTS.md](AGENTS.md). Les tests et captures n'utilisent que des données fictives.
 
 ## Licence
 

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Résumé de santé, options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1010px">
+
+  <header class="bar"><a class="ib" href="Exporter.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1>Résumé de santé</h1></header>
+
+  <h2 class="sec" style="padding-top: 8px">Contenu</h2>
+  <section class="card" aria-label="Contenu du résumé">
+    <button class="row" role="checkbox" aria-checked="true" style="min-height: 56px"><span style="width: 24px; height: 24px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; background: #0B6B58; color: #fff"><svg class="i" style="width: 16px; height: 16px; stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Allergies</span><span class="d">1 élément</span></span></button>
+    <button class="row" role="checkbox" aria-checked="true" style="min-height: 56px"><span style="width: 24px; height: 24px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; background: #0B6B58; color: #fff"><svg class="i" style="width: 16px; height: 16px; stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Traitements en cours</span><span class="d">2 éléments</span></span></button>
+    <button class="row" role="checkbox" aria-checked="true" style="min-height: 56px"><span style="width: 24px; height: 24px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; background: #0B6B58; color: #fff"><svg class="i" style="width: 16px; height: 16px; stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Antécédents médicaux</span><span class="d">1 élément</span></span></button>
+    <button class="row" role="checkbox" aria-checked="true" style="min-height: 56px"><span style="width: 24px; height: 24px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; background: #0B6B58; color: #fff"><svg class="i" style="width: 16px; height: 16px; stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Antécédents familiaux</span><span class="d">2 éléments</span></span></button>
+    <button class="row" role="checkbox" aria-checked="true" style="min-height: 56px"><span style="width: 24px; height: 24px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; background: #0B6B58; color: #fff"><svg class="i" style="width: 16px; height: 16px; stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Vaccins</span><span class="d">6 éléments</span></span></button>
+  </section>
+  <p class="d" style="margin: 8px 24px 0">Une rubrique vide reste écrite, par exemple « Aucune allergie connue du carnet » : le soignant voit qu'elle n'a pas été oubliée.</p>
+
+  <h2 class="sec">Identité</h2>
+  <section class="card" aria-label="Identité">
+    <div class="row"><span style="flex: 1; min-width: 0"><span class="t">Camille Martin</span><span class="d">Née le 14 mars 1987 · 39 ans · Féminin</span></span></div>
+    <button class="row" role="checkbox" aria-checked="true" style="min-height: 56px"><span style="width: 24px; height: 24px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; background: #0B6B58; color: #fff"><svg class="i" style="width: 16px; height: 16px; stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Numéro de sécurité sociale</span><span class="d">2 87 03 75 ••• ••• ••</span></span></button>
+  </section>
+
+  <div style="margin-top: auto; padding: 16px; display: flex; gap: 12px; background: #F4F7F5; border-top: 1px solid #DCE4E0">
+    <button class="pill" style="flex: 1; justify-content: center; border: 1px solid #7C8984; background: #fff; color: #0A4A3D"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>Aperçu</button>
+    <a class="pill" href="ResumePdf.dc.html" style="flex: 1.6; justify-content: center; border: 0; background: #0B6B58; color: #fff">Choisir la destination</a>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1010}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi de la glycémie à jeun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 8px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:60px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.v small{font-size:13px;font-weight:500;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:20px 24px 8px}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;background:#FCEBE1;color:#B3400E;font-size:13px;font-weight:600}
+.tag .i{width:14px;height:14px;stroke-width:2.4}
+.chip{height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:14px;font-weight:500}
+.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+svg text{font-family:'Figtree',system-ui,sans-serif;font-size:12px;fill:#55635E}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 900px">
+
+  <header class="bar">
+    <a class="ib" href="Biologie.dc.html" aria-label="Retour à la biologie"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Glycémie à jeun</h1>
+      <div class="d">4 résultats depuis oct. 2024</div>
+    </div>
+    <a class="ib" href="SaisieBilan.dc.html" aria-label="Ajouter un résultat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a>
+  </header>
+
+  <section class="card" style="margin: 4px 16px 0; padding: 16px 16px 18px">
+    <div class="d">Dernier résultat · 12 nov. 2026</div>
+    <div style="display: flex; align-items: center; gap: 12px; margin-top: 4px">
+      <div style="font-size: 44px; line-height: 52px; font-weight: 700; letter-spacing: -0.02em; color: #B3400E">1,12 <span style="font-size: 20px; font-weight: 600; letter-spacing: 0">g/L</span></div>
+      <span class="tag" style="height: 28px; border-radius: 14px; padding: 0 10px 0 8px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Élevé</span>
+    </div>
+    <div style="font-size: 15px; line-height: 22px; margin-top: 6px">Norme du laboratoire : 0,70 – 1,05 g/L</div>
+    <div class="d" style="margin-top: 2px">+ 0,10 g/L par rapport au 5 nov. 2025</div>
+  </section>
+
+  <section class="card" style="margin: 12px 16px 0; padding: 12px 16px 12px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <h2 class="t" style="margin: 0; flex: 1">Évolution</h2>
+      <button class="chip" aria-pressed="false">1 an</button>
+      <button class="chip on" aria-pressed="true">Tout</button>
+    </div>
+    <svg viewBox="0 0 326 190" style="display: block; width: 326px; height: 190px; margin-top: 8px" role="img" aria-label="Courbe de la glycémie à jeun : 0,94 en octobre 2024, 0,98 en mars 2025, 1,02 en novembre 2025, 1,12 en novembre 2026. La dernière valeur dépasse la norme haute de 1,05.">
+      <rect x="36" y="72" width="282" height="88" fill="#E4F3EE"/>
+      <path d="M36 150h282M36 98h282M36 46h282" stroke="#DCE4E0" stroke-width="1"/>
+      <path d="M36 72h282" stroke="#0B6B58" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <text x="0" y="154">0,90</text><text x="0" y="102">1,00</text><text x="0" y="50">1,10</text>
+      <text x="44" y="66" style="fill: #0A4A3D; font-weight: 600">Norme haute 1,05</text>
+      <path d="M36 129 95 108 178 88 310 36" fill="none" stroke="#14211D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="36" cy="129" r="4.5" fill="#fff" stroke="#14211D" stroke-width="2.5"/>
+      <circle cx="95" cy="108" r="4.5" fill="#fff" stroke="#14211D" stroke-width="2.5"/>
+      <circle cx="178" cy="88" r="4.5" fill="#fff" stroke="#14211D" stroke-width="2.5"/>
+      <circle cx="310" cy="36" r="6" fill="#B3400E" stroke="#fff" stroke-width="2"/>
+      <text x="318" y="20" text-anchor="end" style="fill: #B3400E; font-weight: 700; font-size: 13px">1,12</text>
+      <text x="36" y="182">oct. 2024</text><text x="178" y="182" text-anchor="middle">nov. 2025</text><text x="318" y="182" text-anchor="end">nov. 2026</text>
+    </svg>
+    <div class="d" style="display: flex; align-items: center; gap: 8px; margin-top: 4px"><span style="width: 16px; height: 10px; border-radius: 2px; background: #E4F3EE; border: 1px solid #2E8B76"></span>Zone dans les normes du laboratoire</div>
+  </section>
+
+  <h2 class="sec">Historique</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="Bilan.dc.html"><span style="flex: 1"><span class="t" style="display: block">12 nov. 2026</span><span class="d">Bilan annuel</span></span><span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Élevé</span><span class="v" style="color: #B3400E">1,12 <small style="color: #B3400E">g/L</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">5 nov. 2025</span><span class="d">Bilan annuel</span></span><span class="v">1,02 <small>g/L</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">18 mars 2025</span><span class="d">Bilan de contrôle</span></span><span class="v">0,98 <small>g/L</small></span></a>
+    <a class="row" href="#"><span style="flex: 1"><span class="t" style="display: block">2 oct. 2024</span><span class="d">Bilan sanguin</span></span><span class="v">0,94 <small>g/L</small></span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
