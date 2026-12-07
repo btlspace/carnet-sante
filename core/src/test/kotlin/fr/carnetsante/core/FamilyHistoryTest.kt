@@ -58,4 +58,23 @@ class FamilyHistoryTest {
         val state = Snapshot(profiles = listOf(Profile("p", "Camille")), entries = listOf(family()))
         assertEquals(1, state.select(Selection("p", query = "pere")).size)
     }
+
+    @Test fun `an imported onset age in months keeps its unit`() {
+        val e = family()
+        fun withAge(age: String) = e.copy(resource = json.parseToJsonElement(e.resource.toString().replace(Regex("\"onsetAge\":\\{[^}]*}"), "\"onsetAge\":$age")).jsonObject)
+        assertEquals("52", Clinical.details(e)["onsetAge"])
+        assertEquals("6 mois", Clinical.details(withAge("""{"value":6,"unit":"months","system":"http://unitsofmeasure.org","code":"mo"}"""))["onsetAge"])
+        assertEquals("3 semaines", Clinical.details(withAge("""{"value":3,"code":"wk"}"""))["onsetAge"])
+        assertEquals("40", Clinical.details(withAge("""{"value":40,"unit":"years"}"""))["onsetAge"])
+    }
+
+    @Test fun `every disease of an imported family history is kept`() {
+        val e = family()
+        val second = """{"code":{"text":"Cancer colorectal"},"onsetAge":{"value":61,"code":"a"},"contributedToDeath":true}"""
+        val both = e.copy(resource = json.parseToJsonElement(e.resource.toString().replace("\"condition\":[", "\"condition\":[$second,")).jsonObject)
+        assertEquals(listOf(Clinical.FamilyCondition("Cancer colorectal", "61", true), Clinical.FamilyCondition("Diabète de type 2", "52", false)), Clinical.familyConditions(both))
+        assertTrue(Clinical.detailLines(both).contains("Autres maladies" to "Diabète de type 2, à 52 ans"))
+        assertEquals(1, Clinical.familyConditions(e).size)
+        assertTrue(Clinical.detailLines(e).none { it.first == "Autres maladies" })
+    }
 }

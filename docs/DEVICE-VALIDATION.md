@@ -228,6 +228,14 @@ Maquette « Système », règles 30 à 34.
 - [ ] Barres système : aucun contenu caché sous la barre d'état ni sous la barre de navigation, en thème clair et sombre.
 - [ ] Health Connect : la synchronisation et l'écran des permissions fonctionnent ; un rappel de prise et une alerte de vaccin arrivent à l'heure ; les widgets se mettent à jour.
 
+## Saisie d'une prise simplifiée (7 décembre, règle 35)
+- [ ] Accueil, avec un Doliprane noté hier : la ligne « Noter une prise » nomme Doliprane dans « Aujourd'hui » ; un toucher ouvre « Nouvelle prise » avec Doliprane déjà choisi, la dernière quantité et « Maintenant ». « Enregistrer » suffit : la prise apparaît dans « Aujourd'hui ».
+- [ ] Médicament dont la fiche a la forme « Comprimés » : la quantité est un nombre suivi de « comprimé » ; « + » donne « 2 comprimés » ; taper 0,5 garde la virgule ; la prise enregistrée se lit « 0,5 comprimé » et le stock baisse d'un demi.
+- [ ] Médicament sans forme sur sa fiche : le champ « Dose » en texte libre reste (500 mg, 2 bouffées).
+- [ ] « Autre » : le champ du nom apparaît avec les fiches en suggestion ; « Plus tôt » ouvre la date et l'heure.
+- [ ] Nouvelle prise : aucun choix « Prise / Non prise » ; en modifiant une prise, le statut est proposé.
+- [ ] Profil sans traitement « si besoin » ni prise notée depuis 30 jours : pas de ligne « Noter une prise », le bouton « Prise » d'« Ajouter » reste.
+
 ## Export, résumé de santé, antécédents familiaux et NIR (7 décembre)
 
 Maquette « Exporter », « Résumé de santé, options », « Résumé de santé (PDF) », « Antécédent familial » ; règles 36 et 37.

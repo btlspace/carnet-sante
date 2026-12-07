@@ -35,7 +35,9 @@ object JournalDoc {
                     val timed = r.nights > 0
                     listOf(r.period.label, "${r.nights}", if (timed) Sleep.duration(r.asleepAverage) else "", if (timed && r.inBedAverage != r.asleepAverage) Sleep.duration(r.inBedAverage) else "",
                         r.quality?.let { "${number(it)}/5" }.orEmpty(),
-                        r.stages?.let { "Profond ${Sleep.duration(it.deep)} · Léger ${Sleep.duration(it.light)} · Paradoxal ${Sleep.duration(it.rem)} · Éveil ${Sleep.duration(it.awake)}" }.orEmpty())
+                        // The stages are averaged over the nights that have some: said when they are not all the nights.
+                        r.stages?.let { "Profond ${Sleep.duration(it.deep)} · Léger ${Sleep.duration(it.light)} · Paradoxal ${Sleep.duration(it.rem)} · Éveil ${Sleep.duration(it.awake)}" +
+                            if (r.stagedNights != r.nights) " (sur ${r.stagedNights} ${if (r.stagedNights > 1) "nuits" else "nuit"})" else "" }.orEmpty())
                 })
                 comments(out, rows.map { it.period to it.comments })
             }

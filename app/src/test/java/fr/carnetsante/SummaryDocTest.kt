@@ -80,6 +80,13 @@ class SummaryDocTest {
         assertFalse("nov. 2026" in text(summary(state(grandfather, mother)).drop(1)))
     }
 
+    @Test fun importedFamilyHistoryWithSeveralDiseasesHasOneRowForEach() {
+        val father = make(Category.FAMILY, "Diabète de type 2", "2026-11-01", mapOf("relationship" to "FTH", "onsetAge" to "52"))
+        val second = """{"code":{"text":"Cancer colorectal"},"onsetAge":{"value":6,"code":"mo"},"contributedToDeath":true}"""
+        val both = father.copy(resource = json.parseToJsonElement(father.resource.toString().replace("\"condition\":[", "\"condition\":[$second,")).jsonObject)
+        assertEquals(listOf(listOf("Cancer colorectal", "Père", "6 mois", "Décès lié à cette maladie"), listOf("Diabète de type 2", "Père", "52 ans", "")), table(summary(state(both)), "Antécédents familiaux").rows)
+    }
+
     @Test fun vaccinesAreListedMostRecentFirstWithTheirNextDose() {
         val flu = make(Category.VACCINE, "Grippe saisonnière", "2025-10-20", mapOf("doseNumber" to "Rappel"))
         val tetanus = make(Category.VACCINE, "DTP", "2017-05-02", mapOf("doseNumber" to "3", "nextDose" to "2037-05-02"))

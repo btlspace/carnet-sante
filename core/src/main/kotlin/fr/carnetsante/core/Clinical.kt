@@ -468,11 +468,9 @@ object Clinical {
                 "criticality" to r.text("criticality"), "clinicalStatus" to status("clinicalStatus"), "verification" to status("verificationStatus"))
             "Immunization" -> mapOf("doseNumber" to (r.array("protocolApplied").firstOrNull() as? JsonObject)?.let { it.text("doseNumberString").ifBlank { it.text("doseNumberPositiveInt") } }.orEmpty(),
                 "lot" to r.text("lotNumber"), "nextDose" to nextDose(r)?.toString().orEmpty())
-            "FamilyMemberHistory" -> (r.array("condition").firstOrNull() as? JsonObject).let { c ->
-                val years = (c?.obj("onsetAge")?.get("value") as? JsonPrimitive)?.doubleOrNull
+            "FamilyMemberHistory" -> familyConditions(entry).firstOrNull().let { c ->
                 mapOf("relationship" to status("relationship").takeIf { code -> Vocabulary.familyMembers.any { it.code == code } }.orEmpty().ifEmpty { "FAMMEMB" },
-                    "onsetAge" to (years?.let(::format) ?: c?.text("onsetString").orEmpty()),
-                    "deceased" to if ((c?.get("contributedToDeath") as? JsonPrimitive)?.booleanOrNull == true) "yes" else "no")
+                    "onsetAge" to c?.onsetAge.orEmpty(), "deceased" to if (c?.deceased == true) "yes" else "no")
             }
             "Condition" -> mapOf("conditionKind" to Vocabulary.conditionKinds.find { it.label == (r.array("category").firstOrNull() as? JsonObject)?.text("text") }?.code.orEmpty(),
                 "clinicalStatus" to status("clinicalStatus"), "endDate" to r.text("abatementDateTime"))
@@ -493,7 +491,28 @@ object Clinical {
     /** Readable "label : value" pairs of the details, in form order. */
     fun detailLines(entry: Entry): List<Pair<String, String>> {
         val values = details(entry)
-        return Vocabulary.fields(entry.category).filter { it.kind != FieldKind.HIDDEN }.mapNotNull { spec -> values[spec.key]?.let { spec.label to spec.display(it) } }
+        val lines = Vocabulary.fields(entry.category).filter { it.kind != FieldKind.HIDDEN }.mapNotNull { spec -> values[spec.key]?.let { spec.label to spec.display(it) } }
+        // An imported family history may name several diseases: those after the first are listed, none is dropped.
+        val others = if (entry.category == Category.FAMILY) familyConditions(entry).drop(1) else emptyList()
+        return if (others.isEmpty()) lines else lines + ("Autres maladies" to others.joinToString("\n") { c ->
+            listOfNotNull(c.name, c.onsetAge.takeIf { it.isNotEmpty() }?.let { if (it.toIntOrNull() != null) "à $it ans" else it }, "décès lié".takeIf { c.deceased }).joinToString(", ")
+        })
+    }
+
+    /** One disease of a family history: its [name], the age at diagnosis as written (a bare number is in years) and whether the death is linked to it. */
+    data class FamilyCondition(val name: String, val onsetAge: String, val deceased: Boolean)
+
+    /** The diseases of a family history: one for an entry of the app, possibly several for an imported one. */
+    fun familyConditions(entry: Entry): List<FamilyCondition> = entry.resource.array("condition").mapNotNull { it as? JsonObject }.mapIndexed { index, c ->
+        // An age in years is a bare number; one in months, weeks or days (an imported file) keeps its unit, so that 6 months never reads as 6 years.
+        val onset = c.obj("onsetAge")
+        val age = (onset["value"] as? JsonPrimitive)?.doubleOrNull?.let { value ->
+            val code = onset.text("code").ifBlank { onset.text("unit") }
+            val unit = when (code) { "a", "ans", "an", "years", "year", "yr", "" -> null; "mo", "months", "month" -> "mois"; "wk", "weeks", "week" -> if (value > 1) "semaines" else "semaine"; "d", "days", "day" -> if (value > 1) "jours" else "jour"; else -> onset.text("unit").ifBlank { code } }
+            if (unit == null) format(value) else "${format(value)} $unit"
+        } ?: c.text("onsetString")
+        val name = c.obj("code").let { code -> code.text("text").ifBlank { code.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }
+        FamilyCondition(name.ifBlank { if (index == 0) entry.title else "Maladie non précisée" }, age, (c["contributedToDeath"] as? JsonPrimitive)?.booleanOrNull == true)
     }
 
     /** "< 0,5 mg/L", "Négatif"… */

@@ -34,7 +34,12 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /** Names offered while typing, provided once by [CarnetApp]: the directory's practitioners and medications, and the measurements already entered in the profile's exams. */
-data class DirectoryNames(val practitioners: List<String> = emptyList(), val medications: List<String> = emptyList(), val examMeasures: List<String> = emptyList())
+/**
+ * Names offered by the forms of the selected profile. [medicationForms]: the form (comprimé, gélule…) of each medication card that
+ * has one, by [Directory.key] of each of its names; [quickIntakes]: the medications offered first for an intake (rule 35).
+ */
+data class DirectoryNames(val practitioners: List<String> = emptyList(), val medications: List<String> = emptyList(), val examMeasures: List<String> = emptyList(),
+    val medicationForms: Map<String, String> = emptyMap(), val quickIntakes: List<QuickIntake> = emptyList())
 val LocalDirectoryNames = staticCompositionLocalOf { DirectoryNames() }
 
 val DirectoryKind.icon: ImageVector get() = when (this) {

@@ -84,7 +84,7 @@ object Documents {
     /**
      * A4 pages (595 × 842, margins 40) of [blocks], laid out as rule 36 of the mockup: Figtree, body 10 pt on 14 pt
      * lines, section headings and the header rule in the theme's green, tables with fixed columns whose header is
-     * repeated on each page and whose rows are never cut. A heading is never the last thing on a page. Footer: the
+     * repeated on each page and whose rows are never cut (a row taller than a page goes on over the next ones). A heading is never the last thing on a page. Footer: the
      * « not a medical opinion » line, then « Carnet santé · name · n/N » (the name of the [PdfBlock.Header], if any).
      */
     fun blocksPdf(blocks: List<PdfBlock>, context: Context? = null): ByteArray {
@@ -156,12 +156,16 @@ object Documents {
                             p to wrap(row.getOrElse(i) { "" }, p, widths[i] - 8f)
                         }
                         val n = cells.maxOf { it.second.size }
-                        val piece = Piece(n * 14f + 10f, repeat = header) { c, y ->
-                            if (r > 0) c.drawLine(left, y + 0.25f, left + width, y + 0.25f, pen(PdfStyle.RULE, 0.5f))
-                            cells.forEachIndexed { i, (p, text) -> text.forEachIndexed { k, line -> cell(c, i, line, y + 5f + 14f * k + 10.5f, p) } }
-                        }
                         if (r == 0) pieces += header
-                        pieces += piece
+                        // A row is never cut, unless it alone is taller than a page: it then goes on, 40 lines at a time.
+                        (0 until n step 40).forEach { from ->
+                            val lines = minOf(40, n - from)
+                            pieces += Piece(lines * 14f + (if (from == 0) 5f else 0f) + (if (from + lines == n) 5f else 0f), repeat = header) { c, y ->
+                                if (r > 0 && from == 0) c.drawLine(left, y + 0.25f, left + width, y + 0.25f, pen(PdfStyle.RULE, 0.5f))
+                                val first = y + (if (from == 0) 5f else 0f)
+                                cells.forEachIndexed { i, (p, text) -> text.drop(from).take(lines).forEachIndexed { k, line -> cell(c, i, line, first + 14f * k + 10.5f, p) } }
+                            }
+                        }
                     }
                 }
                 is PdfBlock.Note -> {

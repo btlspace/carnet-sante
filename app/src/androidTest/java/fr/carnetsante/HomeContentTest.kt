@@ -79,6 +79,14 @@ class HomeContentTest {
         compose.onNodeWithText("En un coup d'œil", ignoreCase = true).assertDoesNotExist()
     }
 
+    /** Rule 35: one row « Noter une prise » names the usual medications and opens the intake form. */
+    @Test fun noteAnIntakeRowNamesTheUsualMedications() {
+        show(model().copy(quickIntakes = listOf("Doliprane 1000 mg", "Spasfon")))
+        compose.onNodeWithText("Doliprane 1000 mg, Spasfon").assertExists()
+        compose.onNodeWithText("Noter une prise").performClick()
+        compose.runOnIdle { assertEquals(listOf("intake"), calls) }
+    }
+
     @Test fun answeringADoseCallsBack() {
         val now = ZonedDateTime.now()
         val treatment = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyrox", "2026-11-01", details = mapOf("status" to "active", "dose" to "1 comprimé")))

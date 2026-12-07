@@ -93,9 +93,12 @@ object SummaryDoc {
             })
         }
         section(Category.FAMILY, "Aucun antécédent familial dans le carnet.") { list ->
-            PdfBlock.Table(columns("Maladie", "Membre de la famille", "Âge au diagnostic", ""), list.map { e ->
-                val d = Clinical.details(e)
-                listOf(e.title, label(e, "relationship"), d["onsetAge"].orEmpty().let { if (it.toIntOrNull() != null) "$it ans" else it }, if (d["deceased"] == "yes") "Décès lié à cette maladie" else "")
+            // One row per disease: an imported family history may name several for the same family member.
+            PdfBlock.Table(columns("Maladie", "Membre de la famille", "Âge au diagnostic", ""), list.flatMap { e ->
+                val conditions = Clinical.familyConditions(e)
+                conditions.mapIndexed { i, c ->
+                    listOf(if (i == 0 && conditions.size == 1) e.title else c.name, label(e, "relationship"), c.onsetAge.let { if (it.toIntOrNull() != null) "$it ans" else it }, if (c.deceased) "Décès lié à cette maladie" else "")
+                }.ifEmpty { listOf(listOf(e.title, label(e, "relationship"), "", "")) }
             })
         }
         section(Category.VACCINE, "Aucun vaccin dans le carnet.") { list ->
