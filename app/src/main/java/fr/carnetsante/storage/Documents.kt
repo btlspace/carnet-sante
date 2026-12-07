@@ -55,13 +55,16 @@ object Documents {
      * The fonts of a PDF: Figtree (the app's variable font) in regular, semi-bold and bold; the system's default
      * without a [context] (tests).
      */
-    private class Faces(private val context: Context?) {
-        private fun face(weight: Int): Typeface =
-            context?.let { runCatching { Typeface.Builder(it.resources, fr.carnetsante.R.font.figtree).setFontVariationSettings("'wght' $weight").build() }.getOrNull() }
-                ?: if (weight >= 600) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        val regular = face(400); val semi = face(600); val bold = face(700)
-        fun paint(size: Float, color: Int = PdfStyle.INK, face: Typeface = regular) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            textSize = size; this.color = color; typeface = face; fontFeatureSettings = "'tnum'"
+    private class Faces(context: Context?) {
+        /** A weight of the document's font. */
+        class Face(val weight: Int)
+        // One variable font file: each paint asks for its weight on the « wght » axis.
+        private val figtree: Typeface? = context?.let { runCatching { it.resources.getFont(fr.carnetsante.R.font.figtree) }.getOrNull() }
+        val regular = Face(400); val semi = Face(600); val bold = Face(700)
+        fun paint(size: Float, color: Int = PdfStyle.INK, face: Face = regular) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            textSize = size; this.color = color; fontFeatureSettings = "'tnum'"
+            if (figtree != null) { typeface = figtree; fontVariationSettings = "'wght' ${face.weight}" }
+            else typeface = if (face.weight >= 600) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
     }
     /** Splits [line] into lines of at most [width] points, at spaces when possible; an empty paragraph stays as an empty line. */
