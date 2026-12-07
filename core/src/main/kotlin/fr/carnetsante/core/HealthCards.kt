@@ -245,7 +245,7 @@ object HealthCards {
         // A single Patient gets a fixed key: a corrected name or birth date must not change the key of every record
         // pointing to it (they would then conflict with the ones imported before).
         val onePatient = entries.count { it.obj("resource").text("resourceType") == "Patient" } == 1
-        val keys = entries.associate { e ->
+        val keys = entries.filter { it.text("fullUrl").startsWith("resource:") }.associate { e ->
             val resource = e.obj("resource")
             val basis = if (onePatient && resource.text("resourceType") == "Patient") "Patient" else resource.toString()
             val hash = Crypto.sha256(basis.toByteArray()).take(32)
@@ -257,7 +257,8 @@ object HealthCards {
             else -> element
         }
         // Identical resources get the same key: the first stays, the others (references follow the key) are dropped.
-        return JsonObject(bundle + ("entry" to JsonArray(entries.distinctBy { keys[it.text("fullUrl")] ?: it.text("fullUrl") }.map { e ->
+        // An entry without a `resource:` URL keeps its own identity (its index): it is never merged with another.
+        return JsonObject(bundle + ("entry" to JsonArray(entries.withIndex().distinctBy { (i, e) -> keys[e.text("fullUrl")] ?: "#$i" }.map { (_, e) ->
             JsonObject(e + ("fullUrl" to JsonPrimitive(keys[e.text("fullUrl")] ?: e.text("fullUrl"))) + ("resource" to swap(e.obj("resource"))))
         })))
     }

@@ -98,6 +98,21 @@ class HealthCardsTest {
         assertTrue(preview.patients.single().animal); assertEquals("Chat", preview.patients.single().species)
     }
 
+    @Test fun entriesWithoutUrlAreNeverMerged() {
+        fun res(type: String, id: String, text: String) = buildJsonObject {
+            put("resourceType", type); put("id", id); putJsonObject("patient") { put("reference", "resource:0") }
+            putJsonObject("code") { put("text", text) } }
+        val bundle = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                add(buildJsonObject { put("resource", res("AllergyIntolerance", "a1", "Pollen")) })
+                add(buildJsonObject { put("resource", res("AllergyIntolerance", "a2", "Arachide")) })
+            }
+        }
+        assertEquals(3, HealthCards.withLastingKeys(bundle).array("entry").size)
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })
