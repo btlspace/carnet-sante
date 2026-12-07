@@ -169,6 +169,23 @@ class HealthCardsTest {
         assertEquals(2, preview.patients.size)
     }
 
+    @Test fun referencedResourcePositionDoesNotChangeTheKey() {
+        fun key(medicationFirst: Boolean): String {
+            val med = buildJsonObject { put("resourceType", "Medication"); putJsonObject("code") { put("text", "Doliprane") } }
+            val (medUrl, stUrl) = if (medicationFirst) "resource:1" to "resource:2" else "resource:2" to "resource:1"
+            val st = buildJsonObject { put("resourceType", "MedicationStatement"); putJsonObject("subject") { put("reference", "resource:0") }; putJsonObject("medicationReference") { put("reference", medUrl) } }
+            val bundle = buildJsonObject {
+                put("resourceType", "Bundle"); put("type", "collection")
+                putJsonArray("entry") {
+                    add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                    listOf(medUrl to med, stUrl to st).sortedBy { it.first }.forEach { (u, r) -> add(buildJsonObject { put("fullUrl", u); put("resource", r) }) }
+                }
+            }
+            return HealthCards.withLastingKeys(bundle).array("entry").map { it.jsonObject }.first { it.obj("resource").text("resourceType") == "MedicationStatement" }.text("fullUrl")
+        }
+        assertEquals(key(true), key(false))
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })

@@ -237,36 +237,41 @@ object HealthCards {
     /**
      * `resource:N` names an entry only inside its card: two cards both have a `resource:1`. The import keeps a record's
      * key to recognise it on the next import, so each such entry gets a key from its content instead (`urn:uuid:` of its
-     * SHA-256): the same allergy scanned twice is found again, two different ones never collide.
+     * SHA-256 over its fields in sorted order, references replaced by the key of their target): the same allergy scanned twice
+     * is found again, wherever it sits in the card; two different ones never collide.
      */
-    /** Same content, same text: keys sorted at every depth, so a re-export that moves a field keeps the record's key. */
-    /** A reference to [patient] reads `Patient` whatever its position in the card (`resource:0` on our exports). */
-    private fun canonical(element: JsonElement, patient: String? = null): JsonElement = when (element) {
-        is JsonObject -> JsonObject(element.entries.sortedBy { it.key }.associate { (k, v) ->
-            k to if (k == "reference" && patient != null && v is JsonPrimitive && v.contentOrNull == patient) JsonPrimitive("Patient") else canonical(v, patient)
-        })
-        is JsonArray -> JsonArray(element.map { canonical(it, patient) })
-        else -> element
-    }
-
     fun withLastingKeys(bundle: JsonObject): JsonObject {
         val entries = bundle.array("entry").mapNotNull { it as? JsonObject }
         if (entries.none { it.text("fullUrl").startsWith("resource:") }) return bundle
         // A single Patient gets a fixed key: a corrected name or birth date must not change the key of every record
         // pointing to it (they would then conflict with the ones imported before).
         val onePatient = entries.count { it.obj("resource").text("resourceType") == "Patient" } == 1
-        val patientUrl = if (onePatient) entries.first { it.obj("resource").text("resourceType") == "Patient" }.text("fullUrl").ifEmpty { null } else null
-        val keys = entries.filter { it.text("fullUrl").startsWith("resource:") }.associate { e ->
-            val resource = e.obj("resource")
+        val byUrl = entries.filter { it.text("fullUrl").startsWith("resource:") }.associateBy { it.text("fullUrl") }
+        val keys = mutableMapOf<String, String>()
+        val visiting = mutableSetOf<String>()
+        fun key(url: String): String = keys[url] ?: run {
+            val resource = byUrl.getValue(url).obj("resource")
+            visiting += url
+            // A reference to another resource of the card is hashed as that resource's own key, never as its position.
+            fun canonical(element: JsonElement): JsonElement = when (element) {
+                is JsonObject -> JsonObject(element.entries.sortedBy { it.key }.associate { (k, v) ->
+                    val target = (v as? JsonPrimitive)?.contentOrNull
+                    k to if ((k == "reference" || k == "url") && target != null && target in byUrl) JsonPrimitive(if (target in visiting) "cycle" else key(target)) else canonical(v)
+                })
+                is JsonArray -> JsonArray(element.map(::canonical))
+                else -> element
+            }
             // Several patients: each keeps its own key (its URL), two people with the same details are never merged.
             val basis = when {
-                resource.text("resourceType") != "Patient" -> canonical(resource, patientUrl).toString()
+                resource.text("resourceType") != "Patient" -> canonical(resource).toString()
                 onePatient -> "Patient"
-                else -> "Patient ${e.text("fullUrl")} ${canonical(resource)}"
+                else -> "Patient $url ${canonical(resource)}"
             }
+            visiting -= url
             val hash = Crypto.sha256(basis.toByteArray()).take(32)
-            e.text("fullUrl") to "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}"
+            "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}".also { keys[url] = it }
         }
+        byUrl.keys.forEach(::key)
         fun swap(element: JsonElement): JsonElement = when (element) {
             is JsonObject -> JsonObject(element.mapValues { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive && v.contentOrNull in keys) JsonPrimitive(keys.getValue(v.content)) else swap(v) })
             is JsonArray -> JsonArray(element.map(::swap))
