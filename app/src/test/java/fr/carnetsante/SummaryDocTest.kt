@@ -45,6 +45,18 @@ class SummaryDocTest {
         )
     }
 
+    /** An ongoing pregnancy (rule 38) is the first line of the medical history; a closed one is only a row of the table. */
+    @Test fun ongoingPregnancyIsSaidBeforeTheMedicalHistory() {
+        val start = LocalDate.of(2026, 7, 14)
+        val pregnancy = Clinical.create("a", Pregnancy.input(start, PregnancyBasis.CONCEPTION, 1, "", ""))
+        val history = section(summary(state(pregnancy)), "Antécédents médicaux")
+        assertEquals(PdfBlock.Text(Pregnancy.summaryLine(pregnancy, today)!!, bold = true), history.first())
+        assertTrue((history.first() as PdfBlock.Text).text.startsWith("Grossesse en cours · terme prévu le 14 avr. 2027"))
+        assertEquals("Grossesse", table(summary(state(pregnancy)), "Antécédents médicaux").rows.single().first())
+        val closed = Clinical.revise(pregnancy, Pregnancy.closed(pregnancy, LocalDate.of(2026, 11, 20), false, ""))
+        assertTrue(section(summary(state(closed)), "Antécédents médicaux").none { it is PdfBlock.Text })
+    }
+
     @Test fun socialSecurityNumberIsPrintedOnlyWhenAskedAndKnown() {
         assertFalse("sécurité sociale" in text(summary(empty, SummaryDoc.Options(nir = false))))
         assertFalse("sécurité sociale" in text(summary(empty, profile = "b")))

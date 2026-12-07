@@ -236,6 +236,18 @@ Maquette « Système », règles 30 à 34.
 - [ ] Nouvelle prise : aucun choix « Prise / Non prise » ; en modifiant une prise, le statut est proposé.
 - [ ] Profil sans traitement « si besoin » ni prise notée depuis 30 jours : pas de ligne « Noter une prise », le bouton « Prise » d'« Ajouter » reste.
 
+## Suivi de grossesse (7 décembre, règle 38)
+- [ ] « Ajouter » (Accueil et Carnet), profil d'une personne non notée « homme » : la carte « Grossesse » est proposée ; elle est absente pour un animal, un homme, ou quand une grossesse est déjà en cours.
+- [ ] Saisie : « Je connais » propose trois dates ; en changer convertit la date saisie ; le bloc sous la date donne le début, le terme prévu et l'avancement du jour. Une date trop ancienne ou future est refusée avec une phrase claire.
+- [ ] Accueil : la section « Grossesse » est au-dessus d'« À venir » (semaines d'aménorrhée, mois, terme, barre des trimestres, prochaine étape) ; un toucher ouvre la page de suivi.
+- [ ] Page de suivi : le trimestre en cours est déplié, les autres repliés ; chaque étape a sa pastille et sa période. Lecture d'écran : chaque étape est annoncée avec son état.
+- [ ] Étape, « Prendre rendez-vous » : le formulaire s'ouvre en « À prendre » au nom de l'étape ; une fois enregistré, l'étape se lit « À prendre avant le… », le rendez-vous est dans « À venir » avec la ligne « Suivi de grossesse ». Une fois la date indiquée, l'étape donne la date.
+- [ ] Étape : « C'est fait », « Relier un élément du carnet », « Sans objet pour moi », puis annuler chacun.
+- [ ] Poids et tension saisis depuis le début de la grossesse apparaissent sous le calendrier.
+- [ ] « Fin de grossesse » : date du jour par défaut, « Naissance » facultatif ; la section disparaît d'Accueil, la grossesse reste dans les antécédents avec son calendrier.
+- [ ] Résumé de santé (PDF) : sous « Antécédents médicaux », la ligne « Grossesse en cours · terme prévu le… » précède le tableau.
+- [ ] Export FHIR puis import dans un autre coffre : la grossesse, son terme et ses étapes notées sont retrouvés.
+
 ## Export, résumé de santé, antécédents familiaux et NIR (7 décembre)
 
 Maquette « Exporter », « Résumé de santé, options », « Résumé de santé (PDF) », « Antécédent familial » ; règles 36 et 37.

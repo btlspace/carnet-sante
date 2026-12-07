@@ -71,6 +71,8 @@ object SummaryDoc {
             if (category !in options.sections || category !in offered) return
             out += PdfBlock.Heading(titles.getValue(category))
             val list = entries[category].orEmpty()
+            // An ongoing pregnancy is said first, with its due date and how far it is (rule 38).
+            if (category == Category.CONDITION) list.firstNotNullOfOrNull { Pregnancy.summaryLine(it, today) }?.let { out += PdfBlock.Text(it, bold = true) }
             out += if (list.isEmpty()) PdfBlock.Text(none, muted = true) else table(list)
         }
         section(Category.ALLERGY, "Aucune allergie connue du carnet.") { list ->

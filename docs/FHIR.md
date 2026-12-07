@@ -7,7 +7,7 @@ FHIR R4 4.0.1 JSON. Import d'une ressource ou d'un Bundle, sans exécution de tr
 | Profil | Patient |
 | Mesures, biologie, activité | Observation |
 | Humeur, note de sommeil | Observation (`survey`, système `https://carnet.invalid/fhir/CodeSystem/journal`) |
-| Antécédents | Condition |
+| Antécédents | Condition (une grossesse suivie porte l'extension `https://carnet.invalid/fhir/StructureDefinition/pregnancy` : début, date connue, nombre de bébés, étapes notées, issue) |
 | Antécédents familiaux | FamilyMemberHistory |
 | Allergies | AllergyIntolerance |
 | Vaccins | Immunization |

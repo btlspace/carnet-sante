@@ -43,6 +43,7 @@ import fr.carnetsante.core.*
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
     var newAppointment by remember { mutableStateOf(false) }
+    var newPregnancy by remember { mutableStateOf(false) }
     var exportFormat by remember { mutableStateOf<String?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -78,7 +79,9 @@ import fr.carnetsante.core.*
         }
     }
     if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it },
-        onAppointment = { adding = false; newAppointment = true }, onScan = { adding = false; vm.openScanner() })
+        onAppointment = { adding = false; newAppointment = true }, onScan = { adding = false; vm.openScanner() },
+        onPregnancy = if (pregnancyOffered(ui)) { { adding = false; newPregnancy = true } } else null)
+    if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
     if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
         initialInput = ClinicalInput(Category.CONSULTATION, "", LocalDate.now().plusDays(1).toString()), onAllowNotifications = onAllowNotifications)
     newEntry?.let { c -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications) }
@@ -492,8 +495,12 @@ private fun emptyText(category: Category) = when (category) {
 
 /** What can be added to the record: a PDF, then each category. Without [showPdf], for Accueil, neither the PDF card nor the sentence about measures. */
 @OptIn(ExperimentalMaterial3Api::class)
-/** « Ajouter au carnet »: a PDF, an upcoming appointment ([onAppointment], a consultation dated ahead), or a record of a category. */
-@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null, onScan: (() -> Unit)? = null) {
+/**
+ * « Ajouter au carnet »: a PDF, a QR code to scan ([onScan]), an upcoming appointment ([onAppointment], a consultation dated
+ * ahead), a pregnancy to follow ([onPregnancy], given only for a profile that can have one and has none going on), or a record of a category.
+ */
+@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null,
+    onScan: (() -> Unit)? = null, onPregnancy: (() -> Unit)? = null) {
     // Opened whole and scrollable: half open, its last rows sat under the system's navigation bar and could not be reached.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -525,6 +532,15 @@ private fun emptyText(category: Category) = when (category) {
                     Column(Modifier.weight(1f)) {
                         Text("Rendez-vous à venir", style = MaterialTheme.typography.bodyLarge)
                         Text("Pour le préparer et l'ajouter à l'agenda", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (onPregnancy != null) CarnetCard(onClick = onPregnancy) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconBadge(Icons.Outlined.FavoriteBorder, Category.CONDITION.tone(), 36.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text("Grossesse", style = MaterialTheme.typography.bodyLarge)
+                        Text("Pour suivre le terme et les étapes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
