@@ -62,6 +62,34 @@ class HealthCardsTest {
         assertEquals(once.entries, Fhir.apply(once, Fhir.preview(HealthCards.read(qr).bundle), mapOf(preview.patients.single().key to "x")).entries)
     }
 
+    @Test fun twoDifferentCardsAddUpInOneProfile() {
+        fun card(c: Category) = HealthCards.qrText(HealthCards.jws(HealthCards.bundle(profile, state.entries.filter { it.category == c }), pub, 0, ::sign))
+        var other = Snapshot(profiles = listOf(Profile("x", "Camille")))
+        listOf(Category.ALLERGY, Category.TREATMENT, Category.ALLERGY).forEach { c ->
+            val preview = Fhir.preview(HealthCards.read(card(c)).bundle)
+            other = Fhir.apply(other, preview, mapOf(preview.patients.single().key to "x"))
+        }
+        // Both resource:1 in their cards, yet two records; the allergy scanned again is recognised.
+        assertEquals(listOf(Category.ALLERGY, Category.TREATMENT), other.entries.map { it.category }.sortedBy { it.name })
+    }
+
+    @Test fun medicationReferenceKeepsTheMedicationName() {
+        val e = Entry(profileId = "me", category = Category.TREATMENT, title = "Ventoline 100 µg", resource = json.parseToJsonElement(
+            """{"resourceType":"MedicationStatement","status":"active","subject":{"reference":"Patient/me"},"medicationReference":{"reference":"#med"},
+               "contained":[{"resourceType":"Medication","id":"med","code":{"text":"Ventoline 100 µg"}}]}""").jsonObject)
+        val bundle = HealthCards.bundle(profile, listOf(e))
+        val statement = bundle.array("entry")[1].jsonObject.obj("resource")
+        assertEquals("Ventoline 100 µg", statement.obj("medicationCodeableConcept").text("text"))
+        Fhir.preview(HealthCards.read(HealthCards.qrText(HealthCards.jws(bundle, pub, 0, ::sign))).bundle)
+    }
+
+    @Test fun absurdIssueDateIsDropped() {
+        val b64 = Base64.getUrlEncoder().withoutPadding()
+        val payload = """{"iss":"https://x.example","nbf":1e30,"vc":{"type":["${HealthCards.CARD_TYPE}"],"credentialSubject":{"fhirBundle":{"resourceType":"Bundle","type":"collection","entry":[]}}}}"""
+        val jws = b64.encodeToString("""{"alg":"ES256"}""".toByteArray()) + "." + b64.encodeToString(payload.toByteArray()) + ".c2ln"
+        assertEquals(0L, HealthCards.card(jws).card?.issuedAt)
+    }
+
     @Test fun tooManyEntriesAreRefused() {
         val many = (1..200).map { n -> Entry(profileId = "me", category = Category.CONDITION, title = "Antécédent $n",
             resource = buildJsonObject { put("resourceType", "Condition"); putJsonObject("subject") { put("reference", "Patient/me") }; putJsonObject("code") { put("text", "Antécédent numéro $n ${newId()}") } }) }

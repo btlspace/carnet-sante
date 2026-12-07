@@ -52,11 +52,23 @@ object HealthCards {
             if (profile.birthDate.isNotEmpty()) put("birthDate", profile.birthDate)
             if (profile.gender != "unknown") put("gender", profile.gender)
         }
-        val resources = listOf(patient) + entries.map { minify(it.resource) as JsonObject }
+        val resources = listOf(patient) + entries.map { e -> minify(withMedicationConcept(e)) as JsonObject }
         return buildJsonObject {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") { resources.forEachIndexed { i, r -> add(buildJsonObject { put("fullUrl", "resource:$i"); put("resource", r) }) } }
         }
+    }
+
+    /**
+     * A medication named through `medicationReference` (to a Medication, contained or not) would lose its name once
+     * references are removed, and a MedicationStatement without medication is refused on import: the reference becomes
+     * a `medicationCodeableConcept` holding the record's title (the medication's name as the carnet shows it).
+     */
+    private fun withMedicationConcept(e: Entry): JsonObject {
+        val r = e.resource
+        if ("medicationReference" !in r || "medicationCodeableConcept" in r) return r
+        val name = e.title.ifBlank { r.obj("medicationReference").text("display") }.ifBlank { "Médicament" }
+        return JsonObject(r - "medicationReference" + ("medicationCodeableConcept" to buildJsonObject { put("text", name) }))
     }
 
     /** Keys dropped from every resource: identity and narrative (IG), local extensions, links to other records, free notes. */
@@ -168,7 +180,7 @@ object HealthCards {
             t.startsWith("{") -> {
                 val root = runCatching { json.parseToJsonElement(t) as? JsonObject }.getOrNull()
                 require(root != null && root.text("resourceType").isNotEmpty()) { "Ce QR code ne contient pas de données FHIR." }
-                ScannedQr(null, t)
+                ScannedQr(null, if (root.text("resourceType") == "Bundle") withLastingKeys(root).toString() else t)
             }
             else -> throw IllegalArgumentException("Ce QR code ne contient pas de données de santé lisibles (SMART Health Card ou FHIR).")
         }
@@ -197,7 +209,32 @@ object HealthCards {
         require(subject.text("fhirVersion").let { it.isEmpty() || it.startsWith("4.0") }) { "Seul FHIR R4 est pris en charge." }
         val bundle = subject["fhirBundle"] as? JsonObject
         require(bundle != null && bundle.text("resourceType") == "Bundle") { "La carte ne contient pas de données FHIR." }
-        val nbf = (payload["nbf"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.toLong() ?: 0L
-        return ScannedQr(HealthCardInfo(payload.text("iss"), nbf, types), bundle.toString())
+        // A date only when it is one: 1970 to 9999 (an absurd nbf would not even make an Instant).
+        val nbf = (payload["nbf"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.takeIf { it > 0 && it < LAST_SECOND }?.toLong() ?: 0L
+        return ScannedQr(HealthCardInfo(payload.text("iss"), nbf, types), withLastingKeys(bundle).toString())
+    }
+
+    private const val LAST_SECOND = 253_402_300_799.0   // 9999-12-31T23:59:59Z
+
+    /**
+     * `resource:N` names an entry only inside its card: two cards both have a `resource:1`. The import keeps a record's
+     * key to recognise it on the next import, so each such entry gets a key from its content instead (`urn:uuid:` of its
+     * SHA-256): the same allergy scanned twice is found again, two different ones never collide.
+     */
+    fun withLastingKeys(bundle: JsonObject): JsonObject {
+        val entries = bundle.array("entry").mapNotNull { it as? JsonObject }
+        if (entries.none { it.text("fullUrl").startsWith("resource:") }) return bundle
+        val keys = entries.associate { e ->
+            val hash = Crypto.sha256(e.obj("resource").toString().toByteArray()).take(32)
+            e.text("fullUrl") to "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}"
+        }
+        fun swap(element: JsonElement): JsonElement = when (element) {
+            is JsonObject -> JsonObject(element.mapValues { (k, v) -> if (k == "reference" && v is JsonPrimitive && v.contentOrNull in keys) JsonPrimitive(keys.getValue(v.content)) else swap(v) })
+            is JsonArray -> JsonArray(element.map(::swap))
+            else -> element
+        }
+        return JsonObject(bundle + ("entry" to JsonArray(entries.map { e ->
+            JsonObject(e + ("fullUrl" to JsonPrimitive(keys[e.text("fullUrl")] ?: e.text("fullUrl"))) + ("resource" to swap(e.obj("resource"))))
+        })))
     }
 }

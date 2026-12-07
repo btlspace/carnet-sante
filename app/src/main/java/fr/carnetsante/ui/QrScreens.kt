@@ -196,7 +196,10 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
     DisposableEffect(owner) {
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        // Closed before the camera was ready: nothing is bound, since no dispose would come to unbind it.
+        var disposed = false
         future.addListener({
+            if (disposed) return@addListener
             val p = runCatching { future.get() }.getOrNull() ?: return@addListener
             provider = p
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
@@ -214,7 +217,7 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
                 camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             }
         }, ContextCompat.getMainExecutor(context))
-        onDispose { provider?.unbindAll(); executor.shutdown() }
+        onDispose { disposed = true; provider?.unbindAll(); executor.shutdown() }
     }
     AndroidView({ view }, modifier)
 }
