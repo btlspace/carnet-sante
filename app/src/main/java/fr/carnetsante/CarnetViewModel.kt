@@ -26,9 +26,10 @@ data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: Str
  * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo], when given, links the entry to that record.
  * [links] are records linked to the entry with it (the records an appointment's list brings), those already linked left as they are.
  * [profileId], when given, is the profile a new entry goes in (that of the record it is linked to); see [entryProfile].
+ * [pregnancyStep] (pregnancy id, step code) notes the saved entry as the appointment of that step of the follow-up.
  */
 data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null,
-    val links: Set<String> = emptySet())
+    val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null)
 /** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
 fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
@@ -367,7 +368,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return false }
         val appointment = input.category == Category.CONSULTATION && (input.details[Appointments.BOOKING] == Appointments.TO_BOOK ||
             Appointments.upcoming(input.date, java.time.LocalDate.now(), java.time.ZoneId.systemDefault()))
-        runTask(done = { Feedback.saved(input.category, prior != null, appointment) }) { repo -> storeEntry(repo, input, prior, extras) }
+        runTask(done = { if (prior == null && Pregnancy.isInput(input)) "Grossesse enregistrée" else Feedback.saved(input.category, prior != null, appointment) }) { repo -> storeEntry(repo, input, prior, extras) }
         return true
     }
     private suspend fun storeEntry(repo: VaultRepository, given: ClinicalInput, prior: Entry?, extras: EntryExtras) {
@@ -385,6 +386,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 state.entries.any { it.id == id && it.profileId == created.profileId && relatable(it) } }
             val revised = if (added.isEmpty()) created else created.copy(related = created.related + added)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
+            // An appointment booked from a step of a pregnancy is noted on that step.
+            extras.pregnancyStep?.let { (id, code) ->
+                repo.state.value.entries.find { it.id == id && it.profileId == revised.profileId && it.source == Source.MANUAL && Pregnancy.data(it) != null }?.let { p ->
+                    repo.saveEntry(Clinical.revise(p, Pregnancy.withMark(p, StepMark(code, ref = Appointments.refOf(revised)))), emptyList(), null, null)
+                }
+            }
             revised
         } finally { extras.pdfs.forEach { it.bytes.fill(0) } }
         markChanged()
