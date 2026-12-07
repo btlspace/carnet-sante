@@ -332,6 +332,8 @@ private const val RECENT_INTAKES = 5
  * as « Comment je le prends »; [asRecord] shows the treatment itself instead, for its documents, dossiers and links.
  */
 @Composable fun EntryDetails(entry: Entry, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onEdit: () -> Unit, asRecord: Boolean = false, onAllowNotifications: () -> Unit = {}) {
+    // A pregnancy reads on its follow-up page (mockup « Suivi de grossesse », rule 38), which edits itself.
+    if (Pregnancy.data(entry) != null) { PregnancyPage(entry, ui, vm, onDismiss, onAllowNotifications); return }
     if (entry.category == Category.TREATMENT && !asRecord) {
         val page = remember(ui.snapshot, entry) { MedicationPage.cardOf(ui.snapshot, entry.profileId, entry.title) }
         if (page != null) { OpenedCard(page, entry.profileId, ui, vm, onDismiss, onAllowNotifications); return }
@@ -553,8 +555,10 @@ private const val RECENT_INTAKES = 5
 @Composable fun VaultEntryForm(
     prior: Entry?, ui: UiState, vm: CarnetViewModel, onClose: () -> Unit, initialCategory: Category = Category.MEASURE,
     onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null, initialDossier: String? = null, relatedTo: String? = null,
-    profileId: String? = null, bookNow: Boolean = false,
+    profileId: String? = null, bookNow: Boolean = false, pregnancyStep: Pair<String, String>? = null,
 ) {
+    // A pregnancy has its own form: one date and what is computed from it.
+    if (prior != null && Pregnancy.data(prior) != null) { VaultPregnancyForm(prior, prior.profileId, vm, onClose); return }
     val pick = LocalPicker.current
     // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
     // once it leaves, even without « Fermer » (rotation, parent closed). A save has already taken its PDFs out of the list.
@@ -576,7 +580,7 @@ private const val RECENT_INTAKES = 5
         // Read when saving, not from the last composition: a PDF picked just before is included. The records the form links
         // (its own, and those its list brings) are linked with it.
         val brought = if (it.category == Category.CONSULTATION) Appointments.refs(Appointments.decode(it.details[Appointments.KEY].orEmpty())) else emptySet()
-        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner, links = formLinks + brought))) onClose()
+        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner, links = formLinks + brought, pregnancyStep = pregnancyStep))) onClose()
     }
 }
 

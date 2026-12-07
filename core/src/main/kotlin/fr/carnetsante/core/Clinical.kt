@@ -254,6 +254,10 @@ object Clinical {
                         require(end.take(10) >= input.date.take(minOf(10, end.length))) { "La date de fin précède le début." }
                         put("abatementDateTime", end)
                     }
+                    Pregnancy.extension(detail(Pregnancy.START), detail(Pregnancy.BASIS), detail(Pregnancy.BABIES), detail(Pregnancy.STEPS), detail(Pregnancy.OUTCOME))?.let { ext ->
+                        require(detail("conditionKind") == Pregnancy.KIND) { "Le suivi de grossesse suppose un antécédent de nature « Grossesse »." }
+                        putJsonArray("extension") { add(ext) }
+                    }
                 }
                 "FamilyMemberHistory" -> {
                     val member = detail("relationship")
@@ -473,7 +477,7 @@ object Clinical {
                     "onsetAge" to c?.onsetAge.orEmpty(), "deceased" to if (c?.deceased == true) "yes" else "no")
             }
             "Condition" -> mapOf("conditionKind" to Vocabulary.conditionKinds.find { it.label == (r.array("category").firstOrNull() as? JsonObject)?.text("text") }?.code.orEmpty(),
-                "clinicalStatus" to status("clinicalStatus"), "endDate" to r.text("abatementDateTime"))
+                "clinicalStatus" to status("clinicalStatus"), "endDate" to r.text("abatementDateTime")) + Pregnancy.details(r)
             else -> emptyMap()
         }
         return values.filterValues { it.isNotBlank() }

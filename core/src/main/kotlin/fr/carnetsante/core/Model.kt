@@ -82,6 +82,7 @@ fun Snapshot.validate(): Snapshot {
     require(sync.profileId.isEmpty() || sync.profileId in patients)
     require(!isAnimal(sync.profileId)) { "Health Connect ne peut pas être associé au carnet d'un animal." }
     Directory.validate(this)
+    Pregnancy.validate(this)
     return this
 }
 fun Snapshot.select(s: Selection): List<Entry> {

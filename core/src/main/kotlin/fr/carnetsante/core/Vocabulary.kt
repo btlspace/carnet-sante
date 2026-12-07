@@ -255,6 +255,12 @@ object Vocabulary {
             FieldSpec("conditionKind", "Nature", FieldKind.CHOICE, conditionKinds, "disease"),
             FieldSpec("clinicalStatus", "Statut", FieldKind.CHOICE, conditionStatuses, "active"),
             FieldSpec("endDate", "Date de fin ou de guérison", FieldKind.DATE),
+            // A followed pregnancy (see [Pregnancy]): set by its own form and page, never by the antecedent form.
+            FieldSpec(Pregnancy.START, "Début de grossesse", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.BASIS, "Date connue", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.BABIES, "Nombre de bébés", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.STEPS, "Étapes du suivi", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.OUTCOME, "Issue", FieldKind.HIDDEN),
         )
         Category.FAMILY -> listOf(
             FieldSpec("relationship", "Membre de la famille", FieldKind.CHOICE, familyMembers),
