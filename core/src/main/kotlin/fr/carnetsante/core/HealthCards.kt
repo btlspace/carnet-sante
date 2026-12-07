@@ -258,7 +258,12 @@ object HealthCards {
         val patientUrl = if (onePatient) entries.first { it.obj("resource").text("resourceType") == "Patient" }.text("fullUrl").ifEmpty { null } else null
         val keys = entries.filter { it.text("fullUrl").startsWith("resource:") }.associate { e ->
             val resource = e.obj("resource")
-            val basis = if (onePatient && resource.text("resourceType") == "Patient") "Patient" else canonical(resource, patientUrl).toString()
+            // Several patients: each keeps its own key (its URL), two people with the same details are never merged.
+            val basis = when {
+                resource.text("resourceType") != "Patient" -> canonical(resource, patientUrl).toString()
+                onePatient -> "Patient"
+                else -> "Patient ${e.text("fullUrl")} ${canonical(resource)}"
+            }
             val hash = Crypto.sha256(basis.toByteArray()).take(32)
             e.text("fullUrl") to "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}"
         }

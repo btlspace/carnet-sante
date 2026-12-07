@@ -156,6 +156,19 @@ class HealthCardsTest {
         assertEquals(entries[1].jsonObject.text("fullUrl"), url)
     }
 
+    @Test fun twoPatientsWithTheSameDetailsStayApart() {
+        val bundle = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                add(buildJsonObject { put("fullUrl", "resource:1"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                add(buildJsonObject { put("fullUrl", "resource:2"); putJsonObject("resource") { put("resourceType", "AllergyIntolerance"); putJsonObject("patient") { put("reference", "resource:1") }; putJsonObject("code") { put("text", "Pollen") } } })
+            }
+        }
+        val preview = Fhir.preview(HealthCards.withLastingKeys(bundle).toString())
+        assertEquals(2, preview.patients.size)
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })
