@@ -82,7 +82,7 @@ object SleepDiaries {
             require(stop == null || (stop > start && stop <= end)) { "La fin d'un réveil dans la nuit se place avant le réveil du matin." }
             start to stop
         }.sortedBy { it.first }
-        awakenings.zipWithNext { x, y -> require((x.second ?: x.first) <= y.first) { "Deux réveils dans la nuit se chevauchent." } }
+        awakenings.zipWithNext().forEach { (x, y) -> require((x.second ?: x.first) <= y.first) { "Deux réveils dans la nuit se chevauchent." } }
         val rise = clocks.rise?.let { firstAfter(it, wake ?: at(wakeDate, LocalTime.MIDNIGHT)) }
         require(rise == null || wake == null || Duration.between(wake, rise).toHours() < 12) { "Vérifiez l'heure du lever." }
         val daytime = clocks.daytime.map { (a, b, nap) ->
