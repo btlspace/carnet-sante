@@ -263,7 +263,7 @@ object HealthCards {
             e.text("fullUrl") to "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}"
         }
         fun swap(element: JsonElement): JsonElement = when (element) {
-            is JsonObject -> JsonObject(element.mapValues { (k, v) -> if (k == "reference" && v is JsonPrimitive && v.contentOrNull in keys) JsonPrimitive(keys.getValue(v.content)) else swap(v) })
+            is JsonObject -> JsonObject(element.mapValues { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive && v.contentOrNull in keys) JsonPrimitive(keys.getValue(v.content)) else swap(v) })
             is JsonArray -> JsonArray(element.map(::swap))
             else -> element
         }

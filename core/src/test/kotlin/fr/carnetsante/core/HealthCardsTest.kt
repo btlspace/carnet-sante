@@ -142,6 +142,20 @@ class HealthCardsTest {
         assertEquals(key("resource:0"), key("resource:2"))
     }
 
+    @Test fun attachmentUrlsFollowTheNewKeys() {
+        val bundle = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "DocumentReference")
+                    putJsonArray("content") { add(buildJsonObject { putJsonObject("attachment") { put("url", "resource:1") } }) } } })
+                add(buildJsonObject { put("fullUrl", "resource:1"); putJsonObject("resource") { put("resourceType", "Binary"); put("contentType", "application/pdf") } })
+            }
+        }
+        val entries = HealthCards.withLastingKeys(bundle).array("entry")
+        val url = entries[0].jsonObject.obj("resource").array("content")[0].jsonObject.obj("attachment").text("url")
+        assertEquals(entries[1].jsonObject.text("fullUrl"), url)
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })
