@@ -28,13 +28,13 @@ object HealthData {
      * "Profil médical" is what a doctor asks first (allergies, history, current treatments, vaccines); then what
      * happens over time (consultations and their results); then documents that fit nowhere else.
      */
-    val profileCategories = listOf(Category.ALLERGY, Category.CONDITION, Category.TREATMENT, Category.VACCINE)
+    val profileCategories = listOf(Category.ALLERGY, Category.CONDITION, Category.FAMILY, Category.TREATMENT, Category.VACCINE)
     val careCategories = listOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.PRESCRIPTION)
     val recordCategories = profileCategories + careCategories + Category.DOCUMENT + Category.OTHER
     /** "L'essentiel" at the top of the record: what a carer asks first, most critical first. */
     val essentialCategories = listOf(Category.ALLERGY, Category.TREATMENT, Category.CONDITION)
     /** Categories browsed from the grid below it. */
-    val browseCategories = listOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.VACCINE, Category.PRESCRIPTION, Category.DOCUMENT)
+    val browseCategories = listOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.VACCINE, Category.PRESCRIPTION, Category.FAMILY, Category.DOCUMENT)
     /** Categories offered in the "add" sheet (documents come from a PDF). */
     val addableCategories = profileCategories + careCategories
 
@@ -504,6 +504,8 @@ object HealthData {
             Category.TREATMENT -> if (d["status"] in setOf("completed", "stopped")) "Terminés ou arrêtés" else "En cours"
             Category.ALLERGY -> if (d["clinicalStatus"] in setOf("inactive", "resolved")) "Anciennes" else "Actives"
             Category.CONDITION -> if (d["clinicalStatus"] in setOf("inactive", "resolved")) "Passés" else "Actuels"
+            // A family history has no date of its own: it is listed under the family member.
+            Category.FAMILY -> Vocabulary.familyMembers.find { it.code == d["relationship"] }?.label ?: "Autre membre de la famille"
             // The year as read on this device, as the date tile shows it: 2026-12-31T23:30Z is 2027 in Paris.
             else -> linkDay(entry, ZoneId.systemDefault())?.year?.toString() ?: entry.date.take(4).ifBlank { "Sans date" }
         }
@@ -545,6 +547,7 @@ object HealthData {
         Category.TREATMENT -> listOf("En cours", "Terminés ou arrêtés")
         Category.ALLERGY -> listOf("Actives", "Anciennes")
         Category.CONDITION -> listOf("Actuels", "Passés")
+        Category.FAMILY -> Vocabulary.familyMembers.map { it.label }
         else -> null
     }
 
@@ -569,6 +572,7 @@ object HealthData {
             // A bare number reads « Dose 2 » rather than « 2 ».
             Category.VACCINE -> listOf(d["doseNumber"]?.let { n -> if (n.all(Char::isDigit)) "Dose $n" else n })
             Category.CONDITION -> listOf(label("conditionKind").takeIf { d["conditionKind"] != "disease" }, label("clinicalStatus").takeIf { d["clinicalStatus"] != "active" })
+            Category.FAMILY -> listOf(label("relationship"), familyAge(d["onsetAge"].orEmpty()), "Décès lié".takeIf { d["deceased"] == "yes" })
             Category.EXAM -> listOf(d["examType"])
             Category.LAB -> Clinical.results(entry).count { it.abnormal() }.let { n -> listOf(if (n > 0) "$n hors normes" else null) }
             else -> emptyList()
@@ -576,6 +580,9 @@ object HealthData {
         // A part that only repeats the title (« Endocrinologie » for a visit named so) is left out.
         return parts.filterNotNull().filter { it.isNotBlank() && Vocabulary.key(it) != Vocabulary.key(entry.title) }.joinToString(" · ")
     }
+
+    /** « à 52 ans » for an age typed as a number, the text as written otherwise (« vers 60 ans »); blank without one. */
+    fun familyAge(age: String): String = age.trim().let { if (it.toIntOrNull() != null) "à $it ans" else it }
 
     /** Body mass index from the latest weight and height, or null if either is missing. */
     fun bmi(weightKg: Double?, heightCm: Double?): Double? {

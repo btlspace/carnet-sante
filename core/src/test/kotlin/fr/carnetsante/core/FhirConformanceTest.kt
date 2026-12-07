@@ -14,7 +14,7 @@ import kotlin.test.assertFalse
 class FhirConformanceTest {
     @Test fun manualClinicalBundleConformsToOfficialR4BaseDefinitions() {
         val p = Profile("patient-1", "Patient fictif", "1980-01-01")
-        val entries = Category.entries.filter { it !in setOf(Category.DOCUMENT, Category.OTHER, Category.ACTIVITY) && it !in Journal.categories }.map { category ->
+        val entries = Category.entries.filter { it !in setOf(Category.DOCUMENT, Category.OTHER, Category.ACTIVITY, Category.FAMILY) && it !in Journal.categories }.map { category ->
             Clinical.create(p.id, ClinicalInput(category, "Exemple ${category.label}", "2026-11-17T09:30:00+01:00", value = "70", unit = "kg"))
         }
         val detailed = listOf(
@@ -38,6 +38,8 @@ class FhirConformanceTest {
             ClinicalInput(Category.ALLERGY, "Pénicilline", "2010", details = mapOf("allergyCategory" to "medication", "criticality" to "high", "reaction" to "Urticaire", "verification" to "confirmed")),
             ClinicalInput(Category.VACCINE, "Grippe saisonnière", "2025-10-20", practitioner = "Pharmacie", details = mapOf("doseNumber" to "Rappel", "lot" to "AB123")),
             ClinicalInput(Category.CONDITION, "Appendicectomie", "1998-06", details = mapOf("conditionKind" to "surgery", "clinicalStatus" to "resolved", "endDate" to "1998-07")),
+            ClinicalInput(Category.FAMILY, "Diabète de type 2", "2026-11-17", "Traité par insuline", details = mapOf("relationship" to "FTH", "onsetAge" to "52")),
+            ClinicalInput(Category.FAMILY, "Cancer du sein", "2026-11-17", details = mapOf("relationship" to "MGRMTH", "onsetAge" to "vers 60 ans", "deceased" to "yes")),
             ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand", details = mapOf("specialty" to "Cardiologue", "setting" to "VR", "reason" to "Palpitations")),
             ClinicalInput(Category.MOOD, "Humeur", "2026-11-17T21:00:00+01:00", "Bonne soirée", value = "4", details = mapOf("stress" to "2", "energy" to "6")),
             ClinicalInput(Category.SLEEP, "Nuit", "2026-11-17", "Plusieurs réveils", value = "2"),

@@ -12,7 +12,7 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
 
 @Serializable enum class Category(val label: String) {
     MEASURE("Mesures"), LAB("Biologie"), TREATMENT("Traitements"), PRESCRIPTION("Ordonnances"),
-    ALLERGY("Allergies"), VACCINE("Vaccins"), CONDITION("Antécédents"), CONSULTATION("Consultations"),
+    ALLERGY("Allergies"), VACCINE("Vaccins"), CONDITION("Antécédents"), FAMILY("Antécédents familiaux"), CONSULTATION("Consultations"),
     EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), INTAKE("Prises de médicaments"), OTHER("Autres ressources")
 }
 @Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }
@@ -20,10 +20,12 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
 @Serializable enum class ProfileKind(val label: String) { HUMAN("Personne"), ANIMAL("Animal") }
 /**
  * A carnet. [icon] is the emoji shown in its avatar (initials when empty); [species] says what an animal is (chien, chat…).
+ * [nir] is the person's French social security number (15 characters, see [Nir]), empty when not given: it stays in the
+ * vault and leaves it only in the health summary PDF and the encrypted backup, never in a FHIR, CSV or ZIP export.
  */
 @Serializable data class Profile(
     val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown",
-    val kind: ProfileKind = ProfileKind.HUMAN, val icon: String = "", val species: String = "",
+    val kind: ProfileKind = ProfileKind.HUMAN, val icon: String = "", val species: String = "", val nir: String = "",
 ) {
     val animal: Boolean get() = kind == ProfileKind.ANIMAL
 }
@@ -68,6 +70,7 @@ fun Snapshot.validate(): Snapshot {
     val patients = profiles.map { it.id }.toSet()
     require(profiles.all { it.name.isNotBlank() }) { "Le nom du profil est obligatoire." }
     require(profiles.all { it.icon.length <= 16 && it.species.length <= 80 }) { "Icône ou espèce invalide." }
+    require(profiles.all { it.nir.isEmpty() || (!it.animal && Nir.valid(it.nir)) }) { "Numéro de sécurité sociale invalide." }
     require(entries.all { it.profileId in patients } && documents.all { it.profileId in patients } && dossiers.all { it.profileId in patients }) { "Profil introuvable." }
     val docs = documents.associateBy { it.id }; val records = entries.associateBy { it.id }; val folders = dossiers.associateBy { it.id }
     require(entries.all { e -> e.attachmentIds.all { docs[it]?.profileId == e.profileId } }) { "Pièce jointe d'un autre profil." }

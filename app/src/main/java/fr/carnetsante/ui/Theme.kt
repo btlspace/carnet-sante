@@ -109,7 +109,7 @@ private fun Category.hue(): Hue = when (this) {
     Category.TREATMENT, Category.PRESCRIPTION, Category.SLEEP -> Hue.VIOLET
     Category.ALLERGY -> Hue.RED
     Category.VACCINE -> Hue.GREEN
-    Category.CONDITION, Category.CONSULTATION, Category.MOOD -> Hue.AMBER
+    Category.CONDITION, Category.FAMILY, Category.CONSULTATION, Category.MOOD -> Hue.AMBER
     // Not used for intakes: see [tone].
     Category.DOCUMENT, Category.OTHER, Category.INTAKE -> Hue.GREY
 }
@@ -152,6 +152,7 @@ val Category.icon: ImageVector get() = when (this) {
     Category.ALLERGY -> Icons.Outlined.WarningAmber
     Category.VACCINE -> Icons.Outlined.Vaccines
     Category.CONDITION -> Icons.Outlined.History
+    Category.FAMILY -> Icons.Outlined.FamilyRestroom
     Category.CONSULTATION -> Icons.Outlined.MedicalServices
     Category.EXAM -> Icons.Outlined.Biotech
     Category.DOCUMENT -> Icons.Outlined.Description
@@ -171,6 +172,7 @@ val Category.addLabel: String get() = when (this) {
     Category.ALLERGY -> "Allergie"
     Category.VACCINE -> "Vaccin"
     Category.CONDITION -> "Antécédent"
+    Category.FAMILY -> "Antécédent familial"
     Category.CONSULTATION -> "Consultation"
     Category.EXAM -> "Examen"
     Category.DOCUMENT -> "Document"
