@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   labels:
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Lecture du format fixe de labels.yml (name, color, description par
-      # entrée) sans yq, absent du runner auto-hébergé.
+      # entrée) sans dépendre de yq.
       - name: Créer ou mettre à jour les étiquettes
         env:
           GH_TOKEN: ${{ github.token }}

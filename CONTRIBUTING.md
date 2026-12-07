@@ -37,7 +37,7 @@ Ouvrez une issue avec le modèle qui correspond : **Signaler un bug** ou **Propo
 ## Ce qui se passe ensuite
 
 - La CI d'une PR venant d'un fork ne démarre qu'après l'accord du mainteneur. Elle n'a accès à aucun secret.
-- La CI publie un APK de test `carnet-sante-debug-pr-<numéro>` : il s'installe à côté de l'application, n'y mettez pas de données réelles.
+- La CI d'une PR lance les tests et le lint sans publier d'APK. Pour essayer une modification, compilez l'APK debug vous-même : il s'installe à côté de l'application, n'y mettez pas de données réelles.
 - Une PR externe est fusionnée quand **la CI est verte, le mainteneur l'a approuvée et toutes les conversations sont résolues**. Les modifications de `.github/`, des fichiers Gradle, de `scripts/` et du manifeste sont relues ligne à ligne, car elles s'exécutent ensuite avec la clé de signature.
 - La fusion se fait en *squash* : un seul commit par PR sur `main`.
 
