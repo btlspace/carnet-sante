@@ -15,18 +15,22 @@ on:
         default: false
 permissions:
   contents: read
-# Un seul runner : un nouveau push sur une PR annule l'exécution précédente
-# de cette PR. Les exécutions de main ont chacune leur groupe et ne sont
+# Numéro de build = run_number + BUILD_OFFSET. Le dépôt a été recréé le
+# 2026-12-07 (run_number repart de 1) alors que les APK publiés allaient
+# jusqu'au build 347 : le décalage garde versionCode et tags croissants pour
+# les mises à jour Android, F-Droid et Obtainium. Ne jamais le baisser.
+env:
+  BUILD_OFFSET: 1000
+# Un nouveau push sur une PR annule l'exécution précédente de cette PR. Les exécutions de main ont chacune leur groupe et ne sont
 # jamais annulées (chacune publie sa release).
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# Les jobs tournent sur le runner auto-hébergé (docs/CI-RUNNER.md). Pour
-# revenir aux machines GitHub, définir la variable de dépôt CI_RUNS_ON à
-# '"ubuntu-latest"' (Settings → Secrets and variables → Actions → Variables).
+# Les jobs tournent sur les machines GitHub. Jamais de runner auto-hébergé :
+# le dépôt est public et une PR de fork y exécuterait son code.
 jobs:
   build:
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     # actions: write sert à supprimer les artefacts des exécutions précédentes.
     permissions:
@@ -44,24 +48,12 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          # Le runner auto-hébergé garde ~/.gradle entre deux exécutions.
-          cache-disabled: ${{ runner.environment == 'self-hosted' }}
-      # Le numéro d'exécution versionne aussi l'APK debug : le canal debug du
-      # dépôt F-Droid peut ainsi le proposer en mise à jour (paquet distinct
-      # fr.carnetsante.debug, indépendant du versionCode de la release).
-      - run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
-        env:
-          CARNET_VERSION_CODE: ${{ github.run_number }}
-          CARNET_VERSION_NAME: 0.1.0-main.${{ github.run_number }}
-      # Sur main, l'APK debug part dans la préversion debug-latest (job
-      # debug-prerelease) : pas d'artefact, pour ménager le stockage.
-      - name: Calculate APK checksum
-        if: github.event_name == 'pull_request'
-        working-directory: app/build/outputs/apk/debug
-        run: sha256sum app-debug.apk > SHA256SUMS
+      # Tests, lint et compilation seulement : aucun APK n'est assemblé ni
+      # publié pour une PR. Les APK sortent seulement de main (jobs release et
+      # debug-prerelease).
+      - run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestSources
       # Une seule version en stock : les artefacts des exécutions précédentes
-      # (APK des autres PR, rapports d'échec) sont supprimés avant l'envoi du
+      # (rapports d'échec) sont supprimés avant l'envoi du
       # nouveau. Ceux de l'exécution en cours sont gardés. Un échec ici ne
       # casse pas le build.
       - name: Delete artifacts of earlier runs
@@ -88,36 +80,7 @@ jobs:
           for artifact in old: call(f"{api}/{artifact}", "DELETE")
           print(f"{len(old)} artefact(s) supprimé(s)")
           PY
-      - name: Publish installable APK
-        id: apk
-        if: github.event_name == 'pull_request'
-        # Quota de stockage atteint (forfait GitHub épuisé) : l'APK manque mais
-        # le build reste vert si le code compile et passe les tests.
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: carnet-sante-debug-pr-${{ github.event.pull_request.number }}
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/debug/SHA256SUMS
-          if-no-files-found: error
-          # Le stockage d'artefacts du dépôt est limité : une seule version est
-          # gardée (étape précédente), 3 jours au plus.
-          overwrite: true
-          retention-days: 3
-          compression-level: 0
-      - name: Link APK in build summary
-        if: github.event_name == 'pull_request'
-        env:
-          APK_URL: ${{ steps.apk.outputs.artifact-url }}
-        run: |
-          if [ -z "$APK_URL" ]; then
-            printf '## APK Android\n\nAPK non publié : le quota de stockage d’artefacts GitHub est atteint.\n' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          printf '## APK Android\n\n[Télécharger l’APK de test et son empreinte SHA-256](%s)\n\nArchive conservée 3 jours. Extraire `app-debug.apk` pour l’installer sur Android 12 ou plus récent.\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
-      # Rapports seulement en cas d'échec : le stockage d'artefacts d'un dépôt
-      # privé est limité, même avec un runner auto-hébergé.
+      # Rapports seulement en cas d'échec, pour ménager le stockage.
       - uses: actions/upload-artifact@v7
         if: failure()
         continue-on-error: true
@@ -132,7 +95,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     environment: dev
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: write
@@ -148,9 +111,6 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          # Le runner auto-hébergé garde ~/.gradle entre deux exécutions.
-          cache-disabled: ${{ runner.environment == 'self-hosted' }}
       - name: Build signed release
         env:
           KEYSTORE_BASE64: ${{ secrets.CARNET_KEYSTORE_BASE64 }}
@@ -167,8 +127,9 @@ jobs:
           export CARNET_KEYSTORE="$RUNNER_TEMP/carnet-sante.jks"
           trap 'rm -f "$CARNET_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$CARNET_KEYSTORE"
-          export CARNET_VERSION_CODE="$((GITHUB_RUN_NUMBER + 1))"
-          export CARNET_VERSION_NAME="0.1.0-main.$GITHUB_RUN_NUMBER"
+          build="$((GITHUB_RUN_NUMBER + BUILD_OFFSET))"
+          export CARNET_VERSION_CODE="$((build + 1))"
+          export CARNET_VERSION_NAME="0.1.0-main.$build"
           ./gradlew :app:assembleRelease :app:lintRelease
           signature_report="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk)"
           printf '%s\n' "$signature_report"
@@ -190,7 +151,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="v0.1.0-main.$GITHUB_RUN_NUMBER"
+          tag="v0.1.0-main.$((GITHUB_RUN_NUMBER + BUILD_OFFSET))"
           cat > "$RUNNER_TEMP/release-notes.md" <<EOF
           APK release signé, généré automatiquement depuis main.
 
@@ -231,7 +192,7 @@ jobs:
     name: Debug APK prerelease
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     # Une seule republication à la fois ; l'ordre est garanti plus bas par la
     # garde de monotonie (la file d'attente ne le garantit pas).
@@ -242,9 +203,7 @@ jobs:
       contents: write
     steps:
       # L'APK est reconstruit ici au lieu d'être repris de l'artefact du job
-      # build : le stockage d'artefacts GitHub du compte est épuisé
-      # (download-artifact échouait, debug-latest restait bloqué). Sur le
-      # runner auto-hébergé, Gradle réutilise ~/.gradle : quelques minutes.
+      # build, qui n'assemble pas d'APK.
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
@@ -256,13 +215,10 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: ${{ runner.environment == 'self-hosted' }}
       - name: Build debug APK
-        env:
-          CARNET_VERSION_CODE: ${{ github.run_number }}
-          CARNET_VERSION_NAME: 0.1.0-main.${{ github.run_number }}
         run: |
+          export CARNET_VERSION_CODE="$((GITHUB_RUN_NUMBER + BUILD_OFFSET))"
+          export CARNET_VERSION_NAME="0.1.0-main.$CARNET_VERSION_CODE"
           ./gradlew :app:assembleDebug
           mkdir -p debug-apk
           cp app/build/outputs/apk/debug/app-debug.apk debug-apk/app-debug.apk
@@ -291,7 +247,7 @@ jobs:
           # relance) ne remplace jamais un build plus récent.
           if published="$(gh release view debug-latest --json assets --jq '.assets[].name' 2>/dev/null)"; then
             current="$(sed -n 's/^carnet-sante-debug-0\.1\.0-main\.\([0-9]\+\)\.apk$/\1/p' <<<"$published" | head -1)"
-            if [[ -n "$current" ]] && (( current >= GITHUB_RUN_NUMBER )); then
+            if [[ -n "$current" ]] && (( current >= GITHUB_RUN_NUMBER + BUILD_OFFSET )); then
               echo "debug-latest porte déjà le build $current, plus récent ou identique : rien à publier."
               exit 0
             fi
@@ -303,7 +259,7 @@ jobs:
             exit 1
           fi
 
-          version="0.1.0-main.$GITHUB_RUN_NUMBER"
+          version="0.1.0-main.$((GITHUB_RUN_NUMBER + BUILD_OFFSET))"
           asset="carnet-sante-debug-$version.apk"
           mkdir -p dist
           cp "$apk" "dist/$asset"
@@ -316,7 +272,7 @@ jobs:
     # Tests sur émulateur : PR prêtes seulement (pas les brouillons), ou à la
     # demande.
     if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.device_tests)
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -325,9 +281,6 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          # Le runner auto-hébergé garde ~/.gradle entre deux exécutions.
-          cache-disabled: ${{ runner.environment == 'self-hosted' }}
       - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '13114758'
@@ -335,10 +288,9 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Check KVM
         run: |
-          # Runner auto-hébergé : l'utilisateur du runner a accès à /dev/kvm
-          # (docs/CI-RUNNER.md). Machine GitHub : on l'ouvre avec sudo.
+          # Machine GitHub : /dev/kvm s'ouvre avec sudo.
           if [[ ! -w /dev/kvm ]]; then
-            sudo -n chmod 666 /dev/kvm || { echo '::error::/dev/kvm inaccessible. Voir docs/CI-RUNNER.md.'; exit 1; }
+            sudo -n chmod 666 /dev/kvm || { echo '::error::/dev/kvm inaccessible.'; exit 1; }
           fi
       - uses: reactivecircus/android-emulator-runner@v2
         with:
