@@ -11,7 +11,7 @@ Ce que fait le workflow `android.yml` :
 | Événement | Jobs |
 | --- | --- |
 | PR brouillon | `build` : tests unitaires, lint, APK de test |
-| PR prête (ou sortie du brouillon) | `build` + `device` (émulateur Android 35) |
+| PR prête (ou sortie du brouillon) | `build` + `device` (émulateur Android 36) |
 | Push sur `main` | `build`, puis `Signed release APK` et `Debug APK prerelease` (canaux F-Droid stable et debug) |
 | Lancement manuel | `build`, plus `device` si l'option est cochée |
 

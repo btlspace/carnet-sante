@@ -192,6 +192,13 @@ object Vocabulary {
         Option("disease", "Maladie ou problème de santé"), Option("chronic", "Maladie chronique"), Option("surgery", "Intervention chirurgicale"),
         Option("hospitalisation", "Hospitalisation"), Option("injury", "Accident ou blessure"), Option("pregnancy", "Grossesse"), Option("other", "Autre"),
     )
+    /** Family members, coded with HL7 v3 RoleCode (the value set of FamilyMemberHistory.relationship). */
+    val familyMembers = listOf(
+        Option("MTH", "Mère"), Option("FTH", "Père"), Option("SIS", "Sœur"), Option("BRO", "Frère"), Option("DAU", "Fille"), Option("SON", "Fils"),
+        Option("MGRMTH", "Grand-mère maternelle"), Option("MGRFTH", "Grand-père maternel"), Option("PGRMTH", "Grand-mère paternelle"), Option("PGRFTH", "Grand-père paternel"),
+        Option("AUNT", "Tante"), Option("UNCLE", "Oncle"), Option("FAMMEMB", "Autre membre de la famille"),
+    )
+    val yesNo = listOf(Option("no", "Non"), Option("yes", "Oui"))
     val conditionStatuses = listOf(Option("active", "Actif"), Option("remission", "En rémission"), Option("resolved", "Guéri ou terminé"), Option("inactive", "Inactif"))
 
     // ---- Journal ----
@@ -248,6 +255,17 @@ object Vocabulary {
             FieldSpec("conditionKind", "Nature", FieldKind.CHOICE, conditionKinds, "disease"),
             FieldSpec("clinicalStatus", "Statut", FieldKind.CHOICE, conditionStatuses, "active"),
             FieldSpec("endDate", "Date de fin ou de guérison", FieldKind.DATE),
+            // A followed pregnancy (see [Pregnancy]): set by its own form and page, never by the antecedent form.
+            FieldSpec(Pregnancy.START, "Début de grossesse", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.BASIS, "Date connue", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.BABIES, "Nombre de bébés", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.STEPS, "Étapes du suivi", FieldKind.HIDDEN),
+            FieldSpec(Pregnancy.OUTCOME, "Issue", FieldKind.HIDDEN),
+        )
+        Category.FAMILY -> listOf(
+            FieldSpec("relationship", "Membre de la famille", FieldKind.CHOICE, familyMembers),
+            FieldSpec("onsetAge", "Âge au moment du diagnostic (facultatif)", FieldKind.TEXT, supporting = "Même approximatif : un soignant s'en sert pour évaluer un risque."),
+            FieldSpec("deceased", "Décédé(e) de cette maladie", FieldKind.CHOICE, yesNo, "no"),
         )
         Category.MOOD -> moodFactors.map { FieldSpec(it.code, it.label, FieldKind.SCALE) }
         Category.INTAKE -> listOf(

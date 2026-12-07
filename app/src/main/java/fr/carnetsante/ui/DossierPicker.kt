@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.Dossier
 import fr.carnetsante.core.Dossiers
@@ -49,7 +48,7 @@ import fr.carnetsante.core.Dossiers
         all.filter { it.id in selected }.sortedBy { it.title.lowercase() }.forEach { d ->
             InputChip(
                 selected = true, onClick = { onChange(selected - d.id) }, enabled = enabled,
-                label = { Text(d.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { MiddleText(d.title, maxLines = 1) },
                 trailingIcon = { Icon(Icons.Outlined.Close, "Retirer du dossier ${d.title}", Modifier.size(InputChipDefaults.IconSize)) },
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
@@ -112,7 +111,7 @@ import fr.carnetsante.core.Dossiers
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     offered.forEach { d ->
                         ListItem(
-                            headlineContent = { Text(d.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = { MiddleText(d.title, maxLines = 2) },
                             leadingContent = { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             // While another operation runs, a pick would be dropped: the rows wait, as the chips do.

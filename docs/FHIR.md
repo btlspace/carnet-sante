@@ -7,7 +7,8 @@ FHIR R4 4.0.1 JSON. Import d'une ressource ou d'un Bundle, sans exécution de tr
 | Profil | Patient |
 | Mesures, biologie, activité | Observation |
 | Humeur, note de sommeil | Observation (`survey`, système `https://carnet.invalid/fhir/CodeSystem/journal`) |
-| Antécédents | Condition |
+| Antécédents | Condition (une grossesse suivie porte l'extension `https://carnet.invalid/fhir/StructureDefinition/pregnancy` : début, date connue, nombre de bébés, étapes notées, issue) |
+| Antécédents familiaux | FamilyMemberHistory |
 | Allergies | AllergyIntolerance |
 | Vaccins | Immunization |
 | Traitement déclaré | MedicationStatement |
@@ -49,3 +50,7 @@ Extensions locales des traitements, des prises et des examens (applicatives, non
 | `https://carnet.invalid/fhir/StructureDefinition/report-note` | DiagnosticReport d'un examen | `valueString` : notes saisies, à côté de `conclusion` qui garde la conclusion de l'examen (un DiagnosticReport R4 n'a pas de `note`) ; pour une analyse, le commentaire reste dans `conclusion` |
 
 Une prise liée à un traitement le désigne par `supportingInformation` (`MedicationStatement/<id>`), suivi uniquement dans le même profil. FHIR R4 exige une dose ou un débit dans tout `dosage` (invariant `mad-1`) : `dosage` (`text` et `dose`) n'est écrit que lorsque la dose saisie est un seul nombre, éventuellement suivi d'une unité sans chiffre (« 1 comprimé », « 500 mg », « 2,5 ml », « 2 ») ; « 1/2 comprimé », « 1 à 2 comprimés » ou « 2x500 mg » n'ont pas de `dosage`. La dose saisie reste toujours dans l'extension `intake-dose`, et une ressource venue d'ailleurs sans cette extension est relue depuis `dosage.text`. Une prise importée retrouve son traitement par l'identifiant de l'entrée ou, à défaut, par l'identifiant source du traitement importé.
+
+Antécédents familiaux : `FamilyMemberHistory` (`status=completed`), `relationship` codé dans `http://terminology.hl7.org/CodeSystem/v3-RoleCode` (`MTH`, `FTH`, `SIS`, `BRO`, `DAU`, `SON`, `MGRMTH`, `MGRFTH`, `PGRMTH`, `PGRFTH`, `AUNT`, `UNCLE`, `FAMMEMB`), une `condition` portant la maladie (`code.text`), l'âge au diagnostic (`onsetAge` en années UCUM `a`, sinon `onsetString`) et `contributedToDeath` ; `deceasedBoolean` vaut vrai quand le décès est lié à cette maladie. `date` est le jour de la saisie : ce n'est pas un fait médical.
+
+Le numéro de sécurité sociale (NIR) d'un profil reste dans le coffre : il n'est écrit dans aucun export FHIR, CSV, ZIP ni QR code (aucun `Patient.identifier`). Il n'est imprimé que dans le PDF « Résumé de santé », sauf si la case est décochée, et il est contenu dans la sauvegarde chiffrée comme le reste du coffre.

@@ -68,6 +68,8 @@ object DemoData {
         fun camille(p: String) {
             val condition = add(p, ClinicalInput(Category.CONDITION, "Hypothyroïdie", today.minusYears(6).toString().take(7),
                 notes = "Découverte sur un bilan de fatigue. Traitée par lévothyroxine.", details = mapOf("conditionKind" to "chronic", "clinicalStatus" to "active")))
+            add(p, ClinicalInput(Category.FAMILY, "Diabète de type 2", today.toString(), details = mapOf("relationship" to "FTH", "onsetAge" to "52")))
+            add(p, ClinicalInput(Category.FAMILY, "Cancer du sein", today.toString(), details = mapOf("relationship" to "MGRMTH", "onsetAge" to "vers 60 ans", "deceased" to "yes")))
             add(p, ClinicalInput(Category.ALLERGY, "Pénicilline", today.minusYears(20).year.toString(), details = mapOf(
                 "allergyType" to "allergy", "allergyCategory" to "medication", "reaction" to "Urticaire", "criticality" to "high", "verification" to "confirmed")))
             add(p, ClinicalInput(Category.ALLERGY, "Pollens de graminées", today.minusYears(15).year.toString(), details = mapOf(

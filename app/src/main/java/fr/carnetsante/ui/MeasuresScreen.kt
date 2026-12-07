@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -81,8 +80,8 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
             IconBadge(icon, tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // Mockup « Suivi »: the label and its period on one line (« Tension · hier »), the value under it.
-                Text(listOfNotNull(title, supporting?.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                MiddleText(listOfNotNull(title, supporting?.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2)
                 if (empty) Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 under?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
@@ -62,7 +61,11 @@ import java.time.ZonedDateTime
 data class HomeModel(val greeting: String, val date: String, val alerts: List<HomeAlert>, val doses: List<Dose>, val oneOffs: List<Entry>,
     val moods: List<Entry>, val night: Night?, val wakeDate: LocalDate, val tiles: List<HomeTile>, val now: ZonedDateTime,
     val showMood: Boolean = true, val showNight: Boolean = true, val backup: BackupState = BackupState(), val noted: NotedMood? = null,
-    val appointments: List<Entry> = emptyList())
+    val appointments: List<Entry> = emptyList(),
+    /** The medications named by « Noter une prise » (rule 35); without any, the row is absent and « Ajouter » keeps « Prise ». */
+    val quickIntakes: List<String> = emptyList(),
+    /** The ongoing pregnancy of the profile (rule 38): its section sits above « À venir ». */
+    val pregnancy: PregnancyHome? = null)
 
 /** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Ajouter des détails ». */
 data class NotedMood(val level: Int, val time: String)
@@ -87,6 +90,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         moods = JournalData.moodsOn(snapshot, profileId, today, zone), night = Sleep.night(snapshot, profileId, today, zone), wakeDate = today,
         tiles = tiles, now = now, showMood = daily, showNight = daily, backup = backup,
         appointments = Appointments.upcoming(snapshot, profileId, today, zone),
+        quickIntakes = QuickIntakes.list(snapshot, profileId, today).map { it.name },
+        pregnancy = PregnancyUi.home(snapshot, profileId, today, zone),
     )
 }
 
@@ -106,6 +111,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     var newType by remember { mutableStateOf<String?>(null) }
     var addingOther by remember { mutableStateOf(false) }
     var newAppointment by remember { mutableStateOf(false) }
+    var newPregnancy by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -184,7 +190,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         onMoodDetails = { saved?.let { editing = it; noted = null } },
     )
     // The same bar on the three tabs: on Accueil, the export is the carnet's.
-    TabBarActions { IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") } }
+    TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
     HomeContent(model, ui.busy, actions)
 
     // Opened only by « Noter ma nuit », when last night has no note yet.
@@ -198,7 +204,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
     }
     if (addingOther) AddRecordSheet(onDismiss = { addingOther = false }, onPdf = { addingOther = false; onPick("pdf") }, onCategory = { addingOther = false; newEntry = it }, showPdf = false,
-        onAppointment = { addingOther = false; newAppointment = true })
+        onAppointment = { addingOther = false; newAppointment = true },
+        onPregnancy = if (pregnancyOffered(ui)) { { addingOther = false; newPregnancy = true } } else null)
+    if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
     if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
         initialInput = ClinicalInput(Category.CONSULTATION, "", today.plusDays(1).toString()), onAllowNotifications = onAllowNotifications)
     newEntry?.let { c ->
@@ -225,21 +233,20 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         (Directory.cards(ui.snapshot, DirectoryKind.MEDICATION, ui.selectedProfile).find { it.key == key }?.also { lastCard[0] = it } ?: lastCard[0]?.takeIf { ui.busy })
             ?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) }
     }
-    exportFormat?.let { initial -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exportFormat = null }, initialFormat = initial) { format, selection, password ->
-        vm.export(format, selection, password); exportFormat = null
-    } }
+    exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }) }
 }
 
-/** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « À venir », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
+/** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « Grossesse », « À venir », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
 @Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions) {
     val intakes = model.doses.isNotEmpty() || model.oneOffs.isNotEmpty()
     // One item per section, 24 dp apart with the top margin of its label (rule 16); a section that comes or goes slides the others instead of jumping.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item("greeting") { HomeGreeting(model.greeting, model.date) }
         if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
-        if (intakes || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
+        if (intakes || model.quickIntakes.isNotEmpty() || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
         // Always there: without appointment, the section is only its « + Rendez-vous » (rule 22).
-        item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), busy, actions) } }
+        model.pregnancy?.let { p -> item("pregnancy") { Box(Modifier.animateItem()) { HomePregnancy(p) { actions.onOpenEntry(p.entryId) } } } }
+        item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), busy, actions, model.pregnancy?.visits.orEmpty()) } }
         item("add") { Box(Modifier.animateItem()) { HomeAdd(busy, actions) } }
         if (model.tiles.isNotEmpty()) item("tiles") { Box(Modifier.animateItem()) { HomeTiles(model.tiles, actions) } }
     }
@@ -328,6 +335,12 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 if (row is Dose) DoseRow(row, model.now, busy, onAnswer = { actions.onAnswer(row, it) }, onOpen = { actions.onOpenEntry(it.id) })
                 else (row as Entry).let { e -> IntakeRow(e) { actions.onOpenEntry(e.id) } }
             }
+            // « Noter une prise » (rule 35): one row naming the usual medications, which opens the intake form with the first one chosen.
+            if (model.quickIntakes.isNotEmpty()) {
+                if (drawn) RowDivider(); drawn = true
+                ListRow("Noter une prise", supporting = model.quickIntakes.joinToString(", "), chevron = true,
+                    leading = { IconBadge(Icons.Outlined.Add, Category.TREATMENT.tone()) }, onClick = { if (!busy) actions.onAddIntake() })
+            }
             if (model.showMood) {
                 if (drawn) RowDivider(); drawn = true
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -377,7 +390,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
  * first, then those to book, each with when it is and what is left to prepare; beyond [Appointments.HOME_ROWS], a last row
  * shows the others in place. Without appointment, only the label and its action.
  */
-@Composable private fun HomeAppointments(appointments: List<Entry>, today: LocalDate, busy: Boolean, actions: HomeActions) {
+@Composable private fun HomeAppointments(appointments: List<Entry>, today: LocalDate, busy: Boolean, actions: HomeActions, pregnancyVisits: Set<String> = emptySet()) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shown = if (expanded || appointments.size <= Appointments.HOME_ROWS) appointments else appointments.take(Appointments.HOME_ROWS)
     val hidden = appointments.size - shown.size
@@ -387,7 +400,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             TextButton(onClick = actions.onAddAppointment, enabled = !busy) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Rendez-vous") }
         }
         if (appointments.isNotEmpty()) CarnetCard {
-            shown.forEachIndexed { index, e -> if (index > 0) RowDivider(); AppointmentRow(e, today) { actions.onOpenEntry(e.id) } }
+            shown.forEachIndexed { index, e -> if (index > 0) RowDivider(); AppointmentRow(e, today, note = "Suivi de grossesse".takeIf { e.id in pregnancyVisits }) { actions.onOpenEntry(e.id) } }
             if (hidden > 0) {
                 RowDivider()
                 ListRow(if (hidden == 1) "Voir l'autre rendez-vous" else "Voir les $hidden autres rendez-vous", strong = false, onClick = { expanded = true }, chevron = true)
@@ -423,7 +436,7 @@ private const val LARGE_FONT = 1.5f
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (enabled) scheme.primary else scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                 Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant)
             }
-            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            MiddleText(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
 }
@@ -447,16 +460,16 @@ private const val LARGE_FONT = 1.5f
 }
 
 /** A tile: the label, the date on its own line, the last value, and the 30-day sparkline when there are two points. Read as « label, value, date ». */
-@Composable private fun TileCard(tile: HomeTile, modifier: Modifier, onClick: () -> Unit) {
+@Composable internal fun TileCard(tile: HomeTile, modifier: Modifier, onClick: (() -> Unit)?) {
     val label = HealthData.label(tile.type)
     val description = "$label, ${tile.value}, ${tile.date}"
     CarnetCard(modifier, onClick = onClick) {
         Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Column {
-                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tile.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MiddleText(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                MiddleText(tile.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            Text(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            MiddleText(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             if (tile.points.size >= 2) Sparkline(tile.points, Modifier.padding(top = 4.dp).fillMaxWidth().height(28.dp), color = measureTone(tile.type).content)
         }
     }

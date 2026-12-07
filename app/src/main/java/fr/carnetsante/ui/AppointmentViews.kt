@@ -83,14 +83,14 @@ fun prepSummary(items: List<PrepItem>): String? {
 
 /**
  * One appointment of « À venir »: its tile, « Endocrinologie · Dr Martin », when it is (or « À prendre avant fin janvier »),
- * and what is left to prepare.
+ * and what is left to prepare. [note] is a last line saying what it belongs to (« Suivi de grossesse », rule 38).
  */
-@Composable fun AppointmentRow(entry: Entry, today: LocalDate, onClick: () -> Unit) {
+@Composable fun AppointmentRow(entry: Entry, today: LocalDate, note: String? = null, onClick: () -> Unit) {
     val title = listOf(entry.title, entry.practitioner).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.joinToString(" · ")
     val prep = prepSummary(Appointments.items(entry))
     val toBook = Appointments.toBook(entry)
     val whenText = if (toBook) Appointments.deadlineText(Appointments.deadline(entry), today) else appointmentWhen(entry, today)
-    ListRow(title, supporting = listOfNotNull(whenText, prep).joinToString("\n"), onClick = onClick,
+    ListRow(title, supporting = listOfNotNull(whenText, prep, note).joinToString("\n"), onClick = onClick,
         leading = { if (toBook) ToBookTile(Appointments.overdue(entry, today)) else AppointmentDateTile(entry) })
 }
 

@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -35,7 +34,12 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /** Names offered while typing, provided once by [CarnetApp]: the directory's practitioners and medications, and the measurements already entered in the profile's exams. */
-data class DirectoryNames(val practitioners: List<String> = emptyList(), val medications: List<String> = emptyList(), val examMeasures: List<String> = emptyList())
+/**
+ * Names offered by the forms of the selected profile. [medicationForms]: the form (comprimé, gélule…) of each medication card that
+ * has one, by [Directory.key] of each of its names; [quickIntakes]: the medications offered first for an intake (rule 35).
+ */
+data class DirectoryNames(val practitioners: List<String> = emptyList(), val medications: List<String> = emptyList(), val examMeasures: List<String> = emptyList(),
+    val medicationForms: Map<String, String> = emptyMap(), val quickIntakes: List<QuickIntake> = emptyList())
 val LocalDirectoryNames = staticCompositionLocalOf { DirectoryNames() }
 
 val DirectoryKind.icon: ImageVector get() = when (this) {
@@ -424,7 +428,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(56.dp)) {
             Box(contentAlignment = Alignment.Center) { Icon(icon, null) }
         }
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        MiddleText(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
     }
 }
 

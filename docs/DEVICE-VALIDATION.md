@@ -20,8 +20,8 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 10. Comparer pas/sommeil aux agrégats HC avec deux applications sources superposées ; vérifier période autorisée et fuseaux.
 11. Après restauration, reconfirmer HC ; aucune republication globale spontanée.
 12. TalkBack, police 200 %, thème sombre, petit écran, mode avion ; vérifier parcours complet et messages d'erreur.
-13. Suivi → « Exporter l'humeur, le sommeil et les prises », humeur, par semaine, PDF puis CSV : fichiers enregistrés, contenu conforme à l'écran ; les périodes sans donnée sont omises, et seule une plage sans aucune donnée affiche « Aucune note… ».
-14. Suivi → « Exporter l'humeur, le sommeil et les prises » avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le PDF de synthèse du Carnet : aucune note d'humeur n'y figure.
+13. Exporter → « Humeur, sommeil et prises », humeur, par semaine, PDF puis CSV : fichiers enregistrés, contenu conforme à l'écran ; les périodes sans donnée sont omises, et seule une plage sans aucune donnée affiche « Aucune note… ».
+14. Exporter → « Humeur, sommeil et prises » avec une date de début postérieure à la date de fin : message d'erreur et bouton « Choisir la destination » désactivé. Exporter le carnet détaillé en PDF : aucune note d'humeur n'y figure.
 15. Profil associé à Health Connect avec lecture du sommeil, nuit écrite par une montre avec phases : la carte Nuit dernière affiche durée et phases après synchronisation ; une note s'enregistre et ressort dans l'export Sommeil par semaine.
 16. Accueil → toucher un visage de « Comment allez-vous aujourd'hui ? » ; dans le formulaire, toucher une seule fois le curseur Stress (non renseigné) vers 7 sans glisser : la valeur affichée et enregistrée est 7, pas 0. Toucher tout à gauche : 0.
 17. Navigation : trois onglets (Accueil, Suivi, Carnet), l'application s'ouvre sur Accueil. Sur l'accueil de Suivi ou de Carnet, le bouton Retour d'Android ramène à Accueil ; sur Accueil, il quitte l'application. Les dossiers de suivi s'ouvrent depuis la carte « Dossiers de suivi » du Carnet (vue Résumé) ; la flèche et le bouton Retour d'Android ramènent au Carnet. Toucher le nom en haut de l'écran : le menu montre le profil affiché, les autres profils, « Ajouter un profil » et « Réglages ». « Voir le profil » et « Réglages » ouvrent chacun leur page en plein écran ; la flèche et le bouton Retour d'Android ramènent à l'onglet affiché. Sur l'Accueil, l'alerte de sauvegarde garde son titre entier, avec « Sauvegarder » et « Plus tard » dessous. Installation neuve sans profil : « Réglages et sauvegardes » permet de restaurer une sauvegarde. Un rappel touché pendant que la page du profil est ouverte affiche l'onglet Accueil.
@@ -73,7 +73,7 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 - [ ] Boîte d'export plein écran avec les sections Format, Données et Période : choix des rubriques et de la période respectés dans le fichier produit.
 - [ ] Synthèse PDF ouverte dans un lecteur : première page structurée (allergies, traitements en cours, antécédents, derniers résultats hors normes en gras, vaccinations), puis le détail.
 - [ ] PDF exporté depuis un dossier de suivi : seules les fiches de ce dossier y figurent.
-- [ ] Suivi → « Exporter l'humeur, le sommeil et les prises », « humeur-prises » en PDF puis CSV : moyennes d'humeur à côté de l'observance des prises, conformes à l'écran.
+- [ ] Exporter → « Humeur, sommeil et prises », « humeur-prises » en PDF puis CSV : moyennes d'humeur à côté de l'observance des prises, conformes à l'écran.
 
 ## Synchro Health Connect et premier lancement (1er décembre)
 - [ ] Synchro Health Connect sur le téléphone où « startTime must be before endTime » apparaissait : la synchro se termine sans erreur, et tout message final est lisible.
@@ -220,3 +220,47 @@ Maquette « Système », règles 30 à 34.
 - [ ] Réglages › Unités : téléphone en France, glycémie en g/L par défaut ; passer en mmol/L change la saisie, les cartes, les courbes et les fiches, sans changer les valeurs enregistrées.
 - [ ] Thème sombre de l'application avec le téléphone en clair et la barre à 3 boutons : la barre de navigation est sombre.
 - [ ] Paysage, Suivi › une mesure sans donnée : la page défile jusqu'à « Ajouter une mesure ».
+
+## Cible Android 16 (`targetSdk` 36) et dépendances (6 décembre)
+- [ ] Après la mise à jour, le coffre réel s'ouvre (empreinte puis code) et les données sont toutes là : SQLCipher 4.21 et sqlite 2.7 relisent le fichier existant.
+- [ ] Retour prédictif : sur un formulaire plein écran, glisser depuis le bord affiche l'aperçu de retour ; avec le clavier ouvert, le premier retour ferme seulement le clavier ; un second retour quitte le formulaire avec la demande de confirmation s'il y a des changements.
+- [ ] Sur l'accueil de Suivi ou de Carnet, le retour ramène à Accueil ; sur Accueil, il quitte l'application avec l'animation de retour à l'écran d'accueil.
+- [ ] Barres système : aucun contenu caché sous la barre d'état ni sous la barre de navigation, en thème clair et sombre.
+- [ ] Health Connect : la synchronisation et l'écran des permissions fonctionnent ; un rappel de prise et une alerte de vaccin arrivent à l'heure ; les widgets se mettent à jour.
+
+## Saisie d'une prise simplifiée (7 décembre, règle 35)
+- [ ] Accueil, avec un Doliprane noté hier : la ligne « Noter une prise » nomme Doliprane dans « Aujourd'hui » ; un toucher ouvre « Nouvelle prise » avec Doliprane déjà choisi, la dernière quantité et « Maintenant ». « Enregistrer » suffit : la prise apparaît dans « Aujourd'hui ».
+- [ ] Médicament dont la fiche a la forme « Comprimés » : la quantité est un nombre suivi de « comprimé » ; « + » donne « 2 comprimés » ; taper 0,5 garde la virgule ; la prise enregistrée se lit « 0,5 comprimé » et le stock baisse d'un demi.
+- [ ] Médicament sans forme sur sa fiche : le champ « Dose » en texte libre reste (500 mg, 2 bouffées).
+- [ ] « Autre » : le champ du nom apparaît avec les fiches en suggestion ; « Plus tôt » ouvre la date et l'heure.
+- [ ] Nouvelle prise : aucun choix « Prise / Non prise » ; en modifiant une prise, le statut est proposé.
+- [ ] Profil sans traitement « si besoin » ni prise notée depuis 30 jours : pas de ligne « Noter une prise », le bouton « Prise » d'« Ajouter » reste.
+
+## Suivi de grossesse (7 décembre, règle 38)
+- [ ] « Ajouter » (Accueil et Carnet), profil d'une personne non notée « homme » : la carte « Grossesse » est proposée ; elle est absente pour un animal, un homme, ou quand une grossesse est déjà en cours.
+- [ ] Saisie : « Je connais » propose trois dates ; en changer convertit la date saisie ; le bloc sous la date donne le début, le terme prévu et l'avancement du jour. Une date trop ancienne ou future est refusée avec une phrase claire.
+- [ ] Accueil : la section « Grossesse » est au-dessus d'« À venir » (semaines d'aménorrhée, mois, terme, barre des trimestres, prochaine étape) ; un toucher ouvre la page de suivi.
+- [ ] Page de suivi : le trimestre en cours est déplié, les autres repliés ; chaque étape a sa pastille et sa période. Lecture d'écran : chaque étape est annoncée avec son état.
+- [ ] Étape, « Prendre rendez-vous » : le formulaire s'ouvre en « À prendre » au nom de l'étape ; une fois enregistré, l'étape se lit « À prendre avant le… », le rendez-vous est dans « À venir » avec la ligne « Suivi de grossesse ». Une fois la date indiquée, l'étape donne la date.
+- [ ] Étape : « C'est fait », « Relier un élément du carnet », « Sans objet pour moi », puis annuler chacun.
+- [ ] Poids et tension saisis depuis le début de la grossesse apparaissent sous le calendrier.
+- [ ] « Fin de grossesse » : date du jour par défaut, « Naissance » facultatif ; la section disparaît d'Accueil, la grossesse reste dans les antécédents avec son calendrier.
+- [ ] Résumé de santé (PDF) : sous « Antécédents médicaux », la ligne « Grossesse en cours · terme prévu le… » précède le tableau.
+- [ ] Export FHIR puis import dans un autre coffre : la grossesse, son terme et ses étapes notées sont retrouvés.
+
+## Export, résumé de santé, antécédents familiaux et NIR (7 décembre)
+
+Maquette « Exporter », « Résumé de santé, options », « Résumé de santé (PDF) », « Antécédent familial » ; règles 36 et 37.
+
+- [ ] L'icône d'export d'Accueil, de Suivi et de Carnet et Réglages › « Exporter » ouvrent la même page « Exporter » ; chaque ligne ouvre ses options, Retour revient à la liste.
+- [ ] Résumé de santé › « Aperçu » : une page A4 lisible dans le lecteur, les cinq rubriques dans l'ordre, une rubrique vide écrite (« Aucune allergie connue du carnet. »), une allergie grave en couleur d'alerte.
+- [ ] Résumé de santé › « Choisir la destination » : le PDF enregistré s'ouvre dans une autre application, texte sélectionnable, accents et « œ » corrects, pied de page « Carnet santé · nom · 1/1 ».
+- [ ] Décocher une rubrique puis « Numéro de sécurité sociale » : ni l'une ni l'autre n'est dans le PDF.
+- [ ] Carnet détaillé avec beaucoup d'éléments : l'en-tête des tableaux est répété en haut de chaque page, aucune ligne n'est coupée, aucun titre de rubrique seul en bas de page.
+- [ ] Humeur, sommeil et prises en PDF : même en-tête et mêmes tableaux que le résumé ; commentaires sous leur tableau.
+- [ ] Alerte « Sauvegarde » d'Accueil et Réglages › « Sauvegarder maintenant » : la page de la sauvegarde chiffrée s'ouvre directement.
+- [ ] En démo, l'icône d'export n'ouvre rien et dit que l'export est réservé au vrai carnet.
+- [ ] Carnet › « Antécédents familiaux » › Ajouter : maladie, membre de la famille, âge au diagnostic, sans date ni soignant ; la liste est groupée par membre de la famille.
+- [ ] Modifier le profil › numéro de sécurité sociale : une clé fausse est refusée avec un message, 13 chiffres aussi ; la page Profil l'affiche masqué, l'œil le montre en entier ; absent du formulaire d'un animal.
+- [ ] Export FHIR (JSON) d'un profil avec NIR et antécédents familiaux : `FamilyMemberHistory` présent, aucune trace du NIR dans le fichier ; réimport dans une installation neuve : les antécédents familiaux reviennent.
+- [ ] Mise à jour sur le coffre réel : il s'ouvre, puis une sauvegarde faite avec cette version se restaure (une version plus ancienne de l'application ne sait pas la lire).

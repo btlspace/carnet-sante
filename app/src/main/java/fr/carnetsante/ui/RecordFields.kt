@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.UiState
@@ -153,7 +152,7 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
         // Headings of the four boxes, with the same weights and gaps so that each one sits above its column.
         if (results.any { it.kind == ResultKind.NUMBER }) Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(boxGap)) {
             listOf("Valeur", "Unité", "Norme min", "Norme max").forEach {
-                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                MiddleText(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     modifier = Modifier.weight(1f).padding(start = 4.dp))
             }
         }
@@ -220,8 +219,8 @@ private val comparatorSymbols = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", 
                         if (state.isFocused) { hadFocus[0] = true; onNaming() } else if (hadFocus[0]) { hadFocus[0] = false; onNamed() }
                     },
                     onNext = { focus.value.requestFocus(); onNamed() })
-            } else Text(
-                r.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            } else MiddleText(
+                r.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
                 modifier = Modifier.weight(1f).clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClickLabel = "Renommer", onClick = onRename)
                     .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
             )
@@ -335,8 +334,8 @@ private val kindChoices = listOf(ResultKind.NUMBER to "Nombre", ResultKind.QUALI
     Column(modifier.fillMaxWidth().padding(start = 16.dp, end = if (chevron) 8.dp else 16.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                MiddleText(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                supporting?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ValueText(Clinical.formatResult(r), alert = r.abnormal(), modifier = Modifier.widthIn(max = 150.dp))

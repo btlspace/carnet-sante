@@ -49,7 +49,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +72,9 @@ import java.time.LocalTime
     title: String, onDismiss: () -> Unit, confirmLabel: String? = null, confirmEnabled: Boolean = true, onConfirm: () -> Unit = {},
     dismissible: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, back: Boolean = false,
     // false when the content holds its own lazy list (given the remaining height with weight(1f)): it must not scroll twice.
-    scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit,
+    scroll: Boolean = true,
+    // false for a page of options (an export): nothing typed is lost by leaving it, so it closes without asking.
+    confirmLeave: Boolean = true, content: @Composable ColumnScope.() -> Unit,
 ) {
     // A form (it has a confirm button) whose fields were changed asks before it is left: nothing typed is lost by a stray back.
     var dirty by remember { mutableStateOf(false) }
@@ -82,7 +83,7 @@ import java.time.LocalTime
     // Always the latest [onConfirm]: a reference to a form's local function (« ::save ») is equal to the one of the composition
     // before, so a lambda remembered on it would keep calling the old one, with the values the form had then.
     val confirm = remember { arrayOf(onConfirm) }.also { it[0] = onConfirm }
-    val leave: () -> Unit = { if (confirmLabel != null && dirty) { leaving = true } else onDismiss() }
+    val leave: () -> Unit = { if (confirmLabel != null && dirty && confirmLeave) { leaving = true } else onDismiss() }
     Dialog(onDismissRequest = { if (dismissible) leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         KeyboardFirstBack { if (dismissible) leave() }
         if (leaving) AlertDialog(
@@ -510,7 +511,7 @@ fun initials(name: String): String =
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             MiddleText(title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            subtitle?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
         }
         actions()
     }

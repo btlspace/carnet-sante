@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -54,8 +53,21 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         ProfileAvatar(profile, 72.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(profile.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            MiddleText(profile.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2)
                             Text(profileFacts(profile).ifEmpty { "Date de naissance non renseignée" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    // Masked until asked for: the screen may be seen by someone else (rule 37).
+                    if (profile.nir.isNotEmpty()) {
+                        var shown by remember(profile.id) { mutableStateOf(false) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Numéro de sécurité sociale", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(if (shown) Nir.format(profile.nir) else Nir.masked(profile.nir), style = MaterialTheme.typography.bodyLarge)
+                            }
+                            IconButton(onClick = { shown = !shown }, modifier = Modifier.size(48.dp)) {
+                                Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (shown) "Masquer le numéro de sécurité sociale" else "Afficher le numéro de sécurité sociale")
+                            }
                         }
                     }
                     OutlinedButton(onClick = { onEditProfile(profile) }, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp)) {

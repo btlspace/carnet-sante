@@ -51,6 +51,18 @@ class HomeContentTest {
         compose.runOnIdle { assertEquals(listOf("open:a"), calls) }
     }
 
+    /** « Grossesse » (rule 38): above « À venir », how far it is and the next step; a tap opens the follow-up page, and the appointment of a step says what it belongs to. */
+    @Test fun ongoingPregnancyShowsAndOpens() {
+        val now = ZonedDateTime.now()
+        val visit = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Échographie", now.toLocalDate().plusDays(4).toString()), id = "v")
+        show(model(now = now).copy(appointments = listOf(visit),
+            pregnancy = PregnancyHome("g", "22 SA + 1 j", "5e mois · terme prévu le 14 avr. 2027", listOf(1f, 0.6f, 0f), "Échographie du 2e trimestre", setOf("v"), "Grossesse, 22 SA + 1 j")))
+        compose.onNodeWithText("Grossesse", ignoreCase = true).assertExists()
+        compose.onNodeWithText("Suivi de grossesse", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Grossesse, 22 SA + 1 j").performClick()
+        compose.runOnIdle { assertEquals(listOf("open:g"), calls) }
+    }
+
     /** Without appointment, « À venir » is only its « + Rendez-vous », which opens the form. */
     @Test fun noAppointmentOnlyTheAction() {
         show(model())
@@ -77,6 +89,14 @@ class HomeContentTest {
         compose.onNodeWithText("Prise").assertExists()
         compose.onNodeWithText("À surveiller", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("En un coup d'œil", ignoreCase = true).assertDoesNotExist()
+    }
+
+    /** Rule 35: one row « Noter une prise » names the usual medications and opens the intake form. */
+    @Test fun noteAnIntakeRowNamesTheUsualMedications() {
+        show(model().copy(quickIntakes = listOf("Doliprane 1000 mg", "Spasfon")))
+        compose.onNodeWithText("Doliprane 1000 mg, Spasfon").assertExists()
+        compose.onNodeWithText("Noter une prise").performClick()
+        compose.runOnIdle { assertEquals(listOf("intake"), calls) }
     }
 
     @Test fun answeringADoseCallsBack() {

@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import fr.carnetsante.*
@@ -44,6 +43,7 @@ import fr.carnetsante.core.*
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
     var newAppointment by remember { mutableStateOf(false) }
+    var newPregnancy by remember { mutableStateOf(false) }
     var exportFormat by remember { mutableStateOf<String?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -58,7 +58,7 @@ import fr.carnetsante.core.*
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
             // The export sits in the shell's bar: no row of icons under it.
-            TabBarActions { IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") } }
+            TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
             // The bottom padding leaves the last card clear of the "Ajouter" button.
             val filter = filterName?.let { Category.valueOf(it) }
             val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter) { historyOf(ui, filter) } else null
@@ -79,13 +79,15 @@ import fr.carnetsante.core.*
         }
     }
     if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it },
-        onAppointment = { adding = false; newAppointment = true })
+        onAppointment = { adding = false; newAppointment = true },
+        onPregnancy = if (pregnancyOffered(ui)) { { adding = false; newPregnancy = true } } else null)
+    if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
     if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
         initialInput = ClinicalInput(Category.CONSULTATION, "", LocalDate.now().plusDays(1).toString()), onAllowNotifications = onAllowNotifications)
     newEntry?.let { c -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications) }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
-    exportFormat?.let { initial -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exportFormat = null }, initialFormat = initial) { format, selection, password -> vm.export(format, selection, password); exportFormat = null } }
+    exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }) }
 }
 
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
@@ -179,8 +181,8 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(category.icon, null, tint = if (empty) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
-                Text(category.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (empty) "Aucun élément" else "${records.size} · ${day(records.first())}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MiddleText(category.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                MiddleText(if (empty) "Aucun élément" else "${records.size} · ${day(records.first())}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }
@@ -262,14 +264,14 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val abnormal = if (entry.category == Category.LAB) Clinical.results(entry).count { it.abnormal() } else 0
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("${day(entry)} · ${entry.category.addLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            MiddleText("${day(entry)} · ${entry.category.addLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             MiddleText(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             val detail = listOf(if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), entry.practitioner, if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "").filter { it.isNotBlank() }.joinToString(" · ")
             if (detail.isNotEmpty()) MiddleText(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             if (abnormal > 0) StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward, Modifier.padding(top = 4.dp))
         }
         val value = HealthData.summary(entry)
-        if (value.isNotBlank()) Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 104.dp))
+        if (value.isNotBlank()) MiddleText(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, modifier = Modifier.widthIn(max = 104.dp))
     }
 }
 
@@ -415,7 +417,8 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     val value = HealthData.summary(entry)
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        DateTile(entry)
+        // A family history is dated the day it was noted, which says nothing of it: its badge stands for the date tile.
+        if (entry.category == Category.FAMILY) CategoryBadge(entry.category, 48.dp) else DateTile(entry)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             MiddleText(entry.title.ifBlank { entry.category.addLabel }, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             if (supporting.isNotEmpty()) MiddleText(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -480,6 +483,7 @@ private fun emptyText(category: Category) = when (category) {
     Category.VACCINE -> "Ajoutez les vaccins reçus, avec leur date, même approximative."
     Category.ALLERGY -> "Notez les allergies et intolérances connues."
     Category.CONDITION -> "Antécédents médicaux et chirurgicaux, maladies chroniques."
+    Category.FAMILY -> "Maladies de vos parents proches : un soignant s'en sert pour évaluer un risque."
     Category.TREATMENT -> "Médicaments pris actuellement ou par le passé, avec dose, fréquence et statut."
     Category.PRESCRIPTION -> "Ordonnances reçues, à saisir ou à importer en PDF."
     Category.CONSULTATION -> "Rendez-vous médicaux et leurs comptes rendus."
@@ -491,8 +495,12 @@ private fun emptyText(category: Category) = when (category) {
 
 /** What can be added to the record: a PDF, then each category. Without [showPdf], for Accueil, neither the PDF card nor the sentence about measures. */
 @OptIn(ExperimentalMaterial3Api::class)
-/** « Ajouter au carnet »: a PDF, an upcoming appointment ([onAppointment], a consultation dated ahead), or a record of a category. */
-@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null) {
+/**
+ * « Ajouter au carnet »: a PDF, an upcoming appointment ([onAppointment], a consultation dated ahead), a pregnancy to follow
+ * ([onPregnancy], given only for a profile that can have one and has none going on), or a record of a category.
+ */
+@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null,
+    onPregnancy: (() -> Unit)? = null) {
     // Opened whole and scrollable: half open, its last rows sat under the system's navigation bar and could not be reached.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -512,6 +520,15 @@ private fun emptyText(category: Category) = when (category) {
                     Column(Modifier.weight(1f)) {
                         Text("Rendez-vous à venir", style = MaterialTheme.typography.bodyLarge)
                         Text("Pour le préparer et l'ajouter à l'agenda", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (onPregnancy != null) CarnetCard(onClick = onPregnancy) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconBadge(Icons.Outlined.FavoriteBorder, Category.CONDITION.tone(), 36.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text("Grossesse", style = MaterialTheme.typography.bodyLarge)
+                        Text("Pour suivre le terme et les étapes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

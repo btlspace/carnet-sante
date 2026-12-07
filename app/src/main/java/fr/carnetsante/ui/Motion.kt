@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -66,17 +68,21 @@ object Motion {
 }
 
 /**
- * A name too long for its place, cut in the middle (rule 30): « Ordonnance · Ritaline LI 10 mg, … Sertraline 50 mg » keeps
- * its start and its end, which are what tells two long names apart. Screen readers get the whole [text].
+ * A text too long for its place, cut in the middle (rule 30): « Ordonnance · Ritaline LI 10 mg, … Sertraline 50 mg » keeps
+ * its start and its end, which are what tells two long texts apart. Screen readers get the whole [text].
+ * The norm everywhere in the app: no text is cut at the end (`TextOverflow.Ellipsis` is used here only).
  */
-@Composable fun MiddleText(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified, maxLines: Int = 2) {
+@Composable fun MiddleText(
+    text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified, maxLines: Int = 2,
+    fontWeight: FontWeight? = null, textAlign: TextAlign? = null,
+) {
     val measurer = rememberTextMeasurer()
     // Laid out whole first; when it overflows, the longest middle cut that fits its width takes its place (and again when the width changes).
     // [keep] is the number of characters of the cut shown, the whole text when it equals its length.
     var keep by remember(text, maxLines) { mutableStateOf(text.length) }
     var fitted by remember(text, maxLines) { mutableStateOf(-1) }
     val shown = middleCut(text, keep)
-    Text(shown, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+    Text(shown, style = style, color = color, fontWeight = fontWeight, textAlign = textAlign, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         modifier = if (shown == text) modifier else modifier.semantics { contentDescription = text },
         onTextLayout = { result ->
             val width = result.layoutInput.constraints.maxWidth
