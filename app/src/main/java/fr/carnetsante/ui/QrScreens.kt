@@ -69,7 +69,8 @@ private fun Context.activity(): Activity? = when (this) { is Activity -> this; i
     var text by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf("") }
     val counts = QrSummary.categories.associateWith { QrSummary.entries(ui.snapshot, profileId, setOf(it)).size }
-    LaunchedEffect(chosen, ui.snapshot) {
+    // The profile is a key too: a reminder of another profile can change it under this screen, and the code must follow.
+    LaunchedEffect(profileId, chosen, ui.snapshot) {
         error = ""; text = null
         try { text = vm.healthCardText(profileId, chosen) }
         catch (e: HealthCards.TooLarge) { error = e.message.orEmpty() }

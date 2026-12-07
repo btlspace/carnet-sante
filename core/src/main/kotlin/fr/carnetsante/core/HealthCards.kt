@@ -51,8 +51,14 @@ object HealthCards {
             putJsonArray("name") { add(buildJsonObject { put("text", profile.name) }) }
             if (profile.birthDate.isNotEmpty()) put("birthDate", profile.birthDate)
             if (profile.gender != "unknown") put("gender", profile.gender)
+            // An animal stays one on import (FHIR R4 patient-animal, species required), as in the FHIR export.
+            if (profile.animal) putJsonArray("extension") { add(buildJsonObject {
+                put("url", Fhir.ANIMAL)
+                putJsonArray("extension") { add(buildJsonObject { put("url", "species"); putJsonObject("valueCodeableConcept") { put("text", profile.species.ifBlank { "Animal" }) } }) }
+            }) }
         }
-        val resources = listOf(patient) + entries.map { e -> minify(withMedicationConcept(e)) as JsonObject }
+        // Two records that become identical once minified (same allergy entered twice) are written once.
+        val resources = (listOf(patient) + entries.map { e -> minify(withMedicationConcept(e)) as JsonObject }).distinct()
         return buildJsonObject {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") { resources.forEachIndexed { i, r -> add(buildJsonObject { put("fullUrl", "resource:$i"); put("resource", r) }) } }
@@ -233,7 +239,8 @@ object HealthCards {
             is JsonArray -> JsonArray(element.map(::swap))
             else -> element
         }
-        return JsonObject(bundle + ("entry" to JsonArray(entries.map { e ->
+        // Identical resources get the same key: the first stays, the others (references follow the key) are dropped.
+        return JsonObject(bundle + ("entry" to JsonArray(entries.distinctBy { keys[it.text("fullUrl")] ?: it.text("fullUrl") }.map { e ->
             JsonObject(e + ("fullUrl" to JsonPrimitive(keys[e.text("fullUrl")] ?: e.text("fullUrl"))) + ("resource" to swap(e.obj("resource"))))
         })))
     }

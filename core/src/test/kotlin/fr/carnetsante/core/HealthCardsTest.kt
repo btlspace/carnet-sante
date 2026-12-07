@@ -83,6 +83,21 @@ class HealthCardsTest {
         Fhir.preview(HealthCards.read(HealthCards.qrText(HealthCards.jws(bundle, pub, 0, ::sign))).bundle)
     }
 
+    @Test fun identicalRecordsAndAnimalsSurviveTheTrip() {
+        val pet = Profile("cat", "Filou", kind = ProfileKind.ANIMAL, species = "Chat")
+        fun allergy(note: String) = Entry(profileId = "cat", category = Category.ALLERGY, title = "Puces", resource = buildJsonObject {
+            put("resourceType", "AllergyIntolerance"); putJsonObject("patient") { put("reference", "Patient/cat") }
+            putJsonObject("code") { put("text", "Puces") }; putJsonArray("note") { add(buildJsonObject { put("text", note) }) } })
+        val bundle = HealthCards.bundle(pet, listOf(allergy("a"), allergy("b")))
+        assertEquals(2, bundle.array("entry").size)
+        // The same, built by another app without the deduplication: still imported, once.
+        val doubled = JsonObject(bundle + ("entry" to JsonArray(bundle.array("entry") + buildJsonObject {
+            put("fullUrl", "resource:2"); put("resource", bundle.array("entry")[1].jsonObject.obj("resource")) })))
+        val preview = Fhir.preview(HealthCards.withLastingKeys(doubled).toString())
+        assertEquals(1, preview.resources.count { it.resource.text("resourceType") == "AllergyIntolerance" })
+        assertTrue(preview.patients.single().animal); assertEquals("Chat", preview.patients.single().species)
+    }
+
     @Test fun absurdIssueDateIsDropped() {
         val b64 = Base64.getUrlEncoder().withoutPadding()
         val payload = """{"iss":"https://x.example","nbf":1e30,"vc":{"type":["${HealthCards.CARD_TYPE}"],"credentialSubject":{"fhirBundle":{"resourceType":"Bundle","type":"collection","entry":[]}}}}"""
