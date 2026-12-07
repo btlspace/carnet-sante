@@ -106,6 +106,27 @@ class HealthCardsTest {
         Fhir.preview(HealthCards.read(HealthCards.qrText(HealthCards.jws(bundle, pub, 0, ::sign))).bundle)
     }
 
+    @Test fun scannedRecordsGoBackOutAndInWithoutDuplicates() {
+        fun scanInto(target: Snapshot, p: Profile, entries: List<Entry>, to: String): Snapshot {
+            val preview = Fhir.preview(HealthCards.read(HealthCards.qrText(HealthCards.jws(HealthCards.bundle(p, entries), pub, 0, ::sign))).bundle)
+            return Fhir.apply(target, preview, mapOf(preview.patients.single().key to to))
+        }
+        val second = scanInto(Snapshot(profiles = listOf(Profile("x", "Camille"))), profile, state.entries, "x")
+        // Re-exported from the second phone: each record still points to the patient.
+        val again = HealthCards.bundle(second.profiles.single(), second.entries)
+        again.array("entry").drop(1).forEach { e -> assertEquals(listOf("resource:0"), Fhir.references(e.jsonObject.obj("resource"))) }
+        // The first phone, its name corrected, sends a new summary: nothing conflicts, nothing doubles.
+        val renamed = scanInto(second, profile.copy(name = "Camille Exemple-Martin"), state.entries, "x")
+        assertEquals(second.entries.size, renamed.entries.size)
+    }
+
+    @Test fun nestedNotesStayOut() {
+        val e = Entry(profileId = "me", category = Category.ALLERGY, title = "Latex", resource = json.parseToJsonElement(
+            """{"resourceType":"AllergyIntolerance","patient":{"reference":"Patient/me"},"code":{"text":"Latex"},"reaction":[{"manifestation":[{"text":"Urticaire"}],"note":[{"text":"secret"}]}]}""").jsonObject)
+        val text = HealthCards.bundle(profile, listOf(e)).toString()
+        assertTrue("Urticaire" in text); assertFalse("secret" in text, text)
+    }
+
     @Test fun absurdIssueDateIsDropped() {
         val b64 = Base64.getUrlEncoder().withoutPadding()
         val payload = """{"iss":"https://x.example","nbf":1e30,"vc":{"type":["${HealthCards.CARD_TYPE}"],"credentialSubject":{"fhirBundle":{"resourceType":"Bundle","type":"collection","entry":[]}}}}"""

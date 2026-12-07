@@ -58,11 +58,20 @@ object HealthCards {
             }) }
         }
         // Two records that become identical once minified (same allergy entered twice) are written once.
-        val resources = (listOf(patient) + entries.filter(::fits).map { e -> minify(withMedicationConcept(e)) as JsonObject }).distinct()
+        val resources = (listOf(patient) + entries.filter(::fits).map { e -> withPatient(minify(withMedicationConcept(e)) as JsonObject) }).distinct()
         return buildJsonObject {
             put("resourceType", "Bundle"); put("type", "collection")
             putJsonArray("entry") { resources.forEachIndexed { i, r -> add(buildJsonObject { put("fullUrl", "resource:$i"); put("resource", r) }) } }
         }
+    }
+
+    /**
+     * The record's patient field points to `resource:0`, whatever the stored reference was (`Patient/…`, or the
+     * `urn:uuid:` of a record that came from another QR code), as the FHIR export does.
+     */
+    private fun withPatient(r: JsonObject): JsonObject {
+        val field = if (r.text("resourceType") in setOf("AllergyIntolerance", "Immunization", "FamilyMemberHistory")) "patient" else "subject"
+        return JsonObject(r + (field to buildJsonObject { put("reference", "resource:0") }))
     }
 
     /**
@@ -95,7 +104,7 @@ object HealthCards {
                 val out = linkedMapOf<String, JsonElement>()
                 element.forEach { (k, v) ->
                     if (top && k in dropped) return@forEach
-                    if (!top && k == "extension") return@forEach
+                    if (!top && (k == "extension" || k == "note")) return@forEach   // notes stay private at any depth
                     if (k == "display" && !top && element.text("system").isNotEmpty()) return@forEach   // Coding.display
                     if (k == "text" && hasCoding) return@forEach                                       // CodeableConcept.text, when coded
                     minify(v, false)?.let { out[k] = it }
@@ -233,8 +242,13 @@ object HealthCards {
     fun withLastingKeys(bundle: JsonObject): JsonObject {
         val entries = bundle.array("entry").mapNotNull { it as? JsonObject }
         if (entries.none { it.text("fullUrl").startsWith("resource:") }) return bundle
+        // A single Patient gets a fixed key: a corrected name or birth date must not change the key of every record
+        // pointing to it (they would then conflict with the ones imported before).
+        val onePatient = entries.count { it.obj("resource").text("resourceType") == "Patient" } == 1
         val keys = entries.associate { e ->
-            val hash = Crypto.sha256(e.obj("resource").toString().toByteArray()).take(32)
+            val resource = e.obj("resource")
+            val basis = if (onePatient && resource.text("resourceType") == "Patient") "Patient" else resource.toString()
+            val hash = Crypto.sha256(basis.toByteArray()).take(32)
             e.text("fullUrl") to "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}"
         }
         fun swap(element: JsonElement): JsonElement = when (element) {
