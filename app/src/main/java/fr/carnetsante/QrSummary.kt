@@ -5,12 +5,12 @@ import fr.carnetsante.ui.HealthData
 
 /**
  * What « Résumé en QR code » holds (mockup board « Résumé en QR code »): the same sections as the first page of the
- * health summary PDF, as they stand today. Allergies and treatments: the current ones; history and vaccines: all.
+ * health summary PDF, as they stand today. Allergies and treatments: the current ones; history, family history and vaccines: all.
  * Never the social security number, never notes nor documents.
  */
 object QrSummary {
     /** The rubrics offered, in the order of the screen and of the bundle. */
-    val categories = listOf(Category.ALLERGY, Category.TREATMENT, Category.CONDITION, Category.VACCINE)
+    val categories = listOf(Category.ALLERGY, Category.TREATMENT, Category.CONDITION, Category.FAMILY, Category.VACCINE)
 
     fun label(c: Category): String = when (c) {
         Category.TREATMENT -> "Traitements en cours"

@@ -144,7 +144,12 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         },
         snackbarHost = { SnackbarHost(snackbar) { data -> CarnetSnackbar(data) } },
     ) { padding ->
-        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
+        val names = remember(ui.snapshot, ui.selectedProfile) {
+            val forms = ui.snapshot.directory.filter { it.kind == DirectoryKind.MEDICATION && it.profileId == ui.selectedProfile && it.form.isNotBlank() }
+                .flatMap { item -> Directory.keys(item).map { it to item.form } }.toMap()
+            DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile),
+                forms, QuickIntakes.list(ui.snapshot, ui.selectedProfile, java.time.LocalDate.now()))
+        }
         val adultSince = remember(ui.snapshot.profiles, ui.selectedProfile) { adultSince(ui.snapshot, ui.selectedProfile) }
         CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })
@@ -382,7 +387,7 @@ private const val RECENT_INTAKES = 5
             pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0,
             kind = if (toBook) Appointments.deadlineText(Appointments.deadline(entry), today)
                 else if (upcoming) "Rendez-vous · ${Appointments.inDays(Appointments.daysUntil(entry, today, zone))}" else entry.category.addLabel,
-            dateText = if (toBook) "Noté le ${Dates.display(entry.date, short = true)}" else Dates.display(entry.date, short = true),
+            dateText = if (toBook || entry.category == Category.FAMILY) "Noté le ${Dates.display(entry.date, short = true)}" else Dates.display(entry.date, short = true),
             action = if (toBook) { { ToBookActions(practitionerCard?.item?.website.orEmpty(), practitionerCard?.item?.phone.orEmpty(),
                 enabled = !ui.busy && entry.source == Source.MANUAL) { booking = true } } }
                 else if (upcoming) { { CalendarButton(enabled = true) { calendar = true } } } else null)

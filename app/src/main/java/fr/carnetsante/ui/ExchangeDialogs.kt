@@ -12,7 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.ExportChoice
 import fr.carnetsante.ExportPeriod
+import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.PendingPdf
+import fr.carnetsante.SummaryDoc
+import fr.carnetsante.UiState
 import fr.carnetsante.core.*
 import java.time.LocalDate
 
@@ -77,24 +80,101 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
 }
 
 private val exportFormats = listOf(
-    Triple("pdf", "PDF de synthèse", "Une page pour le médecin : allergies, traitements, antécédents, biologie hors normes, vaccins, puis le détail."),
-    Triple("zip", "Archive ZIP complète", "FHIR, tableaux CSV et PDF originaux."),
-    Triple("json", "FHIR R4 (JSON)", "Pour un autre logiciel de santé."),
+    Triple("pdf", "Carnet détaillé (PDF)", "Les éléments choisis, rubrique par rubrique, pour un soignant."),
+    Triple("zip", "Archive complète (ZIP)", "FHIR, tableaux et documents PDF d'origine."),
+    Triple("json", "FHIR R4 (JSON)", "Le format d'échange des logiciels de santé."),
     Triple("csv", "Tableaux CSV", "Pour un tableur ; une archive si plusieurs rubriques."),
     Triple("backup", "Sauvegarde chiffrée (.csbk)", "Tout le coffre, pour restaurer sur un autre téléphone."),
 )
+private val exportTitles = mapOf("pdf" to "Carnet détaillé", "zip" to "Archive complète", "json" to "FHIR R4 (JSON)", "csv" to "Tableaux CSV", "backup" to "Sauvegarde chiffrée")
+private const val READABLE = "Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance."
 
 private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément${if (n > 1) "s" else ""}"
 
+/** One line of the « Exporter » page: what is exported, and for what. */
+@Composable fun ExportRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
+    ListRow(label, supporting = detail, onClick = if (enabled) onClick else null, chevron = true, leading = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) })
+}
+
 /**
- * Export of the carnet of [profileId]: the format, then which categories and which period (the encrypted backup ignores
- * both: it holds the whole vault). [dossierId] limits the export to the records of one dossier. The dialog builds the
- * [Selection] handed to [onExport].
+ * The « Exporter » page (mockup board Exporter, rule 36), the one way out of the carnet: the exports are sorted by who
+ * reads them (a carer, another software, oneself for the backup) and each line opens its own options. [initial] opens
+ * one of them at once: "summary", "pdf", "journal", "json", "csv", "zip" or "backup"; leaving it then closes the page.
+ * [onQr] adds « Résumé en QR code ».
+ */
+@Composable fun ExportMenu(ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, initial: String? = null, onQr: (() -> Unit)? = null) {
+    if (refusedInDemo(onDismiss)) return
+    var step by remember { mutableStateOf(initial) }
+    val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
+    // An option page goes back to the list it was opened from; opened directly, it closes.
+    val back: () -> Unit = { if (initial == null) step = null else onDismiss() }
+    when (val current = step) {
+        null -> FullScreenDialog("Exporter", onDismiss) {
+            profile?.let { Text("Carnet de ${it.name}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp)) }
+            Section("Pour un soignant") {
+                ExportRow(Icons.Outlined.MedicalInformation, "Résumé de santé", "Une page PDF : allergies, traitements, antécédents, vaccins", profile != null) { step = "summary" }
+                onQr?.let { open -> ExportRow(Icons.Outlined.QrCode2, "Résumé en QR code", "À faire scanner, sans fichier", profile != null) { onDismiss(); open() } }
+                ExportRow(Icons.Outlined.PictureAsPdf, "Carnet détaillé", "PDF des rubriques et de la période de votre choix", profile != null) { step = "pdf" }
+                ExportRow(Icons.Outlined.Mood, "Humeur, sommeil et prises", "PDF ou tableau, par semaine ou par mois", profile != null) { step = "journal" }
+            }
+            Section("Pour un autre logiciel") {
+                ExportRow(Icons.Outlined.DataObject, "FHIR R4 (JSON)", "Le format d'échange des logiciels de santé", profile != null) { step = "json" }
+                ExportRow(Icons.Outlined.TableChart, "Tableaux CSV", "Pour un tableur", profile != null) { step = "csv" }
+                ExportRow(Icons.Outlined.FolderZip, "Archive complète (ZIP)", "FHIR, tableaux et documents PDF d'origine", profile != null) { step = "zip" }
+            }
+            Section("Sauvegarde") {
+                ExportRow(Icons.Outlined.Lock, "Sauvegarde chiffrée", "Tout le coffre, protégé par une phrase secrète") { step = "backup" }
+            }
+            Notice("Sauf la sauvegarde chiffrée, un fichier exporté se lit hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
+        }
+        "summary" -> if (profile == null) LaunchedEffect(Unit) { back() } else SummaryExportDialog(profile, ui.snapshot, ui.busy, back, onPreview = { vm.previewSummary(profile.id, it) }) { vm.exportSummary(profile.id, it); onDismiss() }
+        "journal" -> JournalExportDialog(ui.selectedProfile, profile?.name.orEmpty(), Journal.categories.toSet(), ui.busy, back, { request, format -> vm.exportJournal(request, format); onDismiss() }, back = initial == null)
+        else -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, back, initialFormat = current, fixedFormat = true, back = initial == null) { format, selection, password ->
+            vm.export(format, selection, password); onDismiss()
+        }
+    }
+}
+
+/**
+ * Options of the health summary of [profile] (mockup board ExporterResume, rule 37): the sections to print, each with what
+ * it holds, and the social security number, printed unless unchecked. [onPreview] shows the page before it leaves the vault.
+ */
+@Composable fun SummaryExportDialog(profile: Profile, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, onPreview: (SummaryDoc.Options) -> Unit, onExport: (SummaryDoc.Options) -> Unit) {
+    var unchecked by remember { mutableStateOf(emptySet<Category>()) }
+    var nir by remember { mutableStateOf(true) }
+    val offered = remember(snapshot, profile.id) { SummaryDoc.offered(snapshot, profile.id) }
+    val entries = remember(snapshot, profile.id) { SummaryDoc.summaryEntries(snapshot, profile.id) }
+    val options = SummaryDoc.Options(offered.filterNot { it in unchecked }.toSet(), nir && profile.nir.isNotEmpty())
+    val valid = !busy && options.sections.isNotEmpty()
+    FullScreenDialog("Résumé de santé", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valid, onConfirm = { if (valid) onExport(options) }, back = true, confirmLeave = false) {
+        Section("Contenu") {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                offered.forEach { c -> CheckRow(SummaryDoc.titles.getValue(c), c !in unchecked, { on -> unchecked = if (on) unchecked - c else unchecked + c }, supporting = elements(entries[c].orEmpty().size)) }
+            }
+        }
+        Text("Une rubrique vide reste écrite, par exemple « Aucune allergie connue du carnet » : le soignant voit qu'elle n'a pas été oubliée.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+        Section("Identité") {
+            ListRow(profile.name, supporting = SummaryDoc.identity(profile, LocalDate.now()).ifEmpty { null }, leading = { ProfileAvatar(profile) })
+            if (profile.nir.isNotEmpty()) CheckRow("Numéro de sécurité sociale", nir, { nir = it }, supporting = Nir.masked(profile.nir))
+        }
+        if (options.sections.isEmpty()) Notice("Choisissez au moins une rubrique.", error = true)
+        OutlinedButton(onClick = { onPreview(options) }, enabled = valid, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Aperçu")
+        }
+        Notice(READABLE, icon = Icons.Outlined.LockOpen)
+    }
+}
+
+/**
+ * Options of an export of the carnet of [profileId]: which categories and which period (the encrypted backup ignores both:
+ * it holds the whole vault). With [fixedFormat] the format is [initialFormat], chosen on the « Exporter » page; without
+ * it (a dossier's export) the format is chosen here. [dossierId] limits the export to the records of one dossier. The
+ * dialog builds the [Selection] handed to [onExport].
  */
 @Composable fun ExportDialog(
     profileId: String, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", dossierId: String? = null,
-    /** Opens « Résumé en QR code » (mockup board QrResume); the row is hidden without it. */
-    onQr: (() -> Unit)? = null,
+    fixedFormat: Boolean = false, back: Boolean = false,
     onExport: (format: String, selection: Selection, password: CharArray) -> Unit,
 ) {
     if (refusedInDemo(onDismiss)) return
@@ -114,18 +194,16 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     // Counts follow the period; the PDF leaves the journal notes out (they have their own export): the total says what the file will hold.
     val counts = snapshot.select(Selection(profileId, dossierId = dossierId, from = bounds?.first.orEmpty(), to = bounds?.second.orEmpty())).groupingBy { it.category }.eachCount()
     val selected = selection?.let { snapshot.select(it) }.orEmpty().let { all -> if (format == "pdf") all.filter { it.category !in Journal.categories } else all }
-    FullScreenDialog("Exporter", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valid, onConfirm = {
+    FullScreenDialog(if (fixedFormat) exportTitles[format] ?: "Exporter" else "Exporter", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valid, onConfirm = {
         val chosenSelection = if (backup) Selection(profileId) else selection
         if (valid && chosenSelection != null) { onExport(format, chosenSelection, secret.toCharArray()); secret = ""; repeat = "" }
-    }) {
-        if (onQr != null && dossierId == null) Section("Pour un soignant") {
-            ActionItem(Icons.Outlined.QrCode2, "Résumé en QR code", "À faire scanner, sans fichier", enabled = !busy, onClick = onQr)
-        }
-        Section("Format") {
+    }, back = back, confirmLeave = false) {
+        if (fixedFormat) exportFormats.find { it.first == format }?.let { Text(it.third, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp)) }
+        else Section("Format") {
             Column(Modifier.padding(vertical = 4.dp)) { exportFormats.forEach { (id, label, detail) -> RadioRow(label, format == id, { format = id }, detail) } }
         }
         if (!backup) {
-            Section("Données") {
+            Section("Rubriques") {
                 if (available.isEmpty()) Text("Aucun élément à exporter.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 else Column(Modifier.padding(vertical = 4.dp)) {
                     CheckRow("Tout sélectionner", chosen.size == available.size, { on -> unchecked = if (on) emptySet() else available.toSet() })
@@ -144,8 +222,8 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
         }
         Text(
             if (backup) "Tout le coffre : ${snapshot.profiles.size} profil${if (snapshot.profiles.size > 1) "s" else ""}, documents et liens."
-            else "${profileName.orEmpty()} · ${selected.size} élément(s) sélectionné(s)",
-            style = MaterialTheme.typography.bodyMedium,
+            else "${profileName.orEmpty()} · ${selected.size} élément${if (selected.size > 1) "s" else ""} sélectionné${if (selected.size > 1) "s" else ""}",
+            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 8.dp),
         )
         if (backup) {
             SecretField(secret, { secret = it })
@@ -158,7 +236,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
             Text(hint, style = MaterialTheme.typography.bodySmall, color = if (secret.isNotEmpty() && !valid && !busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (available.isNotEmpty() && !choiceValid) Notice("Choisissez au moins une rubrique et une période valide.", error = true)
-            Notice("Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
+            Notice(READABLE, icon = Icons.Outlined.LockOpen)
         }
     }
 }

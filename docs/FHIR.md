@@ -8,6 +8,7 @@ FHIR R4 4.0.1 JSON. Import d'une ressource ou d'un Bundle, sans exécution de tr
 | Mesures, biologie, activité | Observation |
 | Humeur, note de sommeil | Observation (`survey`, système `https://carnet.invalid/fhir/CodeSystem/journal`) |
 | Antécédents | Condition |
+| Antécédents familiaux | FamilyMemberHistory |
 | Allergies | AllergyIntolerance |
 | Vaccins | Immunization |
 | Traitement déclaré | MedicationStatement |
@@ -50,12 +51,16 @@ Extensions locales des traitements, des prises et des examens (applicatives, non
 
 Une prise liée à un traitement le désigne par `supportingInformation` (`MedicationStatement/<id>`), suivi uniquement dans le même profil. FHIR R4 exige une dose ou un débit dans tout `dosage` (invariant `mad-1`) : `dosage` (`text` et `dose`) n'est écrit que lorsque la dose saisie est un seul nombre, éventuellement suivi d'une unité sans chiffre (« 1 comprimé », « 500 mg », « 2,5 ml », « 2 ») ; « 1/2 comprimé », « 1 à 2 comprimés » ou « 2x500 mg » n'ont pas de `dosage`. La dose saisie reste toujours dans l'extension `intake-dose`, et une ressource venue d'ailleurs sans cette extension est relue depuis `dosage.text`. Une prise importée retrouve son traitement par l'identifiant de l'entrée ou, à défaut, par l'identifiant source du traitement importé.
 
+Antécédents familiaux : `FamilyMemberHistory` (`status=completed`), `relationship` codé dans `http://terminology.hl7.org/CodeSystem/v3-RoleCode` (`MTH`, `FTH`, `SIS`, `BRO`, `DAU`, `SON`, `MGRMTH`, `MGRFTH`, `PGRMTH`, `PGRFTH`, `AUNT`, `UNCLE`, `FAMMEMB`), une `condition` portant la maladie (`code.text`), l'âge au diagnostic (`onsetAge` en années UCUM `a`, sinon `onsetString`) et `contributedToDeath` ; `deceasedBoolean` vaut vrai quand le décès est lié à cette maladie. `date` est le jour de la saisie : ce n'est pas un fait médical.
+
+Le numéro de sécurité sociale (NIR) d'un profil reste dans le coffre : il n'est écrit dans aucun export FHIR, CSV, ZIP ni QR code (aucun `Patient.identifier`). Il n'est imprimé que dans le PDF « Résumé de santé », sauf si la case est décochée, et il est contenu dans la sauvegarde chiffrée comme le reste du coffre.
+
 ## QR code SMART Health Card
 
 Format du guide HL7 « SMART Health Cards and Links », sans réseau.
 
 - **Export** (« Résumé en QR code ») : Bundle `collection` signé en JWS compact ES256 (`zip: DEF`, `kid` = empreinte RFC 7638 de la clé), charge utile `iss` = `https://carnet.invalid`, `nbf`, `vc.type` = `https://smarthealth.cards#health-card`, `vc.credentialSubject` (`fhirVersion` 4.0.1, `fhirBundle`). QR code en `shc:/` puis deux chiffres par caractère (code − 45), correction d'erreur L, un seul QR code de 2 500 caractères JWS au plus. La clé EC P-256 est créée dans l'Android Keystore du téléphone et n'en sort jamais.
-- **Contenu** : Patient (`resource:0` : nom, date de naissance, sexe), puis les allergies et traitements en cours, les antécédents et les vaccins actifs. Minification du guide : sans `id`, `meta`, `text`, `Coding.display`, avec `fullUrl` et références en `resource:N`. Sont aussi retirés les extensions locales, `identifier`, les notes et les liens vers d'autres ressources (consultation, soignant, ordonnance). **Écart assumé** : `CodeableConcept.text` est conservé quand le concept n'a pas de `coding`, car la plupart des saisies personnelles sont du texte libre.
+- **Contenu** : Patient (`resource:0` : nom, date de naissance, sexe), puis les allergies et traitements en cours, les antécédents, les antécédents familiaux (`FamilyMemberHistory`) et les vaccins actifs. Minification du guide : sans `id`, `meta`, `text`, `Coding.display`, avec `fullUrl` et références en `resource:N`. Sont aussi retirés les extensions locales, `identifier`, les notes et les liens vers d'autres ressources (consultation, soignant, ordonnance). **Écart assumé** : `CodeableConcept.text` est conservé quand le concept n'a pas de `coding`, car la plupart des saisies personnelles sont du texte libre.
 - **Émetteur** : le guide demande une URL https qui publie la clé sous `/.well-known/jwks.json`. Un téléphone sans réseau ne peut pas la servir, donc les lecteurs affichent la carte comme venant d'un émetteur inconnu. Elle n'a pas valeur de document officiel.
 - **Import** (« Scanner un QR code ») : `shc:/` en un seul QR code (le découpage en plusieurs QR codes, abandonné par le guide, est refusé), ou une ressource FHIR JSON en clair. La charge utile décompressée est limitée à 2 Mio. La signature n'est pas vérifiée. Le Bundle passe ensuite par l'aperçu et les contrôles de l'import FHIR ci-dessus. Les liens `shlink:/` (SMART Health Links) demandent un téléchargement et sont refusés, comme les certificats COVID de l'UE (`HC1:`), qui ne sont pas du FHIR.
 - **`carnet.invalid`** : `.invalid` est un domaine réservé qui n'existera jamais (RFC 2606). Il sert d'espace de noms aux extensions et systèmes propres à l'application, sans risque de collision avec un vrai site.

@@ -57,7 +57,7 @@ import fr.carnetsante.core.*
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
         else -> Box(Modifier.fillMaxSize()) {
             // The export sits in the shell's bar: no row of icons under it.
-            TabBarActions { IconButton(onClick = { exportFormat = "pdf" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet") } }
+            TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
             // The bottom padding leaves the last card clear of the "Ajouter" button.
             val filter = filterName?.let { Category.valueOf(it) }
             val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter) { historyOf(ui, filter) } else null
@@ -84,8 +84,7 @@ import fr.carnetsante.core.*
     newEntry?.let { c -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications) }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
-    exportFormat?.let { initial -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exportFormat = null }, initialFormat = initial, onExport = { format, selection, password -> vm.export(format, selection, password); exportFormat = null },
-        onQr = { exportFormat = null; vm.openQrSummary() }) }
+    exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }, onQr = vm::openQrSummary) }
 }
 
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
@@ -415,7 +414,8 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     val value = HealthData.summary(entry)
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        DateTile(entry)
+        // A family history is dated the day it was noted, which says nothing of it: its badge stands for the date tile.
+        if (entry.category == Category.FAMILY) CategoryBadge(entry.category, 48.dp) else DateTile(entry)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             MiddleText(entry.title.ifBlank { entry.category.addLabel }, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             if (supporting.isNotEmpty()) MiddleText(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -480,6 +480,7 @@ private fun emptyText(category: Category) = when (category) {
     Category.VACCINE -> "Ajoutez les vaccins reçus, avec leur date, même approximative."
     Category.ALLERGY -> "Notez les allergies et intolérances connues."
     Category.CONDITION -> "Antécédents médicaux et chirurgicaux, maladies chroniques."
+    Category.FAMILY -> "Maladies de vos parents proches : un soignant s'en sert pour évaluer un risque."
     Category.TREATMENT -> "Médicaments pris actuellement ou par le passé, avec dose, fréquence et statut."
     Category.PRESCRIPTION -> "Ordonnances reçues, à saisir ou à importer en PDF."
     Category.CONSULTATION -> "Rendez-vous médicaux et leurs comptes rendus."

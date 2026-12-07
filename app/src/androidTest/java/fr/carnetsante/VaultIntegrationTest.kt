@@ -39,7 +39,7 @@ class VaultIntegrationTest {
             Clinical.create("p", input, id = "e$i")
         }
         val state = Snapshot(profiles = listOf(Profile("p", "Camille", birthDate = "1980-03-12")), entries = entries)
-        val bytes = Documents.summaryPdf(state, Selection("p"))
+        val bytes = Documents.blocksPdf(SummaryDoc.blocks(state, Selection("p"), java.time.LocalDate.now()), context)
         assertEquals("%PDF", String(bytes, 0, 4, Charsets.ISO_8859_1))
         val file = File(context.cacheDir, "summary-test-${System.nanoTime()}.pdf").apply { writeBytes(bytes) }
         try {

@@ -75,6 +75,7 @@ L'application ne demande **pas** l'accès à Internet, à la localisation, aux c
 ## Exports et sauvegardes
 
 - Les exports PDF, FHIR/JSON, CSV et ZIP sont une **sortie volontaire** du coffre : ils sont lisibles par quiconque les reçoit. Ils sont préparés dans un cache privé puis enregistrés là où vous le choisissez. Une fois enregistrés hors de l'application, ils restent sous votre contrôle.
+- Le numéro de sécurité sociale, facultatif, reste dans le coffre chiffré et s'affiche masqué. Il n'est écrit que dans le PDF « Résumé de santé », où vous pouvez le décocher, et dans la sauvegarde chiffrée ; jamais dans les exports FHIR, CSV, ZIP ou QR code.
 - Le partage d'une fiche de soignant ou d'établissement (carte de visite vCard) et « Ajouter aux contacts du téléphone » ne transmettent que ses coordonnées (nom, spécialité, établissement, téléphone, e-mail, adresse, lien), jamais ses notes ni les éléments du carnet. Le contact n'est créé qu'une fois validé dans l'application Contacts, qui le garde alors hors du coffre. L'application n'obtient aucun accès à vos contacts.
 - La sauvegarde complète `.csbk` est chiffrée par une phrase secrète que vous choisissez (Argon2id et AES-256-GCM). **Personne ne peut la récupérer à votre place** : sans elle, la sauvegarde est illisible.
 - L'import d'un fichier (FHIR, PDF, sauvegarde) ou d'un QR code scanné ne se fait que sur votre action, après un aperçu. La signature d'un QR code SMART Health Card n'est pas vérifiée, car l'application ne se connecte pas à Internet : l'aperçu le rappelle.
