@@ -133,7 +133,7 @@ jobs:
           ./gradlew :app:assembleRelease :app:lintRelease
           signature_report="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk)"
           printf '%s\n' "$signature_report"
-          if ! printf '%s\n' "$signature_report" | grep -Fq 'Signer #1 certificate SHA-256 digest: bb07aa6e4f6377242af247b52acffe8f7499b76d54ee464a2211e08382e18f58'; then
+          if ! printf '%s\n' "$signature_report" | grep -Fq 'Signer #1 certificate SHA-256 digest: 0b66e063b8ec2b431e2a772e1242e3d570da0672ccc9d7811602af8b292744b6'; then
             echo '::error::La signature ne correspond pas à la clé de distribution initiale.'
             exit 1
           fi
