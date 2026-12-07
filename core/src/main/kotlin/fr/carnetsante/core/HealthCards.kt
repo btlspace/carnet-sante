@@ -240,9 +240,12 @@ object HealthCards {
      * SHA-256): the same allergy scanned twice is found again, two different ones never collide.
      */
     /** Same content, same text: keys sorted at every depth, so a re-export that moves a field keeps the record's key. */
-    private fun canonical(element: JsonElement): JsonElement = when (element) {
-        is JsonObject -> JsonObject(element.entries.sortedBy { it.key }.associate { (k, v) -> k to canonical(v) })
-        is JsonArray -> JsonArray(element.map(::canonical))
+    /** A reference to [patient] reads `Patient` whatever its position in the card (`resource:0` on our exports). */
+    private fun canonical(element: JsonElement, patient: String? = null): JsonElement = when (element) {
+        is JsonObject -> JsonObject(element.entries.sortedBy { it.key }.associate { (k, v) ->
+            k to if (k == "reference" && patient != null && v is JsonPrimitive && v.contentOrNull == patient) JsonPrimitive("Patient") else canonical(v, patient)
+        })
+        is JsonArray -> JsonArray(element.map { canonical(it, patient) })
         else -> element
     }
 
@@ -252,9 +255,10 @@ object HealthCards {
         // A single Patient gets a fixed key: a corrected name or birth date must not change the key of every record
         // pointing to it (they would then conflict with the ones imported before).
         val onePatient = entries.count { it.obj("resource").text("resourceType") == "Patient" } == 1
+        val patientUrl = if (onePatient) entries.first { it.obj("resource").text("resourceType") == "Patient" }.text("fullUrl").ifEmpty { null } else null
         val keys = entries.filter { it.text("fullUrl").startsWith("resource:") }.associate { e ->
             val resource = e.obj("resource")
-            val basis = if (onePatient && resource.text("resourceType") == "Patient") "Patient" else canonical(resource).toString()
+            val basis = if (onePatient && resource.text("resourceType") == "Patient") "Patient" else canonical(resource, patientUrl).toString()
             val hash = Crypto.sha256(basis.toByteArray()).take(32)
             e.text("fullUrl") to "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}"
         }
