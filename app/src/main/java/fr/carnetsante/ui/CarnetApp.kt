@@ -144,7 +144,12 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         },
         snackbarHost = { SnackbarHost(snackbar) { data -> CarnetSnackbar(data) } },
     ) { padding ->
-        val names = remember(ui.snapshot, ui.selectedProfile) { DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile)) }
+        val names = remember(ui.snapshot, ui.selectedProfile) {
+            val forms = ui.snapshot.directory.filter { it.kind == DirectoryKind.MEDICATION && it.profileId == ui.selectedProfile && it.form.isNotBlank() }
+                .flatMap { item -> Directory.keys(item).map { it to item.form } }.toMap()
+            DirectoryNames(Directory.practitionerNames(ui.snapshot, ui.selectedProfile), Directory.medicationNames(ui.snapshot, ui.selectedProfile), HealthData.examMeasureNames(ui.snapshot, ui.selectedProfile),
+                forms, QuickIntakes.list(ui.snapshot, ui.selectedProfile, java.time.LocalDate.now()))
+        }
         val adultSince = remember(ui.snapshot.profiles, ui.selectedProfile) { adultSince(ui.snapshot, ui.selectedProfile) }
         CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })

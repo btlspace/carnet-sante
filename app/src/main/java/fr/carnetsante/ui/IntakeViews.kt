@@ -11,6 +11,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -94,48 +101,132 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
 }
 
 /**
- * An intake written by hand: taken now by default, or any other time. Choosing one of the [treatments] in progress fills its
- * dose and links the intake to it; [preset] starts from a treatment. An edited intake keeps its link and planned time.
+ * An intake written by hand (mockup « Saisie d'une prise », rule 35): the medication picked among those of « Noter une prise »
+ * and the treatments in progress, or typed after « Autre »; its quantity alone, the unit coming from the form of the
+ * medication's card (« 1 » is saved « 1 comprimé »), or a free dose when the form is unknown; taken now, or « Plus tôt » at
+ * another date and time. A new intake is taken: « Non prise » is only offered when an intake is edited. Choosing one of the
+ * [treatments] in progress fills its dose and links the intake to it; [preset] starts from a treatment. An edited intake
+ * keeps its link and planned time.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun IntakeForm(prior: Entry?, treatments: List<Entry>, preset: Entry?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
+    val names = LocalDirectoryNames.current
+    val changed = LocalFormChanged.current
     val priorDetails = remember(prior) { prior?.let(Clinical::details).orEmpty() }
-    var title by remember { mutableStateOf(prior?.title ?: preset?.title.orEmpty()) }
-    var dose by remember { mutableStateOf(priorDetails["dose"] ?: preset?.let { Clinical.details(it)["dose"] }.orEmpty()) }
+    // A new intake is linked to the treatment whose name it carries; an edited one keeps what it had.
+    val candidates = remember(treatments, preset) { (listOfNotNull(preset) + treatments).distinctBy { it.id } }
+    // The usual dose of a medication: its last one on « Noter une prise », else its treatment's.
+    fun usualDose(name: String): String? = names.quickIntakes.find { Directory.key(it.name) == Directory.key(name) }?.dose?.takeIf { it.isNotBlank() }
+        ?: candidates.find { Directory.key(it.title) == Directory.key(name) }?.let { Clinical.details(it)["dose"] }
+    val picks = remember(names.quickIntakes, candidates) {
+        (names.quickIntakes.map { it.name } + candidates.map { it.title }).distinctBy { Directory.key(it) }.take(6)
+    }
+    fun formOf(name: String) = names.medicationForms[Directory.key(name)].orEmpty()
+    // The dose a new intake starts with: the treatment it was opened from, else the usual dose, else one unit of the form.
+    fun startDose(name: String) = preset?.takeIf { Directory.key(it.title) == Directory.key(name) }?.let { Clinical.details(it)["dose"] }?.takeIf { it.isNotBlank() }
+        ?: usualDose(name) ?: formOf(name).takeIf { it.isNotEmpty() }?.let { QuickIntakes.dose("1", it) }.orEmpty()
+    // The quantity alone when the form gives the unit and [dose] is written in it, else null: the dose is then free text.
+    fun quantityOf(dose: String, name: String): String? = formOf(name).takeIf { it.isNotEmpty() }?.let { f -> if (dose.isBlank()) "" else QuickIntakes.quantity(dose, f) }
+    var title by remember { mutableStateOf(prior?.title ?: preset?.title ?: picks.firstOrNull().orEmpty()) }
+    // An edited intake keeps its own dose, even none: a dose never recorded is not made up.
+    var dose by remember { mutableStateOf(if (prior != null) priorDetails["dose"].orEmpty() else startDose(title)) }
+    // Non-null while the quantity is asked alone (rule 35); kept apart from [dose] so that « 0, » typed on the way to « 0,5 » stays.
+    var quantity by remember { mutableStateOf(quantityOf(dose, title)) }
+    fun setDose(value: String, name: String) { dose = value; quantity = quantityOf(value, name) }
     var status by remember { mutableStateOf(priorDetails["intakeStatus"] ?: "completed") }
+    // « Autre »: the name is typed; an edited intake, or one whose name is not offered, shows the field at once.
+    var typing by remember { mutableStateOf(prior != null || picks.none { Directory.key(it) == Directory.key(title) }) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
+    var earlier by remember { mutableStateOf(prior != null) }
     var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
     var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var error by remember { mutableStateOf("") }
-    // A new intake is linked to the treatment whose name it carries; an edited one keeps what it had.
-    val candidates = remember(treatments, preset) { (listOfNotNull(preset) + treatments).distinctBy { it.id } }
     val linked = if (prior != null) null else candidates.find { it.title == title.trim() }
+    val form = formOf(title)
+    fun finalDose(): String = quantity?.let { q -> if (form.isEmpty()) q.trim() else QuickIntakes.dose(q, form) } ?: dose.trim()
 
-    fun dateValue(): String =
-        if (prior != null && priorLocal != null && day == priorLocal.toLocalDate() && time == priorLocal.toLocalTime().withSecond(0).withNano(0)) prior.date else Dates.dateTime(day, time)
+    fun pick(name: String) {
+        if (prior == null && Directory.key(name) != Directory.key(title)) setDose(startDose(name), name)
+        title = name; error = ""
+    }
+    fun dateValue(): String = when {
+        !earlier -> nowDateTime()
+        prior != null && priorLocal != null && day == priorLocal.toLocalDate() && time == priorLocal.toLocalTime().withSecond(0).withNano(0) -> prior.date
+        else -> Dates.dateTime(day, time)
+    }
     fun save() {
         if (title.isBlank()) { error = "Indiquez le médicament."; return }
         val hidden = if (prior != null) priorDetails.filterKeys { it == "treatment" || it == "scheduled" } else mapOfNotNull("treatment" to linked?.id)
-        val input = ClinicalInput(Category.INTAKE, title.trim(), dateValue(), notes = note.trim(), details = mapOf("dose" to dose.trim(), "intakeStatus" to status) + hidden)
+        val input = ClinicalInput(Category.INTAKE, title.trim(), dateValue(), notes = note.trim(), details = mapOf("dose" to finalDose(), "intakeStatus" to status) + hidden)
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
     FullScreenDialog(if (prior == null) "Nouvelle prise" else "Modifier la prise", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
-        SuggestField("Médicament", title, { text ->
+        if (prior == null && picks.isNotEmpty()) Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Médicament", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                picks.forEach { name ->
+                    val on = !typing && Directory.key(name) == Directory.key(title)
+                    FilterChip(selected = on, onClick = { if (!on) changed(); typing = false; pick(name) }, label = { MiddleText(name, maxLines = 1) },
+                        leadingIcon = if (on) { { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) } } else null)
+                }
+                FilterChip(selected = typing, onClick = { if (!typing) { changed(); typing = true; title = ""; setDose("", ""); error = "" } }, label = { Text("Autre") },
+                    leadingIcon = { Icon(if (typing) Icons.Outlined.Check else Icons.Outlined.Add, null, Modifier.size(18.dp)) })
+            }
+        }
+        if (typing || picks.isEmpty() || prior != null) SuggestField("Médicament", title, { text ->
             val match = if (prior == null) candidates.find { it.title == text.trim() } else null
-            if (match != null && match.id != linked?.id) Clinical.details(match)["dose"]?.let { dose = it }
+            // The dose follows the medication: its treatment's, else one unit of its form; an edited intake keeps its dose, in the new unit when it is one.
+            val current = finalDose()
+            when {
+                match != null && match.id != linked?.id -> setDose(Clinical.details(match)["dose"].orEmpty(), text)
+                prior == null && current.isBlank() -> setDose(startDose(text), text)
+                else -> setDose(current, text)
+            }
             title = text; error = ""
-        }, (candidates.map { it.title } + LocalDirectoryNames.current.medications).distinctBy { Directory.key(it) }, supporting = if (linked != null) "Prise liée au traitement" else null)
-        Field("Dose", dose, { dose = it; error = "" }, supporting = "Par exemple : 1 comprimé, 500 mg, 2 bouffées")
-        CarnetCard {
+        }, (candidates.map { it.title } + names.medications).distinctBy { Directory.key(it) }, supporting = if (linked != null) "Prise liée au traitement" else null)
+        val q = quantity
+        if (q != null && form.isNotEmpty()) QuantityStepper(q, form) { quantity = it; error = "" }
+        else Field("Dose", dose, { dose = it; error = "" }, supporting = "Par exemple : 1 comprimé, 500 mg, 2 bouffées")
+        // Only an edited intake says it was not taken: a new one is noted because it was taken (a skipped dose is answered on its reminder).
+        if (prior != null) CarnetCard {
             Box(Modifier.padding(16.dp)) { ChipChoice("Statut", status, Vocabulary.intakeStatuses.map { it.code to it.label }) { status = it; error = "" } }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (prior == null) ChipChoice("Quand", if (earlier) "earlier" else "now", listOf("now" to "Maintenant · ${Dates.time(LocalTime.now())}", "earlier" to "Plus tôt")) { earlier = it == "earlier"; error = "" }
+        if (earlier) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField("Date", day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1.5f), short = true)
             TimeField("Heure", time, { time = it; error = "" }, Modifier.weight(1f))
         }
         Field("Commentaire", note, { note = it; error = "" }, 3)
+    }
+}
+
+/** « 2 » for 2.0, « 0,5 » for 0.5: a quantity as it is typed in French. */
+private fun quantityText(value: Double): String =
+    if (value == Math.floor(value)) value.toLong().toString() else value.toBigDecimal().stripTrailingZeros().toPlainString().replace('.', ',')
+
+/**
+ * The quantity of an intake as a number between « − » and « + » (steps of one, half a unit below one), typed freely in
+ * the middle, followed by the unit of the medication's [form] (rule 35).
+ */
+@Composable private fun QuantityStepper(quantity: String, form: String, onChange: (String) -> Unit) {
+    val changed = LocalFormChanged.current
+    val value = Directory.units(quantity)
+    val unit = QuickIntakes.unit(form, value ?: 1.0)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Quantité", style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedIconButton(onClick = { changed(); value?.let { v -> onChange(quantityText(if (v > 1) v - 1 else 0.5)) } }, enabled = value != null && value > 0.5,
+                modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Remove, "Un de moins") }
+            OutlinedTextField(quantity, { changed(); onChange(it.trim()) }, singleLine = true, modifier = Modifier.width(96.dp),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.small)
+            OutlinedIconButton(onClick = { changed(); onChange(quantityText(if (value == null) 1.0 else if (value < 1) 1.0 else value + 1)) },
+                modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Add, "Un de plus") }
+            Text(unit, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 

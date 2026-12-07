@@ -61,7 +61,9 @@ import java.time.ZonedDateTime
 data class HomeModel(val greeting: String, val date: String, val alerts: List<HomeAlert>, val doses: List<Dose>, val oneOffs: List<Entry>,
     val moods: List<Entry>, val night: Night?, val wakeDate: LocalDate, val tiles: List<HomeTile>, val now: ZonedDateTime,
     val showMood: Boolean = true, val showNight: Boolean = true, val backup: BackupState = BackupState(), val noted: NotedMood? = null,
-    val appointments: List<Entry> = emptyList())
+    val appointments: List<Entry> = emptyList(),
+    /** The medications named by « Noter une prise » (rule 35); without any, the row is absent and « Ajouter » keeps « Prise ». */
+    val quickIntakes: List<String> = emptyList())
 
 /** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Ajouter des détails ». */
 data class NotedMood(val level: Int, val time: String)
@@ -86,6 +88,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         moods = JournalData.moodsOn(snapshot, profileId, today, zone), night = Sleep.night(snapshot, profileId, today, zone), wakeDate = today,
         tiles = tiles, now = now, showMood = daily, showNight = daily, backup = backup,
         appointments = Appointments.upcoming(snapshot, profileId, today, zone),
+        quickIntakes = QuickIntakes.list(snapshot, profileId, today).map { it.name },
     )
 }
 
@@ -236,7 +239,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item("greeting") { HomeGreeting(model.greeting, model.date) }
         if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
-        if (intakes || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
+        if (intakes || model.quickIntakes.isNotEmpty() || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
         // Always there: without appointment, the section is only its « + Rendez-vous » (rule 22).
         item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), busy, actions) } }
         item("add") { Box(Modifier.animateItem()) { HomeAdd(busy, actions) } }
@@ -326,6 +329,12 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 if (drawn) RowDivider(); drawn = true
                 if (row is Dose) DoseRow(row, model.now, busy, onAnswer = { actions.onAnswer(row, it) }, onOpen = { actions.onOpenEntry(it.id) })
                 else (row as Entry).let { e -> IntakeRow(e) { actions.onOpenEntry(e.id) } }
+            }
+            // « Noter une prise » (rule 35): one row naming the usual medications, which opens the intake form with the first one chosen.
+            if (model.quickIntakes.isNotEmpty()) {
+                if (drawn) RowDivider(); drawn = true
+                ListRow("Noter une prise", supporting = model.quickIntakes.joinToString(", "), chevron = true,
+                    leading = { IconBadge(Icons.Outlined.Add, Category.TREATMENT.tone()) }, onClick = { if (!busy) actions.onAddIntake() })
             }
             if (model.showMood) {
                 if (drawn) RowDivider(); drawn = true
