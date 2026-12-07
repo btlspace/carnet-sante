@@ -113,6 +113,20 @@ class HealthCardsTest {
         assertEquals(3, HealthCards.withLastingKeys(bundle).array("entry").size)
     }
 
+    @Test fun fieldOrderDoesNotChangeTheKey() {
+        fun bundle(allergy: JsonObject) = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                add(buildJsonObject { put("fullUrl", "resource:1"); put("resource", allergy) })
+            }
+        }
+        val a = buildJsonObject { put("resourceType", "AllergyIntolerance"); putJsonObject("patient") { put("reference", "resource:0") }; putJsonObject("code") { put("text", "Pollen") } }
+        val b = buildJsonObject { put("resourceType", "AllergyIntolerance"); putJsonObject("code") { put("text", "Pollen") }; putJsonObject("patient") { put("reference", "resource:0") } }
+        fun key(x: JsonObject) = HealthCards.withLastingKeys(bundle(x)).array("entry")[1].jsonObject.text("fullUrl")
+        assertEquals(key(a), key(b))
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })

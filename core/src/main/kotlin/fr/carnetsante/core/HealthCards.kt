@@ -239,6 +239,13 @@ object HealthCards {
      * key to recognise it on the next import, so each such entry gets a key from its content instead (`urn:uuid:` of its
      * SHA-256): the same allergy scanned twice is found again, two different ones never collide.
      */
+    /** Same content, same text: keys sorted at every depth, so a re-export that moves a field keeps the record's key. */
+    private fun canonical(element: JsonElement): JsonElement = when (element) {
+        is JsonObject -> JsonObject(element.entries.sortedBy { it.key }.associate { (k, v) -> k to canonical(v) })
+        is JsonArray -> JsonArray(element.map(::canonical))
+        else -> element
+    }
+
     fun withLastingKeys(bundle: JsonObject): JsonObject {
         val entries = bundle.array("entry").mapNotNull { it as? JsonObject }
         if (entries.none { it.text("fullUrl").startsWith("resource:") }) return bundle
@@ -247,7 +254,7 @@ object HealthCards {
         val onePatient = entries.count { it.obj("resource").text("resourceType") == "Patient" } == 1
         val keys = entries.filter { it.text("fullUrl").startsWith("resource:") }.associate { e ->
             val resource = e.obj("resource")
-            val basis = if (onePatient && resource.text("resourceType") == "Patient") "Patient" else resource.toString()
+            val basis = if (onePatient && resource.text("resourceType") == "Patient") "Patient" else canonical(resource).toString()
             val hash = Crypto.sha256(basis.toByteArray()).take(32)
             e.text("fullUrl") to "urn:uuid:${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}"
         }
