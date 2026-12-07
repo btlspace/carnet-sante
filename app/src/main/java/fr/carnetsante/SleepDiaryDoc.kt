@@ -23,6 +23,8 @@ object SleepDiaryDoc {
     val pdfPalette = AgendaPalette(PdfStyle.INK, PdfStyle.MUTED, PdfStyle.RULE, 0xFFD6EEE7.toInt(), PdfStyle.ACCENT, PdfStyle.WARN, 0xFFFCEBE1.toInt(), PdfStyle.INK)
     /** Nights drawn in one figure: more would not fit on a page. */
     private const val NIGHTS_PER_FIGURE = 31
+    /** Longest period of one export, in nights. */
+    const val MAX_NIGHTS = 366L
     private const val ROW = 19f
     private const val AXIS = 14f
     private const val LEGEND = 16f

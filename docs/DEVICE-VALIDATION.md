@@ -227,3 +227,13 @@ Maquette « Système », règles 30 à 34.
 - [ ] Sur l'accueil de Suivi ou de Carnet, le retour ramène à Accueil ; sur Accueil, il quitte l'application avec l'animation de retour à l'écran d'accueil.
 - [ ] Barres système : aucun contenu caché sous la barre d'état ni sous la barre de navigation, en thème clair et sombre.
 - [ ] Health Connect : la synchronisation et l'écran des permissions fonctionnent ; un rappel de prise et une alerte de vaccin arrivent à l'heure ; les widgets se mettent à jour.
+
+## Carnet du sommeil (7 décembre)
+- [ ] Suivi › Sommeil › « Noter une nuit » : « Ma nuit » propose Coucher, Extinction des lumières, Endormissement, Réveil et Lever ; aucune heure n'est obligatoire, et la note s'enregistre avec une seule heure sans qualité.
+- [ ] Coucher 23:30, endormissement 00:10, réveil 07:00 : la ligne sous « Le matin » donne le temps au lit et le sommeil estimé ; des heures dans le désordre affichent l'erreur sans perdre la saisie.
+- [ ] « Ajouter un réveil » demande l'heure puis le rendormissement ; « Je ne sais pas » garde le réveil sans fin ; la croix le retire.
+- [ ] « Ajouter une somnolence ou une sieste » : la période s'ajoute en somnolence, la puce « Sieste » la bascule en sieste.
+- [ ] Une nuit mesurée par le téléphone : « Reprendre ces heures » remplit Endormissement et Réveil.
+- [ ] Écran Sommeil : la carte « Carnet du sommeil » trace les 7 dernières nuits (au lit, sommeil, somnolence, sommeil mesuré), lisible en thème sombre et en grande police ; TalkBack lit la description de l'agenda.
+- [ ] Page d'une nuit notée : la section « Carnet du sommeil » liste les heures, une par ligne.
+- [ ] Export (icône de partage de l'écran Sommeil) : 2 semaines, 4 semaines, 3 mois et dates personnalisées ; le PDF s'ouvre dans un lecteur, l'agenda tient sur la page, les nuits sans note restent visibles avec le sommeil mesuré.
