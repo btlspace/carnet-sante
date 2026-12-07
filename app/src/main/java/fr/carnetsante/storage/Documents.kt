@@ -55,7 +55,7 @@ object Documents {
      * The fonts of a PDF: Figtree (the app's variable font) in regular, semi-bold and bold; the system's default
      * without a [context] (tests).
      */
-    private class Faces(context: Context?) {
+    private class Faces(private val context: Context?) {
         private fun face(weight: Int): Typeface =
             context?.let { runCatching { Typeface.Builder(it.resources, fr.carnetsante.R.font.figtree).setFontVariationSettings("'wght' $weight").build() }.getOrNull() }
                 ?: if (weight >= 600) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
