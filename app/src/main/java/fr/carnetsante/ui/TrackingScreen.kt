@@ -87,7 +87,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
         }
         else -> Box(Modifier.fillMaxSize()) {
           // The export sits in the shell's bar and « Ajouter » floats at the bottom: no row of icons under the bar.
-          TabBarActions { IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter l'humeur, le sommeil et les prises") } }
+          TabBarActions { IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
           // The bottom padding leaves the last card clear of the « Ajouter » button.
           LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("title") { ScreenTitle("Suivi", "Ce qui évolue dans le temps") }
@@ -156,8 +156,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
         }
     }
     if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
-    if (exporting) JournalExportDialog(ui.selectedProfile, ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), dailyKinds, ui.busy,
-        { exporting = false }, { request, format -> vm.exportJournal(request, format); exporting = false })
+    if (exporting) ExportMenu(ui, vm, { exporting = false })
 }
 
 /** Humeur: the label of the mean level of the last 30 days and the daily means as a sparkline. */

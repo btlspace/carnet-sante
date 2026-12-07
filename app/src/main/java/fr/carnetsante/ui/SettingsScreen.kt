@@ -60,7 +60,7 @@ import fr.carnetsante.health.HealthChoices
                     Text("Sauvegarder maintenant")
                 }
                 RowDivider()
-                ActionItem(Icons.Outlined.IosShare, "Exporter le carnet", "PDF, FHIR, CSV ou ZIP", enabled = !ui.busy) { export = "pdf" }
+                ActionItem(Icons.Outlined.IosShare, "Exporter", "Résumé de santé, carnet détaillé, FHIR, CSV ou ZIP", enabled = !ui.busy) { export = "" }
                 ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
                 ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
             }
@@ -142,9 +142,7 @@ import fr.carnetsante.health.HealthChoices
             Spacer(Modifier.height(16.dp))
         }
     }
-    export?.let { format ->
-        ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { export = null }, initialFormat = format) { f, selection, password -> vm.export(f, selection, password); export = null }
-    }
+    export?.let { initial -> ExportMenu(ui, vm, { export = null }, initial = initial.ifEmpty { null }) }
 }
 
 /** The Health Connect page of Réglages (also opened from the profile page): the linked profile, the types read and written, the sync. */

@@ -50,14 +50,13 @@ class ExportChoiceTest {
         assertEquals("Jusqu'au 01/12/2026", periodLine("" to "2026-12-01"))
     }
 
-    @Test fun uncheckingOneCategoryKeepsTheEmptySectionsOfTheOthers() {
+    @Test fun uncheckingOneCategoryLeavesItOutOfTheDetailedCarnet() {
         val allergy = Clinical.create("a", ClinicalInput(Category.ALLERGY, "Pénicilline", "2010"))
         val lab = Clinical.create("a", ClinicalInput(Category.LAB, "Bilan", "2026-11-10", results = listOf(ResultInput("Ferritine", "90", "µg/L"))))
         val state = Snapshot(profiles = listOf(Profile("a", "Alice")), entries = listOf(allergy, lab))
         val available = available(state, "a", "pdf")
         val blocks = SummaryDoc.blocks(state, selection("a", setOf(Category.ALLERGY), available, "" to ""), today)
-        assertEquals(listOf("ALLERGIES", "TRAITEMENTS EN COURS", "ANTÉCÉDENTS", "VACCINATIONS", "DÉTAIL"), blocks.filterIsInstance<PdfBlock.Heading>().map { it.text })
-        assertTrue(PdfBlock.Text("Aucun antécédent renseigné.", muted = true) in blocks)
-        assertTrue(PdfBlock.Text("Rubriques : Allergies, Traitements, Antécédents, Vaccins", muted = true) in blocks)
+        assertEquals(listOf("Allergies"), blocks.filterIsInstance<PdfBlock.Heading>().map { it.text })
+        assertTrue(PdfBlock.Text("Rubriques : Allergies", muted = true) in blocks)
     }
 }

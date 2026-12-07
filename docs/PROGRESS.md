@@ -117,3 +117,12 @@ Reportées :
 - Accueil (`HomeScreen.kt`, computed in `HomeData.kt`): « À surveiller » (low stocks, recent out-of-range report, vaccine boosters, notifications off, backup), « Aujourd'hui » (doses, mood, last night), four add buttons, and up to four tiles that open their series in Suivi.
 - Suivi (`TrackingScreen.kt`) merges Mesures and Journal: mood, sleep and intakes « Au quotidien », then the measure cards as before; sleep's « Durées et moyennes » opens the duration curve. The backup and booster cards leave the Carnet summary.
 - Verification: JVM tests `HomeDataTest` and `ShellTabsTest`; Android build, lint and emulator tests in GitHub Actions. Device checks in `docs/DEVICE-VALIDATION.md`, section « Accueil, Suivi, Carnet (2 décembre) ».
+
+## Export, résumé de santé, antécédents familiaux, NIR — 2026-12-07
+
+- User request: family history, optional social security number printed in the summary, a reworked export menu, and PDFs that look alike and can be read and used. Mockup boards Exporter, ExporterResume, ResumePdf, SaisieAntecedentFamilial; rules 36 and 37.
+- One PDF engine: documents are lists of `PdfBlock` (`PdfDoc.kt`: header, headings, tables with repeated header, notes, figures) drawn by `Documents.blocksPdf` in Figtree with the theme's colours and a numbered footer. `SummaryDoc.summary` is the one-page health summary (allergies, current treatments, medical history, family history, vaccines), `SummaryDoc.blocks` the detailed carnet, `JournalDoc.blocks` the mood, sleep and intakes export.
+- « Exporter » page (`ExportMenu` in `ui/ExchangeDialogs.kt`), sorted by who reads the file; every export icon opens it. The health summary has its own options (`SummaryExportDialog`) and a preview in the in-app viewer.
+- `Category.FAMILY` (FHIR `FamilyMemberHistory`), not dated on screen: disease, family member, age at diagnosis. `Profile.nir`, checked by `Nir` (key, Corsica), humans only, masked on screen, printed only in the health summary; never written to FHIR, CSV, ZIP or QR exports.
+- Vault format: `Profile.nir` and `Category.FAMILY` are new, so a backup made by this version is not read by an older one.
+- Verification: `:core:test` (`FamilyHistoryTest`, `NirTest`, FHIR conformance) and the JVM tests `SummaryDocTest`, `JournalDocTest`, `ExportChoiceTest`; Android build, lint and emulator tests in GitHub Actions. Device checks in `docs/DEVICE-VALIDATION.md`, section « Export, résumé de santé, antécédents familiaux et NIR ».

@@ -40,12 +40,16 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
     var kind by remember { mutableStateOf(prior?.kind ?: ProfileKind.HUMAN) }
     var icon by remember { mutableStateOf(prior?.icon.orEmpty()) }
     var kindOf by remember { mutableStateOf(prior?.species.orEmpty()) }
+    // The social security number, typed as on the carte Vitale (spaces allowed); only a person has one.
+    var nir by remember { mutableStateOf(prior?.nir?.let(Nir::format).orEmpty()) }
     var error by remember { mutableStateOf("") }
     val animal = kind == ProfileKind.ANIMAL
     fun save() {
         if (name.isBlank()) { error = if (animal) "Indiquez son nom." else "Indiquez un nom ou un prénom."; return }
+        if (!animal) Nir.problem(nir)?.let { error = it; return }
         val sex = if (animal && gender == "other") "unknown" else gender
-        onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), sex, kind, icon, if (animal) kindOf.trim() else ""))
+        onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), sex, kind, icon, if (animal) kindOf.trim() else "",
+            nir = if (animal) "" else Nir.normalize(nir)))
     }
     FullScreenDialog(if (prior == null) "Nouveau profil" else "Modifier le profil", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         // On top, as in every form.
@@ -82,6 +86,8 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
         DateField("Date de naissance", birth, { birth = it }, allowClear = true,
             supporting = partialBirth?.let { "Date importée incomplète ($it) : choisissez une date pour la préciser." } ?: "Dans le calendrier, touchez le mois et l'année en haut pour changer d'année, ou le crayon pour saisir la date.")
         ChoiceField("Sexe (facultatif)", if (animal && gender == "other") "unknown" else gender, if (animal) animalSexes else sexes) { gender = it }
+        if (!animal) Field("Numéro de sécurité sociale (facultatif)", nir, { nir = it.take(30); error = "" }, keyboard = KeyboardType.Ascii,
+            supporting = "15 caractères, clé comprise. Il reste dans le coffre chiffré et n'apparaît que dans le PDF du résumé de santé.")
         Notice("Tous les profils de ce téléphone s'ouvrent avec le même déverrouillage.")
     }
 }
@@ -109,6 +115,7 @@ private fun titleLabel(c: Category) = when (c) {
     Category.ALLERGY -> "Allergène (ex. pénicilline, arachide)"
     Category.VACCINE -> "Vaccin"
     Category.CONDITION -> "Antécédent (ex. asthme, appendicectomie)"
+    Category.FAMILY -> "Maladie ou problème de santé"
     Category.CONSULTATION -> "Objet (facultatif)"
     else -> "Titre"
 }
@@ -125,6 +132,7 @@ private fun formTitle(c: Category, new: Boolean) = when (c) {
     Category.ALLERGY -> if (new) "Nouvelle allergie" else "Modifier l'allergie"
     Category.VACCINE -> if (new) "Nouveau vaccin" else "Modifier le vaccin"
     Category.CONDITION -> if (new) "Nouvel antécédent" else "Modifier l'antécédent"
+    Category.FAMILY -> "Antécédent familial"
     Category.CONSULTATION -> if (new) "Nouvelle consultation" else "Modifier la consultation"
     Category.EXAM -> if (new) "Nouvel examen" else "Modifier l'examen"
     Category.DOCUMENT -> "Modifier le document"
@@ -217,7 +225,10 @@ private fun practitionerLabel(c: Category) = when (c) {
     var pendingLinks by remember { mutableStateOf(emptySet<String>()) }
     var bringing by remember { mutableStateOf(false) }; var linking by remember { mutableStateOf(false) }
 
+    // A family history is not dated: it keeps the day it was noted.
+    val undated = category == Category.FAMILY
     fun dateValue(): String = when {
+        undated -> prior?.date ?: LocalDate.now().toString()
         // An appointment to book is dated the day it was noted; its deadline is apart.
         visit && toBook -> prior?.takeIf { Appointments.toBook(it) }?.date ?: LocalDate.now().toString()
         // Untouched dates keep their original text (seconds, offset or partial precision).
@@ -239,12 +250,12 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (title.isBlank() && defaultTitle().isBlank() && !prescription) {
             error = when (category) {
                 Category.ALLERGY -> "Indiquez l'allergène."; Category.VACCINE -> "Indiquez le vaccin."; Category.TREATMENT -> "Indiquez le médicament."
-                Category.CONDITION -> "Indiquez l'antécédent."; Category.EXAM -> "Indiquez l'intitulé de l'examen."; else -> "Indiquez un titre."
+                Category.CONDITION -> "Indiquez l'antécédent."; Category.FAMILY -> "Indiquez la maladie ou le problème de santé."; Category.EXAM -> "Indiquez l'intitulé de l'examen."; else -> "Indiquez un titre."
             }
             return
         }
         // A year or a month typed by hand: four digits, not before 1900, and not in the future for what already happened.
-        if (!numeric && !(visit && toBook) && precision != Precision.DAY) {
+        if (!numeric && !undated && !(visit && toBook) && precision != Precision.DAY) {
             val y = year.trim().toIntOrNull()
             if (y == null || year.trim().length != 4 || y < 1900) { error = "Indiquez l'année sur quatre chiffres (par exemple ${today.year})."; return }
             val ahead = if (precision == Precision.YEAR) y > today.year else java.time.YearMonth.of(y, month.toIntOrNull()?.coerceIn(1, 12) ?: 1) > java.time.YearMonth.from(today)
@@ -322,7 +333,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             else -> Field(if (document) "Titre du document" else titleLabel(category), title, { title = it; error = "" })
         }
 
-        if (numeric) {
+        if (undated) {
+        } else if (numeric) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // A partial stored date has no day or time to show: the fields start from now, and the stored date is said below.
                 val stored = prior?.date?.takeIf { !dateTouched && priorLocal == null && it.isNotBlank() }?.let { "Date enregistrée : ${Dates.display(it)}" }
@@ -391,7 +403,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         // An exam offers the names of the measurements already entered in this profile's exams.
         if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
         // A prescription reads like the paper: date, prescriber, then one card per medication.
-        if (!quick && !appointmentForm) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
+        if (!quick && !appointmentForm && !undated) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
         if (prescription) {
             PrescriptionLinesEditor(lines, names.medications) { lines = it; error = "" }
             // A fixed hint: the field keeps its height while typing.

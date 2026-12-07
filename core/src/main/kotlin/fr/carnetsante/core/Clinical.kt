@@ -123,7 +123,7 @@ object Clinical {
             Category.LAB, Category.EXAM -> "DiagnosticReport"
             Category.TREATMENT -> "MedicationStatement"; Category.PRESCRIPTION -> "MedicationRequest"
             Category.ALLERGY -> "AllergyIntolerance"; Category.VACCINE -> "Immunization"
-            Category.CONDITION -> "Condition"; Category.CONSULTATION -> "Encounter"
+            Category.CONDITION -> "Condition"; Category.FAMILY -> "FamilyMemberHistory"; Category.CONSULTATION -> "Encounter"
             Category.DOCUMENT -> "DocumentReference"; Category.OTHER -> "Basic"
             Category.MOOD, Category.SLEEP -> "Observation" // handled by Journal.create above
             Category.INTAKE -> "MedicationAdministration" // handled by Journal.create above
@@ -133,7 +133,7 @@ object Clinical {
         val title = if (input.category == Category.PRESCRIPTION) input.title.trim().ifEmpty { Prescriptions.defaultTitle(prescription) } else input.title.trim()
         val resource = buildJsonObject {
             put("resourceType", type); put("id", id)
-            val patientField = if (type in setOf("AllergyIntolerance", "Immunization")) "patient" else "subject"
+            val patientField = if (type in setOf("AllergyIntolerance", "Immunization", "FamilyMemberHistory")) "patient" else "subject"
             putJsonObject(patientField) { put("reference", "Patient/$profileId") }
             val concept = buildJsonObject { put("text", input.title.trim()) }
             fun text(value: String) = buildJsonObject { put("text", value) }
@@ -255,6 +255,22 @@ object Clinical {
                         put("abatementDateTime", end)
                     }
                 }
+                "FamilyMemberHistory" -> {
+                    val member = detail("relationship")
+                    require(member.isNotEmpty()) { "Indiquez le membre de la famille." }
+                    put("status", "completed"); put("date", input.date)
+                    put("relationship", coding(FAMILY_ROLE, member, label("relationship")))
+                    val age = detail("onsetAge"); val died = detail("deceased") == "yes"
+                    require(age.length <= 40) { "Âge au diagnostic : 40 caractères au plus." }
+                    if (died) put("deceasedBoolean", true)
+                    putJsonArray("condition") { add(buildJsonObject {
+                        put("code", concept)
+                        if (died) put("contributedToDeath", true)
+                        // « 52 » is an age in years; anything else (« vers 60 ans ») is kept as written.
+                        val years = age.toIntOrNull()?.takeIf { it in 0..130 }
+                        if (years != null) put("onsetAge", quantity(years.toDouble(), "ans", "a")) else if (age.isNotEmpty()) put("onsetString", age)
+                    }) }
+                }
                 "Encounter" -> {
                     val setting = detail("setting")
                     // An appointment to book is planned until its date is entered, whatever the day it was noted.
@@ -282,6 +298,8 @@ object Clinical {
      * Local extension holding the notes of an exam: an R4 DiagnosticReport has no `note`, and `conclusion` already holds
      * the exam's conclusion. (The R5 cross-version extension is refused by the R4 validator.)
      */
+    /** Code system of a family member (FamilyMemberHistory.relationship). */
+    const val FAMILY_ROLE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode"
     const val REPORT_NOTE_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/report-note"
 
     /**
@@ -450,6 +468,12 @@ object Clinical {
                 "criticality" to r.text("criticality"), "clinicalStatus" to status("clinicalStatus"), "verification" to status("verificationStatus"))
             "Immunization" -> mapOf("doseNumber" to (r.array("protocolApplied").firstOrNull() as? JsonObject)?.let { it.text("doseNumberString").ifBlank { it.text("doseNumberPositiveInt") } }.orEmpty(),
                 "lot" to r.text("lotNumber"), "nextDose" to nextDose(r)?.toString().orEmpty())
+            "FamilyMemberHistory" -> (r.array("condition").firstOrNull() as? JsonObject).let { c ->
+                val years = (c?.obj("onsetAge")?.get("value") as? JsonPrimitive)?.doubleOrNull
+                mapOf("relationship" to status("relationship").takeIf { code -> Vocabulary.familyMembers.any { it.code == code } }.orEmpty().ifEmpty { "FAMMEMB" },
+                    "onsetAge" to (years?.let(::format) ?: c?.text("onsetString").orEmpty()),
+                    "deceased" to if ((c?.get("contributedToDeath") as? JsonPrimitive)?.booleanOrNull == true) "yes" else "no")
+            }
             "Condition" -> mapOf("conditionKind" to Vocabulary.conditionKinds.find { it.label == (r.array("category").firstOrNull() as? JsonObject)?.text("text") }?.code.orEmpty(),
                 "clinicalStatus" to status("clinicalStatus"), "endDate" to r.text("abatementDateTime"))
             else -> emptyMap()
