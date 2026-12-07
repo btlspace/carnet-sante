@@ -54,11 +54,7 @@ Les versions release signées avec la même clé peuvent ensuite être mises à 
 
 ## Mises à jour avec Obtainium
 
-[Obtainium](https://github.com/ImranR98/Obtainium) peut suivre directement les Releases du dépôt, sans passer par le dépôt F-Droid :
-
-1. Sur GitHub, créer un jeton *fine-grained* (**Settings → Developer settings → Personal access tokens → Fine-grained tokens**) limité au dépôt `btlspace/carnet-sante`, avec la seule permission **Contents: Read-only**.
-2. Dans Obtainium, **Réglages → GitHub**, coller ce jeton (nécessaire, le dépôt étant privé).
-3. **Ajouter une app** avec l'URL `https://github.com/btlspace/carnet-sante`, réglages par défaut (préversions exclues).
+[Obtainium](https://github.com/ImranR98/Obtainium) peut suivre directement les Releases du dépôt, sans passer par le dépôt F-Droid : **Ajouter une app** avec l'URL `https://github.com/btlspace/carnet-sante`, réglages par défaut (préversions exclues). Le dépôt étant public, aucun jeton GitHub n'est nécessaire ; un jeton sans permission, collé dans les réglages GitHub d'Obtainium, relève seulement la limite de requêtes de l'API.
 
 Obtainium prend la release « Latest », donc l'APK signé `fr.carnetsante` ; la préversion `debug-latest` est ignorée. Le seul APK de la release est `carnet-sante-release.apk`, aucun filtre n'est nécessaire. Le `versionName` (`0.1.0-main.<n>`) correspond au tag, ce qui permet à Obtainium de reconnaître la version installée. Même clé de signature que le canal F-Droid stable : on peut passer de l'un à l'autre sans désinstaller.
 
