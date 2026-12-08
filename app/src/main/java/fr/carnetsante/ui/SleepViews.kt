@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,10 +81,11 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
 }
 
 /**
- * The last 30 nights, most recent first: duration, quality and the start of the comment, and a last row that goes further back
+ * The last 30 nights, most recent first: the noted hours, quality and the start of the notes, the measured duration, and a last row that goes further back
  * while older nights exist. A tap on a night with a note opens its details, as for mood and intake notes: edit (a note written
  * in the app) and delete from there. A night without a note opens the form to write one. With [onDurations], a first card
  * opens the curve of the measured nights; where the nights come from, when not from Health Connect, is said under the header.
+ * The sleep diary shows as the agenda of the last seven nights, and the bar exports it as a PDF (mockup « Suivi › Sommeil »).
  */
 @Composable fun SleepHistoryScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit, onDurations: (() -> Unit)? = null) {
     val zone = ZoneId.systemDefault()
@@ -96,10 +98,14 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
     val nights = window.nights
     var target by remember { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
     var detail by remember { mutableStateOf<Pair<LocalDate, String>?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    // The agenda of the last seven nights, shown as soon as one of them was noted or measured.
+    val agenda = remember(ui.snapshot, ui.selectedProfile, today) { SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, today.minusDays(6), today, zone) }
     val notice = remember(ui.snapshot, ui.selectedProfile) { sleepSourceNotice(ui.snapshot, ui.selectedProfile) }
     fun open(day: LocalDate, night: Night?) { val note = night?.note; if (note != null) detail = day to note.id else target = day to night }
     Column(Modifier.fillMaxSize()) {
         SubHeader("Sommeil", onBack, subtitle = if (from == start) "30 dernières nuits" else "Depuis le ${Dates.display(from.toString())}") {
+            IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet du sommeil en PDF") }
             IconButton(onClick = { open(today, nights.find { it.wakeDate == today }) }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une nuit") }
         }
         notice?.let { text -> Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) { Notice(text) } }
@@ -110,12 +116,13 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
         if (empty && onDurations == null) emptyState()
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             onDurations?.let { onClick -> item("durations") { NavCard("Durées et moyennes", "Courbe des nuits mesurées", onClick = onClick, leading = { CategoryBadge(Category.SLEEP) }) } }
+            if (agenda.any { it.diary != null || it.measured != null }) item("agenda") { SleepAgendaCard(agenda) }
             if (empty) item("empty") { emptyState() }
             else item("nights") {
                 CarnetCard {
                     nights.forEachIndexed { index, night ->
                         if (index > 0) RowDivider()
-                        val supporting = listOf(quality(night.note), night.note?.notes.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Aucune note" }
+                        val supporting = listOf(sleepDiaryLine(SleepDiaries.of(night.note), zone), quality(night.note), night.note?.notes.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Aucune note" }
                         ListRow(JournalData.nightLabel(night.wakeDate), supporting = supporting, onClick = { open(night.wakeDate, night) },
                             trailing = if (night.sessions.isEmpty()) null else { { ValueText(Sleep.duration(night.asleepMinutes)) } })
                     }
@@ -126,6 +133,10 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
                 }
             }
         }
+    }
+    if (exporting) SleepDiaryExportDialog(ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), ui.busy,
+        noted = { from, to -> SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, from, to, zone).count { it.diary != null } }, onDismiss = { exporting = false }) { from, to ->
+        vm.exportSleepDiary(ui.selectedProfile, from, to); exporting = false
     }
     detail?.let { (day, id) ->
         ui.snapshot.entries.find { it.id == id }?.let { entry ->

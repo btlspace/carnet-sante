@@ -411,6 +411,8 @@ private const val RECENT_INTAKES = 5
             }
         }
         if (!entry.active) Notice("Supprimé à la source : l'historique est conservé dans le carnet.", error = true)
+        // The hours of the sleep diary kept in a sleep note, one fact per line.
+        if (sleep) remember(entry) { SleepDiaries.of(entry) }?.let { diary -> Section("Carnet du sommeil") { SleepDiaryFacts(diary) } }
         // An appointment's « À préparer » list, then what the carnet suggests bringing; a past consultation keeps its list.
         if (Appointments.isVisit(entry) && (upcoming || prepItems.isNotEmpty())) {
             val editable = entry.source == Source.MANUAL
