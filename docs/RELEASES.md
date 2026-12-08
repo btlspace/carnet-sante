@@ -1,6 +1,6 @@
 # APK signés dans GitHub Releases
 
-Les commits et merges sur `main` déclenchent les vérifications, puis un job `Signed release APK`. Ce job construit un APK release optimisé, vérifie sa signature et son alignement, puis publie une préversion `v0.1.0-main.<numéro>` dans [Releases](https://github.com/btlspace/carnet-sante/releases). Un lancement manuel sur `main` est aussi possible.
+Les commits et merges sur `main` déclenchent les vérifications, puis un job `Signed release APK`. Ce job construit un APK release optimisé, vérifie sa signature et son alignement, puis publie une release `v0.1.0-main.<numéro>`, marquée « Latest », dans [Releases](https://github.com/btlspace/carnet-sante/releases). Seule la plus récente est gardée : les précédentes sont supprimées avec leur tag. Un lancement manuel sur `main` est aussi possible.
 
 Télécharger directement **carnet-sante-release.apk** dans les fichiers de la release. Le fichier `SHA256SUMS` permet de vérifier son intégrité. Ces fichiers n'ont pas la rétention de 14 jours des artefacts Actions.
 
@@ -34,7 +34,7 @@ L'intégration GitHub utilisée pendant le développement ne dispose pas de l'ac
 
 ## Mises à jour et protection de la clé
 
-Le `versionCode` CI vaut le numéro d'exécution du workflow + 1 ; il dépasse celui de l'APK initial (1). Le `versionName` inclut le numéro du build. Une relance de la même exécution remplace les fichiers de la même préversion ; une nouvelle exécution crée une nouvelle préversion.
+Le `versionCode` CI vaut le numéro d'exécution du workflow + 1 ; il dépasse celui de l'APK initial (1). Le `versionName` inclut le numéro du build. Une relance de la même exécution remplace les fichiers de la même release ; une nouvelle exécution crée une nouvelle release et supprime la précédente.
 
 Seul le job release exécuté sur `main` utilise les secrets. Le keystore est décodé dans un fichier temporaire privé puis supprimé, même en cas d'échec. Il ne figure pas dans les artefacts. Le droit `contents: write` est limité à ce job pour créer les releases. Toute personne pouvant modifier le workflow sur `main` doit être digne de confiance pour utiliser cette clé.
 
@@ -46,10 +46,16 @@ Tous les APK debug, en local comme en CI, sont signés par la clé debug publiqu
 
 **L'app debug est réservée aux essais.** Sa clé étant publique et l'APK débogable, n'importe quel APK signé avec cette clé peut se faire installer comme mise à jour et lire son coffre. Ne pas y saisir de données réelles, et ne pas lui accorder Health Connect sur un téléphone personnel. Les deux builds ignorent les enregistrements Health Connect l'une de l'autre, mais les totaux journaliers de pas agrégés par Health Connect incluent ceux que la build sœur aurait publiés.
 
-Après chaque push sur `main` (ou lancement manuel du workflow sur `main`), le job `Debug APK prerelease` vérifie le paquet et la signature, puis republie la préversion tournante `debug-latest` avec `carnet-sante-debug-<version>.apk` et `SHA256SUMS`. Une exécution plus ancienne que le build publié ne le remplace jamais. Le dépôt F-Droid privé (`btlspace/fdroid-repo`) récupère cette préversion pour son canal **debug**, et les préversions signées `v0.1.0-main.<n>` pour son canal **stable**.
+Après chaque push sur `main` (ou lancement manuel du workflow sur `main`), le job `Debug APK prerelease` vérifie le paquet et la signature, puis republie la préversion tournante `debug-latest` avec `carnet-sante-debug-<version>.apk` et `SHA256SUMS`. Une exécution plus ancienne que le build publié ne le remplace jamais. Le dépôt F-Droid privé (`btlspace/fdroid-repo`) récupère cette préversion pour son canal **debug**, et les releases signées `v0.1.0-main.<n>` pour son canal **stable** (il garde ses propres copies des versions précédentes).
 
 Un ancien APK debug installé avant ce changement porte le paquet `fr.carnetsante` et une signature de runner aléatoire : il ne recevra ni le nouveau debug ni la release. Exporter ses données, le désinstaller, puis installer la release ou le debug.
 
 Les versions release signées avec la même clé peuvent ensuite être mises à jour sans désinstallation.
 
-Ces publications sont des préversions de développement, pas une certification clinique ni une validation complète sur appareil réel.
+## Mises à jour avec Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) peut suivre directement les Releases du dépôt, sans passer par le dépôt F-Droid : **Ajouter une app** avec l'URL `https://github.com/btlspace/carnet-sante`, réglages par défaut (préversions exclues). Le dépôt étant public, aucun jeton GitHub n'est nécessaire ; un jeton sans permission, collé dans les réglages GitHub d'Obtainium, relève seulement la limite de requêtes de l'API.
+
+Obtainium prend la release « Latest », donc l'APK signé `fr.carnetsante` ; la préversion `debug-latest` est ignorée. Le seul APK de la release est `carnet-sante-release.apk`, aucun filtre n'est nécessaire. Le `versionName` (`0.1.0-main.<n>`) correspond au tag, ce qui permet à Obtainium de reconnaître la version installée. Même clé de signature que le canal F-Droid stable : on peut passer de l’un à l’autre sans désinstaller. Une app signée par l’ancienne clé `bb07…` doit d’abord être exportée, désinstallée puis réinstallée depuis Obtainium.
+
+Ces publications sont des versions de développement, pas une certification clinique ni une validation complète sur appareil réel.
