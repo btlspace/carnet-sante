@@ -43,6 +43,8 @@ class FhirConformanceTest {
             ClinicalInput(Category.CONSULTATION, "Suivi annuel", "2026-11-03", practitioner = "Dr Durand", details = mapOf("specialty" to "Cardiologue", "setting" to "VR", "reason" to "Palpitations")),
             ClinicalInput(Category.MOOD, "Humeur", "2026-11-17T21:00:00+01:00", "Bonne soirée", value = "4", details = mapOf("stress" to "2", "energy" to "6")),
             ClinicalInput(Category.SLEEP, "Nuit", "2026-11-17", "Plusieurs réveils", value = "2"),
+            ClinicalInput(Category.SLEEP, "Nuit", "2026-11-18", details = mapOf("bed" to "2026-11-17T23:10:00+01:00", "onset" to "2026-11-17T23:50:00+01:00", "wake" to "2026-11-18T07:05:00+01:00",
+                "awakenings" to "2026-11-18T03:10:00+01:00/2026-11-18T03:40:00+01:00;2026-11-18T05:00:00+01:00/", "naps" to "2026-11-18T14:00:00+01:00/2026-11-18T14:30:00+01:00")),
             ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-11-17T08:04:00+01:00", "Avant le café", details = mapOf("dose" to "1 comprimé", "treatment" to "levothyrox", "scheduled" to "2026-11-17T08:00:00+01:00")),
             ClinicalInput(Category.INTAKE, "Sirop", "2026-11-17T20:00:00+01:00", details = mapOf("dose" to "une cuillère", "intakeStatus" to "not-done")),
         ).map { if (it.category == Category.TREATMENT && it.details["reminder"] == "named") Clinical.create(p.id, it, id = "levothyrox") else Clinical.create(p.id, it) }

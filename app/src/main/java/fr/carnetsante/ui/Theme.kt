@@ -14,6 +14,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -129,6 +130,18 @@ private fun Category.hue(): Hue = when (this) {
     val scheme = MaterialTheme.colorScheme
     return if (LocalDarkTheme.current) listOf(lerp(Hue.VIOLET.dark.container, Hue.VIOLET.dark.content, 0.4f), Hue.VIOLET.dark.content, scheme.tertiary, Hue.AMBER.dark.content, scheme.outline)
     else listOf(Hue.VIOLET.light.content, lerp(Hue.VIOLET.light.content, Hue.VIOLET.light.container, 0.45f), scheme.tertiary, lerp(Hue.AMBER.light.content, Hue.AMBER.light.container, 0.3f), scheme.outline)
+}
+
+/**
+ * Colours of the sleep agenda on the Sommeil screen: time in bed and sleep in the violet of sleep, sleepiness in amber
+ * with its outline, the sleep measured by the phone in the neutral outline (mockup « Suivi › Sommeil »).
+ */
+@Composable @ReadOnlyComposable fun agendaPalette(): fr.carnetsante.AgendaPalette {
+    val scheme = MaterialTheme.colorScheme
+    val violet = if (LocalDarkTheme.current) Hue.VIOLET.dark else Hue.VIOLET.light
+    val amber = if (LocalDarkTheme.current) Hue.AMBER.dark else Hue.AMBER.light
+    return fr.carnetsante.AgendaPalette(scheme.onSurface.toArgb(), scheme.onSurfaceVariant.toArgb(), scheme.outlineVariant.toArgb(), violet.container.toArgb(), violet.content.toArgb(),
+        amber.content.toArgb(), amber.container.toArgb(), scheme.outline.toArgb())
 }
 
 val Category.icon: ImageVector get() = when (this) {

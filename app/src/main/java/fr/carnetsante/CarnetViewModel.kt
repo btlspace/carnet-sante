@@ -585,6 +585,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             else -> error("Format inconnu")
         }
     }
+    /** The sleep diary of a period as a PDF for a sleep consultation: the hours noted beside the nights measured by the phone. */
+    fun exportSleepDiary(profileId: String, from: LocalDate, to: LocalDate) {
+        if (ui.value.demo) { message(DemoLimits.EXPORT); return }
+        runTask("Préparation de l'export…") { repo ->
+            require(!from.isAfter(to) && from.plusDays(SleepDiaryDoc.MAX_NIGHTS) > to) { "Choisissez une période valide, d'un an au plus." }
+            val state = repo.state.value; val zone = ZoneId.systemDefault(); val day = LocalDate.now(zone)
+            publish(withContext(Dispatchers.IO) { Documents.blocksPdf(SleepDiaryDoc.blocks(state, profileId, from, to, zone, day), context) }, "carnet-sommeil-$day.pdf", "application/pdf")
+        }
+    }
     /** Writes [bytes] to a private cache file, hands it to the file picker and deletes it after 10 minutes. [bytes] are wiped. */
     private suspend fun publish(bytes: ByteArray, filename: String, mime: String) {
         try { publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.writeBytes(bytes) } } } finally { bytes.fill(0) }

@@ -14,8 +14,8 @@ class SleepNoteFormTest {
     @Test fun qualityAndCommentProduceANoteForTheWakeDate() {
         var saved: ClinicalInput? = null
         compose.setContent { CarnetTheme { SleepNoteForm(null, LocalDate.parse("2026-12-01"), null, noteFor = { null }, onDismiss = {}, onSave = { saved = it }) } }
-        compose.onNodeWithText("Bonne").performClick()
-        compose.onNodeWithText("Commentaire").performScrollTo().performTextInput("Endormi vite")
+        compose.onNodeWithText("Bonne").performScrollTo().performClick()
+        compose.onNodeWithText("Notes").performScrollTo().performTextInput("Endormi vite")
         compose.onNodeWithText("Enregistrer").performClick()
         compose.runOnIdle {
             val e = Clinical.create("p1", saved!!)

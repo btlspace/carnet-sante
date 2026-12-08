@@ -264,3 +264,14 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Modifier le profil › numéro de sécurité sociale : une clé fausse est refusée avec un message, 13 chiffres aussi ; la page Profil l'affiche masqué, l'œil le montre en entier ; absent du formulaire d'un animal.
 - [ ] Export FHIR (JSON) d'un profil avec NIR et antécédents familiaux : `FamilyMemberHistory` présent, aucune trace du NIR dans le fichier ; réimport dans une installation neuve : les antécédents familiaux reviennent.
 - [ ] Mise à jour sur le coffre réel : il s'ouvre, puis une sauvegarde faite avec cette version se restaure (une version plus ancienne de l'application ne sait pas la lire).
+
+## Carnet du sommeil (7 décembre)
+- [ ] Suivi › Sommeil › « Noter une nuit » : « Ma nuit » propose Coucher, Extinction des lumières, Endormissement, Réveil et Lever ; aucune heure n'est obligatoire, et la note s'enregistre avec une seule heure sans qualité.
+- [ ] Coucher 23:30, endormissement 00:10, réveil 07:00 : la ligne sous « Le matin » donne le temps au lit et le sommeil estimé ; des heures dans le désordre affichent l'erreur sans perdre la saisie.
+- [ ] « Ajouter un réveil » demande l'heure puis le rendormissement ; « Je ne sais pas » garde le réveil sans fin ; la croix le retire.
+- [ ] « Ajouter une somnolence ou une sieste » : la période s'ajoute en somnolence, la puce « Sieste » la bascule en sieste.
+- [ ] Une nuit mesurée par le téléphone : « Reprendre ces heures » remplit Endormissement et Réveil.
+- [ ] Écran Sommeil : la carte « Carnet du sommeil » trace les 7 dernières nuits (au lit, sommeil, somnolence, sommeil mesuré), lisible en thème sombre et en grande police ; TalkBack lit la description de l'agenda.
+- [ ] Page d'une nuit notée : la section « Carnet du sommeil » liste les heures, une par ligne.
+- [ ] Export (icône de partage de l'écran Sommeil) : 2 semaines, 4 semaines, 3 mois et dates personnalisées ; le PDF s'ouvre dans un lecteur, l'agenda tient sur la page, les nuits sans note restent visibles avec le sommeil mesuré.
+- [ ] Page « Exporter » › « Carnet du sommeil » : ouvre le même choix de période ; « Annuler » revient à la page.

@@ -98,7 +98,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
 /**
  * The « Exporter » page (mockup board Exporter, rule 36), the one way out of the carnet: the exports are sorted by who
  * reads them (a carer, another software, oneself for the backup) and each line opens its own options. [initial] opens
- * one of them at once: "summary", "pdf", "journal", "json", "csv", "zip" or "backup"; leaving it then closes the page.
+ * one of them at once: "summary", "pdf", "journal", "sleep", "json", "csv", "zip" or "backup"; leaving it then closes the page.
  * [onQr] adds « Résumé en QR code ».
  */
 @Composable fun ExportMenu(ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, initial: String? = null, onQr: (() -> Unit)? = null) {
@@ -115,6 +115,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
                 onQr?.let { open -> ExportRow(Icons.Outlined.QrCode2, "Résumé en QR code", "À faire scanner, sans fichier", profile != null) { onDismiss(); open() } }
                 ExportRow(Icons.Outlined.PictureAsPdf, "Carnet détaillé", "PDF des rubriques et de la période de votre choix", profile != null) { step = "pdf" }
                 ExportRow(Icons.Outlined.Mood, "Humeur, sommeil et prises", "PDF ou tableau, par semaine ou par mois", profile != null) { step = "journal" }
+                ExportRow(Icons.Outlined.Bedtime, "Carnet du sommeil", "PDF pour une consultation du sommeil : agenda et moyennes", profile != null) { step = "sleep" }
             }
             Section("Pour un autre logiciel") {
                 ExportRow(Icons.Outlined.DataObject, "FHIR R4 (JSON)", "Le format d'échange des logiciels de santé", profile != null) { step = "json" }
@@ -128,6 +129,13 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
         }
         "summary" -> if (profile == null) LaunchedEffect(Unit) { back() } else SummaryExportDialog(profile, ui.snapshot, ui.busy, back, onPreview = { vm.previewSummary(profile.id, it) }) { vm.exportSummary(profile.id, it); onDismiss() }
         "journal" -> JournalExportDialog(ui.selectedProfile, profile?.name.orEmpty(), Journal.categories.toSet(), ui.busy, back, { request, format -> vm.exportJournal(request, format); onDismiss() }, back = initial == null)
+        "sleep" -> {
+            val zone = remember { java.time.ZoneId.systemDefault() }
+            SleepDiaryExportDialog(profile?.name.orEmpty(), ui.busy,
+                noted = { from, to -> SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, from, to, zone).count { it.diary != null } }, onDismiss = back) { from, to ->
+                vm.exportSleepDiary(ui.selectedProfile, from, to); onDismiss()
+            }
+        }
         else -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, back, initialFormat = current, fixedFormat = true, back = initial == null) { format, selection, password ->
             vm.export(format, selection, password); onDismiss()
         }
