@@ -2,11 +2,11 @@
 
 Les commits et merges sur `main` déclenchent les vérifications, puis un job `Signed release APK`. Ce job construit un APK release optimisé, vérifie sa signature et son alignement, puis publie une préversion `v0.1.0-main.<numéro>` dans [Releases](https://github.com/btlspace/carnet-sante/releases). Un lancement manuel sur `main` est aussi possible.
 
-Télécharger directement **carnet-sante-release.apk** dans les fichiers de la release. Le fichier `SHA256SUMS` permet de vérifier son intégrité. Ces fichiers n'ont pas la rétention de 14 jours des artefacts Actions. Le dépôt étant privé, il faut se connecter à un compte GitHub autorisé, même pour les Releases.
+Télécharger directement **carnet-sante-release.apk** dans les fichiers de la release. Le fichier `SHA256SUMS` permet de vérifier son intégrité. Ces fichiers n'ont pas la rétention de 14 jours des artefacts Actions.
 
 ## Configuration initiale de la signature
 
-La clé existante doit être conservée pour permettre les mises à jour. Ne pas en générer une nouvelle à chaque build. L'archive privée de signature contient `carnet-sante.jks` et `release-password.txt` ; elle ne doit jamais être ajoutée au dépôt ni aux fichiers d'une release. Le workflow vérifie aussi que l'empreinte SHA-256 du certificat correspond à la clé initiale : `bb07aa6e4f6377242af247b52acffe8f7499b76d54ee464a2211e08382e18f58`.
+La clé existante doit être conservée pour permettre les mises à jour. Ne pas en générer une nouvelle à chaque build. L'archive privée de signature contient `carnet-sante.jks` et `release-password.txt` ; elle ne doit jamais être ajoutée au dépôt ni aux fichiers d'une release. Le workflow vérifie aussi que l'empreinte SHA-256 du certificat correspond à la clé actuelle, régénérée le 2026-12-07 après la perte de la première (les installations signées par l'ancienne clé `bb07…` doivent être exportées, désinstallées puis réinstallées) : `0b66e063b8ec2b431e2a772e1242e3d570da0672ccc9d7811602af8b292744b6`.
 
 Avec GitHub CLI installé et connecté à un compte autorisé à gérer les secrets du dépôt, extraire cette archive dans un dossier privé, puis lancer depuis le dépôt :
 

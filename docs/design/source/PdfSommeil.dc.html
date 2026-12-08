@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carnet du sommeil (PDF)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 8px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 16px;min-height:60px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:20px 24px 8px}
+.chip{height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;gap:6px}
+.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.chipi{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.hr{display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;min-height:56px}
+.hr+.hr,.hr+.add,.add+.add{border-top:1px solid #E9EFEC}
+.hr .l{flex:1;min-width:0;font-size:16px;line-height:22px}
+.tm{height:40px;min-width:76px;padding:0 12px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.tm.no{border-style:dashed;border-color:#0B6B58;color:#0B6B58;font-weight:600;font-size:15px}
+.add{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.in{border:1px solid #7C8984;border-radius:12px;background:#fff;padding:12px 14px;font-size:16px;width:100%}
+.lab{font-size:13px;line-height:18px;font-weight:600}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+svg text{font-family:'Figtree',system-ui,sans-serif}
+.pg{width:595px;height:842px;background:#fff;position:relative;color:#14211D;font-size:9px;line-height:13px;box-shadow:0 2px 10px rgba(20,33,29,.18)}
+.pg h2{margin:0;font-size:11.5px;line-height:16px;font-weight:700;color:#0A4A3D}
+.pg table{border-collapse:collapse;width:100%}
+.pg th{font-size:8px;font-weight:600;color:#55635E;text-align:left;padding:4px 4px;border-bottom:1px solid #7C8984}
+.pg td{padding:3px 4px;border-bottom:.5px solid #DCE4E0;vertical-align:top}
+.pg .r{text-align:right}
+.pg .mu{color:#55635E}
+.pg .ft{position:absolute;left:40px;right:40px;bottom:24px;display:flex;justify-content:space-between;font-size:8px;color:#55635E;border-top:.5px solid #DCE4E0;padding-top:6px}
+</style>
+</helmet>
+<div class="s" style="width: 1310px; height: 922px; background: #C9D1CD; flex-direction: row; gap: 40px; padding: 40px; font-family: 'Figtree',system-ui,sans-serif">
+  <div class="pg">
+    <div style="margin: 0 40px; padding: 34px 0 12px; border-bottom: 1.5px solid #0B6B58; display: flex; align-items: flex-start; gap: 16px">
+      <div style="flex: 1"><div style="font-size: 19px; line-height: 24px; font-weight: 700">Camille Martin</div>
+        <div class="mu">Né(e) le 14/03/1987 · 39 ans</div>
+        <div class="mu">Du 23/11/2026 au 06/12/2026 · 14 nuits</div></div>
+      <div style="text-align: right"><div style="font-size: 11px; font-weight: 700; color: #0A4A3D">Carnet du sommeil</div><div class="mu">Édité le 06/12/2026</div></div>
+    </div>
+    <div style="margin: 14px 40px 0">
+      <h2>En moyenne</h2>
+      <table style="margin-top: 4px">
+        <tr><th style="width: 34%"></th><th style="width: 36%">Noté dans le carnet · 13 nuits sur 14</th><th>Mesuré par le téléphone · 13 nuits</th></tr>
+        <tr><td class="mu">Coucher</td><td style="font-weight: 600">23:19</td><td>–</td></tr><tr><td class="mu">Extinction des lumières</td><td style="font-weight: 600">23:37</td><td>–</td></tr><tr><td class="mu">Endormissement</td><td style="font-weight: 600">00:08</td><td>00:05</td></tr><tr><td class="mu">Réveil</td><td style="font-weight: 600">07:20</td><td>07:20</td></tr><tr><td class="mu">Lever</td><td style="font-weight: 600">07:39</td><td>–</td></tr><tr><td class="mu">Délai d'endormissement</td><td style="font-weight: 600">31 min</td><td>–</td></tr><tr><td class="mu">Temps au lit</td><td style="font-weight: 600">8 h 20</td><td>–</td></tr><tr><td class="mu">Temps de sommeil</td><td style="font-weight: 600">6 h 47</td><td>6 h 53</td></tr><tr><td class="mu">Efficacité du sommeil</td><td style="font-weight: 600">81 %</td><td>–</td></tr><tr><td class="mu">Réveils dans la nuit</td><td style="font-weight: 600">0,9 par nuit · 25 min d'éveil</td><td>21 min d'éveil</td></tr><tr><td class="mu">Qualité ressentie</td><td style="font-weight: 600">3,0 / 5</td><td>–</td></tr><tr><td class="mu">Dans la journée</td><td style="font-weight: 600">somnolence 6 jours sur 13 · sieste 2 jours</td><td>–</td></tr>
+      </table>
+      <h2 style="margin-top: 16px">Agenda du sommeil</h2>
+      <div class="mu" style="margin-bottom: 6px">Une ligne par nuit, de 20 h la veille à 20 h le jour du réveil.</div>
+      <svg viewBox="0 0 515 284" style="display: block; width: 515px; height: 284px" role="img" aria-label="Agenda du sommeil des 14 nuits : pour chaque nuit, le temps au lit, le sommeil noté avec ses réveils, la somnolence de la journée et le sommeil mesuré par le téléphone.">
+<text x="441" y="8" text-anchor="end" style="font-size: 8px; fill: #55635E; font-weight: 600">Noté</text><text x="485" y="8" text-anchor="end" style="font-size: 8px; fill: #55635E; font-weight: 600">Mesuré</text><text x="515" y="8" text-anchor="end" style="font-size: 8px; fill: #55635E; font-weight: 600">Qualité</text>
+<path d="M62.0 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<text x="62.0" y="8" text-anchor="middle" style="font-size: 8px; fill: #55635E">20 h</text>
+<path d="M89.9 11V280" stroke="#DCE4E0" stroke-width="1"/>
+<path d="M117.8 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<text x="117.8" y="8" text-anchor="middle" style="font-size: 8px; fill: #55635E">0 h</text>
+<path d="M145.8 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<path d="M173.7 11V280" stroke="#DCE4E0" stroke-width="1"/>
+<text x="173.7" y="8" text-anchor="middle" style="font-size: 8px; fill: #55635E">4 h</text>
+<path d="M201.6 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<path d="M229.5 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<text x="229.5" y="8" text-anchor="middle" style="font-size: 8px; fill: #55635E">8 h</text>
+<path d="M257.4 11V280" stroke="#DCE4E0" stroke-width="1"/>
+<path d="M285.3 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<text x="285.3" y="8" text-anchor="middle" style="font-size: 8px; fill: #55635E">12 h</text>
+<path d="M313.2 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<path d="M341.2 11V280" stroke="#DCE4E0" stroke-width="1"/>
+<text x="341.2" y="8" text-anchor="middle" style="font-size: 8px; fill: #55635E">16 h</text>
+<path d="M369.1 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<path d="M397.0 11V280" stroke="#DCE4E0" stroke-width="0.5"/>
+<text x="397.0" y="8" text-anchor="middle" style="font-size: 8px; fill: #55635E">20 h</text>
+<text x="0" y="26.3" style="font-size: 8px; fill: #14211D">lun. 23 nov.</text>
+<rect x="105.0" y="18.2" width="114.0" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="115.5" y="18.2" width="46.5" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="167.9" y="18.2" width="47.7" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M109.7 16.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="313.8" y="18.8" width="6.0" height="5" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="115.0" y="26.2" width="47.5" height="2.5" fill="#14211D"/>
+<rect x="166.7" y="26.2" width="48.4" height="2.5" fill="#14211D"/>
+<text x="441" y="26.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">6 h 45</text>
+<text x="485" y="26.3" text-anchor="end" style="font-size: 8px; fill: #14211D">6 h 52</text>
+<text x="515" y="26.3" text-anchor="end" style="font-size: 8px; fill: #14211D">3/5</text>
+<path d="M0 33H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="45.3" style="font-size: 8px; fill: #14211D">mar. 24 nov.</text>
+<rect x="108.5" y="37.2" width="109.3" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="123.6" y="37.2" width="31.4" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="164.4" y="37.2" width="25.6" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="193.4" y="37.2" width="19.8" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M113.2 35.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="306.8" y="37.8" width="8.3" height="5" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="341.7" y="37.8" width="3.7" height="5" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="122.5" y="45.2" width="33.7" height="2.5" fill="#14211D"/>
+<rect x="163.2" y="45.2" width="26.3" height="2.5" fill="#14211D"/>
+<rect x="192.3" y="45.2" width="21.4" height="2.5" fill="#14211D"/>
+<text x="441" y="45.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">5 h 30</text>
+<text x="485" y="45.3" text-anchor="end" style="font-size: 8px; fill: #14211D">5 h 50</text>
+<text x="515" y="45.3" text-anchor="end" style="font-size: 8px; fill: #14211D">2/5</text>
+<path d="M0 52H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="64.3" style="font-size: 8px; fill: #14211D">mer. 25 nov.</text>
+<rect x="101.5" y="56.2" width="118.6" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="110.9" y="56.2" width="105.9" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M106.2 54.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="110.4" y="64.2" width="105.6" height="2.5" fill="#14211D"/>
+<text x="441" y="64.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">7 h 35</text>
+<text x="485" y="64.3" text-anchor="end" style="font-size: 8px; fill: #14211D">7 h 34</text>
+<text x="515" y="64.3" text-anchor="end" style="font-size: 8px; fill: #14211D">4/5</text>
+<path d="M0 71H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="83.3" style="font-size: 8px; fill: #14211D">jeu. 26 nov.</text>
+<rect x="110.9" y="75.2" width="111.7" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="127.1" y="75.2" width="46.5" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="184.1" y="75.2" width="31.4" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M114.3 73.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="316.7" y="75.2" width="10.5" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="126.0" y="83.2" width="48.2" height="2.5" fill="#14211D"/>
+<rect x="183.0" y="83.2" width="32.6" height="2.5" fill="#14211D"/>
+<text x="441" y="83.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">5 h 35</text>
+<text x="485" y="83.3" text-anchor="end" style="font-size: 8px; fill: #14211D">5 h 47</text>
+<text x="515" y="83.3" text-anchor="end" style="font-size: 8px; fill: #14211D">2/5</text>
+<path d="M0 90H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="102.3" style="font-size: 8px; fill: #14211D">ven. 27 nov.</text>
+<rect x="106.2" y="94.2" width="111.7" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="116.7" y="94.2" width="50.0" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="170.2" y="94.2" width="44.2" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M110.9 92.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="115.5" y="102.2" width="50.7" height="2.5" fill="#14211D"/>
+<rect x="169.9" y="102.2" width="44.4" height="2.5" fill="#14211D"/>
+<text x="441" y="102.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">6 h 45</text>
+<text x="485" y="102.3" text-anchor="end" style="font-size: 8px; fill: #14211D">6 h 49</text>
+<text x="515" y="102.3" text-anchor="end" style="font-size: 8px; fill: #14211D">3/5</text>
+<path d="M0 109H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="121.3" style="font-size: 8px; fill: #14211D">sam. 28 nov.</text>
+<rect x="120.2" y="113.2" width="125.6" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="128.3" y="113.2" width="110.5" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M122.5 111.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="127.6" y="121.2" width="110.7" height="2.5" fill="#14211D"/>
+<text x="441" y="121.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">7 h 55</text>
+<text x="485" y="121.3" text-anchor="end" style="font-size: 8px; fill: #14211D">7 h 56</text>
+<text x="515" y="121.3" text-anchor="end" style="font-size: 8px; fill: #14211D">4/5</text>
+<path d="M0 128H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="140.3" style="font-size: 8px; fill: #14211D">dim. 29 nov.</text>
+<rect x="114.3" y="132.2" width="126.8" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="122.5" y="132.2" width="65.1" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="192.3" y="132.2" width="44.2" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M117.8 130.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="327.7" y="132.8" width="3.7" height="5" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="122.0" y="140.2" width="66.1" height="2.5" fill="#14211D"/>
+<rect x="191.8" y="140.2" width="44.2" height="2.5" fill="#14211D"/>
+<text x="441" y="140.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">7 h 50</text>
+<text x="485" y="140.3" text-anchor="end" style="font-size: 8px; fill: #14211D">7 h 54</text>
+<text x="515" y="140.3" text-anchor="end" style="font-size: 8px; fill: #14211D">4/5</text>
+<path d="M0 147H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="159.3" style="font-size: 8px; fill: #14211D">lun. 30 nov.</text>
+<rect x="103.9" y="151.2" width="112.8" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="119.0" y="151.2" width="38.4" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="166.7" y="151.2" width="46.5" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M108.5 149.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="310.3" y="151.8" width="7.1" height="5" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="117.8" y="159.2" width="40.0" height="2.5" fill="#14211D"/>
+<rect x="165.5" y="159.2" width="47.7" height="2.5" fill="#14211D"/>
+<text x="441" y="159.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">6 h 05</text>
+<text x="485" y="159.3" text-anchor="end" style="font-size: 8px; fill: #14211D">6 h 17</text>
+<text x="515" y="159.3" text-anchor="end" style="font-size: 8px; fill: #14211D">2/5</text>
+<path d="M0 166H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="178.3" style="font-size: 8px; fill: #14211D">mar. 1 déc.</text>
+<rect x="113.2" y="178.2" width="62.8" height="2.5" fill="#14211D"/>
+<rect x="178.8" y="178.2" width="37.0" height="2.5" fill="#14211D"/>
+<text x="441" y="178.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">–</text>
+<text x="485" y="178.3" text-anchor="end" style="font-size: 8px; fill: #14211D">7 h 09</text>
+<text x="515" y="178.3" text-anchor="end" style="font-size: 8px; fill: #14211D">–</text>
+<path d="M0 185H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="197.3" style="font-size: 8px; fill: #14211D">mer. 2 déc.</text>
+<rect x="107.4" y="189.2" width="111.7" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="115.5" y="189.2" width="100.0" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M110.9 187.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="114.8" y="197.2" width="100.5" height="2.5" fill="#14211D"/>
+<text x="441" y="197.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">7 h 10</text>
+<text x="485" y="197.3" text-anchor="end" style="font-size: 8px; fill: #14211D">7 h 12</text>
+<text x="515" y="197.3" text-anchor="end" style="font-size: 8px; fill: #14211D">4/5</text>
+<path d="M0 204H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="216.3" style="font-size: 8px; fill: #14211D">jeu. 3 déc.</text>
+<rect x="106.2" y="208.2" width="111.7" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="124.8" y="208.2" width="34.9" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="171.3" y="208.2" width="23.3" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="198.1" y="208.2" width="14.0" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M112.0 206.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="271.9" y="208.8" width="3.7" height="5" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="313.2" y="208.2" width="10.5" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="124.3" y="216.2" width="35.8" height="2.5" fill="#14211D"/>
+<rect x="170.2" y="216.2" width="24.0" height="2.5" fill="#14211D"/>
+<rect x="197.9" y="216.2" width="14.0" height="2.5" fill="#14211D"/>
+<text x="441" y="216.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">5 h 10</text>
+<text x="485" y="216.3" text-anchor="end" style="font-size: 8px; fill: #14211D">5 h 17</text>
+<text x="515" y="216.3" text-anchor="end" style="font-size: 8px; fill: #14211D">1/5</text>
+<path d="M0 223H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="235.3" style="font-size: 8px; fill: #14211D">ven. 4 déc.</text>
+<rect x="102.7" y="227.2" width="116.3" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="113.2" y="227.2" width="65.1" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="181.8" y="227.2" width="33.7" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M107.4 225.2v10" stroke="#14211D" stroke-width="1"/>
+<text x="441" y="235.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">7 h 05</text>
+<text x="485" y="235.3" text-anchor="end" style="font-size: 8px; fill: #14211D">–</text>
+<text x="515" y="235.3" text-anchor="end" style="font-size: 8px; fill: #14211D">3/5</text>
+<path d="M0 242H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="254.3" style="font-size: 8px; fill: #14211D">sam. 5 déc.</text>
+<rect x="115.5" y="246.2" width="128.0" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="124.8" y="246.2" width="115.2" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M119.0 244.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="124.1" y="254.2" width="115.6" height="2.5" fill="#14211D"/>
+<text x="441" y="254.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">8 h 15</text>
+<text x="485" y="254.3" text-anchor="end" style="font-size: 8px; fill: #14211D">8 h 17</text>
+<text x="515" y="254.3" text-anchor="end" style="font-size: 8px; fill: #14211D">4/5</text>
+<path d="M0 261H515" stroke="#DCE4E0" stroke-width=".5"/>
+<text x="0" y="273.3" style="font-size: 8px; fill: #14211D">dim. 6 déc.</text>
+<rect x="106.2" y="265.2" width="114.0" height="6" rx="1.5" fill="#D6EEE7"/>
+<rect x="115.5" y="265.2" width="46.5" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="169.0" y="265.2" width="27.9" height="6" rx="1.5" fill="#0B6B58"/>
+<rect x="199.3" y="265.2" width="17.4" height="6" rx="1.5" fill="#0B6B58"/>
+<path d="M110.9 263.2v10" stroke="#14211D" stroke-width="1"/>
+<rect x="313.8" y="265.8" width="6.0" height="5" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="115.0" y="273.2" width="47.5" height="2.5" fill="#14211D"/>
+<rect x="168.1" y="273.2" width="28.4" height="2.5" fill="#14211D"/>
+<rect x="199.3" y="273.2" width="17.2" height="2.5" fill="#14211D"/>
+<text x="441" y="273.3" text-anchor="end" style="font-size: 8px; fill: #14211D; font-weight: 600">6 h 35</text>
+<text x="485" y="273.3" text-anchor="end" style="font-size: 8px; fill: #14211D">6 h 40</text>
+<text x="515" y="273.3" text-anchor="end" style="font-size: 8px; fill: #14211D">3/5</text>
+<path d="M0 280H515" stroke="#DCE4E0" stroke-width=".5"/>
+      </svg>
+      <div style="margin-top: 6px"><div style="display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 8px; line-height: 13px; color: #55635E"><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 7px; border-radius: 1.5px; background: #D6EEE7"></span>Au lit</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 7px; border-radius: 1.5px; background: #0B6B58"></span>Sommeil ou sieste notés</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 1px; height: 11px; background: #14211D"></span>Extinction des lumières</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 7px; border-radius: 1.5px; background: #FCEBE1; border: 1px solid #B3400E"></span>Somnolence</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 3px; background: #14211D"></span>Sommeil mesuré par le téléphone</span></div></div>
+    </div>
+    <div class="ft"><span>Carnet santé · Camille Martin · Carnet du sommeil</span><span>Page 1/2</span></div>
+  </div>
+  <div class="pg">
+    <div style="margin: 0 40px; padding: 34px 0 12px; border-bottom: 1.5px solid #0B6B58; display: flex; align-items: flex-start; gap: 16px">
+      <div style="flex: 1"><div style="font-size: 19px; line-height: 24px; font-weight: 700">Camille Martin</div>
+        <div class="mu">Né(e) le 14/03/1987 · 39 ans</div>
+        <div class="mu">Du 23/11/2026 au 06/12/2026 · 14 nuits</div></div>
+      <div style="text-align: right"><div style="font-size: 11px; font-weight: 700; color: #0A4A3D">Carnet du sommeil</div><div class="mu">Édité le 06/12/2026</div></div>
+    </div>
+    <div style="margin: 14px 40px 0">
+      <h2>Nuit par nuit</h2>
+      <table style="margin-top: 4px">
+        <tr><th>Réveil le</th><th>Coucher</th><th>Lumières éteintes</th><th>Endormi</th><th>Réveils dans la nuit</th><th>Réveil</th><th>Lever</th><th class="r">Sommeil noté</th><th class="r">Sommeil mesuré</th><th class="r">Qualité</th></tr>
+        <tr><td style="font-weight: 600; white-space: nowrap">lun. 23 nov.</td><td>23:05</td><td>23:25</td><td>23:50</td><td>03:10 (25 min)</td><td>07:00</td><td>07:15</td><td class=r>6&nbsp;h&nbsp;45</td><td class=r>6&nbsp;h&nbsp;52</td><td class=r>3/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">mar. 24 nov.</td><td>23:20</td><td>23:40</td><td>00:25</td><td>02:40 (40 min), 05:10 (15 min)</td><td>06:50</td><td>07:10</td><td class=r>5&nbsp;h&nbsp;30</td><td class=r>5&nbsp;h&nbsp;50</td><td class=r>2/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">mer. 25 nov.</td><td>22:50</td><td>23:10</td><td>23:30</td><td>aucun</td><td>07:05</td><td>07:20</td><td class=r>7&nbsp;h&nbsp;35</td><td class=r>7&nbsp;h&nbsp;34</td><td class=r>4/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">jeu. 26 nov.</td><td>23:30</td><td>23:45</td><td>00:40</td><td>04:00 (45 min)</td><td>07:00</td><td>07:30</td><td class=r>5&nbsp;h&nbsp;35</td><td class=r>5&nbsp;h&nbsp;47</td><td class=r>2/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">ven. 27 nov.</td><td>23:10</td><td>23:30</td><td>23:55</td><td>03:30 (15 min)</td><td>06:55</td><td>07:10</td><td class=r>6&nbsp;h&nbsp;45</td><td class=r>6&nbsp;h&nbsp;49</td><td class=r>3/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">sam. 28 nov.</td><td>00:10</td><td>00:20</td><td>00:45</td><td>aucun</td><td>08:40</td><td>09:10</td><td class=r>7&nbsp;h&nbsp;55</td><td class=r>7&nbsp;h&nbsp;56</td><td class=r>4/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">dim. 29 nov.</td><td>23:45</td><td>00:00</td><td>00:20</td><td>05:00 (20 min)</td><td>08:30</td><td>08:50</td><td class=r>7&nbsp;h&nbsp;50</td><td class=r>7&nbsp;h&nbsp;54</td><td class=r>4/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">lun. 30 nov.</td><td>23:00</td><td>23:20</td><td>00:05</td><td>02:50 (40 min)</td><td>06:50</td><td>07:05</td><td class=r>6&nbsp;h&nbsp;05</td><td class=r>6&nbsp;h&nbsp;17</td><td class=r>2/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">mar. 1 déc.</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class=r>–</td><td class=r>7&nbsp;h&nbsp;09</td><td class=r>–</td></tr><tr><td style="font-weight: 600; white-space: nowrap">mer. 2 déc.</td><td>23:15</td><td>23:30</td><td>23:50</td><td>aucun</td><td>07:00</td><td>07:15</td><td class=r>7&nbsp;h&nbsp;10</td><td class=r>7&nbsp;h&nbsp;12</td><td class=r>4/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">jeu. 3 déc.</td><td>23:10</td><td>23:35</td><td>00:30</td><td>03:00 (50 min), 05:30 (15 min)</td><td>06:45</td><td>07:10</td><td class=r>5&nbsp;h&nbsp;10</td><td class=r>5&nbsp;h&nbsp;17</td><td class=r>1/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">ven. 4 déc.</td><td>22:55</td><td>23:15</td><td>23:40</td><td>04:20 (15 min)</td><td>07:00</td><td>07:15</td><td class=r>7&nbsp;h&nbsp;05</td><td class=r>–</td><td class=r>3/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">sam. 5 déc.</td><td>23:50</td><td>00:05</td><td>00:30</td><td>aucun</td><td>08:45</td><td>09:00</td><td class=r>8&nbsp;h&nbsp;15</td><td class=r>8&nbsp;h&nbsp;17</td><td class=r>4/5</td></tr><tr><td style="font-weight: 600; white-space: nowrap">dim. 6 déc.</td><td>23:10</td><td>23:30</td><td>23:50</td><td>03:10 (30 min), 05:40 (10 min)</td><td>07:05</td><td>07:20</td><td class=r>6&nbsp;h&nbsp;35</td><td class=r>6&nbsp;h&nbsp;40</td><td class=r>3/5</td></tr>
+      </table>
+      <h2 style="margin-top: 16px">Journée et notes</h2>
+      <table style="margin-top: 4px"><tr><th>Réveil le</th><th>Somnolence et siestes</th><th>Notes</th></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">lun. 23 nov.</td><td style="width: 35%">Somnolence 14:00–14:30</td><td>–</td></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">mar. 24 nov.</td><td style="width: 35%">Somnolence 13:30–14:10, Somnolence 16:00–16:20</td><td>Réveillée vers 3 h, mal rendormie.</td></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">jeu. 26 nov.</td><td style="width: 35%">Sieste 14:15–15:00</td><td>Café à 17 h. Sieste l&#x27;après-midi.</td></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">sam. 28 nov.</td><td style="width: 35%">–</td><td>Coucher tardif, soirée.</td></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">dim. 29 nov.</td><td style="width: 35%">Somnolence 15:00–15:20</td><td>–</td></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">lun. 30 nov.</td><td style="width: 35%">Somnolence 13:45–14:20</td><td>Pensées qui tournent au coucher.</td></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">jeu. 3 déc.</td><td style="width: 35%">Somnolence 11:00–11:20, Sieste 14:00–14:45</td><td>Nuit très hachée.</td></tr><tr><td style="font-weight: 600; white-space: nowrap; width: 62px">dim. 6 déc.</td><td style="width: 35%">Somnolence 14:00–14:30</td><td>Réveillée deux fois.</td></tr></table>
+      <div style="margin-top: 16px; border: .5px solid #7C8984; border-radius: 4px; padding: 8px 10px" class="mu">Les heures notées sont déclarées par la personne, de mémoire. Le sommeil mesuré vient de Health Connect (Samsung Health) et dépend de l'appareil. Sommeil noté : de l'endormissement au réveil, moins les réveils dans la nuit. Efficacité : temps de sommeil divisé par le temps au lit.</div>
+    </div>
+    <div class="ft"><span>Carnet santé · Camille Martin · Carnet du sommeil</span><span>Page 2/2</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1310,"height":922}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

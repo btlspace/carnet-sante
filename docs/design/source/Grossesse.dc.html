@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi de grossesse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F0DDB4;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6B4500;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#D6EEE7;color:#0A4A3D}
+.st.rdv{background:#FCF1DC;color:#6B4500}
+.st.book{background:#fff;border:2px dashed #B7791F;color:#6B4500}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FCF1DC;color:#6B4500;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 2130px">
+
+  <header class="bar">
+    <a class="ib" href="AccueilGrossesse.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1"></div>
+    <a class="ib" href="SaisieGrossesse.dc.html" aria-label="Modifier"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></a>
+    <button class="ib" aria-label="Supprimer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  </header>
+
+  <section class="hero" style="background: #FCF1DC" aria-label="Grossesse en cours">
+    <div style="display: flex; align-items: center; gap: 10px"><span class="chipi" style="width: 40px; height: 40px; border-radius: 20px; background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span><span style="font-size: 14px; font-weight: 700; color: #6B4500; letter-spacing: .02em">Grossesse en cours</span></div>
+    <h1 style="margin: 12px 0 0; font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em">22 SA + 1 j</h1>
+    <div style="font-size: 16px; line-height: 22px; font-weight: 500; color: #4E3A12; margin-top: 2px">5e mois · 2e trimestre</div>
+    <div style="margin-top: 16px"><div class="tri" role="img" aria-label="Avancement : 2e trimestre, 5e mois sur 9"><div><i><b style="width: 100%"></b></i><span>1er trimestre</span></div><div><i><b style="width: 53%"></b></i><span>2e trimestre</span></div><div><i><b style="width: 0%"></b></i><span style="color: #7A6A48">3e trimestre</span></div></div></div>
+    <div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #EBD9B0">
+      <span><span class="d" style="display: block; color: #4E3A12">Terme prévu</span><span class="t" style="display: block">14 avr. 2027</span></span>
+      <span style="text-align: right"><span class="d" style="display: block; color: #4E3A12">Dans</span><span class="t" style="display: block">19 semaines</span></span>
+    </div>
+  </section>
+
+  <h2 class="sec">Calendrier du suivi</h2>
+  <div class="card" style="margin: 0 16px; overflow: hidden">
+    <button class="grp" aria-expanded="false"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">1er trimestre</span><span class="d" style="display: block">6 faites sur 6</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="grp" aria-expanded="true"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">2e trimestre</span><span class="d" style="display: block">En cours · 1 faite sur 6</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+    <a class="row" href="GrossesseEtape.dc.html" style="min-height: 64px; padding-left: 12px"><span class="st ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">2e consultation prénatale</span><span class="d" style="display: block">Faite le 3 nov.</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="GrossesseEtape.dc.html" style="min-height: 64px; padding-left: 12px"><span class="st now"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">Examen bucco-dentaire</span><span class="d" style="display: block">Possible depuis le 4e mois</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="RendezVous.dc.html" style="min-height: 64px; padding-left: 12px"><span class="st rdv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">3e consultation prénatale</span><span class="d" style="display: block">Rendez-vous le 8 déc. à 10:30</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="GrossesseEtape.dc.html" style="min-height: 64px; padding-left: 12px"><span class="st book"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">Échographie du 2e trimestre</span><span class="d" style="display: block; color: #6B4500; font-weight: 600">À prendre avant le 28 déc.</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="GrossesseEtape.dc.html" style="min-height: 64px; padding-left: 12px"><span class="st next"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">4e consultation prénatale</span><span class="d" style="display: block">Du 14 déc. au 13 janv.</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="GrossesseEtape.dc.html" style="min-height: 64px; padding-left: 12px"><span class="st next"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">Bilan sanguin du 6e mois</span><span class="d" style="display: block">Du 14 déc. au 13 janv.</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <button class="grp" aria-expanded="false"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">3e trimestre</span><span class="d" style="display: block">6 étapes · à partir du 14 janv.</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="grp" aria-expanded="false"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Après la naissance</span><span class="d" style="display: block">2 étapes</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
+
+  <h2 class="sec">Depuis le début de la grossesse <a href="Suivi.dc.html" style="color: #0B6B58; font-size: 14px; font-weight: 600; min-height: 48px; display: flex; align-items: center">Suivi</a></h2>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 16px">
+    <a class="card tile" href="Suivi.dc.html">
+      <span class="d" style="color: #14211D; font-weight: 600">Poids</span><span class="d">29 nov. · + 4,2 kg</span>
+      <span style="font-size: 22px; line-height: 28px; font-weight: 700">62,2 <span style="font-size: 14px; font-weight: 600">kg</span></span>
+      <svg viewBox="0 0 140 28" style="width: 100%; height: 28px; margin-top: 6px" aria-hidden="true"><path d="M2 24 22 24 42 22 62 19 82 15 102 11 122 8 138 5" fill="none" stroke="#0B5147" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <a class="card tile" href="Suivi.dc.html">
+      <span class="d" style="color: #14211D; font-weight: 600">Tension</span><span class="d">24 nov.</span>
+      <span style="font-size: 22px; line-height: 28px; font-weight: 700">112 / 70 <span style="font-size: 14px; font-weight: 600">mmHg</span></span>
+      <svg viewBox="0 0 140 28" style="width: 100%; height: 28px; margin-top: 6px" aria-hidden="true"><path d="M2 14 22 16 42 13 62 15 82 14 102 16 122 13 138 14" fill="none" stroke="#8C1D18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+
+  <h2 class="sec">Éléments liés</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="Examen.dc.html"><span class="chipi" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">Échographie du 1er trimestre</span><span class="d" style="display: block">Examen · 22 sept. 2026 · PDF</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="Bilan.dc.html"><span class="chipi" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">Bilan du début de grossesse</span><span class="d" style="display: block">Biologie · 4 sept. 2026</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="RendezVous.dc.html"><span class="chipi" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">3e consultation prénatale</span><span class="d" style="display: block">Rendez-vous · 8 déc. 2026</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <div style="border-top: 1px solid #E9EFEC"><button class="act">Voir les 6 éléments liés</button></div>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="LienExistant.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Relier un élément du carnet</a></div>
+  </div>
+
+  <h2 class="sec">Documents</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="row" style="min-height: 64px; padding-left: 16px">
+      <span class="chipi" style="background: #E2E6E4; color: #3F4946"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">declaration-grossesse.pdf</span><span class="d">Ouvrir dans le lecteur sécurisé</span></span>
+      <button class="ib" aria-label="Retirer declaration-grossesse.pdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div style="border-top: 1px solid #E9EFEC"><button class="act"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>Joindre un PDF</button></div>
+  </div>
+
+  <h2 class="sec">Informations</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="fact"><span class="d" style="font-size: 14px">Dernières règles</span><span>30 juin 2026</span></div>
+    <div class="fact"><span class="d" style="font-size: 14px">Début de grossesse</span><span>14 juil. 2026</span></div>
+    <div class="fact"><span class="d" style="font-size: 14px">Suivie par</span><a href="FicheSoignant.dc.html" style="display: flex; align-items: center; gap: 4px">Mme Petit, sage-femme<svg class="i" style="width: 16px; height: 16px; color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a></div>
+  </div>
+
+  <p class="d" style="margin: 16px 24px 0; font-size: 14px; line-height: 20px">Les étapes sont des repères, calculés à partir de vos dates d'après service-public.gouv.fr (fiche vérifiée le 16 mars 2026). Votre médecin ou votre sage-femme adapte le suivi à votre situation.</p>
+
+  <div style="padding: 16px 16px 0"><button class="primary" style="background: #fff; color: #0B6B58; border: 1px solid #0B6B58">Fin de grossesse</button></div>
+
+  <div style="height: 24px"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2130}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

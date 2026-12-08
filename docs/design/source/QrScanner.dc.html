@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Scanner un QR code</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;margin:0 16px;padding:12px 16px;border-radius:16px;background:#EAF1EE;font-size:14px;line-height:20px;color:#14211D}
+.chk{width:20px;height:20px;border-radius:4px;background:#0B6B58;display:flex;align-items:center;justify-content:center;flex:none}
+.chk svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.chk.off{background:none;border:2px solid #55635E}
+.n{font-size:15px;color:#55635E;min-width:20px;text-align:right}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px; background: #0F1A17; color: #fff">
+  <header class="bar" style="color: #fff"><a class="ib" href="AjouterQr.dc.html" aria-label="Retour" style="color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1>Scanner un QR code</h1><button class="ib" aria-label="Allumer la lampe" style="color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></button></header>
+  <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 0 24px">
+    <div style="position: relative; width: 264px; height: 264px" aria-hidden="true">
+      <span style="position: absolute; left: 0; top: 0; width: 48px; height: 48px; border-left: 4px solid #fff; border-top: 4px solid #fff; border-radius: 16px 0 0 0"></span>
+      <span style="position: absolute; right: 0; top: 0; width: 48px; height: 48px; border-right: 4px solid #fff; border-top: 4px solid #fff; border-radius: 0 16px 0 0"></span>
+      <span style="position: absolute; left: 0; bottom: 0; width: 48px; height: 48px; border-left: 4px solid #fff; border-bottom: 4px solid #fff; border-radius: 0 0 0 16px"></span>
+      <span style="position: absolute; right: 0; bottom: 0; width: 48px; height: 48px; border-right: 4px solid #fff; border-bottom: 4px solid #fff; border-radius: 0 0 16px 0"></span>
+    </div>
+    <div style="text-align: center"><span class="t">Placez le QR code dans le cadre</span><span class="d" style="color: #C9D4CF; margin-top: 4px">Certificat SMART Health Card ou QR code exporté par Carnet santé</span></div>
+  </div>
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 24px 40px">
+    <a class="pill" href="QrApercu.dc.html" style="border: 1px solid #C9D4CF; color: #fff"><svg class="i" style="width:20px;height:20px" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>Choisir une image</a>
+    <span class="d" style="color: #C9D4CF; text-align: center">Lu sur le téléphone, sans connexion. Rien n'est enregistré avant votre accord.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

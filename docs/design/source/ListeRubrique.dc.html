@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Liste d'une rubrique</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 16px;min-height:64px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:18px 24px 8px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 14px;border-radius:24px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:#fff;border:1px solid #DCE4E0;font-size:14px;font-weight:600;color:#14211D}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.srch{height:52px;border:1px solid #7C8984;border-radius:26px;display:flex;align-items:center;gap:8px;padding:0 16px;margin:4px 16px 0;background:#fff;color:#55635E}
+.chips{display:flex;gap:8px;padding:12px 16px 0;overflow:hidden}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;border:1px solid #7C8984;background:none;font-size:14px;font-weight:600}
+.chip.on{background:#D6EEE7;border-color:#D6EEE7;color:#0A4A3D}
+.lrow{display:flex;align-items:center;gap:12px;padding:12px 8px 12px 12px;min-height:76px}
+.lrow+.lrow{border-top:1px solid #E9EFEC}
+.date{width:52px;height:56px;border-radius:14px;background:#FCF1DC;color:#6B4500;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
+.date b{font-size:20px;line-height:22px}.date small{font-size:12px;font-weight:600}
+.mini{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;background:#EAF1EE;color:#14211D;font-size:12px;font-weight:600;margin-right:6px}
+.mini .i{width:13px;height:13px;stroke-width:2}
+.rail{position:absolute;right:0;top:196px;bottom:24px;width:56px;pointer-events:none}
+.rail .yr{position:absolute;right:10px;font-size:12px;line-height:16px;font-weight:700;color:#55635E;background:rgba(244,247,245,.92);padding:0 4px;border-radius:6px}
+.rail .dot{position:absolute;right:22px;width:4px;height:4px;border-radius:2px;background:#9AA7A2}
+.grab{position:absolute;right:0;width:48px;height:48px;border-radius:24px 0 0 24px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(20,33,29,.25)}
+.peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#D6EEE7;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek .i{width:16px;height:16px;stroke-width:2.2}
+.bubble{position:absolute;right:56px;height:40px;padding:0 14px;border-radius:20px;background:#14211D;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;white-space:nowrap;box-shadow:0 4px 12px rgba(20,33,29,.25)}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1000px" onWheel="{{ defile }}" onTouchMove="{{ defile }}">
+
+  <header class="bar">
+    <a class="ib" href="Carnet.dc.html" aria-label="Retour au carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Consultations</h1><div class="d">8 consultations · 4 soignants</div></div>
+    <button class="ib" aria-label="Ajouter une consultation"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+  </header>
+
+  <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><label for="qr" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Rechercher une consultation</label><input id="qr" placeholder="Titre, soignant, motif…" style="flex: 1; border: 0; background: none; font-size: 16px; outline: none"></div>
+
+  <div class="chips" role="group" aria-label="Trier et filtrer">
+    <button class="chip"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/></svg>Plus récentes<svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="chip on" aria-pressed="true"><svg class="i" style="width: 16px; height: 16px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Dr Martin</button>
+    <button class="chip" aria-pressed="false">Dr Lefèvre</button>
+    <button class="chip" aria-pressed="false">Avec PDF</button>
+  </div>
+
+  <h2 class="sec">2026 · 2</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="lrow" href="Consultation.dc.html"><span class="date"><b>12</b><small>nov.</small></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Endocrinologie</span><span class="d" style="display: block">Dr Martin · Suivi de l'hypothyroïdie</span><span style="display: block; margin-top: 6px"><span class="mini"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>PDF</span><span class="mini"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>3 liés</span></span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="lrow" href="#"><span class="date"><b>14</b><small>mars</small></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Endocrinologie</span><span class="d" style="display: block">Dr Martin · Bilan de départ</span><span style="display: block; margin-top: 6px"><span class="mini"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>1 lié</span></span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </div>
+
+  <h2 class="sec">2025 · 1</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="lrow" href="#"><span class="date"><b>10</b><small>mai</small></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Endocrinologie</span><span class="d" style="display: block">Dr Martin · Première consultation</span><span style="display: block; margin-top: 6px"><span class="mini"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>PDF</span></span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </div>
+
+  <p class="d" style="margin: 16px 24px 0">Le tri propose aussi « Plus anciennes » et « Par soignant ». Les puces de filtre listent les soignants de la rubrique ; « Avec PDF » garde les éléments qui ont un document. Le pavé de date prend la couleur de la catégorie.</p>
+<p class="d" style="margin: 8px 24px 0">Sélecteur de date (comme dans une galerie photo), sur toutes les listes datées de l'app (rubriques, Historique, historique d'un soignant, Journal). Au repos, une languette étroite (20 dp visibles, zone touchable de 48) reste sur le bord droit, à la hauteur où l'on est dans la liste : elle montre qu'on peut glisser pour changer de date. Dès qu'on fait défiler, elle devient la poignée pleine, avec les années et un point par mois qui a des éléments ; elle disparaît 2 s après le dernier défilement. On saisit la poignée et on glisse : la bulle affiche le mois et l'année, la liste suit, un léger retour haptique marque chaque mois. Seulement si la liste dépasse deux écrans. Poignée de 48 dp (règle 3). En aperçu (Play), faites défiler sur l'écran pour le voir, et appuyez sur la poignée pour la bulle.</p>
+  <sc-if value="{{ repos }}" hint-placeholder-val="{{ true }}">
+    <button class="peek" style="top: 226px" aria-label="Aller à une date" onPointerDown="{{ saisit }}" onPointerUp="{{ lache }}"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></button>
+  </sc-if>
+  <sc-if value="{{ visible }}" hint-placeholder-val="{{ false }}">
+    <div class="rail" aria-hidden="true"><span class="yr" style="top: 0px">2026</span><span class="yr" style="top: 312px">2025</span><span class="yr" style="top: 483px">2024</span><span class="yr" style="top: 624px">2023</span><span class="dot" style="top: 52px"></span><span class="dot" style="top: 84px"></span><span class="dot" style="top: 115px"></span><span class="dot" style="top: 146px"></span><span class="dot" style="top: 177px"></span><span class="dot" style="top: 216px"></span><span class="dot" style="top: 247px"></span><span class="dot" style="top: 279px"></span><span class="dot" style="top: 364px"></span><span class="dot" style="top: 396px"></span><span class="dot" style="top: 435px"></span><span class="dot" style="top: 536px"></span><span class="dot" style="top: 575px"></span><span class="dot" style="top: 676px"></span><span class="dot" style="top: 715px"></span></div>
+    <sc-if value="{{ glisse }}" hint-placeholder-val="{{ false }}"><div class="bubble" style="top: 230px">Novembre 2026</div></sc-if>
+    <button class="grab" role="slider" aria-label="Aller à une date" aria-valuetext="Novembre 2026" style="top: 226px; border: 0; padding: 0" onPointerDown="{{ saisit }}" onPointerUp="{{ lache }}" onPointerLeave="{{ lache }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["repos","défilement","glissement"],"default":"repos"},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+componentWillUnmount() { clearTimeout(this.t); }
+renderVals() {
+const etat = this.state.etat ?? this.props.etat ?? 'repos';
+return {
+visible: etat !== 'repos',
+repos: etat === 'repos',
+glisse: etat === 'glissement',
+defile: () => {
+if (this.state.etat !== 'glissement') this.setState({ etat: 'défilement' });
+clearTimeout(this.t);
+this.t = setTimeout(() => { if (this.state.etat !== 'glissement') this.setState({ etat: 'repos' }); }, 2000);
+},
+saisit: () => { clearTimeout(this.t); this.setState({ etat: 'glissement' }); },
+lache: () => {
+if (this.state.etat !== 'glissement') return;
+this.setState({ etat: 'défilement' });
+clearTimeout(this.t);
+this.t = setTimeout(() => this.setState({ etat: 'repos' }), 2000);
+}
+};
+}
+}
+</script>
+</body>
+</html>

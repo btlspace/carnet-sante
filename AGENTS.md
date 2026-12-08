@@ -29,6 +29,7 @@ La maquette « Maquette Carnet santé » est la référence du design de l'appli
 - **En cas d'écart**, la maquette fait foi : on corrige le code, ou on met d'abord la maquette à jour si l'écart est voulu.
 - **Une PR qui touche l'interface** cite dans sa description l'écran ou la règle de la maquette qu'elle applique.
 - **Les spécifications** (`docs/superpowers/specs/`) décrivent le comportement et les raisons ; pour l'apparence, elles renvoient à la maquette. Un aperçu PNG sert à choisir entre des options ; une fois l'option retenue, elle est reportée dans la maquette.
+- **La copie publique** de la maquette est dans [docs/design](docs/design/README.md) (une image par page et les sources des écrans). Une PR qui modifie la maquette met aussi cette copie à jour.
 - **Le thème** (`app/src/main/java/fr/carnetsante/ui/Theme.kt`) et la planche « Système de design » restent identiques : changer l'un sans l'autre est un écart.
 
 ## Fusion
@@ -41,9 +42,9 @@ La maquette « Maquette Carnet santé » est la référence du design de l'appli
 
 - Ne jamais utiliser `pull_request_target`, ni donner un secret au job `build` ou `device`.
 - Le job `Signed release APK` s'exécute avec la clé de signature à chaque push sur `main`. Toute modification de `.github/`, des fichiers Gradle, de `scripts/` ou du manifeste est signalée dans « Risques et points d'attention ».
-- Tout nouveau job utilise `runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted", "Linux", "carnet-sante-wsl"]') }}`, comme `android.yml` : les runners hébergés par GitHub sont refusés pour facturation tant que le dépôt est privé. Les outils absents du runner (yq…) ne sont pas supposés présents.
-- Le runner auto-hébergé ne doit **jamais** servir un dépôt public : avant tout passage en public, mettre la variable `CI_RUNS_ON` à `"ubuntu-latest"` et retirer le runner ([docs/CI-RUNNER.md](docs/CI-RUNNER.md#sécurité)).
-- Renommer `.github/workflows/android.yml` remet `run_number` à zéro et casse la croissance du `versionCode` : ne pas le faire.
+- Tout job utilise `runs-on: ubuntu-latest`. **Jamais de runner auto-hébergé** : le dépôt est public et une PR de fork y exécuterait son code.
+- Une PR ne produit ni ne publie d'APK (ni artefact, ni release) : les APK sortent seulement des commits sur `main`.
+- Renommer `.github/workflows/android.yml` remet `run_number` à zéro et casse la croissance du `versionCode` : ne pas le faire. Le numéro de build est `run_number + BUILD_OFFSET` (décalage dû à la recréation du dépôt) : ne jamais baisser `BUILD_OFFSET`.
 
 ## Vérifier un changement
 

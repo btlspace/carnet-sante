@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Retirer un lien</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 16px;min-height:64px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:18px 24px 8px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+</style>
+<style>
+.scrim{position:absolute;inset:0;background:rgba(20,33,29,.32)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -8px 24px rgba(20,33,29,.14);padding:8px 16px 20px}
+.grip{width:32px;height:4px;border-radius:2px;background:#7C8984;margin:4px auto 12px}
+.sh{margin:0 8px 12px;font-size:18px;line-height:24px;font-weight:700}
+.opt{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 8px;border:0;background:none;width:100%;text-align:left;font-size:16px;font-weight:500}
+.opt+.opt{border-top:1px solid #E9EFEC}
+.lab{font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;color:#55635E;padding:12px 8px 4px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px; overflow: hidden">
+
+  <header class="bar">
+    <a class="ib" href="Carnet.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Consultation</h1></div>
+    <button class="ib" aria-label="Modifier"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></button>
+    <button class="ib" aria-label="Supprimer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  </header>
+
+  <div style="padding: 4px 24px 0">
+    <div style="font-size: 24px; line-height: 32px; font-weight: 700">Endocrinologie</div>
+    <div class="d" style="font-size: 15px; line-height: 22px">12 novembre 2026 · Dr Martin</div>
+  </div>
+
+  <h2 class="sec">Éléments liés · 3</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="SaisieOrdonnance.dc.html">
+      <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Ordonnance · 3 médicaments</span><span class="d">Même jour</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <a class="row" href="Bilan.dc.html" style="background: #E9EFEC">
+      <span class="chipi" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Bilan thyroïdien</span><span class="d">5 nov. · 1 hors normes</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <a class="row" href="#">
+      <span class="chipi" style="background: #E2E6E4; color: #3F4946"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Compte rendu de consultation</span><span class="d">Même jour · PDF</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <div style="border-top: 1px solid #E9EFEC">
+      <a class="act" href="LienAjouter.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter une ordonnance, un examen…</a>
+      <a class="act" href="LienExistant.dc.html" style="border-top: 1px solid #E9EFEC"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Lier à un élément existant</a>
+    </div>
+  </div>
+
+  <div role="menu" aria-label="Bilan thyroïdien" style="position: absolute; left: 150px; top: 262px; width: 216px; background: #fff; border-radius: 12px; box-shadow: 0 6px 20px rgba(20,33,29,.22); padding: 8px 0">
+  <button role="menuitem" class="opt" style="min-height: 48px; padding: 0 16px; gap: 12px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><path d="M8 2v3"/><path d="M2 8h3"/><path d="M16 22v-3"/><path d="M22 16h-3"/></svg>Retirer le lien</button>
+</div>
+<p class="d" style="margin: 16px 24px 0">Appui long sur une rangée liée : un menu propose « Retirer le lien ». L'élément lui-même n'est pas supprimé. Un toucher simple ouvre l'élément (chevron).</p>
+<p class="d" style="margin: 8px 24px 0">Chaque rangée affiche « Même jour » ou la date, puis « N hors normes » ou « PDF » quand c'est le cas.</p></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

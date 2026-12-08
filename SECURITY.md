@@ -39,7 +39,7 @@ Seule la dernière version publiée reçoit des correctifs.
 Les APK release sont signés par une seule clé, dont l'empreinte SHA-256 du certificat est :
 
 ```
-bb07aa6e4f6377242af247b52acffe8f7499b76d54ee464a2211e08382e18f58
+0b66e063b8ec2b431e2a772e1242e3d570da0672ccc9d7811602af8b292744b6
 ```
 
 Vérification : `apksigner verify --print-certs carnet-sante-release.apk`. Un APK signé par une autre clé ne vient pas de ce projet.
