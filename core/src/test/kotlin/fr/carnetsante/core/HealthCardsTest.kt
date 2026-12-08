@@ -270,6 +270,18 @@ class HealthCardsTest {
         assertEquals(key(false), key(true))
     }
 
+    @Test fun referencedMedicationKeepsItsName() {
+        fun statement(med: JsonObjectBuilder.() -> Unit) = Entry(profileId = "me", category = Category.TREATMENT, title = "MedicationStatement", resource = buildJsonObject {
+            put("resourceType", "MedicationStatement"); put("status", "active"); putJsonObject("subject") { put("reference", "Patient/me") }; med() })
+        val byDisplay = statement { putJsonObject("medicationReference") { put("reference", "Medication/x"); put("display", "Amoxicilline") } }
+        val byContained = statement {
+            putJsonArray("contained") { add(buildJsonObject { put("resourceType", "Medication"); put("id", "m"); putJsonObject("code") { put("text", "Ventoline") } }) }
+            putJsonObject("medicationReference") { put("reference", "#m") } }
+        val text = HealthCards.bundle(profile, listOf(byDisplay, byContained)).toString()
+        assertTrue("Amoxicilline" in text && "Ventoline" in text, text)
+        assertFalse("\"text\":\"MedicationStatement\"" in text, text)
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })

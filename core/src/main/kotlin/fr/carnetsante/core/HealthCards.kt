@@ -77,12 +77,18 @@ object HealthCards {
     /**
      * A medication named through `medicationReference` (to a Medication, contained or not) would lose its name once
      * references are removed, and a MedicationStatement without medication is refused on import: the reference becomes
-     * a `medicationCodeableConcept` holding the record's title (the medication's name as the carnet shows it).
+     * a `medicationCodeableConcept` holding the medication's name.
      */
     private fun withMedicationConcept(e: Entry): JsonObject {
         val r = e.resource
         if ("medicationReference" !in r || "medicationCodeableConcept" in r) return r
-        val name = e.title.ifBlank { r.obj("medicationReference").text("display") }.ifBlank { "Médicament" }
+        val ref = r.obj("medicationReference")
+        // The medication itself first: the reference's display, then a contained Medication; the record's title only when
+        // it is a real name (an imported record without one is titled by its resource type).
+        val contained = ref.text("reference").takeIf { it.startsWith("#") }?.let { id ->
+            r.array("contained").mapNotNull { it as? JsonObject }.find { it.text("id") == id.drop(1) }
+        }?.obj("code")?.let { c -> c.text("text").ifBlank { c.array("coding").mapNotNull { (it as? JsonObject)?.text("display") }.firstOrNull { it.isNotBlank() }.orEmpty() } }.orEmpty()
+        val name = ref.text("display").ifBlank { contained }.ifBlank { e.title.takeIf { it != r.text("resourceType") }.orEmpty() }.ifBlank { "Médicament" }
         return JsonObject(r - "medicationReference" + ("medicationCodeableConcept" to buildJsonObject { put("text", name) }))
     }
 
