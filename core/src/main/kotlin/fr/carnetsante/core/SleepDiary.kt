@@ -225,11 +225,13 @@ object SleepDiaryReport {
             night.sessions.map { it.sourceLabel.ifBlank { it.source.label } }.distinct())
     }
 
-    /** Mean of clock hours on a clock shifted by 12 h, so that 23:30 and 00:30 give 00:00. */
+    /** Circular mean of clock hours, so that 23:30 and 00:30 give 00:00 and 11:30 and 12:30 give 12:00; null when they cancel out. */
     private fun clock(instants: List<Instant>, zone: ZoneId): Int? {
         if (instants.isEmpty()) return null
-        val shifted = instants.map { val t = it.atZone(zone); (t.hour * 60 + t.minute + 720) % 1440 }
-        return (shifted.average().roundToInt() - 720 + 1440) % 1440
+        val angles = instants.map { val t = it.atZone(zone); (t.hour * 60 + t.minute) * 2 * Math.PI / 1440 }
+        val x = angles.sumOf { kotlin.math.cos(it) }; val y = angles.sumOf { kotlin.math.sin(it) }
+        if (kotlin.math.hypot(x, y) < 1e-6 * angles.size) return null
+        return Math.floorMod((kotlin.math.atan2(y, x) * 1440 / (2 * Math.PI)).roundToInt(), 1440)
     }
     private fun mean(values: List<Long>): Long? = if (values.isEmpty()) null else values.average().roundToInt().toLong()
 
@@ -237,7 +239,8 @@ object SleepDiaryReport {
         val diaries = nights.mapNotNull { it.diary }
         val measured = nights.mapNotNull { it.measured }
         val both = diaries.filter { it.inBedMinutes != null && it.asleepMinutes != null }
-        val counted = diaries.filter { it.onset != null && it.wake != null }
+        // A night counts for the awakenings when it notes some, or when its sleep is bounded and it notes none.
+        val counted = diaries.filter { it.awakenings.isNotEmpty() || (it.onset != null && it.wake != null) }
         val qualities = nights.mapNotNull { it.quality }
         return DiaryAverages(
             nights.size, diaries.size, measured.size,

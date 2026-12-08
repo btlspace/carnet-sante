@@ -119,4 +119,13 @@ class SleepDiaryTest {
             DiaryNight(day, SleepDiary(bed = at("2026-12-05T23:30")), null, "", null), DiaryNight(day.plusDays(1), SleepDiary(bed = at("2026-12-07T00:30")), null, "", null)), zone)
         assertEquals(0, a.bed); assertNull(a.asleep); assertNull(a.efficiency); assertNull(a.awakenings)
     }
+    @Test fun clockAveragesCrossNoon() {
+        val a = SleepDiaryReport.averages(listOf(
+            DiaryNight(day, SleepDiary(wake = at("2026-12-06T11:30")), null, "", null), DiaryNight(day.plusDays(1), SleepDiary(wake = at("2026-12-07T12:30")), null, "", null)), zone)
+        assertEquals(12 * 60, a.wake)
+    }
+    @Test fun awakeningsCountEvenWithoutSleepOnset() {
+        val a = SleepDiaryReport.averages(listOf(DiaryNight(day, SleepDiaries.resolve(day, DiaryClocks(bed = t("23:00"), awakenings = listOf(t("03:00") to t("03:30")), wake = t("07:00")), zone), null, "", null)), zone)
+        assertEquals(1.0, a.awakenings); assertEquals(30, a.awake)
+    }
 }
