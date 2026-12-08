@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Profil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 760px">
+
+  <header class="bar"><a class="ib" href="Main.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1>Profil</h1></header>
+  <section style="margin: 4px 16px 0; padding: 20px; border-radius: 20px; background: #EAF1EE; display: flex; flex-direction: column; gap: 16px" aria-label="Identité">
+    <div style="display: flex; align-items: center; gap: 16px">
+      <span class="av" style="width: 72px; height: 72px; border-radius: 36px; font-size: 24px; background: #D6EEE7">CM</span>
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 26px; line-height: 32px; font-weight: 700">Camille Martin</span><span class="d" style="font-size: 15px; line-height: 22px">39 ans · Née le 14 mars 1987 · Féminin</span><span class="d" style="font-size: 15px; line-height: 22px">N° de sécurité sociale : 2 87 03 •• ••• ••• ••</span></span>
+    </div>
+    <button class="pill" style="align-self: flex-start; border: 1px solid #7C8984; background: #fff; color: #0A4A3D"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg>Modifier le profil</button>
+  </section>
+
+  <h2 class="sec">Corps</h2>
+  <section class="card" aria-label="Corps">
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></svg><span style="flex: 1; min-width: 0"><span class="t">Poids</span><span class="d">il y a 3 jours · Health Connect</span></span><span class="v"><b style="color: #14211D; font-size: 17px">64,2</b> kg</span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg><span style="flex: 1; min-width: 0"><span class="t">Taille</span><span class="d">le 2 janv. 2026</span></span><span class="v"><b style="color: #14211D; font-size: 17px">168</b> cm</span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <div class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span style="flex: 1; min-width: 0"><span class="t">Indice de masse corporelle</span><span class="d">Corpulence normale · calculé</span></span><span class="v"><b style="color: #14211D; font-size: 17px">22,7</b></span></div>
+  </section>
+
+  <h2 class="sec">Applications de santé</h2>
+  <section class="card" aria-label="Health Connect">
+    <a class="row" href="Reglages.dc.html"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span style="flex: 1; min-width: 0"><span class="t">Associé à Health Connect</span><span class="d">8 types lus, 3 écrits · dernier échange à 09:12</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </section>
+  <p class="d" style="margin: 8px 24px 0">Un seul profil échange avec Health Connect. Le choix se fait dans Réglages.</p>
+
+  <div style="padding: 24px 12px 0">
+    <button class="pill" style="border: 0; background: none; color: #8F320A; padding: 0 12px"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Supprimer le profil de Camille</button>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

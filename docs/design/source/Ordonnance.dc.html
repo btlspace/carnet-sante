@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ordonnance</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 16px;min-height:64px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:22px 24px 8px}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;background:#D6EEE7;color:#0A4A3D;font-size:13px;font-weight:600;flex:none}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.go{height:36px;padding:0 12px;border:1px solid #0B6B58;border-radius:18px;background:none;color:#0B6B58;font-size:14px;font-weight:600;flex:none}
+.act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1000px">
+
+  <header class="bar">
+    <a class="ib" href="Carnet.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Ordonnance</h1></div>
+    <button class="ib" aria-label="Modifier"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></button>
+    <button class="ib" aria-label="Supprimer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  </header>
+
+  <div style="padding: 4px 24px 0">
+    <div style="font-size: 24px; line-height: 32px; font-weight: 700">Ordonnance du 12 nov. 2026</div>
+  </div>
+
+  <h2 class="sec">Prescrite par</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="#">
+      <span class="chipi" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Dr Martin</span><span class="d">Médecin généraliste · Appeler, adresse</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+  </div>
+
+  <h2 class="sec">Médicaments · 3</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="Medicament.dc.html">
+      <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Escitalopram 10 mg</span><span class="d">1 comprimé · le matin · 3 renouvellements</span></span>
+      <span class="tag">En cours</span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <a class="row" href="Medicament.dc.html">
+      <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Lévothyroxine 75 µg</span><span class="d">1 comprimé · le matin · non renouvelable</span></span>
+      <span class="tag">En cours</span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <div class="row">
+      <a href="Medicament.dc.html" style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 48px">
+        <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+        <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Paracétamol 1 g</span><span class="d">1 comprimé · si besoin</span></span>
+      </a>
+      <button class="go">Commencer</button>
+    </div>
+  </div>
+  <p class="d" style="margin: 8px 24px 0">Toucher un médicament ouvre sa page : comment le prendre, stock, prises. « Commencer » apparaît quand il n'est pas encore en cours.</p>
+
+  <h2 class="sec">Informations</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="row" style="min-height: 56px"><span><span class="d" style="display: block">Source</span><span style="font-size: 16px">Saisie personnelle</span></span></div>
+  </div>
+
+  <h2 class="sec">Éléments liés · 1</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="Consultation.dc.html">
+      <span class="chipi" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Consultation généraliste</span><span class="d">Même jour</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+  </div>
+
+  <h2 class="sec">Documents</h2>
+  <div class="card" style="margin: 0 16px">
+    <button class="act"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>Joindre un PDF</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

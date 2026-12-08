@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rendez-vous à venir</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:18px 24px 8px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 14px;border-radius:24px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:#fff;border:1px solid #DCE4E0;font-size:14px;font-weight:600;color:#14211D}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.cb{width:44px;height:44px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+.cb span{width:22px;height:22px;border-radius:6px;border:2px solid #7C8984;display:flex;align-items:center;justify-content:center}
+.cb.on span{background:#0B6B58;border-color:#0B6B58;color:#fff}
+.cb .i{width:16px;height:16px;stroke-width:3}
+.done{color:#55635E;text-decoration:line-through}
+.sw{width:52px;height:32px;border-radius:16px;background:#fff;border:2px solid #7C8984;position:relative;flex:none;padding:0}
+.sw::after{content:"";position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:8px;background:#7C8984}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1290px">
+
+  <header class="bar">
+    <a class="ib" href="Main.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1"></div>
+    <a class="ib" href="SaisieRendezVous.dc.html" aria-label="Modifier"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></a>
+    <button class="ib" aria-label="Supprimer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  </header>
+
+  <section class="hero" style="background: #FCF1DC" aria-label="Rendez-vous à venir">
+    <div style="display: flex; align-items: center; gap: 10px"><span class="chipi" style="width: 40px; height: 40px; border-radius: 20px; background: #F8E3BF; color: #6B4500"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M12 14v3l2 1"/></svg></span><span style="font-size: 14px; font-weight: 700; color: #6B4500; letter-spacing: .02em">Rendez-vous · dans 6 jours</span></div>
+    <h1 style="margin: 12px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em">Endocrinologie</h1>
+    <div class="pills">
+      <span class="pill"><svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Mar. 8 déc. · 10:30</span>
+      <a class="pill" href="#" aria-label="Ouvrir la fiche de Dr Martin"><svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>Dr Martin<svg class="i" style="width: 16px; height: 16px; color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    </div>
+    <div style="margin-top: 16px"><a class="primary" href="AgendaRendezVous.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M12 13v5"/><path d="M9.5 15.5h5"/></svg>Ajouter à l'agenda</a></div>
+  </section>
+
+  <h2 class="sec">À préparer · 1 sur 3</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="Bilan.dc.html">
+      <button class="cb on" role="checkbox" aria-checked="true" aria-label="Fait : Apporter : Bilan thyroïdien"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+      <span style="flex: 1; min-width: 0"><span class="t done" style="display: block; font-weight: 500">Apporter : Bilan thyroïdien</span><span class="d">5 nov. · toucher pour l'ouvrir</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <div class="row">
+      <button class="cb" role="checkbox" aria-checked="false" aria-label="Demander si la dose doit changer"><span></span></button>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">Demander si la dose doit changer</span><span class="d">Question</span></span>
+    </div>
+    <div class="row">
+      <button class="cb" role="checkbox" aria-checked="false" aria-label="Signaler la fatigue en fin de journée"><span></span></button>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-weight: 500">Signaler la fatigue en fin de journée</span><span class="d">Question</span></span>
+    </div>
+    <div style="border-top: 1px solid #E9EFEC"><button class="act"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter une question</button></div>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="LienExistant.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Apporter un élément du carnet</a></div>
+  </div>
+
+  <h2 class="sec">À emporter, suggéré par le carnet</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="row" style="padding-left: 16px">
+      <span class="chipi" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Bilan thyroïdien</span><span class="d">5 nov. 2026</span></span>
+      <button style="height: 44px; padding: 0 12px; border: 1px solid #7C8984; border-radius: 22px; background: #fff; font-size: 14px; font-weight: 600">Ajouter</button>
+    </div>
+    <div class="row" style="padding-left: 16px">
+      <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Ordonnance · Lévothyrox 75 µg</span><span class="d">12 nov. 2026</span></span>
+      <button style="height: 44px; padding: 0 12px; border: 1px solid #7C8984; border-radius: 22px; background: #fff; font-size: 14px; font-weight: 600">Ajouter</button>
+    </div>
+  </div>
+
+  <h2 class="sec">Informations</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="fact"><span class="d" style="font-size: 14px">Motif</span><span>Contrôle à 3 mois</span></div>
+    <div class="fact"><span class="d" style="font-size: 14px">Lieu</span><span>Cabinet ou centre de santé</span></div>
+  </div>
+
+  <h2 class="sec">Éléments liés · 1</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="Consultation.dc.html" style="padding-left: 16px">
+      <span class="chipi" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v4"/><path d="M14 13h-4"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Consultation précédente</span><span class="d">12 nov. · Dr Martin</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="LienExistant.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Lier à un élément existant</a></div>
+  </div>
+
+  <p class="d" style="margin: 12px 24px 0; font-size: 14px; line-height: 20px">Après le 8 déc., ce rendez-vous devient une consultation : vous pourrez y joindre le compte rendu et l'ordonnance.</p>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1290}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
