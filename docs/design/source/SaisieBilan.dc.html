@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nouveau bilan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:22px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 12px 0 4px;gap:4px;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.hd{padding:12px 12px 4px;font-size:12px;font-weight:600;color:#55635E}
+.r{padding:6px 12px 12px}
+.r+.r{border-top:1px solid #E9EFEC}
+.nm{display:flex;align-items:center;gap:8px;min-height:44px}
+.box{height:48px;border:1px solid #7C8984;border-radius:10px;background:#fff;padding:0 10px;font-size:16px;width:100%;min-width:0;text-align:right}
+.box.u{text-align:left}
+.box.on{border:2px solid #0B6B58}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;font-size:13px;font-weight:600;flex:none}
+.hi{background:#FCEBE1;color:#B3400E}
+.ok{background:#EAF1EE;color:#14211D}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:8px 8px 0}
+.dash{border:1px dashed #0B6B58;border-radius:16px;background:none;color:#0B6B58;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1320px">
+
+  <header class="bar">
+    <a class="ib" style="width: 48px; height: 48px" href="Bilan.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
+    <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouveau bilan</h1>
+    <a class="save" href="Bilan.dc.html">Enregistrer</a>
+  </header>
+
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 12px 16px 24px">
+    <div class="f"><label for="nom">Nom du bilan</label><input class="in" id="nom" value="Bilan annuel"></div>
+    <div class="f"><label for="date">Date du prélèvement</label><input class="in" id="date" value="12/11/2026"></div>
+
+    <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px">
+      <h2 style="margin: 0 0 0 8px; flex: 1; font-size: 18px; line-height: 24px; font-weight: 700">Résultats · 5</h2>
+      <button style="height: 44px; padding: 0 14px; border: 1px solid #0B6B58; border-radius: 22px; background: none; font-size: 14px; font-weight: 600; color: #0B6B58">Bilan type</button>
+    </div>
+
+    <section class="card" aria-label="Résultats">
+      <div class="grid hd" aria-hidden="true"><span>Valeur</span><span>Unité</span><span>Norme min</span><span>Norme max</span></div>
+
+      <div class="r" role="group" aria-label="Ferritine">
+        <div class="nm"><span class="t" style="flex: 1">Ferritine</span><span class="tag hi"><svg class="i" style="width: 14px; height: 14px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Élevé</span><button class="ib" aria-label="Options de Ferritine"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box" value="250" inputmode="decimal" aria-label="Valeur"><input class="box u" value="µg/L" aria-label="Unité"><input class="box" value="30" inputmode="decimal" aria-label="Norme min"><input class="box" value="200" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+      <div class="r" role="group" aria-label="Hémoglobine">
+        <div class="nm"><span class="t" style="flex: 1">Hémoglobine</span><span class="tag ok">Normal</span><button class="ib" aria-label="Options de Hémoglobine"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box" value="14,2" inputmode="decimal" aria-label="Valeur"><input class="box u" value="g/dL" aria-label="Unité"><input class="box" value="13" inputmode="decimal" aria-label="Norme min"><input class="box" value="17" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+      <div class="r" role="group" aria-label="CRP">
+        <div class="nm"><span class="t" style="flex: 1">CRP</span><span class="tag ok">Normal</span><button class="ib" aria-label="Options de CRP"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box" value="&lt; 0,5" aria-label="Valeur, inférieure à 0,5"><input class="box u" value="mg/L" aria-label="Unité"><input class="box" placeholder="–" aria-label="Norme min"><input class="box" value="5" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+      <div class="r" role="group" aria-label="TSH">
+        <div class="nm"><span class="t" style="flex: 1">TSH</span><button class="ib" aria-label="Options de TSH"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box on" value="2,1" inputmode="decimal" aria-label="Valeur"><input class="box u" value="mUI/L" aria-label="Unité"><input class="box" inputmode="decimal" aria-label="Norme min"><input class="box" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+      <div class="r" role="group" aria-label="Sérologie toxoplasmose">
+        <div class="nm"><span class="t" style="flex: 1">Sérologie toxoplasmose (IgG)</span><button class="ib" aria-label="Options de Sérologie toxoplasmose"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <select class="box u" aria-label="Résultat, positif ou négatif"><option>Négatif</option><option>Positif</option></select>
+      </div>
+    </section>
+
+    <button class="dash" style="height: 52px; justify-content: center; border-style: solid"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter une analyse</button>
+    <p class="d" style="margin: -4px 8px 0">« Suivant » du clavier passe Valeur, Unité, Min, Max, puis à l'analyse suivante. Le menu ⋮ renomme, passe en positif / négatif ou en texte, choisit « Valeur inférieure à… » et supprime la ligne.</p>
+
+    <h2 class="sec">Document</h2>
+    <button class="dash" style="height: 64px; padding: 0 16px; text-align: left"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span><span style="display: block">Joindre le compte rendu en PDF</span><span class="d" style="font-weight: 400">Facultatif</span></span></button>
+
+    <h2 class="sec">Dossiers</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button class="dash" style="height: 44px; padding: 0 14px; border-radius: 22px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter à un dossier</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1320}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

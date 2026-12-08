@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Saisie d'une grossesse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F0DDB4;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6B4500;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#D6EEE7;color:#0A4A3D}
+.st.rdv{background:#FCF1DC;color:#6B4500}
+.st.book{background:#fff;border:2px dashed #B7791F;color:#6B4500}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FCF1DC;color:#6B4500;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 900px">
+
+  <header class="bar" style="padding: 0 16px 0 8px">
+    <a class="ib" href="Carnet.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
+    <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Grossesse</h1>
+    <a class="save" href="Grossesse.dc.html">Enregistrer</a>
+  </header>
+
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 0">
+    <div class="f" role="group" aria-labelledby="lk"><span class="lab" id="lk">Je connais</span>
+      <div class="seg">
+        <button class="on" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Dernières règles</button>
+        <button aria-pressed="false">Début de grossesse</button>
+        <button aria-pressed="false">Terme prévu</button>
+      </div>
+    </div>
+
+    <div class="f"><label for="ddr">Premier jour des dernières règles</label>
+      <div style="position: relative"><input class="in" id="ddr" value="30/06/2026" inputmode="numeric" aria-describedby="hd" style="padding-right: 52px"><span style="position: absolute; right: 2px; top: 2px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; color: #55635E"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></span></div>
+      <span class="d" id="hd">La date pourra être corrigée après l'échographie du 1er trimestre.</span>
+    </div>
+
+    <div style="background: #FCF1DC; border-radius: 16px; padding: 4px 16px" role="status" aria-label="Dates calculées">
+      <div class="fact" style="padding: 12px 0; border-color: #EBD9B0"><span class="d" style="font-size: 14px; color: #4E3A12">Début de grossesse</span><span>14 juil. 2026</span></div>
+      <div class="fact" style="padding: 12px 0; border-color: #EBD9B0"><span class="d" style="font-size: 14px; color: #4E3A12">Terme prévu</span><span>14 avr. 2027</span></div>
+      <div class="fact" style="padding: 12px 0; border-color: #EBD9B0"><span class="d" style="font-size: 14px; color: #4E3A12">Aujourd'hui</span><span>22 SA + 1 j · 5e mois</span></div>
+    </div>
+
+    <div class="f" role="group" aria-labelledby="lb"><span class="lab" id="lb">Nombre de bébés</span>
+      <div class="seg">
+        <button class="on" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>1</button>
+        <button aria-pressed="false">2</button>
+        <button aria-pressed="false">3 ou plus</button>
+      </div>
+    </div>
+
+    <div class="f"><label for="pro">Suivie par <span style="font-weight: 400; color: #55635E">(facultatif)</span></label>
+      <input class="in" id="pro" value="Mme Petit, sage-femme">
+    </div>
+
+    <div class="f"><label for="no">Notes <span style="font-weight: 400; color: #55635E">(facultatif)</span></label>
+      <textarea class="in" id="no" style="height: 96px; padding: 12px 14px; resize: none"></textarea>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

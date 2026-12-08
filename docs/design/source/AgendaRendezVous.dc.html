@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ajouter à l'agenda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:18px 24px 8px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 14px;border-radius:24px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:#fff;border:1px solid #DCE4E0;font-size:14px;font-weight:600;color:#14211D}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.cb{width:44px;height:44px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+.cb span{width:22px;height:22px;border-radius:6px;border:2px solid #7C8984;display:flex;align-items:center;justify-content:center}
+.cb.on span{background:#0B6B58;border-color:#0B6B58;color:#fff}
+.cb .i{width:16px;height:16px;stroke-width:3}
+.done{color:#55635E;text-decoration:line-through}
+.sw{width:52px;height:32px;border-radius:16px;background:#fff;border:2px solid #7C8984;position:relative;flex:none;padding:0}
+.sw::after{content:"";position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:8px;background:#7C8984}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px; background: #8A928F">
+  <header class="bar" style="opacity: .5" aria-hidden="true">
+    <span class="ib"><svg class="i" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+  </header>
+  <section class="hero" style="background: #E8DFCD; opacity: .6" aria-hidden="true">
+    <div style="font-size: 14px; font-weight: 700; color: #6B4500">Rendez-vous · dans 6 jours</div>
+    <div style="margin-top: 12px; font-size: 26px; line-height: 32px; font-weight: 700">Endocrinologie</div>
+  </section>
+  <section style="margin-top: auto; background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -8px 24px rgba(20,33,29,.14); padding: 8px 16px 20px" aria-label="Ajouter à l'agenda">
+    <div style="width: 32px; height: 4px; border-radius: 2px; background: #7C8984; margin: 4px auto 12px"></div>
+    <h2 style="margin: 0 8px 4px; font-size: 18px; line-height: 24px; font-weight: 700">Ajouter à l'agenda</h2>
+    <p class="d" style="margin: 0 8px 8px; font-size: 14px; line-height: 20px">L'agenda du téléphone s'ouvre avec ces informations ; vous validez l'événement dans l'agenda.</p>
+    <div class="fact" style="padding: 10px 8px"><span class="d" style="font-size: 14px">Titre</span><span>Rendez-vous Dr Martin</span></div>
+    <div class="fact" style="padding: 10px 8px"><span class="d" style="font-size: 14px">Quand</span><span>Mar. 8 déc., 10:30 à 11:00</span></div>
+    <div class="fact" style="padding: 10px 8px"><span class="d" style="font-size: 14px">Lieu</span><span>12 rue des Lilas, Lyon</span></div>
+    <div style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px; border-top: 1px solid #E9EFEC">
+      <label for="sw-motif" style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Ajouter le motif et la liste à préparer</span><span class="d">Votre agenda peut être synchronisé en ligne : laissez désactivé pour n'y mettre aucune donnée de santé.</span></label>
+      <button class="sw" id="sw-motif" role="switch" aria-checked="false"></button>
+    </div>
+    <div style="margin-top: 8px"><a class="primary" href="RendezVous.dc.html">Ouvrir l'agenda</a></div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

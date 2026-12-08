@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réglages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1940px">
+
+  <header class="bar"><a class="ib" href="Main.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1>Réglages</h1></header>
+
+  <h2 class="sec" style="padding-top: 8px">Sauvegarde et données</h2>
+  <section class="card" aria-label="Sauvegarde et données">
+    <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px">
+      <div style="display: flex; gap: 16px; align-items: center"><svg class="i ico" style="color: #B3400E" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><span style="flex: 1; min-width: 0"><span class="t">Dernière sauvegarde il y a 32 jours</span><span class="d">65 modifications depuis</span></span></div>
+      <button class="pill" style="margin-left: 40px; align-self: flex-start; border: 0; background: #0B6B58; color: #fff">Sauvegarder maintenant</button>
+    </div>
+    <a href="Exporter.dc.html" class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span style="flex: 1; min-width: 0"><span class="t">Exporter</span><span class="d">Résumé de santé, carnet détaillé, FHIR, CSV ou ZIP</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span style="flex: 1; min-width: 0"><span class="t">Restaurer une sauvegarde</span><span class="d">Remplace le contenu du coffre par un fichier .csbk</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3 3-3-3"/></svg><span style="flex: 1; min-width: 0"><span class="t">Importer un fichier FHIR</span><span class="d">Données JSON d'un autre logiciel de santé</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </section>
+
+  <h2 class="sec">Sécurité</h2>
+  <section class="card" aria-label="Sécurité">
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span style="flex: 1; min-width: 0"><span class="t">Verrouillage automatique</span><span class="d">Après 5 minutes hors de l'application</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15v2"/><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span style="flex: 1; min-width: 0"><span class="t">Verrouiller maintenant</span><span class="d">Le déverrouillage Android sera demandé</span></span></button>
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span style="flex: 1; min-width: 0"><span class="t">Verrouillage du téléphone</span><span class="d">Code, schéma ou empreinte, dans les réglages Android</span></span></button>
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg><span style="flex: 1; min-width: 0"><span class="t">Captures d'écran</span><span class="d">Bloquées : l'aperçu des applications récentes reste masqué</span></span><span style="width: 52px; height: 32px; border-radius: 16px; border: 2px solid #7C8984; background: #EAF1EE; display: flex; align-items: center; padding: 0 6px; flex: none" role="switch" aria-checked="false" aria-label="Autoriser les captures d'écran"><span style="width: 16px; height: 16px; border-radius: 8px; background: #7C8984"></span></span></button>
+  </section>
+
+  <h2 class="sec">Rappels de médicaments</h2>
+  <section class="card" aria-label="Rappels de médicaments">
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg><span style="flex: 1; min-width: 0"><span class="t">Notifications</span><span class="d">Autorisées</span></span></button>
+    <div class="row" style="flex-wrap: wrap; row-gap: 4px; padding-bottom: 12px"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg><span style="flex: 1; min-width: 0"><span class="t">Heure exacte</span><span class="d">Approximative : un rappel peut arriver en retard</span></span><span style="flex-basis: 100%; padding-left: 40px"><button class="pill" style="border: 1px solid #7C8984; background: #fff; color: #0A4A3D">Autoriser</button></span></div>
+  </section>
+
+  <h2 class="sec">Health Connect</h2>
+  <section class="card" aria-label="Health Connect">
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span style="flex: 1; min-width: 0"><span class="t">Associé à Camille Martin</span><span class="d">8 types lus, 3 écrits · dernier échange à 09:12</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </section>
+
+  <h2 class="sec">Affichage</h2>
+  <section class="card" aria-label="Affichage" style="padding: 16px">
+    <span class="t" style="margin-bottom: 10px">Thème</span>
+    <div style="display: flex; height: 48px; border: 1px solid #7C8984; border-radius: 24px; overflow: hidden" role="group" aria-label="Thème">
+      <button style="flex: 1; border: 0; background: none; font-size: 15px; font-weight: 500" aria-pressed="false">Clair</button>
+      <button style="flex: 1; border: 0; border-left: 1px solid #7C8984; background: none; font-size: 15px; font-weight: 500" aria-pressed="false">Sombre</button>
+      <button style="flex: 1; border: 0; border-left: 1px solid #7C8984; background: #D6EEE7; color: #0A4A3D; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Système</button>
+    </div>
+  </section>
+
+  <h2 class="sec">Unités</h2>
+  <section class="card" aria-label="Unités" style="padding: 16px">
+    <span class="t" style="margin-bottom: 10px">Glycémie</span>
+    <div style="display: flex; height: 48px; border: 1px solid #7C8984; border-radius: 24px; overflow: hidden" role="group" aria-label="Unité de la glycémie">
+      <button style="flex: 1; border: 0; background: #D6EEE7; color: #0A4A3D; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>g/L</button>
+      <button style="flex: 1; border: 0; border-left: 1px solid #7C8984; background: none; font-size: 15px; font-weight: 500" aria-pressed="false">mg/dL</button>
+      <button style="flex: 1; border: 0; border-left: 1px solid #7C8984; background: none; font-size: 15px; font-weight: 500" aria-pressed="false">mmol/L</button>
+    </div>
+    <span class="t" style="margin: 16px 0 10px; border-top: 0">Tension artérielle</span>
+    <div style="display: flex; height: 48px; border: 1px solid #7C8984; border-radius: 24px; overflow: hidden" role="group" aria-label="Unité de la tension">
+      <button style="flex: 1; border: 0; background: #D6EEE7; color: #0A4A3D; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>mmHg</button>
+      <button style="flex: 1; border: 0; border-left: 1px solid #7C8984; background: none; font-size: 15px; font-weight: 500" aria-pressed="false">cmHg</button>
+    </div>
+    <span class="d" style="margin-top: 12px; border-top: 0">Au départ, les unités du pays réglé sur le téléphone. Le carnet garde les mêmes valeurs : seules la saisie et la lecture changent (12,5 / 8 cmHg s'écrit 125 / 80 mmHg).</span>
+  </section>
+
+  <h2 class="sec">À propos</h2>
+  <section class="card" aria-label="À propos">
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span style="flex: 1; min-width: 0"><span class="t">Confidentialité</span><span class="d">Ce que l'application fait de vos données</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <a href="Bienvenue.dc.html" class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg><span style="flex: 1; min-width: 0"><span class="t">Revoir la présentation</span><span class="d">Bienvenue, rappels et Health Connect</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <button class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span style="flex: 1; min-width: 0"><span class="t">Version</span><span class="d">Numéro de build 52</span></span><span class="v"><b style="color: #14211D; font-size: 17px">1.4.0</b></span></button>
+  </section>
+  <p class="d" style="margin: 12px 24px 24px">Données chiffrées sur ce téléphone, sans compte ni serveur.</p>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1940}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

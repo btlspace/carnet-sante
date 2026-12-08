@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ajouter au carnet : scanner</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;margin:0 16px;padding:12px 16px;border-radius:16px;background:#EAF1EE;font-size:14px;line-height:20px;color:#14211D}
+.chk{width:20px;height:20px;border-radius:4px;background:#0B6B58;display:flex;align-items:center;justify-content:center;flex:none}
+.chk svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.chk.off{background:none;border:2px solid #55635E}
+.n{font-size:15px;color:#55635E;min-width:20px;text-align:right}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px">
+  <header class="bar" style="padding: 0 4px 0 16px"><span style="display: flex; align-items: center; gap: 10px; flex: 1"><span class="av">CM</span><span style="font-size: 15px; font-weight: 600">Camille Martin</span></span></header>
+  <div style="position: absolute; inset: 0; background: rgba(20, 33, 29, 0.48)" aria-hidden="true"></div>
+  <section role="dialog" aria-label="Ajouter au carnet" style="position: absolute; left: 0; right: 0; bottom: 0; top: 96px; background: #fff; border-radius: 28px 28px 0 0; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 12px">
+    <span style="width: 32px; height: 4px; border-radius: 2px; background: #7C8984; margin: 12px auto 4px" aria-hidden="true"></span>
+    <span style="font-size: 22px; line-height: 28px; font-weight: 600">Ajouter au carnet</span>
+    <div style="display: flex; gap: 12px">
+      <button style="flex: 1; border: 0; border-radius: 16px; background: #D6EEE7; color: #0A4A3D; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left"><svg class="i" style="width:32px;height:32px" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg><span class="t">Importer un PDF</span><span class="d" style="color: #0A4A3D">Compte rendu, ordonnance, résultats</span></button>
+      <a href="QrScanner.dc.html" style="flex: 1; border-radius: 16px; background: #D6EEE7; color: #0A4A3D; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px"><svg class="i" style="width:32px;height:32px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span class="t">Scanner un QR code</span><span class="d" style="color: #0A4A3D">Certificat de vaccination, résumé de santé</span></a>
+    </div>
+    <div style="border: 1px solid #DCE4E0; border-radius: 16px; min-height: 64px; display: flex; align-items: center; padding: 12px; gap: 12px"><span class="av" style="width: 36px; height: 36px">RDV</span><span><span style="font-size: 16px">Rendez-vous à venir</span><span class="d">Pour le préparer et l'ajouter à l'agenda</span></span></div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+      <div style="border: 1px solid #DCE4E0; border-radius: 16px; min-height: 64px; padding: 12px; display: flex; align-items: center">Consultation</div>
+      <div style="border: 1px solid #DCE4E0; border-radius: 16px; min-height: 64px; padding: 12px; display: flex; align-items: center">Ordonnance</div>
+      <div style="border: 1px solid #DCE4E0; border-radius: 16px; min-height: 64px; padding: 12px; display: flex; align-items: center">Vaccin</div>
+      <div style="border: 1px solid #DCE4E0; border-radius: 16px; min-height: 64px; padding: 12px; display: flex; align-items: center">Allergie</div>
+    </div>
+    <span class="d">Les autres rubriques suivent, comme aujourd'hui.</span>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

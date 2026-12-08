@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Système de design Carnet santé</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0 0 12px}
+.sw{display:flex;align-items:center;gap:12px;padding:10px 16px}
+.sw+.sw{border-top:1px solid #E9EFEC}
+.sw i{width:44px;height:44px;border-radius:12px;border:1px solid #DCE4E0;flex:none}
+.sw code{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#55635E;width:76px}
+.ty{display:flex;align-items:baseline;gap:16px;padding:12px 16px}
+.ty+.ty{border-top:1px solid #E9EFEC}
+.ty .d{width:150px;flex:none}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;background:#FCEBE1;color:#B3400E;font-size:13px;font-weight:600}
+.tag .i{width:14px;height:14px;stroke-width:2.4}
+.rng{position:relative;height:6px;border-radius:3px;background:#E3EAE7}
+.rng i{position:absolute;top:0;bottom:0;border-radius:3px;background:#2E8B76}
+.rng b{position:absolute;top:-4px;width:14px;height:14px;margin-left:-7px;border-radius:7px;border:2px solid #fff;background:#B3400E}
+.seg{display:flex;height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.chip{height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;gap:6px}
+.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%}
+.cp{padding:16px;display:flex;flex-direction:column;gap:10px}
+.cp+.cp{border-top:1px solid #E9EFEC}
+.rule{display:flex;gap:12px;padding:11px 16px}
+.rule+.rule{border-top:1px solid #E9EFEC}
+.rule b{width:24px;height:24px;border-radius:12px;background:#D6EEE7;color:#0A4A3D;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+.rule span{font-size:15px;line-height:22px}
+.cat{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.cat span.b{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px;font-weight:700}
+.dash{border:1px dashed #0B6B58;border-radius:16px;background:none;color:#0B6B58;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.box{height:48px;border:1px solid #7C8984;border-radius:10px;background:#fff;padding:0 10px;font-size:16px;width:100%;min-width:0;text-align:right}
+</style>
+</helmet>
+<div class="s" style="width: 1100px; height: 3760px; padding: 48px">
+
+  <div style="display: flex; align-items: flex-end; gap: 24px; margin-bottom: 32px">
+    <div style="flex: 1">
+      <h1 style="margin: 0; font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -0.02em">Système de design de Carnet santé</h1>
+    </div>
+    <p style="margin: 0; width: 480px; font-size: 16px; line-height: 24px; color: #55635E">Un carnet calme, où la couleur est réservée à ce qui demande de l'attention. Toute modification de design commence dans cette maquette, puis le code suit. Mis à jour le 3 décembre 2026 : passe de design « impeccable » (règles 3, 23, 24 et 25, Accueil sombre). 4 décembre : widgets et raccourcis (règle 27), mode démo (règle 29).</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+
+    <div style="display: flex; flex-direction: column; gap: 28px">
+      <section>
+        <h2 class="sec">Couleurs</h2>
+        <div class="card">
+          <div class="sw"><i style="background: #F4F7F5"></i><span style="flex: 1"><span class="t" style="display: block">Fond</span><span class="d">Arrière-plan des écrans</span></span><code>#F4F7F5</code></div>
+          <div class="sw"><i style="background: #FFFFFF"></i><span style="flex: 1"><span class="t" style="display: block">Surface</span><span class="d">Cartes, champs, barre de navigation</span></span><code>#FFFFFF</code></div>
+          <div class="sw"><i style="background: #14211D"></i><span style="flex: 1"><span class="t" style="display: block">Encre</span><span class="d">Texte et valeurs · contraste 15,4:1</span></span><code>#14211D</code></div>
+          <div class="sw"><i style="background: #55635E"></i><span style="flex: 1"><span class="t" style="display: block">Encre secondaire</span><span class="d">Dates, normes, aides · 5,8:1</span></span><code>#55635E</code></div>
+          <div class="sw"><i style="background: #0B6B58"></i><span style="flex: 1"><span class="t" style="display: block">Vert sapin</span><span class="d">Actions et liens · 6,4:1 sur blanc</span></span><code>#0B6B58</code></div>
+          <div class="sw"><i style="background: #D6EEE7"></i><span style="flex: 1"><span class="t" style="display: block">Vert clair</span><span class="d">Sélection, avatar, dossier en puce · texte #0A4A3D</span></span><code>#D6EEE7</code></div>
+          <div class="sw"><i style="background: #B3400E"></i><span style="flex: 1"><span class="t" style="display: block">Rouille</span><span class="d">Hors normes, allergie grave, stock bas · 5,7:1</span></span><code>#B3400E</code></div>
+          <div class="sw"><i style="background: #FCEBE1"></i><span style="flex: 1"><span class="t" style="display: block">Rouille clair</span><span class="d">Carte « À surveiller », étiquettes d'alerte</span></span><code>#FCEBE1</code></div>
+          <div class="sw"><i style="background: #7C8984"></i><span style="flex: 1"><span class="t" style="display: block">Contour de champ</span><span class="d">Bordure des contrôles · 3,6:1</span></span><code>#7C8984</code></div>
+        </div>
+        <p class="d" style="margin: 8px 4px 0">Thème sombre : mêmes rôles, valeurs de Theme.kt (Dark) ; voir l'écran « Accueil, thème sombre » (règle 24). Le thème se choisit dans Réglages, section Affichage : Clair, Sombre ou Système (par défaut).</p>
+      </section>
+
+      <section>
+        <h2 class="sec">Pastilles de catégorie · fond et icône</h2>
+        <div class="card" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px 0">
+          <div class="cat"><span class="b" style="background: #CDEFE6; color: #0B5147">Aa</span><span class="d" style="color: #14211D">Mesure, activité</span></div>
+          <div class="cat"><span class="b" style="background: #D6E7FA; color: #1D4A73">Aa</span><span class="d" style="color: #14211D">Biologie, examen</span></div>
+          <div class="cat"><span class="b" style="background: #E6DEF8; color: #4A3B7A">Aa</span><span class="d" style="color: #14211D">Traitement, ordonnance, sommeil</span></div>
+          <div class="cat"><span class="b" style="background: #FBDAD6; color: #8C1D18">Aa</span><span class="d" style="color: #14211D">Allergie, tension, cœur</span></div>
+          <div class="cat"><span class="b" style="background: #DCEDC8; color: #2E5212">Aa</span><span class="d" style="color: #14211D">Vaccin, pas, séances</span></div>
+          <div class="cat"><span class="b" style="background: #F8E3BF; color: #6B4500">Aa</span><span class="d" style="color: #14211D">Antécédent, consultation, humeur</span></div>
+          <div class="cat"><span class="b" style="background: #E2E6E4; color: #3F4946">Aa</span><span class="d" style="color: #14211D">Document, autre</span></div>
+          <div class="cat"><span class="b" style="background: #EAF1EE; color: #0B6B58">Aa</span><span class="d" style="color: #14211D">Prise de médicament</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="sec">Typographie · Figtree, chiffres tabulaires</h2>
+        <div class="card">
+          <div class="ty"><span class="d">Valeur vedette · 44 / 700</span><span style="font-size: 44px; line-height: 48px; font-weight: 700; letter-spacing: -0.02em">1,12 g/L</span></div>
+          <div class="ty"><span class="d">Titre d'onglet · 28 / 700</span><span style="font-size: 28px; line-height: 36px; font-weight: 700">Bonjour Camille</span></div>
+          <div class="ty"><span class="d">Titre de barre · 20 / 700</span><span style="font-size: 20px; line-height: 26px; font-weight: 700">Glycémie à jeun</span></div>
+          <div class="ty"><span class="d">Ligne · 16 / 600</span><span class="t">Cholestérol LDL</span></div>
+          <div class="ty"><span class="d">Détail · 13 / 400</span><span class="d" style="width: auto">12 nov. 2026 · 2 résultats</span></div>
+          <div class="ty"><span class="d">Section · 15 / 700</span><span style="font-size: 15px; line-height: 20px; font-weight: 700; color: #55635E">À surveiller</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 28px">
+      <section>
+        <h2 class="sec">Composants</h2>
+        <div class="card">
+          <div class="cp">
+            <span class="d">Boutons · hauteur 44 à 56, zone touchable 48 au moins</span>
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+              <button style="height: 56px; padding: 0 20px 0 16px; border: 0; border-radius: 16px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter</button>
+              <button style="height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #0B6B58; color: #fff; font-size: 15px; font-weight: 600">Enregistrer</button>
+              <button style="height: 44px; padding: 0 14px; border: 1px solid #0B6B58; border-radius: 22px; background: none; font-size: 14px; font-weight: 600; color: #0B6B58">Bilan type</button>
+              <button style="height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: #0B6B58; color: #fff; font-size: 14px; font-weight: 600">Pris</button>
+              <button style="height: 44px; padding: 0 12px; border: 1px solid #7C8984; border-radius: 22px; background: #fff; font-size: 14px; font-weight: 600">Pas pris</button>
+            </div>
+          </div>
+          <div class="cp">
+            <span class="d">Étiquettes d'état · toujours un mot et une icône, jamais la couleur seule</span>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+              <span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Élevé</span>
+              <span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>Bas</span>
+              <span class="tag" style="background: #EAF1EE; color: #14211D; padding: 0 8px">Normal</span>
+              <span class="tag" style="padding: 0 8px">Stock bas</span>
+              <span class="tag" style="background: #D6EEE7; color: #0A4A3D; padding: 0 8px">En cours</span>
+              <span class="tag" style="background: #EAF1EE; color: #14211D; padding: 0 8px">Terminé</span>
+            </div>
+          </div>
+          <div class="cp">
+            <span class="d">Barre de norme · la zone verte est la norme du laboratoire, le point est le résultat</span>
+            <div style="display: flex; align-items: center; gap: 16px">
+              <span class="t" style="flex: none">Glycémie à jeun</span>
+              <span class="rng" style="flex: 1" role="img" aria-label="1,12 g/L, au-dessus de la norme 0,70 à 1,05"><i style="left: 25%; width: 43.75%"></i><b style="left: 77.5%"></b></span>
+              <span class="v" style="color: #B3400E">1,12 g/L</span>
+            </div>
+          </div>
+          <div class="cp">
+            <span class="d">Choix unique · coche sur l'option active</span>
+            <div class="seg" role="group" aria-label="Exemple de choix unique"><button class="on" aria-pressed="true"><svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>En cours</button><button aria-pressed="false">Terminé</button><button aria-pressed="false">Arrêté</button></div>
+            <div style="display: flex; gap: 8px"><button class="chip on" aria-pressed="true"><svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Le matin</button><button class="chip" aria-pressed="false">Le soir</button><button class="chip" aria-pressed="false">Si besoin</button></div>
+          </div>
+          <div class="cp">
+            <label for="ex" style="font-size: 13px; font-weight: 600">Champ · libellé toujours visible au-dessus</label>
+            <input class="in" id="ex" value="Lévothyroxine 75 µg">
+          </div>
+          <div class="cp">
+            <span class="d">Ligne de résultats · quatre cases de même taille : Valeur, Unité, Norme min, Norme max</span>
+            <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><input class="box" value="250" aria-label="Valeur"><input class="box" style="text-align: left" value="µg/L" aria-label="Unité"><input class="box" value="30" aria-label="Norme min"><input class="box" value="200" aria-label="Norme max"></div>
+          </div>
+          <div class="cp">
+            <span class="d">Document facultatif et dossiers en puces</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button class="dash" style="height: 44px; padding: 0 14px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>Joindre un PDF (facultatif)</button>
+              <span style="height: 44px; border-radius: 22px; padding: 0 14px; background: #D6EEE7; color: #0A4A3D; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center">Thyroïde ✕</span>
+              <button class="dash" style="height: 44px; padding: 0 14px; border-radius: 22px">+ Ajouter à un dossier</button>
+            </div>
+          </div>
+          <div class="cp">
+            <span class="d">Retour visuel · chaque action répond tout de suite</span>
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px; font-size: 13px; color: #55635E" role="status"><svg class="i" style="width: 16px; height: 16px; color: #0B6B58" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>Enregistrement…</div>
+              <div style="display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 8px 0 16px; border-radius: 12px; background: #263330; color: #fff; font-size: 15px" role="status"><svg class="i" style="width: 20px; height: 20px; color: #8FD9C4" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><span style="flex: 1">Mesure enregistrée</span><button style="height: 44px; padding: 0 12px; border: 0; background: none; color: #8FD9C4; font-size: 14px; font-weight: 600">Voir</button></div>
+              <div style="display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-radius: 12px; background: #FCEBE1; color: #5C3A2A; font-size: 15px" role="alert"><svg class="i" style="width: 20px; height: 20px; color: #B3400E" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>Enregistrement impossible : réessayez.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section style="margin-top: 32px">
+    <h2 class="sec">Règles</h2>
+    <div class="card" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+      <div>
+        <div class="rule"><b>1</b><span>La couleur rouille signale seulement un résultat hors normes, une allergie grave, un stock bas ou une alerte « À surveiller ».</span></div>
+        <div class="rule"><b>2</b><span>Une valeur n'apparaît jamais sans son unité, ni un écart sans la norme du laboratoire.</span></div>
+        <div class="rule"><b>3</b><span>Zones tactiles de 48 dp minimum (Material 3), 8 entre deux cibles ; un bouton peut paraître plus petit si sa zone touchable atteint 48. Rayons de 10 (cases), 12 (champs), 16 (tuiles), 20 (cartes) et 22 à 24 (pastilles).</span></div>
+        <div class="rule"><b>4</b><span>Espacements sur une grille de 4 : 8, 12, 16, 24. Marges d'écran de 16.</span></div>
+        <div class="rule"><b>5</b><span>Trois onglets : Accueil (aujourd'hui), Suivi (dans le temps), Carnet (le dossier). L'app s'ouvre sur l'Accueil ; le retour depuis Suivi ou Carnet y ramène.</span></div>
+        <div class="rule"><b>6</b><span>Une seule barre en haut. Sur les trois onglets, la même barre : profil à gauche, puis recherche, export et cadenas à droite (l'export de l'Accueil est celui du carnet). Sur une page ouverte : retour, titre, actions ; ni profil ni cadenas.</span></div>
+        <div class="rule"><b>7</b><span>La recherche transforme la barre elle-même en champ ; les résultats arrivent pendant la frappe.</span></div>
+        <div class="rule"><b>8</b><span>Ce qui demande une action va dans « À surveiller » sur l'Accueil : une carte, une ligne par alerte, 4 au plus. Une section vide disparaît.</span></div>
+        <div class="rule"><b>9</b><span>Profil : initiales ou icône choisie. Un profil animal n'a ni humeur ni sommeil, et ses propres médicaments et soignants.</span></div>
+        <div class="rule"><b>10</b><span>Formulaire plein écran : fermer à gauche, Enregistrer à droite. Le clavier ne cache jamais le champ ; le premier retour ferme seulement le clavier.</span></div>
+        <div class="rule"><b>11</b><span>Un PDF est toujours facultatif : Enregistrer n'en dépend jamais. Les dossiers se choisissent en puces, jamais en cases à cocher.</span></div>
+        <div class="rule"><b>12</b><span>Des éléments reliés et datés du même jour forment un seul bloc dans l'historique.</span></div>
+        <div class="rule"><b>13</b><span>Cette maquette est la référence : on la modifie d'abord, le code suit, et une PR qui change l'interface cite l'écran de la maquette.</span></div>
+        <div class="rule"><b>14</b><span>Un seul bouton flottant « Ajouter » en bas à droite de Suivi et de Carnet ; aucune icône d'action sous la barre. L'Accueil ajoute par quatre boutons de même taille.</span></div>
+        <div class="rule"><b>15</b><span>Chaque action répond tout de suite : bandeau « Enregistrement… » sous la barre pendant le travail, confirmation brève une fois fini, erreur en rouille avec quoi faire. Aucun écran figé sans explication.</span></div>
+        <div class="rule"><b>16</b><span>Hiérarchie : titre d'onglet, puis sections espacées de 24, puis cartes espacées de 8 à 12. Une action principale par écran, pleine ; les autres en contour ou en texte.</span></div>
+      </div>
+      <div style="border-left: 1px solid #E9EFEC">
+        <div class="rule"><b>17</b><span>L'humeur se note d'un toucher sur un visage, enregistrée aussitôt ; « Ajouter des détails » ouvre ensuite le formulaire complet.</span></div>
+        <div class="rule"><b>18</b><span>Un nom qui a sa fiche (médicament, soignant, établissement) s'ouvre là où il est affiché, avec un chevron. Aucune section ne répète en lien ce qui est déjà à l'écran.</span></div>
+        <div class="rule"><b>19</b><span>Page de détail : flèche de retour, Modifier et Supprimer dans la barre, sans titre. En tête, un bandeau teinté de la couleur de la catégorie : pastille et nature, titre en 26, puis la date, le soignant (qui ouvre sa fiche), les PDF et les liens en pastilles. Le texte rédigé (conclusion, notes) se lit dans sa propre carte ; les faits courts tiennent sur une ligne, libellé à gauche, valeur à droite ; rien du bandeau n'est répété plus bas. La page entre en glissant depuis le côté ; un formulaire monte depuis le bas.</span></div>
+        <div class="rule"><b>20</b><span>Liste d'une rubrique : un champ de recherche, puis le tri (plus récentes, plus anciennes, par soignant) et des filtres en puces (soignants de la rubrique, « Avec PDF »). Une carte par année ; chaque ligne a un pavé de date à la couleur de la catégorie, le titre, le soignant et le détail, puis ses pastilles (PDF, liés).</span></div>
+        <div class="rule"><b>21</b><span>Lier à un élément existant : d'abord « Suggestions », chacune avec sa raison en vert (lié au même élément, même jour, date proche, même soignant, même dossier), puis « Tout le carnet ». Les liens ne se propagent jamais tout seuls : un élément lié à B n'est que suggéré pour A.</span></div>
+        <div class="rule"><b>22</b><span>Rendez-vous à venir : une consultation datée d'aujourd'hui ou plus tard, « pris » (date connue) ou « à prendre » (seulement un délai, facultatif). Sur l'Accueil, « À venir » montre les 3 prochains, pavé de date ambre, ou pavé pointillé avec un téléphone pour un rendez-vous à prendre, et son en-tête porte « + Rendez-vous » ; sans rendez-vous, la section se réduit à cette action. Sur la page d'un rendez-vous pris, « Ajouter à l'agenda » est l'action principale (titre, date et lieu seulement, sauf si l'on ajoute le motif et la liste) ; sur celle d'un rendez-vous à prendre, ce sont le site et le téléphone de la fiche du soignant, puis « C'est pris : indiquer la date ». « Apporter un élément du carnet » ajoute un point à préparer lié à l'élément, qui s'ouvre d'un toucher. Une fois la date passée, un rendez-vous pris redevient une consultation à compléter ; un rendez-vous à prendre reste à prendre, signalé en retard.</span></div>
+        <div class="rule"><b>23</b><span>Titres de section en casse de phrase, 15 / 700, encre secondaire ; jamais en capitales espacées (moins lisibles avec les accents, hors des rôles Material). Pas de surtitre au-dessus d'un titre : la catégorie se dit par la pastille.</span></div>
+        <div class="rule"><b>24</b><span>Le thème sombre se dessine, il ne s'inverse pas : mêmes rôles, valeurs de Theme.kt (Dark), surfaces par niveaux de ton plutôt que par ombres. Chaque nouvel écran est vérifié en clair et en sombre ; l'Accueil sombre sert de référence.</span></div>
+        <div class="rule"><b>25</b><span>Une ligne qui porte des actions les place sous son texte quand elles ne tiennent pas à droite : le nom d'un médicament ne passe jamais sur deux lignes à cause d'un bouton. Une alerte qui demande une action propose cette action, pas seulement « Plus tard ».</span></div>
+        <div class="rule"><b>26</b><span>Toute liste datée qui dépasse deux écrans a un sélecteur de date sur son bord droit. Au repos, seule une languette étroite (zone de 48 dp) le signale ; en faisant défiler, elle devient la poignée pleine avec les années et un point par mois, puis redevient languette 2 s après. On glisse la poignée (48 dp) ; une bulle montre le mois et l'année.</span></div>
+        <div class="rule"><b>27</b><span>Widgets et raccourcis : ils n'ouvrent jamais le coffre. Ce qu'ils montrent vit déjà hors du coffre (heures des rappels, nom seulement pour un « Rappel avec le nom ») ; ce qu'ils notent (Pris, humeur) attend dans la file des rappels et rejoint le carnet au déverrouillage ; le reste ouvre l'app, demande le déverrouillage, puis le bon formulaire.</span></div>
+        <div class="rule"><b>28</b><span>Le nom en haut ouvre le menu du profil : le profil affiché et « Voir le profil », les autres profils (un toucher change de profil), « Ajouter un profil », puis « Réglages ». La page Profil ne parle que de la personne ou de l'animal (identité, corps, Health Connect, suppression) ; Réglages ne parle que de l'application et s'ouvre en un toucher, sauvegarde en tête. Une même action n'apparaît qu'à un endroit de ce parcours.</span></div>
+        <div class="rule"><b>29</b><span>Mode démo : un carnet d'exemple (Camille, Léo et Filou) proposé sur la première page de la présentation, dans un coffre à part. Tant qu'il est ouvert, un bandeau sombre « Mode démo » reste sous la barre avec « Quitter » ; export, sauvegarde, import, Health Connect et notifications de rappel y sont coupés et le disent. Quitter efface la démo et reprend la présentation ; le vrai carnet n'est jamais lu ni modifié.</span></div>
+        <div class="rule"><b>30</b><span>Tout texte trop long pour sa place est coupé au milieu, jamais à la fin : « Ordonnance · Ritaline LI 10 mg, … Sertraline 50 mg ». Le début et la fin restent lisibles, ce sont eux qui distinguent deux textes longs. C'est la norme partout dans l'app : titres, lignes de détail, noms de profil et de dossier, puces, valeurs, notes repliées. Une seule coupe par texte, et un texte enregistré ne porte jamais d'ellipse de lui-même. Le lecteur d'écran lit le texte entier. Seule exception : les widgets de l'écran d'accueil, dessinés par Android, qui coupent à la fin.</span></div>
+        <div class="rule"><b>31</b><span>Le mouvement explique, il ne décore pas : une page qui en remplace une autre arrive en 240 ms (fondu et léger glissement), un état change en 150 ms, sans rebond. « Ajouter » s'efface quand on descend dans une liste et revient quand on remonte ou en bout de liste : il ne couvre plus une valeur. Tout suit le réglage « Supprimer les animations » du téléphone.</span></div>
+        <div class="rule"><b>32</b><span>Une rangée de filtres qui dépasse l'écran le montre : son bord s'estompe du côté où il reste des filtres, et à sa première apparition elle glisse un peu puis revient. Aucune flèche, aucun texte d'aide.</span></div>
+        <div class="rule"><b>33</b><span>Dans une carte, une liste liée (ordonnances d'un médicament, dernières prises, éléments liés, anciens traitements) montre 3 ou 4 lignes, les plus récentes, puis « Voir les N … » qui la déplie sur place. Un lien se retire par le bouton « ⋮ » de sa ligne, l'appui long reste un raccourci.</span></div>
+        <div class="rule"><b>34</b><span>Unités : au départ celles du pays réglé sur le téléphone (en France, glycémie en g/L et tension en mmHg), modifiables dans Réglages › Unités (g/L, mg/dL, mmol/L ; mmHg, cmHg). La saisie et la lecture suivent ce choix ; le carnet, les exports et Health Connect gardent mg/dL et mmHg. Une tension dite « 12,5 / 8 » est comprise et enregistrée 125 / 80 mmHg. « Prises » compte les prises prévues prises sur les prises prévues, dites comme telles ; une prise hors programme se compte à part.</span></div>
+        <div class="rule"><b>35</b><span>Une prise se note vite et sans question superflue : sur l’Accueil, une seule ligne « Noter une prise » dans « Aujourd’hui », qui nomme les médicaments habituels et ouvre le formulaire. Celui-ci propose ces médicaments en puces (le premier déjà choisi), la quantité seule, avec l’unité tirée de la forme de la fiche (1 se lit « 1 comprimé ») ; sans forme connue, la dose reste en texte libre. La prise est datée « Maintenant » sauf si l’on choisit « Plus tôt ». Ni statut ni unité à choisir : « Non prise » se dit en réponse à un rappel ou en modifiant une prise.</span></div>
+        <div class="rule"><b>36</b><span>Exporter : une seule page « Exporter », rangée par destinataire. Pour un soignant : Résumé de santé, Résumé en QR code, Carnet détaillé, Humeur, sommeil et prises. Pour un autre logiciel : FHIR, CSV, ZIP. Sauvegarde : le coffre chiffré. Chaque ligne dit ce que le fichier contient ; les options (rubriques, période) viennent après le choix, jamais avant. Tous les PDF partagent une mise en page : A4, marges de 40 pt, police Figtree, corps 10 pt, vert du thème pour les titres de section et le filet d'en-tête, rouille pour une allergie grave ou un résultat hors normes. En-tête : nom en 22 pt, naissance, âge, sexe, puis le type de document et la date d'édition à droite. Les listes sont des tableaux à colonnes fixes, en-tête répété sur chaque page, ligne jamais coupée. Pied : mention « pas un avis médical », nom et page n/N. Une rubrique vide reste écrite (« Aucune allergie connue du carnet »).</span></div>
+        <div class="rule"><b>37</b><span>Résumé de santé : une page à montrer à un soignant, avec les allergies, les traitements en cours, les antécédents médicaux, les antécédents familiaux et les vaccins, dans cet ordre. Un antécédent familial se saisit sans date : la maladie, le membre de la famille, l'âge au diagnostic si on le connaît. Le numéro de sécurité sociale est facultatif, se saisit dans le profil d'une personne, reste dans le coffre chiffré, s'affiche masqué sur la page Profil et ne sort que dans le PDF du résumé, où une case permet de le retirer.</span></div>
+        <div class="rule"><b>38</b><span>Grossesse : un antécédent en cours avec sa page de suivi. L'avancement se lit en semaines d'aménorrhée, mois et trimestre, avec le terme prévu ; sur l'Accueil, une section « Grossesse » au-dessus de « À venir ». Les étapes du suivi sont des repères calculés, rangés par trimestre : faite, rendez-vous pris, à prendre, en cours, à venir. Une étape passée sans être notée reste en encre neutre : jamais de rouille, jamais dans « À surveiller », aucun conseil. Une étape devient un rendez-vous ou se relie à un élément du carnet. « Fin de grossesse » ne demande qu'une date.</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":3760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

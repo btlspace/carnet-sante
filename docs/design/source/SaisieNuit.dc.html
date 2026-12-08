@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ma nuit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 8px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 16px;min-height:60px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:20px 24px 8px}
+.chip{height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;gap:6px}
+.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.chipi{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.hr{display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;min-height:56px}
+.hr+.hr,.hr+.add,.add+.add{border-top:1px solid #E9EFEC}
+.hr .l{flex:1;min-width:0;font-size:16px;line-height:22px}
+.tm{height:40px;min-width:76px;padding:0 12px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.tm.no{border-style:dashed;border-color:#0B6B58;color:#0B6B58;font-weight:600;font-size:15px}
+.add{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.in{border:1px solid #7C8984;border-radius:12px;background:#fff;padding:12px 14px;font-size:16px;width:100%}
+.lab{font-size:13px;line-height:18px;font-weight:600}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+svg text{font-family:'Figtree',system-ui,sans-serif}
+.pg{width:595px;height:842px;background:#fff;position:relative;color:#14211D;font-size:9px;line-height:13px;box-shadow:0 2px 10px rgba(20,33,29,.18)}
+.pg h2{margin:0;font-size:11.5px;line-height:16px;font-weight:700;color:#0A4A3D}
+.pg table{border-collapse:collapse;width:100%}
+.pg th{font-size:8px;font-weight:600;color:#55635E;text-align:left;padding:4px 4px;border-bottom:1px solid #7C8984}
+.pg td{padding:3px 4px;border-bottom:.5px solid #DCE4E0;vertical-align:top}
+.pg .r{text-align:right}
+.pg .mu{color:#55635E}
+.pg .ft{position:absolute;left:40px;right:40px;bottom:24px;display:flex;justify-content:space-between;font-size:8px;color:#55635E;border-top:.5px solid #DCE4E0;padding-top:6px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1690px">
+  <header class="bar" style="padding: 0 16px 0 8px">
+    <a class="ib" href="Sommeil.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
+    <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Ma nuit</h1>
+    <a class="save" href="Sommeil.dc.html">Enregistrer</a>
+  </header>
+
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 32px">
+    <div style="display: flex; flex-direction: column; gap: 6px"><span class="lab">Date du réveil</span>
+      <button class="in" style="height: 52px; padding: 0 14px; text-align: left">dim. 6 déc. 2026</button>
+      <span class="d" style="padding: 0 4px">Nuit du 05/12 au 06/12</span>
+    </div>
+
+    <div>
+      <h2 class="sec" style="padding: 0 8px 8px">Sommeil enregistré</h2>
+      <div class="card" style="padding: 16px">
+        <div style="font-size: 28px; line-height: 36px; font-weight: 700">6 h 40</div>
+        <div class="d">de sommeil · au lit 7 h 16 · 23:48 – 07:04</div>
+        <div class="d" style="margin-top: 6px">Source : Samsung Health</div>
+        <button class="chip" style="margin-top: 12px; border-color: #0B6B58; color: #0B6B58; font-weight: 600" aria-label="Reprendre l'heure d'endormissement et de réveil du téléphone">Reprendre ces heures</button>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="sec" style="padding: 0 8px 8px">Le soir</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lab">Coucher</span><button class="in" aria-label="Coucher : 23:10" style="height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-align: left"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55635E" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex: 1; font-size: 16px">23:10</span><span class="ib" role="button" aria-label="Effacer coucher" style="margin-right: -10px"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lab">Extinction des lumières</span><button class="in" aria-label="Extinction des lumières : 23:30" style="height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-align: left"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55635E" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex: 1; font-size: 16px">23:30</span><span class="ib" role="button" aria-label="Effacer extinction des lumières" style="margin-right: -10px"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lab">Endormissement</span><button class="in" aria-label="Endormissement : 23:50" style="height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-align: left"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55635E" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex: 1; font-size: 16px">23:50</span><span class="ib" role="button" aria-label="Effacer endormissement" style="margin-right: -10px"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button><span class="d" style="padding: 0 4px">Heure estimée</span></div>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="sec" style="padding: 0 8px 8px">Réveils dans la nuit</h2>
+      <div class="card">
+        <div class="hr"><span class="l">03:10 → 03:40<span class="d" style="display: block">Éveil de 30 min</span></span><button class="ib" aria-label="Retirer le réveil de 03:10"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div class="hr"><span class="l">05:40 → 05:50<span class="d" style="display: block">Éveil de 10 min</span></span><button class="ib" aria-label="Retirer le réveil de 05:40"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <button class="add"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter un réveil</button>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="sec" style="padding: 0 8px 8px">Le matin</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lab">Réveil</span><button class="in" aria-label="Réveil : 07:05" style="height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-align: left"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55635E" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex: 1; font-size: 16px">07:05</span><span class="ib" role="button" aria-label="Effacer réveil" style="margin-right: -10px"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lab">Lever</span><button class="in" aria-label="Lever : 07:20" style="height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-align: left"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55635E" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex: 1; font-size: 16px">07:20</span><span class="ib" role="button" aria-label="Effacer lever" style="margin-right: -10px"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></div>
+      </div>
+      <p class="d" style="margin: 8px 8px 0">Au lit 8 h 10 · endormissement en 20 min · sommeil estimé 6 h 35</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px"><span class="lab" style="padding: 0 8px">Qualité de la nuit</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="chip" aria-pressed="false">Très mauvaise</button><button class="chip" aria-pressed="false">Mauvaise</button><button class="chip on" aria-pressed="true"><svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Moyenne</button><button class="chip" aria-pressed="false">Bonne</button><button class="chip" aria-pressed="false">Excellente</button></div>
+    </div>
+
+    <div>
+      <h2 class="sec" style="padding: 0 8px 8px">Dans la journée</h2>
+      <div class="card">
+        <div class="hr"><span class="l">14:00 → 14:30<span class="d" style="display: block">Somnolence</span></span><button class="chip" aria-pressed="false" style="height: 36px">Sieste</button><button class="ib" aria-label="Retirer la période de 14:00"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <button class="add"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter une somnolence ou une sieste</button>
+      </div>
+      <p class="d" style="margin: 8px 8px 0">À compléter le soir : la journée qui suit cette nuit.</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px"><label class="lab" for="com">Notes</label>
+      <textarea class="in" id="com" style="height: 96px; resize: none">Réveillée deux fois.</textarea>
+    </div>
+    <p class="d" style="margin: -4px 8px 0">Aucune heure n'est obligatoire : notez ce dont vous vous souvenez.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1690}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

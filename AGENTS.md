@@ -29,6 +29,7 @@ La maquette « Maquette Carnet santé » est la référence du design de l'appli
 - **En cas d'écart**, la maquette fait foi : on corrige le code, ou on met d'abord la maquette à jour si l'écart est voulu.
 - **Une PR qui touche l'interface** cite dans sa description l'écran ou la règle de la maquette qu'elle applique.
 - **Les spécifications** (`docs/superpowers/specs/`) décrivent le comportement et les raisons ; pour l'apparence, elles renvoient à la maquette. Un aperçu PNG sert à choisir entre des options ; une fois l'option retenue, elle est reportée dans la maquette.
+- **La copie publique** de la maquette est dans [docs/design](docs/design/README.md) (une image par page et les sources des écrans). Une PR qui modifie la maquette met aussi cette copie à jour.
 - **Le thème** (`app/src/main/java/fr/carnetsante/ui/Theme.kt`) et la planche « Système de design » restent identiques : changer l'un sans l'autre est un écart.
 
 ## Fusion

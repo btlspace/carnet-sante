@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vérifier le QR code</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;margin:0 16px;padding:12px 16px;border-radius:16px;background:#EAF1EE;font-size:14px;line-height:20px;color:#14211D}
+.chk{width:20px;height:20px;border-radius:4px;background:#0B6B58;display:flex;align-items:center;justify-content:center;flex:none}
+.chk svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.chk.off{background:none;border:2px solid #55635E}
+.n{font-size:15px;color:#55635E;min-width:20px;text-align:right}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1000px">
+  <header class="bar"><a class="ib" href="QrScanner.dc.html" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a><h1>Vérifier le QR code</h1><button class="pill" style="border: 0; background: #0B6B58; color: #fff; margin-right: 8px">Importer</button></header>
+  <section class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 16px; align-items: center"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M21 14v.01"/><path d="M14 21h.01"/><path d="M17.5 17.5H21V21h-3.5z"/></svg><span style="flex: 1; min-width: 0"><span class="t">SMART Health Card</span><span class="d">Émise par vaccins.exemple.org · le 14 mars 2025</span></span></div>
+    <div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; background: #FCEEE6"><svg class="i" style="width:20px;height:20px;color:#B3400E" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span style="font-size: 14px; line-height: 20px">Signature non vérifiée : l'application ne se connecte pas à Internet pour contrôler l'émetteur. Importez seulement un QR code dont vous connaissez l'origine.</span></div>
+  </section>
+  <h2 class="sec">Pour qui</h2>
+  <section class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 12px; align-items: center"><span class="av">CM</span><span><span class="t">Camille Martin</span><span class="d">Née le 12 avril 1987</span></span></div>
+    <button class="row" style="border: 1px solid #7C8984; border-radius: 12px; min-height: 56px"><span style="flex: 1; min-width: 0"><span class="d">Destination</span><span class="t" style="font-weight: 500">Camille Martin (ce profil)</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  </section>
+  <h2 class="sec">Contenu · 3 éléments</h2>
+  <section class="card" aria-label="Contenu du QR code">
+    <div class="row" style="min-height: 56px"><span style="flex: 1; min-width: 0"><span class="t" style="font-weight: 500">Vaccin Covid-19 · Comirnaty</span><span class="d">14 mars 2025 · lot FA1234</span></span></div>
+    <div class="row" style="min-height: 56px"><span style="flex: 1; min-width: 0"><span class="t" style="font-weight: 500">Vaccin Covid-19 · Comirnaty</span><span class="d">2 octobre 2024 · lot EW5678</span></span></div>
+    <div class="row" style="min-height: 56px"><span style="flex: 1; min-width: 0"><span class="t" style="font-weight: 500">Vaccin grippe</span><span class="d">18 novembre 2024</span></span></div>
+  </section>
+  <p class="d" style="margin: 8px 24px 0">Les éléments déjà présents dans le carnet sont ignorés.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

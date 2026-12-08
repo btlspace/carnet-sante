@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Sommeil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 8px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 16px;min-height:60px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:20px 24px 8px}
+.chip{height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;gap:6px}
+.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.chipi{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.hr{display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;min-height:56px}
+.hr+.hr,.hr+.add,.add+.add{border-top:1px solid #E9EFEC}
+.hr .l{flex:1;min-width:0;font-size:16px;line-height:22px}
+.tm{height:40px;min-width:76px;padding:0 12px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.tm.no{border-style:dashed;border-color:#0B6B58;color:#0B6B58;font-weight:600;font-size:15px}
+.add{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.in{border:1px solid #7C8984;border-radius:12px;background:#fff;padding:12px 14px;font-size:16px;width:100%}
+.lab{font-size:13px;line-height:18px;font-weight:600}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+svg text{font-family:'Figtree',system-ui,sans-serif}
+.pg{width:595px;height:842px;background:#fff;position:relative;color:#14211D;font-size:9px;line-height:13px;box-shadow:0 2px 10px rgba(20,33,29,.18)}
+.pg h2{margin:0;font-size:11.5px;line-height:16px;font-weight:700;color:#0A4A3D}
+.pg table{border-collapse:collapse;width:100%}
+.pg th{font-size:8px;font-weight:600;color:#55635E;text-align:left;padding:4px 4px;border-bottom:1px solid #7C8984}
+.pg td{padding:3px 4px;border-bottom:.5px solid #DCE4E0;vertical-align:top}
+.pg .r{text-align:right}
+.pg .mu{color:#55635E}
+.pg .ft{position:absolute;left:40px;right:40px;bottom:24px;display:flex;justify-content:space-between;font-size:8px;color:#55635E;border-top:.5px solid #DCE4E0;padding-top:6px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1050px">
+  <header class="bar">
+    <a class="ib" href="Suivi.dc.html" aria-label="Retour au suivi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Sommeil</h1>
+      <div class="d">30 dernières nuits</div>
+    </div>
+    <a class="ib" href="ExportSommeil.dc.html" aria-label="Exporter le carnet du sommeil en PDF"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></a>
+    <a class="ib" href="SaisieNuit.dc.html" aria-label="Noter une nuit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a>
+  </header>
+
+  <a class="card" href="#" style="margin: 4px 16px 0; display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; min-height: 72px">
+    <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Durées et moyennes</span><span class="d">Courbe des nuits mesurées</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+  </a>
+
+  <section class="card" style="margin: 12px 16px 0; padding: 14px 16px 16px">
+    <h2 class="t" style="margin: 0">Carnet du sommeil</h2>
+    <div class="d">7 dernières nuits, de 20 h la veille à 20 h</div>
+    <svg viewBox="0 0 326 200" style="display: block; width: 326px; height: 200px; margin: 12px 0 10px" role="img" aria-label="Agenda des 7 dernières nuits, de 20 h la veille à 20 h : lun. 30 nov. : endormissement à 00:05, réveil à 06:50, 1 réveil(s) dans la nuit ; mar. 1 déc. : rien de noté ; mer. 2 déc. : endormissement à 23:50, réveil à 07:00, 0 réveil(s) dans la nuit ; jeu. 3 déc. : endormissement à 00:30, réveil à 06:45, 2 réveil(s) dans la nuit ; ven. 4 déc. : endormissement à 23:40, réveil à 07:00, 1 réveil(s) dans la nuit ; sam. 5 déc. : endormissement à 00:30, réveil à 08:45, 0 réveil(s) dans la nuit ; dim. 6 déc. : endormissement à 23:50, réveil à 07:05, 2 réveil(s) dans la nuit">
+<path d="M46.0 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<text x="46.0" y="8" text-anchor="middle" style="font-size: 11px; fill: #55635E">20 h</text>
+<path d="M69.3 11V196" stroke="#E9EFEC" stroke-width="1"/>
+<path d="M92.7 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<text x="92.7" y="8" text-anchor="middle" style="font-size: 11px; fill: #55635E">0 h</text>
+<path d="M116.0 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<path d="M139.3 11V196" stroke="#E9EFEC" stroke-width="1"/>
+<text x="139.3" y="8" text-anchor="middle" style="font-size: 11px; fill: #55635E">4 h</text>
+<path d="M162.7 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<path d="M186.0 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<text x="186.0" y="8" text-anchor="middle" style="font-size: 11px; fill: #55635E">8 h</text>
+<path d="M209.3 11V196" stroke="#E9EFEC" stroke-width="1"/>
+<path d="M232.7 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<text x="232.7" y="8" text-anchor="middle" style="font-size: 11px; fill: #55635E">12 h</text>
+<path d="M256.0 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<path d="M279.3 11V196" stroke="#E9EFEC" stroke-width="1"/>
+<text x="279.3" y="8" text-anchor="middle" style="font-size: 11px; fill: #55635E">16 h</text>
+<path d="M302.7 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<path d="M326.0 11V196" stroke="#E9EFEC" stroke-width="0.5"/>
+<text x="326.0" y="8" text-anchor="end" style="font-size: 11px; fill: #55635E">20 h</text>
+<text x="0" y="30.9" style="font-size: 11px; fill: #14211D">lun. 30</text>
+<rect x="81.0" y="20.0" width="94.3" height="9" rx="1.5" fill="#E6DEF8"/>
+<rect x="93.6" y="20.0" width="32.1" height="9" rx="1.5" fill="#4A3B7A"/>
+<rect x="133.5" y="20.0" width="38.9" height="9" rx="1.5" fill="#4A3B7A"/>
+<path d="M84.9 18.0v13" stroke="#14211D" stroke-width="1"/>
+<rect x="253.6" y="20.5" width="5.8" height="8" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="92.7" y="31.0" width="33.4" height="3" fill="#7C8984"/>
+<rect x="132.5" y="31.0" width="39.9" height="3" fill="#7C8984"/>
+<text x="0" y="56.9" style="font-size: 11px; fill: #14211D">mar. 1</text>
+<rect x="88.8" y="57.0" width="52.5" height="3" fill="#7C8984"/>
+<rect x="143.6" y="57.0" width="30.9" height="3" fill="#7C8984"/>
+<text x="0" y="82.8" style="font-size: 11px; fill: #14211D">mer. 2</text>
+<rect x="83.9" y="72.0" width="93.3" height="9" rx="1.5" fill="#E6DEF8"/>
+<rect x="90.7" y="72.0" width="83.6" height="9" rx="1.5" fill="#4A3B7A"/>
+<path d="M86.8 70.0v13" stroke="#14211D" stroke-width="1"/>
+<rect x="90.1" y="83.0" width="84.0" height="3" fill="#7C8984"/>
+<text x="0" y="108.8" style="font-size: 11px; fill: #14211D">jeu. 3</text>
+<rect x="82.9" y="98.0" width="93.3" height="9" rx="1.5" fill="#E6DEF8"/>
+<rect x="98.5" y="98.0" width="29.2" height="9" rx="1.5" fill="#4A3B7A"/>
+<rect x="137.4" y="98.0" width="19.4" height="9" rx="1.5" fill="#4A3B7A"/>
+<rect x="159.8" y="98.0" width="11.7" height="9" rx="1.5" fill="#4A3B7A"/>
+<path d="M87.8 96.0v13" stroke="#14211D" stroke-width="1"/>
+<rect x="221.5" y="98.5" width="2.9" height="8" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="256.0" y="98.0" width="8.8" height="9" rx="1.5" fill="#4A3B7A"/>
+<rect x="98.1" y="109.0" width="29.9" height="3" fill="#7C8984"/>
+<rect x="136.4" y="109.0" width="20.0" height="3" fill="#7C8984"/>
+<rect x="159.6" y="109.0" width="11.7" height="3" fill="#7C8984"/>
+<text x="0" y="134.8" style="font-size: 11px; fill: #14211D">ven. 4</text>
+<rect x="80.0" y="124.0" width="97.2" height="9" rx="1.5" fill="#E6DEF8"/>
+<rect x="88.8" y="124.0" width="54.4" height="9" rx="1.5" fill="#4A3B7A"/>
+<rect x="146.1" y="124.0" width="28.2" height="9" rx="1.5" fill="#4A3B7A"/>
+<path d="M83.9 122.0v13" stroke="#14211D" stroke-width="1"/>
+<text x="0" y="160.8" style="font-size: 11px; fill: #14211D">sam. 5</text>
+<rect x="90.7" y="150.0" width="106.9" height="9" rx="1.5" fill="#E6DEF8"/>
+<rect x="98.5" y="150.0" width="96.2" height="9" rx="1.5" fill="#4A3B7A"/>
+<path d="M93.6 148.0v13" stroke="#14211D" stroke-width="1"/>
+<rect x="97.9" y="161.0" width="96.6" height="3" fill="#7C8984"/>
+<text x="0" y="186.8" style="font-size: 11px; fill: #14211D">dim. 6</text>
+<rect x="82.9" y="176.0" width="95.3" height="9" rx="1.5" fill="#E6DEF8"/>
+<rect x="90.7" y="176.0" width="38.9" height="9" rx="1.5" fill="#4A3B7A"/>
+<rect x="135.4" y="176.0" width="23.3" height="9" rx="1.5" fill="#4A3B7A"/>
+<rect x="160.7" y="176.0" width="14.6" height="9" rx="1.5" fill="#4A3B7A"/>
+<path d="M86.8 174.0v13" stroke="#14211D" stroke-width="1"/>
+<rect x="256.5" y="176.5" width="4.8" height="8" rx="1.5" fill="#FCEBE1" stroke="#B3400E" stroke-width="1"/>
+<rect x="90.3" y="187.0" width="39.7" height="3" fill="#7C8984"/>
+<rect x="134.7" y="187.0" width="23.7" height="3" fill="#7C8984"/>
+<rect x="160.7" y="187.0" width="14.4" height="3" fill="#7C8984"/>
+    </svg>
+    <div style="display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; line-height: 17px; color: #55635E"><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 7px; border-radius: 1.5px; background: #E6DEF8"></span>Au lit</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 7px; border-radius: 1.5px; background: #4A3B7A"></span>Sommeil ou sieste notés</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 1px; height: 11px; background: #14211D"></span>Extinction des lumières</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 7px; border-radius: 1.5px; background: #FCEBE1; border: 1px solid #B3400E"></span>Somnolence</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="display: inline-block; width: 16px; height: 3px; background: #7C8984"></span>Sommeil mesuré par le téléphone</span></div>
+  </section>
+
+  <h2 class="sec">Nuits</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="SaisieNuit.dc.html"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Nuit du 05/12 au 06/12</span><span class="d" style="display: block">23:10 → 07:20 · 2 réveils · Moyenne</span><span class="d" style="display: block">Réveillée deux fois.</span></span><span class="v">6 h 40</span></a><a class="row" href="SaisieNuit.dc.html"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Nuit du 04/12 au 05/12</span><span class="d" style="display: block">23:50 → 09:00 · Bonne</span></span><span class="v">8 h 17</span></a><a class="row" href="SaisieNuit.dc.html"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Nuit du 03/12 au 04/12</span><span class="d" style="display: block">22:55 → 07:15 · 1 réveil · Moyenne</span></span></a><a class="row" href="SaisieNuit.dc.html"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Nuit du 02/12 au 03/12</span><span class="d" style="display: block">23:10 → 07:10 · 2 réveils · Très mauvaise</span><span class="d" style="display: block">Nuit très hachée.</span></span><span class="v">5 h 17</span></a><a class="row" href="SaisieNuit.dc.html"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Nuit du 01/12 au 02/12</span><span class="d" style="display: block">23:15 → 07:15 · Bonne</span></span><span class="v">7 h 12</span></a><a class="row" href="SaisieNuit.dc.html"><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Nuit du 30/11 au 01/12</span><span class="d" style="display: block">Carnet non rempli</span></span><span class="v">7 h 09</span></a>
+    <a class="row" href="#" style="min-height: 56px"><span style="flex: 1"><span style="display: block; font-size: 16px; line-height: 22px">Voir les nuits plus anciennes</span><span class="d">Jusqu'au 7 nov.</span></span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1050}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
