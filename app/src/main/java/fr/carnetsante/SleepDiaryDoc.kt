@@ -68,7 +68,7 @@ object SleepDiaryDoc {
             Dates.parseDay(profile.birthDate)?.let { birth -> listOf("Né(e) le ${birth.format(numeric)}", Dates.age(profile.birthDate, today)).filter { it.isNotBlank() }.joinToString(" · ") },
             "Du ${from.format(numeric)} au ${to.format(numeric)} · ${nights.size} ${if (nights.size > 1) "nuits" else "nuit"}")
         val out = mutableListOf<PdfBlock>(PdfBlock.Header("Carnet du sommeil", profile.name, identity, "Édité le ${today.format(numeric)}"))
-        if (a.noted == 0 && a.measured == 0) {
+        if (a.noted == 0 && a.measured == 0 && nights.none { it.quality != null || it.notes.isNotEmpty() }) {
             out += PdfBlock.Text("Aucune nuit notée ni mesurée sur cette période.", muted = true)
             return out
         }
@@ -155,9 +155,9 @@ object SleepDiaryDoc {
         nights.forEachIndexed { index, night ->
             val y = top + AXIS + index * rowHeight
             val base = y + rowHeight / 2 + size * 0.35f
-            val start = night.wakeDate.minusDays(1).atTime(20, 0).atZone(zone).toInstant()
-            val span = Duration.between(start, night.wakeDate.atTime(20, 0).atZone(zone).toInstant()).toMillis().toFloat()
-            fun x(i: Instant) = labelWidth + chart * (Duration.between(start, i).toMillis() / span).coerceIn(0f, 1f)
+            // By the local clock, so that an hour sits under its label even on a night when the clocks change.
+            val start = night.wakeDate.minusDays(1).atTime(20, 0)
+            fun x(i: Instant) = labelWidth + chart * (Duration.between(start, i.atZone(zone).toLocalDateTime()).toMillis() / 86_400_000f).coerceIn(0f, 1f)
             fun bar(from: Instant, to: Instant, at: Float, height: Float, color: Int, radius: Float = 1.5f) { val w = x(to) - x(from); if (w >= 0.3f) f.rect(x(from), at, w, height, color, radius) }
             f.text(label(night.wakeDate), 0f, base, size, p.ink)
             val a = y + (rowHeight - lanes.first - lanes.second - 2f) / 2

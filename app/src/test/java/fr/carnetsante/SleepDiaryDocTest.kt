@@ -31,6 +31,20 @@ class SleepDiaryDocTest {
     @Test fun headerNamesThePersonAndThePeriod() {
         assertEquals(PdfBlock.Header("Carnet du sommeil", "Camille Martin", listOf("Né(e) le 14/03/1987 · 39 ans", "Du 04/12/2026 au 06/12/2026 · 3 nuits"), "Édité le 06/12/2026"), blocks().first())
     }
+    @Test fun aNoteWithOnlyQualityAndCommentStillReachesTheReport() {
+        val old = Snapshot(profiles = listOf(camille), entries = listOf(night(today, DiaryClocks(), quality = "4", notes = "Bien dormi.")))
+        val out = blocks(old)
+        assertEquals(listOf("dim. 06/12", "–", "–", "–", "–", "–", "–", "–", "–", "4/5"), tables(out)[1].rows.single())
+        assertEquals(listOf("dim. 06/12", "–", "Bien dormi."), tables(out)[2].rows.single())
+    }
+    @Test fun anHourSitsUnderItsLabelOnTheNightTheClocksChange() {
+        fun wakeX(day: LocalDate): Float {
+            val s = Snapshot(profiles = listOf(camille), entries = listOf(night(day, DiaryClocks(onset = t("23:00"), wake = t("08:00")))))
+            val r = Recorder(); SleepDiaryDoc.drawAgenda(r, SleepDiaryReport.nights(s, "a", day, day, zone), zone, SleepDiaryDoc.pdfPalette, 0f, 58f, 19f, 8f, 6f to 2.5f, columns = true)
+            return r.rects.first().let { it[0] + it[2] }
+        }
+        assertEquals(wakeX(LocalDate.of(2026, 3, 28)), wakeX(LocalDate.of(2026, 3, 29)), 0.01f)
+    }
     @Test fun sectionsFollowTheMockup() {
         assertEquals(listOf("En moyenne", "Agenda du sommeil", "Nuit par nuit", "Journée et notes"), blocks().filterIsInstance<PdfBlock.Heading>().map { it.text })
     }

@@ -99,6 +99,12 @@ class SleepDiaryTest {
         assertEquals(2.0, a.awakenings); assertEquals(40, a.awake); assertEquals(3.0, a.quality); assertEquals(1, a.sleepyDays); assertEquals(1, a.napDays)
         assertEquals(23 * 60 + 39, a.measuredOnset); assertEquals(6 * 60 + 47, a.measuredWake); assertEquals(428, a.measuredAsleep); assertNull(a.measuredAwake)
     }
+    @Test fun aMeasuredNapIsDrawnButLeftOutOfTheNightTotals() {
+        val snapshot = Snapshot(profiles = listOf(Profile("p1", "Camille")), entries = listOf(session("2026-12-05T23:00", "2026-12-06T07:00"), session("2026-12-06T14:00", "2026-12-06T15:00")))
+        val measured = SleepDiaryReport.nights(snapshot, "p1", day, day, zone).single().measured!!
+        assertEquals(at("2026-12-06T07:00"), measured.end); assertEquals(480, measured.asleepMinutes)
+        assertEquals(2, measured.asleep.size)
+    }
     @Test fun clockAveragesCrossMidnight() {
         val a = SleepDiaryReport.averages(listOf(
             DiaryNight(day, SleepDiary(bed = at("2026-12-05T23:30")), null, "", null), DiaryNight(day.plusDays(1), SleepDiary(bed = at("2026-12-07T00:30")), null, "", null)), zone)

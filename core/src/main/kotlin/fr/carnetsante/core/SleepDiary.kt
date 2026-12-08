@@ -208,7 +208,12 @@ object SleepDiaryReport {
             val last = asleep.lastOrNull()
             if (last != null && last.end != null && s.start <= last.end) asleep[asleep.lastIndex] = Span(last.start, maxOf(last.end, s.end)) else asleep += Span(s.start, s.end)
         }
-        return MeasuredNight(bounds.first, bounds.second, night.asleepMinutes, night.stages?.awake, asleep,
+        // A nap recorded after the night is drawn in the agenda but left out of the night's totals, as it is out of its bounds.
+        val napped = night.sessions.mapNotNull { Readings.period(it) }.any { it.first >= bounds.second }
+        fun within(a: Instant, b: Instant): Long = Duration.between(maxOf(a, bounds.first), minOf(b, bounds.second)).toMinutes().coerceAtLeast(0)
+        val asleepMinutes = if (napped) asleep.sumOf { within(it.start, it.end ?: it.start) } else night.asleepMinutes
+        val awakeMinutes = if (napped && night.stages != null) Sleep.hypnogram(night).filter { it.level == SleepLevel.AWAKE }.sumOf { within(it.start, it.end) } else night.stages?.awake
+        return MeasuredNight(bounds.first, bounds.second, asleepMinutes, awakeMinutes, asleep,
             night.sessions.map { it.sourceLabel.ifBlank { it.source.label } }.distinct())
     }
 

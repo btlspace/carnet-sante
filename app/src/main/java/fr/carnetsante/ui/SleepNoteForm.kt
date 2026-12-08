@@ -33,7 +33,8 @@ import java.time.ZoneId
         val diary = try { SleepDiaries.resolve(day, clocks, zone) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez les heures."; return }
         if (level == null && diary.isEmpty) { error = "Choisissez la qualité de la nuit ou notez au moins une heure."; return }
         val input = ClinicalInput(Category.SLEEP, prior?.title?.ifBlank { null } ?: "Nuit", day.toString(), notes = note.trim(), value = level?.toString().orEmpty(),
-            details = SleepDiaries.details(diary, zone))
+            // Untouched hours keep their stored instants and offsets, even when the phone has changed time zone since.
+            details = if (prior != null && clocks == initial && day.toString() == prior.date.take(10)) SleepDiaries.details(prior) else SleepDiaries.details(diary, zone))
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
