@@ -272,9 +272,15 @@ object HealthCards {
             }
         }
         // Each further pass carries the targets' keys one link further, so that a difference anywhere down the references
-        // shows in the key; after as many passes as resources, every chain has been followed whole.
+        // shows in the key. A resource without references keeps its first key, and the passes stop once no key changes:
+        // a record's key depends on its own content and what it points to, never on the rest of the card. Only a cycle
+        // keeps changing; the fixed number of passes then still gives the same key from one card to the next.
         var keys = byUrl.keys.associateWith { uuid(basis(it) { "ref" }) }
-        repeat(byUrl.size) { val previous = keys; keys = byUrl.keys.associateWith { url -> uuid(basis(url) { target -> previous.getValue(target) }) } }
+        for (pass in 1..32) {
+            val previous = keys
+            keys = byUrl.keys.associateWith { url -> uuid(basis(url) { target -> previous.getValue(target) }) }
+            if (keys == previous) break
+        }
         fun swap(element: JsonElement): JsonElement = when (element) {
             is JsonObject -> JsonObject(element.mapValues { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive && v.contentOrNull in keys) JsonPrimitive(keys.getValue(v.content)) else swap(v) })
             is JsonArray -> JsonArray(element.map(::swap))

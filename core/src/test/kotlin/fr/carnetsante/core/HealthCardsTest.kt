@@ -248,6 +248,28 @@ class HealthCardsTest {
         assertEquals(2, entries.count { it.obj("resource").text("resourceType") == "MedicationStatement" })
     }
 
+    @Test fun aRecordKeepsItsKeyWhateverElseIsInTheCard() {
+        val allergy = buildJsonObject { put("resourceType", "AllergyIntolerance"); putJsonObject("patient") { put("reference", "resource:0") }; putJsonObject("code") { put("text", "Pollen") } }
+        fun key(withChain: Boolean): String {
+            val bundle = buildJsonObject {
+                put("resourceType", "Bundle"); put("type", "collection")
+                putJsonArray("entry") {
+                    add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                    add(buildJsonObject { put("fullUrl", "resource:1"); put("resource", allergy) })
+                    if (withChain) {
+                        add(buildJsonObject { put("fullUrl", "resource:2"); putJsonObject("resource") { put("resourceType", "Substance"); putJsonObject("code") { put("text", "A") } } })
+                        add(buildJsonObject { put("fullUrl", "resource:3"); putJsonObject("resource") { put("resourceType", "Medication")
+                            putJsonArray("ingredient") { add(buildJsonObject { putJsonObject("itemReference") { put("reference", "resource:2") } }) } } })
+                        add(buildJsonObject { put("fullUrl", "resource:4"); putJsonObject("resource") { put("resourceType", "MedicationStatement")
+                            putJsonObject("subject") { put("reference", "resource:0") }; putJsonObject("medicationReference") { put("reference", "resource:3") } } })
+                    }
+                }
+            }
+            return HealthCards.withLastingKeys(bundle).array("entry")[1].jsonObject.text("fullUrl")
+        }
+        assertEquals(key(false), key(true))
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })
