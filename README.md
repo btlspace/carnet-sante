@@ -128,7 +128,7 @@ Les tests du module `core` valident les exports générés contre les définitio
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-GitHub Actions compile, teste et analyse chaque pull request vers `main` et chaque commit sur `main` ; les APK publiés dans les Releases viennent uniquement de `main`. Dependabot propose chaque mois les mises à jour mineures et correctives, groupées par écosystème. Détails de la publication et des secrets de signature : [docs/RELEASES.md](docs/RELEASES.md).
+GitHub Actions compile, teste et analyse chaque pull request vers `main` et chaque commit sur `main`, sur les machines GitHub (`ubuntu-latest`). Une pull request ne produit aucun APK : les APK des Releases viennent uniquement de `main`. Le job `device` lance les tests instrumentés sur émulateur dès qu'une PR sort du brouillon. Dependabot propose chaque mois les mises à jour mineures et correctives, groupées par écosystème. Détails de la publication et des secrets de signature : [docs/RELEASES.md](docs/RELEASES.md).
 
 Pour produire un APK release avec votre propre clé :
 
