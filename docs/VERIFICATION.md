@@ -30,5 +30,6 @@ Cette version est une base fonctionnelle à valider sur les appareils de la fami
 
 - Application : `fr.carnetsante`, version `0.1.0`, code `1`, minimum Android 12 / API 31.
 - Certificat SHA-256 : `bb07aa6e4f6377242af247b52acffe8f7499b76d54ee464a2211e08382e18f58`.
+- Cette clé a été perdue et remplacée le 2026-12-07 par la clé d'empreinte `0b66e063b8ec2b431e2a772e1242e3d570da0672ccc9d7811602af8b292744b6` : un APK signé par l'ancienne clé ne se met pas à jour vers les nouvelles versions.
 - APK SHA-256 : `45eef1367b53bc8031da8173bb8aa74aed86f474d4032082efb5be77e3a7f32b`.
 - Clé de signature et phrase secrète conservées hors du dépôt ; aucune donnée personnelle dans les fichiers de test.
