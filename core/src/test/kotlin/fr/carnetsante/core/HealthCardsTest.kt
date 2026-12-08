@@ -230,6 +230,24 @@ class HealthCardsTest {
         assertTrue(preview.resources.any { Fhir.title(it.resource).contains("COVID", ignoreCase = true) }, preview.resources.map { Fhir.title(it.resource) }.toString())
     }
 
+    @Test fun differencesDownTheReferencesKeepRecordsApart() {
+        val bundle = buildJsonObject {
+            put("resourceType", "Bundle"); put("type", "collection")
+            putJsonArray("entry") {
+                add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                listOf("A" to 1, "B" to 2).forEach { (name, i) ->
+                    add(buildJsonObject { put("fullUrl", "resource:${10 + i}"); putJsonObject("resource") { put("resourceType", "Substance"); putJsonObject("code") { put("text", name) } } })
+                    add(buildJsonObject { put("fullUrl", "resource:${20 + i}"); putJsonObject("resource") { put("resourceType", "Medication")
+                        putJsonArray("ingredient") { add(buildJsonObject { putJsonObject("itemReference") { put("reference", "resource:${10 + i}") } }) } } })
+                    add(buildJsonObject { put("fullUrl", "resource:${30 + i}"); putJsonObject("resource") { put("resourceType", "MedicationStatement")
+                        putJsonObject("subject") { put("reference", "resource:0") }; putJsonObject("medicationReference") { put("reference", "resource:${20 + i}") } } })
+                }
+            }
+        }
+        val entries = HealthCards.withLastingKeys(bundle).array("entry").map { it.jsonObject }
+        assertEquals(2, entries.count { it.obj("resource").text("resourceType") == "MedicationStatement" })
+    }
+
     @Test fun pdfFiledInARubricStaysOut() {
         val pdf = Entry(profileId = "me", category = Category.VACCINE, title = "Carnet de vaccination.pdf", resource = buildJsonObject {
             put("resourceType", "DocumentReference"); put("status", "current"); putJsonObject("subject") { put("reference", "Patient/me") } })

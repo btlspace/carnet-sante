@@ -252,8 +252,8 @@ object HealthCards {
         fun uuid(basis: String): String = Crypto.sha256(basis.toByteArray()).take(32).let { h ->
             "urn:uuid:${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20, 32)}"
         }
-        // Two passes, so that neither the order of the entries nor a cycle between them changes a key: first each resource
-        // alone (references to the card's resources blanked), then with each such reference replaced by its target's first-pass key.
+        // Passes, so that neither the order of the entries nor a cycle between them changes a key: first each resource alone
+        // (references to the card's resources blanked), then with each such reference replaced by its target's previous key.
         fun basis(url: String, ref: (String) -> String): String {
             val resource = byUrl.getValue(url).obj("resource")
             fun canonical(element: JsonElement): JsonElement = when (element) {
@@ -271,8 +271,10 @@ object HealthCards {
                 else -> "Patient $url ${canonical(resource)}"
             }
         }
-        val alone = byUrl.keys.associateWith { uuid(basis(it) { "ref" }) }
-        val keys = byUrl.keys.associateWith { url -> uuid(basis(url) { target -> alone.getValue(target) }) }
+        // Each further pass carries the targets' keys one link further, so that a difference anywhere down the references
+        // shows in the key; after as many passes as resources, every chain has been followed whole.
+        var keys = byUrl.keys.associateWith { uuid(basis(it) { "ref" }) }
+        repeat(byUrl.size) { val previous = keys; keys = byUrl.keys.associateWith { url -> uuid(basis(url) { target -> previous.getValue(target) }) } }
         fun swap(element: JsonElement): JsonElement = when (element) {
             is JsonObject -> JsonObject(element.mapValues { (k, v) -> if ((k == "reference" || k == "url") && v is JsonPrimitive && v.contentOrNull in keys) JsonPrimitive(keys.getValue(v.content)) else swap(v) })
             is JsonArray -> JsonArray(element.map(::swap))
