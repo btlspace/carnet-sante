@@ -52,10 +52,11 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
     }
 }
 
-@Composable fun ImportDialog(preview: ImportPreview, profiles: List<Profile>, busy: Boolean, onDismiss: () -> Unit, onImport: (Map<String, String>, Boolean) -> Unit) {
+@Composable fun ImportDialog(preview: ImportPreview, profiles: List<Profile>, busy: Boolean, onDismiss: () -> Unit, onImport: (Map<String, String>, Boolean) -> Unit, qr: ScannedQr? = null) {
     var mapping by remember(preview) { mutableStateOf(preview.patients.associate { it.key to "new" }) }
     var replace by remember { mutableStateOf(false) }
-    FullScreenDialog("Vérifier l'import FHIR", onDismiss, confirmLabel = "Importer", confirmEnabled = !busy, dismissible = !busy, onConfirm = { onImport(mapping, replace) }) {
+    FullScreenDialog(if (qr != null) "Vérifier le QR code" else "Vérifier l'import FHIR", onDismiss, confirmLabel = "Importer", confirmEnabled = !busy, dismissible = !busy, onConfirm = { onImport(mapping, replace) }) {
+        if (qr != null) ScannedCardHeader(qr)
         Text("${preview.resources.size} ressource${if (preview.resources.size > 1) "s" else ""} · ${preview.patients.size} patient${if (preview.patients.size > 1) "s" else ""}", style = MaterialTheme.typography.titleMedium)
         Text("Vérifiez l'identité avant d'associer chaque patient à un profil. Les doublons identiques seront ignorés.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         preview.patients.forEach { patient ->

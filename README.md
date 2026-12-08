@@ -78,7 +78,7 @@ Un profil par personne : adulte, enfant ou animal. Un animal a ses vétérinaire
 
 Une seule page **Exporter**, rangée par destinataire :
 
-- **Pour un soignant** : un **résumé de santé** d'une page A4 (allergies, traitements, antécédents personnels et familiaux, vaccins, numéro de sécurité sociale si vous le souhaitez), le carnet détaillé par rubrique et par période, l'humeur, le sommeil et les prises. Tous les PDF partagent la même mise en page.
+- **Pour un soignant** : un **résumé de santé** d'une page A4 (allergies, traitements, antécédents personnels et familiaux, vaccins, numéro de sécurité sociale si vous le souhaitez), le carnet détaillé par rubrique et par période, l'humeur, le sommeil et les prises. Tous les PDF partagent la même mise en page. Le **résumé en QR code** (SMART Health Card, hors ligne) s'affiche à l'écran pour être scanné, sans fichier.
 - **Pour un autre logiciel** : FHIR R4 (JSON), CSV, ZIP avec les pièces jointes.
 - **Sauvegarde** complète chiffrée par phrase secrète, restaurable sur un autre téléphone. L'Accueil rappelle de la faire.
 
@@ -88,7 +88,7 @@ Une seule page **Exporter**, rangée par destinataire :
 - **Health Connect** (facultatif) : lecture et écriture par type de mesure, pour un seul profil associé ; les doublons entre applications ne sont affichés qu'une fois.
 - **Widgets d'écran d'accueil** : accès rapide (mesure, prise, document, recherche), humeur du jour, prises du jour. Ils n'ouvrent jamais le coffre.
 - **Mode démo** : dès le premier lancement, « Essayer avec des données fictives » ouvre un carnet d'exemple (Camille, Léo et le chat Filou) dans un coffre séparé, sans jamais toucher au vrai.
-- **Import FHIR R4** avec aperçu et choix du profil de destination.
+- **Import FHIR R4** avec aperçu et choix du profil de destination, depuis un fichier ou en **scannant un QR code** SMART Health Card (caméra ou image). Les liens SMART Health Link demandent Internet et sont refusés.
 - Thème clair ou sombre, grandes polices et affichage agrandi pris en charge.
 
 ## Vos données restent chez vous
@@ -97,7 +97,7 @@ Une seule page **Exporter**, rangée par destinataire :
 - **Verrouillage automatique** après un délai réglable (immédiat, 1, 5 ou 15 minutes).
 - **Aucun accès réseau** applicatif, aucun traceur, aucun compte. Captures d'écran bloquées par défaut, sauvegardes automatiques d'Android désactivées.
 - **Sauvegarde `.csbk`** chiffrée par Argon2id et AES-256-GCM. Sans la phrase secrète, personne ne peut la récupérer, pas même nous.
-- Les exports lisibles (PDF, CSV, FHIR) sont une sortie volontaire du coffre, enregistrée là où vous le choisissez.
+- Les exports lisibles (PDF, CSV, FHIR, QR code) sont une sortie volontaire du coffre, enregistrée là où vous le choisissez.
 
 Ce qui est gardé hors du coffre pour que les rappels et les widgets fonctionnent coffre verrouillé, et chaque permission demandée, sont détaillés dans [PRIVACY.md](PRIVACY.md). La même politique est résumée dans l'application, écran **Confidentialité**.
 

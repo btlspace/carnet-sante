@@ -79,7 +79,7 @@ import fr.carnetsante.core.*
         }
     }
     if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it },
-        onAppointment = { adding = false; newAppointment = true },
+        onAppointment = { adding = false; newAppointment = true }, onScan = { adding = false; vm.openScanner() },
         onPregnancy = if (pregnancyOffered(ui)) { { adding = false; newPregnancy = true } } else null)
     if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
     if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
@@ -87,7 +87,7 @@ import fr.carnetsante.core.*
     newEntry?.let { c -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications) }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
-    exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }) }
+    exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }, onQr = vm::openQrSummary) }
 }
 
 private fun count(n: Int, one: String, many: String) = if (n == 0) "Aucun $one" else "$n ${if (n > 1) many else one}"
@@ -496,16 +496,28 @@ private fun emptyText(category: Category) = when (category) {
 /** What can be added to the record: a PDF, then each category. Without [showPdf], for Accueil, neither the PDF card nor the sentence about measures. */
 @OptIn(ExperimentalMaterial3Api::class)
 /**
- * « Ajouter au carnet »: a PDF, an upcoming appointment ([onAppointment], a consultation dated ahead), a pregnancy to follow
- * ([onPregnancy], given only for a profile that can have one and has none going on), or a record of a category.
+ * « Ajouter au carnet »: a PDF, a QR code to scan ([onScan]), an upcoming appointment ([onAppointment], a consultation dated
+ * ahead), a pregnancy to follow ([onPregnancy], given only for a profile that can have one and has none going on), or a record of a category.
  */
 @Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null,
-    onPregnancy: (() -> Unit)? = null) {
+    onScan: (() -> Unit)? = null, onPregnancy: (() -> Unit)? = null) {
     // Opened whole and scrollable: half open, its last rows sat under the system's navigation bar and could not be reached.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Ajouter au carnet", style = MaterialTheme.typography.titleLarge)
-            if (showPdf) CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
+            // With the scanner (mockup board AjouterQr), the PDF and the QR code side by side, each icon above its words.
+            if (showPdf && onScan != null) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(Triple(Icons.Outlined.UploadFile, "Importer un PDF", "Compte rendu, ordonnance, résultats") to onPdf,
+                    Triple(Icons.Outlined.QrCodeScanner, "Scanner un QR code", "Certificat de vaccination, résumé de santé") to onScan).forEach { (texts, action) ->
+                    CarnetCard(Modifier.weight(1f).fillMaxHeight(), onClick = action, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(texts.first, null, Modifier.size(32.dp))
+                            Text(texts.second, style = MaterialTheme.typography.titleMedium)
+                            Text(texts.third, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            } else if (showPdf) CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Icon(Icons.Outlined.UploadFile, null, Modifier.size(32.dp))
                     Column(Modifier.weight(1f)) {

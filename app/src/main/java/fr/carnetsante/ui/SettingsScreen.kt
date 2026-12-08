@@ -142,7 +142,7 @@ import fr.carnetsante.health.HealthChoices
             Spacer(Modifier.height(16.dp))
         }
     }
-    export?.let { initial -> ExportMenu(ui, vm, { export = null }, initial = initial.ifEmpty { null }) }
+    export?.let { initial -> ExportMenu(ui, vm, { export = null }, initial = initial.ifEmpty { null }, onQr = vm::openQrSummary) }
 }
 
 /** The Health Connect page of Réglages (also opened from the profile page): the linked profile, the types read and written, the sync. */

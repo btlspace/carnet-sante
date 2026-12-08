@@ -233,7 +233,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         (Directory.cards(ui.snapshot, DirectoryKind.MEDICATION, ui.selectedProfile).find { it.key == key }?.also { lastCard[0] = it } ?: lastCard[0]?.takeIf { ui.busy })
             ?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) }
     }
-    exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }) }
+    exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }, onQr = vm::openQrSummary) }
 }
 
 /** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « Grossesse », « À venir », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */

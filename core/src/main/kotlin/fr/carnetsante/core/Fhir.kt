@@ -547,7 +547,10 @@ object Fhir {
         if (type == "Immunization") require("occurrenceDateTime" in resource || "occurrenceString" in resource) { "Immunization : date ou indication temporelle absente." }
         if (type == "DocumentReference") require(resource.array("content").all { "attachment" in it.jsonObject }) { "DocumentReference : pièce jointe absente." }
     }
-    fun title(r: JsonObject): String = r.text("description").ifBlank { r.obj("code").text("text") }.ifBlank { r.obj("medicationCodeableConcept").text("text") }.ifBlank { r.obj("vaccineCode").text("text") }.ifBlank { r.obj("code").array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() }
+    fun title(r: JsonObject): String = r.text("description").ifBlank { r.obj("code").text("text") }.ifBlank { r.obj("medicationCodeableConcept").text("text") }.ifBlank { r.obj("vaccineCode").text("text") }.ifBlank {
+        // A coded concept without text (a SMART Health Card, for one) is named by the display of its first coding.
+        listOf("code", "medicationCodeableConcept", "vaccineCode").firstNotNullOfOrNull { k -> r.obj(k).array("coding").mapNotNull { (it as? JsonObject)?.text("display") }.firstOrNull { it.isNotBlank() } }.orEmpty()
+    }
         .ifBlank { (r.array("condition").firstOrNull() as? JsonObject)?.obj("code")?.let { c -> c.text("text").ifBlank { c.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }.orEmpty() }.ifBlank { r.text("resourceType") }
     fun date(r: JsonObject): String = listOf("effectiveDateTime", "onsetDateTime", "occurrenceDateTime", "performedDateTime", "authoredOn", "date", "issued").firstNotNullOfOrNull { r.text(it).ifBlank { null } } ?: r.obj("period").text("start").ifBlank { r.obj("effectivePeriod").text("start") }
     fun category(r: JsonObject): Category = when (r.text("resourceType")) {

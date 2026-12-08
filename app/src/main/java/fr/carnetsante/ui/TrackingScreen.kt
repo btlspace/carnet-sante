@@ -156,7 +156,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
         }
     }
     if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
-    if (exporting) ExportMenu(ui, vm, { exporting = false })
+    if (exporting) ExportMenu(ui, vm, { exporting = false }, onQr = vm::openQrSummary)
 }
 
 /** Humeur: the label of the mean level of the last 30 days and the daily means as a sparkline. */
