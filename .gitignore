@@ -10,3 +10,4 @@ local.properties
 !app/debug.keystore
 .superpowers/
 captures/
+!docs/captures/

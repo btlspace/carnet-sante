@@ -68,6 +68,12 @@ L'application tient en trois onglets. Le nom en haut de l'écran ouvre le menu d
 
 Un profil par personne : adulte, enfant ou animal. Un animal a ses vétérinaires et ses médicaments, et une icône emoji au choix. On passe d'un profil à l'autre depuis le nom en haut de l'écran.
 
+<p align="center">
+  <img src="docs/captures/10-menu-profil.png" width="240" alt="Menu du profil : Camille, Léo et Filou">
+  <img src="docs/captures/11-filou-carnet.png" width="240" alt="Carnet de Filou, le chat">
+  <img src="docs/captures/13-accueil-sombre.png" width="240" alt="Accueil en thème sombre">
+</p>
+
 ### Exporter et partager avec un soignant
 
 Une seule page **Exporter**, rangée par destinataire :
@@ -76,11 +82,6 @@ Une seule page **Exporter**, rangée par destinataire :
 - **Pour un autre logiciel** : FHIR R4 (JSON), CSV, ZIP avec les pièces jointes.
 - **Sauvegarde** complète chiffrée par phrase secrète, restaurable sur un autre téléphone. L'Accueil rappelle de la faire.
 
-<p align="center">
-  <img src="docs/captures/09-exporter.png" width="240" alt="Page Exporter">
-  <img src="docs/captures/10-menu-profil.png" width="240" alt="Menu du profil : Camille, Léo et Filou">
-  <img src="docs/captures/13-accueil-sombre.png" width="240" alt="Accueil en thème sombre">
-</p>
 
 ### Et aussi
 
