@@ -34,10 +34,9 @@ class HealthCardsTest {
         assertEquals(listOf("resource:0", "resource:1", "resource:2", "resource:3"), entries.map { it.text("fullUrl") })
         assertFalse("\"id\"" in text, text); assertFalse("carnet.invalid" in text, text); assertFalse("privé" in text, text)
         assertFalse("Practitioner" in text || "Encounter" in text, text)
-        assertFalse("\"display\"" in text, text)
-        // Free text stays when it is the only content; a coded concept loses its text.
+        // Free text stays when it is the only content; a concept coded with a readable display loses its text, keeps the display.
         assertTrue("Pénicilline" in text && "Levothyrox 75 µg" in text && "1 le matin" in text)
-        assertFalse("Covid-19" in text, text)
+        assertFalse("Covid-19" in text, text); assertTrue("COVID-19" in text, text)
         assertTrue(entries.drop(1).all { r -> Fhir.references(r.obj("resource")).all { it == "resource:0" } })
     }
 
@@ -205,6 +204,30 @@ class HealthCardsTest {
         val code = HealthCards.bundle(profile, listOf(allergy)).array("entry")[1].jsonObject.obj("resource").obj("code")
         assertEquals("Pollen de bouleau", code.text("text"))
         assertEquals("Bouleau", code.array("coding")[0].jsonObject.text("display"))
+    }
+
+    @Test fun cycleDoesNotDependOnOrder() {
+        fun keys(conditionFirst: Boolean): Set<String> {
+            val (c, o) = if (conditionFirst) "resource:1" to "resource:2" else "resource:2" to "resource:1"
+            val condition = buildJsonObject { put("resourceType", "Condition"); putJsonObject("code") { put("text", "Asthme") }
+                putJsonArray("evidence") { add(buildJsonObject { putJsonArray("detail") { add(buildJsonObject { put("reference", o) }) } }) } }
+            val observation = buildJsonObject { put("resourceType", "Observation"); putJsonObject("code") { put("text", "DEP") }
+                putJsonArray("focus") { add(buildJsonObject { put("reference", c) }) } }
+            val bundle = buildJsonObject {
+                put("resourceType", "Bundle"); put("type", "collection")
+                putJsonArray("entry") {
+                    add(buildJsonObject { put("fullUrl", "resource:0"); putJsonObject("resource") { put("resourceType", "Patient") } })
+                    listOf(c to condition, o to observation).sortedBy { it.first }.forEach { (u, r) -> add(buildJsonObject { put("fullUrl", u); put("resource", r) }) }
+                }
+            }
+            return HealthCards.withLastingKeys(bundle).array("entry").map { it.jsonObject.text("fullUrl") }.toSet()
+        }
+        assertEquals(keys(true), keys(false))
+    }
+
+    @Test fun codedNamesSurviveTheTrip() {
+        val preview = Fhir.preview(HealthCards.read(HealthCards.qrText(HealthCards.jws(HealthCards.bundle(profile, state.entries), pub, 0, ::sign))).bundle)
+        assertTrue(preview.resources.any { Fhir.title(it.resource).contains("COVID", ignoreCase = true) }, preview.resources.map { Fhir.title(it.resource) }.toString())
     }
 
     @Test fun pdfFiledInARubricStaysOut() {
