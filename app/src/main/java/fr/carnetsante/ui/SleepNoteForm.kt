@@ -30,11 +30,15 @@ import java.time.ZoneId
 
     fun save() {
         if (noteFor(day)?.let { it.id != prior?.id } == true) { error = "Une note existe déjà pour cette nuit : modifiez-la depuis l'historique."; return }
-        val diary = try { SleepDiaries.resolve(day, clocks, zone) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez les heures."; return }
-        if (level == null && diary.isEmpty) { error = "Choisissez la qualité de la nuit ou notez au moins une heure."; return }
-        val input = ClinicalInput(Category.SLEEP, prior?.title?.ifBlank { null } ?: "Nuit", day.toString(), notes = note.trim(), value = level?.toString().orEmpty(),
-            // Untouched hours keep their stored instants and offsets, even when the phone has changed time zone since.
-            details = if (prior != null && clocks == initial && day.toString() == prior.date.take(10)) SleepDiaries.details(prior) else SleepDiaries.details(diary, zone))
+        // Untouched hours keep their stored instants and offsets, without being placed again by the clock: they stay valid
+        // even when the phone has changed time zone since.
+        val kept = prior?.takeIf { clocks == initial && day.toString() == it.date.take(10) }
+        val details = if (kept != null) SleepDiaries.details(kept) else {
+            val diary = try { SleepDiaries.resolve(day, clocks, zone) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez les heures."; return }
+            SleepDiaries.details(diary, zone)
+        }
+        if (level == null && details.isEmpty()) { error = "Choisissez la qualité de la nuit ou notez au moins une heure."; return }
+        val input = ClinicalInput(Category.SLEEP, prior?.title?.ifBlank { null } ?: "Nuit", day.toString(), notes = note.trim(), value = level?.toString().orEmpty(), details = details)
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 

@@ -105,6 +105,15 @@ class SleepDiaryTest {
         assertEquals(at("2026-12-06T07:00"), measured.end); assertEquals(480, measured.asleepMinutes)
         assertEquals(2, measured.asleep.size)
     }
+    @Test fun aNapDoesNotChangeTheTotalsOfANightWithPartialStages() {
+        val staged = session("2026-12-05T23:00", "2026-12-06T07:00").let { s ->
+            val stages = """{"stages":[{"start":"${at("2026-12-06T03:00")}","end":"${at("2026-12-06T03:10")}","stage":1}]}"""
+            s.copy(resource = JsonObject(s.resource + ("extension" to buildJsonArray { addJsonObject { put("url", "https://carnet.invalid/fhir/StructureDefinition/health-connect-record"); put("valueString", stages) } })))
+        }
+        fun measured(vararg entries: Entry) = SleepDiaryReport.nights(Snapshot(profiles = listOf(Profile("p1", "Camille")), entries = entries.toList()), "p1", day, day, zone).single().measured!!
+        val alone = measured(staged); val withNap = measured(staged, session("2026-12-06T14:00", "2026-12-06T15:00"))
+        assertEquals(470, alone.asleepMinutes); assertEquals(470, withNap.asleepMinutes); assertEquals(10, withNap.awakeMinutes)
+    }
     @Test fun clockAveragesCrossMidnight() {
         val a = SleepDiaryReport.averages(listOf(
             DiaryNight(day, SleepDiary(bed = at("2026-12-05T23:30")), null, "", null), DiaryNight(day.plusDays(1), SleepDiary(bed = at("2026-12-07T00:30")), null, "", null)), zone)

@@ -208,11 +208,19 @@ object SleepDiaryReport {
             val last = asleep.lastOrNull()
             if (last != null && last.end != null && s.start <= last.end) asleep[asleep.lastIndex] = Span(last.start, maxOf(last.end, s.end)) else asleep += Span(s.start, s.end)
         }
-        // A nap recorded after the night is drawn in the agenda but left out of the night's totals, as it is out of its bounds.
-        val napped = night.sessions.mapNotNull { Readings.period(it) }.any { it.first >= bounds.second }
-        fun within(a: Instant, b: Instant): Long = Duration.between(maxOf(a, bounds.first), minOf(b, bounds.second)).toMinutes().coerceAtLeast(0)
-        val asleepMinutes = if (napped) asleep.sumOf { within(it.start, it.end ?: it.start) } else night.asleepMinutes
-        val awakeMinutes = if (napped && night.stages != null) Sleep.hypnogram(night).filter { it.level == SleepLevel.AWAKE }.sumOf { within(it.start, it.end) } else night.stages?.awake
+        // A nap recorded after the night is drawn in the agenda but left out of the night's totals, which are counted
+        // as [Sleep] counts them: the length of each session of the night, less its stages awake.
+        val main = night.sessions.filter { s -> Readings.period(s)?.let { it.first < bounds.second } == true }
+        var asleepMinutes = night.asleepMinutes; var awakeMinutes = night.stages?.awake
+        if (main.size < night.sessions.size) {
+            var seconds = 0L; var awake = 0L
+            main.forEach { s ->
+                val (start, end) = Readings.period(s)!!
+                val here = Sleep.stages(s).filter { it.third == 1 || it.third == 3 || it.third == 7 }.sumOf { (a, b, _) -> Duration.between(maxOf(a, start), minOf(b, end)).seconds.coerceAtLeast(0) }
+                seconds += Duration.between(start, end).seconds - here; awake += here
+            }
+            asleepMinutes = seconds / 60; awakeMinutes = if (main.any { Sleep.stages(it).isNotEmpty() }) awake / 60 else null
+        }
         return MeasuredNight(bounds.first, bounds.second, asleepMinutes, awakeMinutes, asleep,
             night.sessions.map { it.sourceLabel.ifBlank { it.source.label } }.distinct())
     }
