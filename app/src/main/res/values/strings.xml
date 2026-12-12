@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="widget_all">Carnet santé</string>
+    <string name="widget_all_description">Tout-en-un compact : la prochaine prise avec « Pris », l\'humeur d\'un toucher et l\'accès rapide.</string>
     <string name="widget_doses">Prises du jour</string>
     <string name="widget_doses_description">Les prises prévues aujourd\'hui, « Pris » d\'un toucher. Sans nom de médicament, sauf « Rappel avec le nom ».</string>
     <string name="widget_mood">Humeur</string>

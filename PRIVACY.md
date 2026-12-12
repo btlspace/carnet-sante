@@ -53,6 +53,7 @@ Les widgets d'écran d'accueil et les raccourcis de l'icône sont facultatifs : 
 
 - **Prises du jour** affiche les heures des prises du jour des traitements avec rappel, et le nom du médicament seulement avec « Rappel avec le nom du médicament ». Pour savoir quelles prises sont déjà notées, l'application garde aussi hors du coffre, pour la journée, l'identifiant opaque du traitement, l'heure prévue et le statut (prise ou non prise) des prises notées dans le carnet. « Pris » sur le widget est gardé comme une réponse à une notification, jusqu'au prochain déverrouillage.
 - **Humeur** garde hors du coffre, jusqu'au prochain déverrouillage, le niveau choisi (de 1 à 5) et l'heure, puis l'ajoute au journal de la personne affichée (ou de la première personne du carnet). Le widget montre ce niveau pendant une heure ; quiconque voit l'écran d'accueil du téléphone le voit aussi.
+- **Carnet santé** (tout-en-un) réunit les trois : la prochaine prise avec « Pris », les visages d'humeur et l'accès rapide, avec les mêmes données et les mêmes règles que ci-dessus.
 - **Accès rapide** et les raccourcis n'affichent aucune donnée : ils ouvrent l'application, qui demande le déverrouillage, puis le formulaire.
 
 L'application garde aussi hors du coffre ses réglages d'affichage (thème, unités de la glycémie et de la tension) et l'identifiant opaque du dernier profil affiché (un identifiant aléatoire, sans nom), pour rouvrir le carnet sur cette personne.

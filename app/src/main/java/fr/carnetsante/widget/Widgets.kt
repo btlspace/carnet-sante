@@ -25,7 +25,7 @@ object Widgets {
     }
 
     suspend fun refreshNow(context: Context) {
-        for (widget in listOf<GlanceAppWidget>(DosesWidget(), MoodWidget())) {
+        for (widget in listOf<GlanceAppWidget>(DosesWidget(), MoodWidget(), AllInOneWidget())) {
             runCatching {
                 GlanceAppWidgetManager(context).getGlanceIds(widget.javaClass).forEach { id ->
                     updateAppWidgetState(context, id) { it[TICK] = System.currentTimeMillis() }
