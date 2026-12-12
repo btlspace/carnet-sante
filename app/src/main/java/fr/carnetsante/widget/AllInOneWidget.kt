@@ -91,15 +91,16 @@ private val Divider: ColorProvider = DayNight(day = Color(0xFFE9EFEC), night = C
 
 @Composable
 private fun AllInOneContent(doses: DosesModel, mood: MoodModel) {
-    // Rows that fit: the dose always, then the faces, then the quick actions (a widget made smaller keeps the first ones).
-    val height = LocalSize.current.height.value
+    // Rows that fit inside the card's 16 dp of vertical padding: the dose (52) always, then the divider and the faces (1 + 48),
+    // then the quick actions (48). A widget made smaller keeps the first ones.
+    val content = LocalSize.current.height.value - 16f
     Column(GlanceModifier.fillMaxSize().widgetCard(), verticalAlignment = Alignment.CenterVertically) {
         DoseLine(doses)
-        if (height >= 110f) {
+        if (content >= 101f) {
             Box(GlanceModifier.fillMaxWidth().height(1.dp).padding(end = 4.dp).background(Divider)) {}
             MoodLine(mood)
         }
-        if (height >= 160f) QuickLine()
+        if (content >= 149f) QuickLine()
     }
 }
 
@@ -114,8 +115,13 @@ private fun DoseLine(model: DosesModel) {
     val (title, detail) = when {
         model.doses.isEmpty() -> "Aucun rappel aujourd'hui" to "Les rappels se règlent sur la page d'un médicament"
         first == null -> "Tout est noté" to model.next?.let { nextText(it) }
-        else -> first.label.ifEmpty { "Prise de ${first.at.format(TIME)}" } to
-            "${if (first.state == DoseState.DUE) "À prendre" else "À venir, ${first.at.format(TIME)}"} · $answered sur ${model.doses.size}"
+        // The time stays visible with a name too: two doses of one treatment must not look alike.
+        else -> {
+            val time = first.at.format(TIME)
+            val state = if (first.state == DoseState.DUE) "À prendre" else "À venir"
+            first.label.ifEmpty { "Prise de $time" } to
+                "${if (first.label.isEmpty()) state else "$state, $time"} · $answered sur ${model.doses.size}"
+        }
     }
     Row(GlanceModifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(GlanceModifier.defaultWeight().clickable(open), verticalAlignment = Alignment.CenterVertically) {
