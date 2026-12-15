@@ -78,7 +78,8 @@ import java.time.ZoneId
         }
         CarnetCard {
             Box(Modifier.padding(16.dp)) {
-                ChipChoice("Qualité de la nuit", level?.toString().orEmpty(), Vocabulary.sleepQualities.map { it.code to it.label }) { level = it.toInt(); error = "" }
+                // Rule 41 (mockup board SaisieNuit): five faces in the violet of sleep.
+                TileField("Qualité de la nuit", FormTiles.sleepQualities(Vocabulary.sleepQualities), level?.toString(), { code -> code?.let { level = it.toInt() }; error = "" }, columns = 5)
             }
         }
         DaytimeEditor(clocks.daytime) { edit(clocks.copy(daytime = it)) }

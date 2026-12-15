@@ -182,7 +182,6 @@ object PregnancyUi {
     var practitioner by rememberSaveable { mutableStateOf(prior?.practitioner.orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(prior?.notes.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
-    val changed = LocalFormChanged.current
     // The date read back for a due date can differ by a day from the start it was computed from: left untouched, the start is kept.
     val start = date?.let { d -> if (known != null && basis == known.basis && d == initialDate) known.start else Pregnancy.start(basis, d) }
     fun save() {
@@ -192,15 +191,11 @@ object PregnancyUi {
         onSave(Pregnancy.input(s, basis, babies, practitioner, notes, prior))
     }
     FullScreenDialog("Grossesse", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Je connais", style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                PregnancyBasis.entries.forEachIndexed { index, b ->
-                    SegmentedButton(selected = basis == b, onClick = { if (basis != b) { changed(); date = start?.let { Pregnancy.entered(b, it) }; basis = b; error = null } },
-                        shape = SegmentedButtonDefaults.itemShape(index, PregnancyBasis.entries.size), icon = {}) { Text(b.label, maxLines = 2, style = MaterialTheme.typography.labelMedium) }
-                }
-            }
-        }
+        // Rule 41 (mockup board SaisieGrossesse): the known date and the number of babies as illustrated tiles.
+        TileField("Je connais", FormTiles.pregnancyBases(), basis.code, { code ->
+            val b = PregnancyBasis.entries.first { it.code == code }
+            date = start?.let { Pregnancy.entered(b, it) }; basis = b; error = null
+        })
         DateField(basis.dateLabel, date, { date = it; error = null }, pastOnly = basis != PregnancyBasis.DUE,
             supporting = "La date pourra être corrigée après l'échographie du 1er trimestre.")
         error?.let { Notice(it, error = true) }
@@ -214,14 +209,7 @@ object PregnancyUi {
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Nombre de bébés", style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(1 to "1", 2 to "2", 3 to "3 ou plus").forEachIndexed { index, (n, label) ->
-                    SegmentedButton(selected = babies == n, onClick = { if (babies != n) changed(); babies = n }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
-                }
-            }
-        }
+        TileField("Nombre de bébés", FormTiles.babies, babies.coerceIn(1, 3).toString(), { babies = it?.toInt() ?: babies })
         SuggestField("Suivie par (facultatif)", practitioner, { practitioner = it }, LocalDirectoryNames.current.practitioners)
         Field("Notes (facultatif)", notes, { notes = it }, lines = 3)
     }

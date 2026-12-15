@@ -297,3 +297,11 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] La liste sous les statistiques ne montre que les jours de la période ; une période vide dit « Aucun repas noté sur cette période. ».
 - [ ] Modifier une couche ou un repas qui a un soignant : le soignant reste.
 - [ ] Grande police et thème sombre : rangées de la grille lisibles, chiffres à droite non coupés.
+
+## Formulaires en tuiles illustrées (15 décembre, règle 41)
+- [ ] Allergie : Nature (Allergie, Intolérance), Type d'allergène (quatre tuiles larges, un second toucher efface le choix) et Gravité en tuiles ; « Élevée » choisie prend le cadre rouille et la phrase « Élevée : une réaction grave est possible. ».
+- [ ] Traitement : Fréquence en six tuiles ; « Autre » ouvre « Autre fréquence » ; un traitement enregistré avec une fréquence libre rouvre sur « Autre » ; Statut En cours, Terminé, Arrêté (« Suspendu » seulement pour un traitement déjà suspendu).
+- [ ] Prise : médicaments habituels en tuiles larges et « Autre » ; « Quand » en deux tuiles, « Plus tôt » affiche la date et l'heure.
+- [ ] Rendez-vous : Pris / À prendre et Lieu en tuiles ; consultation passée : Lieu en tuiles aussi.
+- [ ] Fiche : Soignant / Établissement ; Grossesse : Je connais et Nombre de bébés ; Ma nuit : cinq visages violets lisibles sans texte coupé ; Ajouter un papier (personne et animal) ; Nouveau profil : Personne / Animal.
+- [ ] Thème sombre, grande police (1,5) et TalkBack : chaque tuile est lue comme un bouton radio avec son libellé et son état.

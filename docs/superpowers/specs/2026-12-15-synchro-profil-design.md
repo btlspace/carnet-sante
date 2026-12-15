@@ -1,0 +1,60 @@
+# Synchroniser un profil entre deux utilisateurs — conception
+
+Date : 15 décembre 2026. Demande du mainteneur : « pouvoir synchroniser un profil entre deux utilisateurs », avec un serveur libre auto-hébergé (URL et jeton dans les réglages), la gestion des conflits de synchro, et d'autres pistes (WebDAV, Drive…). Étude complète et comparatif : document « Synchroniser un profil entre deux utilisateurs » (Claude Doc du projet).
+
+## Décisions du mainteneur (15 décembre 2026)
+
+- **Accès réseau accepté** : l'app demande la permission `INTERNET`, la synchro est désactivée par défaut et ne joint que l'adresse saisie par l'utilisateur. README et PRIVACY.md seront réécrits en conséquence : « aucun serveur du développeur ; le réseau ne sert qu'à joindre le stockage que vous choisissez ».
+- **Tout est récupéré** : chaque synchro télécharge toutes les données du profil, pièces jointes comprises. Pas de téléchargement à la demande : chaque téléphone garde une copie complète, utilisable hors ligne.
+- **Premier transport : WebDAV sur Nextcloud**, puis le serveur `carnet-sync` (auto-hébergeable sur un NAS).
+
+## Intention
+
+Deux personnes (par exemple deux parents) tiennent le même profil, chacune sur son téléphone, et voient les saisies de l'autre. Rien n'est lisible par le stockage ni par le serveur : chiffrement de bout en bout, clé transmise en personne par QR code.
+
+## Principe
+
+- Chaque modification d'un profil partagé devient une liste d'**opérations par champ** (dossier X, champ `notes` = … ; un élément du carnet est un seul champ, sa révision entière), horodatées par une **horloge logique hybride** (heure, compteur, identifiant du téléphone).
+- Les opérations partent par **paquets** numérotés par téléphone, chiffrés en AES-256-GCM avec la clé de l'espace. Un téléphone n'écrit que ses propres fichiers : `paquets/{appareil}/{numéro}`, `pieces/{sha256}`, `instantane`.
+- Le stockage n'a besoin que de déposer, lire et lister des fichiers : WebDAV, dossier Android ou serveur `carnet-sync` sont des adaptateurs du même moteur.
+- Les opérations sont tirées des écritures du coffre : à chaque écriture, le moteur compare l'ancien et le nouvel état du profil partagé, champ par champ. Aucun écran n'a à connaître la synchro.
+- Coffre verrouillé : rien n'est appliqué. Les paquets reçus sont appliqués au déverrouillage.
+
+## Périmètre d'un profil partagé
+
+Le profil lui-même, ses éléments, documents (pièces jointes et papiers du profil), dossiers de suivi et leurs liens, ses médicaments du répertoire, et les fiches de soignants et d'établissements partagées que ses éléments citent. Les fiches de la famille que seuls d'autres profils citent, ou qu'aucun élément ne cite, ne sont pas envoyées. Une fiche que plus aucun élément du profil ne cite sort du périmètre sans être supprimée chez l'autre ; une fois partagée, elle le reste pour la synchro : ses modifications et sa suppression sont envoyées, l'instantané la transporte, et elle compte avec les fiches partagées pour la règle « une fiche par nom ». Elle revient ainsi dans le périmètre avec les mêmes valeurs sur chaque téléphone. Une fiche de ce téléphone seul qu'un élément reçu se met à citer entre dans le partage : ses champs sont envoyés comme une création de ce téléphone. Restent propres à chaque téléphone : la configuration Health Connect, l'état de publication vers Health Connect (`publishedId`, `publishedVersion`), les rappels et les réglages. Quand une révision reçue remplace le contenu d'un élément, il est marqué à republier vers Health Connect (son identifiant Health Connect est gardé).
+
+Supprimer un profil partagé sur un téléphone le retire de ce téléphone et quitte le partage : ce n'est jamais envoyé comme une suppression à l'autre.
+
+## Conflits
+
+| Situation | Règle |
+| --- | --- |
+| Deux créations simultanées | Les deux sont gardées (UUID distincts) |
+| Deux champs différents d'un même profil, dossier, document ou fiche du répertoire | Les deux sont gardés |
+| Deux modifications d'un même élément du carnet (consultation, mesure…) | La révision la plus récente gagne, l'autre est gardée entière dans les conflits |
+| Même champ modifié des deux côtés | Le plus récent (horloge hybride) gagne ; la valeur perdante est gardée dans la liste des conflits, récupérable |
+| Suppression d'un côté, modification non vue de l'autre | La modification gagne, l'élément revient avec ses pièces jointes et ses liens, conflit « Restauré ». « Vue » se juge champ par champ : la suppression porte l'horodatage de chaque champ que son auteur avait ; une modification d'un champ plus récente que celui-ci n'a pas été vue, même si elle est plus ancienne qu'une autre modification vue |
+| Suppressions concurrentes d'un même élément | Elles comptent ensemble, même celle qui a perdu contre une modification : l'élément reste supprimé si, pour chaque champ, l'une d'elles a vu sa dernière modification ; sinon il revient. Le résultat ne dépend pas de l'ordre d'arrivée des suppressions et des modifications |
+| Mouvements de stock d'un médicament | Union des mouvements (chacun a son identifiant), rangés par instant puis par identifiant : deux comptages de la même seconde donnent le même stock partout |
+| Lien dossier ↔ élément | Présent ou absent, le plus récent gagne |
+| Même lien entre deux éléments créé des deux côtés à la fois (A lie e1 à e2, B lie e2 à e1) | Un seul lien, gardé sur l'élément d'identifiant le plus petit ; chaque téléphone qui voit le doublon envoie cette correction |
+| Lien (dossier ↔ élément, ou entre éléments) vers un élément pas encore reçu, ou supprimé | Le lien garde sa valeur horodatée mais n'apparaît pas dans le coffre tant que l'élément manque ; il apparaît à l'arrivée de l'élément, et revient avec lui si une modification non vue annule la suppression (A lie e1 à e2, B supprime e2 sans avoir vu le lien, C modifie e2 sans avoir vu la suppression : e2 et le lien sont là partout). Une modification plus récente de l'élément qui porte le lien, ou sa suppression, l'emporte |
+| Document supprimé qu'un élément nomme encore (suppression d'un élément ou retrait d'une pièce jointe d'un côté, révision non vue de l'autre) | Un document dont les suppressions ont vu chaque champ est dans le coffre exactement quand un élément présent le nomme : il revient avec la révision qui le nomme, et repart si une révision plus récente ne le nomme plus, quel que soit l'ordre d'arrivée |
+| Suppression d'une fiche du répertoire qu'aucun élément ne cite sur ce téléphone | La fiche est supprimée aussi (sauf si un autre profil de ce téléphone la cite) |
+| Résultat refusé par les règles du coffre | Les opérations fautives sont mises en quarantaine, le reste est appliqué ; la quarantaine est réessayée à chaque synchro (le refus peut venir d'un document encore en route) |
+| Suppression puis annulation (même identifiant) | L'élément revient sans conflit et garde son auteur d'origine |
+| Fiche de ce téléphone (soignant, établissement) du même nom qu'une fiche partagée reçue (à la jonction ou plus tard) | La fiche reçue la remplace : les éléments, liés par le nom, la suivent ; elle prend les noms et les coordonnées qui lui manquent, envoyés comme une modification de ce téléphone |
+| Deux fiches partagées du même nom créées en même temps sur deux téléphones (soignant, établissement ou médicament du profil, chacune citée par le profil) | La fiche d'identifiant le plus petit est gardée partout : elle prend les noms, les coordonnées et les mouvements de stock qui lui manquent ; l'autre est supprimée. Chaque téléphone qui voit les deux envoie cette correction (mêmes valeurs, aucun conflit ; les suppressions comptent ensemble). Les éléments, liés par le nom, suivent la fiche gardée. Une modification non vue de la fiche supprimée la fait revenir, et elle est de nouveau fusionnée |
+
+Alerte de sécurité : une prise d'un traitement notée par l'autre téléphone moins d'une heure avant ou après une prise saisie ici est signalée.
+
+## Partage
+
+« Partager ce profil » crée un espace (identifiant opaque, clé aléatoire de 256 bits gardée dans le coffre). Le QR code d'invitation (préfixe `carnetsante-partage:1:`) contient le transport, l'adresse, l'espace, l'identifiant du profil, la clé, un éventuel identifiant et secret d'accès, et le nom du profil. Il s'affiche à l'écran, sans fichier.
+
+## Découpage
+
+1. Moteur dans `core` (ce plan : `docs/superpowers/plans/2026-12-15-synchro-moteur.md`), testé sans téléphone ni réseau.
+2. Maquette (réglages Synchronisation, Partager / Rejoindre, bandeau de conflit, état de synchro ; règle 40 ou suivante), puis branchement dans l'app : table de métadonnées, adaptateur WebDAV, QR code, synchro périodique, permission `INTERNET`, textes de confidentialité.
+3. Serveur `carnet-sync` (dépôt à part, Docker, URL + jeton, connexion longue, UnifiedPush en option).
