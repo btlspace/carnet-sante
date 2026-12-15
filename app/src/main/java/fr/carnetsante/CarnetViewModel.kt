@@ -409,7 +409,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 state.entries.any { it.id == id && it.profileId == created.profileId && relatable(it) } }
             val revised = if (added.isEmpty()) created else created.copy(related = created.related + added)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
-            val gone = extras.detach.filter { it in (repo.state.value.entries.find { e -> e.id == revised.id }?.attachmentIds ?: emptyList()) }
+            // A photo removed then taken again (same file) was joined again under its old document: it stays.
+            val again = extras.pdfs.mapTo(HashSet()) { Crypto.sha256(it.bytes) }
+            val kept = repo.state.value.entries.find { e -> e.id == revised.id }?.attachmentIds.orEmpty()
+            val gone = extras.detach.filter { id -> id in kept && repo.state.value.documents.none { it.id == id && it.sha256 in again } }
             if (gone.isNotEmpty()) repo.update { s -> gone.fold(s) { acc, id -> acc.detach(revised.id, id) } }
             // An appointment booked from a step of a pregnancy is noted on that step.
             extras.pregnancyStep?.let { (id, code) ->
@@ -469,6 +472,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         markChanged()
     }
     /** Starts adding a paper (rule 39): [PaperDraft.camera] opens the card camera, otherwise the screen opens the file picker. */
+    /** An image picked for a diaper's photos (rule 40), handed to the open form, which takes it once. */
+    val pickedPhoto = kotlinx.coroutines.flow.MutableStateFlow<Uri?>(null)
     fun startPaper(draft: PaperDraft) {
         if (ui.value.demo) { message(DemoLimits.IMPORT); return }
         mutableUi.update { it.copy(paperDraft = draft) }

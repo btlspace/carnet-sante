@@ -95,7 +95,7 @@ class MainActivity : FragmentActivity() {
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true
                     if (type == "paperphotos") { photosPicker.launch(arrayOf("image/*")); return@CarnetApp }
-                    picker.launch(when (type.substringBefore(':')) { "pdf", "attach", "paperpdf" -> arrayOf("application/pdf"); "qrimage" -> arrayOf("image/*"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
+                    picker.launch(when (type.substringBefore(':')) { "pdf", "attach", "paperpdf" -> arrayOf("application/pdf"); "qrimage", "diaperphoto" -> arrayOf("image/*"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
                 }, onHealthPermission = {
                     systemFlow = true
                     runCatching { healthPermissions.launch(vm.health.permissions(vm.ui.value.snapshot.sync)) }.onFailure { systemFlow = false; vm.message("Health Connect n'est pas disponible sur cet appareil.") }
@@ -150,6 +150,7 @@ class MainActivity : FragmentActivity() {
      */
     private fun receivePicked(uri: Uri) {
         val type = requestedType
+        if (type == "diaperphoto") { vm.pickedPhoto.value = uri; return }
         if (type == "paperpdf") {
             if (!vm.ui.value.unlocked || vm.ui.value.paperDraft == null) { vm.message("Déverrouillez le carnet, puis ajoutez le papier à nouveau."); return }
             vm.addPaperPdf(uri); return

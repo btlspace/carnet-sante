@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import fr.carnetsante.DemoLimits
 import fr.carnetsante.PendingPdf
 import fr.carnetsante.core.CardPdf
 import fr.carnetsante.core.Document
@@ -79,14 +80,20 @@ internal suspend fun newPhoto(photo: CardPdf.Photo, title: String, fileName: Str
 @Composable internal fun PhotosField(
     existing: List<Document>, added: List<NewPhoto>, title: () -> String, fileName: () -> String, profileId: String,
     onAdd: (NewPhoto) -> Unit, onRemoveExisting: (Document) -> Unit, onRemoveAdded: (NewPhoto) -> Unit, onView: (Document) -> Unit, onError: (String) -> Unit,
+    picked: android.net.Uri? = null, onPickedTaken: () -> Unit = {}, onWorking: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val pick = LocalPicker.current
+    // The demo takes no personal photo (rule 29): nothing from outside goes into its carnet.
+    val refuse = LocalDemoRefusal.current
     val scope = rememberCoroutineScope()
     val changed = LocalFormChanged.current
     var choosing by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     val count = existing.size + added.size
+    // « Enregistrer » waits while a photo is being made (the form would close and drop it).
+    LaunchedEffect(working) { onWorking(working) }
     fun keep(make: suspend () -> CardPdf.Photo) {
         working = true
         scope.launch {
@@ -95,8 +102,11 @@ internal suspend fun newPhoto(photo: CardPdf.Photo, title: String, fileName: Str
             finally { working = false }
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) keep { withContext(Dispatchers.IO) { Documents.photo(context, uri) } }
+    // The image comes back through the activity's picker, which keeps the carnet open meanwhile (system flow, LockPolicy).
+    LaunchedEffect(picked) {
+        val uri = picked ?: return@LaunchedEffect
+        onPickedTaken()
+        keep { withContext(Dispatchers.IO) { Documents.photo(context, uri) } }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FormLabel("Photos", optional = true)
@@ -109,7 +119,7 @@ internal suspend fun newPhoto(photo: CardPdf.Photo, title: String, fileName: Str
                 PhotoTile("Photo $n", p.thumb, onOpen = null, onRemove = { changed(); onRemoveAdded(p) }, removeLabel = "Retirer la photo $n")
             }
             if (count < MAX_DIAPER_PHOTOS) Box {
-                Surface(onClick = { choosing = true }, enabled = !working, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                Surface(onClick = { if (refuse != null) refuse(DemoLimits.IMPORT) else choosing = true }, enabled = !working, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.size(88.dp).semantics { contentDescription = "Ajouter une photo" }) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         if (working) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -119,7 +129,7 @@ internal suspend fun newPhoto(photo: CardPdf.Photo, title: String, fileName: Str
                 }
                 DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                     DropdownMenuItem(text = { Text("Prendre une photo") }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) }, onClick = { choosing = false; camera = true })
-                    DropdownMenuItem(text = { Text("Choisir une image") }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) }, onClick = { choosing = false; picker.launch(arrayOf("image/*")) })
+                    DropdownMenuItem(text = { Text("Choisir une image") }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) }, onClick = { choosing = false; pick("diaperphoto") })
                 }
             }
         }
