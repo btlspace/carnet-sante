@@ -89,11 +89,19 @@ internal object BabyUi {
     fun sideLabel(side: String): String = when (side) { "left" -> "gauche"; "right" -> "droit"; else -> "les deux" }
 }
 
-/** When a meal or a diaper was: now (the default) or earlier, chosen with a time picker; a time after now is taken as the day before. */
-@Composable internal fun WhenTiles(now: Boolean, at: LocalDateTime, onNow: () -> Unit, onEarlier: (LocalDateTime) -> Unit) {
+/**
+ * When a meal or a diaper was: now (the default) or earlier, chosen with a time picker; a time after now is taken as the day
+ * before. An entry being edited keeps its own [day]: only its time changes, never moved to another day by the clock.
+ */
+@Composable internal fun WhenTiles(now: Boolean, at: LocalDateTime, onNow: () -> Unit, onEarlier: (LocalDateTime) -> Unit, day: LocalDate? = null) {
     var picking by remember { mutableStateOf(false) }
     val today = LocalDate.now()
-    val earlier = if (now) "choisir l'heure" else (if (at.toLocalDate() == today) "" else "hier ") + Dates.time(at.toLocalTime())
+    val older = !now && at.toLocalDate().isBefore(today.minusDays(1))
+    val earlier = when {
+        now -> "choisir l'heure"
+        older -> Dates.display(Dates.dateTime(at.toLocalDate(), at.toLocalTime()), short = true)
+        else -> (if (at.toLocalDate() == today) "" else "hier ") + Dates.time(at.toLocalTime())
+    }
     ChoiceTiles(
         listOf(TileOption("now", "Maintenant", BabyGlyphs.Clock, Tint.TEAL, supporting = Dates.time(LocalTime.now())),
             TileOption("earlier", "Plus tôt", BabyGlyphs.Earlier, Tint.GREY, supporting = earlier)),
@@ -102,8 +110,8 @@ internal object BabyUi {
         onReselect = { code -> if (code == "earlier") picking = true },
     )
     if (picking) TimePickerDialog("Heure", at.toLocalTime(), { picking = false }) { time ->
-        val day = if (time.isAfter(LocalTime.now())) today.minusDays(1) else today
-        onEarlier(LocalDateTime.of(day, time)); picking = false
+        val chosen = day ?: if (time.isAfter(LocalTime.now())) today.minusDays(1) else today
+        onEarlier(LocalDateTime.of(chosen, time)); picking = false
     }
 }
 
@@ -219,7 +227,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
             }
         }
         FormLabel("Quand")
-        WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" })
+        WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
+            day = if (prior != null) startAt.toLocalDate() else null)
         if (type == "breast" && preset.isNotEmpty()) Text("Durées et heure reprises du chrono, à corriger si besoin.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (type == "bottle" && (content == "formula" || content == "other")) {
@@ -283,7 +292,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         FormLabel("Contenu")
         ChoiceTiles(BabyUi.diaperContents, content, { content = it; error = "" })
         FormLabel("Quand")
-        WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" })
+        WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
+            day = if (prior != null) startAt.toLocalDate() else null)
         if (hasPee) {
             FormPart("Pipi")
             FormLabel("Quantité", optional = true)

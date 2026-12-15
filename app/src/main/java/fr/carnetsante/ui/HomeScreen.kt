@@ -135,6 +135,12 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val running by remember(context) { fr.carnetsante.nursing.NursingTimers.state(context) }.collectAsStateWithLifecycle()
     // The timer belongs to one profile of one carnet: another profile, or the demo, shows nothing of it.
     val nursing = running?.takeIf { it.profileId == ui.selectedProfile && it.demo == ui.demo }
+    // A timer of this carnet whose profile is gone (deleted, or a backup restored) could never be finished: it is dropped.
+    LaunchedEffect(running, ui.snapshot.profiles, ui.demo) {
+        val r = running ?: return@LaunchedEffect
+        if (r.demo == ui.demo && ui.snapshot.profiles.isNotEmpty() && ui.snapshot.profiles.none { it.id == r.profileId })
+            fr.carnetsante.nursing.NursingTimers.clear(context, startedAt = r.timer.startedAt)
+    }
     // The export of the bar opens on the PDF; the backup alert on the encrypted backup.
     var exportFormat by remember { mutableStateOf<String?>(null) }
     val zone = ZoneId.systemDefault()
@@ -584,7 +590,7 @@ private fun babyActions(
         onBreastfeeding = {
             // A real timer is never replaced from the demo carnet: it says so rather than doing nothing.
             if (ui.demo && timers.current(context)?.demo == false) vm.message("Une tétée est en cours dans votre carnet : terminez-la avant d'en chronométrer une dans la démo.")
-            else timers.start(context, ui.selectedProfile, ui.demo, BabyLog.breastToOffer(ui.snapshot, ui.selectedProfile) ?: "left")
+            else timers.start(context, ui.selectedProfile, ui.demo, BabyLog.breastToOffer(ui.snapshot, ui.selectedProfile) ?: "left", ui.snapshot.profiles.mapTo(HashSet()) { it.id })
         },
         onBottle = { onForm(Category.FEEDING to "bottle") }, onDiaper = { onForm(Category.DIAPER to null) },
         onMeals = { onPage(Category.FEEDING) }, onDiapers = { onPage(Category.DIAPER) }, onOpenNursing = onOpenNursing,
@@ -600,6 +606,6 @@ private fun babyActions(
             onCancel = { timers.clear(context) },
         ),
         onPaleBook = { onBook() },
-        onPaleSeen = { e -> vm.saveEntry(ClinicalInput(Category.DIAPER, e.title, e.date, notes = e.notes, details = BabyLog.details(e) + (BabyLog.SEEN to nowDateTime())), e) },
+        onPaleSeen = { e -> vm.markPaleSeen(e.id) },
     )
 }

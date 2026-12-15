@@ -60,11 +60,13 @@ object NursingTimers {
 
     /**
      * Starts timing on [side]; a timer already running in the same carnet is kept. One left by the demo carnet gives way to the
-     * real carnet (and is dropped anyway on leaving the demo); a real one is never replaced from the demo.
+     * real carnet (and is dropped anyway on leaving the demo); a real one is never replaced from the demo. One of this carnet whose
+     * profile is no longer among [profiles] (deleted, or a restored backup) is an orphan nobody can finish: it gives way too.
      */
-    fun start(context: Context, profileId: String, demo: Boolean, side: String) {
+    fun start(context: Context, profileId: String, demo: Boolean, side: String, profiles: Set<String>) {
         val running = current(context)
-        if (running != null && (running.demo == demo || !running.demo)) return
+        val orphan = running != null && running.demo == demo && running.profileId !in profiles
+        if (running != null && !orphan && (running.demo == demo || !running.demo)) return
         write(context, RunningNursing(NursingTimer.begin(side, System.currentTimeMillis()), profileId, demo))
     }
     fun switch(context: Context) = change(context) { it.switch(System.currentTimeMillis()) }
@@ -75,6 +77,8 @@ object NursingTimers {
         val running = current(context) ?: return
         if (startedAt == null || running.timer.startedAt == startedAt) write(context, null)
     }
+    /** A profile deleted: its timer goes with it. */
+    fun clearProfile(context: Context, profileId: String, demo: Boolean) { current(context)?.let { if (it.profileId == profileId && it.demo == demo) write(context, null) } }
     /** Leaving or entering the demo: the demo carnet's timer goes with it. */
     fun clearDemo(context: Context) { if (current(context)?.demo == true) write(context, null) }
 

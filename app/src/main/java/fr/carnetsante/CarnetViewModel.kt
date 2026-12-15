@@ -375,7 +375,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         markChanged()
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
-    fun deleteProfile(id: String) = runTask("Suppression…", { "Profil supprimé" }) { it.update { s -> s.deleteProfile(id) }; markChanged() }
+    fun deleteProfile(id: String) = runTask("Suppression…", { "Profil supprimé" }) {
+        it.update { s -> s.deleteProfile(id) }; markChanged()
+        fr.carnetsante.nursing.NursingTimers.clearProfile(context, id, it.demo)
+    }
     /**
      * Saves an entry with its [extras]. Returns false, with a message, when another operation is still running: nothing is
      * saved and the form's PDFs stay in [UiState.formPdfs], so the form can stay open and save again.
@@ -439,6 +442,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val pdfs = ui.value.formPdfs
         mutableUi.update { it.copy(formPdfs = emptyList()) }
         pdfs.forEach { it.bytes.fill(0) }
+    }
+    /**
+     * « C'est vu » on a pale-stool alert (rule 40): only the local mark changes, so a diaper imported from another carnet keeps its
+     * source and can be acknowledged too.
+     */
+    fun markPaleSeen(entryId: String) = runTask(done = { "C'est noté" }) { repo ->
+        val entry = repo.state.value.entries.find { it.id == entryId && it.active } ?: throw IllegalArgumentException("Élément introuvable.")
+        repo.saveEntry(BabyLog.markSeen(entry, java.time.OffsetDateTime.now()), emptyList(), null, null)
+        markChanged()
     }
     /** Attaches the PDF at [uri] to the stored entry [entryId], from its detail. */
     fun attachTo(entryId: String, uri: Uri) = if (ui.value.demo) message(DemoLimits.IMPORT) else runTask("Ajout du PDF…", { "PDF joint" }) { repo ->
