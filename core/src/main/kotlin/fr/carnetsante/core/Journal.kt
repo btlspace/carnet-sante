@@ -16,10 +16,11 @@ object Journal {
     const val SCHEDULED_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/scheduled-time"
     private const val OBSERVATION_CATEGORY = "http://terminology.hl7.org/CodeSystem/observation-category"
     private val ID = Regex("[A-Za-z0-9.-]{1,64}")
-    val categories: Set<Category> = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
+    val categories: Set<Category> = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE) + BabyLog.categories
 
     fun create(profileId: String, input: ClinicalInput, id: String): Entry {
         require(input.category in categories)
+        if (input.category in BabyLog.categories) return BabyLog.create(profileId, input, id)
         if (input.category == Category.SLEEP) return createSleep(profileId, input, id)
         if (input.category == Category.INTAKE) return createIntake(profileId, input, id)
         val parsed = runCatching { OffsetDateTime.parse(input.date) }.getOrNull()
@@ -139,7 +140,7 @@ object Journal {
             "treatment" to treatmentId(entry).orEmpty(), "scheduled" to scheduled).filterValues { it.isNotEmpty() }
     }
 
-    /** Code of the journal observation ("mood" or "sleep-quality"), or null for any other resource. */
+    /** Code of the journal observation ("mood", "sleep-quality", "feeding" or "diaper"), or null for any other resource. */
     fun code(resource: JsonObject): String? {
         if (resource.text("resourceType") != "Observation") return null
         return resource.obj("code").array("coding").mapNotNull { it as? JsonObject }.firstOrNull { it.text("system") == SYSTEM }?.text("code")?.takeIf { it.isNotEmpty() }
@@ -154,10 +155,11 @@ object Journal {
     fun details(entry: Entry): Map<String, String> = when (entry.category) {
         Category.INTAKE -> intakeDetails(entry)
         Category.SLEEP -> SleepDiaries.details(entry)
+        Category.FEEDING, Category.DIAPER -> BabyLog.details(entry)
         else -> factors(entry).mapValues { it.value.toString() }
     }
     /** "Prise · 1 comprimé", "Non prise", or the mood or sleep quality label; "Carnet du sommeil" for a night with hours but no quality. */
-    fun summary(entry: Entry): String = if (entry.category == Category.INTAKE) intakeDetails(entry).let { d ->
+    fun summary(entry: Entry): String = if (entry.category in BabyLog.categories) BabyLog.summary(entry) else if (entry.category == Category.INTAKE) intakeDetails(entry).let { d ->
         when (d["intakeStatus"]) { "completed" -> listOfNotNull("Prise", d["dose"]).joinToString(" · "); "not-done" -> "Non prise"; else -> "" }
     } else (if (entry.category == Category.SLEEP) Vocabulary.sleepQualities else Vocabulary.moodLevels).find { it.code == level(entry)?.toString() }?.label
         ?: if (SleepDiaries.of(entry) != null) "Carnet du sommeil" else ""

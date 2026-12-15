@@ -24,6 +24,8 @@ object Feedback {
         Category.MOOD -> "Humeur enregistrée"
         Category.SLEEP -> "Note de sommeil enregistrée"
         Category.INTAKE -> "Prise notée"
+        Category.FEEDING -> "Repas noté"
+        Category.DIAPER -> "Couche notée"
         Category.OTHER -> "Élément enregistré"
     }
 }

@@ -554,7 +554,7 @@ object Fhir {
         .ifBlank { (r.array("condition").firstOrNull() as? JsonObject)?.obj("code")?.let { c -> c.text("text").ifBlank { c.array("coding").firstOrNull()?.jsonObject?.text("display").orEmpty() } }.orEmpty() }.ifBlank { r.text("resourceType") }
     fun date(r: JsonObject): String = listOf("effectiveDateTime", "onsetDateTime", "occurrenceDateTime", "performedDateTime", "authoredOn", "date", "issued").firstNotNullOfOrNull { r.text(it).ifBlank { null } } ?: r.obj("period").text("start").ifBlank { r.obj("effectivePeriod").text("start") }
     fun category(r: JsonObject): Category = when (r.text("resourceType")) {
-        "Observation" -> if (Journal.code(r) == "mood") Category.MOOD else if (Journal.code(r) == "sleep-quality") Category.SLEEP else if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
+        "Observation" -> if (Journal.code(r) == "mood") Category.MOOD else if (Journal.code(r) == "sleep-quality") Category.SLEEP else if (Journal.code(r) == BabyLog.FEEDING) Category.FEEDING else if (Journal.code(r) == BabyLog.DIAPER) Category.DIAPER else if (r.array("category").toString().contains("laboratory")) Category.LAB else if (r.array("category").toString().contains("activity")) Category.ACTIVITY else Category.MEASURE
         "MedicationStatement" -> Category.TREATMENT; "MedicationRequest" -> Category.PRESCRIPTION; "MedicationAdministration" -> Category.INTAKE
         "Condition" -> Category.CONDITION; "FamilyMemberHistory" -> Category.FAMILY; "AllergyIntolerance" -> Category.ALLERGY; "Immunization" -> Category.VACCINE
         "Encounter" -> Category.CONSULTATION; "Procedure" -> Category.EXAM

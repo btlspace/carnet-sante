@@ -47,6 +47,9 @@ class FhirConformanceTest {
                 "awakenings" to "2026-11-18T03:10:00+01:00/2026-11-18T03:40:00+01:00;2026-11-18T05:00:00+01:00/", "naps" to "2026-11-18T14:00:00+01:00/2026-11-18T14:30:00+01:00")),
             ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-11-17T08:04:00+01:00", "Avant le café", details = mapOf("dose" to "1 comprimé", "treatment" to "levothyrox", "scheduled" to "2026-11-17T08:00:00+01:00")),
             ClinicalInput(Category.INTAKE, "Sirop", "2026-11-17T20:00:00+01:00", details = mapOf("dose" to "une cuillère", "intakeStatus" to "not-done")),
+            ClinicalInput(Category.FEEDING, "Tétée", "2026-11-17T11:58:00+01:00", details = mapOf("kind" to "breast", "side" to "both", "left" to "10", "right" to "8", "end" to "2026-11-17T12:16:00+01:00")),
+            ClinicalInput(Category.FEEDING, "Biberon · Lait 1er âge", "2026-11-17T14:30:00+01:00", "Hoquet", details = mapOf("kind" to "bottle-other", "milk" to "formula", "milkName" to "Lait 1er âge", "volume" to "120", "prepared" to "150")),
+            ClinicalInput(Category.DIAPER, "Couche", "2026-11-17T14:20:00+01:00", "Érythème", details = mapOf("content" to "both", "pee" to "normal", "color" to "beige", "consistency" to "soft", "stoolAmount" to "normal")),
         ).map { if (it.category == Category.TREATMENT && it.details["reminder"] == "named") Clinical.create(p.id, it, id = "levothyrox") else Clinical.create(p.id, it) }
         val directory = listOf(
             DirectoryItem(kind = DirectoryKind.PRACTITIONER, name = "Docteur Martin", phone = "01 23 45 67 89", email = "cabinet@example.org", address = "1 rue de la Paix, Paris", specialty = "Médecin généraliste", website = "https://www.doctolib.fr/medecin-generaliste/paris/martin"),
