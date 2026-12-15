@@ -472,8 +472,18 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         markChanged()
     }
     /** Starts adding a paper (rule 39): [PaperDraft.camera] opens the card camera, otherwise the screen opens the file picker. */
-    /** An image picked for a diaper's photos (rule 40), handed to the open form, which takes it once. */
-    val pickedPhoto = kotlinx.coroutines.flow.MutableStateFlow<Uri?>(null)
+    /**
+     * An image picked for a diaper's photos (rule 40), handed to the form that asked for it, which takes it once.
+     * [photoForm] names the open form; it lives only in memory, so after the process is recreated no form owns a result
+     * and it is dropped instead of reaching another entry or profile.
+     */
+    val pickedPhoto = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, Uri>?>(null)
+    var photoForm: String? = null
+    fun receivePhoto(uri: Uri) {
+        val form = photoForm
+        if (!ui.value.unlocked || form == null) { message("Déverrouillez le carnet, puis ajoutez la photo à nouveau."); return }
+        pickedPhoto.value = form to uri
+    }
     fun startPaper(draft: PaperDraft) {
         if (ui.value.demo) { message(DemoLimits.IMPORT); return }
         mutableUi.update { it.copy(paperDraft = draft) }

@@ -150,7 +150,7 @@ class MainActivity : FragmentActivity() {
      */
     private fun receivePicked(uri: Uri) {
         val type = requestedType
-        if (type == "diaperphoto") { vm.pickedPhoto.value = uri; return }
+        if (type == "diaperphoto") { vm.receivePhoto(uri); return }
         if (type == "paperpdf") {
             if (!vm.ui.value.unlocked || vm.ui.value.paperDraft == null) { vm.message("Déverrouillez le carnet, puis ajoutez le papier à nouveau."); return }
             vm.addPaperPdf(uri); return

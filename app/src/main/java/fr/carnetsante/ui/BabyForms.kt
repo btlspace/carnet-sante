@@ -372,10 +372,16 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         if (vm.saveEntry(it, prior, extras)) onClose()
     } else {
         val existing = prior?.attachmentIds.orEmpty().mapNotNull { id -> ui.snapshot.documents.find { it.id == id } }
-        val picked by vm.pickedPhoto.collectAsState()
-        // An image picked for a form closed meanwhile never reaches the next one.
-        DisposableEffect(Unit) { onDispose { vm.pickedPhoto.value = null } }
-        DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { vm.pickedPhoto.value = null }) { input, added, removed ->
+        // The form owns the images picked while it is open: one picked for a form closed meanwhile, or before the
+        // process was recreated, never reaches another one.
+        val token = androidx.compose.runtime.saveable.rememberSaveable { java.util.UUID.randomUUID().toString() }
+        val pending by vm.pickedPhoto.collectAsState()
+        val picked = pending?.takeIf { it.first == token }?.second
+        DisposableEffect(token) {
+            vm.photoForm = token
+            onDispose { if (vm.photoForm == token) vm.photoForm = null; if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }
+        }
+        DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }) { input, added, removed ->
             if (vm.saveEntry(input, prior, extras.copy(pdfs = added.map { it.pdf }, detach = removed))) onClose()
         }
     }
