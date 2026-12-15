@@ -1,0 +1,98 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.json.*
+import org.junit.Test
+import kotlin.test.*
+
+class ShareDiffTest {
+    private val device = "0123456789abcdef"
+    private fun clock() = ShareClock(device, now = object : () -> Long { var t = 1_000_000L; override fun invoke() = t++ })
+    private fun meta() = ShareMeta("space", "a", device)
+    private val bases = HashMap<String, Entry>()
+    private fun record(profile: String, title: String, notes: String = "") =
+        bases.getOrPut("$profile/$title") { Clinical.create(profile, ClinicalInput(Category.CONSULTATION, title, "2026-11-10")).copy(id = "e1") }.copy(notes = notes)
+    private val profiles = listOf(Profile("a", "Sam"), Profile("b", "Lou"))
+    private val empty = Snapshot(profiles = profiles)
+    private fun withEntry(e: Entry) = empty.copy(entries = listOf(e))
+    private fun hc(id: String) = Entry(
+        id = id, profileId = "a", category = Category.MEASURE, title = "Poids", date = "2026-11-17", source = Source.HEALTH_CONNECT, sourceKey = "k$id", healthType = "Weight",
+        resource = buildJsonObject { put("resourceType", "Observation"); put("status", "final") },
+    )
+
+    @Test fun newEntryEmitsOneOpPerField() {
+        val next = withEntry(record("a", "Visite"))
+        val out = ShareDiff.record(empty, next, meta(), clock())
+        val fields = ShareRows.of(next, "a").getValue(RowKey(RowKind.ENTRY, "e1"))
+        val ops = out.pending.filter { it.row == "ENTRY/e1" }
+        assertEquals(out.pending, ops)
+        assertEquals(fields.keys.sorted(), ops.map { it.field })
+        ops.forEach { assertEquals(fields[it.field], it.value); assertEquals("", it.prev) }
+        assertEquals(ops.map { it.at }, ops.map { it.at }.sorted())
+        assertEquals(ops.size, ops.map { it.at }.toSet().size)
+        assertEquals(device, out.creators["ENTRY/e1"])
+        assertEquals(Stamp(ops.first { it.field == "notes" }.at), out.stamps["ENTRY/e1#notes"])
+        assertEquals(out.clock, ops.last().at)
+    }
+
+    @Test fun editEmitsOnlyChangedFieldWithPrev() {
+        val created = ShareDiff.record(empty, withEntry(record("a", "Visite")), meta(), clock())
+        val out = ShareDiff.record(withEntry(record("a", "Visite")), withEntry(record("a", "Visite", notes = "RAS")), created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
+        val op = out.pending.single()
+        assertEquals("ENTRY/e1", op.row); assertEquals("notes", op.field); assertEquals(JsonPrimitive("RAS"), op.value)
+        assertEquals(created.stamps.getValue("ENTRY/e1#notes").at, op.prev)
+        assertEquals(Stamp(op.at, op.prev), out.stamps["ENTRY/e1#notes"])
+        assertTrue(op.at > op.prev)
+    }
+
+    @Test fun deleteEmitsTombstoneWithBasis() {
+        val old = withEntry(record("a", "Visite"))
+        val created = ShareDiff.record(empty, old, meta(), clock())
+        val out = ShareDiff.record(old, empty, created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
+        val op = out.pending.single()
+        assertEquals("ENTRY/e1", op.row); assertEquals("*", op.field); assertNull(op.value)
+        val top = created.stamps.filterKeys { it.startsWith("ENTRY/e1#") }.values.maxOf { it.at }
+        assertEquals(top, op.prev)
+        assertEquals(Tombstone(op.at, top, ShareRows.of(old, "a").getValue(RowKey(RowKind.ENTRY, "e1"))), out.tombstones["ENTRY/e1"])
+    }
+
+    @Test fun stockEventRemovalEmitsNull() {
+        val e1 = StockEvent("s1", "2026-11-01T08:00:00+01:00", 30.0)
+        val e2 = StockEvent("s2", "2026-11-10T08:00:00+01:00", 2.0, refill = true)
+        fun snap(vararg ev: StockEvent) = empty.copy(directory = listOf(DirectoryItem("med", DirectoryKind.MEDICATION, "Lévothyroxine", profileId = "a", stock = ev.toList())))
+        val created = ShareDiff.record(empty, snap(e1, e2), meta(), clock())
+        val out = ShareDiff.record(snap(e1, e2), snap(e1), created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
+        val op = out.pending.single()
+        assertEquals(Triple("DIRECTORY/med", "stock:s2", JsonNull), Triple(op.row, op.field, op.value))
+        assertEquals(created.stamps.getValue("DIRECTORY/med#stock:s2").at, op.prev)
+    }
+
+    @Test fun otherProfileChangesEmitNothing() {
+        val out = ShareDiff.record(empty, withEntry(record("b", "Visite")), meta(), clock())
+        assertEquals(empty.profiles.size, 2)
+        assertTrue(out.pending.isEmpty()); assertTrue(out.stamps.isEmpty()); assertEquals("", out.clock)
+        val renamed = ShareDiff.record(empty, empty.copy(profiles = listOf(Profile("a", "Sam"), Profile("b", "Autre"))), meta(), clock())
+        assertTrue(renamed.pending.isEmpty())
+    }
+
+    @Test fun deletingTheSharedProfileSendsNothing() {
+        val old = withEntry(record("a", "Visite"))
+        val next = Snapshot(profiles = listOf(Profile("b", "Lou")))
+        val out = ShareDiff.record(old, next, meta(), clock())
+        assertEquals(listOf("ENTRY/e1"), out.pending.map { it.row }.distinct())
+        assertTrue(out.pending.none { it.row == "PROFILE/a" })
+        assertNull(out.tombstones["PROFILE/a"])
+        // Only the profile row going away: no op at all.
+        val alone = ShareDiff.record(empty, Snapshot(profiles = listOf(Profile("b", "Lou"))), meta(), clock())
+        assertTrue(alone.pending.isEmpty()); assertTrue(alone.tombstones.isEmpty())
+    }
+
+    @Test fun largeProfileProducesOneCreateBatch() {
+        val old = Snapshot(profiles = listOf(Profile("a", "Sam")))
+        val next = old.copy(entries = (1..20_000).map { hc("h$it") })
+        val perEntry = ShareRows.of(next, "a").getValue(RowKey(RowKind.ENTRY, "h1")).size
+        val out = ShareDiff.record(old, next, meta(), clock())
+        assertEquals(20_000 * perEntry, out.pending.size)
+        assertEquals(20_000, out.creators.size)
+        assertEquals(out.pending.size, out.pending.map { it.at }.toSet().size)
+    }
+}
