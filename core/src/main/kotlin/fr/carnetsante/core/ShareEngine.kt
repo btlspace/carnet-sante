@@ -140,8 +140,9 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
 
     /**
      * Joins [space] from this device: rebuilds the profile in [state] from `instantane` (empty when absent), every loaded stamp
-     * observed by [clock], then pulls the newer packets and every piece. A checkpoint of another profile, or one the vault refuses,
-     * throws `IllegalArgumentException("Paquet de synchronisation illisible.")`.
+     * observed by [clock], then pulls the newer packets and every piece. A card of this phone only with the name of a shared card
+     * merges into it ([ShareRows.withHomonymsMerged]): its details become pending ops of this phone. A checkpoint of another
+     * profile, or one the vault refuses, throws `IllegalArgumentException("Paquet de synchronisation illisible.")`.
      */
     fun join(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock): Pulled {
         val checkpoint = transport.get(CHECKPOINT)?.let { ShareCrypto.openCheckpoint(key, space, it) }
@@ -155,6 +156,9 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
             } catch (e: Exception) { throw IllegalArgumentException(PACKET_REFUSED) }
             meta = meta.copy(stamps = checkpoint.stamps, tombstones = checkpoint.tombstones, applied = checkpoint.applied, creators = checkpoint.creators,
                 devices = checkpoint.devices, parked = checkpoint.parked, quarantine = checkpoint.quarantine, clock = clock.latest?.toString().orEmpty())
+            // A card of this phone that a shared card of the same name replaced lends it its details, sent at the next push.
+            val adopted = ShareRows.withHomonymsMerged(state, joined, profileId)
+            if (adopted !== joined) { meta = ShareDiff.record(joined, adopted, meta, clock); joined = adopted }
         }
         return pull(joined, meta, clock) { false }
     }

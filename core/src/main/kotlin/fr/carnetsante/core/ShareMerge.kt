@@ -28,6 +28,8 @@ object ShareMerge {
      * arrives; so does an unseen edit of a row whose delete arrived before the row's create (its tombstone holds no create yet,
      * at most some folded edits).
      * A delete saw an edit when the stamp it carries for that edit's field is the edit's or newer: causality is judged per field.
+     * The deletes of a row count together, even one that lost to an unseen edit (the tombstone stays, under the live row): the row
+     * is deleted when, for every field, one of them saw its last edit. Deletes and edits so give the same row in any order.
      * An edit of a deleted row that the deleter had seen is folded into the tombstone (last writer wins), so a later restore is complete.
      * A conflict is recorded only when this phone held a value the winning (or losing) author had not seen: an op whose `prev`
      * is our stamp or newer, or a stamp whose `prev` is the op or newer, is causal. Conflicts are a per-phone record, never withdrawn.
@@ -38,6 +40,9 @@ object ShareMerge {
      * A reference to a record or dossier neither here nor deleted here (its packet still missing) is never lost: a link waits in
      * `parked` whole, and the op of a record whose `related` names it is applied without it and parked, then applied again
      * (same stamp) at each call until the target arrives or is deleted.
+     * A card of this phone only that a received card of the same name replaces gives it the details it lacks, as an op of this
+     * phone added to `pending` (see [ShareRows.withHomonymsMerged]). A link stored on both records (two phones linked the pair
+     * at once, each from its side) is kept on the smaller id, also as an op of this phone: the vault refuses a link stored twice.
      * The caller writes [ShareResult.state] to the vault WITHOUT running [ShareDiff.record] on it, or every merge is sent again.
      */
     fun apply(state: Snapshot, meta: ShareMeta, ops: List<ShareOp>, clock: ShareClock): ShareResult {
@@ -58,11 +63,12 @@ object ShareMerge {
         val accepted = ArrayList<Outcome>()
         val refused = ArrayList<Outcome>()
         var merged = state
-        fun build(extra: List<Outcome>): Snapshot? {
+        fun rowsWith(extra: List<Outcome>): Map<RowKey, Fields> {
             val next = LinkedHashMap(rows)
             for (o in accepted + extra) if (o.fields == null) next.remove(o.row) else next[o.row] = o.fields
-            return try { ShareRows.into(state, meta.profileId, next).validate() } catch (e: Exception) { null }
+            return next
         }
+        fun build(extra: List<Outcome>): Snapshot? = try { ShareRows.into(state, meta.profileId, rowsWith(extra)).validate() } catch (e: Exception) { null }
         // Halves a refused batch until the rows the vault refuses are isolated: linear when everything is valid.
         fun settle(batch: List<Outcome>) {
             if (batch.isEmpty()) return
@@ -99,8 +105,18 @@ object ShareMerge {
         val parked = (accepted.flatMap { it.parked } + waiting.links.flatMap { it.ops } + waiting.ops).distinct()
         val nextMeta = meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, conflicts = meta.conflicts + fresh,
             quarantine = quarantine, parked = parked, clock = clock.latest?.toString() ?: meta.clock)
-        return ShareResult(merged, nextMeta, fresh, quarantine.filter { it !in wasQuarantined })
+        // A link two phones stored, each on its side, is kept on one side: an edit of this phone, so the row matches its stamp everywhere.
+        val twins = ShareRows.into(state, meta.profileId, rowsWith(emptyList()), keepTwinLinks = true)
+        val untwinned = if (twins.entries == merged.entries) nextMeta else ShareDiff.record(twins, merged, nextMeta, clock)
+        // A card of this phone only, dropped for a received card of the same name, gives that card its details: an edit of this phone.
+        val adopted = ShareRows.withHomonymsMerged(state, merged, meta.profileId)
+        val finalMeta = if (adopted === merged) untwinned else ShareDiff.record(merged, adopted, untwinned, clock)
+        return ShareResult(adopted, finalMeta, fresh, quarantine.filter { it !in wasQuarantined })
     }
+
+    /** The newest stamp of each field in [a] or [b]: what one delete or the other saw. */
+    internal fun union(a: Map<String, String>, b: Map<String, String>): Map<String, String> =
+        (a.keys + b.keys).associateWith { maxOf(a[it].orEmpty(), b[it].orEmpty()) }
 
     /** The field stamps a delete carries (its value), or null when it is not a JSON object of strings. */
     private fun seenBy(op: ShareOp): Map<String, String>? =
@@ -119,7 +135,7 @@ object ShareMerge {
 
     private fun awaitTargets(accepted: List<Outcome>, meta: ShareMeta, merged: Snapshot): Waiting {
         val dead = HashSet(meta.tombstones.keys)
-        accepted.forEach { if (it.tombstone == null) dead -= it.row.toString() else dead += it.row.toString() }
+        accepted.forEach { if (it.fields != null || it.tombstone == null) dead -= it.row.toString() else dead += it.row.toString() }
         val entries = merged.entries.mapTo(HashSet()) { it.id }
         val dossiers = merged.dossiers.mapTo(HashSet()) { it.id }
         fun away(kind: RowKind, id: String, here: Set<String>) = id !in here && RowKey(kind, id).toString() !in dead
@@ -159,7 +175,7 @@ object ShareMerge {
             val dead = o?.tombstone ?: meta.tombstones[key.toString()]
             if (dead == null || dead.fields.isEmpty()) continue
             val lost = o?.ops?.lastOrNull { it.field == DELETE }?.takeIf { key in rows }?.let { restored(key.toString(), it.at) }
-            byRow[key] = Outcome(key, o?.ops.orEmpty(), dead.fields, o?.stamps.orEmpty(), null, o?.creator, o?.conflicts.orEmpty() + listOfNotNull(lost), o?.parked.orEmpty())
+            byRow[key] = Outcome(key, o?.ops.orEmpty(), dead.fields, o?.stamps.orEmpty(), dead, o?.creator, o?.conflicts.orEmpty() + listOfNotNull(lost), o?.parked.orEmpty())
         }
         return byRow.values.toList()
     }
@@ -180,12 +196,16 @@ object ShareMerge {
             val live = fields
             if (op.field == DELETE) {
                 val dead = tombstone
-                val seen = seenBy(op)!!
+                // Every delete of the row counts, even one that lost: an edit is seen when one of them saw it (per field).
+                val seen = dead?.let { union(it.seen, seenBy(op)!!) } ?: seenBy(op)!!
+                val at = maxOf(dead?.at.orEmpty(), op.at)
                 when {
-                    live != null && local.any { (f, at) -> at > seen[f].orEmpty() } -> conflicts += restored(row, op.at)   // an edit the deleter never saw
-                    live != null -> { fields = null; tombstone = Tombstone(op.at, seen, live.toMap()) }
-                    dead != null -> tombstone = Tombstone(maxOf(dead.at, op.at), (dead.seen.keys + seen.keys).associateWith { maxOf(dead.seen[it].orEmpty(), seen[it].orEmpty()) }, dead.fields)
-                    else -> tombstone = Tombstone(op.at, seen, emptyMap())
+                    live != null && local.any { (f, s) -> s > seen[f].orEmpty() } -> {   // an edit no deleter saw: the row stays, the delete is kept
+                        conflicts += restored(row, op.at)
+                        tombstone = Tombstone(at, seen, dead?.fields.orEmpty())
+                    }
+                    live != null -> { fields = null; tombstone = Tombstone(at, seen, live.toMap()) }
+                    else -> tombstone = Tombstone(at, seen, dead?.fields.orEmpty())
                 }
                 return true
             }
@@ -204,8 +224,7 @@ object ShareMerge {
                 dead != null && op.prev != dead.at && creator == null && meta.creators[row] == null -> return false
                 dead != null -> {
                     if (op.prev != dead.at) conflicts += restored(row, dead.at)   // not an undo by a phone that saw the delete
-                    tombstone = null
-                    LinkedHashMap(dead.fields)
+                    LinkedHashMap(dead.fields)                                     // the tombstone stays: a later delete adds to what it saw
                 }
                 op.prev.isNotEmpty() -> return false                              // its create has not arrived yet
                 else -> { creator = Hlc.parse(op.at).device; LinkedHashMap() }

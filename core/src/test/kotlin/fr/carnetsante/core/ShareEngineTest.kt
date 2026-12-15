@@ -340,7 +340,7 @@ class ShareEngineTest {
             val e = p.state.entries.single { it.id == "e1" }
             assertEquals("Revoir le compte-rendu", e.notes); assertEquals(listOf("d1"), e.attachmentIds)
             assertEquals(listOf(d1), p.state.documents)
-            assertTrue(p.meta.quarantine.isEmpty()); assertTrue(p.meta.parked.isEmpty()); assertTrue(p.meta.tombstones.isEmpty())
+            assertTrue(p.meta.quarantine.isEmpty()); assertTrue(p.meta.parked.isEmpty())
         }
         assertContentEquals(pdf1, a.pdfs[d1.sha256])                               // downloaded again
     }
@@ -386,6 +386,21 @@ class ShareEngineTest {
             tombstones = emptyMap(), applied = emptyMap(), creators = emptyMap(), devices = emptyMap()))
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot())
         assertEquals("Paquet de synchronisation illisible.", assertFailsWith<IllegalArgumentException> { b.join(a.meta.space) }.message)
+    }
+
+    @Test fun joinWithAHomonymCardMergesItIntoTheSharedOne() {
+        val a = phoneA(base.copy(entries = listOf(record("e1", "Visite").copy(practitioner = "Dr Martin")),
+            directory = listOf(DirectoryItem("doc", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405"))))
+        a.start()
+        val other = Clinical.create("z", ClinicalInput(Category.CONSULTATION, "Visite", "2026-11-11")).copy(id = "z1", practitioner = "Dr Martin")
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot(profiles = listOf(Profile("z", "Moi")), entries = listOf(other),
+            directory = listOf(DirectoryItem("mine", DirectoryKind.PRACTITIONER, "Dr Martin", address = "1 rue de la Paix"))))
+        b.join(a.meta.space)
+        val card = b.state.directory.single()
+        assertEquals("doc", card.id); assertEquals("0102030405", card.phone); assertEquals("1 rue de la Paix", card.address)
+        b.push(); a.pull()
+        assertEquals(a.rows(), b.rows())
+        assertEquals("1 rue de la Paix", a.state.directory.single().address)
     }
 
     @Test fun joinRefusesAnotherProfilesCheckpoint() {

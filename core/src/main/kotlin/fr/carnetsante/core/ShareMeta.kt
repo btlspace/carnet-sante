@@ -15,8 +15,9 @@ data class ShareOp(val row: String, val field: String, val value: JsonElement?, 
 data class Stamp(val at: String, val prev: String = "")
 
 /**
- * A deleted row: when, the stamp of each field the deleter(s) had seen (an edit of a field stamped later was not seen, and beats
- * the delete), and the fields it had (to restore it if an unseen edit beats the delete).
+ * The deletes of a row: when (the latest), the stamp of each field the deleters had seen, the newest of them (an edit of a field
+ * stamped later was not seen, and beats the delete), and the fields it had (to restore it if an unseen edit beats the delete).
+ * It stays when the row comes back (an unseen edit, an undo), so a later delete counts together with the earlier ones.
  */
 @Serializable
 data class Tombstone(val at: String, val seen: Map<String, String>, val fields: Map<String, JsonElement>)

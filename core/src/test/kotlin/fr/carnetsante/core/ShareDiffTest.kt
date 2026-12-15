@@ -96,13 +96,13 @@ class ShareDiffTest {
         assertEquals(created, out)
     }
 
-    @Test fun recreatedRowDropsTombstoneAndPointsAtIt() {
+    @Test fun recreatedRowKeepsTombstoneAndPointsAtIt() {
         val old = withEntry(record("a", "Visite"))
         val created = ShareDiff.record(empty, old, meta(), clock())
         val deleted = ShareDiff.record(old, empty, created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
         assertNotNull(deleted.tombstones["ENTRY/e1"])
         val back = ShareDiff.record(empty, old, deleted.copy(pending = emptyList()), ShareClock(device, Hlc.parse(deleted.clock)))
-        assertNull(back.tombstones["ENTRY/e1"])
+        assertEquals(deleted.tombstones["ENTRY/e1"], back.tombstones["ENTRY/e1"])     // what the delete saw still counts
         assertTrue(back.pending.isNotEmpty())
         back.pending.forEach { assertEquals(deleted.tombstones.getValue("ENTRY/e1").at, it.prev) }
     }

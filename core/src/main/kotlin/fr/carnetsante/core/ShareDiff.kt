@@ -15,6 +15,8 @@ object ShareDiff {
      * Deleting the shared profile row itself (and so everything under it) emits nothing: leaving the share is local.
      * A row recreated with the id of a deleted one is an undo: its create ops take the tombstone's `at` as `prev`, and its
      * creator stays the one recorded (the other phones keep it too). A delete carries the stamp this phone holds for each field.
+     * A tombstone outlives the row's return (an undo here, an unseen edit elsewhere): the row is deleted as soon as the deletes
+     * it received, together, saw every field's last edit, whatever the order they arrive in.
      * A family card that no record of the profile cites any more leaves the scope without a delete (it stays in the vault, and
      * on the other phones); when a record cites it again, its fields are sent as creates (`prev` empty) for a phone that lacks it.
      */
@@ -39,7 +41,7 @@ object ShareDiff {
             val was = before[key]
             if (was == null) {
                 creators.putIfAbsent(row, meta.device)
-                val undone = tombstones.remove(row)?.at
+                val undone = tombstones[row]?.at   // the tombstone stays: what the deletes saw still counts against later deletes
                 fields.keys.sorted().forEach { emit(row, it, fields.getValue(it), undone ?: if (key.kind == RowKind.DIRECTORY) "" else stamps["$row#$it"]?.at.orEmpty()) }
             } else {
                 (fields.keys + was.keys).sorted().forEach { f ->
@@ -59,7 +61,7 @@ object ShareDiff {
                 val row = key.toString()
                 val fields = seen[row].orEmpty().toMap()
                 emit(row, DELETE, JsonObject(fields.mapValues { JsonPrimitive(it.value) }), "")
-                tombstones[row] = Tombstone(ops.last().at, fields, before.getValue(key))
+                tombstones[row] = Tombstone(ops.last().at, ShareMerge.union(tombstones[row]?.seen.orEmpty(), fields), before.getValue(key))
             }
         }
         return meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, pending = meta.pending + ops, clock = clock.latest?.toString() ?: meta.clock)

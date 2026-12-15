@@ -35,11 +35,14 @@ Supprimer un profil partagé sur un téléphone le retire de ce téléphone et q
 | Deux modifications d'un même élément du carnet (consultation, mesure…) | La révision la plus récente gagne, l'autre est gardée entière dans les conflits |
 | Même champ modifié des deux côtés | Le plus récent (horloge hybride) gagne ; la valeur perdante est gardée dans la liste des conflits, récupérable |
 | Suppression d'un côté, modification non vue de l'autre | La modification gagne, l'élément revient avec ses pièces jointes, conflit « Restauré ». « Vue » se juge champ par champ : la suppression porte l'horodatage de chaque champ que son auteur avait ; une modification d'un champ plus récente que celui-ci n'a pas été vue, même si elle est plus ancienne qu'une autre modification vue |
-| Mouvements de stock d'un médicament | Union des mouvements (chacun a son identifiant) |
+| Suppressions concurrentes d'un même élément | Elles comptent ensemble, même celle qui a perdu contre une modification : l'élément reste supprimé si, pour chaque champ, l'une d'elles a vu sa dernière modification ; sinon il revient. Le résultat ne dépend pas de l'ordre d'arrivée des suppressions et des modifications |
+| Mouvements de stock d'un médicament | Union des mouvements (chacun a son identifiant), rangés par instant puis par identifiant : deux comptages de la même seconde donnent le même stock partout |
 | Lien dossier ↔ élément | Présent ou absent, le plus récent gagne |
+| Même lien entre deux éléments créé des deux côtés à la fois (A lie e1 à e2, B lie e2 à e1) | Un seul lien, gardé sur l'élément d'identifiant le plus petit ; chaque téléphone qui voit le doublon envoie cette correction |
 | Lien (dossier ↔ élément, ou entre éléments) vers un élément pas encore reçu | Le lien attend et apparaît à l'arrivée de l'élément ; il est abandonné si l'élément a été supprimé |
 | Résultat refusé par les règles du coffre | Les opérations fautives sont mises en quarantaine, le reste est appliqué ; la quarantaine est réessayée à chaque synchro (le refus peut venir d'un document encore en route) |
 | Suppression puis annulation (même identifiant) | L'élément revient sans conflit et garde son auteur d'origine |
+| Fiche de ce téléphone (soignant, établissement) du même nom qu'une fiche partagée reçue (à la jonction ou plus tard) | La fiche reçue la remplace : les éléments, liés par le nom, la suivent ; elle prend les noms et les coordonnées qui lui manquent, envoyés comme une modification de ce téléphone |
 
 Alerte de sécurité : une prise d'un traitement notée par l'autre téléphone moins d'une heure avant ou après une prise saisie ici est signalée.
 
