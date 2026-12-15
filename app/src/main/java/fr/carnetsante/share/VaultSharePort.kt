@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
  * calling thread, which the runner's caller keeps on `Dispatchers.IO` (never the main thread).
  */
 class VaultSharePort(private val repo: VaultRepository) : ShareVault {
+    override fun snapshot(): Snapshot = repo.state.value
     override fun view(profileId: String): ShareView? = runBlocking { repo.shareView(profileId) }
     override fun shared(): List<String> = runBlocking { repo.sharedProfiles() }
     override fun hasPiece(sha256: String): Boolean = runBlocking { repo.hasPiece(sha256) }

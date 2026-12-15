@@ -93,6 +93,9 @@ data class ShareView(val state: Snapshot, val share: ShareState)
 
 /** The vault as the sync runner sees it (blocking; implemented by the app over its vault). */
 interface ShareVault {
+    /** The vault as it stands (to create or join a share, when the profile has no share yet). */
+    fun snapshot(): Snapshot
+
     /** The vault and the share of [profileId], or null when that profile is not shared. */
     fun view(profileId: String): ShareView?
 
@@ -108,7 +111,9 @@ interface ShareVault {
     /**
      * Compare-and-set: in one transaction, writes [pieces] (by hash), [state] WITHOUT `ShareDiff.record` and [share], only when the
      * vault state is still [baseState] (the same instance) and the stored meta of the profile is still [baseMeta] (null: no share
-     * yet). Returns false, writing nothing, otherwise.
+     * yet). Returns false, writing nothing, otherwise. The ops of [state] are not recorded in [share] (they come from the store, or
+     * are already in its meta), but every OTHER share records what [state] changes in its scope (a family card that two shared
+     * profiles cite), as for a local write.
      */
     fun commit(baseState: Snapshot, baseMeta: ShareMeta?, state: Snapshot, pieces: Map<String, ByteArray>, share: ShareState): Boolean
 

@@ -1,0 +1,206 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.SerializationException
+import java.io.IOException
+import java.util.Base64
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+/**
+ * Runs the syncs of the shared profiles of a vault: creates and joins shares, pushes and pulls through the [ShareTransport] that
+ * [transportFor] gives for a target and a space, and stores the outcome through [vault] with compare-and-set commits. Every public
+ * method is blocking and runs under one lock, so two syncs never overlap; local writes may happen at any time in between and are
+ * never lost (a failed compare-and-set is retried). The runner never calls [vault] from inside an [ShareVault.updateShare] lambda.
+ */
+class ShareRunner(
+    private val vault: ShareVault,
+    private val transportFor: (ShareTarget, String) -> ShareTransport,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private companion object {
+        const val ATTEMPTS = 3
+        const val NAMES = "appareils/"
+        const val CHANGED = "Le carnet a changé pendant la synchronisation, nouvel essai plus tard."
+        const val FAILED = "La synchronisation a échoué."
+        const val NOT_SHARED = "Ce profil n'est pas partagé."
+        const val ALREADY_SHARED = "Ce profil est déjà partagé."
+        const val ALREADY_HERE = "Ce profil est déjà sur ce téléphone."
+        const val NO_PROFILE = "Profil introuvable."
+        const val NO_ACCESS = "Cette invitation ne contient pas d'accès au stockage : saisissez le vôtre (Configuration avancée)."
+        const val NOT_OWN = "Saisissez l'adresse et les identifiants de votre propre stockage."
+        const val NOT_CREATOR = "Ce stockage ne permet pas de créer un partage."
+        val DEVICE_ID = Regex("[0-9a-f]{16}")
+    }
+
+    private val lock = ReentrantLock()
+
+    /** Syncs every shared profile in turn; each one's failure (an unreadable share, a network error) is only its own status. */
+    fun syncAll(): Map<String, ShareStatus> = lock.withLock { vault.shared().associateWith { sync(it) } }
+
+    /**
+     * One sync of [profileId]: sends its pending ops, reads the other phones' names and publishes this one's once, pulls and
+     * commits the merge (retried up to 3 times when a local write changed the vault meanwhile), sends again the ops the merge added,
+     * rewrites the checkpoint when due. Never throws: a failure stores its French message in `status.error` and leaves the vault
+     * and the meta as they were (pushed packets stay counted); a success clears it and sets `lastSync`. Returns the stored status.
+     */
+    fun sync(profileId: String): ShareStatus = lock.withLock {
+        try {
+            run(profileId)
+        } catch (e: Exception) {
+            val message = messageOf(e)
+            var stored: ShareStatus? = null
+            try {
+                vault.updateShare(profileId) { share -> share.copy(status = share.status.copy(error = message)).also { stored = it.status } }
+            } catch (ignored: Exception) {}
+            stored ?: ShareStatus(error = message)
+        }
+    }
+
+    /**
+     * Shares [profileId] from this phone into [space] of [target] ([ShareAccess.OWNER] in turnkey mode, whose space folder and public
+     * link already exist; [ShareAccess.OWN] in advanced mode): a random key, this phone's device id, the space started on the store
+     * (checkpoint and pieces), this phone's [deviceName] published, then the share stored. Throws on a refused target, an unknown or
+     * already shared profile, or a store error (nothing stored then).
+     */
+    fun create(profileId: String, target: ShareTarget, deviceName: String, space: String = newId()): ShareState = lock.withLock {
+        require(target.access == ShareAccess.OWN || target.access == ShareAccess.OWNER) { NOT_CREATOR }
+        val key = Crypto.randomKey()
+        val device = newDevice()
+        val name = ShareLocal.sealName(key, space, device, deviceName)
+        val transport = transportFor(target, space)
+        val engine = ShareEngine(transport, key)
+        repeat(ATTEMPTS) {
+            val state = vault.snapshot()
+            require(state.profiles.any { it.id == profileId }) { NO_PROFILE }
+            require(vault.view(profileId) == null) { ALREADY_SHARED }
+            val clock = ShareClock(device, null, now)
+            val meta = engine.start(state, profileId, device, clock, space) { vault.readDocument(it) }.copy(devices = mapOf(device to deviceName))
+            transport.put(NAMES + device, name, overwrite = true)
+            val share = ShareState(meta, encodeKey(key), target, ShareStatus(lastCheckpoint = now(), namePublished = true))
+            if (vault.commit(state, null, state, emptyMap(), share)) return share
+        }
+        throw IllegalStateException(CHANGED)
+    }
+
+    /**
+     * Joins the share of [invite] as a new device named [deviceName], reaching the store through [own] (« Configuration avancée »,
+     * an [ShareAccess.OWN] target) or else the invitation's public link. Brings the profile and its PDFs, publishes the name, then
+     * stores the share. Throws [IllegalArgumentException] when the profile is already on this phone or no access is given, and the
+     * store's error otherwise (nothing stored then).
+     */
+    fun join(invite: ShareInvite, deviceName: String, own: ShareTarget? = null): ShareState = lock.withLock {
+        val target = if (own != null) {
+            require(own.access == ShareAccess.OWN) { NOT_OWN }
+            own
+        } else invite.link?.let { ShareNextcloud.linkTarget(invite.transport, it) } ?: throw IllegalArgumentException(NO_ACCESS)
+        require(vault.snapshot().profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
+        val key = Base64.getUrlDecoder().decode(invite.key)
+        val device = newDevice()
+        val name = ShareLocal.sealName(key, invite.space, device, deviceName)
+        val transport = transportFor(target, invite.space)
+        val engine = ShareEngine(transport, key)
+        repeat(ATTEMPTS) {
+            val state = vault.snapshot()
+            require(state.profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
+            val clock = ShareClock(device, null, now)
+            val pulled = engine.join(state, invite.space, invite.profileId, device, clock)
+            val meta = pulled.result.meta.let { it.copy(devices = it.devices + (device to deviceName)) }
+            transport.put(NAMES + device, name, overwrite = true)
+            val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
+                clockAhead = clockAhead(meta))
+            val share = ShareState(meta, encodeKey(key), target, status)
+            if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) return share
+        }
+        throw IllegalStateException(CHANGED)
+    }
+
+    /** Renames this phone in the share of [profileId]; the next sync publishes the new name. At most 60 characters. */
+    fun rename(profileId: String, deviceName: String) = lock.withLock {
+        val share = vault.view(profileId)?.share ?: throw IllegalArgumentException(NOT_SHARED)
+        ShareLocal.sealName(share.keyBytes(), share.meta.space, share.meta.device, deviceName)   // checks the length
+        vault.updateShare(profileId) {
+            it.copy(meta = it.meta.copy(devices = it.meta.devices + (it.meta.device to deviceName)), status = it.status.copy(namePublished = false))
+        }
+    }
+
+    /** Leaves the share of [profileId]: only the local share is forgotten, the profile stays and nothing goes to the store. */
+    fun leave(profileId: String) = lock.withLock { vault.removeShare(profileId) }
+
+    private fun run(profileId: String): ShareStatus {
+        val first = view(profileId)
+        val key = first.share.keyBytes()
+        val transport = transportFor(first.share.target, first.share.meta.space)
+        val engine = ShareEngine(transport, key)
+        push(profileId, engine, first)
+
+        val own = first.share.meta
+        var published = first.share.status.namePublished
+        if (!published) {
+            own.devices[own.device]?.let { transport.put(NAMES + own.device, ShareLocal.sealName(key, own.space, own.device, it), overwrite = true) }
+            published = true
+        }
+        val names = readNames(transport, key, own)
+
+        repeat(ATTEMPTS) {
+            val view = view(profileId)
+            val share = view.share
+            val clock = ShareLocal.clock(share.meta, now)
+            val pulled = engine.pull(view.state, share.meta, clock) { vault.hasPiece(it) }
+            val merged = pulled.result.meta
+            val meta = merged.copy(devices = names.filterKeys { it !in merged.devices } + merged.devices)
+            val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta), namePublished = published)
+            if (!vault.commit(view.state, share.meta, pulled.result.state, pulled.pieces, share.copy(meta = meta, status = status))) return@repeat
+            if (meta.pending.size > share.meta.pending.size) push(profileId, engine, view(profileId))
+
+            val after = view(profileId)
+            val time = now()
+            val checkpoint = ShareLocal.checkpointDue(after.share.meta, after.share.status, time)
+            if (checkpoint) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
+            val packet = after.share.meta.nextPacket - 1
+            var result = ShareStatus()
+            vault.updateShare(profileId) { current ->
+                val done = current.status.copy(lastSync = time, error = "")
+                    .let { if (checkpoint) it.copy(lastCheckpoint = time, checkpointPacket = packet) else it }
+                result = done
+                current.copy(status = done)
+            }
+            return result
+        }
+        throw IllegalStateException(CHANGED)
+    }
+
+    /** Sends the pending ops of [view] and stores the meta with [ShareLocal.afterPush], keeping the ops recorded meanwhile. */
+    private fun push(profileId: String, engine: ShareEngine, view: ShareView) {
+        val before = view.share.meta
+        if (before.pending.isEmpty()) return
+        val pushed = engine.push(before, view.state) { vault.readDocument(it) }
+        vault.updateShare(profileId) { it.copy(meta = ShareLocal.afterPush(before, pushed, it.meta)) }
+    }
+
+    /** The names of the devices of `appareils/` that [meta] does not know yet; a name that does not open is skipped. */
+    private fun readNames(transport: ShareTransport, key: ByteArray, meta: ShareMeta): Map<String, String> {
+        val names = LinkedHashMap<String, String>()
+        for (path in transport.list(NAMES)) {
+            val device = path.removePrefix(NAMES)
+            if (!DEVICE_ID.matches(device) || device in meta.devices) continue
+            val bytes = transport.get(path) ?: continue
+            runCatching { ShareLocal.openName(key, meta.space, device, bytes) }.onSuccess { names[device] = it }
+        }
+        return names
+    }
+
+    private fun view(profileId: String): ShareView = vault.view(profileId) ?: throw IllegalArgumentException(NOT_SHARED)
+
+    private fun clockAhead(meta: ShareMeta): Boolean = runCatching { ShareLocal.clockAhead(meta, now()) }.getOrDefault(false)
+
+    private fun newDevice(): String = Crypto.randomBytes(8).joinToString("") { "%02x".format(it) }
+
+    private fun encodeKey(key: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(key)
+
+    /** The French message to show for [e]: the message of the errors the engine, the vault and the transport raise, else a generic one. */
+    private fun messageOf(e: Exception): String = when (e) {
+        is SerializationException, is NumberFormatException -> FAILED
+        is IOException, is IllegalArgumentException, is IllegalStateException -> e.message?.takeIf { it.isNotBlank() } ?: FAILED
+        else -> FAILED
+    }
+}

@@ -201,8 +201,8 @@ class ShareWebDavTest {
         val clockA = ShareClock("aaaaaaaaaaaaaaaa", now = { time++ })
         val engineA = ShareEngine(ShareWebDav(ShareTarget("webdav", base, "sam", "mot-de-passe"), space), key)
         var stateA = Snapshot(profiles = listOf(Profile("a", "Sam")))
-        // `start` draws the space id itself (Task 5 lets the caller choose it): the store folder is "esp" here, the AAD use the id.
-        var metaA = engineA.start(stateA, "a", clockA.device, clockA) { error("aucun PDF") }
+        var metaA = engineA.start(stateA, "a", clockA.device, clockA, space) { error("aucun PDF") }
+        assertEquals(space, metaA.space)
         val next = stateA.copy(documents = listOf(doc), entries = listOf(record)).validate()
         metaA = ShareDiff.record(stateA, next, metaA, clockA); stateA = next
         metaA = engineA.push(metaA, stateA) { pdf }
@@ -272,7 +272,7 @@ class ShareWebDavTest {
         val clockA = ShareClock("aaaaaaaaaaaaaaaa", now = { time++ })
         val engineA = ShareEngine(ShareWebDav(owner, "esp1"), key)
         var stateA = Snapshot(profiles = listOf(Profile("a", "Léa")))
-        var metaA = engineA.start(stateA, "a", clockA.device, clockA) { error("aucun PDF") }
+        var metaA = engineA.start(stateA, "a", clockA.device, clockA, "esp1") { error("aucun PDF") }
         val next = stateA.copy(documents = listOf(doc), entries = listOf(record)).validate()
         metaA = ShareDiff.record(stateA, next, metaA, clockA); stateA = next
         metaA = engineA.push(metaA, stateA) { pdf }
