@@ -3,10 +3,11 @@ package fr.carnetsante.core
 import org.junit.Test
 import kotlin.test.*
 
-/** The file store in memory, with the contract of [ShareTransport]; counts the reads per path prefix. */
+/** The file store in memory, with the contract of [ShareTransport] (a depth-1 listing, like WebDAV); counts the reads and listings. */
 open class MemoryTransport : ShareTransport {
     val files = HashMap<String, ByteArray>()
     val reads = ArrayList<String>()
+    val listings = ArrayList<String>()
 
     override fun put(path: String, bytes: ByteArray, overwrite: Boolean) {
         val old = files[path]
@@ -15,7 +16,13 @@ open class MemoryTransport : ShareTransport {
     }
 
     override fun get(path: String): ByteArray? { reads += path; return files[path]?.copyOf() }
-    override fun list(prefix: String): List<String> = files.keys.filter { it.startsWith(prefix) }.sorted()
+    override fun list(prefix: String): List<String> {
+        listings += prefix
+        return files.keys.filter { it.startsWith(prefix) }.map { path ->
+            val rest = path.removePrefix(prefix)
+            if ('/' in rest) prefix + rest.substringBefore('/') + "/" else path
+        }.distinct().sorted()
+    }
 }
 
 class ShareEngineTest {
@@ -280,6 +287,81 @@ class ShareEngineTest {
         assertContentEquals(sealed, store.files.getValue("pieces/${d1.sha256}"))
         val joined = Phone("bbbbbbbbbbbbbbbb", Snapshot()).join(a.meta.space)
         assertContentEquals(pdf2, joined.pieces.getValue("d2"))
+    }
+
+    @Test fun listingIsDepthOneAndPullReadsPacketsInSequence() {
+        val a = phoneA()
+        a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        listOf("e1", "e2").forEach { id -> a.edit { it.copy(entries = it.entries + record(id, "Visite $id")) }; a.push() }
+        assertEquals(listOf("paquets/aaaaaaaaaaaaaaaa/"), store.list("paquets/"))
+        store.reads.clear(); store.listings.clear()
+        b.pull()
+        assertEquals(listOf("paquets/"), store.listings)
+        assertEquals((1L..3L).map { packet("aaaaaaaaaaaaaaaa", it) }, store.reads.filter { it.startsWith("paquets/") })
+        assertEquals(listOf("e1", "e2"), b.state.entries.map { it.id })
+    }
+
+    @Test fun deletingARecordWithItsPdfWhileTheOtherEditsItConverges() {
+        val a = phoneA(base.copy(documents = listOf(d1), entries = listOf(record("e1", "Visite", listOf("d1")))))
+        a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        a.edit { it.deleteEntry("e1") }; a.pdfs.remove(d1.sha256)                  // the app also deletes the unused PDF's file
+        assertTrue(a.state.documents.isEmpty())
+        b.edit { it.putEntry(Clinical.revise(it.entries.single(), ClinicalInput(Category.CONSULTATION, "Visite", "2026-11-10", notes = "Revoir le compte-rendu"))) }
+        a.push(); b.push()
+        a.pull(); b.pull()
+        assertEquals(a.rows(), b.rows())
+        for (p in listOf(a, b)) {
+            val e = p.state.entries.single { it.id == "e1" }
+            assertEquals("Revoir le compte-rendu", e.notes); assertEquals(listOf("d1"), e.attachmentIds)
+            assertEquals(listOf(d1), p.state.documents)
+            assertTrue(p.meta.quarantine.isEmpty()); assertTrue(p.meta.parked.isEmpty()); assertTrue(p.meta.tombstones.isEmpty())
+        }
+        assertContentEquals(pdf1, a.pdfs[d1.sha256])                               // downloaded again
+    }
+
+    @Test fun unreadablePacketIsAGapForThatDeviceOnly() {
+        val a = phoneA()
+        a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        val c = Phone("cccccccccccccccc", Snapshot()); c.join(a.meta.space)
+        listOf("e1", "e2").forEach { id -> a.edit { it.copy(entries = it.entries + record(id, "Visite $id")) }; a.push() }
+        c.edit { it.copy(entries = it.entries + record("e3", "Radio")) }; c.push()
+        val good = store.files.getValue(packet("aaaaaaaaaaaaaaaa", 2))
+        store.files[packet("aaaaaaaaaaaaaaaa", 2)] = good.copyOf().also { it[it.size / 2] = (it[it.size / 2].toInt() xor 1).toByte() }
+        val pulled = b.pull()
+        assertEquals(listOf(packet("aaaaaaaaaaaaaaaa", 2)), pulled.unreadable)
+        assertEquals(listOf("e1", "e3"), b.state.entries.map { it.id })
+        assertEquals(mapOf("aaaaaaaaaaaaaaaa" to 1L, "cccccccccccccccc" to 1L), b.meta.applied)
+        assertTrue(b.meta.quarantine.isEmpty())
+        store.files[packet("aaaaaaaaaaaaaaaa", 2)] = good
+        assertTrue(b.pull().unreadable.isEmpty())
+        assertEquals(setOf("e1", "e2", "e3"), b.state.entries.map { it.id }.toSet())
+        assertEquals(2L, b.meta.applied["aaaaaaaaaaaaaaaa"])
+    }
+
+    @Test fun pushOverwritesItsOwnUnreadablePacket() {
+        val a = phoneA()
+        a.start()
+        store.files[packet("aaaaaaaaaaaaaaaa", 1)] = byteArrayOf(9, 9, 9)          // a truncated upload
+        a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
+        val pending = a.meta.pending
+        a.push()
+        assertTrue(a.meta.pending.isEmpty()); assertEquals(2, a.meta.nextPacket)
+        assertEquals(pending, ShareCrypto.open(key, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1)), a.meta.space, "aaaaaaaaaaaaaaaa", 1).ops)
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        assertEquals(listOf("e1"), b.state.entries.map { it.id })
+    }
+
+    @Test fun joinRefusesACheckpointTheVaultRefuses() {
+        val a = phoneA()
+        a.start()
+        val rows = ShareRows.of(base.copy(entries = listOf(record("e1", "Visite", listOf("absent")))), "a").entries.associate { (k, v) -> k.toString() to v }
+        store.files["instantane"] = ShareCrypto.sealCheckpoint(key, ShareCheckpoint(space = a.meta.space, profileId = "a", rows = rows, stamps = emptyMap(),
+            tombstones = emptyMap(), applied = emptyMap(), creators = emptyMap(), devices = emptyMap()))
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot())
+        assertEquals("Paquet de synchronisation illisible.", assertFailsWith<IllegalArgumentException> { b.join(a.meta.space) }.message)
     }
 
     @Test fun joinRefusesAnotherProfilesCheckpoint() {

@@ -23,8 +23,14 @@ class ShareMergeTest {
     private fun record(id: String, title: String) = Clinical.create("a", ClinicalInput(Category.CONSULTATION, title, "2026-11-10")).copy(id = id)
     private val s1 = StockEvent("s1", "2026-11-01T08:00:00+01:00", 30.0)
     private val med = DirectoryItem("med", DirectoryKind.MEDICATION, "Lévothyroxine 75 µg", profileId = "a", stock = listOf(s1))
-    private val base = Snapshot(profiles = listOf(Profile("a", "Sam")), entries = listOf(record("e1", "Visite"), record("e2", "Bilan")), directory = listOf(med))
+    private val folder = Dossier("dx", "a", "Thyroïde")
+    private val base = Snapshot(profiles = listOf(Profile("a", "Sam")), entries = listOf(record("e1", "Visite"), record("e2", "Bilan")), directory = listOf(med), dossiers = listOf(folder))
     private fun Snapshot.withEntry(id: String, change: (Entry) -> Entry) = copy(entries = entries.map { if (it.id == id) change(it) else it })
+    private fun Snapshot.withDossier(id: String, change: (Dossier) -> Dossier) = copy(dossiers = dossiers.map { if (it.id == id) change(it) else it })
+    private fun Snapshot.revise(id: String, title: String, notes: String) =
+        putEntry(Clinical.revise(entries.single { it.id == id }, ClinicalInput(Category.CONSULTATION, title, "2026-11-10", notes = notes)))
+    private fun Phone.dossier(id: String) = state.dossiers.singleOrNull { it.id == id }
+    private fun Phone.whole(id: String) = rows().getValue(RowKey(RowKind.ENTRY, id)).getValue("entry")
     private fun Snapshot.withStock(change: (List<StockEvent>) -> List<StockEvent>) = copy(directory = directory.map { if (it.id == "med") it.copy(stock = change(it.stock)) else it })
 
     private var creation = emptyList<ShareOp>()
@@ -66,13 +72,31 @@ class ShareMergeTest {
 
     @Test fun differentFieldsMerge() {
         val (a, b) = phones(2)
-        a.edit { it.withEntry("e1") { e -> e.copy(notes = "RAS") } }
-        b.edit { it.withEntry("e1") { e -> e.copy(title = "Visite annuelle") } }
+        a.edit { it.withDossier("dx") { d -> d.copy(notes = "Bilan tous les 6 mois") } }
+        b.edit { it.withDossier("dx") { d -> d.copy(title = "Thyroïde (Hashimoto)") } }
         val fromA = a.send(); val fromB = b.send()
         a.receive(fromB); b.receive(fromA)
         assertSame(a, b)
-        assertEquals("RAS", a.entry("e1")!!.notes); assertEquals("Visite annuelle", a.entry("e1")!!.title)
-        assertTrue(a.meta.conflicts.isEmpty())
+        assertEquals(Dossier("dx", "a", "Thyroïde (Hashimoto)", "Bilan tous les 6 mois"), a.dossier("dx"))
+        assertTrue(a.meta.conflicts.isEmpty()); assertTrue(b.meta.conflicts.isEmpty())
+    }
+
+    @Test fun entryRevisionsAreOneRegister() {
+        val (a, b) = phones(2)
+        a.edit { it.revise("e1", "Visite annuelle", "") }
+        b.edit { it.revise("e1", "Visite", "RAS") }
+        val lost = a.whole("e1")
+        val fromA = a.send(); val fromB = b.send()
+        val revised = b.entry("e1")!!
+        assertEquals(listOf("entry"), (fromA + fromB).map { it.field }.distinct())
+        val expected = ShareConflict("ENTRY/e1", "entry", lost, fromA.single().at, fromB.single().at)
+        assertEquals(listOf(expected), a.receive(fromB).conflicts); assertEquals(listOf(expected), b.receive(fromA).conflicts)
+        assertSame(a, b)
+        listOf(a, b).forEach { p ->
+            assertEquals(revised, p.entry("e1"))   // the latest revision whole: title, notes, resource and version agree
+            assertEquals("Visite", p.entry("e1")!!.title); assertEquals("RAS", p.entry("e1")!!.notes); assertEquals(2, p.entry("e1")!!.version)
+        }
+        assertEquals(JsonPrimitive("Visite annuelle"), (a.meta.conflicts.single().lost as JsonObject)["title"])
     }
 
     @Test fun sameFieldLastWriterWinsAndLoserIsKept() {
@@ -81,7 +105,7 @@ class ShareMergeTest {
         b.edit { it.withEntry("e1") { e -> e.copy(notes = "Tension 13/8") } }
         val fromA = a.send(); val fromB = b.send()
         val lostAt = fromA.single().at; val keptAt = fromB.single().at
-        val expected = ShareConflict("ENTRY/e1", "notes", JsonPrimitive("Tension 12/8"), lostAt, keptAt)
+        val expected = ShareConflict("ENTRY/e1", "entry", a.whole("e1"), lostAt, keptAt)
         assertEquals(listOf(expected), a.receive(fromB).conflicts)
         assertEquals(listOf(expected), b.receive(fromA).conflicts)
         assertSame(a, b)
@@ -162,17 +186,17 @@ class ShareMergeTest {
 
     @Test fun editSeenByTheDeleterSurvivesWhenTheDeleteArrivesFirst() {
         val (a, b, c, x) = phones(4)
-        b.edit { it.withEntry("e2") { e -> e.copy(notes = "F1") } }
+        b.edit { it.withDossier("dx") { d -> d.copy(notes = "F1") } }
         val edit = b.send()
         a.receive(edit)
-        a.edit { it.copy(entries = it.entries.filter { e -> e.id != "e2" }) }
+        a.edit { it.copy(dossiers = emptyList()) }
         val delete = a.send()
-        c.edit { it.withEntry("e2") { e -> e.copy(title = "Bilan C") } }   // C saw neither: its edit beats the delete
+        c.edit { it.withDossier("dx") { d -> d.copy(title = "Thyroïde C") } }   // C saw neither: its edit beats the delete
         val title = c.send()
         a.receive(title); b.receive(delete); b.receive(title); c.receive(delete); c.receive(edit)
         x.receive(delete); x.receive(edit); x.receive(title)
         assertSame(a, b, c, x)
-        listOf(a, b, c, x).forEach { assertEquals("F1", it.entry("e2")!!.notes); assertEquals("Bilan C", it.entry("e2")!!.title) }
+        listOf(a, b, c, x).forEach { assertEquals(Dossier("dx", "a", "Thyroïde C", "F1"), it.dossier("dx")) }
         assertTrue(x.meta.quarantine.isEmpty())
     }
 
@@ -215,6 +239,53 @@ class ShareMergeTest {
         assertSame(a, b, c, x)
         assertEquals("À revoir", x.entry("e3")!!.notes)
         assertTrue(x.meta.quarantine.isEmpty()); assertTrue(x.meta.parked.isEmpty())
+    }
+
+    @Test fun unseenEditWaitsForTheCreateEvenAfterASeenEditWasFolded() {
+        val (a, b, c, d) = phones(4)
+        a.edit { it.copy(dossiers = it.dossiers + Dossier("dn", "a", "Genou")) }
+        val create = a.send()
+        listOf(b, c, d).forEach { it.receive(create) }
+        b.edit { it.withDossier("dn") { f -> f.copy(title = "Genou droit") } }
+        val seen = b.send()
+        d.receive(seen)
+        d.edit { it.copy(dossiers = it.dossiers.filter { f -> f.id != "dn" }) }   // D deletes after seeing B's edit
+        val delete = d.send()
+        c.edit { it.withDossier("dn") { f -> f.copy(notes = "IRM prévue") } }    // C saw neither: its edit beats the delete
+        val unseen = c.send()
+        a.receive(seen); a.receive(delete); a.receive(unseen)
+        b.receive(delete); b.receive(unseen)
+        c.receive(seen); c.receive(delete)
+        d.receive(unseen)
+        val x = Phone("eeeeeeeeeeeeeeee").also { it.receive(creation) }
+        x.receive(delete); x.receive(seen); x.receive(unseen); x.receive(create)
+        assertSame(a, b, c, d, x)
+        assertEquals(Dossier("dn", "a", "Genou droit", "IRM prévue"), x.dossier("dn"))
+        assertTrue(x.meta.quarantine.isEmpty()); assertTrue(x.meta.parked.isEmpty())
+    }
+
+    @Test fun deletingARecordWithAPdfLosesToAnUnseenEditOnEveryPhone() {
+        val scan = Document("d1", "a", "compte-rendu.pdf", "ab".repeat(32), 12)
+        val (a, b, c) = phones(3)
+        a.edit { it.putEntry(it.entries.single { e -> e.id == "e1" }, attached = listOf(scan)) }
+        val attach = a.send()
+        b.receive(attach); c.receive(attach)
+        a.edit { it.deleteEntry("e1") }                                           // the unused PDF goes with the record
+        val delete = a.send()
+        assertEquals(setOf("ENTRY/e1", "DOCUMENT/d1"), delete.filter { it.field == "*" }.map { it.row }.toSet())
+        b.edit { it.revise("e1", "Visite", "Revoir le compte-rendu") }
+        val edit = b.send()
+        a.receive(edit); b.receive(delete)
+        val y = Phone(ids[3]).also { it.receive(creation); it.receive(attach) }
+        c.receive(edit); c.receive(delete)                                         // a third phone, in both orders
+        y.receive(delete); y.receive(edit)
+        assertSame(a, b, c, y)
+        listOf(a, b, c, y).forEach { p ->
+            assertEquals("Revoir le compte-rendu", p.entry("e1")!!.notes); assertEquals(listOf("d1"), p.entry("e1")!!.attachmentIds)
+            assertEquals(listOf(scan), p.state.documents)
+            assertTrue(p.meta.quarantine.isEmpty()); assertTrue(p.meta.tombstones.isEmpty())
+        }
+        assertTrue(b.meta.conflicts.any { it.row == "DOCUMENT/d1" && it.restored })
     }
 
     @Test fun stockEventsUnion() {
@@ -302,7 +373,7 @@ class ShareMergeTest {
         assertSame(a, b, c, *observers.toTypedArray())
         assertEquals("C", a.entry("e1")!!.notes); assertEquals("Bilan complet", a.entry("e2")!!.title); assertEquals("F1", a.entry("e2")!!.notes); assertNotNull(a.entry("e3"))
         assertEquals(setOf(s1, s2), a.state.directory.single { it.id == "med" }.stock.toSet())
-        assertEquals(setOf(JsonPrimitive("A"), JsonPrimitive("B"), null), a.meta.conflicts.map { it.lost }.toSet())
+        assertEquals(setOf(JsonPrimitive("A"), JsonPrimitive("B"), null), a.meta.conflicts.map { (it.lost as? JsonObject)?.get("notes") }.toSet())
     }
 
     @Test fun convergesWithSkewedClock() {
@@ -311,7 +382,7 @@ class ShareMergeTest {
         a.receive(b.send())
         a.edit { it.withEntry("e1") { e -> e.copy(notes = "Corrigé par A") } }   // later edit by the phone whose clock is behind
         val fix = a.send().single()
-        assertTrue(fix.at > b.meta.stamps.getValue("ENTRY/e1#notes").at)
+        assertTrue(fix.at > b.meta.stamps.getValue("ENTRY/e1#entry").at)
         assertTrue(b.receive(listOf(fix)).conflicts.isEmpty())
         // Then the skewed phone edits again after seeing A: its edit wins too.
         b.edit { it.withEntry("e1") { e -> e.copy(notes = "Repris par B") } }

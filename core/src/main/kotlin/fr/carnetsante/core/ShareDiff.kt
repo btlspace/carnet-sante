@@ -55,6 +55,6 @@ object ShareDiff {
                 tombstones[row] = Tombstone(ops.last().at, basis, before.getValue(key))
             }
         }
-        return meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, pending = meta.pending + ops, clock = clock.latest?.toString().orEmpty())
+        return meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, pending = meta.pending + ops, clock = clock.latest?.toString() ?: meta.clock)
     }
 }

@@ -1,19 +1,17 @@
 package fr.carnetsante.core
 
-import kotlinx.serialization.json.JsonElement
-
 /** The file store a space lives in (WebDAV, a folder…): three blocking calls on paths relative to the space's root. */
 interface ShareTransport {
     /** Stores [bytes] at [path]; without [overwrite], an existing path with other bytes throws `IllegalStateException("Ce paquet existe déjà sur le stockage.")` and the same bytes are a no-op. */
     fun put(path: String, bytes: ByteArray, overwrite: Boolean)
     /** The bytes at [path], or null when absent. */
     fun get(path: String): ByteArray?
-    /** The full paths starting with [prefix]. */
+    /** The immediate children of the folder [prefix] (ending with '/'), as full paths; a child folder ends with '/'. Empty when absent. */
     fun list(prefix: String): List<String>
 }
 
-/** What a pull brought: the merge result and the clear bytes of the attachments it downloaded, by document id. */
-data class Pulled(val result: ShareResult, val pieces: Map<String, ByteArray>)
+/** What a pull brought: the merge result, the clear bytes of the attachments it downloaded by document id, and the paths of the packets it could not read. */
+data class Pulled(val result: ShareResult, val pieces: Map<String, ByteArray>, val unreadable: List<String> = emptyList())
 
 /** Drives a shared profile through a [ShareTransport]: sends the pending ops, merges the other devices' packets, downloads every attachment. */
 class ShareEngine(private val transport: ShareTransport, private val key: ByteArray) {
@@ -21,7 +19,8 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
         const val CHECKPOINT = "instantane"
         const val PACKETS = "paquets/"
         const val PIECE_MISSING = "Pièce jointe absente du stockage."
-        val PACKET_PATH = Regex("""paquets/([0-9a-f]{16})/(\d{12})""")
+        const val PACKET_REFUSED = "Paquet de synchronisation illisible."
+        val DEVICE_FOLDER = Regex("""paquets/([0-9a-f]{16})/""")
     }
 
     private fun packetPath(device: String, number: Long) = PACKETS + device + "/" + number.toString().padStart(12, '0')
@@ -37,7 +36,7 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
      * Sends `pending` as packet `nextPacket` of this device, after the piece of every document a non-delete op touches (creates, undos,
      * file changes), so a packet never names a missing piece. Returns [meta] with nothing pending and the next number; unchanged when
      * nothing is pending. A stored packet whose ops start `pending` (a retry after a lost reply, maybe with edits since) counts as sent
-     * and only the rest goes into the next packet; one with other ops is refused.
+     * and only the rest goes into the next packet; one with other ops is refused; one that cannot be opened (a broken upload) is overwritten.
      */
     fun push(meta: ShareMeta, state: Snapshot, readDocument: (Document) -> ByteArray): ShareMeta {
         if (meta.pending.isEmpty()) return meta
@@ -51,8 +50,13 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
                 return next.copy(pending = emptyList(), nextPacket = next.nextPacket + 1)
             } catch (e: IllegalStateException) {
                 // Sealing draws a fresh nonce, and `pending` only grows by appending: a lost reply leaves a stored prefix of it.
-                val sent = transport.get(path)?.let { runCatching { ShareCrypto.open(key, it, next.space, next.device, next.nextPacket) }.getOrNull() }?.ops
-                if (sent.isNullOrEmpty() || sent.size > next.pending.size || next.pending.subList(0, sent.size) != sent) throw e
+                val stored = transport.get(path) ?: throw e
+                val sent = runCatching { ShareCrypto.open(key, stored, next.space, next.device, next.nextPacket) }.getOrNull()?.ops
+                if (sent == null) {
+                    transport.put(path, ShareCrypto.seal(key, SharePacket(space = next.space, device = next.device, number = next.nextPacket, ops = next.pending)), overwrite = true)
+                    return next.copy(pending = emptyList(), nextPacket = next.nextPacket + 1)
+                }
+                if (sent.isEmpty() || sent.size > next.pending.size || next.pending.subList(0, sent.size) != sent) throw e
                 next = next.copy(pending = next.pending.drop(sent.size), nextPacket = next.nextPacket + 1)
                 if (next.pending.isEmpty()) return next
             }
@@ -60,21 +64,26 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
     }
 
     /**
-     * Gathers the new packets of every other device (from `applied + 1` up to the first missing number), merges all their ops at once
-     * in stamp order, then downloads the piece of every document of the profile that [hasPiece] (by hash) says is missing here.
-     * A missing piece throws `IllegalStateException("Pièce jointe absente du stockage.")` and nothing of the pull is kept.
+     * Lists the device folders, then reads the new packets of every other device in sequence (from `applied + 1` up to the first
+     * missing number), merges all their ops at once in stamp order, then downloads the piece of every document of the profile that
+     * [hasPiece] (by hash) says is missing here. A packet that cannot be opened is a gap for its device only: that device stops
+     * before it and its path goes to [Pulled.unreadable]. A missing piece throws `IllegalStateException("Pièce jointe absente du
+     * stockage.")` and nothing of the pull is kept. The caller writes the merged state to the vault WITHOUT running
+     * [ShareDiff.record] on it (see [ShareMerge.apply]).
      */
     fun pull(state: Snapshot, meta: ShareMeta, clock: ShareClock, hasPiece: (String) -> Boolean): Pulled {
-        val listed = transport.list(PACKETS).mapNotNull { PACKET_PATH.matchEntire(it) }
-            .map { it.groupValues[1] to it.groupValues[2].toLong() }.filter { it.first != meta.device }
+        val devices = transport.list(PACKETS).mapNotNull { DEVICE_FOLDER.matchEntire(it)?.groupValues?.get(1) }.filter { it != meta.device }.toSortedSet()
         val ops = ArrayList<ShareOp>()
         val applied = HashMap(meta.applied)
-        for ((device, numbers) in listed.groupBy({ it.first }, { it.second }).toSortedMap()) {
-            val present = numbers.toHashSet()
+        val unreadable = ArrayList<String>()
+        for (device in devices) {
             var n = (meta.applied[device] ?: 0) + 1
-            while (n in present) {
-                val bytes = transport.get(packetPath(device, n)) ?: break
-                ops += ShareCrypto.open(key, bytes, meta.space, device, n).ops
+            while (true) {
+                val path = packetPath(device, n)
+                val bytes = transport.get(path) ?: break
+                val packet = runCatching { ShareCrypto.open(key, bytes, meta.space, device, n) }.getOrNull()
+                if (packet == null) { unreadable += path; break }
+                ops += packet.ops
                 applied[device] = n++
             }
         }
@@ -89,7 +98,7 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
                 ShareCrypto.openPiece(key, meta.space, doc.sha256, sealed)
             }
         }
-        return Pulled(result, pieces)
+        return Pulled(result, pieces, unreadable)
     }
 
     /**
@@ -121,18 +130,19 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
 
     /**
      * Joins [space] from this device: rebuilds the profile in [state] from `instantane` (empty when absent), every loaded stamp
-     * observed by [clock], then pulls the newer packets and every piece. A checkpoint of another profile throws
-     * `IllegalArgumentException("Paquet de synchronisation illisible.")`.
+     * observed by [clock], then pulls the newer packets and every piece. A checkpoint of another profile, or one the vault refuses,
+     * throws `IllegalArgumentException("Paquet de synchronisation illisible.")`.
      */
     fun join(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock): Pulled {
         val checkpoint = transport.get(CHECKPOINT)?.let { ShareCrypto.openCheckpoint(key, space, it) }
         var meta = ShareMeta(space, profileId, device)
         var joined = state
         if (checkpoint != null) {
-            require(checkpoint.profileId == profileId) { "Paquet de synchronisation illisible." }
-            (checkpoint.stamps.values.map { it.at } + checkpoint.tombstones.values.map { it.at }).forEach { clock.observe(Hlc.parse(it)) }
-            val rows: Map<RowKey, Map<String, JsonElement>> = checkpoint.rows.mapKeys { RowKey.parse(it.key) }
-            joined = ShareRows.into(state, profileId, rows)
+            require(checkpoint.profileId == profileId) { PACKET_REFUSED }
+            joined = try {
+                (checkpoint.stamps.values.map { it.at } + checkpoint.tombstones.values.map { it.at }).forEach { clock.observe(Hlc.parse(it)) }
+                ShareRows.into(state, profileId, checkpoint.rows.mapKeys { RowKey.parse(it.key) }).validate()
+            } catch (e: Exception) { throw IllegalArgumentException(PACKET_REFUSED) }
             meta = meta.copy(stamps = checkpoint.stamps, tombstones = checkpoint.tombstones, applied = checkpoint.applied, creators = checkpoint.creators,
                 devices = checkpoint.devices, parked = checkpoint.parked, clock = clock.latest?.toString().orEmpty())
         }

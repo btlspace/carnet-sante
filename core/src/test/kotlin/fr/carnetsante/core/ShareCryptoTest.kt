@@ -50,6 +50,17 @@ class ShareCryptoTest {
         refused("Paquet de synchronisation illisible.") { ShareCrypto.open(key, ByteArray(0), "s", "0123456789abcdef", 3) }
     }
 
+    @Test fun packetWithUnknownFieldIsRead() {
+        val tree = json.encodeToJsonElement(SharePacket.serializer(), packet).jsonObject
+        val ops = JsonArray(tree.getValue("ops").jsonArray.map { JsonObject(it.jsonObject + ("auteur" to JsonPrimitive("Lou"))) })
+        val newer = JsonObject(tree + ("ops" to ops) + ("compression" to JsonPrimitive("zstd")))
+        val clear = java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(newer.toString().toByteArray()) } }.toByteArray()
+        assertEquals(packet, ShareCrypto.open(key, Crypto.encrypt(key, clear, "share/v1/s/paquet/0123456789abcdef/3"), "s", "0123456789abcdef", 3))
+        val cp = JsonObject(json.encodeToJsonElement(ShareCheckpoint.serializer(), checkpoint).jsonObject + ("nouveau" to JsonPrimitive(1)))
+        val cpClear = java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(cp.toString().toByteArray()) } }.toByteArray()
+        assertEquals(checkpoint, ShareCrypto.openCheckpoint(key, "s", Crypto.encrypt(key, cpClear, "share/v1/s/instantane")))
+    }
+
     @Test fun pieceRoundTrip() {
         val clear = "contenu de la pièce".toByteArray()
         val hash = Crypto.sha256(clear)

@@ -42,12 +42,14 @@ class ShareRowsTest {
         assertFalse(key(RowKind.DIRECTORY, "med") in ShareRows.of(snapshot, "b"))
     }
 
-    @Test fun publishedFieldsStayLocal() {
+    @Test fun entryIsOneFieldWithoutPublishedFields() {
         val rows = ShareRows.of(snapshot, "a")
         val k = key(RowKind.ENTRY, "a1")
-        assertTrue(rows.getValue(k).keys.none { it == "publishedId" || it == "publishedVersion" })
-        assertTrue("title" in rows.getValue(k))
-        val edited = rows + (k to rows.getValue(k) + ("title" to JsonPrimitive("Nouveau titre")))
+        assertEquals(setOf("entry"), rows.getValue(k).keys)
+        val whole = rows.getValue(k).getValue("entry").jsonObject
+        assertTrue(whole.keys.none { it == "publishedId" || it == "publishedVersion" })
+        assertEquals(JsonPrimitive("Consultation"), whole["title"])
+        val edited = rows + (k to mapOf("entry" to JsonObject(whole + ("title" to JsonPrimitive("Nouveau titre")))))
         val e = ShareRows.into(snapshot, "a", edited).entries.single { it.id == "a1" }
         assertEquals("Nouveau titre", e.title); assertEquals("hc-1", e.publishedId); assertEquals(3, e.publishedVersion)
     }
@@ -84,9 +86,9 @@ class ShareRowsTest {
 
     @Test fun newRowsAreAppendedAndExistingKeepTheirPlace() {
         val rows = ShareRows.of(snapshot, "a").toMutableMap()
-        val a2 = rows.getValue(key(RowKind.ENTRY, "a2"))
-        rows[key(RowKind.ENTRY, "a3")] = a2 + ("id" to JsonPrimitive("a3")) + ("related" to JsonArray(emptyList()))
-        rows[key(RowKind.ENTRY, "a2")] = a2 + ("related" to JsonArray(listOf(JsonPrimitive("gone"))))
+        val a2 = rows.getValue(key(RowKind.ENTRY, "a2")).getValue("entry").jsonObject
+        rows[key(RowKind.ENTRY, "a3")] = mapOf("entry" to JsonObject(a2 + ("id" to JsonPrimitive("a3")) + ("related" to JsonArray(emptyList()))))
+        rows[key(RowKind.ENTRY, "a2")] = mapOf("entry" to JsonObject(a2 + ("related" to JsonArray(listOf(JsonPrimitive("gone"))))))
         val out = ShareRows.into(snapshot, "a", rows)
         assertEquals(listOf("a1", "b1", "a2", "b2", "a3"), out.entries.map { it.id })
         assertEquals(emptyList(), out.entries.single { it.id == "a2" }.related, "a link to an unknown record is dropped")

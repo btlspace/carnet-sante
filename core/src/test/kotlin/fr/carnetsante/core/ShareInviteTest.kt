@@ -6,8 +6,8 @@ import kotlin.test.*
 
 class ShareInviteTest {
     private val key = Base64.getUrlEncoder().withoutPadding().encodeToString(Crypto.randomKey())
-    private fun invite(url: String = "https://nas.example.org/dav", transport: String = "webdav", key: String = this.key) =
-        ShareInvite(transport, url, newId(), key, "sam", "secret", "Sam")
+    private fun invite(url: String = "https://nas.example.org/dav", transport: String = "webdav", key: String = this.key, profileId: String = newId()) =
+        ShareInvite(transport, url, newId(), profileId, key, "sam", "secret", "Sam")
     private fun refused(text: String) = assertFailsWith<IllegalArgumentException> { ShareInvite.decode(text) }.message
     private val notInvite = "Ce QR code n'est pas une invitation Carnet Santé."
 
@@ -18,6 +18,12 @@ class ShareInviteTest {
         assertEquals(i, ShareInvite.decode(text))
         val padded = text + "=".repeat((4 - text.substringAfterLast(':').length % 4) % 4)
         assertEquals(i, ShareInvite.decode(padded))
+        assertTrue(i.profileId.isNotBlank())
+    }
+    @Test fun inviteWithoutProfileIsRefused() {
+        assertEquals(notInvite, refused(invite(profileId = " ").encode()))
+        val tree = String(Base64.getUrlDecoder().decode(invite().encode().substringAfterLast(':'))).replace(Regex(""""profileId":"[^"]*","""), "")
+        assertEquals(notInvite, refused("carnetsante-partage:1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(tree.toByteArray())))
     }
     @Test fun foreignQrIsRefused() {
         assertEquals(notInvite, refused("shc:/123456"))

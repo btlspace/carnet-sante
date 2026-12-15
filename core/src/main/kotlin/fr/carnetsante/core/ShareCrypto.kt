@@ -4,7 +4,11 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+
+/** JSON of the share formats (packets, checkpoints, invitations): unknown keys are skipped, so a newer phone's additions stay readable. */
+internal val shareJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /** The ops of one device, numbered from 1 with no gap; the unit uploaded to the store. */
 @Serializable
@@ -32,10 +36,10 @@ object ShareCrypto {
     private const val PIECE_REFUSED = "Pièce jointe de synchronisation illisible."
 
     fun seal(key: ByteArray, packet: SharePacket): ByteArray =
-        Crypto.encrypt(key, gzip(json.encodeToString(SharePacket.serializer(), packet).toByteArray(Charsets.UTF_8)), packetContext(packet.space, packet.device, packet.number))
+        Crypto.encrypt(key, gzip(shareJson.encodeToString(SharePacket.serializer(), packet).toByteArray(Charsets.UTF_8)), packetContext(packet.space, packet.device, packet.number))
 
     fun open(key: ByteArray, bytes: ByteArray, space: String, device: String, number: Long): SharePacket = refuse(PACKET_REFUSED) {
-        val packet = json.decodeFromString(SharePacket.serializer(), String(gunzip(Crypto.decrypt(key, bytes, packetContext(space, device, number))), Charsets.UTF_8))
+        val packet = shareJson.decodeFromString(SharePacket.serializer(), String(gunzip(Crypto.decrypt(key, bytes, packetContext(space, device, number))), Charsets.UTF_8))
         require(packet.format == 1 && packet.space == space && packet.device == device && packet.number == number)
         packet
     }
@@ -49,10 +53,10 @@ object ShareCrypto {
     }
 
     fun sealCheckpoint(key: ByteArray, checkpoint: ShareCheckpoint): ByteArray =
-        Crypto.encrypt(key, gzip(json.encodeToString(ShareCheckpoint.serializer(), checkpoint).toByteArray(Charsets.UTF_8)), checkpointContext(checkpoint.space))
+        Crypto.encrypt(key, gzip(shareJson.encodeToString(ShareCheckpoint.serializer(), checkpoint).toByteArray(Charsets.UTF_8)), checkpointContext(checkpoint.space))
 
     fun openCheckpoint(key: ByteArray, space: String, bytes: ByteArray): ShareCheckpoint = refuse(PACKET_REFUSED) {
-        val checkpoint = json.decodeFromString(ShareCheckpoint.serializer(), String(gunzip(Crypto.decrypt(key, bytes, checkpointContext(space))), Charsets.UTF_8))
+        val checkpoint = shareJson.decodeFromString(ShareCheckpoint.serializer(), String(gunzip(Crypto.decrypt(key, bytes, checkpointContext(space))), Charsets.UTF_8))
         require(checkpoint.format == 1 && checkpoint.space == space)
         checkpoint
     }

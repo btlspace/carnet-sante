@@ -14,7 +14,7 @@ Deux personnes (par exemple deux parents) tiennent le même profil, chacune sur 
 
 ## Principe
 
-- Chaque modification d'un profil partagé devient une liste d'**opérations par champ** (élément X, champ `notes` = …), horodatées par une **horloge logique hybride** (heure, compteur, identifiant du téléphone).
+- Chaque modification d'un profil partagé devient une liste d'**opérations par champ** (dossier X, champ `notes` = … ; un élément du carnet est un seul champ, sa révision entière), horodatées par une **horloge logique hybride** (heure, compteur, identifiant du téléphone).
 - Les opérations partent par **paquets** numérotés par téléphone, chiffrés en AES-256-GCM avec la clé de l'espace. Un téléphone n'écrit que ses propres fichiers : `paquets/{appareil}/{numéro}`, `pieces/{sha256}`, `instantane`.
 - Le stockage n'a besoin que de déposer, lire et lister des fichiers : WebDAV, dossier Android ou serveur `carnet-sync` sont des adaptateurs du même moteur.
 - Les opérations sont tirées des écritures du coffre : à chaque écriture, le moteur compare l'ancien et le nouvel état du profil partagé, champ par champ. Aucun écran n'a à connaître la synchro.
@@ -31,9 +31,10 @@ Supprimer un profil partagé sur un téléphone le retire de ce téléphone et q
 | Situation | Règle |
 | --- | --- |
 | Deux créations simultanées | Les deux sont gardées (UUID distincts) |
-| Deux champs différents d'un même élément | Les deux sont gardés |
+| Deux champs différents d'un même profil, dossier, document ou fiche du répertoire | Les deux sont gardés |
+| Deux modifications d'un même élément du carnet (consultation, mesure…) | La révision la plus récente gagne, l'autre est gardée entière dans les conflits |
 | Même champ modifié des deux côtés | Le plus récent (horloge hybride) gagne ; la valeur perdante est gardée dans la liste des conflits, récupérable |
-| Suppression d'un côté, modification non vue de l'autre | La modification gagne, l'élément revient, conflit « Restauré » |
+| Suppression d'un côté, modification non vue de l'autre | La modification gagne, l'élément revient avec ses pièces jointes, conflit « Restauré » |
 | Mouvements de stock d'un médicament | Union des mouvements (chacun a son identifiant) |
 | Lien dossier ↔ élément | Présent ou absent, le plus récent gagne |
 | Résultat refusé par les règles du coffre | Les opérations fautives sont mises en quarantaine, le reste est appliqué |
@@ -42,7 +43,7 @@ Alerte de sécurité : une prise d'un traitement notée par l'autre téléphone 
 
 ## Partage
 
-« Partager ce profil » crée un espace (identifiant opaque, clé aléatoire de 256 bits gardée dans le coffre). Le QR code d'invitation (préfixe `carnetsante-partage:1:`) contient le transport, l'adresse, l'espace, la clé, un éventuel identifiant et secret d'accès, et le nom du profil. Il s'affiche à l'écran, sans fichier.
+« Partager ce profil » crée un espace (identifiant opaque, clé aléatoire de 256 bits gardée dans le coffre). Le QR code d'invitation (préfixe `carnetsante-partage:1:`) contient le transport, l'adresse, l'espace, l'identifiant du profil, la clé, un éventuel identifiant et secret d'accès, et le nom du profil. Il s'affiche à l'écran, sans fichier.
 
 ## Découpage
 

@@ -19,28 +19,25 @@ class ShareDiffTest {
         resource = buildJsonObject { put("resourceType", "Observation"); put("status", "final") },
     )
 
-    @Test fun newEntryEmitsOneOpPerField() {
+    @Test fun newEntryEmitsOneRegisterOp() {
         val next = withEntry(record("a", "Visite"))
         val out = ShareDiff.record(empty, next, meta(), clock())
-        val fields = ShareRows.of(next, "a").getValue(RowKey(RowKind.ENTRY, "e1"))
-        val ops = out.pending.filter { it.row == "ENTRY/e1" }
-        assertEquals(out.pending, ops)
-        assertEquals(fields.keys.sorted(), ops.map { it.field })
-        ops.forEach { assertEquals(fields[it.field], it.value); assertEquals("", it.prev) }
-        assertEquals(ops.map { it.at }, ops.map { it.at }.sorted())
-        assertEquals(ops.size, ops.map { it.at }.toSet().size)
+        val op = out.pending.single()
+        assertEquals(Triple("ENTRY/e1", "entry", ""), Triple(op.row, op.field, op.prev))
+        assertEquals(ShareRows.of(next, "a").getValue(RowKey(RowKind.ENTRY, "e1")).getValue("entry"), op.value)
         assertEquals(device, out.creators["ENTRY/e1"])
-        assertEquals(Stamp(ops.first { it.field == "notes" }.at), out.stamps["ENTRY/e1#notes"])
-        assertEquals(out.clock, ops.last().at)
+        assertEquals(Stamp(op.at), out.stamps["ENTRY/e1#entry"])
+        assertEquals(out.clock, op.at)
     }
 
-    @Test fun editEmitsOnlyChangedFieldWithPrev() {
+    @Test fun editEmitsTheWholeRevisionWithPrev() {
         val created = ShareDiff.record(empty, withEntry(record("a", "Visite")), meta(), clock())
         val out = ShareDiff.record(withEntry(record("a", "Visite")), withEntry(record("a", "Visite", notes = "RAS")), created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
         val op = out.pending.single()
-        assertEquals("ENTRY/e1", op.row); assertEquals("notes", op.field); assertEquals(JsonPrimitive("RAS"), op.value)
-        assertEquals(created.stamps.getValue("ENTRY/e1#notes").at, op.prev)
-        assertEquals(Stamp(op.at, op.prev), out.stamps["ENTRY/e1#notes"])
+        assertEquals("ENTRY/e1", op.row); assertEquals("entry", op.field)
+        assertEquals(JsonPrimitive("RAS"), op.value!!.jsonObject["notes"]); assertEquals(JsonPrimitive("Visite"), op.value!!.jsonObject["title"])
+        assertEquals(created.stamps.getValue("ENTRY/e1#entry").at, op.prev)
+        assertEquals(Stamp(op.at, op.prev), out.stamps["ENTRY/e1#entry"])
         assertTrue(op.at > op.prev)
     }
 
@@ -72,6 +69,12 @@ class ShareDiffTest {
         assertTrue(out.pending.isEmpty()); assertTrue(out.stamps.isEmpty()); assertEquals("", out.clock)
         val renamed = ShareDiff.record(empty, empty.copy(profiles = listOf(Profile("a", "Sam"), Profile("b", "Autre"))), meta(), clock())
         assertTrue(renamed.pending.isEmpty())
+    }
+
+    @Test fun clockIsKeptWhenNothingIsStamped() {
+        val saved = Hlc(2_000_000L, 3, device).toString()
+        val out = ShareDiff.record(empty, empty, meta().copy(clock = saved), ShareClock(device))
+        assertEquals(saved, out.clock)
     }
 
     @Test fun deletingTheSharedProfileSendsNothing() {

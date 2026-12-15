@@ -1,7 +1,11 @@
 package fr.carnetsante.core
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** What [ShareMerge.apply] did: the new vault and metadata, the conflicts new in this call and the ops set aside. */
 data class ShareResult(val state: Snapshot, val meta: ShareMeta, val conflicts: List<ShareConflict>, val quarantined: List<ShareOp>)
@@ -19,12 +23,16 @@ object ShareMerge {
      * and validated. Rows whose result the vault refuses (or that cannot be decoded), once retried against every row accepted,
      * are left as they were and their ops go to quarantine; so do ops whose row or stamp is unreadable.
      * An edit (`prev` set) of a row this phone neither holds nor has a tombstone for waits in `parked` until the row's create
-     * arrives; so does an unseen edit of a row whose delete arrived before the row itself (its tombstone has no fields yet).
+     * arrives; so does an unseen edit of a row whose delete arrived before the row's create (its tombstone holds no create yet,
+     * at most some folded edits).
      * An edit of a deleted row that the deleter had seen is folded into the tombstone (last writer wins), so a later restore is complete.
      * A conflict is recorded only when this phone held a value the winning (or losing) author had not seen: an op whose `prev`
      * is our stamp or newer, or a stamp whose `prev` is the op or newer, is causal. Conflicts are a per-phone record, never withdrawn.
      * A field op whose `prev` is the row's tombstone `at` is an undo by a phone that saw the delete: the row comes back without conflict.
      * Quarantine and parked ops are kept once each: applying the same packet again leaves [meta] as it was.
+     * A document named by a record that ends live stays: its delete loses (restored conflict) and its tombstone, if any, is restored
+     * with the record (deleting a record drops its unused PDF, and an unseen edit may bring the record back).
+     * The caller writes [ShareResult.state] to the vault WITHOUT running [ShareDiff.record] on it, or every merge is sent again.
      */
     fun apply(state: Snapshot, meta: ShareMeta, ops: List<ShareOp>, clock: ShareClock): ShareResult {
         val unreadable = ArrayList<ShareOp>()
@@ -37,7 +45,7 @@ object ShareMerge {
         }
         val rows = ShareRows.of(state, meta.profileId)
         val highest = highestStamps(meta, byRow.filter { (_, list) -> list.any { it.field == DELETE } }.keys.mapTo(HashSet()) { it.toString() })
-        val outcomes = byRow.map { (row, list) -> mergeRow(row, list, rows[row], meta, highest[row.toString()].orEmpty()) }
+        val outcomes = keepAttachments(byRow.map { (row, list) -> mergeRow(row, list, rows[row], meta, highest[row.toString()].orEmpty()) }, rows, meta)
 
         val accepted = ArrayList<Outcome>()
         val refused = ArrayList<Outcome>()
@@ -91,6 +99,32 @@ object ShareMerge {
         return highest
     }
 
+    private fun attachments(fields: Fields?): List<String> =
+        ((fields?.get(ShareRows.ENTRY_FIELD) as? JsonObject)?.get("attachmentIds") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+
+    /**
+     * [outcomes] where every document named by a record live after them is live too: a document deleted by this batch (its delete
+     * loses, restored conflict) or tombstoned earlier (it comes back with the record an unseen edit restored) gets its tombstone's fields.
+     */
+    private fun keepAttachments(outcomes: List<Outcome>, rows: Map<RowKey, Fields>, meta: ShareMeta): List<Outcome> {
+        val byRow = outcomes.associateByTo(LinkedHashMap()) { it.row }
+        val named = LinkedHashSet<String>()
+        outcomes.forEach { if (it.row.kind == RowKind.ENTRY) named += attachments(it.fields) }
+        // Records this batch does not touch only matter when it deletes a document.
+        if (outcomes.any { it.row.kind == RowKind.DOCUMENT && it.fields == null })
+            rows.forEach { (key, fields) -> if (key.kind == RowKind.ENTRY && key !in byRow) named += attachments(fields) }
+        for (id in named) {
+            val key = RowKey(RowKind.DOCUMENT, id)
+            val o = byRow[key]
+            if (o?.fields != null || (o == null && key in rows)) continue
+            val dead = o?.tombstone ?: meta.tombstones[key.toString()]
+            if (dead == null || dead.fields.isEmpty()) continue
+            val lost = o?.ops?.lastOrNull { it.field == DELETE }?.takeIf { key in rows }?.let { restored(key.toString(), it.at) }
+            byRow[key] = Outcome(key, o?.ops.orEmpty(), dead.fields, o?.stamps.orEmpty(), null, o?.creator, o?.conflicts.orEmpty() + listOfNotNull(lost), o?.parked.orEmpty())
+        }
+        return byRow.values.toList()
+    }
+
     private fun restored(row: String, deletedAt: String) = ShareConflict(row, DELETE, null, deletedAt, "", restored = true)
 
     private fun mergeRow(key: RowKey, ops: List<ShareOp>, start: Fields?, meta: ShareMeta, highest: String): Outcome {
@@ -126,7 +160,8 @@ object ShareMerge {
                     if (op.prev.isEmpty() && meta.creators[row] == null) creator = Hlc.parse(op.at).device
                     return true
                 }
-                dead != null && op.prev != dead.at && dead.fields.isEmpty() -> return false   // the delete came first: wait for the create
+                // The delete came before the create (the tombstone may hold folded edits, never the whole row): wait for the create.
+                dead != null && op.prev != dead.at && creator == null && meta.creators[row] == null -> return false
                 dead != null -> {
                     if (op.prev != dead.at) conflicts += restored(row, dead.at)   // not an undo by a phone that saw the delete
                     tombstone = null

@@ -26,6 +26,8 @@ object ShareRows {
     private const val STOCK = "stock"
     private const val STOCK_PREFIX = "stock:"
     private val LOCAL_ENTRY_FIELDS = setOf("publishedId", "publishedVersion")
+    /** The single field of an ENTRY row: the whole record (a revision regenerates its FHIR resource, so it merges as one value). */
+    const val ENTRY_FIELD = "entry"
 
     private inline fun <reified T> fieldsOf(row: T): Map<String, JsonElement> = json.encodeToJsonElement(row).jsonObject.toMap()
     private inline fun <reified T> rowOf(fields: Fields): T = json.decodeFromJsonElement<T>(JsonObject(fields))
@@ -38,11 +40,14 @@ object ShareRows {
     private fun inScope(item: DirectoryItem, profileId: String, shared: Set<String>) = item.profileId == profileId || item.id in shared
     private fun linkId(l: Link) = "${l.dossierId}+${l.entryId}"
 
-    /** The rows of [profileId]: the profile, its records, documents, dossiers, links and directory cards (shared ones included). */
+    /**
+     * The rows of [profileId]: the profile, its records, documents, dossiers, links and directory cards (shared ones included).
+     * A record is one field, [ENTRY_FIELD], holding it whole except its local publication fields; a card's stock events are one field each.
+     */
     fun of(snapshot: Snapshot, profileId: String): Map<RowKey, Fields> {
         val rows = LinkedHashMap<RowKey, Fields>()
         snapshot.profiles.filter { it.id == profileId }.forEach { rows[RowKey(RowKind.PROFILE, it.id)] = fieldsOf(it) }
-        snapshot.entries.filter { it.profileId == profileId }.forEach { e -> rows[RowKey(RowKind.ENTRY, e.id)] = fieldsOf(e) - LOCAL_ENTRY_FIELDS }
+        snapshot.entries.filter { it.profileId == profileId }.forEach { e -> rows[RowKey(RowKind.ENTRY, e.id)] = mapOf(ENTRY_FIELD to JsonObject(fieldsOf(e) - LOCAL_ENTRY_FIELDS)) }
         snapshot.documents.filter { it.profileId == profileId }.forEach { rows[RowKey(RowKind.DOCUMENT, it.id)] = fieldsOf(it) }
         val dossiers = snapshot.dossiers.filter { it.profileId == profileId }
         dossiers.forEach { rows[RowKey(RowKind.DOSSIER, it.id)] = fieldsOf(it) }
@@ -71,7 +76,7 @@ object ShareRows {
         val profile = ids(RowKind.PROFILE)[profileId]?.let { rowOf<Profile>(it) }
         val profiles = if (profile == null) snapshot.profiles else upsert(snapshot.profiles, { it.id }, { it.id == profileId }, mapOf(profileId to profile))
         val entries = upsert(snapshot.entries, { it.id }, { it.profileId == profileId },
-            ids(RowKind.ENTRY).mapValues { (id, f) -> rowOf<Entry>(f - LOCAL_ENTRY_FIELDS).let { e -> oldEntries[id]?.let { e.copy(publishedId = it.publishedId, publishedVersion = it.publishedVersion) } ?: e } })
+            ids(RowKind.ENTRY).mapValues { (id, f) -> rowOf<Entry>(f.getValue(ENTRY_FIELD).jsonObject - LOCAL_ENTRY_FIELDS).let { e -> oldEntries[id]?.let { e.copy(publishedId = it.publishedId, publishedVersion = it.publishedVersion) } ?: e } })
         val documents = upsert(snapshot.documents, { it.id }, { it.profileId == profileId }, ids(RowKind.DOCUMENT).mapValues { rowOf<Document>(it.value) })
         val dossiers = upsert(snapshot.dossiers, { it.id }, { it.profileId == profileId }, ids(RowKind.DOSSIER).mapValues { rowOf<Dossier>(it.value) })
         val links = upsert(snapshot.links, ::linkId, { it.dossierId in ownDossiers },
