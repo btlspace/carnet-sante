@@ -44,7 +44,8 @@ fun Snapshot.isAnimal(profileId: String): Boolean = profiles.find { it.id == pro
 )
 /**
  * An encrypted PDF of the vault. Most are attachments of records. [paper], when not empty, makes it one of the profile's
- * « cartes et papiers » under that label (carte Vitale, carte mutuelle…, see [Papers]): it stays while no record uses it.
+ * « cartes et papiers » under that label (carte Vitale, carte mutuelle…, see [Papers]): never a record's attachment, even
+ * for the same file (then stored twice), so that no export carries it.
  * [added] is the day it became a paper and [validUntil] the optional last day it is valid, both ISO dates or empty.
  */
 @Serializable data class Document(

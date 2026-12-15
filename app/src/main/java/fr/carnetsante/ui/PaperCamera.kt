@@ -54,7 +54,7 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
 /**
  * « Photographier une carte » (mockup board PapierPhoto, rule 39): the camera in the app, a frame the shape of a bank
  * card, the recto then the verso (« Passer » keeps the recto alone). Photos are taken in memory and cropped to the
- * frame: they never reach the gallery. Done, they go to [CarnetViewModel.addPaperCapture].
+ * frame: they never reach the gallery. Each one goes to [CarnetViewModel.addPaperShot], which saves the card after the verso.
  */
 @Composable fun PaperCameraDialog(ui: UiState, vm: CarnetViewModel) {
     val draft = ui.paperDraft ?: return
@@ -63,14 +63,15 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
     var refused by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> allowed = granted; refused = !granted }
     LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
-    val shots = remember { mutableStateListOf<Bitmap>() }
+    // Kept in the view model, so that a rotation does not lose the recto; a lock or « Annuler » drops them.
+    val shots = draft.shots
     var taking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build() }
     var area by remember { mutableStateOf(IntSize.Zero) }
     // Closed without finishing: the photos taken are dropped.
-    val cancel = { shots.clear(); vm.cancelPaper() }
-    val finish = { val taken = shots.toList(); shots.clear(); vm.addPaperCapture(taken) }
+    val cancel = { vm.cancelPaper() }
+    val finish = { vm.addPaperCapture(shots) }
     val side = if (shots.isEmpty()) "recto" else "verso"
     Dialog(onDismissRequest = cancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF0E1613)).safeDrawingPadding()) {
@@ -106,7 +107,7 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
                         takeCard(capture, context, area) { bitmap ->
                             taking = false
                             if (bitmap == null) failed = true
-                            else { shots += bitmap; if (shots.size == 2) finish() }
+                            else vm.addPaperShot(bitmap)
                         }
                     },
                     enabled = allowed && !taking && !ui.busy, shape = CircleShape, color = Color.Transparent, border = BorderStroke(4.dp, Color.White),

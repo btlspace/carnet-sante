@@ -43,7 +43,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val db = checkNotNull(database); checkPdf(bytes)
         val state = mutableState.value; require(state.profiles.any { it.id == profileId })
         val hash = Crypto.sha256(bytes)
-        val prior = state.documents.find { it.profileId == profileId && it.sha256 == hash }
+        val prior = state.documents.find { it.profileId == profileId && it.sha256 == hash && it.paper.isEmpty() }
         val doc = prior ?: Document(profileId = profileId, name = filename.take(150), sha256 = hash, size = bytes.size.toLong())
         val documentEntry = Clinical.create(profileId, input.copy(category = Category.DOCUMENT))
         val entry = documentEntry.copy(category = input.category, attachmentIds = listOf(doc.id), resource = kotlinx.serialization.json.JsonObject(documentEntry.resource + ("type" to kotlinx.serialization.json.buildJsonObject { put("text", kotlinx.serialization.json.JsonPrimitive(input.category.label)) })))
@@ -64,7 +64,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             val attached = mutableListOf<Document>()
             pdfs.forEach { (name, bytes) ->
                 val hash = Crypto.sha256(bytes)
-                attached += state.documents.find { it.profileId == entry.profileId && it.sha256 == hash } ?: attached.find { it.sha256 == hash }
+                attached += state.documents.find { it.profileId == entry.profileId && it.sha256 == hash && it.paper.isEmpty() } ?: attached.find { it.sha256 == hash }
                     ?: Document(profileId = entry.profileId, name = name.take(150), sha256 = hash, size = bytes.size.toLong()).also { writeDocument(it.id, bytes) }
             }
             val next = state.putEntry(entry, attached, dossierIds, relatedTo)
@@ -72,18 +72,17 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         } finally { cleanOrphans() }
     } }
     /**
-     * Stores [bytes] (a PDF) as a paper of [profileId] (rule 39) under [label]. A PDF already in this profile's vault
-     * (same hash) becomes the paper instead of being stored twice.
+     * Stores [bytes] (a PDF) as a paper of [profileId] (rule 39) under [label]. The same file already joined to a record
+     * is stored again, apart: a paper never leaves in an export (see [Papers.validate]).
      */
     suspend fun savePaper(profileId: String, label: String, validUntil: String, filename: String, bytes: ByteArray, today: String) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }; checkPdf(bytes)
         val state = mutableState.value; require(state.profiles.any { it.id == profileId }) { "Profil introuvable." }
         val hash = Crypto.sha256(bytes)
-        val prior = state.documents.find { it.profileId == profileId && it.sha256 == hash }
-        require(prior == null || prior.paper.isEmpty()) { "Ce fichier est déjà dans les papiers : « ${prior?.paper} »." }
-        val doc = prior ?: Document(profileId = profileId, name = filename.take(150), sha256 = hash, size = bytes.size.toLong())
+        state.documents.find { it.profileId == profileId && it.sha256 == hash && it.paper.isNotEmpty() }?.let { throw IllegalArgumentException("Ce fichier est déjà dans les papiers : « ${it.paper} ».") }
+        val doc = Document(profileId = profileId, name = filename.take(150), sha256 = hash, size = bytes.size.toLong())
         try {
-            if (prior == null) writeDocument(doc.id, bytes)
+            writeDocument(doc.id, bytes)
             val next = state.putPaper(doc, label, validUntil, today)
             db.write(state, next); mutableState.value = next
         } finally { cleanOrphans() }

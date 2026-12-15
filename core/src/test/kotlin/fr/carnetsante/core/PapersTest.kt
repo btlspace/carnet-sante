@@ -41,26 +41,27 @@ class PapersTest {
         assertFailsWith<IllegalArgumentException> { base.copy(documents = listOf(doc("v").copy(validUntil = "2026-12-31"))).validate() }
     }
 
-    @Test fun deletingARecordKeepsThePaper() {
+    @Test fun aPaperIsNeverARecordAttachment() {
         val withPaper = base.putPaper(doc("v"), "Carte Vitale", "", "2026-12-03")
         val entry = Clinical.create("p1", ClinicalInput(Category.DOCUMENT, "Scan", "2026-12-01"))
-        val s = withPaper.putEntry(entry, listOf(withPaper.documents.single()))
-        assertEquals(1, s.documents.size)
-        val after = s.deleteEntry(entry.id)
-        assertEquals(listOf("v"), after.documents.map { it.id }, "the document is still a paper")
-        // An attachment that is not a paper still goes with its last record.
-        val plain = base.putEntry(entry, listOf(doc("x")))
-        assertTrue(plain.deleteEntry(entry.id).documents.isEmpty())
+        assertFailsWith<IllegalArgumentException> { withPaper.putEntry(entry, listOf(withPaper.documents.single())) }
+        // An attachment cannot become a paper either: the same file is stored again as a separate document.
+        val attached = base.putEntry(entry, listOf(doc("x")))
+        assertFailsWith<IllegalArgumentException> { attached.putPaper(attached.documents.single(), "Carte Vitale", "", "2026-12-03") }
+        val both = attached.putPaper(doc("v").copy(sha256 = "hash-x"), "Carte Vitale", "", "2026-12-03")
+        assertEquals(setOf("x", "v"), both.documents.map { it.id }.toSet())
+        assertEquals(setOf("x"), both.attachmentIds(Selection("p1")))
+        // Deleting the record takes its attachment, never the paper.
+        assertEquals(listOf("v"), both.deleteEntry(entry.id).documents.map { it.id })
     }
 
-    @Test fun removingAPaperUsedByARecordKeepsTheAttachment() {
-        val entry = Clinical.create("p1", ClinicalInput(Category.DOCUMENT, "Scan", "2026-12-01"))
-        val s = base.putEntry(entry, listOf(doc("v"))).let { it.putPaper(it.documents.single(), "Carte Vitale", "2027-01-01", "2026-12-03") }
-        val removed = s.removePaper("v")
-        assertEquals("", removed.documents.single().paper)
-        assertEquals("", removed.documents.single().validUntil)
-        assertTrue(base.putPaper(doc("w"), "Carte mutuelle", "", "2026-12-03").removePaper("w").documents.isEmpty())
+    @Test fun removingAPaperDeletesItsDocument() {
+        val s = base.putPaper(doc("w"), "Carte mutuelle", "", "2026-12-03")
+        assertTrue(s.removePaper("w").documents.isEmpty())
         assertSame(base, base.removePaper("none"))
+        val entry = Clinical.create("p1", ClinicalInput(Category.DOCUMENT, "Scan", "2026-12-01"))
+        val attached = base.putEntry(entry, listOf(doc("x")))
+        assertSame(attached, attached.removePaper("x"), "an attachment is not a paper")
     }
 
     @Test fun deletingTheProfileDeletesItsPapers() {

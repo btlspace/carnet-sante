@@ -182,7 +182,7 @@ object Fhir {
         fun stored(a: JsonObject, profile: String): String? {
             val bytes = preview.binaries[a.text("url")] ?: return null
             val hash = Crypto.sha256(bytes)
-            val existing = documents.find { it.profileId == profile && it.sha256 == hash }
+            val existing = documents.find { it.profileId == profile && it.sha256 == hash && it.paper.isEmpty() }
             return (existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }).id
         }
         fun carriedFor(key: String, profile: String) = carried[key].orEmpty() + (if (folds(profile, key)) linesOf.getValue(key).flatMap { carried[it].orEmpty() } else emptyList())

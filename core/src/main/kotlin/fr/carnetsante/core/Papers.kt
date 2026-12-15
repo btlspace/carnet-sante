@@ -45,11 +45,14 @@ object Papers {
             require(d.validUntil.isEmpty() || (d.validUntil.length == 10 && validDate(d.validUntil))) { "Date de validité invalide." }
             require(d.paper.isNotEmpty() || d.validUntil.isEmpty()) { "Seul un papier du profil a une date de validité." }
         }
+        // A paper is never a record's attachment too: an attachment leaves in the exports, a paper never does.
+        val papers = state.documents.filter { it.paper.isNotEmpty() }.map { it.id }.toSet()
+        require(state.entries.none { e -> e.attachmentIds.any { it in papers } }) { "Un papier du profil ne peut pas être joint à un élément." }
     }
 }
 
 /**
- * Makes [document] (new, or one already stored) a paper of its profile under [label], valid until [validUntil] (an ISO
+ * Makes [document] (new, or a paper already stored: never a record's attachment) a paper of its profile under [label], valid until [validUntil] (an ISO
  * date or empty); [added] is the day, kept when it already was a paper.
  */
 fun Snapshot.putPaper(document: Document, label: String, validUntil: String, added: String): Snapshot {
@@ -62,13 +65,8 @@ fun Snapshot.putPaper(document: Document, label: String, validUntil: String, add
     return copy(documents = documents.filterNot { it.id == document.id } + paper).validate()
 }
 
-/**
- * Removes the paper [documentId]: the document goes, unless a record still has it as an attachment, in which case it
- * only stops being a paper.
- */
+/** Removes the paper [documentId] and its document (no record holds a paper, see [Papers.validate]). */
 fun Snapshot.removePaper(documentId: String): Snapshot {
-    val d = documents.find { it.id == documentId } ?: return this
-    val used = entries.any { documentId in it.attachmentIds }
-    val next = if (used) documents.map { if (it.id == documentId) it.copy(paper = "", added = "", validUntil = "") else it } else documents.filterNot { it.id == documentId }
-    return copy(documents = next).validate()
+    if (documents.none { it.id == documentId && it.paper.isNotEmpty() }) return this
+    return copy(documents = documents.filterNot { it.id == documentId }).validate()
 }

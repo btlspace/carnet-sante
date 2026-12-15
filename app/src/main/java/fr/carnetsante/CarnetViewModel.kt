@@ -68,7 +68,11 @@ data class UiState(
     val paperShare: List<File>? = null,
 )
 /** What is known of a paper before its file: whose, under which label, valid until when (ISO date or empty). */
-data class PaperDraft(val profileId: String, val label: String, val validUntil: String, val camera: Boolean = false)
+data class PaperDraft(
+    val profileId: String, val label: String, val validUntil: String, val camera: Boolean = false,
+    /** The card photos already taken in the app (the recto, in memory only), kept here across a rotation. */
+    val shots: List<android.graphics.Bitmap> = emptyList(),
+)
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
     val keys = VaultKeys(application)
@@ -474,6 +478,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             val photos = withContext(Dispatchers.IO) { uris.map { Documents.photo(context, it) } }
             savePaperPhotos(repo, draft, photos)
         }
+    }
+    /** Adds a card photo taken in the app: the recto waits for the verso, the verso saves both. */
+    fun addPaperShot(bitmap: android.graphics.Bitmap) {
+        val draft = ui.value.paperDraft ?: return
+        val shots = draft.shots + bitmap
+        if (shots.size >= 2) addPaperCapture(shots) else mutableUi.update { it.copy(paperDraft = draft.copy(shots = shots)) }
     }
     /** Stores the card photos taken in the app (recto, then verso if any) as one PDF, the card at its real size. */
     fun addPaperCapture(bitmaps: List<android.graphics.Bitmap>) {
