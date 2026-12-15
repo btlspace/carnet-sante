@@ -94,10 +94,17 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; settingsPage = false; searching = false; tab = ShellTabs.HOME } }
     // A widget button or an app shortcut (rule 27): the search here; the forms on Accueil, which consumes the action. The mood
     // is a person's: on an animal's carnet, the person's Accueil opens instead.
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(ui.quickAction) {
         val action = ui.quickAction ?: return@LaunchedEffect
         profilePage = false; settingsPage = false; searching = action == QuickAction.SEARCH; tab = ShellTabs.HOME
         if (action == QuickAction.SEARCH || action == QuickAction.TODAY) vm.consumeQuick()
+        // The timer's notification opens the profile it is for.
+        if (action == QuickAction.NURSING || action == QuickAction.NURSING_DONE) {
+            val running = fr.carnetsante.nursing.NursingTimers.current(context)
+            if (running == null || running.demo != ui.demo || ui.snapshot.profiles.none { it.id == running.profileId }) vm.consumeQuick()
+            else if (running.profileId != ui.selectedProfile) vm.selectProfile(running.profileId)
+        }
         if (action == QuickAction.MOOD) {
             val person = QuickAccess.moodProfile(ui.snapshot, ui.selectedProfile)
             if (person.isEmpty()) vm.consumeQuick() else if (person != ui.selectedProfile) vm.selectProfile(person)
@@ -565,6 +572,9 @@ private const val RECENT_INTAKES = 5
 ) {
     // A pregnancy has its own form: one date and what is computed from it.
     if (prior != null && Pregnancy.data(prior) != null) { VaultPregnancyForm(prior, prior.profileId, vm, onClose); return }
+    // A meal or a diaper has its own form (rule 40).
+    val babyCategory = (prior?.category ?: initialInput?.category ?: initialCategory).takeIf { it in BabyLog.categories }
+    if (babyCategory != null) { VaultBabyForm(prior, babyCategory, prior?.profileId ?: profileId ?: ui.selectedProfile, ui, vm, onClose); return }
     val pick = LocalPicker.current
     // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
     // once it leaves, even without « Fermer » (rotation, parent closed). A save has already taken its PDFs out of the list.

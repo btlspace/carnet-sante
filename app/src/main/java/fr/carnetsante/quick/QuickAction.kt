@@ -13,7 +13,9 @@ const val EXTRA_ENTRY = "entry"
 
 /** Where a widget or a shortcut leads, once the vault is open. [code] is the value of [EXTRA_TARGET]. */
 enum class QuickAction(val code: String) {
-    MOOD("mood"), MEASURE("measure"), INTAKE("intake"), DOCUMENT("document"), SEARCH("search"), TODAY("today");
+    MOOD("mood"), MEASURE("measure"), INTAKE("intake"), DOCUMENT("document"), SEARCH("search"), TODAY("today"),
+    /** The running breastfeeding's timer, and its « Terminer » (the meal form filled from the timer): from its notification (rule 40). */
+    NURSING("nursing"), NURSING_DONE("nursing-done");
 
     companion object {
         fun of(intent: Intent?): QuickAction? =

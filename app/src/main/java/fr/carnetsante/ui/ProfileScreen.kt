@@ -79,6 +79,19 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
             // What is sent at the counter: the carte Vitale, the mutuelle… (rule 39).
             PapersSection(ui, vm, profile)
 
+            // Rule 40: offered before three years old, on by itself for a baby under one; the switch keeps the choice made here.
+            val today = java.time.LocalDate.now()
+            if (BabyLog.offered(ui.snapshot, profile, today)) {
+                val on = BabyLog.enabled(ui.snapshot, profile, today)
+                SectionLabel("Suivi bébé", Modifier.padding(top = 14.dp))
+                CarnetCard {
+                    ListRow("Repas et couches", supporting = "Tétées, biberons et couches, avec leurs statistiques ; Tétée, Biberon et Couche sur l'Accueil",
+                        onClick = { if (!ui.busy) vm.saveProfile(profile.copy(babyTracking = !on)) }, chevron = false,
+                        leading = { IconBadge(BabyGlyphs.Bottle, Category.FEEDING.tone()) },
+                        trailing = { Switch(checked = on, onCheckedChange = null, enabled = !ui.busy) })
+                }
+            }
+
             SectionLabel("Corps", Modifier.padding(top = 14.dp))
             CarnetCard {
                 MeasureRow("Weight", weight) { route = "Weight" }

@@ -38,7 +38,7 @@ object BabyLog {
     val sides = listOf(Option("left", "Gauche"), Option("right", "Droit"), Option("both", "Les deux"))
     val milks = listOf(Option("formula", "Lait infantile"), Option("water", "Eau"), Option("other", "Autre"))
     val diaperContents = listOf(Option("pee", "Pipi"), Option("stool", "Selles"), Option("both", "Les deux"), Option("dry", "Sèche"))
-    val amounts = listOf(Option("little", "Un peu"), Option("normal", "Normal"), Option("lot", "Beaucoup"))
+    val amounts = listOf(Option("little", "Un peu"), Option("normal", "Normale"), Option("lot", "Beaucoup"))
     /** Stool colours: the usual ones, then the three pale ones of the booklet's colour scale, always named in words. */
     val colors = listOf(
         Option("mustard", "Jaune moutarde"), Option("golden", "Jaune d'or"), Option("green", "Vert"), Option("brown", "Marron"),
@@ -297,6 +297,23 @@ object BabyLog {
             else -> last.side?.takeIf { it != "both" } ?: "left"
         }
     }
+
+    /**
+     * The volumes of the last bottles of that content ([kind], and [milk] for « bottle-other »), most recent first, without
+     * repeats, at most [max]: the « Volumes récents » of the meal form, offered in one touch.
+     */
+    fun recentVolumes(snapshot: Snapshot, profileId: String, kind: String, milk: String?, max: Int = 4): List<Int> =
+        feedings(snapshot, profileId).asReversed().asSequence().map { it.second }
+            .filter { it.kind == kind && (kind != "bottle-other" || (it.milk ?: "formula") == (milk ?: "formula")) }
+            .mapNotNull { it.volumeMl }.distinct().take(max).toList()
+
+    /** The name of the milk of the last bottle of [milk], « Lait 1er âge », or "" : the form fills it in again. */
+    fun lastMilkName(snapshot: Snapshot, profileId: String, milk: String): String =
+        feedings(snapshot, profileId).lastOrNull { it.second.kind == "bottle-other" && (it.second.milk ?: "formula") == milk && it.second.milkName.isNotBlank() }?.second?.milkName.orEmpty()
+
+    /** The last meal and the last diaper of a profile, for Accueil. */
+    fun lastFeeding(snapshot: Snapshot, profileId: String): Pair<Entry, Feeding>? = feedings(snapshot, profileId).lastOrNull()
+    fun lastDiaper(snapshot: Snapshot, profileId: String): Pair<Entry, Diaper>? = diapers(snapshot, profileId).lastOrNull()
 
     /** Diapers whose pale stool has not been marked seen: each raises the « À surveiller » alert, newest first. */
     fun paleAlerts(snapshot: Snapshot, profileId: String): List<Pair<Entry, Diaper>> =

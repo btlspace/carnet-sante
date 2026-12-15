@@ -51,7 +51,11 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val today = now.toLocalDate()
     val vitals = remember(ui.snapshot, ui.selectedProfile) { HealthData.vitalTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
     // An animal has no mood nor sleep card, and no such row in the add sheet.
-    val daily = HomeData.daily(ui.snapshot, ui.selectedProfile)
+    // A baby's meals and diapers (rule 40) take the place of the mood and the sleep notes.
+    val baby = remember(ui.snapshot, ui.selectedProfile, today) { BabyHomeData.of(ui.snapshot, ui.selectedProfile, today, zone) }
+    var babyPage by remember { mutableStateOf<Category?>(null) }
+    var newBaby by remember { mutableStateOf<Category?>(null) }
+    val daily = HomeData.daily(ui.snapshot, ui.selectedProfile) && baby == null
     val showMood = daily
     val showSleep = daily
     // Measured sleep is reached through the Sommeil card; without that card it keeps its own card under Activité.
@@ -94,6 +98,12 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             item("daily") { SectionLabel("Au quotidien") }
             if (showMood) item("mood") { MoodTrendCard(moods, today, zone) { opened = "mood" } }
             if (showSleep) item("sleep") { SleepTrendCard(night, sleepPoints) { opened = "sleep" } }
+            baby?.let { b ->
+                item("meals") { TrendCard("Repas", if (b.meals == 0) "Aucun repas" else "${b.meals} repas", "aujourd'hui", BabyGlyphs.Drop, Category.FEEDING.tone(), emptyList(),
+                    empty = b.meals == 0, under = b.lastFeeding?.let { "Dernier ${BabyUi.since(it.start, now)}" }, onClick = { babyPage = Category.FEEDING }) }
+                item("diapers") { TrendCard("Couches", if (b.diapers == 0) "Aucune couche" else "${b.diapers} couche${if (b.diapers > 1) "s" else ""}", "aujourd'hui", BabyGlyphs.Diaper,
+                    Category.DIAPER.tone(), emptyList(), empty = b.diapers == 0, under = b.lastDiaper?.let { "Dernière ${BabyUi.since(it.at, now)}" }, onClick = { babyPage = Category.DIAPER }) }
+            }
             item("intake") { IntakeTrendCard(week) { opened = "intake" } }
             item("vitals") { SectionLabel("Signes vitaux") }
             items(HealthData.vitalTypes, key = { it }) { type -> MeasureCard(type, vitals[type].orEmpty()) { opened = type } }
@@ -128,7 +138,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     // Mood, sleep and intake notes are edited with their own forms; an imported observation is only shown.
     detailId?.let { id ->
         ui.snapshot.entries.find { it.id == id }?.let { entry ->
-            EntryDetails(entry, ui, vm, { detailId = null }, { if (entry.category in dailyKinds) { editing = entry; detailId = null } }, onAllowNotifications = onAllowNotifications)
+            EntryDetails(entry, ui, vm, { detailId = null }, { if (entry.category in dailyKinds || entry.category in BabyLog.categories) { editing = entry; detailId = null } }, onAllowNotifications = onAllowNotifications)
         }
     }
     editing?.let { e ->
@@ -139,11 +149,14 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                     onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
             }
             Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            Category.FEEDING, Category.DIAPER -> VaultBabyForm(e, e.category, e.profileId, ui, vm, onClose = { editing = null })
             else -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
         }
     }
     if (adding) AddTrackingSheet(daily, onDismiss = { adding = false }, onMood = { adding = false; newMood = true }, onSleep = { adding = false; sleepNote = true },
-        onIntake = { adding = false; newIntake = true }) { adding = false; newType = it }
+        onIntake = { adding = false; newIntake = true }, onBaby = if (baby != null) { { c -> adding = false; newBaby = c } } else null) { adding = false; newType = it }
+    newBaby?.let { c -> VaultBabyForm(null, c, ui.selectedProfile, ui, vm, onClose = { newBaby = null }) }
+    babyPage?.let { c -> BabyListPage(c, ui, vm, onBack = { babyPage = null }, onAllowNotifications = onAllowNotifications) }
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type,
             notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); newType = null }
@@ -210,7 +223,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
 
 /** « Ajouter au suivi »: a mood and a sleep note when [daily], an intake, then the measure types. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddTrackingSheet(daily: Boolean, onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit, onType: (String) -> Unit) {
+@Composable private fun AddTrackingSheet(daily: Boolean, onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit,
+    onBaby: ((Category) -> Unit)? = null, onType: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // Scrolls: the rows and the measure grid are taller than a short or landscape screen.
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -220,6 +234,12 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                     ListRow("Humeur", onClick = onMood, leading = { CategoryBadge(Category.MOOD, 36.dp) })
                     RowDivider()
                     ListRow("Note de sommeil", onClick = onSleep, leading = { CategoryBadge(Category.SLEEP, 36.dp) })
+                    RowDivider()
+                }
+                if (onBaby != null) {
+                    ListRow("Repas", onClick = { onBaby(Category.FEEDING) }, leading = { IconBadge(BabyGlyphs.Drop, Category.FEEDING.tone(), 36.dp) })
+                    RowDivider()
+                    ListRow("Couche", onClick = { onBaby(Category.DIAPER) }, leading = { IconBadge(BabyGlyphs.Diaper, Category.DIAPER.tone(), 36.dp) })
                     RowDivider()
                 }
                 ListRow("Prise de médicament", onClick = onIntake, leading = { CategoryBadge(Category.INTAKE, 36.dp) })

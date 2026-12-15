@@ -95,7 +95,8 @@ object Clinical {
             attachmentReferences = if (structured) emptyMap() else prior.attachmentReferences, related = prior.related)
     }
     fun create(profileId: String, input: ClinicalInput, id: String = newId(), requireResults: Boolean = true): Entry {
-        require(input.title.isNotBlank() || input.category == Category.PRESCRIPTION) { "Indiquez un titre." }
+        // A meal or a diaper is named from its details (« Tétée », « Biberon · Lait 1er âge », « Couche »).
+        require(input.title.isNotBlank() || input.category == Category.PRESCRIPTION || input.category in BabyLog.categories) { "Indiquez un titre." }
         require(validDate(input.date)) { "Date attendue : AAAA, AAAA-MM, AAAA-MM-JJ ou date et heure avec fuseau." }
         if (input.category in Journal.categories) return Journal.create(profileId, input, id)
         val m = measures.single { it.type == input.measure }

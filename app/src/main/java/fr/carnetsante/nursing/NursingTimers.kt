@@ -1,0 +1,138 @@
+package fr.carnetsante.nursing
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import fr.carnetsante.R
+import fr.carnetsante.core.BabyLog
+import fr.carnetsante.core.NursingTimer
+import fr.carnetsante.quick.QuickAction
+import fr.carnetsante.quick.quickIntent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** A breastfeeding being timed: its [timer], the profile it is for (an id, never a name) and whether it was started in the demo carnet. */
+data class RunningNursing(val timer: NursingTimer, val profileId: String, val demo: Boolean)
+
+/**
+ * The running breastfeeding timer (mockup board TeteeEnCours, rule 40). It lives outside the vault, in plain preferences, like
+ * the widgets' data (rule 27 spirit): the notification's buttons work while the vault is locked. It holds times, a breast and a
+ * profile id, never a name; it becomes a meal only through the form, once the vault is open.
+ */
+object NursingTimers {
+    private const val PREFS = "nursing"
+    private const val TIMER = "timer"
+    private const val PROFILE = "profile"
+    private const val DEMO = "demo"
+    private val mutable = MutableStateFlow<RunningNursing?>(null)
+    private var loaded = false
+
+    /** The timer, read once from the preferences, then kept up to date by every change here. */
+    fun state(context: Context): StateFlow<RunningNursing?> { load(context); return mutable.asStateFlow() }
+    fun current(context: Context): RunningNursing? { load(context); return mutable.value }
+
+    @Synchronized private fun load(context: Context) {
+        if (loaded) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        mutable.value = prefs.getString(TIMER, null)?.let(NursingTimer::decode)?.let { RunningNursing(it, prefs.getString(PROFILE, "").orEmpty(), prefs.getBoolean(DEMO, false)) }
+        loaded = true
+    }
+
+    @Synchronized private fun write(context: Context, running: RunningNursing?) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (running == null) prefs.edit().clear().apply()
+        else prefs.edit().putString(TIMER, running.timer.encode()).putString(PROFILE, running.profileId).putBoolean(DEMO, running.demo).apply()
+        loaded = true
+        mutable.value = running
+        NursingNotification.update(context, running)
+    }
+
+    /** Starts timing on [side]; a timer already running is kept. */
+    fun start(context: Context, profileId: String, demo: Boolean, side: String) {
+        if (current(context) != null) return
+        write(context, RunningNursing(NursingTimer.begin(side, System.currentTimeMillis()), profileId, demo))
+    }
+    fun switch(context: Context) = change(context) { it.switch(System.currentTimeMillis()) }
+    fun pause(context: Context) = change(context) { it.pause(System.currentTimeMillis()) }
+    fun resume(context: Context) = change(context) { it.resume(System.currentTimeMillis()) }
+    /** Forgets the timer: « Annuler cette tétée », or the meal it became was saved. */
+    fun clear(context: Context) = write(context, null)
+
+    private fun change(context: Context, step: (NursingTimer) -> NursingTimer) {
+        val running = current(context) ?: return
+        // Past the longest breastfeeding, the timer stops counting: it waits for « Terminer ».
+        val now = System.currentTimeMillis()
+        val next = if (running.timer.expired(now)) running.timer.pause(now) else step(running.timer)
+        write(context, running.copy(timer = next))
+    }
+}
+
+/**
+ * The notification of a running breastfeeding: « Tétée en cours » with the minutes counting, the active breast, and its three
+ * buttons (switch breast, pause or resume, finish). No name on it, on the lock screen either (rule 40).
+ */
+object NursingNotification {
+    private const val CHANNEL = "tetee-en-cours"
+    private const val ID = 4040
+
+    fun update(context: Context, running: RunningNursing?) {
+        val manager = NotificationManagerCompat.from(context)
+        if (running == null) { manager.cancel(ID); return }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val channel = NotificationChannel(CHANNEL, "Tétée en cours", NotificationManager.IMPORTANCE_LOW)
+        channel.description = "Le chrono d'une tétée, sans nom"
+        context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        val now = System.currentTimeMillis()
+        val timer = running.timer
+        val total = timer.total(now)
+        val other = if (timer.side == "left") "droite" else "gauche"
+        val builder = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentText(if (timer.side == "left") "Sein gauche" else "Sein droit")
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setContentIntent(PendingIntent.getActivity(context, 1, quickIntent(context, QuickAction.NURSING), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .addAction(0, "Passer à $other", broadcast(context, NursingReceiver.SWITCH))
+        if (timer.paused) builder.setContentTitle("Tétée en pause · ${total / 60_000} min").setShowWhen(false)
+            .addAction(0, "Reprendre", broadcast(context, NursingReceiver.RESUME))
+        else builder.setContentTitle("Tétée en cours").setUsesChronometer(true).setWhen(now - total).setShowWhen(true)
+            .setTimeoutAfter((BabyLog.MAX_FEED_MINUTES * 60_000L - total).coerceAtLeast(60_000L))
+            .addAction(0, "Pause", broadcast(context, NursingReceiver.PAUSE))
+        builder.addAction(0, "Terminer", PendingIntent.getActivity(context, 2, quickIntent(context, QuickAction.NURSING_DONE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        try { manager.notify(ID, builder.build()) } catch (e: SecurityException) { /* revoked meanwhile */ }
+    }
+
+    private fun broadcast(context: Context, action: String): PendingIntent =
+        PendingIntent.getBroadcast(context, 0, Intent(context, NursingReceiver::class.java).setAction(action).setData(Uri.parse("carnet-nursing://$action")),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+}
+
+/** The notification's « Passer à … », « Pause » and « Reprendre »: they change the timer only, never the vault. Not exported. */
+class NursingReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            SWITCH -> NursingTimers.switch(context)
+            PAUSE -> NursingTimers.pause(context)
+            RESUME -> NursingTimers.resume(context)
+        }
+    }
+
+    companion object {
+        const val SWITCH = "fr.carnetsante.nursing.SWITCH"
+        const val PAUSE = "fr.carnetsante.nursing.PAUSE"
+        const val RESUME = "fr.carnetsante.nursing.RESUME"
+    }
+}
