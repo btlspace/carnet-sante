@@ -173,7 +173,13 @@ class MainActivity : FragmentActivity() {
         vm.openReminder(id, occurrence)
     }
     /** A widget button or an app shortcut: its form opens once the vault is open. */
-    private fun handleQuick(intent: Intent?) { QuickAction.of(intent)?.let { vm.openQuick(it, intent?.getStringExtra(EXTRA_ENTRY).orEmpty()) } }
+    private fun handleQuick(intent: Intent?) {
+        val action = QuickAction.of(intent) ?: return
+        // « Terminer » from the notification stops the timer at once, before the unlock: the time spent unlocking is not counted,
+        // and an unlock given up leaves it stopped, its end time kept.
+        if (action == QuickAction.NURSING_DONE) fr.carnetsante.nursing.NursingTimers.finish(this)
+        vm.openQuick(action, intent?.getStringExtra(EXTRA_ENTRY).orEmpty())
+    }
     private fun openNotificationSettings() {
         systemFlow = true
         runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }

@@ -182,7 +182,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
                 if (milk == "formula" || milk == "other") put(BabyLog.MILK_NAME, name.trim())
             }
         }.filterValues { it.isNotEmpty() }
-        val input = ClinicalInput(Category.FEEDING, "", dateValue(), notes = note.trim(), details = details)
+        val input = ClinicalInput(Category.FEEDING, "", dateValue(), notes = note.trim(), practitioner = prior?.practitioner.orEmpty(), details = details)
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
@@ -283,7 +283,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
             // « C'est vu » stays while the stool stays pale (the core drops it otherwise).
             start[BabyLog.SEEN]?.let { put(BabyLog.SEEN, it) }
         }
-        val input = ClinicalInput(Category.DIAPER, "", dateValue(), notes = note.trim(), details = details)
+        val input = ClinicalInput(Category.DIAPER, "", dateValue(), notes = note.trim(), practitioner = prior?.practitioner.orEmpty(), details = details)
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
