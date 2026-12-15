@@ -25,6 +25,15 @@ object ShareDiff {
         val after = ShareRows.of(next, meta.profileId)
         val profileRow = RowKey(RowKind.PROFILE, meta.profileId)
         if (profileRow in before && profileRow !in after) return meta
+        val cards = next.directory.mapTo(HashSet()) { it.id }
+        return recordRows(before, after, meta, clock) { it.kind == RowKind.DIRECTORY && it.id in cards }
+    }
+
+    /**
+     * [record] on rows: the ops that turn [before] into [after], appended to `pending`. A row of [before] missing from [after]
+     * is deleted unless [kept] (a card still in the vault, out of the profile's scope).
+     */
+    internal fun recordRows(before: Map<RowKey, Fields>, after: Map<RowKey, Fields>, meta: ShareMeta, clock: ShareClock, kept: (RowKey) -> Boolean = { false }): ShareMeta {
         val stamps = HashMap(meta.stamps)
         val creators = HashMap(meta.creators)
         val tombstones = HashMap(meta.tombstones)
@@ -51,8 +60,7 @@ object ShareDiff {
             }
         }
 
-        val cards = next.directory.mapTo(HashSet()) { it.id }
-        val removed = before.keys.filter { it !in after && !(it.kind == RowKind.DIRECTORY && it.id in cards) }
+        val removed = before.keys.filter { it !in after && !kept(it) }
         if (removed.isNotEmpty()) {
             val wanted = removed.mapTo(HashSet()) { it.toString() }
             val seen = HashMap<String, MutableMap<String, String>>()

@@ -43,6 +43,9 @@ object ShareMerge {
      * A card of this phone only that a received card of the same name replaces gives it the details it lacks, as an op of this
      * phone added to `pending` (see [ShareRows.withHomonymsMerged]). A link stored on both records (two phones linked the pair
      * at once, each from its side) is kept on the smaller id, also as an op of this phone: the vault refuses a link stored twice.
+     * Shared cards of the same name (two phones created the card at once) are resolved the same way on every phone that sees
+     * them: the smaller id takes the others' names and details and they are deleted, as ops of this phone
+     * ([ShareRows.withSharedHomonymsMerged]); a later unseen edit of a loser brings it back, and it is resolved again.
      * The caller writes [ShareResult.state] to the vault WITHOUT running [ShareDiff.record] on it, or every merge is sent again.
      */
     fun apply(state: Snapshot, meta: ShareMeta, ops: List<ShareOp>, clock: ShareClock): ShareResult {
@@ -108,9 +111,15 @@ object ShareMerge {
         // A link two phones stored, each on its side, is kept on one side: an edit of this phone, so the row matches its stamp everywhere.
         val twins = ShareRows.into(state, meta.profileId, rowsWith(emptyList()), keepTwinLinks = true)
         val untwinned = if (twins.entries == merged.entries) nextMeta else ShareDiff.record(twins, merged, nextMeta, clock)
+        // Shared cards of the same name (created at once on two phones): the smaller id takes the others' details, they are deleted.
+        val stamped = rowsWith(emptyList())
+        val resolution = ShareRows.withSharedHomonymsMerged(merged, stamped)
+        val resolved = resolution?.state ?: merged
+        val settled = if (resolution == null) untwinned else ShareDiff.recordRows(resolution.before, resolution.after, untwinned, clock)
         // A card of this phone only, dropped for a received card of the same name, gives that card its details: an edit of this phone.
-        val adopted = ShareRows.withHomonymsMerged(state, merged, meta.profileId)
-        val finalMeta = if (adopted === merged) untwinned else ShareDiff.record(merged, adopted, untwinned, clock)
+        val shared = stamped.keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id }
+        val adopted = ShareRows.withHomonymsMerged(state, resolved, meta.profileId, shared)
+        val finalMeta = if (adopted === resolved) settled else ShareDiff.record(resolved, adopted, settled, clock)
         return ShareResult(adopted, finalMeta, fresh, quarantine.filter { it !in wasQuarantined })
     }
 

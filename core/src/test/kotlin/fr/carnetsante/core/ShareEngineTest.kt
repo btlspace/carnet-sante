@@ -403,6 +403,32 @@ class ShareEngineTest {
         assertEquals("1 rue de la Paix", a.state.directory.single().address)
     }
 
+    @Test fun homonymCardsCreatedOfflineOnTwoPhonesConvergeInBothOrders() {
+        for (together in listOf(true, false)) {
+            val a = phoneA()
+            a.start()
+            val b = Phone("bbbbbbbbbbbbbbbb", Snapshot(profiles = listOf(Profile("z", "Moi"))))
+            b.join(a.meta.space)
+            // Offline, each phone creates a card « Dr Martin » and cites it in the shared profile.
+            a.edit { Directory.save(it.putEntry(Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Visite A", "2026-11-12", practitioner = "Dr Martin"), id = "e1")),
+                DirectoryItem("m2", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405")) }
+            b.edit { Directory.save(it.putEntry(Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Visite B", "2026-11-13", practitioner = "Dr Martin"), id = "e2")),
+                DirectoryItem("m1", DirectoryKind.PRACTITIONER, "Dr Martin", address = "1 rue de la Paix")) }
+            if (together) {   // both push, then both pull and resolve the pair at once
+                a.push(); b.push(); a.pull(); b.pull(); a.push(); b.push(); a.pull(); b.pull()
+            } else {          // A pushes, B resolves, then A receives everything at once
+                a.push(); b.pull(); b.push(); a.pull(); a.push(); b.pull()
+            }
+            for (p in listOf(a, b)) {
+                assertTrue(p.meta.quarantine.isEmpty(), "together=$together"); assertTrue(p.meta.pending.isEmpty())
+                val card = p.state.directory.single()
+                assertEquals("m1", card.id); assertEquals("0102030405", card.phone); assertEquals("1 rue de la Paix", card.address)
+            }
+            assertEquals(a.rows(), b.rows()); assertEquals(a.meta.tombstones.keys, b.meta.tombstones.keys)
+            store.files.clear()
+        }
+    }
+
     @Test fun joinRefusesAnotherProfilesCheckpoint() {
         val a = phoneA()
         a.start()

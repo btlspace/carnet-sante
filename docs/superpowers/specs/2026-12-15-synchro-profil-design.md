@@ -43,6 +43,7 @@ Supprimer un profil partagé sur un téléphone le retire de ce téléphone et q
 | Résultat refusé par les règles du coffre | Les opérations fautives sont mises en quarantaine, le reste est appliqué ; la quarantaine est réessayée à chaque synchro (le refus peut venir d'un document encore en route) |
 | Suppression puis annulation (même identifiant) | L'élément revient sans conflit et garde son auteur d'origine |
 | Fiche de ce téléphone (soignant, établissement) du même nom qu'une fiche partagée reçue (à la jonction ou plus tard) | La fiche reçue la remplace : les éléments, liés par le nom, la suivent ; elle prend les noms et les coordonnées qui lui manquent, envoyés comme une modification de ce téléphone |
+| Deux fiches partagées du même nom créées en même temps sur deux téléphones (soignant, établissement ou médicament du profil, chacune citée par le profil) | La fiche d'identifiant le plus petit est gardée partout : elle prend les noms, les coordonnées et les mouvements de stock qui lui manquent ; l'autre est supprimée. Chaque téléphone qui voit les deux envoie cette correction (mêmes valeurs, aucun conflit ; les suppressions comptent ensemble). Les éléments, liés par le nom, suivent la fiche gardée. Une modification non vue de la fiche supprimée la fait revenir, et elle est de nouveau fusionnée |
 
 Alerte de sécurité : une prise d'un traitement notée par l'autre téléphone moins d'une heure avant ou après une prise saisie ici est signalée.
 

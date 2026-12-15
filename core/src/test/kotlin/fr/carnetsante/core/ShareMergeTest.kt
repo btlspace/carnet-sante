@@ -560,6 +560,92 @@ class ShareMergeTest {
         assertEquals("martin@example.org", a.state.directory.single { it.id == "doc" }.email)
     }
 
+    /** All the orders of [items]. */
+    private fun <T> orders(items: List<T>): List<List<T>> =
+        if (items.size <= 1) listOf(items) else items.indices.flatMap { i -> orders(items.filterIndexed { j, _ -> j != i }).map { listOf(items[i]) + it } }
+
+    @Test fun homonymCardsCreatedAtOnceMergeIntoTheSmallerIdWhateverTheOrder() {
+        val (a, b) = phones(2)
+        // A and B each create offline a card « Dr Martin » for the shared profile, and a record that cites it.
+        a.edit { Directory.save(it.putEntry(Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Visite A", "2026-11-12", practitioner = "Dr Martin"), id = "e3")),
+            DirectoryItem("m2", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405", notes = "Vu par A")) }
+        b.edit { Directory.save(it.putEntry(Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Visite B", "2026-11-13", practitioner = "Docteur Martin"), id = "e4")),
+            DirectoryItem("m1", DirectoryKind.PRACTITIONER, "Docteur Martin", address = "1 rue de la Paix", notes = "Vu par B")) }
+        val fromA = a.send(); val fromB = b.send()
+        // Both receive at once and both resolve the pair: the smaller id wins on both phones.
+        assertTrue(a.receive(fromB).quarantined.isEmpty()); assertTrue(b.receive(fromA).quarantined.isEmpty())
+        val fixA = a.send(); val fixB = b.send()
+        a.receive(fixB); b.receive(fixA)
+        assertSame(a, b)
+        for (p in listOf(a, b)) {
+            assertTrue(p.meta.quarantine.isEmpty()); assertTrue(p.meta.parked.isEmpty())
+            val card = p.state.directory.single { it.kind == DirectoryKind.PRACTITIONER }
+            assertEquals("m1", card.id); assertEquals("0102030405", card.phone); assertEquals("1 rue de la Paix", card.address)
+            assertEquals(setOf("Vu par A", "Vu par B"), card.notes.split("\n").toSet())
+            assertEquals(listOf("m1", "m1"), listOf("e3", "e4").map { Directory.practitionerOf(p.state, p.entry(it)!!)?.item?.id })
+            assertNotNull(p.meta.tombstones["DIRECTORY/m2"])
+        }
+        assertTrue(a.send().isEmpty() && b.send().isEmpty())                       // settled: nothing more to send
+        // Another phone, whatever the order (and with a packet delivered twice), ends with the same data.
+        val observers = orders(listOf(fromA, fromB, fixA, fixB)).map { order ->
+            Phone(ids[3]).also { o -> o.receive(creation); order.forEach { o.receive(it) }; o.receive(order.first()) }
+        }
+        observers.forEach { assertTrue(it.meta.quarantine.isEmpty()); assertTrue(it.meta.parked.isEmpty()) }
+        assertSame(a, *observers.toTypedArray())
+        // What an observer resolved itself in the meantime changes nothing once delivered.
+        observers.forEach { o -> val ops = o.send(); a.receive(ops); b.receive(ops) }
+        assertSame(a, b, *observers.toTypedArray())
+        assertTrue(a.meta.quarantine.isEmpty() && b.meta.quarantine.isEmpty())
+    }
+
+    @Test fun anUnseenEditOfTheLosingCardBringsItBackAndItIsMergedAgain() {
+        val (a, b) = phones(2)
+        a.edit { Directory.save(it.withEntry("e1") { e -> e.copy(practitioner = "Dr Martin") }, DirectoryItem("m2", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405")) }
+        b.edit { Directory.save(it.withEntry("e2") { e -> e.copy(practitioner = "Dr Martin") }, DirectoryItem("m1", DirectoryKind.PRACTITIONER, "Dr Martin")) }
+        val fromA = a.send(); val fromB = b.send()
+        b.receive(fromA)                                                           // B resolves: m2 merged into m1, deleted
+        val fixB = b.send()
+        a.edit { it.copy(directory = it.directory.map { c -> if (c.id == "m2") c.copy(email = "martin@example.org") else c }) }   // A has seen nothing
+        val late = a.send()
+        b.receive(late)                                                            // the edit B's delete had not seen: m2 back, merged again
+        val again = b.send()
+        assertTrue(again.any { it.row == "DIRECTORY/m2" && it.field == "*" })
+        a.receive(fromB + fixB + again)
+        assertTrue(a.send().isEmpty())                                             // A sees nothing left to resolve
+        assertSame(a, b)
+        for (p in listOf(a, b)) {
+            assertTrue(p.meta.quarantine.isEmpty())
+            val card = p.state.directory.single { it.kind == DirectoryKind.PRACTITIONER }
+            assertEquals(Triple("m1", "0102030405", "martin@example.org"), Triple(card.id, card.phone, card.email))
+        }
+        val observers = orders(listOf(fromA, fromB, fixB, late, again)).map { order -> Phone(ids[3]).also { o -> o.receive(creation); order.forEach { o.receive(it) } } }
+        observers.forEach { assertTrue(it.meta.quarantine.isEmpty()) }
+        assertSame(a, *observers.toTypedArray())
+    }
+
+    @Test fun homonymMedicationsCreatedAtOnceKeepBothStocks() {
+        val (a, b) = phones(2)
+        val sa = StockEvent("sa", "2026-11-12T08:00:00+01:00", 20.0)
+        val sb = StockEvent("sb", "2026-11-13T08:00:00+01:00", 16.0)
+        fun treatment(id: String) = Clinical.create("a", ClinicalInput(Category.TREATMENT, "Doliprane 1000 mg", "2026-11-12", details = mapOf("status" to "active")), id = id)
+        a.edit { Directory.save(it.putEntry(treatment("t1")), DirectoryItem("p2", DirectoryKind.MEDICATION, "Doliprane 1000 mg", profileId = "a", form = "comprimé", stock = listOf(sa))) }
+        b.edit { Directory.save(it.putEntry(treatment("t2")), DirectoryItem("p1", DirectoryKind.MEDICATION, "Doliprane 1000 mg", profileId = "a", route = "Orale", stock = listOf(sb))) }
+        val fromA = a.send(); val fromB = b.send()
+        // A resolves first and sends its fix before B has seen anything.
+        assertTrue(a.receive(fromB).quarantined.isEmpty())
+        val fixA = a.send()
+        assertTrue(b.receive(fixA + fromA).quarantined.isEmpty())
+        a.receive(b.send())
+        assertSame(a, b)
+        for (p in listOf(a, b)) {
+            assertTrue(p.meta.quarantine.isEmpty())
+            val card = p.state.directory.single { it.kind == DirectoryKind.MEDICATION && it.name.startsWith("Doliprane") }
+            assertEquals("p1", card.id); assertEquals("comprimé", card.form); assertEquals("Orale", card.route)
+            assertEquals(listOf(sa, sb), card.stock)
+            assertEquals(listOf("p1", "p1"), listOf("t1", "t2").map { Directory.medicationOf(p.state, p.entry(it)!!)?.item?.id })
+        }
+    }
+
     @Test fun convergesInAnyOrder() {
         val (a, b, c) = phones(3)
         val s2 = StockEvent("s2", "2026-11-10T08:00:00+01:00", 30.0, refill = true)

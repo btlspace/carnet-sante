@@ -148,23 +148,75 @@ object ShareRows {
     /**
      * [items] without the cards of this phone only (not in [shared]) that answer to a name of a shared card of their group
      * ([Directory.validate] allows one card per name): the shared card, the same on every phone, takes their place. Records
-     * name cards by name, so they follow; [withHomonymsMerged] keeps the dropped card's details.
+     * name cards by name, so they follow; [withHomonymsMerged] keeps the dropped card's details. Shared cards of the same name
+     * (two phones created the card at once) keep only the one of the smaller id ([losers]); [withSharedHomonymsMerged] gives
+     * it the others' details and deletes them.
      */
     private fun withoutHomonyms(items: List<DirectoryItem>, shared: Set<String>): List<DirectoryItem> {
+        val lost = losers(items.filter { it.id in shared }).keys
         val taken = HashMap<String, HashSet<String>>()
         items.filter { it.id in shared }.forEach { taken.getOrPut(group(it)) { HashSet() } += Directory.keys(it) }
-        return items.filter { it.id in shared || Directory.keys(it).none { k -> k in taken[group(it)].orEmpty() } }
+        return items.filter { it.id !in lost && (it.id in shared || Directory.keys(it).none { k -> k in taken[group(it)].orEmpty() }) }
+    }
+
+    /**
+     * The shared [cards] that answer to a name of another of their group, each with the card it yields to: by id, a card that
+     * shares a name with a card kept before it yields to it (the smallest id of those), and its names count as the winner's.
+     * A function of the cards alone, so the same on every phone.
+     */
+    private fun losers(cards: Collection<DirectoryItem>): Map<String, String> {
+        val owners = HashMap<String, HashMap<String, String>>()
+        val lost = LinkedHashMap<String, String>()
+        for (card in cards.sortedBy { it.id }) {
+            val names = Directory.keys(card)
+            val taken = owners.getOrPut(group(card)) { HashMap() }
+            val winner = names.mapNotNull { taken[it] }.minOrNull()
+            if (winner != null) lost[card.id] = winner
+            names.forEach { taken.putIfAbsent(it, winner ?: card.id) }
+        }
+        return lost
+    }
+
+    /** What [withSharedHomonymsMerged] did: the vault, and the rows of the cards involved before (as stamped) and after (the losers gone). */
+    class Resolution(val state: Snapshot, val before: Map<RowKey, Fields>, val after: Map<RowKey, Fields>)
+
+    /**
+     * Shared cards of the same name (two phones created « Dr Martin » at once, each cited by the profile): [into] keeps the one
+     * of the smaller id. Here [vault], built by [into] from [rows], where the winner takes the names and details it lacks from
+     * each loser ([Directory.merge]; one the vault refuses, a name held by a third card, gives nothing), with the rows to record
+     * ([ShareDiff.recordRows]): the winner's new fields as edits, each loser as a delete. Every phone that sees the pair sends the
+     * same ops (same rows, same rule): equal values record no conflict and deletes count together. Records name a card by name,
+     * and the winner answers to the losers' names, so they need no change. Null when no shared card yields.
+     */
+    fun withSharedHomonymsMerged(vault: Snapshot, rows: Map<RowKey, Fields>): Resolution? {
+        val cards = rows.filterKeys { it.kind == RowKind.DIRECTORY }.values.mapNotNull { runCatching { directoryItem(it) }.getOrNull() }
+        val lost = losers(cards)
+        if (lost.isEmpty()) return null
+        val byId = cards.associateBy { it.id }
+        var next = vault
+        for ((id, winner) in lost) {
+            val gone = byId.getValue(id)
+            val into = next.directory.firstOrNull { it.id == winner } ?: continue
+            next = runCatching { Directory.merge(next, DirectoryCard(gone.kind, gone.name, gone, emptyList(), gone.profileId, gone.animal), into) }.getOrDefault(next)
+        }
+        val winners = lost.values.toSet()
+        // The stock in the order [into] gives on every phone.
+        next = next.copy(directory = next.directory.map { if (it.id in winners) directoryItem(directoryFields(it)) else it })
+        val keys = (lost.keys + winners).mapTo(HashSet()) { RowKey(RowKind.DIRECTORY, it) }
+        val after = next.directory.filter { it.id in winners }.associate { RowKey(RowKind.DIRECTORY, it.id) to directoryFields(it) }
+        return Resolution(next, rows.filterKeys { it in keys }, after)
     }
 
     /**
      * [after] where each card of this phone only in [before] that [into] dropped for a homonym shared with [profileId] lends its
      * details to that card ([Directory.merge]: the shared card keeps its own, takes the names and details it lacks). The caller
      * records the difference with [ShareDiff.record], so the other phones get them as an edit of this phone. A card whose merge
-     * the vault refuses (one of its names taken by a third card) is dropped without it.
+     * the vault refuses (one of its names taken by a third card) is dropped without it. The cards of [alsoShared] (shared cards
+     * [withSharedHomonymsMerged] already merged) are not this phone's only.
      */
-    fun withHomonymsMerged(before: Snapshot, after: Snapshot, profileId: String): Snapshot {
+    fun withHomonymsMerged(before: Snapshot, after: Snapshot, profileId: String, alsoShared: Set<String> = emptySet()): Snapshot {
         val left = after.directory.mapTo(HashSet()) { it.id }
-        val wasShared = of(before, profileId).keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id }
+        val wasShared = of(before, profileId).keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id } + alsoShared
         val dropped = before.directory.filter { it.id !in left && it.id !in wasShared }
         if (dropped.isEmpty()) return after
         val shared = of(after, profileId).keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id }
