@@ -37,6 +37,13 @@ class ShareClockTest {
         assertEquals(Hlc(6_000, 0, a), clock.tick())
     }
 
+    @Test fun tickRollsOverAtMaxCounter() {
+        val clock = ShareClock(a, now = { 1_000 })
+        clock.observe(Hlc(5_000, 99_999, "bbbbbbbbbbbbbbbb"))   // a remote stamp at the counter's ceiling
+        assertEquals(Hlc(5_001, 0, a), clock.tick())
+        assertEquals(Hlc(5_001, 1, a), clock.tick())
+    }
+
     @Test fun observeNeverGoesBackwards() {
         val clock = ShareClock(a, now = { 1_000 })
         clock.observe(Hlc(9_000_000, 4, "bbbbbbbbbbbbbbbb"))   // remote phone two hours ahead

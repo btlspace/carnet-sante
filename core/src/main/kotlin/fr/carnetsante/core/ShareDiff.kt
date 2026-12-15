@@ -11,6 +11,7 @@ object ShareDiff {
      * Diffs [old] against [next] for the shared profile of [meta] and returns [meta] with the new ops appended to `pending`, the
      * stamps, tombstones and creators updated and the clock saved. Order: rows of `ShareRows.of(next)`, fields by name, deletes last.
      * Deleting the shared profile row itself (and so everything under it) emits nothing: leaving the share is local.
+     * A row recreated with the id of a deleted one is an undo: its create ops take the tombstone's `at` as `prev`.
      */
     fun record(old: Snapshot, next: Snapshot, meta: ShareMeta, clock: ShareClock): ShareMeta {
         val before = ShareRows.of(old, meta.profileId)
@@ -33,8 +34,8 @@ object ShareDiff {
             val was = before[key]
             if (was == null) {
                 creators[row] = meta.device
-                tombstones.remove(row)
-                fields.keys.sorted().forEach { emit(row, it, fields.getValue(it), stamps["$row#$it"]?.at.orEmpty()) }
+                val undone = tombstones.remove(row)?.at
+                fields.keys.sorted().forEach { emit(row, it, fields.getValue(it), undone ?: stamps["$row#$it"]?.at.orEmpty()) }
             } else {
                 (fields.keys + was.keys).sorted().forEach { f ->
                     val value = fields[f] ?: JsonNull

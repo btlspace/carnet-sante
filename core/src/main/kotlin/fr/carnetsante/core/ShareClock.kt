@@ -34,12 +34,13 @@ class ShareClock(val device: String, last: Hlc? = null, private val now: () -> L
     var latest: Hlc? = last
         private set
 
-    /** Next strictly increasing stamp for this device. */
+    /** Next strictly increasing stamp for this device; a full counter moves on to the next millisecond. */
     fun tick(): Hlc {
         val prev = latest
         val wall = now()
         val next = when {
             prev == null || wall > prev.millis -> Hlc(wall, 0, device)
+            prev.counter == MAX_COUNTER -> Hlc(prev.millis + 1, 0, device)
             else -> Hlc(prev.millis, prev.counter + 1, device)
         }
         latest = next
@@ -51,4 +52,6 @@ class ShareClock(val device: String, last: Hlc? = null, private val now: () -> L
         val prev = latest
         if (prev == null || remote > prev) latest = remote
     }
+
+    private companion object { const val MAX_COUNTER = 99_999 }
 }

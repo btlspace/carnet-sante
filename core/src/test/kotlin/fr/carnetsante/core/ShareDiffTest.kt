@@ -85,7 +85,7 @@ class ShareDiffTest {
         assertEquals(created, out)
     }
 
-    @Test fun recreatedRowDropsTombstoneAndKeepsPrev() {
+    @Test fun recreatedRowDropsTombstoneAndPointsAtIt() {
         val old = withEntry(record("a", "Visite"))
         val created = ShareDiff.record(empty, old, meta(), clock())
         val deleted = ShareDiff.record(old, empty, created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
@@ -93,7 +93,7 @@ class ShareDiffTest {
         val back = ShareDiff.record(empty, old, deleted.copy(pending = emptyList()), ShareClock(device, Hlc.parse(deleted.clock)))
         assertNull(back.tombstones["ENTRY/e1"])
         assertTrue(back.pending.isNotEmpty())
-        back.pending.forEach { assertEquals(created.stamps.getValue("ENTRY/e1#${it.field}").at, it.prev) }
+        back.pending.forEach { assertEquals(deleted.tombstones.getValue("ENTRY/e1").at, it.prev) }
     }
 
     @Test fun largeProfileProducesOneCreateBatch() {
