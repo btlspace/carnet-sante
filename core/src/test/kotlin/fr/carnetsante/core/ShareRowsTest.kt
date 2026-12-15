@@ -92,4 +92,26 @@ class ShareRowsTest {
         assertEquals(emptyList(), out.entries.single { it.id == "a2" }.related, "a link to an unknown record is dropped")
         out.validate()
     }
+
+    @Test fun remoteEditOfSharedCardCitedByOtherProfileLands() {
+        val both = snapshot.copy(entries = snapshot.entries + record("b3", "b", "Autre visite", "docteur martin")).validate()
+        val rows = ShareRows.of(both, "a")
+        val k = key(RowKind.DIRECTORY, "doc")
+        val out = ShareRows.into(both, "a", rows + (k to rows.getValue(k) + ("phone" to JsonPrimitive("0999999999"))))
+        assertEquals("0999999999", out.directory.single { it.id == "doc" }.phone)
+    }
+
+    @Test fun linkToRemovedEntryIsDropped() {
+        val rows = ShareRows.of(snapshot, "a") - key(RowKind.ENTRY, "a1")
+        assertTrue(key(RowKind.LINK, "da+a1") in rows)
+        val out = ShareRows.into(snapshot, "a", rows).validate()
+        assertFalse(out.links.any { it.entryId == "a1" })
+        assertTrue(out.links.contains(Link("db", "b1")))
+    }
+
+    @Test fun linkToRemovedDossierIsDropped() {
+        val rows = ShareRows.of(snapshot, "a") - key(RowKind.DOSSIER, "da")
+        val out = ShareRows.into(snapshot, "a", rows).validate()
+        assertFalse(out.links.any { it.dossierId == "da" })
+    }
 }

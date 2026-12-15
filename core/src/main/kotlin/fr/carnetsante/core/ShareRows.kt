@@ -77,10 +77,13 @@ object ShareRows {
         val links = upsert(snapshot.links, ::linkId, { it.dossierId in ownDossiers },
             ids(RowKind.LINK).filterValues { it["present"].let { p -> p != null && p != JsonNull && p != JsonPrimitive(false) } }
                 .mapValues { (id, _) -> Link(id.substringBefore('+'), id.substringAfter('+')) })
-        val directory = upsert(snapshot.directory, { it.id },
-            { inScope(it, profileId, shared.keys) && !(it.id in shared && shared.getValue(it.id).entries.any { e -> e.profileId != profileId }) },
-            ids(RowKind.DIRECTORY).mapValues { (id, f) -> directoryItem(f, oldItems[id]) })
-        return snapshot.copy(profiles = profiles, entries = entries, documents = documents, dossiers = dossiers, links = links, directory = directory).withoutDanglingRelations()
+        val directory = upsert(snapshot.directory, { it.id }, { inScope(it, profileId, shared.keys) },
+            ids(RowKind.DIRECTORY).mapValues { (id, f) -> directoryItem(f, oldItems[id]) },
+            removable = { !(it.id in shared && shared.getValue(it.id).entries.any { e -> e.profileId != profileId }) })
+        val entryIds = entries.mapTo(HashSet()) { it.id }
+        val dossierIds = dossiers.mapTo(HashSet()) { it.id }
+        val liveLinks = links.filter { it.entryId in entryIds && it.dossierId in dossierIds }
+        return snapshot.copy(profiles = profiles, entries = entries, documents = documents, dossiers = dossiers, links = liveLinks, directory = directory).withoutDanglingRelations()
     }
 
     private fun directoryItem(fields: Fields, old: DirectoryItem?): DirectoryItem {
@@ -91,11 +94,12 @@ object ShareRows {
     }
 
     /**
-     * [existing] without the in-[scope] rows absent from [rows], those present replaced in place, then the rows not yet in the
-     * list appended in [rows] order. Rows out of scope keep their place; a new row never replaces an out-of-scope one.
+     * [existing] with the in-[scope] rows present in [rows] replaced in place (even when not [removable]), those absent dropped
+     * unless not [removable], then the rows not yet in the list appended in [rows] order. Rows out of scope keep their place;
+     * a new row never replaces an out-of-scope one.
      */
-    private fun <T> upsert(existing: List<T>, key: (T) -> String, scope: (T) -> Boolean, rows: Map<String, T>): List<T> {
+    private fun <T> upsert(existing: List<T>, key: (T) -> String, scope: (T) -> Boolean, rows: Map<String, T>, removable: (T) -> Boolean = { true }): List<T> {
         val seen = existing.mapTo(HashSet()) { key(it) }
-        return existing.mapNotNull { if (!scope(it)) it else rows[key(it)] } + rows.filterKeys { it !in seen }.values
+        return existing.mapNotNull { if (!scope(it)) it else rows[key(it)] ?: it.takeUnless(removable) } + rows.filterKeys { it !in seen }.values
     }
 }
