@@ -173,6 +173,8 @@ class BabyLogTest {
         assertEquals(t, NursingTimer.decode(t.encode()))
         assertNull(NursingTimer.decode("rubbish"))
         assertFalse(t.expired(t0 + 25 * 60_000))
+        val short = NursingTimer.begin("right", t0).details(t0 + 20_000, zone) - "end"
+        assertEquals(mapOf("kind" to "breast", "side" to "right", "right" to "0"), short, "under 30 s keeps the timer's breast")
         assertTrue(t.expired(t0 + 4 * 3_600_000L))
         val meal = Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "Tétée", t.start(zone), details = d))
         assertEquals(15, BabyLog.feeding(meal)!!.breastMinutes)

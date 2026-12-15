@@ -429,12 +429,13 @@ data class NursingTimer(val startedAt: Long, val side: String, val leftMs: Long 
         val s = settled(now)
         fun min(ms: Long) = Math.round(ms / 60_000.0).toInt()
         val l = min(s.leftMs.coerceAtMost(BabyLog.MAX_FEED_MINUTES * 60_000L)); val r = min(s.rightMs.coerceAtMost(BabyLog.MAX_FEED_MINUTES * 60_000L))
-        val side = when { l > 0 && r > 0 -> "both"; r > 0 -> "right"; else -> "left" }
+        // Under 30 s on every breast: keep the breast the timer is on rather than defaulting to the left one.
+        val side = when { l > 0 && r > 0 -> "both"; r > 0 -> "right"; l > 0 -> "left"; else -> s.side }
         val end = java.time.Instant.ofEpochMilli(now).atZone(zone).toOffsetDateTime()
         return buildMap {
             put(BabyLog.KIND, "breast"); put(BabyLog.SIDE, side)
             if (l > 0 || side == "left") put(BabyLog.LEFT, l.toString())
-            if (r > 0) put(BabyLog.RIGHT, r.toString())
+            if (r > 0 || side == "right") put(BabyLog.RIGHT, r.toString())
             put(BabyLog.END, fhirDateTime(end.withNano(0)))
         }
     }
