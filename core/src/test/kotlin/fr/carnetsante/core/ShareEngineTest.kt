@@ -2,6 +2,7 @@ package fr.carnetsante.core
 
 import org.junit.Test
 import kotlin.test.*
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The file store in memory, with the contract of [ShareTransport] (a depth-1 listing, like WebDAV); counts the reads and listings. */
 open class MemoryTransport : ShareTransport {
@@ -207,6 +208,15 @@ class ShareEngineTest {
         val (state, meta) = b.state to b.meta
         assertEquals("Pièce jointe absente du stockage.", assertFailsWith<IllegalStateException> { b.pull() }.message)
         assertEquals(state, b.state); assertEquals(meta, b.meta)
+    }
+
+    @Test fun checkpointKeepsQuarantineForJoiners() {
+        val a = phoneA(); a.start()
+        val refused = ShareOp("ENTRY/q", ShareRows.ENTRY_FIELD, JsonPrimitive("pas une fiche"), Hlc(1, 0, "cccccccccccccccc").toString())
+        a.meta = a.meta.copy(quarantine = listOf(refused))
+        a.engine.checkpoint(a.state, a.meta) { a.pdfs.getValue(it.sha256) }
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        assertEquals(listOf(refused), b.meta.quarantine)
     }
 
     @Test fun checkpointThenJoinEqualsReplay() {

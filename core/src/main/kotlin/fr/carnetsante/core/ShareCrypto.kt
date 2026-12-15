@@ -28,6 +28,8 @@ data class ShareCheckpoint(
     val devices: Map<String, String>,
     /** Edits waiting for their row's create. */
     val parked: List<ShareOp> = emptyList(),
+    /** Refused ops still retried at each apply (a dependency may arrive later): a joiner must keep retrying them too. */
+    val quarantine: List<ShareOp> = emptyList(),
 )
 
 /** Seals and opens what goes to the file store: gzip, then AES-256-GCM bound to the object's name, so a renamed or foreign object is refused. */

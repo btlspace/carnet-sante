@@ -88,6 +88,7 @@ class ShareCryptoTest {
         tombstones = mapOf("ENTRY/x" to Tombstone("0003-0123456789abcdef", mapOf("notes" to "0002-0123456789abcdef"), mapOf("notes" to JsonPrimitive("n")))),
         applied = mapOf("0123456789abcdef" to 3L), creators = mapOf("PROFILE/a" to "0123456789abcdef"), devices = mapOf("0123456789abcdef" to "Téléphone"),
         parked = listOf(ShareOp("ENTRY/y", "notes", JsonPrimitive("v"), "0004-0123456789abcdef")),
+        quarantine = listOf(ShareOp("ENTRY/q", "entry", JsonPrimitive("bad"), "0005-0123456789abcdef")),
     )
 
     @Test fun checkpointRoundTrip() {

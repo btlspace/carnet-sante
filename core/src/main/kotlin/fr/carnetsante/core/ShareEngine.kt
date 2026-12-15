@@ -134,7 +134,7 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
         val applied = if (meta.nextPacket > 1) meta.applied + (meta.device to meta.nextPacket - 1) else meta.applied
         val rows = ShareRows.of(state, meta.profileId).entries.associate { (k, v) -> k.toString() to v }
         val checkpoint = ShareCheckpoint(space = meta.space, profileId = meta.profileId, rows = rows, stamps = meta.stamps,
-            tombstones = meta.tombstones, applied = applied, creators = meta.creators, devices = meta.devices, parked = meta.parked)
+            tombstones = meta.tombstones, applied = applied, creators = meta.creators, devices = meta.devices, parked = meta.parked, quarantine = meta.quarantine)
         transport.put(CHECKPOINT, ShareCrypto.sealCheckpoint(key, checkpoint), overwrite = true)
     }
 
@@ -154,7 +154,7 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
                 ShareRows.into(state, profileId, checkpoint.rows.mapKeys { RowKey.parse(it.key) }).validate()
             } catch (e: Exception) { throw IllegalArgumentException(PACKET_REFUSED) }
             meta = meta.copy(stamps = checkpoint.stamps, tombstones = checkpoint.tombstones, applied = checkpoint.applied, creators = checkpoint.creators,
-                devices = checkpoint.devices, parked = checkpoint.parked, clock = clock.latest?.toString().orEmpty())
+                devices = checkpoint.devices, parked = checkpoint.parked, quarantine = checkpoint.quarantine, clock = clock.latest?.toString().orEmpty())
         }
         return pull(joined, meta, clock) { false }
     }

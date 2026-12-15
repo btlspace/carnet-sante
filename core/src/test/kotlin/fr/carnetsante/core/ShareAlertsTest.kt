@@ -18,6 +18,15 @@ class ShareAlertsTest {
         val hit = ShareAlerts.intakeByOtherNear(state(mine, other, far), meta(byOther(other) + byOther(far)), mine)
         assertEquals(other.id, hit?.first?.id); assertEquals("Téléphone de Lou", hit?.second)
     }
+    @Test fun notTakenIntakesRaiseNoAlert() {
+        val mine = intake("2026-12-01T08:00:00+01:00"); val other = intake("2026-12-01T08:20:00+01:00")
+        val skipped = Clinical.create("p1", ClinicalInput(Category.INTAKE, "Doliprane", "2026-12-01T08:10:00+01:00",
+            details = mapOf("treatment" to treatment.id, "intakeStatus" to "not-done")))
+        assertNull(ShareAlerts.intakeByOtherNear(state(mine, skipped), meta(byOther(skipped)), mine))
+        assertNull(ShareAlerts.intakeByOtherNear(state(skipped, other), meta(byOther(other)), skipped))
+        assertEquals(other.id, ShareAlerts.intakeByOtherNear(state(mine, skipped, other), meta(byOther(skipped) + byOther(other)), mine)?.first?.id)
+    }
+
     @Test fun closestWinsAndTiesGoToSmallestId() {
         val mine = intake("2026-12-01T08:00:00+01:00")
         val a = intake("2026-12-01T07:50:00+01:00", id = "aaa1"); val b = intake("2026-12-01T08:10:00+01:00", id = "aaa0"); val c = intake("2026-12-01T08:30:00+01:00")
