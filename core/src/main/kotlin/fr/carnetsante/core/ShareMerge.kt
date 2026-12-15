@@ -35,11 +35,15 @@ object ShareMerge {
      * is our stamp or newer, or a stamp whose `prev` is the op or newer, is causal. Conflicts are a per-phone record, never withdrawn.
      * A field op whose `prev` is the row's tombstone `at` is an undo by a phone that saw the delete: the row comes back without conflict.
      * Quarantine and parked ops are kept once each: applying the same packet again leaves [meta] as it was.
-     * A document named by a record that ends live stays: its delete loses (restored conflict) and its tombstone, if any, is restored
-     * with the record (deleting a record drops its unused PDF, and an unseen edit may bring the record back).
+     * A deleted document (its deletes saw every field) is in the vault exactly when a record live after the merge names it: its
+     * delete then loses (restored conflict) and its tombstone's fields show; when no live record names it any more, it goes
+     * again (see [keepAttachments]). Deleting a record drops its unused PDF, and an unseen edit may bring the record back.
      * A reference to a record or dossier neither here nor deleted here (its packet still missing) is never lost: a link waits in
      * `parked` whole, and the op of a record whose `related` names it is applied without it and parked, then applied again
-     * (same stamp) at each call until the target arrives or is deleted.
+     * (same stamp) at each call until the target arrives. A relation or link whose other end is deleted here keeps its stamped
+     * value the same way, out of the vault, so it shows again if an unseen edit brings the end back ([hiddenEnds]).
+     * A card of this phone only that a received record now cites is sent as creates of this phone; a card the share knows that
+     * no record cites here ([ShareRows.knownCards]) still counts for the one-card-per-name rule, and its delete removes it.
      * A card of this phone only that a received card of the same name replaces gives it the details it lacks, as an op of this
      * phone added to `pending` (see [ShareRows.withHomonymsMerged]). A link stored on both records (two phones linked the pair
      * at once, each from its side) is kept on the smaller id, also as an op of this phone: the vault refuses a link stored twice.
@@ -58,6 +62,8 @@ object ShareMerge {
             byRow.getOrPut(parsed.first) { ArrayList() } += op
         }
         val rows = ShareRows.of(state, meta.profileId)
+        // Cards the share knows that no record of the profile cites here: still shared for the one-card-per-name rule.
+        val offScope = ShareRows.knownCards(state, meta.profileId, rows, meta.stamps)
         val held = fieldStamps(meta, byRow.filter { (_, list) -> list.any { it.field == DELETE } }.keys.mapTo(HashSet()) { it.toString() })
         val outcomes = keepAttachments(byRow.map { (row, list) ->
             mergeRow(row, list, rows[row] ?: ShareRows.card(state, meta.profileId, row), meta, held[row.toString()].orEmpty())
@@ -71,7 +77,10 @@ object ShareMerge {
             for (o in accepted + extra) if (o.fields == null) next.remove(o.row) else next[o.row] = o.fields
             return next
         }
-        fun build(extra: List<Outcome>): Snapshot? = try { ShareRows.into(state, meta.profileId, rowsWith(extra)).validate() } catch (e: Exception) { null }
+        fun build(extra: List<Outcome>): Snapshot? = try {
+            val gone = (accepted + extra).filter { it.row.kind == RowKind.DIRECTORY && it.fields == null }.mapTo(HashSet()) { it.row.id }
+            ShareRows.into(state, meta.profileId, rowsWith(extra), gone = gone, known = offScope.keys.mapTo(HashSet()) { it.id }).validate()
+        } catch (e: Exception) { null }
         // Halves a refused batch until the rows the vault refuses are isolated: linear when everything is valid.
         fun settle(batch: List<Outcome>) {
             if (batch.isEmpty()) return
@@ -105,21 +114,27 @@ object ShareMerge {
         }
         val quarantine = (unreadable + refused.flatMap { it.ops }).distinct()
         val wasQuarantined = meta.quarantine.toHashSet()
-        val parked = (accepted.flatMap { it.parked } + waiting.links.flatMap { it.ops } + waiting.ops).distinct()
+        val stamped = rowsWith(emptyList())
+        val hidden = hiddenEnds(stamped, merged, stamps)
+        val parked = (accepted.flatMap { it.parked } + waiting.links.flatMap { it.ops } + waiting.ops + hidden).distinct()
         val nextMeta = meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, conflicts = meta.conflicts + fresh,
             quarantine = quarantine, parked = parked, clock = clock.latest?.toString() ?: meta.clock)
         // A link two phones stored, each on its side, is kept on one side: an edit of this phone, so the row matches its stamp everywhere.
         val twins = ShareRows.into(state, meta.profileId, rowsWith(emptyList()), keepTwinLinks = true)
         val untwinned = if (twins.entries == merged.entries) nextMeta else ShareDiff.record(twins, merged, nextMeta, clock)
         // Shared cards of the same name (created at once on two phones): the smaller id takes the others' details, they are deleted.
-        val stamped = rowsWith(emptyList())
-        val resolution = ShareRows.withSharedHomonymsMerged(merged, stamped)
+        val deletedCards = accepted.filter { it.row.kind == RowKind.DIRECTORY && it.fields == null }.mapTo(HashSet()) { it.row }
+        val resolution = ShareRows.withSharedHomonymsMerged(merged, stamped + offScope.filterKeys { it !in stamped && it !in deletedCards })
         val resolved = resolution?.state ?: merged
         val settled = if (resolution == null) untwinned else ShareDiff.recordRows(resolution.before, resolution.after, untwinned, clock)
         // A card of this phone only, dropped for a received card of the same name, gives that card its details: an edit of this phone.
-        val shared = stamped.keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id }
+        val shared = (stamped.keys + offScope.keys).filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id }
         val adopted = ShareRows.withHomonymsMerged(state, resolved, meta.profileId, shared)
-        val finalMeta = if (adopted === resolved) settled else ShareDiff.record(resolved, adopted, settled, clock)
+        val homonymsSent = if (adopted === resolved) settled else ShareDiff.record(resolved, adopted, settled, clock)
+        // A card of this phone only that a received record now cites joins the profile: its fields go as creates of this phone.
+        val withStamps = homonymsSent.stamps.keys.mapTo(HashSet()) { it.substringBeforeLast('#') }
+        val cited = ShareRows.of(adopted, meta.profileId).filter { (k, _) -> k.kind == RowKind.DIRECTORY && k.toString() !in withStamps }
+        val finalMeta = if (cited.isEmpty()) homonymsSent else ShareDiff.recordRows(emptyMap(), cited, homonymsSent, clock)
         return ShareResult(adopted, finalMeta, fresh, quarantine.filter { it !in wasQuarantined })
     }
 
@@ -137,6 +152,29 @@ object ShareMerge {
         val held = HashMap<String, HashMap<String, String>>()
         for ((k, s) in meta.stamps) k.substringBeforeLast('#').takeIf { it in wanted }?.let { held.getOrPut(it) { HashMap() }[k.substringAfterLast('#')] = s.at }
         return held
+    }
+
+    /**
+     * The ops that keep, as stamped, each relation and link of [stamped] whose other end the vault [merged] lacks (deleted here,
+     * or still on its way): the vault drops them, but an unseen edit may bring the end back, and then they must show again
+     * on this phone as on a phone that never saw the delete. Each is the op of the field's current stamp, with the stamped
+     * value: it waits in `parked` and is applied again at every call (same stamp, so no conflict) until the end comes back,
+     * or a newer edit, or a delete, of its own row makes it stale.
+     */
+    private fun hiddenEnds(stamped: Map<RowKey, Fields>, merged: Snapshot, stamps: Map<String, Stamp>): List<ShareOp> {
+        val entries = merged.entries.mapTo(HashSet()) { it.id }
+        val dossiers = merged.dossiers.mapTo(HashSet()) { it.id }
+        return stamped.mapNotNull { (key, fields) ->
+            val field = when (key.kind) {
+                RowKind.ENTRY -> ShareRows.ENTRY_FIELD.takeIf { related(fields).any { it !in entries } }
+                RowKind.LINK -> "present".takeIf {
+                    fields["present"] == JsonPrimitive(true) && (key.id.substringBefore('+') !in dossiers || key.id.substringAfter('+') !in entries)
+                }
+                else -> null
+            } ?: return@mapNotNull null
+            val stamp = stamps["$key#$field"] ?: return@mapNotNull null
+            ShareOp(key.toString(), field, fields.getValue(field), stamp.at, stamp.prev)
+        }
     }
 
     /** What waits for a record or dossier still on its way: whole link rows, and the ops whose record names it in `related`. */
@@ -167,24 +205,32 @@ object ShareMerge {
         ((fields?.get(ShareRows.ENTRY_FIELD) as? JsonObject)?.get("attachmentIds") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
     /**
-     * [outcomes] where every document named by a record live after them is live too: a document deleted by this batch (its delete
-     * loses, restored conflict) or tombstoned earlier (it comes back with the record an unseen edit restored) gets its tombstone's fields.
+     * [outcomes] where a deleted document follows the records: a document whose deletes, together, saw every field's last edit
+     * is in the vault exactly when a record live after [outcomes] names it (deleting a record drops its unused PDF, and an unseen
+     * edit may bring the record back, or another phone may attach it meanwhile). It then shows its tombstone's fields (a delete of
+     * this batch so lost: restored conflict); otherwise it leaves the vault, its tombstone kept. A function of the stamped rows,
+     * so the same on every phone whatever the order: a document restored for a record that later stops naming it goes again.
+     * A document an unseen edit brought back is not deleted and stays.
      */
     private fun keepAttachments(outcomes: List<Outcome>, rows: Map<RowKey, Fields>, meta: ShareMeta): List<Outcome> {
         val byRow = outcomes.associateByTo(LinkedHashMap()) { it.row }
-        val named = LinkedHashSet<String>()
+        val docs = LinkedHashSet<RowKey>()
+        meta.tombstones.keys.forEach { if (it.startsWith("${RowKind.DOCUMENT.name}/")) docs += RowKey.parse(it) }
+        outcomes.forEach { if (it.row.kind == RowKind.DOCUMENT && it.tombstone != null) docs += it.row }
+        if (docs.isEmpty()) return outcomes
+        val named = HashSet<String>()
+        rows.forEach { (key, fields) -> if (key.kind == RowKind.ENTRY && key !in byRow) named += attachments(fields) }
         outcomes.forEach { if (it.row.kind == RowKind.ENTRY) named += attachments(it.fields) }
-        // Records this batch does not touch only matter when it deletes a document.
-        if (outcomes.any { it.row.kind == RowKind.DOCUMENT && it.fields == null })
-            rows.forEach { (key, fields) -> if (key.kind == RowKind.ENTRY && key !in byRow) named += attachments(fields) }
-        for (id in named) {
-            val key = RowKey(RowKind.DOCUMENT, id)
+        for (key in docs) {
             val o = byRow[key]
-            if (o?.fields != null || (o == null && key in rows)) continue
-            val dead = o?.tombstone ?: meta.tombstones[key.toString()]
-            if (dead == null || dead.fields.isEmpty()) continue
-            val lost = o?.ops?.lastOrNull { it.field == DELETE }?.takeIf { key in rows }?.let { restored(key.toString(), it.at) }
-            byRow[key] = Outcome(key, o?.ops.orEmpty(), dead.fields, o?.stamps.orEmpty(), dead, o?.creator, o?.conflicts.orEmpty() + listOfNotNull(lost), o?.parked.orEmpty())
+            val dead = o?.tombstone ?: meta.tombstones[key.toString()] ?: continue
+            val live = if (o != null) o.fields != null else key in rows
+            val fields = o?.fields?.keys.orEmpty() + rows[key]?.keys.orEmpty() + dead.fields.keys + dead.seen.keys
+            val deleted = fields.all { f -> "$key#$f".let { (o?.stamps?.get(it) ?: meta.stamps[it])?.at.orEmpty() } <= dead.seen[f].orEmpty() }
+            val shown = key.id in named && dead.fields.isNotEmpty()
+            if (!deleted || live == shown) continue
+            val lost = if (!shown) null else o?.ops?.lastOrNull { it.field == DELETE }?.takeIf { key in rows }?.let { restored(key.toString(), it.at) }
+            byRow[key] = Outcome(key, o?.ops.orEmpty(), if (shown) dead.fields else null, o?.stamps.orEmpty(), dead, o?.creator, o?.conflicts.orEmpty() + listOfNotNull(lost), o?.parked.orEmpty())
         }
         return byRow.values.toList()
     }
@@ -235,6 +281,7 @@ object ShareMerge {
                     if (op.prev != dead.at) conflicts += restored(row, dead.at)   // not an undo by a phone that saw the delete
                     LinkedHashMap(dead.fields)                                     // the tombstone stays: a later delete adds to what it saw
                 }
+                cur?.at == op.at -> LinkedHashMap()                               // the held value of a row the vault left out (a link to a deleted record), applied again
                 op.prev.isNotEmpty() -> return false                              // its create has not arrived yet
                 else -> { creator = Hlc.parse(op.at).device; LinkedHashMap() }
             }

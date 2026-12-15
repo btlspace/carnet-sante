@@ -53,6 +53,23 @@ object ShareRows {
         return directoryFields(item)
     }
 
+    /**
+     * The cards of [snapshot] the share knows ([stamps] holds a field of theirs) that [rows] (of [snapshot]) leaves out: no record of
+     * the profile cites them here. They stay shared: their edits are sent, a checkpoint carries them, and they count with the
+     * shared cards for the one-card-per-name rule, so they come back into the scope with the same fields on every phone.
+     */
+    fun knownCards(snapshot: Snapshot, profileId: String, rows: Map<RowKey, Fields>, stamps: Map<String, Stamp>): Map<RowKey, Fields> {
+        val prefix = "${RowKind.DIRECTORY.name}/"
+        val known = stamps.keys.mapNotNullTo(HashSet()) { k -> k.substringBeforeLast('#').takeIf { it.startsWith(prefix) } }
+        if (known.isEmpty()) return emptyMap()
+        val out = LinkedHashMap<RowKey, Fields>()
+        for (item in snapshot.directory) {
+            val key = RowKey(RowKind.DIRECTORY, item.id)
+            if (key !in rows && key.toString() in known) card(snapshot, profileId, key)?.let { out[key] = it }
+        }
+        return out
+    }
+
     private fun directoryFields(item: DirectoryItem): Fields = fieldsOf(item) - STOCK + item.stock.associate { "$STOCK_PREFIX${it.id}" to json.encodeToJsonElement(it) }
 
     private fun inScope(item: DirectoryItem, profileId: String, shared: Set<String>) = item.profileId == profileId || item.id in shared
@@ -84,10 +101,13 @@ object ShareRows {
      * A card of this phone only that has the name of a card in [rows] is dropped ([withHomonymsMerged] keeps its details), and a
      * link between two records stored on both sides stays on the smaller id (unless [keepTwinLinks], which gives what [ShareMerge]
      * records as this phone's edit, so the stored row and its stamped value stay one): the result is the same on every phone.
+     * The cards of [known] (shared once, out of the profile's scope here) count as shared cards for the one-card-per-name rule.
+     * The cards of [gone] (deleted by the merge) leave the vault even when no record of the profile cites them here.
+     * A relation to a record missing from [rows] is left out of the vault (the row keeps it: [ShareMerge] parks its op).
      * A record whose content changes keeps its Health Connect record id but is marked unpublished from its version on
      * (`publishedVersion` below `version`), so the next Health Connect sync sends the content that won.
      */
-    fun into(snapshot: Snapshot, profileId: String, rows: Map<RowKey, Fields>, keepTwinLinks: Boolean = false): Snapshot {
+    fun into(snapshot: Snapshot, profileId: String, rows: Map<RowKey, Fields>, keepTwinLinks: Boolean = false, gone: Set<String> = emptySet(), known: Set<String> = emptySet()): Snapshot {
         fun ids(kind: RowKind) = rows.filterKeys { it.kind == kind }.mapKeys { it.key.id }
         val shared = sharedItems(snapshot, profileId)
         val oldEntries = snapshot.entries.associateBy { it.id }
@@ -96,7 +116,10 @@ object ShareRows {
         val profile = ids(RowKind.PROFILE)[profileId]?.let { rowOf<Profile>(it) }
         val profiles = if (profile == null) snapshot.profiles else upsert(snapshot.profiles, { it.id }, { it.id == profileId }, mapOf(profileId to profile))
         val decoded = ids(RowKind.ENTRY).mapValues { (_, f) -> rowOf<Entry>(f.getValue(ENTRY_FIELD).jsonObject - LOCAL_ENTRY_FIELDS) }
-        val received = if (keepTwinLinks) decoded else withoutTwinLinks(decoded)
+        val untwinned = if (keepTwinLinks) decoded else withoutTwinLinks(decoded)
+        // A relation to a record not here (deleted, or on its way) stays in the stamped row, not in the vault (ShareMerge parks it).
+        val present = snapshot.entries.filter { it.profileId != profileId }.mapTo(HashSet()) { it.id } + untwinned.keys
+        val received = untwinned.mapValues { (_, e) -> if (e.related.all { it in present }) e else e.copy(related = e.related.filter { it in present }) }
         val entries = upsert(snapshot.entries, { it.id }, { it.profileId == profileId },
             received.mapValues { (id, e) -> oldEntries[id]?.let { published(e, it) } ?: e })
         val documents = upsert(snapshot.documents, { it.id }, { it.profileId == profileId }, ids(RowKind.DOCUMENT).mapValues { rowOf<Document>(it.value) })
@@ -105,9 +128,12 @@ object ShareRows {
             ids(RowKind.LINK).filterValues { it["present"].let { p -> p != null && p != JsonNull && p != JsonPrimitive(false) } }
                 .mapValues { (id, _) -> Link(id.substringBefore('+'), id.substringAfter('+')) })
         val cards = ids(RowKind.DIRECTORY).keys
-        val directory = withoutHomonyms(upsert(snapshot.directory, { it.id }, { inScope(it, profileId, shared.keys) || it.id in cards },
+        // A deleted card goes even when no record of the profile cites it here (it was out of scope): unless another profile's do.
+        val othersCite = if (gone.isEmpty()) emptySet() else listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION)
+            .flatMap { Directory.cards(snapshot, it, profileId) }.filter { c -> c.entries.any { it.profileId != profileId } }.mapNotNullTo(HashSet()) { it.item?.id }
+        val directory = withoutHomonyms(upsert(snapshot.directory, { it.id }, { inScope(it, profileId, shared.keys) || it.id in cards || it.id in gone },
             ids(RowKind.DIRECTORY).mapValues { (_, f) -> directoryItem(f) },
-            removable = { !(it.id in shared && shared.getValue(it.id).entries.any { e -> e.profileId != profileId }) }), cards)
+            removable = { !(it.id in shared && shared.getValue(it.id).entries.any { e -> e.profileId != profileId }) && !(it.id in gone && it.id in othersCite) }), cards + known)
         val entryIds = entries.mapTo(HashSet()) { it.id }
         val dossierIds = dossiers.mapTo(HashSet()) { it.id }
         val liveLinks = links.filter { it.entryId in entryIds && it.dossierId in dossierIds }
@@ -219,7 +245,7 @@ object ShareRows {
         val wasShared = of(before, profileId).keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id } + alsoShared
         val dropped = before.directory.filter { it.id !in left && it.id !in wasShared }
         if (dropped.isEmpty()) return after
-        val shared = of(after, profileId).keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id }
+        val shared = of(after, profileId).keys.filter { it.kind == RowKind.DIRECTORY }.mapTo(HashSet()) { it.id } + alsoShared
         var next = after
         for (gone in dropped) {
             val keys = Directory.keys(gone)

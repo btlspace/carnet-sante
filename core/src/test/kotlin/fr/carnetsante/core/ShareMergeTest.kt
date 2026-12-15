@@ -408,7 +408,7 @@ class ShareMergeTest {
         assertTrue(x.meta.parked.isEmpty()); assertTrue(x.meta.quarantine.isEmpty())
     }
 
-    @Test fun linkToADeletedRecordIsDropped() {
+    @Test fun linkToADeletedRecordStaysOutOfTheVaultAndWaits() {
         val (a, b) = phones(2)
         a.edit { it.copy(entries = it.entries + record("e3", "Radio")) }
         val create = a.send()
@@ -419,7 +419,135 @@ class ShareMergeTest {
         val delete = a.send()
         val x = Phone(ids[3]).also { it.receive(creation) }
         x.receive(create); x.receive(delete); x.receive(linked)
-        assertTrue(x.state.links.none { it.entryId == "e3" }); assertTrue(x.meta.parked.isEmpty())
+        assertTrue(x.state.links.none { it.entryId == "e3" }); assertTrue(x.meta.quarantine.isEmpty())
+        assertEquals(listOf("LINK/dx+e3"), x.meta.parked.map { it.row })           // an unseen edit of e3 may still bring it back
+        val (state, meta) = x.state to x.meta
+        x.receive(linked)                                                           // the same packet again changes nothing
+        assertEquals(state, x.state); assertEquals(meta, x.meta)
+    }
+
+    @Test fun relationComesBackWhenALosingDeleteOfItsTargetIsUndoneByAnUnseenEdit() {
+        val (a, b, c) = phones(3)
+        a.edit { it.relate("e1", "e2") }                                             // A links e1 to e2
+        val link = a.send()
+        b.edit { it.deleteEntry("e2") }                                              // B deletes e2 without having seen the link
+        val delete = b.send()
+        c.edit { it.revise("e2", "Bilan complet", "Revu") }                          // C edits e2 without having seen the delete
+        val edit = c.send()
+        a.receive(delete); a.receive(edit)
+        b.receive(link); b.receive(edit)
+        c.receive(link); c.receive(delete)
+        assertSame(a, b, c)
+        listOf(a, b, c).forEach { assertTrue(it.state.related("e1", "e2")); assertTrue(it.meta.quarantine.isEmpty()) }
+        val observers = orders(listOf(link, delete, edit)).map { order -> Phone(ids[3]).also { o -> o.receive(creation); order.forEach { o.receive(it) } } }
+        assertSame(a, *observers.toTypedArray())
+        // Once the target is back, nothing waits any more.
+        listOf(a, b, c, *observers.toTypedArray()).forEach { assertTrue(it.meta.parked.isEmpty()) }
+    }
+
+    @Test fun dossierLinkComesBackWhenALosingDeleteOfItsRecordIsUndoneByAnUnseenEdit() {
+        val (a, b, c) = phones(3)
+        a.edit { it.link("dx", "e2") }
+        val link = a.send()
+        b.edit { it.deleteEntry("e2") }
+        val delete = b.send()
+        c.edit { it.revise("e2", "Bilan complet", "Revu") }
+        val edit = c.send()
+        a.receive(delete); a.receive(edit)
+        b.receive(link); b.receive(edit)
+        c.receive(link); c.receive(delete)
+        assertSame(a, b, c)
+        listOf(a, b, c).forEach { assertTrue(Link("dx", "e2") in it.state.links); assertTrue(it.meta.quarantine.isEmpty()) }
+        val observers = orders(listOf(link, delete, edit)).map { order -> Phone(ids[3]).also { o -> o.receive(creation); order.forEach { o.receive(it) } } }
+        assertSame(a, *observers.toTypedArray())
+        listOf(a, b, c, *observers.toTypedArray()).forEach { assertTrue(it.meta.parked.isEmpty()) }
+    }
+
+    // Found by ShareConvergenceTest: a PDF restored for a record whose winning revision no longer names it stayed on some phones only.
+    @Test fun deletedPdfFollowsTheWinningRevisionWhateverTheOrder() {
+        val (a, b, c) = phones(3)
+        val bytes = "%PDF-1.7 radio".toByteArray()
+        val pdf = Document("d1", "a", "radio.pdf", Crypto.sha256(bytes), bytes.size.toLong())
+        a.edit { it.putEntry(it.entries.single { e -> e.id == "e1" }, listOf(pdf)) }
+        val attach = a.send()
+        b.receive(attach); c.receive(attach)
+        b.edit { it.detach("e1", "d1") }                                             // B detaches (and so deletes) the PDF
+        val detach = b.send()
+        c.edit { it.revise("e1", "Visite", "Vu par C") }                             // C, not having seen it, revises e1 with the PDF
+        val revisedByC = c.send()
+        a.receive(detach)
+        a.edit { it.revise("e1", "Visite", "Vu par A") }                             // A, after the detach, revises e1 last: no PDF
+        val revisedByA = a.send()
+        val all = listOf(attach, detach, revisedByC, revisedByA)
+        b.receive(revisedByC); b.receive(revisedByA)                                 // the PDF came back with C's revision, then A's won
+        c.receive(detach); c.receive(revisedByA)
+        a.receive(revisedByC)
+        val observers = orders(all.drop(1)).map { order -> Phone(ids[3]).also { o -> o.receive(creation); o.receive(attach); order.forEach { o.receive(it) } } }
+        assertSame(a, b, c, *observers.toTypedArray())
+        listOf(a, b, c, *observers.toTypedArray()).forEach { p -> assertTrue(p.state.documents.none { it.id == "d1" }); assertEquals(emptyList(), p.entry("e1")!!.attachmentIds) }
+    }
+
+    // Found by ShareConvergenceTest: a card of this phone only that a received record started to cite was never sent.
+    @Test fun aLocalCardThatAReceivedRecordCitesIsSent() {
+        val (a, b) = phones(2)
+        b.edit { Directory.save(it, DirectoryItem("loc", DirectoryKind.PRACTITIONER, "Dr Durand", phone = "0102030405")) }
+        assertTrue(b.send().isEmpty())                                               // no record of the profile cites it yet
+        a.edit { it.revise("e1", "Visite", "Chez Dr Durand").withEntry("e1") { e -> e.copy(practitioner = "Dr Durand") } }
+        b.receive(a.send())
+        a.receive(b.send())
+        assertSame(a, b)
+        assertEquals("0102030405", a.state.directory.single { it.id == "loc" }.phone)
+    }
+
+    // Found by ShareConvergenceTest: the delete of a card that no record cites here (out of the scope) left it in the vault.
+    @Test fun aDeletedCardGoesAlsoWhereNoRecordCitesIt() {
+        val (a, b) = phones(2)
+        a.edit { Directory.save(it.withEntry("e1") { e -> e.copy(practitioner = "Dr Durand") }, DirectoryItem("dur", DirectoryKind.PRACTITIONER, "Dr Durand")) }
+        b.receive(a.send())
+        b.edit { it.withEntry("e1") { e -> e.copy(practitioner = "") } }            // on B no record cites the card any more
+        val uncited = b.send()
+        a.edit { Directory.delete(it, "dur") }
+        b.receive(a.send())
+        assertTrue(b.state.directory.none { it.id == "dur" })
+        a.receive(uncited)
+        a.edit { it.withEntry("e2") { e -> e.copy(practitioner = "Dr Durand") } }   // cited again: neither phone has the card
+        b.receive(a.send())
+        assertSame(a, b)
+    }
+
+    // Found by ShareConvergenceTest: a shared card out of the scope was dropped without a delete for a shared card of the same name.
+    @Test fun aSharedCardOutOfTheScopeStillCountsForTheSameName() {
+        val (a, b, c) = phones(3)
+        a.edit { Directory.save(it.withEntry("e1") { e -> e.copy(practitioner = "Dr Martin") }, DirectoryItem("m2", DirectoryKind.PRACTITIONER, "Dr Martin")) }
+        val fromA = a.send()
+        c.edit { Directory.save(it.withEntry("e2") { e -> e.copy(practitioner = "Docteur Martin") }, DirectoryItem("m1", DirectoryKind.PRACTITIONER, "Docteur Martin", phone = "0102030405")) }
+        c.edit { it.withEntry("e2") { e -> e.copy(practitioner = "") } }            // m1 leaves the scope on C
+        val fromC = c.send()
+        c.receive(fromA); a.receive(fromC); b.receive(fromC + fromA)
+        repeat(2) { val ops = listOf(a, b, c).map { it.send() }; listOf(a, b, c).forEachIndexed { i, p -> ops.forEachIndexed { j, o -> if (i != j) p.receive(o) } } }
+        assertSame(a, b, c)
+        listOf(a, b, c).forEach { p ->
+            assertTrue(p.meta.quarantine.isEmpty())
+            val card = p.state.directory.single { it.kind == DirectoryKind.PRACTITIONER }
+            assertEquals("m1", card.id); assertEquals("0102030405", card.phone)
+            assertEquals("m1", Directory.practitionerOf(p.state, p.entry("e1")!!)?.item?.id)
+        }
+    }
+
+    // Found by ShareConvergenceTest: the edit of a shared card that no record cites here was not sent.
+    @Test fun anEditOfASharedCardOutOfTheScopeIsSent() {
+        val (a, b) = phones(2)
+        a.edit { Directory.save(it.withEntry("e1") { e -> e.copy(practitioner = "Dr Martin") }, DirectoryItem("m2", DirectoryKind.PRACTITIONER, "Dr Martin")) }
+        b.receive(a.send())
+        a.edit { it.withEntry("e1") { e -> e.copy(practitioner = "") } }            // the card leaves the scope on both phones
+        b.receive(a.send())
+        b.edit { s -> Directory.save(s, s.directory.single { it.id == "m2" }.copy(name = "Dr Petit")) }
+        val renamed = b.send()
+        assertTrue(renamed.isNotEmpty())
+        a.edit { it.withEntry("e2") { e -> e.copy(practitioner = "Dr Petit") } }    // cited again, by its new name
+        b.receive(a.send()); a.receive(renamed)
+        assertSame(a, b)
+        assertEquals("Dr Petit", Directory.practitionerOf(a.state, a.entry("e2")!!)?.item?.name)
     }
 
     @Test fun quarantinedEditIsRetriedOnceItsDocumentArrives() {

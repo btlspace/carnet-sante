@@ -19,12 +19,17 @@ object ShareDiff {
      * it received, together, saw every field's last edit, whatever the order they arrive in.
      * A family card that no record of the profile cites any more leaves the scope without a delete (it stays in the vault, and
      * on the other phones); when a record cites it again, its fields are sent as creates (`prev` empty) for a phone that lacks it.
+     * A card the share knows (stamped) is still diffed out of the scope: its edits and its removal are sent, so it comes back
+     * into the scope with the same fields on every phone.
      */
     fun record(old: Snapshot, next: Snapshot, meta: ShareMeta, clock: ShareClock): ShareMeta {
-        val before = ShareRows.of(old, meta.profileId)
-        val after = ShareRows.of(next, meta.profileId)
+        val inScopeBefore = ShareRows.of(old, meta.profileId)
+        val inScopeAfter = ShareRows.of(next, meta.profileId)
         val profileRow = RowKey(RowKind.PROFILE, meta.profileId)
-        if (profileRow in before && profileRow !in after) return meta
+        if (profileRow in inScopeBefore && profileRow !in inScopeAfter) return meta
+        // A card the share knows stays shared out of the scope: its edits and its delete are sent, or the phones would hold two versions of it.
+        val before = inScopeBefore + ShareRows.knownCards(old, meta.profileId, inScopeBefore, meta.stamps)
+        val after = inScopeAfter + ShareRows.knownCards(next, meta.profileId, inScopeAfter, meta.stamps)
         val cards = next.directory.mapTo(HashSet()) { it.id }
         return recordRows(before, after, meta, clock) { it.kind == RowKind.DIRECTORY && it.id in cards }
     }

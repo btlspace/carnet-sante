@@ -44,7 +44,7 @@ data class ShareMeta(
     val quarantine: List<ShareOp> = emptyList(),
     /**
      * Ops waiting for a row still on the way, retried at every merge: edits received before the row they change, links to a record
-     * or dossier not here yet, and record revisions whose `related` names a record not here yet.
+     * or dossier not here yet (or deleted here: an unseen edit may bring it back), and record revisions whose `related` names such a record.
      */
     val parked: List<ShareOp> = emptyList(),
     /** Row to the device that created it. */

@@ -149,6 +149,22 @@ class ShareEngineTest {
         assertEquals(mapOf("bbbbbbbbbbbbbbbb" to 1L, "cccccccccccccccc" to 1L), a.meta.applied)
     }
 
+    // Found by ShareConvergenceTest: the checkpoint left out the shared cards no record cited, so a phone joining later never had them.
+    @Test fun checkpointCarriesTheSharedCardsNoRecordCites() {
+        val card = DirectoryItem("m2", DirectoryKind.PRACTITIONER, "Dr Martin", phone = "0102030405")
+        val a = phoneA(base.copy(entries = listOf(record("e1", "Visite").copy(practitioner = "Dr Martin")), directory = listOf(card)))
+        a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        a.edit { s -> s.copy(entries = s.entries.map { it.copy(practitioner = "") }) }; a.push()   // no record cites the card now
+        b.pull()
+        a.engine.checkpoint(a.state, a.meta) { a.pdfs.getValue(it.sha256) }
+        val c = Phone("cccccccccccccccc", Snapshot()); c.join(a.meta.space)
+        b.edit { s -> s.copy(entries = s.entries.map { it.copy(practitioner = "Dr Martin") }) }; b.push()   // cited again
+        a.pull(); c.pull()
+        assertEquals(a.rows(), b.rows()); assertEquals(a.rows(), c.rows())
+        assertEquals("0102030405", c.state.directory.single { it.id == "m2" }.phone)
+    }
+
     @Test fun piecesAreUploadedBeforeThePacket() {
         val failing = object : MemoryTransport() {
             override fun put(path: String, bytes: ByteArray, overwrite: Boolean) {

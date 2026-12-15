@@ -126,13 +126,15 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
     }
 
     /**
-     * Overwrites `instantane` with the shared profile's rows and [meta]'s merge state, after uploading every piece of the profile the
-     * store lacks or holds broken (a phone may join before the next push); this device's own sent packets count as applied.
+     * Overwrites `instantane` with the shared profile's rows (and the cards the share knows out of the scope, see
+     * [ShareRows.knownCards]) and [meta]'s merge state, after uploading every piece of the profile the store lacks or holds
+     * broken (a phone may join before the next push); this device's own sent packets count as applied.
      */
     fun checkpoint(state: Snapshot, meta: ShareMeta, readDocument: (Document) -> ByteArray) {
         state.documents.filter { it.profileId == meta.profileId }.distinctBy { it.sha256 }.forEach { upload(meta.space, it, readDocument) }
         val applied = if (meta.nextPacket > 1) meta.applied + (meta.device to meta.nextPacket - 1) else meta.applied
-        val rows = ShareRows.of(state, meta.profileId).entries.associate { (k, v) -> k.toString() to v }
+        val scope = ShareRows.of(state, meta.profileId)
+        val rows = (scope + ShareRows.knownCards(state, meta.profileId, scope, meta.stamps)).entries.associate { (k, v) -> k.toString() to v }
         val checkpoint = ShareCheckpoint(space = meta.space, profileId = meta.profileId, rows = rows, stamps = meta.stamps,
             tombstones = meta.tombstones, applied = applied, creators = meta.creators, devices = meta.devices, parked = meta.parked, quarantine = meta.quarantine)
         transport.put(CHECKPOINT, ShareCrypto.sealCheckpoint(key, checkpoint), overwrite = true)
@@ -157,7 +159,8 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
             meta = meta.copy(stamps = checkpoint.stamps, tombstones = checkpoint.tombstones, applied = checkpoint.applied, creators = checkpoint.creators,
                 devices = checkpoint.devices, parked = checkpoint.parked, quarantine = checkpoint.quarantine, clock = clock.latest?.toString().orEmpty())
             // A card of this phone that a shared card of the same name replaced lends it its details, sent at the next push.
-            val adopted = ShareRows.withHomonymsMerged(state, joined, profileId)
+            val cards = checkpoint.rows.keys.filter { it.startsWith("${RowKind.DIRECTORY.name}/") }.mapTo(HashSet()) { it.substringAfter('/') }
+            val adopted = ShareRows.withHomonymsMerged(state, joined, profileId, cards)
             if (adopted !== joined) { meta = ShareDiff.record(joined, adopted, meta, clock); joined = adopted }
         }
         return pull(joined, meta, clock) { false }
