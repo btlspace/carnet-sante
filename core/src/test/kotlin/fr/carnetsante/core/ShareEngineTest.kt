@@ -178,6 +178,19 @@ class ShareEngineTest {
         assertEquals(setOf("d2"), pulled.pieces.keys); assertContentEquals(pdf2, pulled.pieces.getValue("d2"))
     }
 
+    @Test fun restoredDocumentSendsItsPiece() {
+        val a = phoneA()
+        a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        a.edit { it.copy(documents = it.documents + d2) }
+        a.edit { s -> s.copy(documents = s.documents.filter { it.id != "d2" }) }; a.push()
+        b.pull()
+        a.edit { it.copy(documents = it.documents + d2) }; a.push()   // the undo: create ops whose prev is the tombstone's at
+        val pulled = b.pull()
+        assertContentEquals(pdf2, pulled.pieces.getValue("d2"))
+        assertEquals(a.rows(), b.rows())
+    }
+
     @Test fun missingPieceFailsThePull() {
         val a = phoneA()
         a.start()
@@ -199,7 +212,7 @@ class ShareEngineTest {
         b.edit { s -> s.copy(entries = s.entries.map { if (it.id == "e1") it.copy(notes = "RAS") else it }) }; b.push()
         a.edit { s -> s.copy(entries = s.entries.filter { it.id != "e2" }) }; a.push()
         a.pull()
-        a.engine.checkpoint(a.state, a.meta)
+        a.engine.checkpoint(a.state, a.meta) { a.pdfs.getValue(it.sha256) }
         a.edit { it.copy(documents = it.documents + d2, entries = it.entries + record("e3", "Radio", listOf("d2"))) }; a.push()
 
         val late = Phone("dddddddddddddddd", Snapshot()); late.join(a.meta.space)
@@ -237,5 +250,43 @@ class ShareEngineTest {
         a.push()
         assertEquals(2, a.meta.nextPacket)
         assertContentEquals(stored, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1)))
+    }
+
+    @Test fun retryAfterALostReplyAndANewEditIsAccepted() {
+        val a = phoneA()
+        a.start()
+        a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
+        val lost = a.meta
+        a.push()
+        val first = store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1))
+        a.meta = lost   // the reply was lost, then the user edits again before the next push
+        a.edit { it.copy(entries = it.entries + record("e2", "Bilan")) }
+        a.push()
+        assertTrue(a.meta.pending.isEmpty()); assertEquals(3, a.meta.nextPacket)
+        assertContentEquals(first, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1)))
+        val second = ShareCrypto.open(key, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 2)), a.meta.space, "aaaaaaaaaaaaaaaa", 2)
+        assertTrue(second.ops.all { it.row == "ENTRY/e2" })
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        assertEquals(listOf("e1", "e2"), b.state.entries.map { it.id })
+        assertEquals(a.rows(), b.rows())
+    }
+
+    @Test fun checkpointUploadsMissingPieces() {
+        val a = phoneA(base.copy(documents = listOf(d1)))
+        a.start()
+        val sealed = store.files.getValue("pieces/${d1.sha256}")
+        a.edit { it.copy(documents = it.documents + d2) }   // not pushed yet
+        a.engine.checkpoint(a.state, a.meta) { a.pdfs.getValue(it.sha256) }
+        assertContentEquals(sealed, store.files.getValue("pieces/${d1.sha256}"))
+        val joined = Phone("bbbbbbbbbbbbbbbb", Snapshot()).join(a.meta.space)
+        assertContentEquals(pdf2, joined.pieces.getValue("d2"))
+    }
+
+    @Test fun joinRefusesAnotherProfilesCheckpoint() {
+        val a = phoneA()
+        a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot())
+        val e = assertFailsWith<IllegalArgumentException> { b.engine.join(b.state, a.meta.space, "o", b.clock.device, b.clock) }
+        assertEquals("Paquet de synchronisation illisible.", e.message)
     }
 }
