@@ -41,15 +41,23 @@ class ShareDiffTest {
         assertTrue(op.at > op.prev)
     }
 
-    @Test fun deleteEmitsTombstoneWithBasis() {
+    @Test fun deleteEmitsTombstoneWithTheStampOfEveryField() {
         val old = withEntry(record("a", "Visite"))
         val created = ShareDiff.record(empty, old, meta(), clock())
         val out = ShareDiff.record(old, empty, created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
         val op = out.pending.single()
-        assertEquals("ENTRY/e1", op.row); assertEquals("*", op.field); assertNull(op.value)
-        val top = created.stamps.filterKeys { it.startsWith("ENTRY/e1#") }.values.maxOf { it.at }
-        assertEquals(top, op.prev)
-        assertEquals(Tombstone(op.at, top, ShareRows.of(old, "a").getValue(RowKey(RowKind.ENTRY, "e1"))), out.tombstones["ENTRY/e1"])
+        assertEquals("ENTRY/e1", op.row); assertEquals("*", op.field); assertEquals("", op.prev)
+        val seen = mapOf("entry" to created.stamps.getValue("ENTRY/e1#entry").at)
+        assertEquals(JsonObject(seen.mapValues { JsonPrimitive(it.value) }), op.value)
+        assertEquals(Tombstone(op.at, seen, ShareRows.of(old, "a").getValue(RowKey(RowKind.ENTRY, "e1"))), out.tombstones["ENTRY/e1"])
+    }
+
+    @Test fun undoKeepsTheCreatorRecorded() {
+        val old = withEntry(record("a", "Visite"))
+        val created = ShareDiff.record(empty, old, meta(), clock()).let { it.copy(pending = emptyList(), creators = mapOf("ENTRY/e1" to "fedcba9876543210")) }
+        val deleted = ShareDiff.record(old, empty, created, ShareClock(device, Hlc.parse(created.clock)))
+        val back = ShareDiff.record(empty, old, deleted.copy(pending = emptyList()), ShareClock(device, Hlc.parse(deleted.clock)))
+        assertEquals("fedcba9876543210", back.creators["ENTRY/e1"])
     }
 
     @Test fun stockEventRemovalEmitsNull() {

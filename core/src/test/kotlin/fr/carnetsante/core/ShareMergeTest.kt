@@ -353,6 +353,123 @@ class ShareMergeTest {
         assertEquals(bad, result.quarantined); assertEquals(Snapshot(profiles = listOf(Profile("a", "Sam"))), result.state)
     }
 
+    @Test fun unseenEditOfAnotherFieldBeatsTheDeleteEvenWithAnOlderStamp() {
+        val (a, b) = phones(2)
+        b.edit { it.withDossier("dx") { d -> d.copy(title = "Thyroïde B") } }    // offline, stamped before A's edits
+        a.edit { it.withDossier("dx") { d -> d.copy(notes = "Notes A") } }
+        a.edit { it.copy(dossiers = emptyList()) }                               // A deletes without having seen B's title
+        val fromA = a.send(); val fromB = b.send()
+        assertTrue(fromB.single().at < fromA.first().at)
+        val x = Phone(ids[3]).also { it.receive(creation) }
+        val y = Phone(ids[2]).also { it.receive(creation) }
+        a.receive(fromB); b.receive(fromA); x.receive(fromA); x.receive(fromB); y.receive(fromB); y.receive(fromA)
+        assertSame(a, b, x, y)
+        listOf(a, b, x, y).forEach { p ->
+            assertEquals(Dossier("dx", "a", "Thyroïde B", "Notes A"), p.dossier("dx")); assertNull(p.meta.tombstones["DOSSIER/dx"])
+            assertTrue(p.meta.conflicts.any { it.row == "DOSSIER/dx" && it.restored })
+        }
+    }
+
+    @Test fun deleteThatSawEveryFieldStillDeletesWhateverTheStampOrder() {
+        val (a, b) = phones(2)
+        b.edit { it.withDossier("dx") { d -> d.copy(title = "Thyroïde B") } }
+        a.edit { it.withDossier("dx") { d -> d.copy(notes = "Notes A") } }
+        a.receive(b.send())
+        a.edit { it.copy(dossiers = emptyList()) }
+        val fromA = a.send()
+        assertTrue(b.receive(fromA).conflicts.isEmpty())
+        assertSame(a, b); assertNull(b.dossier("dx")); assertNotNull(b.meta.tombstones["DOSSIER/dx"])
+    }
+
+    @Test fun undoKeepsTheOriginalCreator() {
+        val (a, b) = phones(2)
+        b.edit { it.copy(entries = it.entries + record("e3", "Prise")) }
+        a.receive(b.send())
+        a.edit { it.deleteEntry("e3") }
+        a.edit { it.copy(entries = it.entries + b.entry("e3")!!) }                 // undo on A
+        b.receive(a.send())
+        assertSame(a, b)
+        assertEquals(ids[1], a.meta.creators["ENTRY/e3"]); assertEquals(ids[1], b.meta.creators["ENTRY/e3"])
+    }
+
+    @Test fun linkToARecordStillInTransitAppearsWhenItArrives() {
+        val (a, b) = phones(2)
+        a.edit { it.copy(entries = it.entries + record("e3", "Radio")) }
+        val create = a.send()
+        b.receive(create)
+        b.edit { it.link("dx", "e3").relate("e1", "e3") }                          // B saw e3, X has not yet
+        val linked = b.send()
+        val x = Phone(ids[3]).also { it.receive(creation) }
+        assertTrue(x.receive(linked).quarantined.isEmpty())
+        assertTrue(x.meta.parked.isNotEmpty())
+        x.receive(create)
+        assertSame(b, x)
+        assertTrue(Link("dx", "e3") in x.state.links); assertEquals(listOf("e3"), x.entry("e1")!!.related)
+        assertTrue(x.meta.parked.isEmpty()); assertTrue(x.meta.quarantine.isEmpty())
+    }
+
+    @Test fun linkToADeletedRecordIsDropped() {
+        val (a, b) = phones(2)
+        a.edit { it.copy(entries = it.entries + record("e3", "Radio")) }
+        val create = a.send()
+        b.receive(create)
+        b.edit { it.link("dx", "e3") }
+        val linked = b.send()
+        a.edit { it.deleteEntry("e3") }
+        val delete = a.send()
+        val x = Phone(ids[3]).also { it.receive(creation) }
+        x.receive(create); x.receive(delete); x.receive(linked)
+        assertTrue(x.state.links.none { it.entryId == "e3" }); assertTrue(x.meta.parked.isEmpty())
+    }
+
+    @Test fun quarantinedEditIsRetriedOnceItsDocumentArrives() {
+        val scan = Document("d1", "a", "compte-rendu.pdf", "ab".repeat(32), 12)
+        val (a, b) = phones(2)
+        a.edit { it.putEntry(it.entries.single { e -> e.id == "e2" }, attached = listOf(scan)) }
+        val attach = a.send()
+        b.receive(attach)
+        b.edit { it.revise("e2", "Bilan", "Voir le compte-rendu") }
+        val edit = b.send()
+        val x = Phone(ids[3]).also { it.receive(creation) }
+        assertEquals(edit, x.receive(edit).quarantined)                            // A's packet is a gap for now
+        assertEquals(x.meta, x.receive(edit).meta)                                 // the same packet again changes nothing
+        x.receive(attach)
+        assertSame(b, x)
+        assertEquals("Voir le compte-rendu", x.entry("e2")!!.notes); assertTrue(x.meta.quarantine.isEmpty())
+    }
+
+    @Test fun winningRevisionFromAnotherPhoneIsPublishedAgain() {
+        val (a, b) = phones(2)
+        fun Phone.publish() { state = state.withEntry("e1") { e -> e.copy(publishedId = "hc-e1", publishedVersion = e.version) } }
+        a.edit { it.revise("e1", "Visite", "A") }; a.publish()
+        b.edit { it.revise("e1", "Visite", "B") }
+        val fromA = a.send(); val fromB = b.send()
+        b.receive(fromA); a.receive(fromB)
+        assertEquals("B", a.entry("e1")!!.notes)
+        assertEquals("hc-e1", a.entry("e1")!!.publishedId)
+        assertTrue(a.entry("e1")!!.version > a.entry("e1")!!.publishedVersion)
+        // Content the phone already holds keeps its publication state.
+        a.publish(); b.edit { it.withDossier("dx") { d -> d.copy(notes = "RAS") } }
+        a.receive(b.send())
+        assertEquals(a.entry("e1")!!.version, a.entry("e1")!!.publishedVersion)
+    }
+
+    @Test fun cardThatLeavesTheProfileIsNotDeletedElsewhere() {
+        val doctor = DirectoryItem("doc", DirectoryKind.PRACTITIONER, "Dr Martin")
+        val (a, b) = phones(2)
+        a.edit { it.withEntry("e1") { e -> e.copy(practitioner = "Dr Martin") }.copy(directory = it.directory + doctor) }
+        b.receive(a.send())
+        assertEquals(doctor, b.state.directory.single { it.id == "doc" })
+        a.edit { it.withEntry("e1") { e -> e.copy(practitioner = "") } }          // no record of the profile cites it any more
+        val fromA = a.send()
+        assertTrue(fromA.none { it.field == "*" })
+        b.edit { it.copy(directory = it.directory.map { d -> if (d.id == "doc") d.copy(phone = "0102030405") else d }) }
+        val fromB = b.send()
+        a.receive(fromB); b.receive(fromA)
+        listOf(a, b).forEach { assertEquals("0102030405", it.state.directory.single { d -> d.id == "doc" }.phone); assertTrue(it.meta.parked.isEmpty()) }
+        assertSame(a, b)
+    }
+
     @Test fun convergesInAnyOrder() {
         val (a, b, c) = phones(3)
         val s2 = StockEvent("s2", "2026-11-10T08:00:00+01:00", 30.0, refill = true)

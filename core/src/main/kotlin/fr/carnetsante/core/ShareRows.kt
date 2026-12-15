@@ -32,16 +32,33 @@ object ShareRows {
     private inline fun <reified T> fieldsOf(row: T): Map<String, JsonElement> = json.encodeToJsonElement(row).jsonObject.toMap()
     private inline fun <reified T> rowOf(fields: Fields): T = json.decodeFromJsonElement<T>(JsonObject(fields))
 
-    /** Ids of the shared practitioners and facilities on the side of [profileId] (the people's or the animals'). */
+    /**
+     * The stored family practitioners and facilities that a record of [profileId] cites, by id, with their cards. [Directory.cards]
+     * gives every card of the people's (or the animals') side: the cards only other profiles cite, or none, stay on this phone.
+     */
     private fun sharedItems(snapshot: Snapshot, profileId: String): Map<String, DirectoryCard> =
         listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION).flatMap { Directory.cards(snapshot, it, profileId) }
+            .filter { c -> c.entries.any { it.profileId == profileId } }
             .mapNotNull { c -> c.item?.takeIf { it.profileId.isEmpty() }?.let { it.id to c } }.toMap()
+
+    /**
+     * The row of a stored card of [snapshot] out of [profileId]'s scope here (no record of the profile cites it on this phone)
+     * that another phone still shares: its fields, so an edit of it lands instead of waiting for a create that never comes.
+     * Null for any other key, for a card of another profile and for an unknown id.
+     */
+    fun card(snapshot: Snapshot, profileId: String, key: RowKey): Fields? {
+        if (key.kind != RowKind.DIRECTORY) return null
+        val item = snapshot.directory.firstOrNull { it.id == key.id && (it.profileId.isEmpty() || it.profileId == profileId) } ?: return null
+        return directoryFields(item)
+    }
+
+    private fun directoryFields(item: DirectoryItem): Fields = fieldsOf(item) - STOCK + item.stock.associate { "$STOCK_PREFIX${it.id}" to json.encodeToJsonElement(it) }
 
     private fun inScope(item: DirectoryItem, profileId: String, shared: Set<String>) = item.profileId == profileId || item.id in shared
     private fun linkId(l: Link) = "${l.dossierId}+${l.entryId}"
 
     /**
-     * The rows of [profileId]: the profile, its records, documents, dossiers, links and directory cards (shared ones included).
+     * The rows of [profileId]: the profile, its records, documents, dossiers, links, its medications and the family cards its records cite.
      * A record is one field, [ENTRY_FIELD], holding it whole except its local publication fields; a card's stock events are one field each.
      */
     fun of(snapshot: Snapshot, profileId: String): Map<RowKey, Fields> {
@@ -54,9 +71,7 @@ object ShareRows {
         val own = dossiers.mapTo(HashSet()) { it.id }
         snapshot.links.filter { it.dossierId in own }.forEach { rows[RowKey(RowKind.LINK, linkId(it))] = mapOf("present" to JsonPrimitive(true)) }
         val shared = sharedItems(snapshot, profileId).keys
-        snapshot.directory.filter { inScope(it, profileId, shared) }.forEach { item ->
-            rows[RowKey(RowKind.DIRECTORY, item.id)] = fieldsOf(item) - STOCK + item.stock.associate { "$STOCK_PREFIX${it.id}" to json.encodeToJsonElement(it) }
-        }
+        snapshot.directory.filter { inScope(it, profileId, shared) }.forEach { item -> rows[RowKey(RowKind.DIRECTORY, item.id)] = directoryFields(item) }
         return rows
     }
 
@@ -64,7 +79,9 @@ object ShareRows {
      * Replaces the part of [snapshot] that [of] covers for [profileId] by [rows]: rows of it missing from [rows] are removed (a
      * shared card stays while another profile's records still name it), the others are upserted, new ones appended; the fields
      * [of] leaves out are kept from the row of the same id. The shared profile row missing from [rows] leaves the profiles as
-     * they are. Other profiles' rows are untouched.
+     * they are. Other profiles' rows are untouched; a family card in [rows] is upserted even when no record cites it here yet.
+     * A record whose content changes keeps its Health Connect record id but is marked unpublished from its version on
+     * (`publishedVersion` below `version`), so the next Health Connect sync sends the content that won.
      */
     fun into(snapshot: Snapshot, profileId: String, rows: Map<RowKey, Fields>): Snapshot {
         fun ids(kind: RowKind) = rows.filterKeys { it.kind == kind }.mapKeys { it.key.id }
@@ -76,19 +93,30 @@ object ShareRows {
         val profile = ids(RowKind.PROFILE)[profileId]?.let { rowOf<Profile>(it) }
         val profiles = if (profile == null) snapshot.profiles else upsert(snapshot.profiles, { it.id }, { it.id == profileId }, mapOf(profileId to profile))
         val entries = upsert(snapshot.entries, { it.id }, { it.profileId == profileId },
-            ids(RowKind.ENTRY).mapValues { (id, f) -> rowOf<Entry>(f.getValue(ENTRY_FIELD).jsonObject - LOCAL_ENTRY_FIELDS).let { e -> oldEntries[id]?.let { e.copy(publishedId = it.publishedId, publishedVersion = it.publishedVersion) } ?: e } })
+            ids(RowKind.ENTRY).mapValues { (id, f) -> rowOf<Entry>(f.getValue(ENTRY_FIELD).jsonObject - LOCAL_ENTRY_FIELDS).let { e -> oldEntries[id]?.let { published(e, it) } ?: e } })
         val documents = upsert(snapshot.documents, { it.id }, { it.profileId == profileId }, ids(RowKind.DOCUMENT).mapValues { rowOf<Document>(it.value) })
         val dossiers = upsert(snapshot.dossiers, { it.id }, { it.profileId == profileId }, ids(RowKind.DOSSIER).mapValues { rowOf<Dossier>(it.value) })
         val links = upsert(snapshot.links, ::linkId, { it.dossierId in ownDossiers },
             ids(RowKind.LINK).filterValues { it["present"].let { p -> p != null && p != JsonNull && p != JsonPrimitive(false) } }
                 .mapValues { (id, _) -> Link(id.substringBefore('+'), id.substringAfter('+')) })
-        val directory = upsert(snapshot.directory, { it.id }, { inScope(it, profileId, shared.keys) },
+        val received = ids(RowKind.DIRECTORY).keys
+        val directory = upsert(snapshot.directory, { it.id }, { inScope(it, profileId, shared.keys) || it.id in received },
             ids(RowKind.DIRECTORY).mapValues { (id, f) -> directoryItem(f, oldItems[id]) },
             removable = { !(it.id in shared && shared.getValue(it.id).entries.any { e -> e.profileId != profileId }) })
         val entryIds = entries.mapTo(HashSet()) { it.id }
         val dossierIds = dossiers.mapTo(HashSet()) { it.id }
         val liveLinks = links.filter { it.entryId in entryIds && it.dossierId in dossierIds }
         return snapshot.copy(profiles = profiles, entries = entries, documents = documents, dossiers = dossiers, links = liveLinks, directory = directory).withoutDanglingRelations()
+    }
+
+    /**
+     * [received] with the publication state of [old]: kept when the content is the same; otherwise lowered below the received
+     * version (Health Connect sync publishes only `version > publishedVersion`), the record id kept for the upsert.
+     */
+    private fun published(received: Entry, old: Entry): Entry {
+        val same = received == old.copy(publishedId = "", publishedVersion = 0)
+        val version = if (same) old.publishedVersion else minOf(old.publishedVersion, received.version - 1).coerceAtLeast(0)
+        return received.copy(publishedId = old.publishedId, publishedVersion = version)
     }
 
     private fun directoryItem(fields: Fields, old: DirectoryItem?): DirectoryItem {

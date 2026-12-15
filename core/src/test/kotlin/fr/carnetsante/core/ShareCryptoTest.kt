@@ -85,7 +85,7 @@ class ShareCryptoTest {
         space = "s", profileId = "a",
         rows = mapOf("PROFILE/a" to mapOf("name" to JsonPrimitive("Camille"))),
         stamps = mapOf("PROFILE/a#name" to Stamp("0001-0123456789abcdef")),
-        tombstones = mapOf("ENTRY/x" to Tombstone("0003-0123456789abcdef", "0002-0123456789abcdef", mapOf("notes" to JsonPrimitive("n")))),
+        tombstones = mapOf("ENTRY/x" to Tombstone("0003-0123456789abcdef", mapOf("notes" to "0002-0123456789abcdef"), mapOf("notes" to JsonPrimitive("n")))),
         applied = mapOf("0123456789abcdef" to 3L), creators = mapOf("PROFILE/a" to "0123456789abcdef"), devices = mapOf("0123456789abcdef" to "Téléphone"),
         parked = listOf(ShareOp("ENTRY/y", "notes", JsonPrimitive("v"), "0004-0123456789abcdef")),
     )

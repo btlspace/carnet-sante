@@ -22,7 +22,7 @@ Deux personnes (par exemple deux parents) tiennent le même profil, chacune sur 
 
 ## Périmètre d'un profil partagé
 
-Le profil lui-même, ses éléments, documents (pièces jointes et papiers du profil), dossiers de suivi et leurs liens, ses médicaments du répertoire, et les fiches de soignants et d'établissements partagées que ses éléments citent. Restent propres à chaque téléphone : la configuration Health Connect, l'état de publication vers Health Connect (`publishedId`, `publishedVersion`), les rappels et les réglages.
+Le profil lui-même, ses éléments, documents (pièces jointes et papiers du profil), dossiers de suivi et leurs liens, ses médicaments du répertoire, et les fiches de soignants et d'établissements partagées que ses éléments citent. Les fiches de la famille que seuls d'autres profils citent, ou qu'aucun élément ne cite, ne sont pas envoyées. Une fiche que plus aucun élément du profil ne cite sort du partage sans être supprimée chez l'autre ; citée de nouveau, elle est renvoyée. Restent propres à chaque téléphone : la configuration Health Connect, l'état de publication vers Health Connect (`publishedId`, `publishedVersion`), les rappels et les réglages. Quand une révision reçue remplace le contenu d'un élément, il est marqué à republier vers Health Connect (son identifiant Health Connect est gardé).
 
 Supprimer un profil partagé sur un téléphone le retire de ce téléphone et quitte le partage : ce n'est jamais envoyé comme une suppression à l'autre.
 
@@ -34,10 +34,12 @@ Supprimer un profil partagé sur un téléphone le retire de ce téléphone et q
 | Deux champs différents d'un même profil, dossier, document ou fiche du répertoire | Les deux sont gardés |
 | Deux modifications d'un même élément du carnet (consultation, mesure…) | La révision la plus récente gagne, l'autre est gardée entière dans les conflits |
 | Même champ modifié des deux côtés | Le plus récent (horloge hybride) gagne ; la valeur perdante est gardée dans la liste des conflits, récupérable |
-| Suppression d'un côté, modification non vue de l'autre | La modification gagne, l'élément revient avec ses pièces jointes, conflit « Restauré » |
+| Suppression d'un côté, modification non vue de l'autre | La modification gagne, l'élément revient avec ses pièces jointes, conflit « Restauré ». « Vue » se juge champ par champ : la suppression porte l'horodatage de chaque champ que son auteur avait ; une modification d'un champ plus récente que celui-ci n'a pas été vue, même si elle est plus ancienne qu'une autre modification vue |
 | Mouvements de stock d'un médicament | Union des mouvements (chacun a son identifiant) |
 | Lien dossier ↔ élément | Présent ou absent, le plus récent gagne |
-| Résultat refusé par les règles du coffre | Les opérations fautives sont mises en quarantaine, le reste est appliqué |
+| Lien (dossier ↔ élément, ou entre éléments) vers un élément pas encore reçu | Le lien attend et apparaît à l'arrivée de l'élément ; il est abandonné si l'élément a été supprimé |
+| Résultat refusé par les règles du coffre | Les opérations fautives sont mises en quarantaine, le reste est appliqué ; la quarantaine est réessayée à chaque synchro (le refus peut venir d'un document encore en route) |
+| Suppression puis annulation (même identifiant) | L'élément revient sans conflit et garde son auteur d'origine |
 
 Alerte de sécurité : une prise d'un traitement notée par l'autre téléphone moins d'une heure avant ou après une prise saisie ici est signalée.
 

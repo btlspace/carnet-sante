@@ -2,6 +2,8 @@ package fr.carnetsante.core
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Turns a vault write of a shared profile into stamped per-field operations. */
 object ShareDiff {
@@ -11,7 +13,10 @@ object ShareDiff {
      * Diffs [old] against [next] for the shared profile of [meta] and returns [meta] with the new ops appended to `pending`, the
      * stamps, tombstones and creators updated and the clock saved. Order: rows of `ShareRows.of(next)`, fields by name, deletes last.
      * Deleting the shared profile row itself (and so everything under it) emits nothing: leaving the share is local.
-     * A row recreated with the id of a deleted one is an undo: its create ops take the tombstone's `at` as `prev`.
+     * A row recreated with the id of a deleted one is an undo: its create ops take the tombstone's `at` as `prev`, and its
+     * creator stays the one recorded (the other phones keep it too). A delete carries the stamp this phone holds for each field.
+     * A family card that no record of the profile cites any more leaves the scope without a delete (it stays in the vault, and
+     * on the other phones); when a record cites it again, its fields are sent as creates (`prev` empty) for a phone that lacks it.
      */
     fun record(old: Snapshot, next: Snapshot, meta: ShareMeta, clock: ShareClock): ShareMeta {
         val before = ShareRows.of(old, meta.profileId)
@@ -33,9 +38,9 @@ object ShareDiff {
             val row = key.toString()
             val was = before[key]
             if (was == null) {
-                creators[row] = meta.device
+                creators.putIfAbsent(row, meta.device)
                 val undone = tombstones.remove(row)?.at
-                fields.keys.sorted().forEach { emit(row, it, fields.getValue(it), undone ?: stamps["$row#$it"]?.at.orEmpty()) }
+                fields.keys.sorted().forEach { emit(row, it, fields.getValue(it), undone ?: if (key.kind == RowKind.DIRECTORY) "" else stamps["$row#$it"]?.at.orEmpty()) }
             } else {
                 (fields.keys + was.keys).sorted().forEach { f ->
                     val value = fields[f] ?: JsonNull
@@ -44,15 +49,17 @@ object ShareDiff {
             }
         }
 
-        val removed = before.keys.filter { it !in after }
+        val cards = next.directory.mapTo(HashSet()) { it.id }
+        val removed = before.keys.filter { it !in after && !(it.kind == RowKind.DIRECTORY && it.id in cards) }
         if (removed.isNotEmpty()) {
-            val highest = HashMap<String, String>()
-            for ((k, s) in meta.stamps) highest.merge(k.substringBeforeLast('#'), s.at) { a, b -> maxOf(a, b) }
+            val wanted = removed.mapTo(HashSet()) { it.toString() }
+            val seen = HashMap<String, MutableMap<String, String>>()
+            for ((k, s) in meta.stamps) k.substringBeforeLast('#').takeIf { it in wanted }?.let { seen.getOrPut(it) { sortedMapOf() }[k.substringAfterLast('#')] = s.at }
             for (key in removed) {
                 val row = key.toString()
-                val basis = highest[row].orEmpty()
-                emit(row, DELETE, null, basis)
-                tombstones[row] = Tombstone(ops.last().at, basis, before.getValue(key))
+                val fields = seen[row].orEmpty().toMap()
+                emit(row, DELETE, JsonObject(fields.mapValues { JsonPrimitive(it.value) }), "")
+                tombstones[row] = Tombstone(ops.last().at, fields, before.getValue(key))
             }
         }
         return meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, pending = meta.pending + ops, clock = clock.latest?.toString() ?: meta.clock)

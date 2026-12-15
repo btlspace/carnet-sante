@@ -3,7 +3,10 @@ package fr.carnetsante.core
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
-/** One field change of a row, stamped by the author's clock; `field == "*"` deletes the row (then [value] is null and [prev] is the author's basis). */
+/**
+ * One field change of a row, stamped by the author's clock. `field == "*"` deletes the row: then [value] is a JSON object
+ * giving, for each field of the row, the stamp the author held for it (what the delete saw) and [prev] is empty.
+ */
 @Serializable
 data class ShareOp(val row: String, val field: String, val value: JsonElement?, val at: String, val prev: String = "")
 
@@ -11,9 +14,12 @@ data class ShareOp(val row: String, val field: String, val value: JsonElement?, 
 @Serializable
 data class Stamp(val at: String, val prev: String = "")
 
-/** A deleted row: when, the highest stamp of the row the author had seen, and the fields it had (to restore it if an unseen edit beats the delete). */
+/**
+ * A deleted row: when, the stamp of each field the deleter(s) had seen (an edit of a field stamped later was not seen, and beats
+ * the delete), and the fields it had (to restore it if an unseen edit beats the delete).
+ */
 @Serializable
-data class Tombstone(val at: String, val basis: String, val fields: Map<String, JsonElement>)
+data class Tombstone(val at: String, val seen: Map<String, String>, val fields: Map<String, JsonElement>)
 
 /** A value that lost a field conflict (or a delete that lost to an unseen edit), kept so the user can restore it. */
 @Serializable
@@ -33,8 +39,12 @@ data class ShareMeta(
     val nextPacket: Long = 1,
     val applied: Map<String, Long> = emptyMap(),
     val conflicts: List<ShareConflict> = emptyList(),
+    /** Ops the vault refuses (or that cannot be read), retried at every merge: the ones still refused. */
     val quarantine: List<ShareOp> = emptyList(),
-    /** Edits received before the row they change (its create still on the way): retried at every merge. */
+    /**
+     * Ops waiting for a row still on the way, retried at every merge: edits received before the row they change, links to a record
+     * or dossier not here yet, and record revisions whose `related` names a record not here yet.
+     */
     val parked: List<ShareOp> = emptyList(),
     /** Row to the device that created it. */
     val creators: Map<String, String> = emptyMap(),

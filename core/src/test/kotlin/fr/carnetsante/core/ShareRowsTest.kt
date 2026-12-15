@@ -51,7 +51,9 @@ class ShareRowsTest {
         assertEquals(JsonPrimitive("Consultation"), whole["title"])
         val edited = rows + (k to mapOf("entry" to JsonObject(whole + ("title" to JsonPrimitive("Nouveau titre")))))
         val e = ShareRows.into(snapshot, "a", edited).entries.single { it.id == "a1" }
-        assertEquals("Nouveau titre", e.title); assertEquals("hc-1", e.publishedId); assertEquals(3, e.publishedVersion)
+        assertEquals("Nouveau titre", e.title); assertEquals("hc-1", e.publishedId)
+        assertTrue(e.publishedVersion < e.version, "changed content is published again")
+        assertEquals(3, ShareRows.into(snapshot, "a", rows).entries.single { it.id == "a1" }.publishedVersion)
     }
 
     @Test fun stockEventsAreSeparateFields() {
@@ -101,6 +103,19 @@ class ShareRowsTest {
         val k = key(RowKind.DIRECTORY, "doc")
         val out = ShareRows.into(both, "a", rows + (k to rows.getValue(k) + ("phone" to JsonPrimitive("0999999999"))))
         assertEquals("0999999999", out.directory.single { it.id == "doc" }.phone)
+    }
+
+    @Test fun cardsNotCitedByTheProfileAreNotShared() {
+        val other = DirectoryItem("dur", DirectoryKind.PRACTITIONER, "Dr Durand", phone = "0607080910")
+        val unused = DirectoryItem("lab", DirectoryKind.ORGANIZATION, "Laboratoire du centre")
+        val family = snapshot.copy(entries = snapshot.entries + record("b3", "b", "Visite", "Dr Durand"), directory = snapshot.directory + other + unused).validate()
+        val keys = ShareRows.of(family, "a").keys
+        assertTrue(key(RowKind.DIRECTORY, "doc") in keys)
+        assertFalse(key(RowKind.DIRECTORY, "dur") in keys); assertFalse(key(RowKind.DIRECTORY, "lab") in keys)
+        assertEquals(family, ShareRows.into(family, "a", ShareRows.of(family, "a")))
+        // A received card the profile does not cite here yet (its citing record comes in the same rows) still lands.
+        val rows = ShareRows.of(family, "a") + (key(RowKind.DIRECTORY, "dur") to ShareRows.of(family, "b").getValue(key(RowKind.DIRECTORY, "dur")) + ("phone" to JsonPrimitive("0999999999")))
+        assertEquals("0999999999", ShareRows.into(family, "a", rows).directory.single { it.id == "dur" }.phone)
     }
 
     @Test fun linkToRemovedEntryIsDropped() {

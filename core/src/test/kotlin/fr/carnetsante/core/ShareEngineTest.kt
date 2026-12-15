@@ -278,6 +278,20 @@ class ShareEngineTest {
         assertEquals(a.rows(), b.rows())
     }
 
+    @Test fun brokenPieceOnTheStoreIsUploadedAgain() {
+        val a = phoneA(base.copy(documents = listOf(d1), entries = listOf(record("e1", "Visite", listOf("d1")))))
+        a.start()
+        val path = "pieces/${d1.sha256}"
+        store.files[path] = store.files.getValue(path).copyOf(10)                 // a cut upload
+        val again = Phone("aaaaaaaaaaaaaaaa", a.state).also { it.pdfs.putAll(a.pdfs); it.meta = a.meta }
+        again.engine.checkpoint(again.state, again.meta) { again.pdfs.getValue(it.sha256) }
+        assertContentEquals(pdf1, ShareCrypto.openPiece(key, a.meta.space, d1.sha256, store.files.getValue(path)))
+        store.files[path] = "garbage".toByteArray()
+        again.edit { it.copy(documents = it.documents.map { d -> d.copy(name = "cr.pdf") }) }
+        Phone("aaaaaaaaaaaaaaaa", again.state).also { it.pdfs.putAll(a.pdfs); it.meta = again.meta }.push()
+        assertContentEquals(pdf1, ShareCrypto.openPiece(key, a.meta.space, d1.sha256, store.files.getValue(path)))
+    }
+
     @Test fun checkpointUploadsMissingPieces() {
         val a = phoneA(base.copy(documents = listOf(d1)))
         a.start()

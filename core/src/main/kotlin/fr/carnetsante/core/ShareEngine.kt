@@ -26,10 +26,20 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
     private fun packetPath(device: String, number: Long) = PACKETS + device + "/" + number.toString().padStart(12, '0')
     private fun piecePath(sha256: String) = "pieces/$sha256"
 
-    /** Uploads the piece of [doc] unless the store already has it (pieces are named by their hash). */
+    /** Hashes of the pieces this engine has uploaded or found sound on the store: checked once per engine, not at every push. */
+    private val sound = HashSet<String>()
+
+    /**
+     * Uploads the piece of [doc] unless the store already has it whole (pieces are named by their hash): a stored piece that does
+     * not open or does not match its hash (a cut upload, a broken copy) is uploaded again.
+     */
     private fun upload(space: String, doc: Document, readDocument: (Document) -> ByteArray) {
+        if (doc.sha256 in sound) return
         val path = piecePath(doc.sha256)
-        if (transport.get(path) == null) transport.put(path, ShareCrypto.sealPiece(key, space, doc.sha256, readDocument(doc)), overwrite = true)
+        val stored = transport.get(path)
+        if (stored == null || runCatching { ShareCrypto.openPiece(key, space, doc.sha256, stored) }.isFailure)
+            transport.put(path, ShareCrypto.sealPiece(key, space, doc.sha256, readDocument(doc)), overwrite = true)
+        sound += doc.sha256
     }
 
     /**
@@ -117,7 +127,7 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
 
     /**
      * Overwrites `instantane` with the shared profile's rows and [meta]'s merge state, after uploading every piece of the profile the
-     * store lacks (a phone may join before the next push); this device's own sent packets count as applied.
+     * store lacks or holds broken (a phone may join before the next push); this device's own sent packets count as applied.
      */
     fun checkpoint(state: Snapshot, meta: ShareMeta, readDocument: (Document) -> ByteArray) {
         state.documents.filter { it.profileId == meta.profileId }.distinctBy { it.sha256 }.forEach { upload(meta.space, it, readDocument) }

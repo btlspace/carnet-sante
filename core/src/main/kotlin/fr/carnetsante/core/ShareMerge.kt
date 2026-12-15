@@ -18,13 +18,16 @@ object ShareMerge {
     private class Outcome(val row: RowKey, val ops: List<ShareOp>, val fields: Fields?, val stamps: Map<String, Stamp>, val tombstone: Tombstone?, val creator: String?, val conflicts: List<ShareConflict>, val parked: List<ShareOp>)
 
     /**
-     * Applies [ops] (any order, any repetition) to [state] and [meta], every stamp observed by [clock]. The ops parked by earlier
-     * calls (sorted by stamp) are retried first, then [ops]; they are merged row by row in their order; then the vault is rebuilt
-     * and validated. Rows whose result the vault refuses (or that cannot be decoded), once retried against every row accepted,
-     * are left as they were and their ops go to quarantine; so do ops whose row or stamp is unreadable.
+     * Applies [ops] (any order, any repetition) to [state] and [meta], every stamp observed by [clock]. The ops parked and the
+     * ops quarantined by earlier calls (sorted by stamp) are retried first, then [ops]; they are merged row by row in their order;
+     * then the vault is rebuilt and validated. Rows whose result the vault refuses (or that cannot be decoded), once retried
+     * against every row accepted, are left as they were and their ops go to quarantine; so do ops whose row or stamp is unreadable.
+     * The quarantine is retried at every call (a refusal may come from a row still on its way, such as a document whose packet
+     * is missing): it holds the ops still refused, and [ShareResult.quarantined] those newly set aside.
      * An edit (`prev` set) of a row this phone neither holds nor has a tombstone for waits in `parked` until the row's create
      * arrives; so does an unseen edit of a row whose delete arrived before the row's create (its tombstone holds no create yet,
      * at most some folded edits).
+     * A delete saw an edit when the stamp it carries for that edit's field is the edit's or newer: causality is judged per field.
      * An edit of a deleted row that the deleter had seen is folded into the tombstone (last writer wins), so a later restore is complete.
      * A conflict is recorded only when this phone held a value the winning (or losing) author had not seen: an op whose `prev`
      * is our stamp or newer, or a stamp whose `prev` is the op or newer, is causal. Conflicts are a per-phone record, never withdrawn.
@@ -32,20 +35,25 @@ object ShareMerge {
      * Quarantine and parked ops are kept once each: applying the same packet again leaves [meta] as it was.
      * A document named by a record that ends live stays: its delete loses (restored conflict) and its tombstone, if any, is restored
      * with the record (deleting a record drops its unused PDF, and an unseen edit may bring the record back).
+     * A reference to a record or dossier neither here nor deleted here (its packet still missing) is never lost: a link waits in
+     * `parked` whole, and the op of a record whose `related` names it is applied without it and parked, then applied again
+     * (same stamp) at each call until the target arrives or is deleted.
      * The caller writes [ShareResult.state] to the vault WITHOUT running [ShareDiff.record] on it, or every merge is sent again.
      */
     fun apply(state: Snapshot, meta: ShareMeta, ops: List<ShareOp>, clock: ShareClock): ShareResult {
         val unreadable = ArrayList<ShareOp>()
         val byRow = LinkedHashMap<RowKey, MutableList<ShareOp>>()
-        for (op in (meta.parked.sortedBy { it.at } + ops).distinct()) {
+        for (op in ((meta.parked + meta.quarantine).sortedBy { it.at } + ops).distinct()) {
             val parsed = runCatching { RowKey.parse(op.row) to Hlc.parse(op.at) }.getOrNull()
-            if (parsed == null || (op.field == DELETE) != (op.value == null)) { unreadable += op; continue }
+            if (parsed == null || if (op.field == DELETE) seenBy(op) == null else op.value == null) { unreadable += op; continue }
             clock.observe(parsed.second)
             byRow.getOrPut(parsed.first) { ArrayList() } += op
         }
         val rows = ShareRows.of(state, meta.profileId)
-        val highest = highestStamps(meta, byRow.filter { (_, list) -> list.any { it.field == DELETE } }.keys.mapTo(HashSet()) { it.toString() })
-        val outcomes = keepAttachments(byRow.map { (row, list) -> mergeRow(row, list, rows[row], meta, highest[row.toString()].orEmpty()) }, rows, meta)
+        val held = fieldStamps(meta, byRow.filter { (_, list) -> list.any { it.field == DELETE } }.keys.mapTo(HashSet()) { it.toString() })
+        val outcomes = keepAttachments(byRow.map { (row, list) ->
+            mergeRow(row, list, rows[row] ?: ShareRows.card(state, meta.profileId, row), meta, held[row.toString()].orEmpty())
+        }, rows, meta)
 
         val accepted = ArrayList<Outcome>()
         val refused = ArrayList<Outcome>()
@@ -71,6 +79,8 @@ object ShareMerge {
             val before = refused.size
             refused.toList().forEach { o -> build(listOf(o))?.let { accepted += o; merged = it; refused -= o } }
         } while (refused.size < before)
+        val waiting = awaitTargets(accepted, meta, merged)
+        if (waiting.links.isNotEmpty()) { accepted -= waiting.links.toSet(); merged = build(emptyList()) ?: merged }
 
         val stamps = HashMap(meta.stamps)
         val tombstones = HashMap(meta.tombstones)
@@ -84,20 +94,49 @@ object ShareMerge {
             o.creator?.let { creators[row] = it }
             o.conflicts.forEach { if (known.add(Triple(it.row, it.field, it.lostAt))) fresh += it }
         }
-        val quarantined = unreadable + refused.flatMap { it.ops }
+        val quarantine = (unreadable + refused.flatMap { it.ops }).distinct()
+        val wasQuarantined = meta.quarantine.toHashSet()
+        val parked = (accepted.flatMap { it.parked } + waiting.links.flatMap { it.ops } + waiting.ops).distinct()
         val nextMeta = meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, conflicts = meta.conflicts + fresh,
-            quarantine = (meta.quarantine + quarantined).distinct(), parked = accepted.flatMap { it.parked },
-            clock = clock.latest?.toString() ?: meta.clock)
-        return ShareResult(merged, nextMeta, fresh, quarantined)
+            quarantine = quarantine, parked = parked, clock = clock.latest?.toString() ?: meta.clock)
+        return ShareResult(merged, nextMeta, fresh, quarantine.filter { it !in wasQuarantined })
     }
 
-    /** The highest stamp of each row in [wanted], read in one pass over the stamps (only rows that receive a delete need it). */
-    private fun highestStamps(meta: ShareMeta, wanted: Set<String>): Map<String, String> {
+    /** The field stamps a delete carries (its value), or null when it is not a JSON object of strings. */
+    private fun seenBy(op: ShareOp): Map<String, String>? =
+        (op.value as? JsonObject)?.mapValues { (_, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null }
+
+    /** The stamp of each field of each row in [wanted], read in one pass over the stamps (only rows that receive a delete need it). */
+    private fun fieldStamps(meta: ShareMeta, wanted: Set<String>): Map<String, Map<String, String>> {
         if (wanted.isEmpty()) return emptyMap()
-        val highest = HashMap<String, String>()
-        for ((k, s) in meta.stamps) k.substringBeforeLast('#').takeIf { it in wanted }?.let { highest.merge(it, s.at) { a, b -> maxOf(a, b) } }
-        return highest
+        val held = HashMap<String, HashMap<String, String>>()
+        for ((k, s) in meta.stamps) k.substringBeforeLast('#').takeIf { it in wanted }?.let { held.getOrPut(it) { HashMap() }[k.substringAfterLast('#')] = s.at }
+        return held
     }
+
+    /** What waits for a record or dossier still on its way: whole link rows, and the ops whose record names it in `related`. */
+    private class Waiting(val links: List<Outcome>, val ops: List<ShareOp>)
+
+    private fun awaitTargets(accepted: List<Outcome>, meta: ShareMeta, merged: Snapshot): Waiting {
+        val dead = HashSet(meta.tombstones.keys)
+        accepted.forEach { if (it.tombstone == null) dead -= it.row.toString() else dead += it.row.toString() }
+        val entries = merged.entries.mapTo(HashSet()) { it.id }
+        val dossiers = merged.dossiers.mapTo(HashSet()) { it.id }
+        fun away(kind: RowKind, id: String, here: Set<String>) = id !in here && RowKey(kind, id).toString() !in dead
+        val links = accepted.filter { o ->
+            o.row.kind == RowKind.LINK && o.fields != null &&
+                (away(RowKind.DOSSIER, o.row.id.substringBefore('+'), dossiers) || away(RowKind.ENTRY, o.row.id.substringAfter('+'), entries))
+        }
+        val ops = accepted.filter { o -> o.row.kind == RowKind.ENTRY && o.fields != null && related(o.fields).any { away(RowKind.ENTRY, it, entries) } }.flatMap { o ->
+            val name = "${o.row}#${ShareRows.ENTRY_FIELD}"
+            val at = (o.stamps[name] ?: meta.stamps[name])?.at
+            o.ops.filter { it.field == ShareRows.ENTRY_FIELD && it.at == at }
+        }
+        return Waiting(links, ops)
+    }
+
+    private fun related(fields: Fields): List<String> =
+        ((fields[ShareRows.ENTRY_FIELD] as? JsonObject)?.get("related") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
     private fun attachments(fields: Fields?): List<String> =
         ((fields?.get(ShareRows.ENTRY_FIELD) as? JsonObject)?.get("attachmentIds") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
@@ -127,11 +166,11 @@ object ShareMerge {
 
     private fun restored(row: String, deletedAt: String) = ShareConflict(row, DELETE, null, deletedAt, "", restored = true)
 
-    private fun mergeRow(key: RowKey, ops: List<ShareOp>, start: Fields?, meta: ShareMeta, highest: String): Outcome {
+    private fun mergeRow(key: RowKey, ops: List<ShareOp>, start: Fields?, meta: ShareMeta, held: Map<String, String>): Outcome {
         val row = key.toString()
         var fields: MutableMap<String, JsonElement>? = start?.let { LinkedHashMap(it) }
         var tombstone = meta.tombstones[row]
-        var top = highest
+        val local = HashMap(held)
         var creator: String? = null
         val stamps = HashMap<String, Stamp>()
         val conflicts = ArrayList<ShareConflict>()
@@ -141,11 +180,12 @@ object ShareMerge {
             val live = fields
             if (op.field == DELETE) {
                 val dead = tombstone
+                val seen = seenBy(op)!!
                 when {
-                    live != null && top > op.prev -> conflicts += restored(row, op.at)   // an edit the deleter never saw
-                    live != null -> { fields = null; tombstone = Tombstone(op.at, op.prev, live.toMap()) }
-                    dead != null -> tombstone = Tombstone(maxOf(dead.at, op.at), maxOf(dead.basis, op.prev), dead.fields)
-                    else -> tombstone = Tombstone(op.at, op.prev, emptyMap())
+                    live != null && local.any { (f, at) -> at > seen[f].orEmpty() } -> conflicts += restored(row, op.at)   // an edit the deleter never saw
+                    live != null -> { fields = null; tombstone = Tombstone(op.at, seen, live.toMap()) }
+                    dead != null -> tombstone = Tombstone(maxOf(dead.at, op.at), (dead.seen.keys + seen.keys).associateWith { maxOf(dead.seen[it].orEmpty(), seen[it].orEmpty()) }, dead.fields)
+                    else -> tombstone = Tombstone(op.at, seen, emptyMap())
                 }
                 return true
             }
@@ -155,7 +195,7 @@ object ShareMerge {
             val dead = tombstone
             val target = when {
                 live != null -> live
-                dead != null && op.prev != dead.at && op.at <= dead.basis -> {   // the deleter had seen this edit: keep it in the tombstone
+                dead != null && op.prev != dead.at && op.at <= dead.seen[op.field].orEmpty() -> {   // the deleter had seen this edit: keep it in the tombstone
                     if (cur == null || op.at > cur.at) { tombstone = dead.copy(fields = dead.fields + (op.field to value)); stamps[name] = Stamp(op.at, op.prev) }
                     if (op.prev.isEmpty() && meta.creators[row] == null) creator = Hlc.parse(op.at).device
                     return true
@@ -176,9 +216,11 @@ object ShareMerge {
                 if (cur != null && op.prev < cur.at && old != value) conflicts += ShareConflict(row, op.field, old, cur.at, op.at)
                 target[op.field] = value
                 stamps[name] = Stamp(op.at, op.prev)
-                top = maxOf(top, op.at)
+                local[op.field] = op.at
             } else if (op.at < cur.at && cur.prev < op.at && old != value) {
                 conflicts += ShareConflict(row, op.field, value, op.at, cur.at)
+            } else if (op.at == cur.at && old != value) {
+                target[op.field] = value   // the op of the current stamp again: a parked record whose `related` the vault had to trim
             }
             return true
         }
