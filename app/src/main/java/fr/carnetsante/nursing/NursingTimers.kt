@@ -58,16 +58,25 @@ object NursingTimers {
         NursingNotification.update(context, running)
     }
 
-    /** Starts timing on [side]; a timer already running is kept. */
+    /**
+     * Starts timing on [side]; a timer already running in the same carnet is kept. One left by the demo carnet gives way to the
+     * real carnet (and is dropped anyway on leaving the demo); a real one is never replaced from the demo.
+     */
     fun start(context: Context, profileId: String, demo: Boolean, side: String) {
-        if (current(context) != null) return
+        val running = current(context)
+        if (running != null && (running.demo == demo || !running.demo)) return
         write(context, RunningNursing(NursingTimer.begin(side, System.currentTimeMillis()), profileId, demo))
     }
     fun switch(context: Context) = change(context) { it.switch(System.currentTimeMillis()) }
     fun pause(context: Context) = change(context) { it.pause(System.currentTimeMillis()) }
     fun resume(context: Context) = change(context) { it.resume(System.currentTimeMillis()) }
-    /** Forgets the timer: « Annuler cette tétée », or the meal it became was saved. */
-    fun clear(context: Context) = write(context, null)
+    /** Forgets the timer: « Annuler cette tétée », or (with [startedAt], that timer only) the meal it became was saved. */
+    fun clear(context: Context, startedAt: Long? = null) {
+        val running = current(context) ?: return
+        if (startedAt == null || running.timer.startedAt == startedAt) write(context, null)
+    }
+    /** Leaving or entering the demo: the demo carnet's timer goes with it. */
+    fun clearDemo(context: Context) { if (current(context)?.demo == true) write(context, null) }
 
     private fun change(context: Context, step: (NursingTimer) -> NursingTimer) {
         val running = current(context) ?: return

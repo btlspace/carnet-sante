@@ -35,11 +35,13 @@ data class TileOption(
  * A choice made of tiles (mockup boards SaisieRepas and SaisieCouche, rule 40): two options side by side as wide tiles
  * (icon at the start), three or more as tall tiles ([columns] per row, icon above). The chosen one has a 2 dp primary frame,
  * a light primary fill, a bold label and a check in its corner: never the colour alone. [onSelect] gets the code tapped;
- * with [allowClear], tapping the chosen tile again clears the choice (an optional field).
+ * with [allowClear], tapping the chosen tile again clears the choice (an optional field); otherwise [onReselect], if given, gets
+ * the code of a chosen tile tapped again (« Plus tôt » opens its time picker again).
  */
 @Composable fun ChoiceTiles(
     options: List<TileOption>, selected: String?, onSelect: (String?) -> Unit, modifier: Modifier = Modifier,
     columns: Int = if (options.size == 2) 2 else minOf(options.size, 4), allowClear: Boolean = false,
+    onReselect: ((String) -> Unit)? = null,
 ) {
     val changed = LocalFormChanged.current
     val wide = options.size == 2
@@ -50,7 +52,7 @@ data class TileOption(
                     val chosen = option.code == selected
                     ChoiceTile(option, chosen, wide, Modifier.weight(1f).fillMaxHeight()) {
                         val next = if (chosen && allowClear) null else option.code
-                        if (next != selected) { changed(); onSelect(next) }
+                        if (next != selected) { changed(); onSelect(next) } else if (chosen) onReselect?.invoke(option.code)
                     }
                 }
                 repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }

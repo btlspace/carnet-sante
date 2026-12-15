@@ -180,6 +180,21 @@ class BabyLogTest {
         assertEquals(15, BabyLog.feeding(meal)!!.breastMinutes)
     }
 
+    @Test fun forgottenTimerStopsAtTheLimit() {
+        val t0 = 1_800_000_000_000L
+        val t = NursingTimer.begin("left", t0)
+        val later = t0 + 7 * 3_600_000L
+        assertEquals(180 * 60_000L, t.total(later), "the count stops at 3 h")
+        assertEquals(t0 + 180 * 60_000L, t.endedAt(later), "the meal ends when the limit was reached")
+        val d = t.details(later, zone)
+        assertEquals("180", d["left"])
+        val meal = Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "", t.start(zone), details = d))
+        assertEquals(180, BabyLog.feeding(meal)!!.breastMinutes)
+        val paused = NursingTimer.begin("right", t0).pause(t0 + 10 * 60_000)
+        assertEquals(t0 + 360 * 60_000L, paused.endedAt(t0 + 24 * 3_600_000L), "a timer left paused ends at most 6 h after its start")
+        Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "", paused.start(zone), details = paused.details(t0 + 24 * 3_600_000L, zone)))
+    }
+
     @Test fun recentVolumesAndMilkName() {
         val baby = Profile(name = "Zoé", birthDate = "2026-08-15")
         fun bottle(at: String, kind: String, volume: Int, milk: String? = null, name: String = "") = BabyLog.create(baby.id, ClinicalInput(Category.FEEDING, "", at,

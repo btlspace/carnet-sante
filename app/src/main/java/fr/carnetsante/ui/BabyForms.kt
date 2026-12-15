@@ -98,8 +98,9 @@ internal object BabyUi {
         listOf(TileOption("now", "Maintenant", BabyGlyphs.Clock, Tint.TEAL, supporting = Dates.time(LocalTime.now())),
             TileOption("earlier", "Plus tôt", BabyGlyphs.Earlier, Tint.GREY, supporting = earlier)),
         if (now) "now" else "earlier", { code -> if (code == "now") onNow() else picking = true },
+        // Tapping « Plus tôt » again, once chosen, changes its time.
+        onReselect = { code -> if (code == "earlier") picking = true },
     )
-    // Choosing « Plus tôt » again changes its time.
     if (picking) TimePickerDialog("Heure", at.toLocalTime(), { picking = false }) { time ->
         val day = if (time.isAfter(LocalTime.now())) today.minusDays(1) else today
         onEarlier(LocalDateTime.of(day, time)); picking = false
@@ -340,15 +341,15 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
 
 /**
  * The baby forms wired to the vault, for [prior] (an edit) or a new meal or diaper of [profileId]: what [VaultEntryForm] opens
- * for a meal or a diaper.
+ * for a meal or a diaper. [endsNursing], the start of the timer the meal comes from: that timer is forgotten once the meal is saved.
  */
 @Composable fun VaultBabyForm(prior: Entry?, category: Category, profileId: String, ui: fr.carnetsante.UiState, vm: fr.carnetsante.CarnetViewModel, onClose: () -> Unit,
-    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, onSaved: () -> Unit = {}) {
+    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, endsNursing: Long? = null) {
     val owner = prior?.profileId ?: profileId
-    val extras = fr.carnetsante.EntryExtras(profileId = owner)
+    val extras = fr.carnetsante.EntryExtras(profileId = owner, endsNursing = endsNursing)
     if (category == Category.FEEDING) FeedingForm(prior, onClose,
         recent = { kind, milk -> BabyLog.recentVolumes(ui.snapshot, owner, kind, milk) },
         milkName = { milk -> BabyLog.lastMilkName(ui.snapshot, owner, milk) }, preset = preset, presetStart = presetStart, initialType = initialType) {
-        if (vm.saveEntry(it, prior, extras)) { onSaved(); onClose() }
-    } else DiaperForm(prior, onClose) { if (vm.saveEntry(it, prior, extras)) { onSaved(); onClose() } }
+        if (vm.saveEntry(it, prior, extras)) onClose()
+    } else DiaperForm(prior, onClose) { if (vm.saveEntry(it, prior, extras)) onClose() }
 }

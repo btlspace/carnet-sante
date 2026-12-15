@@ -127,7 +127,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     var openedKey by remember { mutableStateOf<String?>(null) }
     // Baby tracking (rule 40): a meal or diaper form (with the bottle type, or filled from the timer), the timer, a list page, a visit to book.
     var babyForm by remember { mutableStateOf<Pair<Category, String?>?>(null) }
-    var finishing by remember { mutableStateOf<Pair<Map<String, String>, String>?>(null) }
+    var finishing by remember { mutableStateOf<Finishing?>(null) }
     var nursingOpen by remember { mutableStateOf(false) }
     var babyPage by remember { mutableStateOf<Category?>(null) }
     var paleBooking by remember { mutableStateOf(false) }
@@ -165,10 +165,13 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     // A widget button or an app shortcut (rule 27), once the vault is open and the widget's moods merged (not busy): its form.
     // The widget's « Ajouter des détails » opens the mood it shows; « Noter mon humeur » today's last mood, else a new one.
-    LaunchedEffect(ui.quickAction, ui.busy) {
+    LaunchedEffect(ui.quickAction, ui.busy, ui.selectedProfile, running) {
         val action = ui.quickAction ?: return@LaunchedEffect
         if (ui.busy || action == QuickAction.SEARCH || action == QuickAction.TODAY) return@LaunchedEffect
         if (action == QuickAction.MOOD && ui.snapshot.isAnimal(ui.selectedProfile)) return@LaunchedEffect
+        // The timer's notification: wait until the shell has opened the timer's profile (it consumes the action itself when the
+        // timer is gone or belongs to the other carnet).
+        if ((action == QuickAction.NURSING || action == QuickAction.NURSING_DONE) && nursing == null) return@LaunchedEffect
         vm.consumeQuick()
         when (action) {
             QuickAction.MOOD -> {
@@ -185,7 +188,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             QuickAction.NURSING_DONE -> nursing?.let { r ->
                 val now = System.currentTimeMillis()
                 fr.carnetsante.nursing.NursingTimers.pause(context)
-                finishing = r.timer.details(now, zone) to r.timer.start(zone)
+                finishing = Finishing(r.timer.details(now, zone), r.timer.start(zone), r.timer.startedAt)
             }
             else -> {}
         }
@@ -235,9 +238,10 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         onPregnancy = if (pregnancyOffered(ui)) { { addingOther = false; newPregnancy = true } } else null)
     if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
     babyForm?.let { (category, type) -> VaultBabyForm(null, category, ui.selectedProfile, ui, vm, onClose = { babyForm = null }, initialType = type) }
-    finishing?.let { (preset, start) ->
-        VaultBabyForm(null, Category.FEEDING, ui.selectedProfile, ui, vm, onClose = { finishing = null }, preset = preset, presetStart = start,
-            onSaved = { fr.carnetsante.nursing.NursingTimers.clear(context) })
+    finishing?.let { f ->
+        // The timer is forgotten by the view model once the meal is in the vault, never before (a failed save keeps it).
+        VaultBabyForm(null, Category.FEEDING, ui.selectedProfile, ui, vm, onClose = { finishing = null }, preset = f.details, presetStart = f.start,
+            endsNursing = f.startedAt)
     }
     if (nursingOpen) {
         val shown = nursing
@@ -562,6 +566,8 @@ private fun paleWhen(d: BabyLog.Diaper): String {
     }
 }
 
+/** A breastfeeding being finished: the meal form's fields and start, and the timer they come from (its start, to forget only that one). */
+data class Finishing(val details: Map<String, String>, val start: String, val startedAt: Long)
 
 /**
  * The actions of a baby's Accueil (rule 40). Tétée starts the timer on the breast to offer and shows its card; Terminer pauses
@@ -570,12 +576,16 @@ private fun paleWhen(d: BabyLog.Diaper): String {
  */
 private fun babyActions(
     ui: UiState, vm: CarnetViewModel, context: android.content.Context, zone: ZoneId, nursing: fr.carnetsante.nursing.RunningNursing?,
-    onForm: (Pair<Category, String?>) -> Unit, onFinish: (Pair<Map<String, String>, String>) -> Unit, onOpenNursing: () -> Unit,
+    onForm: (Pair<Category, String?>) -> Unit, onFinish: (Finishing) -> Unit, onOpenNursing: () -> Unit,
     onPage: (Category) -> Unit, onBook: () -> Unit,
 ): BabyActions {
     val timers = fr.carnetsante.nursing.NursingTimers
     return BabyActions(
-        onBreastfeeding = { timers.start(context, ui.selectedProfile, ui.demo, BabyLog.breastToOffer(ui.snapshot, ui.selectedProfile) ?: "left") },
+        onBreastfeeding = {
+            // A real timer is never replaced from the demo carnet: it says so rather than doing nothing.
+            if (ui.demo && timers.current(context)?.demo == false) vm.message("Une tétée est en cours dans votre carnet : terminez-la avant d'en chronométrer une dans la démo.")
+            else timers.start(context, ui.selectedProfile, ui.demo, BabyLog.breastToOffer(ui.snapshot, ui.selectedProfile) ?: "left")
+        },
         onBottle = { onForm(Category.FEEDING to "bottle") }, onDiaper = { onForm(Category.DIAPER to null) },
         onMeals = { onPage(Category.FEEDING) }, onDiapers = { onPage(Category.DIAPER) }, onOpenNursing = onOpenNursing,
         nursing = NursingActions(
@@ -584,7 +594,7 @@ private fun babyActions(
                 nursing?.let { r ->
                     val now = System.currentTimeMillis()
                     timers.pause(context)
-                    onFinish(r.timer.details(now, zone) to r.timer.start(zone))
+                    onFinish(Finishing(r.timer.details(now, zone), r.timer.start(zone), r.timer.startedAt))
                 }
             },
             onCancel = { timers.clear(context) },
