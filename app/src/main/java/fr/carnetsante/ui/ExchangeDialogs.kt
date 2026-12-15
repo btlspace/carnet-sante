@@ -129,7 +129,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
             Notice("Sauf la sauvegarde chiffrée, un fichier exporté se lit hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
         }
         "summary" -> if (profile == null) LaunchedEffect(Unit) { back() } else SummaryExportDialog(profile, ui.snapshot, ui.busy, back, onPreview = { vm.previewSummary(profile.id, it) }) { vm.exportSummary(profile.id, it); onDismiss() }
-        "journal" -> JournalExportDialog(ui.selectedProfile, profile?.name.orEmpty(), Journal.categories.toSet(), ui.busy, back, { request, format -> vm.exportJournal(request, format); onDismiss() }, back = initial == null)
+        "journal" -> JournalExportDialog(ui.selectedProfile, profile?.name.orEmpty(), (Journal.categories - BabyLog.categories), ui.busy, back, { request, format -> vm.exportJournal(request, format); onDismiss() }, back = initial == null)
         "sleep" -> {
             val zone = remember { java.time.ZoneId.systemDefault() }
             SleepDiaryExportDialog(profile?.name.orEmpty(), ui.busy,

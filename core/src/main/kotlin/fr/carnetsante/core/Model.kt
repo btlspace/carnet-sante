@@ -13,7 +13,8 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
 @Serializable enum class Category(val label: String) {
     MEASURE("Mesures"), LAB("Biologie"), TREATMENT("Traitements"), PRESCRIPTION("Ordonnances"),
     ALLERGY("Allergies"), VACCINE("Vaccins"), CONDITION("Antécédents"), FAMILY("Antécédents familiaux"), CONSULTATION("Consultations"),
-    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), INTAKE("Prises de médicaments"), OTHER("Autres ressources")
+    EXAM("Examens"), DOCUMENT("Documents"), ACTIVITY("Activité et sommeil"), MOOD("Humeur"), SLEEP("Notes de sommeil"), INTAKE("Prises de médicaments"),
+    FEEDING("Repas"), DIAPER("Couches"), OTHER("Autres ressources")
 }
 @Serializable enum class Source(val label: String) { MANUAL("Saisie personnelle"), FHIR("Import FHIR"), HEALTH_CONNECT("Health Connect") }
 /** A person, or a pet: an animal has its own medications and its own practitioners (veterinarians), apart from the people's. */
@@ -26,6 +27,8 @@ fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.te
 @Serializable data class Profile(
     val id: String = newId(), val name: String, val birthDate: String = "", val gender: String = "unknown",
     val kind: ProfileKind = ProfileKind.HUMAN, val icon: String = "", val species: String = "", val nir: String = "",
+    /** The « Suivi bébé » switch of the Profil page; null until it is touched (see [BabyLog.enabled]). */
+    val babyTracking: Boolean? = null,
 ) {
     val animal: Boolean get() = kind == ProfileKind.ANIMAL
 }

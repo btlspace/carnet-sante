@@ -54,7 +54,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .box{height:48px;border:1px solid #7C8984;border-radius:10px;background:#fff;padding:0 10px;font-size:16px;width:100%;min-width:0;text-align:right}
 </style>
 </helmet>
-<div class="s" style="width: 1100px; height: 3920px; padding: 48px">
+<div class="s" style="width: 1100px; height: 4060px; padding: 48px">
 
   <div style="display: flex; align-items: flex-end; gap: 24px; margin-bottom: 32px">
     <div style="flex: 1">
@@ -85,8 +85,8 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
       <section>
         <h2 class="sec">Pastilles de catégorie · fond et icône</h2>
         <div class="card" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px 0">
-          <div class="cat"><span class="b" style="background: #CDEFE6; color: #0B5147">Aa</span><span class="d" style="color: #14211D">Mesure, activité</span></div>
-          <div class="cat"><span class="b" style="background: #D6E7FA; color: #1D4A73">Aa</span><span class="d" style="color: #14211D">Biologie, examen</span></div>
+          <div class="cat"><span class="b" style="background: #CDEFE6; color: #0B5147">Aa</span><span class="d" style="color: #14211D">Mesure, activité, repas</span></div>
+          <div class="cat"><span class="b" style="background: #D6E7FA; color: #1D4A73">Aa</span><span class="d" style="color: #14211D">Biologie, examen, couches</span></div>
           <div class="cat"><span class="b" style="background: #E6DEF8; color: #4A3B7A">Aa</span><span class="d" style="color: #14211D">Traitement, ordonnance, sommeil</span></div>
           <div class="cat"><span class="b" style="background: #FBDAD6; color: #8C1D18">Aa</span><span class="d" style="color: #14211D">Allergie, tension, cœur</span></div>
           <div class="cat"><span class="b" style="background: #DCEDC8; color: #2E5212">Aa</span><span class="d" style="color: #14211D">Vaccin, pas, séances</span></div>
@@ -221,12 +221,13 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
         <div class="rule"><b>37</b><span>Résumé de santé : une page à montrer à un soignant, avec les allergies, les traitements en cours, les antécédents médicaux, les antécédents familiaux et les vaccins, dans cet ordre. Un antécédent familial se saisit sans date : la maladie, le membre de la famille, l'âge au diagnostic si on le connaît. Le numéro de sécurité sociale est facultatif, se saisit dans le profil d'une personne, reste dans le coffre chiffré, s'affiche masqué sur la page Profil et ne sort que dans le PDF du résumé, où une case permet de le retirer.</span></div>
         <div class="rule"><b>38</b><span>Grossesse : un antécédent en cours avec sa page de suivi. L'avancement se lit en semaines d'aménorrhée, mois et trimestre, avec le terme prévu ; sur l'Accueil, une section « Grossesse » au-dessus de « À venir ». Les étapes du suivi sont des repères calculés, rangés par trimestre : faite, rendez-vous pris, à prendre, en cours, à venir. Une étape passée sans être notée reste en encre neutre : jamais de rouille, jamais dans « À surveiller », aucun conseil. Une étape devient un rendez-vous ou se relie à un élément du carnet. « Fin de grossesse » ne demande qu'une date.</span></div>
         <div class="rule"><b>39</b><span>Cartes et papiers : chaque profil garde ses papiers administratifs (carte Vitale, carte mutuelle, attestation de droits, pièce d’identité ; pour un animal : passeport, carte d’identification, assurance) dans la section « Cartes et papiers » de la page Profil. Une carte se photographie dans l’app, cadre aux proportions d’une carte bancaire, recto puis verso facultatif : les photos ne passent jamais par la galerie et deviennent un PDF où la carte est à sa taille réelle. Une photo choisie ou un PDF s’ajoute aussi. Le menu du profil propose « Envoyer une carte » : un toucher ouvre le partage Android avec le PDF nommé « Carte Vitale – Camille Martin.pdf ». « Envoyer plusieurs papiers » en coche plusieurs. Une date « Valable jusqu’au » est facultative ; passée, la ligne dit « Validité dépassée » en encre d’alerte et le papier n’est plus coché d’office dans « Envoyer plusieurs papiers ». Les papiers restent dans le coffre et la sauvegarde, jamais dans les exports FHIR, CSV ou ZIP.</span></div>
+        <div class="rule"><b>40</b><span>Suivi bébé : un interrupteur de la page Profil (proposé avant 3 ans, allumé d'office pour un profil créé avant 1 an) ajoute les rubriques « Repas » (pastille Mesure) et « Couches » (pastille Biologie). Sur l'Accueil, « Dernier repas » et « Dernière couche » remplacent l'humeur et la nuit, et les quatre boutons deviennent Tétée, Biberon, Couche, Autre. Tétée lance aussitôt le chrono sur le sein à proposer (l'autre que la dernière fois) : carte verte en tête de l'Accueil, notification sans nom. Une couche se note d'un choix (Pipi, Selles, Les deux, Sèche), le reste est facultatif ; les couleurs s'écrivent toujours en mots, et les trois décolorées de la carte du carnet de santé (jaune pâle, beige, blanc ou gris mastic) affichent la phrase du carnet et une alerte « À surveiller » avec « Rendez-vous à prendre » et « C'est vu ». Statistiques par jour, semaine ou mois : des faits, jamais une norme ni une comparaison. Photos chiffrées dans le coffre, jamais analysées.</span></div>
       </div>
     </div>
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":3920}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":4060}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};
