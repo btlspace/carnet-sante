@@ -10,11 +10,13 @@ object ShareDiff {
     /**
      * Diffs [old] against [next] for the shared profile of [meta] and returns [meta] with the new ops appended to `pending`, the
      * stamps, tombstones and creators updated and the clock saved. Order: rows of `ShareRows.of(next)`, fields by name, deletes last.
-     * Deleting the shared profile row itself emits nothing.
+     * Deleting the shared profile row itself (and so everything under it) emits nothing: leaving the share is local.
      */
     fun record(old: Snapshot, next: Snapshot, meta: ShareMeta, clock: ShareClock): ShareMeta {
         val before = ShareRows.of(old, meta.profileId)
         val after = ShareRows.of(next, meta.profileId)
+        val profileRow = RowKey(RowKind.PROFILE, meta.profileId)
+        if (profileRow in before && profileRow !in after) return meta
         val stamps = HashMap(meta.stamps)
         val creators = HashMap(meta.creators)
         val tombstones = HashMap(meta.tombstones)
@@ -31,7 +33,8 @@ object ShareDiff {
             val was = before[key]
             if (was == null) {
                 creators[row] = meta.device
-                fields.keys.sorted().forEach { emit(row, it, fields.getValue(it), "") }
+                tombstones.remove(row)
+                fields.keys.sorted().forEach { emit(row, it, fields.getValue(it), stamps["$row#$it"]?.at.orEmpty()) }
             } else {
                 (fields.keys + was.keys).sorted().forEach { f ->
                     val value = fields[f] ?: JsonNull
@@ -40,7 +43,7 @@ object ShareDiff {
             }
         }
 
-        val removed = before.keys.filter { it !in after && !(it.kind == RowKind.PROFILE && it.id == meta.profileId) }
+        val removed = before.keys.filter { it !in after }
         if (removed.isNotEmpty()) {
             val highest = HashMap<String, String>()
             for ((k, s) in meta.stamps) highest.merge(k.substringBeforeLast('#'), s.at) { a, b -> maxOf(a, b) }

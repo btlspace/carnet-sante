@@ -76,14 +76,24 @@ class ShareDiffTest {
 
     @Test fun deletingTheSharedProfileSendsNothing() {
         val old = withEntry(record("a", "Visite"))
+        val created = ShareDiff.record(empty, old, meta(), clock()).copy(pending = emptyList())
         val next = Snapshot(profiles = listOf(Profile("b", "Lou")))
-        val out = ShareDiff.record(old, next, meta(), clock())
-        assertEquals(listOf("ENTRY/e1"), out.pending.map { it.row }.distinct())
-        assertTrue(out.pending.none { it.row == "PROFILE/a" })
-        assertNull(out.tombstones["PROFILE/a"])
-        // Only the profile row going away: no op at all.
-        val alone = ShareDiff.record(empty, Snapshot(profiles = listOf(Profile("b", "Lou"))), meta(), clock())
-        assertTrue(alone.pending.isEmpty()); assertTrue(alone.tombstones.isEmpty())
+        val out = ShareDiff.record(old, next, created, ShareClock(device, Hlc.parse(created.clock)))
+        assertTrue(out.pending.isEmpty())
+        assertEquals(created.tombstones, out.tombstones)
+        assertEquals(created.stamps, out.stamps)
+        assertEquals(created, out)
+    }
+
+    @Test fun recreatedRowDropsTombstoneAndKeepsPrev() {
+        val old = withEntry(record("a", "Visite"))
+        val created = ShareDiff.record(empty, old, meta(), clock())
+        val deleted = ShareDiff.record(old, empty, created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))
+        assertNotNull(deleted.tombstones["ENTRY/e1"])
+        val back = ShareDiff.record(empty, old, deleted.copy(pending = emptyList()), ShareClock(device, Hlc.parse(deleted.clock)))
+        assertNull(back.tombstones["ENTRY/e1"])
+        assertTrue(back.pending.isNotEmpty())
+        back.pending.forEach { assertEquals(created.stamps.getValue("ENTRY/e1#${it.field}").at, it.prev) }
     }
 
     @Test fun largeProfileProducesOneCreateBatch() {
