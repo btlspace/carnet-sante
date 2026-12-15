@@ -38,7 +38,7 @@ object BabyLog {
     val sides = listOf(Option("left", "Gauche"), Option("right", "Droit"), Option("both", "Les deux"))
     val milks = listOf(Option("formula", "Lait infantile"), Option("water", "Eau"), Option("other", "Autre"))
     val diaperContents = listOf(Option("pee", "Pipi"), Option("stool", "Selles"), Option("both", "Les deux"), Option("dry", "Sèche"))
-    val amounts = listOf(Option("little", "Un peu"), Option("normal", "Normal"), Option("lot", "Beaucoup"))
+    val amounts = listOf(Option("little", "Un peu"), Option("normal", "Normale"), Option("lot", "Beaucoup"))
     /** Stool colours: the usual ones, then the three pale ones of the booklet's colour scale, always named in words. */
     val colors = listOf(
         Option("mustard", "Jaune moutarde"), Option("golden", "Jaune d'or"), Option("green", "Vert"), Option("brown", "Marron"),
@@ -298,6 +298,23 @@ object BabyLog {
         }
     }
 
+    /**
+     * The volumes of the last bottles of that content ([kind], and [milk] for « bottle-other »), most recent first, without
+     * repeats, at most [max]: the « Volumes récents » of the meal form, offered in one touch.
+     */
+    fun recentVolumes(snapshot: Snapshot, profileId: String, kind: String, milk: String?, max: Int = 4): List<Int> =
+        feedings(snapshot, profileId).asReversed().asSequence().map { it.second }
+            .filter { it.kind == kind && (kind != "bottle-other" || (it.milk ?: "formula") == (milk ?: "formula")) }
+            .mapNotNull { it.volumeMl }.distinct().take(max).toList()
+
+    /** The name of the milk of the last bottle of [milk], « Lait 1er âge », or "" : the form fills it in again. */
+    fun lastMilkName(snapshot: Snapshot, profileId: String, milk: String): String =
+        feedings(snapshot, profileId).lastOrNull { it.second.kind == "bottle-other" && (it.second.milk ?: "formula") == milk && it.second.milkName.isNotBlank() }?.second?.milkName.orEmpty()
+
+    /** The last meal and the last diaper of a profile, for Accueil. */
+    fun lastFeeding(snapshot: Snapshot, profileId: String): Pair<Entry, Feeding>? = feedings(snapshot, profileId).lastOrNull()
+    fun lastDiaper(snapshot: Snapshot, profileId: String): Pair<Entry, Diaper>? = diapers(snapshot, profileId).lastOrNull()
+
     /** Diapers whose pale stool has not been marked seen: each raises the « À surveiller » alert, newest first. */
     fun paleAlerts(snapshot: Snapshot, profileId: String): List<Pair<Entry, Diaper>> =
         diapers(snapshot, profileId).filter { it.second.pale && it.second.seen == null }.reversed()
@@ -410,10 +427,21 @@ object BabyStats {
 data class NursingTimer(val startedAt: Long, val side: String, val leftMs: Long = 0, val rightMs: Long = 0, val runningSince: Long? = startedAt) {
     init { require(side == "left" || side == "right") }
     val paused: Boolean get() = runningSince == null
+    private val limitMs: Long get() = BabyLog.MAX_FEED_MINUTES * 60_000L
+    /** Counted time stops at [BabyLog.MAX_FEED_MINUTES] in all: a forgotten timer does not keep growing. */
     private fun settled(now: Long): NursingTimer {
         val since = runningSince ?: return this
-        val d = (now - since).coerceAtLeast(0)
+        val d = (now - since).coerceAtLeast(0).coerceAtMost((limitMs - leftMs - rightMs).coerceAtLeast(0))
         return if (side == "left") copy(leftMs = leftMs + d, runningSince = now) else copy(rightMs = rightMs + d, runningSince = now)
+    }
+    /**
+     * When the breastfeeding ended, for a timer finished at [now]: the moment it reached the limit if it ran that long, and never
+     * more than twice the limit after its start (a timer left paused for hours), so the meal stays valid.
+     */
+    fun endedAt(now: Long): Long {
+        val since = runningSince
+        val reached = if (since != null && leftMs + rightMs + (now - since) > limitMs) since + (limitMs - leftMs - rightMs).coerceAtLeast(0) else now
+        return reached.coerceIn(startedAt, startedAt + 2 * limitMs)
     }
     fun left(now: Long): Long = settled(now).leftMs
     fun right(now: Long): Long = settled(now).rightMs
@@ -428,10 +456,10 @@ data class NursingTimer(val startedAt: Long, val side: String, val leftMs: Long 
     fun details(now: Long, zone: ZoneId): Map<String, String> {
         val s = settled(now)
         fun min(ms: Long) = Math.round(ms / 60_000.0).toInt()
-        val l = min(s.leftMs.coerceAtMost(BabyLog.MAX_FEED_MINUTES * 60_000L)); val r = min(s.rightMs.coerceAtMost(BabyLog.MAX_FEED_MINUTES * 60_000L))
+        val l = min(s.leftMs); val r = min(s.rightMs)
         // Under 30 s on every breast: keep the breast the timer is on rather than defaulting to the left one.
         val side = when { l > 0 && r > 0 -> "both"; r > 0 -> "right"; l > 0 -> "left"; else -> s.side }
-        val end = java.time.Instant.ofEpochMilli(now).atZone(zone).toOffsetDateTime()
+        val end = java.time.Instant.ofEpochMilli(endedAt(now)).atZone(zone).toOffsetDateTime()
         return buildMap {
             put(BabyLog.KIND, "breast"); put(BabyLog.SIDE, side)
             if (l > 0 || side == "left") put(BabyLog.LEFT, l.toString())

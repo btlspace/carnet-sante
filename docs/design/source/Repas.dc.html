@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi › Repas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F0DDB4;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6B4500;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#D6EEE7;color:#0A4A3D}
+.st.rdv{background:#FCF1DC;color:#6B4500}
+.st.book{background:#fff;border:2px dashed #B7791F;color:#6B4500}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FCF1DC;color:#6B4500;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+
+.alert{background:#FCEBE1;border-radius:20px;margin:0 16px}
+.alert .d{color:#5C3A2A}
+.pill{height:48px;padding:0 16px;border-radius:24px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
+.lv{display:block;font-size:20px;line-height:26px;font-weight:700;white-space:nowrap}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;height:108px;padding:14px 4px 0;font-size:13px;font-weight:600;line-height:16px;text-align:center;white-space:nowrap}
+.add span.c{width:44px;height:44px;border-radius:22px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.add .u{font-size:12px;line-height:14px;font-weight:500;color:#55635E;margin-top:-4px}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+.f label em{font-style:normal;font-weight:400;color:#55635E}
+.chip{min-height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.opt{min-height:48px;padding:0 8px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.opt.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.vols .opt{font-size:14px;gap:3px;padding:0 2px;border-radius:24px}
+.vols .ck{width:16px;height:16px}
+.step{display:flex;align-items:center;gap:12px}
+.step .ib{width:56px;height:56px;border-radius:28px;border:1px solid #7C8984;background:#fff}
+.s .qty{width:112px;height:64px;border:1px solid #7C8984;border-radius:12px;background:#fff;text-align:center;font-size:32px;font-weight:700;letter-spacing:-0.01em}
+.unit{font-size:18px;font-weight:600;line-height:24px}
+.suf{position:relative}
+.s .suf .in{padding-right:52px;font-weight:600}
+.suf span{position:absolute;right:14px;top:0;height:52px;display:flex;align-items:center;font-size:15px;color:#55635E}
+.run{margin:12px 16px 0;border-radius:24px;background:#0B6B58;color:#fff;padding:10px 12px 12px}
+.run .d{color:#CDEFE6}
+.run .rb{height:48px;border-radius:24px;border:1px solid #A8DCCB;background:none;color:#fff;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.run .rb.main{background:#fff;color:#0A4A3D;border-color:#fff;padding:0 18px}
+.s .sw{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:8px 2px 6px;border:1px solid transparent;border-radius:14px;background:none;font-size:12px;line-height:15px;font-weight:500;text-align:center}
+.s .sw i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:18px;border:1px solid rgba(20,33,29,.28);flex:none}
+.s .sw.on{border-color:#0B6B58;background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#E9EFEC;font-size:14px;line-height:20px}
+.ph{width:88px;height:88px;border-radius:12px;background:#DDE4E0;display:flex;align-items:center;justify-content:center;color:#55635E;flex:none;position:relative}
+.side{flex:1;min-width:0;border-radius:20px;border:1px solid #C3CEC9;background:#fff;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;height:168px;justify-content:space-between}
+.side.on{border:2px solid #0B6B58;background:#E3F1EC;padding:15px 7px 13px}
+.side .st2{min-height:24px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600}
+.big{font-weight:700;letter-spacing:-0.02em}
+.annex{padding:16px 16px 20px;background:#E4EAE7;border-top:1px dashed #7C8984;display:flex;flex-direction:column;gap:12px}
+.annex h2{margin:0;font-size:13px;line-height:18px;font-weight:600;color:#55635E}
+.fct{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 16px}
+.fct+.fct{border-top:1px solid #E9EFEC}
+.fct .kv{font-size:20px;line-height:26px;font-weight:700;white-space:nowrap;text-align:right}
+.fct .kv small{font-size:14px;font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:16px;color:#55635E}
+.lg span{display:flex;align-items:center;gap:6px}
+svg text{font-family:'Figtree',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.dh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px 8px;font-size:14px;line-height:20px;font-weight:700}
+.dh span{font-size:13px;font-weight:400;color:#55635E}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;border-top:1px solid #E9EFEC}
+.lrow .tm{width:42px;flex:none;font-size:15px;line-height:20px;font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;border:1px solid rgba(20,33,29,.28);vertical-align:-1px;margin-right:6px}
+.peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#D6EEE7;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek .i{width:16px;height:16px;stroke-width:2.2}
+.quiet{min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:#55635E;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1810px">
+
+  <header class="bar" style="padding: 0 8px">
+    <a class="ib" href="Suivi.dc.html" aria-label="Retour au suivi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Repas</h1>
+      <div class="d">Zoé · 4 mois</div>
+    </div>
+    <a class="ib" href="Exporter.dc.html" aria-label="Exporter les repas et couches en PDF"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></a>
+    <a class="ib" href="SaisieRepas.dc.html" aria-label="Ajouter"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a>
+  </header>
+
+  <div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 4px">
+    <div class="seg" role="group" aria-label="Période"><button aria-pressed="false">Jour</button><button class="on" aria-pressed="true"><svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Semaine</button><button aria-pressed="false">Mois</button></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin: 0 -8px">
+      <button class="ib" aria-label="Semaine précédente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span class="t" style="font-size: 15px">Du lun. 7 au dim. 13 déc.</span>
+      <button class="ib" aria-label="Semaine suivante"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+  </div>
+
+  <section class="card" style="margin: 8px 16px 0" aria-label="Moyennes de la semaine">
+    <h2 class="dh" style="margin: 0">En moyenne par jour</h2>
+    <div class="fct"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px; line-height: 20px">Repas</span><span class="d" style="display: block">5,3 tétées, 2,3 biberons</span></span><span class="kv">7,6</span></div>
+    <div class="fct"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px; line-height: 20px">Bu au biberon</span><span class="d" style="display: block">maternel 76 mL, infantile 167 mL</span></span><span class="kv">243 <small>mL</small></span></div>
+    <div class="fct"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px; line-height: 20px">Temps au sein</span><span class="d" style="display: block">53 % à gauche, 47 % à droite</span></span><span class="kv">1 h 37</span></div>
+    <div class="fct"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px; line-height: 20px">Entre deux repas</span><span class="d" style="display: block">au plus 5 h 45, sam. 12</span></span><span class="kv">3 h 13</span></div>
+  </section>
+
+  <section class="card" style="margin: 12px 16px 0; padding: 14px 16px 12px">
+    <h2 class="t" style="margin: 0">La semaine, heure par heure</h2>
+    <div class="lg" style="margin: 6px 0 12px">
+      <span><svg width="4" height="14" aria-hidden="true"><rect width="4" height="14" rx="2" fill="#0B5147"/></svg>Tétée</span>
+      <span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/></svg>Biberon</span>
+      <span><svg width="18" height="12" aria-hidden="true"><rect width="18" height="12" rx="4" fill="#E9EFEC" stroke="#C3CEC9"/></svg>Plus long intervalle</span>
+    </div>
+    <svg viewBox="0 0 326 224" style="display: block; width: 326px; height: 224px" role="img" aria-label="Repas du 7 au 13 décembre, heure par heure : lun. 7 8 repas, mar. 8 8 repas, mer. 9 7 repas, jeu. 10 8 repas, ven. 11 7 repas, sam. 12 7 repas, dim. 13 8 repas. Plus long intervalle : 5 h 45, sam. 12.">
+<path d="M56.0 20V222" stroke="#E9EFEC" stroke-width="1"/>
+<text x="56.0" y="12" text-anchor="middle" style="font-size: 11px; fill: #55635E">0 h</text>
+<path d="M101.5 20V222" stroke="#E9EFEC" stroke-width="1"/>
+<text x="101.5" y="12" text-anchor="middle" style="font-size: 11px; fill: #55635E">6 h</text>
+<path d="M147.0 20V222" stroke="#E9EFEC" stroke-width="1"/>
+<text x="147.0" y="12" text-anchor="middle" style="font-size: 11px; fill: #55635E">12 h</text>
+<path d="M192.5 20V222" stroke="#E9EFEC" stroke-width="1"/>
+<text x="192.5" y="12" text-anchor="middle" style="font-size: 11px; fill: #55635E">18 h</text>
+<path d="M238.0 20V222" stroke="#E9EFEC" stroke-width="1"/>
+<text x="286.0" y="12" text-anchor="end" style="font-size: 11px; fill: #55635E">repas</text>
+<text x="324.0" y="12" text-anchor="end" style="font-size: 11px; fill: #55635E">mL</text>
+<rect x="61.3" y="169" width="35.6" height="22" rx="4" fill="#E9EFEC"/>
+<text x="79.1" y="184.0" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #14211D">5 h 45</text>
+<text x="0" y="44.0" style="font-size: 12px; fill: #14211D">lun. 7</text>
+<rect x="59.1" y="32.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="83.1" y="32.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="109.7" cy="40.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="131.1" y="32.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="157.1" cy="40.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="179.1" y="32.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="203.1" y="32.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="228.5" cy="40.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<text x="286.0" y="44.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">8</text>
+<text x="324.0" y="44.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">300</text>
+<text x="0" y="72.0" style="font-size: 12px; fill: #14211D">mar. 8</text>
+<rect x="67.9" y="60.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="91.9" y="60.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="117.3" cy="68.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="139.3" y="60.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="162.7" y="60.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="188.7" cy="68.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="210.1" y="60.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="232.2" y="60.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<text x="286.0" y="72.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">8</text>
+<text x="324.0" y="72.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">210</text>
+<text x="0" y="100.0" style="font-size: 12px; fill: #14211D">mer. 9</text>
+<rect x="74.2" y="88.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="98.9" y="88.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="124.2" cy="96.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="146.3" y="88.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="172.3" cy="96.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="193.7" y="88.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="217.0" y="88.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<text x="286.0" y="100.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">7</text>
+<text x="324.0" y="100.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">200</text>
+<text x="0" y="128.0" style="font-size: 12px; fill: #14211D">jeu. 10</text>
+<rect x="58.4" y="116.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="82.4" y="116.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="109.1" cy="124.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="130.5" y="116.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="154.5" y="116.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="179.9" cy="124.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="201.9" y="116.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="225.9" y="116.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<text x="286.0" y="128.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">8</text>
+<text x="324.0" y="128.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">240</text>
+<text x="0" y="156.0" style="font-size: 12px; fill: #14211D">ven. 11</text>
+<rect x="67.3" y="144.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="91.3" y="144.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="116.7" cy="152.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="138.7" y="144.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="164.1" cy="152.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="185.4" y="144.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="209.5" y="144.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<text x="286.0" y="156.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">7</text>
+<text x="324.0" y="156.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">210</text>
+<text x="0" y="184.0" style="font-size: 12px; fill: #14211D">sam. 12</text>
+<rect x="55.3" y="172.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="98.9" y="172.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="123.0" cy="180.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="144.4" y="172.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="167.8" y="172.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="193.8" cy="180.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="215.1" y="172.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<text x="286.0" y="184.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">7</text>
+<text x="324.0" y="184.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">210</text>
+<text x="0" y="212.0" style="font-size: 12px; fill: #14211D">dim. 13</text>
+<rect x="60.3" y="200.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="85.0" y="200.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="111.0" cy="208.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="136.7" y="200.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<circle cx="163.7" cy="208.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<circle cx="187.9" cy="208.0" r="4.5" fill="#fff" stroke="#0B5147" stroke-width="2"/>
+<rect x="211.7" y="200.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<rect x="233.5" y="200.0" width="4" height="16" rx="2" fill="#0B5147"/>
+<text x="286.0" y="212.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">8</text>
+<text x="324.0" y="212.0" text-anchor="end" style="font-size: 13px; font-weight: 600; fill: #14211D">330</text>
+</svg>
+  </section>
+
+  <section class="card" style="margin: 12px 16px 0; padding: 14px 16px 12px">
+    <h2 class="t" style="margin: 0">Volume bu au biberon</h2>
+    <div class="d" style="margin-bottom: 8px">mL par jour, tous laits confondus</div>
+    <svg viewBox="0 0 326 132" style="display: block; width: 326px; height: 132px" role="img" aria-label="Volume bu au biberon par jour, en millilitres : 300, 210, 200, 240, 210, 210, 330">
+<path d="M11.3 110V45.0a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V110Z" fill="#2E8B77"/>
+<text x="23.3" y="36.0" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: #14211D">300</text>
+<text x="23.3" y="127" text-anchor="middle" style="font-size: 11px; fill: #55635E">lun.</text>
+<path d="M57.9 110V65.7a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V110Z" fill="#2E8B77"/>
+<text x="69.9" y="56.7" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: #14211D">210</text>
+<text x="69.9" y="127" text-anchor="middle" style="font-size: 11px; fill: #55635E">mar.</text>
+<path d="M104.4 110V68.0a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V110Z" fill="#2E8B77"/>
+<text x="116.4" y="59.0" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: #14211D">200</text>
+<text x="116.4" y="127" text-anchor="middle" style="font-size: 11px; fill: #55635E">mer.</text>
+<path d="M151.0 110V58.8a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V110Z" fill="#2E8B77"/>
+<text x="163.0" y="49.8" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: #14211D">240</text>
+<text x="163.0" y="127" text-anchor="middle" style="font-size: 11px; fill: #55635E">jeu.</text>
+<path d="M197.6 110V65.7a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V110Z" fill="#2E8B77"/>
+<text x="209.6" y="56.7" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: #14211D">210</text>
+<text x="209.6" y="127" text-anchor="middle" style="font-size: 11px; fill: #55635E">ven.</text>
+<path d="M244.1 110V65.7a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V110Z" fill="#2E8B77"/>
+<text x="256.1" y="56.7" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: #14211D">210</text>
+<text x="256.1" y="127" text-anchor="middle" style="font-size: 11px; fill: #55635E">sam.</text>
+<path d="M290.7 110V38.1a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V110Z" fill="#2E8B77"/>
+<text x="302.7" y="29.1" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: #14211D">330</text>
+<text x="302.7" y="127" text-anchor="middle" style="font-size: 11px; fill: #55635E">dim.</text>
+<path d="M0 110.5H326" stroke="#C3CEC9" stroke-width="1"/>
+</svg>
+  </section>
+
+  <h2 class="sec">Tous les repas</h2>
+  <div style="position: relative">
+    <section class="card" style="margin: 0 16px" aria-label="Repas du dimanche 13 décembre">
+      <h3 class="dh" style="margin: 0">Dimanche 13 décembre <span>8 repas · 330 mL</span></h3>
+      <a class="lrow" href="#"><span class="tm">23:40</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Tétée · 13 min</span><span class="d" style="display: block">Gauche 7 min, droit 6 min</span></span></a><a class="lrow" href="#"><span class="tm">20:48</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Tétée · 18 min</span><span class="d" style="display: block">Gauche 10 min, droit 8 min</span></span></a><a class="lrow" href="#"><span class="tm">17:24</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8"/><path d="M9 2v2.8a4 4 0 0 1-1 2.6L7 8.6a4 4 0 0 0-1 2.6V20a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8.8a4 4 0 0 0-1-2.6L16 7.4a4 4 0 0 1-1-2.6V2"/><path d="M6 14h12"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Biberon · 120 mL</span><span class="d" style="display: block">Lait infantile · lait 1er âge</span></span></a><a class="lrow" href="#"><span class="tm">14:12</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8"/><path d="M9 2v2.8a4 4 0 0 1-1 2.6L7 8.6a4 4 0 0 0-1 2.6V20a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8.8a4 4 0 0 0-1-2.6L16 7.4a4 4 0 0 1-1-2.6V2"/><path d="M6 14h12"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Biberon · 90 mL</span><span class="d" style="display: block">Lait maternel</span></span></a><a class="lrow" href="#"><span class="tm">10:54</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Tétée · 22 min</span><span class="d" style="display: block">Gauche 12 min, droit 10 min</span></span></a><a class="lrow" href="#"><span class="tm">07:15</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8"/><path d="M9 2v2.8a4 4 0 0 1-1 2.6L7 8.6a4 4 0 0 0-1 2.6V20a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8.8a4 4 0 0 0-1-2.6L16 7.4a4 4 0 0 1-1-2.6V2"/><path d="M6 14h12"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Biberon · 120 mL</span><span class="d" style="display: block">Lait infantile · lait 1er âge</span></span></a><a class="lrow" href="#"><span class="tm">04:05</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Tétée · 11 min</span><span class="d" style="display: block">Sein gauche</span></span></a><a class="lrow" href="#"><span class="tm">00:50</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Tétée · 17 min</span><span class="d" style="display: block">Gauche 9 min, droit 8 min</span></span></a>
+    </section>
+    <section class="card" style="margin: 12px 16px 24px" aria-label="Repas du samedi 12 décembre">
+      <h3 class="dh" style="margin: 0">Samedi 12 décembre <span>7 repas · 210 mL</span></h3>
+      <a class="lrow" href="#"><span class="tm">21:15</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Tétée · 23 min</span><span class="d" style="display: block">Gauche 13 min, droit 10 min</span></span></a><a class="lrow" href="#"><span class="tm">18:10</span><span class="chipi" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8"/><path d="M9 2v2.8a4 4 0 0 1-1 2.6L7 8.6a4 4 0 0 0-1 2.6V20a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8.8a4 4 0 0 0-1-2.6L16 7.4a4 4 0 0 1-1-2.6V2"/><path d="M6 14h12"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Biberon · 90 mL</span><span class="d" style="display: block">Lait maternel</span></span></a>
+    </section>
+    <button class="peek" style="top: 64px" aria-label="Aller à une date"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></button>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1810}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

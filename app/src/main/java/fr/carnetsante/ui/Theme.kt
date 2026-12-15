@@ -115,6 +115,14 @@ private fun Category.hue(): Hue = when (this) {
     Category.DOCUMENT, Category.OTHER, Category.INTAKE -> Hue.GREY
 }
 
+/** The tints of the choice tiles' discs (mockup boards SaisieRepas and SaisieCouche, rule 40): the category hues by name, never a new colour. Rose is the red of allergies. */
+enum class Tint { TEAL, BLUE, VIOLET, ROSE, AMBER, GREY }
+
+@Composable @ReadOnlyComposable fun Tint.tone(): Tone {
+    val hue = when (this) { Tint.TEAL -> Hue.TEAL; Tint.BLUE -> Hue.BLUE; Tint.VIOLET -> Hue.VIOLET; Tint.ROSE -> Hue.RED; Tint.AMBER -> Hue.AMBER; Tint.GREY -> Hue.GREY }
+    return if (LocalDarkTheme.current) hue.dark else hue.light
+}
+
 /** Badge colours of a category. Intakes wear those of the treatment row of « L'essentiel » (neutral container, primary icon): never the violet of sleep. */
 @Composable @ReadOnlyComposable fun Category.tone(): Tone = when {
     this == Category.INTAKE -> MaterialTheme.colorScheme.let { Tone(it.surfaceContainerHigh, it.primary) }

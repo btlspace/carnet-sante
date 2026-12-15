@@ -31,9 +31,27 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .ic{width:52px;height:52px;border-radius:26px;border:1px solid #DCE4E0;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;padding:0}
 .ic.on{border:2px solid #0B6B58;background:#D6EEE7}
 .note{border-radius:12px;background:#EAF1EE;padding:12px 14px;font-size:14px;line-height:20px}
+/* Tuiles de choix illustrées (règle 41) */
+.tg{display:grid;gap:8px}
+.tg2{grid-template-columns:repeat(2,minmax(0,1fr))}.tg3{grid-template-columns:repeat(3,minmax(0,1fr))}.tg4{grid-template-columns:repeat(4,minmax(0,1fr))}.tg5{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.s .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:88px;padding:10px 6px 8px;border:1px solid #7C8984;border-radius:14px;background:#fff;color:#14211D;font-family:inherit;font-size:13px;line-height:16px;font-weight:400;text-align:center;text-decoration:none;height:auto;white-space:normal}
+.s .tl .p{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.s .tl .gi{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.s .tl.on{border:2px solid #0B6B58;background:#E3F1EC;color:#0A4A3D;font-weight:700;padding:9px 5px 7px}
+.s .tl .k{position:absolute;top:4px;right:4px;width:16px;height:16px;border-radius:8px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center}
+.s .tl .k .gi{width:10px;height:10px;stroke-width:3.4}
+.s .tl.h{flex-direction:row;align-items:center;gap:8px;min-height:64px;padding:0 10px;text-align:left;font-size:15px;line-height:20px}
+.s .tl.h.on{padding:0 9px}
+.s .tl.h .k{top:6px;right:6px;width:18px;height:18px;border-radius:9px}
+.s .tl.h .k .gi{width:12px;height:12px;stroke-width:3}
+.s .tl small{display:block;font-size:13px;line-height:16px;font-weight:400;color:#55635E}
+.s .tg5 .tl{font-size:12px;line-height:15px;padding-left:1px;padding-right:1px}
+.s .tg5 .tl.on{padding-left:0;padding-right:0}
+.s .tl.on.warn{border-color:#B3400E;background:#FCEBE1;color:#8A2F08}
+.s .tl.warn .k{background:#B3400E}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 844px">
+<div class="s" style="width: 390px; height: 854px">
 
   <header class="bar">
     <a class="ib" href="Main.dc.html" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
@@ -47,10 +65,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
       <span><span style="display: block; font-size: 20px; line-height: 26px; font-weight: 700">Filou</span><span class="d" style="font-size: 14px">Chat · 4 ans</span></span>
     </div>
 
-    <div class="seg" role="group" aria-label="Type de profil">
-      <button aria-pressed="false">Personne</button>
-      <button class="on" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Animal</button>
-    </div>
+    <div role="group" class="tg tg2"><button class="tl h" aria-pressed="false"><span class="p" style="background: #CDEFE6; color: #0B5147"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.500"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>Personne</button><button class="tl h on" aria-pressed="true"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.500a3.500 3.500 0 0 1-6.840 1.045Q6.520 17.480 4.460 16.840A3.500 3.500 0 0 1 5.500 10Z"/></svg></span>Animal<span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button></div>
     <p class="d" style="margin: -4px 0 0">Un animal a ses propres médicaments et ses propres soignants (vétérinaires, cliniques), séparés de ceux des personnes.</p>
 
     <div class="f"><label for="nom">Nom</label><input class="in" id="nom" value="Filou"></div>
@@ -76,7 +91,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":854}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};

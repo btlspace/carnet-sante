@@ -29,7 +29,7 @@ data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: Str
  * [pregnancyStep] (pregnancy id, step code) notes the saved entry as the appointment of that step of the follow-up.
  */
 data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null,
-    val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null)
+    val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null, val endsNursing: Long? = null)
 /** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
 fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
@@ -131,7 +131,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     val repo = try { openVault(secret, demoOn, seed = demoOn && !demo.seeded) } catch (e: CancellationException) { secret.fill(0); throw e } catch (e: Exception) {
                         secret.fill(0)
                         // A demo that cannot open must not keep the real carnet out of reach: the next unlock opens it.
-                        if (demoOn) withContext(NonCancellable + Dispatchers.IO) { demo.set(false); keys.deleteDemo() }
+                        if (demoOn) withContext(NonCancellable + Dispatchers.IO) { demo.set(false); dropDemo() }
                         throw e
                     }
                     if (expected != epoch) { secret.fill(0); repo.close(); return@withLock }
@@ -144,7 +144,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
                     mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn)
                     observe(repo)
-                    withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) keys.deleteDemo() }
+                    withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) dropDemo() }
                     opened = true
                 }
             } catch (e: CancellationException) { throw e }
@@ -272,6 +272,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) { repo.close(); throw e }
         return repo
     }
+    /** Erases the demo carnet, and the breastfeeding timer started in it. */
+    private fun dropDemo() { keys.deleteDemo(); fr.carnetsante.nursing.NursingTimers.clearDemo(context) }
     /** « Essayer avec des données fictives »: the real vault is closed untouched and a new demo carnet opens in its place. */
     fun startDemo() = switchVault(demoOn = true)
     /** « Quitter la démo »: the demo carnet is erased, the real one opens again, and the tour starts over. */
@@ -296,7 +298,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                             collector?.cancel()
                             val prior = repository; repository = null; prior?.close()
                             // A demo starts afresh, and quitting leaves nothing of it behind.
-                            withContext(Dispatchers.IO) { keys.deleteDemo(); demo.set(demoOn) }
+                            withContext(Dispatchers.IO) { dropDemo(); demo.set(demoOn) }
                         }
                         val repo = openVault(key, demoOn, seed = true).also { opened = it }
                         if (expected != epoch) return@withLock
@@ -323,7 +325,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
             // Nothing is open any more: the next unlock opens the real carnet.
             if (failed) {
-                withContext(NonCancellable + Dispatchers.IO) { demo.set(false); keys.deleteDemo() }
+                withContext(NonCancellable + Dispatchers.IO) { demo.set(false); dropDemo() }
                 lock()
                 message(if (demoOn) "La démo n'a pas pu s'ouvrir. Votre carnet est intact : déverrouillez-le." else "La démo n'a pas pu se fermer. Déverrouillez le carnet pour continuer.")
             }
@@ -373,7 +375,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         markChanged()
         mutableUi.update { it.copy(selectedProfile = profile.id) }
     }
-    fun deleteProfile(id: String) = runTask("Suppression…", { "Profil supprimé" }) { it.update { s -> s.deleteProfile(id) }; markChanged() }
+    fun deleteProfile(id: String) = runTask("Suppression…", { "Profil supprimé" }) {
+        it.update { s -> s.deleteProfile(id) }; markChanged()
+        fr.carnetsante.nursing.NursingTimers.clearProfile(context, id, it.demo)
+    }
     /**
      * Saves an entry with its [extras]. Returns false, with a message, when another operation is still running: nothing is
      * saved and the form's PDFs stay in [UiState.formPdfs], so the form can stay open and save again.
@@ -411,6 +416,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             revised
         } finally { extras.pdfs.forEach { it.bytes.fill(0) } }
         markChanged()
+        // The breastfeeding timer this meal comes from, once the meal is in the vault (a failed save keeps it to try again).
+        extras.endsNursing?.let { fr.carnetsante.nursing.NursingTimers.clear(context, startedAt = it) }
         // An answer given in the app removes the reminder still shown for that dose.
         if (entry.category == Category.INTAKE && !repo.demo) Journal.details(entry)["scheduled"]?.let { at ->
             Journal.treatment(repo.state.value, entry)?.let { treatment ->
@@ -435,6 +442,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val pdfs = ui.value.formPdfs
         mutableUi.update { it.copy(formPdfs = emptyList()) }
         pdfs.forEach { it.bytes.fill(0) }
+    }
+    /**
+     * « C'est vu » on a pale-stool alert (rule 40): only the local mark changes, so a diaper imported from another carnet keeps its
+     * source and can be acknowledged too.
+     */
+    fun markPaleSeen(entryId: String) = runTask(done = { "C'est noté" }) { repo ->
+        val entry = repo.state.value.entries.find { it.id == entryId && it.active } ?: throw IllegalArgumentException("Élément introuvable.")
+        repo.saveEntry(BabyLog.markSeen(entry, java.time.OffsetDateTime.now()), emptyList(), null, null)
+        markChanged()
     }
     /** Attaches the PDF at [uri] to the stored entry [entryId], from its detail. */
     fun attachTo(entryId: String, uri: Uri) = if (ui.value.demo) message(DemoLimits.IMPORT) else runTask("Ajout du PDF…", { "PDF joint" }) { repo ->

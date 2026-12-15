@@ -43,6 +43,10 @@
    "name": "Grossesse"
   },
   {
+   "id": "bebe",
+   "name": "Suivi bébé"
+  },
+  {
    "id": "export",
    "name": "Exporter et partager"
   },
@@ -96,7 +100,7 @@
    "x": 940,
    "y": 0,
    "w": 390,
-   "h": 844,
+   "h": 854,
    "title": "Profil animal et icône",
    "is_interactive": true,
    "radius": 28,
@@ -206,7 +210,7 @@
    "x": 1410,
    "y": 4910,
    "w": 390,
-   "h": 1380,
+   "h": 1416,
    "title": "Saisie d'une allergie",
    "is_interactive": true,
    "radius": 28,
@@ -216,7 +220,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 3920,
+   "h": 4870,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -334,7 +338,7 @@
    "x": 940,
    "y": 1820,
    "w": 390,
-   "h": 1560,
+   "h": 1622,
    "title": "Saisie d'un rendez-vous",
    "is_interactive": true,
    "radius": 28,
@@ -434,7 +438,7 @@
    "x": 1410,
    "y": 1820,
    "w": 390,
-   "h": 1280,
+   "h": 1343,
    "title": "Saisie d'un rendez-vous à prendre",
    "is_interactive": true,
    "radius": 28,
@@ -504,7 +508,7 @@
    "x": 470,
    "y": 0,
    "w": 390,
-   "h": 1690,
+   "h": 1694,
    "title": "Ma nuit : carnet du sommeil",
    "is_interactive": true,
    "radius": 28,
@@ -635,6 +639,76 @@
    "is_interactive": true,
    "radius": 28,
    "page": "profils"
+  },
+  "AccueilBebe.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 924,
+   "title": "Accueil, profil bébé (tétée en cours)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "AccueilBebeSombre.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 974,
+   "title": "Accueil bébé, sombre : au repos, selles décolorées",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "TeteeEnCours.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1098,
+   "title": "Tétée en cours (chrono, puis notification)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "SaisieRepas.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1388,
+   "title": "Saisie d'un repas (biberon, variante tétée)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "SaisieCouche.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1670,
+   "title": "Saisie d'une couche",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "Repas.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1810,
+   "title": "Suivi › Repas (semaine)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "Couches.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 1666,
+   "title": "Suivi › Couches (semaine)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
   }
  },
  "order": [
@@ -696,7 +770,14 @@
   "Systeme.dc.html",
   "PapierAjouter.dc.html",
   "PapierPhoto.dc.html",
-  "PapierEnvoyer.dc.html"
+  "PapierEnvoyer.dc.html",
+  "AccueilBebe.dc.html",
+  "AccueilBebeSombre.dc.html",
+  "TeteeEnCours.dc.html",
+  "SaisieRepas.dc.html",
+  "SaisieCouche.dc.html",
+  "Repas.dc.html",
+  "Couches.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -986,6 +1067,32 @@
    "size": "m",
    "page": "profils",
    "text": "15 déc. 2026, demande du mainteneur : rattacher des papiers à un profil (carte Vitale, carte mutuelle…) pour les envoyer vite, à une pharmacie par exemple. Deux chemins : le nom en haut de l'écran › « Envoyer une carte » (deux touchers jusqu'au partage Android), ou Profil › « Cartes et papiers » pour ajouter, ouvrir, renommer, supprimer ou envoyer plusieurs papiers. La photo se prend dans l'app (règle 39) et devient un PDF à taille réelle, prêt à imprimer comme une photocopie recto verso."
+  },
+  "t-bebe-0": {
+   "x": 0,
+   "y": -300,
+   "text": "Suivi bébé : repas et couches",
+   "kind": "title1",
+   "maxW": 3200,
+   "page": "bebe"
+  },
+  "n-bebe": {
+   "x": 3290,
+   "y": 0,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "15 déc. 2026 : suivre les repas (tétée, biberon ; volumes, heures, statistiques jour, semaine, mois) et les couches (pipi, selles, couleur, quantité, heures, notes, photos), à la manière de May. Règle 40. Choix validé : selles décolorées = phrase du carnet de santé + alerte « À surveiller » (Rendez-vous à prendre, C'est vu). Passe de design du soir (impeccable). Accueil : le temps écoulé depuis le début du dernier repas devient la valeur vedette ; la carte de tétée et l'écran du chrono montrent les mêmes durées ; « Passer à droite » dit ce que fait le bouton. Chrono : Pause et Terminer en bas de l'écran, « Annuler cette tétée » à part et avec confirmation, plus de croix dans la barre. Repas : Type (Tétée, Biberon) puis Contenu (lait maternel, lait infantile, eau, autre), volumes récents en un toucher. Couche : un choix parmi quatre, puis des sections facultatives. Statistiques : les moyennes en lignes, puis « heure par heure », une ligne par jour avec ses totaux et le plus long intervalle ; listes groupées par jour, avec le sélecteur de date (règle 26). Tous les chiffres viennent de la même semaine d'exemple (Zoé, 4 mois). Retour du 15 déc. au soir (« du texte brut, ce n'est pas très parlant ») : dans les deux formulaires, chaque choix devient une tuile avec une icône d'illustration dans une pastille teintée (teintes des catégories du système) ; le choix retenu garde son cadre vert et sa coche. Choix du designer à confirmer : le regroupement Type et Contenu (les données ne changent pas), « heure par heure » à la place des barres empilées. Restent à dessiner : l'interrupteur « Suivi bébé » sur la planche Profil, le chrono en sombre. Un encadré en pointillés sous une planche montre une variante ou ce qui se passe hors de l'app. Plan complet : document « Suivi bébé : repas et couches »."
+  },
+  "n-tuiles": {
+   "x": 1180,
+   "y": 1340,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "systeme",
+   "text": "15 déc. 2026 au soir : règle 41. Après le retour « du texte brut, ce n'est pas très parlant », tous les choix à options fixes des formulaires deviennent des tuiles illustrées : allergie, grossesse, nuit, prise, rendez-vous (pris et à prendre), fiche de soignant, traitement, papier, nouveau profil, repas et couche du bébé. Restent en texte : oui ou non (antécédent familial), précision d'une date, réglages, unités. Les icônes et les scripts sont dans les fichiers du projet (suivi-bebe/maquette : glyphs.py, forms.py)."
   }
  },
  "designSystems": []

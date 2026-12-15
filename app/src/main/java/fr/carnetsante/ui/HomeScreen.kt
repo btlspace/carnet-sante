@@ -65,7 +65,11 @@ data class HomeModel(val greeting: String, val date: String, val alerts: List<Ho
     /** The medications named by « Noter une prise » (rule 35); without any, the row is absent and « Ajouter » keeps « Prise ». */
     val quickIntakes: List<String> = emptyList(),
     /** The ongoing pregnancy of the profile (rule 38): its section sits above « À venir ». */
-    val pregnancy: PregnancyHome? = null)
+    val pregnancy: PregnancyHome? = null,
+    /** A baby's day (rule 40): its two rows replace the mood and the night, its four buttons those of « Ajouter ». */
+    val baby: BabyHome? = null,
+    /** The breastfeeding being timed for this profile: its green card heads the page. */
+    val nursing: fr.carnetsante.nursing.RunningNursing? = null)
 
 /** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Ajouter des détails ». */
 data class NotedMood(val level: Int, val time: String)
@@ -74,7 +78,8 @@ data class NotedMood(val level: Int, val time: String)
 class HomeActions(val onAlert: (HomeAlert) -> Unit, val onAllowNotifications: () -> Unit, val onBackupLater: () -> Unit,
     val onAnswer: (Dose, String) -> Unit, val onOpenEntry: (String) -> Unit, val onMood: (Int) -> Unit, val onNightNote: () -> Unit,
     val onAddIntake: () -> Unit, val onAddMeasure: () -> Unit, val onAddDocument: () -> Unit, val onAddOther: () -> Unit,
-    val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {}, val onAddAppointment: () -> Unit = {})
+    val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {}, val onAddAppointment: () -> Unit = {},
+    val baby: BabyActions = BabyActions())
 
 /** The model of Accueil for [profileId] at [now]: greeting, today's doses, moods and night, around [alerts] and [tiles] computed once a day. */
 private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime, zone: ZoneId, backup: BackupState, alerts: List<HomeAlert>, tiles: List<HomeTile>): HomeModel {
@@ -83,15 +88,18 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     // Intakes of today that answer none of today's doses: written by hand, or for another day's dose.
     val answers = doses.mapNotNull { it.intake?.id }.toSet()
     val oneOffs = JournalData.intakes(snapshot, profileId).filter { it.id !in answers && Periods.localDay(it.date, zone) == today }
-    val daily = HomeData.daily(snapshot, profileId)
+    val baby = BabyHomeData.of(snapshot, profileId, today, zone)
+    val daily = HomeData.daily(snapshot, profileId) && baby == null
+    val name = snapshot.profiles.find { it.id == profileId }?.name.orEmpty()
     return HomeModel(
-        greeting = HomeData.greeting(snapshot.profiles.find { it.id == profileId }?.name.orEmpty()), date = HomeData.dateLine(today),
+        greeting = if (baby != null) BabyHomeData.title(name) else HomeData.greeting(name), date = HomeData.dateLine(today),
         alerts = alerts, doses = doses, oneOffs = oneOffs,
         moods = JournalData.moodsOn(snapshot, profileId, today, zone), night = Sleep.night(snapshot, profileId, today, zone), wakeDate = today,
         tiles = tiles, now = now, showMood = daily, showNight = daily, backup = backup,
         appointments = Appointments.upcoming(snapshot, profileId, today, zone),
         quickIntakes = QuickIntakes.list(snapshot, profileId, today).map { it.name },
         pregnancy = PregnancyUi.home(snapshot, profileId, today, zone),
+        baby = baby,
     )
 }
 
@@ -117,6 +125,22 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     var editing by remember { mutableStateOf<Entry?>(null) }
     var newMood by remember { mutableStateOf(false) }
     var openedKey by remember { mutableStateOf<String?>(null) }
+    // Baby tracking (rule 40): a meal or diaper form (with the bottle type, or filled from the timer), the timer, a list page, a visit to book.
+    var babyForm by remember { mutableStateOf<Pair<Category, String?>?>(null) }
+    var finishing by remember { mutableStateOf<Finishing?>(null) }
+    var nursingOpen by remember { mutableStateOf(false) }
+    var babyPage by remember { mutableStateOf<Category?>(null) }
+    var paleBooking by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val running by remember(context) { fr.carnetsante.nursing.NursingTimers.state(context) }.collectAsStateWithLifecycle()
+    // The timer belongs to one profile of one carnet: another profile, or the demo, shows nothing of it.
+    val nursing = running?.takeIf { it.profileId == ui.selectedProfile && it.demo == ui.demo }
+    // A timer of this carnet whose profile is gone (deleted, or a backup restored) could never be finished: it is dropped.
+    LaunchedEffect(running, ui.snapshot.profiles, ui.demo) {
+        val r = running ?: return@LaunchedEffect
+        if (r.demo == ui.demo && ui.snapshot.profiles.isNotEmpty() && ui.snapshot.profiles.none { it.id == r.profileId })
+            fr.carnetsante.nursing.NursingTimers.clear(context, startedAt = r.timer.startedAt)
+    }
     // The export of the bar opens on the PDF; the backup alert on the encrypted backup.
     var exportFormat by remember { mutableStateOf<String?>(null) }
     val zone = ZoneId.systemDefault()
@@ -147,10 +171,13 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     // A widget button or an app shortcut (rule 27), once the vault is open and the widget's moods merged (not busy): its form.
     // The widget's « Ajouter des détails » opens the mood it shows; « Noter mon humeur » today's last mood, else a new one.
-    LaunchedEffect(ui.quickAction, ui.busy) {
+    LaunchedEffect(ui.quickAction, ui.busy, ui.selectedProfile, running) {
         val action = ui.quickAction ?: return@LaunchedEffect
         if (ui.busy || action == QuickAction.SEARCH || action == QuickAction.TODAY) return@LaunchedEffect
         if (action == QuickAction.MOOD && ui.snapshot.isAnimal(ui.selectedProfile)) return@LaunchedEffect
+        // The timer's notification: wait until the shell has opened the timer's profile (it consumes the action itself when the
+        // timer is gone or belongs to the other carnet).
+        if ((action == QuickAction.NURSING || action == QuickAction.NURSING_DONE) && nursing == null) return@LaunchedEffect
         vm.consumeQuick()
         when (action) {
             QuickAction.MOOD -> {
@@ -163,6 +190,12 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             QuickAction.MEASURE -> addingMeasure = true
             QuickAction.INTAKE -> newIntake = true
             QuickAction.DOCUMENT -> onPick("pdf")
+            QuickAction.NURSING -> if (nursing != null) nursingOpen = true
+            QuickAction.NURSING_DONE -> nursing?.let { r ->
+                val now = System.currentTimeMillis()
+                fr.carnetsante.nursing.NursingTimers.pause(context)
+                finishing = Finishing(r.timer.details(now, zone), r.timer.start(zone), r.timer.startedAt)
+            }
             else -> {}
         }
     }
@@ -174,6 +207,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 is HomeAlert.Booster -> detailId = alert.due.entry.id
                 HomeAlert.NotificationsOff -> onAllowNotifications()
                 is HomeAlert.Backup -> exportFormat = "backup"
+                is HomeAlert.PaleStool -> detailId = alert.entry.id
             }
         },
         onAllowNotifications = onAllowNotifications, onBackupLater = vm::snoozeBackup,
@@ -188,10 +222,12 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { addingOther = true }, onAddAppointment = { newAppointment = true },
         onTile = onOpenSeries, onAllTracking = onTracking,
         onMoodDetails = { saved?.let { editing = it; noted = null } },
+        baby = babyActions(ui, vm, context, zone, nursing, onForm = { babyForm = it }, onFinish = { finishing = it }, onOpenNursing = { nursingOpen = true },
+            onPage = { babyPage = it }, onBook = { paleBooking = true }),
     )
     // The same bar on the three tabs: on Accueil, the export is the carnet's.
     TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
-    HomeContent(model, ui.busy, actions)
+    HomeContent(model.copy(nursing = nursing), ui.busy, actions)
 
     // Opened only by « Noter ma nuit », when last night has no note yet.
     if (sleepNote) SleepNoteForm(null, model.wakeDate, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
@@ -207,6 +243,21 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         onAppointment = { addingOther = false; newAppointment = true },
         onPregnancy = if (pregnancyOffered(ui)) { { addingOther = false; newPregnancy = true } } else null)
     if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
+    babyForm?.let { (category, type) -> VaultBabyForm(null, category, ui.selectedProfile, ui, vm, onClose = { babyForm = null }, initialType = type) }
+    finishing?.let { f ->
+        // The timer is forgotten by the view model once the meal is in the vault, never before (a failed save keeps it).
+        VaultBabyForm(null, Category.FEEDING, ui.selectedProfile, ui, vm, onClose = { finishing = null }, preset = f.details, presetStart = f.start,
+            endsNursing = f.startedAt)
+    }
+    if (nursingOpen) {
+        val shown = nursing
+        if (shown == null) LaunchedEffect(Unit) { nursingOpen = false }
+        else NursingScreen(shown, BabyLog.feedings(ui.snapshot, ui.selectedProfile).lastOrNull { it.second.breast }?.second, actions.baby.nursing, onBack = { nursingOpen = false })
+    }
+    babyPage?.let { c -> BabyListPage(c, ui, vm, onBack = { babyPage = null }, onAllowNotifications = onAllowNotifications) }
+    if (paleBooking) VaultEntryForm(null, ui, vm, onClose = { paleBooking = false }, initialCategory = Category.CONSULTATION,
+        initialInput = ClinicalInput(Category.CONSULTATION, "", today.plusDays(1).toString(), details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK, "reason" to "Selles décolorées")),
+        onAllowNotifications = onAllowNotifications)
     if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
         initialInput = ClinicalInput(Category.CONSULTATION, "", today.plusDays(1).toString()), onAllowNotifications = onAllowNotifications)
     newEntry?.let { c ->
@@ -242,12 +293,13 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     // One item per section, 24 dp apart with the top margin of its label (rule 16); a section that comes or goes slides the others instead of jumping.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item("greeting") { HomeGreeting(model.greeting, model.date) }
+        model.nursing?.let { n -> item("nursing") { Box(Modifier.animateItem()) { NursingCard(n, actions.baby.nursing, actions.baby.onOpenNursing) } } }
         if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
-        if (intakes || model.quickIntakes.isNotEmpty() || model.showMood || model.showNight) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
+        if (intakes || model.quickIntakes.isNotEmpty() || model.showMood || model.showNight || model.baby != null) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
         // Always there: without appointment, the section is only its « + Rendez-vous » (rule 22).
         model.pregnancy?.let { p -> item("pregnancy") { Box(Modifier.animateItem()) { HomePregnancy(p) { actions.onOpenEntry(p.entryId) } } } }
         item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), busy, actions, model.pregnancy?.visits.orEmpty()) } }
-        item("add") { Box(Modifier.animateItem()) { HomeAdd(busy, actions) } }
+        item("add") { Box(Modifier.animateItem()) { if (model.baby != null) BabyAdd(model.baby, model.nursing != null, busy, actions.baby, actions.onAddOther) else HomeAdd(busy, actions) } }
         if (model.tiles.isNotEmpty()) item("tiles") { Box(Modifier.animateItem()) { HomeTiles(model.tiles, actions) } }
     }
 }
@@ -280,6 +332,17 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             supporting = "${alert.report.title} · ${day(alert.report)}", onClick = open, chevron = true, leading = { AlertBadge(Icons.Outlined.ArrowUpward) })
         is HomeAlert.Booster -> ListRow(alert.due.entry.title, supporting = boosterText(alert.due, today), onClick = open, chevron = true,
             leading = { AlertBadge(Category.VACCINE.icon) })
+        // Rule 40: the carnet's sentence, then booking a visit or « C'est vu », which ends the alert.
+        is HomeAlert.PaleStool -> Column {
+            ListRow("Selles décolorées notées", supporting = "${BabyUi.colorLabel(alert.diaper.color.orEmpty())} · ${paleWhen(alert.diaper)}. ${BabyLog.PALE_NOTICE}",
+                onClick = open, chevron = true, leading = { AlertBadge(BabyGlyphs.Stool) })
+            Row(Modifier.padding(start = 68.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { actions.baby.onPaleBook(alert.entry) }, modifier = Modifier.heightIn(min = 48.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Rendez-vous à prendre") }
+                TextButton(onClick = { actions.baby.onPaleSeen(alert.entry) }, modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("C'est vu") }
+            }
+        }
         // Its action under the text too: beside it, « Autoriser » pushed the title onto two lines (rule 25).
         HomeAlert.NotificationsOff -> Column {
             ListRow("Les notifications sont désactivées", supporting = "Les rappels ne s'afficheront pas", onClick = open, leading = { AlertBadge(Icons.Outlined.NotificationsOff) })
@@ -357,6 +420,10 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 if (drawn) RowDivider(); drawn = true
                 NightRow(model.night, busy, actions)
             }
+            model.baby?.let { baby ->
+                if (drawn) RowDivider(); drawn = true
+                BabyTodayRows(baby, model.nursing, model.now, actions.baby)
+            }
         }
     }
 }
@@ -428,7 +495,7 @@ private const val LARGE_FONT = 1.5f
 }
 
 /** One button of « Ajouter »: the icon in a primary circle, the label under it, both from the top so that icons line up. */
-@Composable private fun AddButton(label: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+@Composable private fun AddButton(label: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit, sub: String? = null) {
     val scheme = MaterialTheme.colorScheme
     CarnetCard(modifier.fillMaxHeight()) {
         Column(Modifier.fillMaxSize().heightIn(min = 96.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Ajouter", onClick = onClick).padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 12.dp),
@@ -436,7 +503,11 @@ private const val LARGE_FONT = 1.5f
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (enabled) scheme.primary else scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                 Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant)
             }
-            MiddleText(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                MiddleText(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+                // The breast to offer under « Tétée » (rule 40).
+                sub?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1) }
+            }
         }
     }
 }
@@ -473,4 +544,68 @@ private const val LARGE_FONT = 1.5f
             if (tile.points.size >= 2) Sparkline(tile.points, Modifier.padding(top = 4.dp).fillMaxWidth().height(28.dp), color = measureTone(tile.type).content)
         }
     }
+}
+
+
+/** « sam. 12 déc. à 09:10 »: when a pale stool was noted. */
+private fun paleWhen(d: BabyLog.Diaper): String {
+    val local = d.at.atZoneSameInstant(ZoneId.systemDefault())
+    val day = local.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.FRENCH))
+    return "$day à ${Dates.time(local.toLocalTime())}"
+}
+
+/**
+ * « Ajouter » for a baby (mockup board AccueilBebe, rule 40): Tétée (the breast to offer under it, or « en cours »), Biberon,
+ * Couche and Autre. Tétée starts the timer at once; while it runs, it opens it.
+ */
+@Composable private fun BabyAdd(baby: BabyHome, running: Boolean, busy: Boolean, actions: BabyActions, onOther: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("Ajouter")
+        val nursing = if (running) "en cours" else baby.breastToOffer?.let { "sein ${BabyUi.sideLabel(it)}" }
+        val buttons: List<Triple<Pair<String, String?>, ImageVector, () -> Unit>> = listOf(
+            Triple("Tétée" to nursing, BabyGlyphs.Drop, if (running) actions.onOpenNursing else actions.onBreastfeeding),
+            Triple("Biberon" to null, BabyGlyphs.Bottle, actions.onBottle), Triple("Couche" to null, BabyGlyphs.Diaper, actions.onDiaper),
+            Triple("Autre" to null, Icons.Outlined.Add, onOther))
+        buttons.chunked(if (LocalDensity.current.fontScale >= LARGE_FONT) 2 else 4).forEach { line -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            line.forEach { (label, icon, onClick) -> AddButton(label.first, icon, !busy, Modifier.weight(1f), onClick, sub = label.second) }
+        } }
+    }
+}
+
+/** A breastfeeding being finished: the meal form's fields and start, and the timer they come from (its start, to forget only that one). */
+data class Finishing(val details: Map<String, String>, val start: String, val startedAt: Long)
+
+/**
+ * The actions of a baby's Accueil (rule 40). Tétée starts the timer on the breast to offer and shows its card; Terminer pauses
+ * it and opens the meal form filled from it ([onFinish]: the form's fields and the start); the timer is forgotten once that
+ * meal is saved. « C'est vu » marks a pale stool seen; « Rendez-vous à prendre » opens a visit to book ([onBook]).
+ */
+private fun babyActions(
+    ui: UiState, vm: CarnetViewModel, context: android.content.Context, zone: ZoneId, nursing: fr.carnetsante.nursing.RunningNursing?,
+    onForm: (Pair<Category, String?>) -> Unit, onFinish: (Finishing) -> Unit, onOpenNursing: () -> Unit,
+    onPage: (Category) -> Unit, onBook: () -> Unit,
+): BabyActions {
+    val timers = fr.carnetsante.nursing.NursingTimers
+    return BabyActions(
+        onBreastfeeding = {
+            // A real timer is never replaced from the demo carnet: it says so rather than doing nothing.
+            if (ui.demo && timers.current(context)?.demo == false) vm.message("Une tétée est en cours dans votre carnet : terminez-la avant d'en chronométrer une dans la démo.")
+            else timers.start(context, ui.selectedProfile, ui.demo, BabyLog.breastToOffer(ui.snapshot, ui.selectedProfile) ?: "left", ui.snapshot.profiles.mapTo(HashSet()) { it.id })
+        },
+        onBottle = { onForm(Category.FEEDING to "bottle") }, onDiaper = { onForm(Category.DIAPER to null) },
+        onMeals = { onPage(Category.FEEDING) }, onDiapers = { onPage(Category.DIAPER) }, onOpenNursing = onOpenNursing,
+        nursing = NursingActions(
+            onSwitch = { timers.switch(context) }, onPause = { timers.pause(context) }, onResume = { timers.resume(context) },
+            onFinish = {
+                nursing?.let { r ->
+                    val now = System.currentTimeMillis()
+                    timers.pause(context)
+                    onFinish(Finishing(r.timer.details(now, zone), r.timer.start(zone), r.timer.startedAt))
+                }
+            },
+            onCancel = { timers.clear(context) },
+        ),
+        onPaleBook = { onBook() },
+        onPaleSeen = { e -> vm.markPaleSeen(e.id) },
+    )
 }

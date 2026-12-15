@@ -179,4 +179,37 @@ class BabyLogTest {
         val meal = Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "Tétée", t.start(zone), details = d))
         assertEquals(15, BabyLog.feeding(meal)!!.breastMinutes)
     }
+
+    @Test fun forgottenTimerStopsAtTheLimit() {
+        val t0 = 1_800_000_000_000L
+        val t = NursingTimer.begin("left", t0)
+        val later = t0 + 7 * 3_600_000L
+        assertEquals(180 * 60_000L, t.total(later), "the count stops at 3 h")
+        assertEquals(t0 + 180 * 60_000L, t.endedAt(later), "the meal ends when the limit was reached")
+        val d = t.details(later, zone)
+        assertEquals("180", d["left"])
+        val meal = Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "", t.start(zone), details = d))
+        assertEquals(180, BabyLog.feeding(meal)!!.breastMinutes)
+        val paused = NursingTimer.begin("right", t0).pause(t0 + 10 * 60_000)
+        assertEquals(t0 + 360 * 60_000L, paused.endedAt(t0 + 24 * 3_600_000L), "a timer left paused ends at most 6 h after its start")
+        Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "", paused.start(zone), details = paused.details(t0 + 24 * 3_600_000L, zone)))
+    }
+
+    @Test fun recentVolumesAndMilkName() {
+        val baby = Profile(name = "Zoé", birthDate = "2026-08-15")
+        fun bottle(at: String, kind: String, volume: Int, milk: String? = null, name: String = "") = BabyLog.create(baby.id, ClinicalInput(Category.FEEDING, "", at,
+            details = buildMap { put("kind", kind); put("volume", volume.toString()); milk?.let { put("milk", it) }; if (name.isNotEmpty()) put("milkName", name) }), "b$at")
+        val s = Snapshot(profiles = listOf(baby), entries = listOf(
+            bottle("2026-12-15T08:00+01:00", "bottle-other", 120, "formula", "Lait 1er âge"),
+            bottle("2026-12-15T11:00+01:00", "bottle-breast-milk", 90),
+            bottle("2026-12-15T14:00+01:00", "bottle-other", 150, "formula"),
+            bottle("2026-12-15T17:00+01:00", "bottle-other", 120, "formula"),
+            bottle("2026-12-15T18:00+01:00", "bottle-other", 60, "water"),
+        ))
+        assertEquals(listOf(120, 150), BabyLog.recentVolumes(s, baby.id, "bottle-other", "formula"))
+        assertEquals(listOf(90), BabyLog.recentVolumes(s, baby.id, "bottle-breast-milk", null))
+        assertEquals("Lait 1er âge", BabyLog.lastMilkName(s, baby.id, "formula"))
+        assertEquals("", BabyLog.lastMilkName(s, baby.id, "water"))
+        assertEquals(60, BabyLog.lastFeeding(s, baby.id)?.second?.volumeMl)
+    }
 }

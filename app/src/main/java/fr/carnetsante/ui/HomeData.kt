@@ -22,6 +22,8 @@ sealed interface HomeAlert {
     data class Booster(val due: VaccineDue) : HomeAlert
     data object NotificationsOff : HomeAlert
     data class Backup(val advice: BackupAdvice) : HomeAlert
+    /** A pale stool not marked « C'est vu » (rule 40). */
+    data class PaleStool(val entry: Entry, val diaper: BabyLog.Diaper) : HomeAlert
 }
 
 /** A tile of « En un coup d'œil ». [points] are the last 30 days, as `HealthData.chartPoints` returns them. */
@@ -57,6 +59,8 @@ object HomeData {
     /** The rows of « À surveiller », all of them in display order: low stocks (as [StockAlert.of] sorts them), abnormal report, boosters, notifications, backup. */
     fun alerts(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, notificationsOn: Boolean, backup: BackupAdvice): List<HomeAlert> {
         val out = mutableListOf<HomeAlert>()
+        // First: the one the carnet de santé asks to show a doctor.
+        BabyLog.paleAlerts(snapshot, profileId).forEach { (entry, diaper) -> out += HomeAlert.PaleStool(entry, diaper) }
         StockAlert.of(snapshot, profileId, today).forEach { (card, stock) -> out += HomeAlert.LowStock(card, stock) }
         HealthData.latestAbnormalReport(snapshot, profileId)?.let { (report, count) ->
             val day = localDay(report.date, zone)

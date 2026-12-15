@@ -5,7 +5,7 @@ La maquette « Carnet santé » est la référence du design de l'application (v
 - `pages/` : une image par page de la maquette, avec ses écrans et ses notes de conception ;
 - `source/` : les écrans (`*.dc.html`) et la disposition des pages (`canvas.json`), pour suivre les changements de design dans l'historique Git.
 
-Les écrans utilisent les données fictives du mode démo (Camille, Léo et le chat Filou).
+Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bébé Zoé et le chat Filou).
 
 | Page | Écrans |
 | --- | --- |
@@ -17,6 +17,7 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo et le c
 | [Soignants et rendez-vous](pages/rendez-vous.png) | Fiche d'un soignant, rendez-vous à venir et à prendre, saisies |
 | [Sommeil](pages/sommeil.png) | Suivi du sommeil, « Ma nuit », export et PDF du carnet du sommeil |
 | [Grossesse](pages/grossesse.png) | Accueil pendant une grossesse, suivi, étapes, saisie |
+| [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, saisie d'un repas et d'une couche, pages Repas et Couches |
 | [Exporter et partager](pages/export.png) | Page Exporter, résumé de santé (options et PDF), QR code |
 | [Système de design](pages/systeme.png) | Couleurs, typographie, composants et règles numérotées |
 

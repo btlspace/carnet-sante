@@ -66,6 +66,7 @@
             </intent-filter>
         </activity-alias>
         <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".nursing.NursingReceiver" android:exported="false" />
         <receiver android:name=".reminders.StockAlertReceiver" android:exported="false" />
         <receiver android:name=".reminders.VaccineAlertReceiver" android:exported="false" />
         <receiver android:name=".reminders.ReminderBootReceiver" android:exported="true">
