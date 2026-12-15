@@ -10,23 +10,26 @@ data class ShareResult(val state: Snapshot, val meta: ShareMeta, val conflicts: 
 object ShareMerge {
     private const val DELETE = "*"
 
-    /** The merge of the ops of one row: its fields after them (null when absent), its new stamps, tombstone and creator, its conflicts. */
-    private class Outcome(val row: RowKey, val ops: List<ShareOp>, val fields: Fields?, val stamps: Map<String, Stamp>, val tombstone: Tombstone?, val creator: String?, val conflicts: List<ShareConflict>)
+    /** The merge of the ops of one row: its fields after them (null when absent), its new stamps, tombstone and creator, its conflicts, the ops still waiting for the row. */
+    private class Outcome(val row: RowKey, val ops: List<ShareOp>, val fields: Fields?, val stamps: Map<String, Stamp>, val tombstone: Tombstone?, val creator: String?, val conflicts: List<ShareConflict>, val parked: List<ShareOp>)
 
     /**
-     * Applies [ops] (any order, any repetition) to [state] and [meta], every stamp observed by [clock]. Ops are merged row by
-     * row in their order; then the vault is rebuilt and validated. Rows whose result the vault refuses (or that cannot be
-     * decoded) are left as they were and their ops go to quarantine; so do ops whose row or stamp is unreadable.
+     * Applies [ops] (any order, any repetition) to [state] and [meta], every stamp observed by [clock]. The ops parked by earlier
+     * calls (sorted by stamp) are retried first, then [ops]; they are merged row by row in their order; then the vault is rebuilt
+     * and validated. Rows whose result the vault refuses (or that cannot be decoded), once retried against every row accepted,
+     * are left as they were and their ops go to quarantine; so do ops whose row or stamp is unreadable.
+     * An edit (`prev` set) of a row this phone neither holds nor has a tombstone for waits in `parked` until the row's create
+     * arrives; so does an unseen edit of a row whose delete arrived before the row itself (its tombstone has no fields yet).
+     * An edit of a deleted row that the deleter had seen is folded into the tombstone (last writer wins), so a later restore is complete.
      * A conflict is recorded only when this phone held a value the winning (or losing) author had not seen: an op whose `prev`
      * is our stamp or newer, or a stamp whose `prev` is the op or newer, is causal. Conflicts are a per-phone record, never withdrawn.
      * A field op whose `prev` is the row's tombstone `at` is an undo by a phone that saw the delete: the row comes back without conflict.
-     * Known limit: a row whose delete arrived before the row itself has an empty tombstone, so an unseen edit restores only the
-     * edited fields; the vault refuses that partial row and the edit is quarantined.
+     * Quarantine and parked ops are kept once each: applying the same packet again leaves [meta] as it was.
      */
     fun apply(state: Snapshot, meta: ShareMeta, ops: List<ShareOp>, clock: ShareClock): ShareResult {
         val unreadable = ArrayList<ShareOp>()
         val byRow = LinkedHashMap<RowKey, MutableList<ShareOp>>()
-        for (op in ops) {
+        for (op in (meta.parked.sortedBy { it.at } + ops).distinct()) {
             val parsed = runCatching { RowKey.parse(op.row) to Hlc.parse(op.at) }.getOrNull()
             if (parsed == null || (op.field == DELETE) != (op.value == null)) { unreadable += op; continue }
             clock.observe(parsed.second)
@@ -55,6 +58,11 @@ object ShareMerge {
             }
         }
         settle(outcomes)
+        // A row refused only because a row it names was in the other half is accepted on a retry against the final set.
+        do {
+            val before = refused.size
+            refused.toList().forEach { o -> build(listOf(o))?.let { accepted += o; merged = it; refused -= o } }
+        } while (refused.size < before)
 
         val stamps = HashMap(meta.stamps)
         val tombstones = HashMap(meta.tombstones)
@@ -70,7 +78,8 @@ object ShareMerge {
         }
         val quarantined = unreadable + refused.flatMap { it.ops }
         val nextMeta = meta.copy(stamps = stamps, tombstones = tombstones, creators = creators, conflicts = meta.conflicts + fresh,
-            quarantine = meta.quarantine + quarantined, clock = clock.latest?.toString() ?: meta.clock)
+            quarantine = (meta.quarantine + quarantined).distinct(), parked = accepted.flatMap { it.parked },
+            clock = clock.latest?.toString() ?: meta.clock)
         return ShareResult(merged, nextMeta, fresh, quarantined)
     }
 
@@ -92,7 +101,9 @@ object ShareMerge {
         var creator: String? = null
         val stamps = HashMap<String, Stamp>()
         val conflicts = ArrayList<ShareConflict>()
-        for (op in ops) {
+
+        /** Applies [op]; false when it must wait for its row (an edit of a row neither held nor deleted here, or restoring an empty tombstone). */
+        fun step(op: ShareOp): Boolean {
             val live = fields
             if (op.field == DELETE) {
                 val dead = tombstone
@@ -102,26 +113,29 @@ object ShareMerge {
                     dead != null -> tombstone = Tombstone(maxOf(dead.at, op.at), maxOf(dead.basis, op.prev), dead.fields)
                     else -> tombstone = Tombstone(op.at, op.prev, emptyMap())
                 }
-                continue
+                return true
             }
-            val target = live ?: run {
-                val dead = tombstone
-                if (dead != null) {
-                    if (op.prev != dead.at) {                             // not an undo by a phone that saw the delete
-                        if (op.at <= dead.basis) return@run null          // the deleter had seen this edit
-                        conflicts += restored(row, dead.at)
-                    }
-                    tombstone = null
-                    LinkedHashMap(dead.fields)
-                } else {
-                    creator = Hlc.parse(op.at).device
-                    LinkedHashMap()
-                }
-            } ?: continue
-            fields = target
             val value = op.value!!
             val name = "$row#${op.field}"
             val cur = stamps[name] ?: meta.stamps[name]
+            val dead = tombstone
+            val target = when {
+                live != null -> live
+                dead != null && op.prev != dead.at && op.at <= dead.basis -> {   // the deleter had seen this edit: keep it in the tombstone
+                    if (cur == null || op.at > cur.at) { tombstone = dead.copy(fields = dead.fields + (op.field to value)); stamps[name] = Stamp(op.at, op.prev) }
+                    if (op.prev.isEmpty() && meta.creators[row] == null) creator = Hlc.parse(op.at).device
+                    return true
+                }
+                dead != null && op.prev != dead.at && dead.fields.isEmpty() -> return false   // the delete came first: wait for the create
+                dead != null -> {
+                    if (op.prev != dead.at) conflicts += restored(row, dead.at)   // not an undo by a phone that saw the delete
+                    tombstone = null
+                    LinkedHashMap(dead.fields)
+                }
+                op.prev.isNotEmpty() -> return false                              // its create has not arrived yet
+                else -> { creator = Hlc.parse(op.at).device; LinkedHashMap() }
+            }
+            fields = target
             val old = target[op.field] ?: JsonNull
             if (cur == null || op.at > cur.at) {
                 if (cur != null && op.prev < cur.at && old != value) conflicts += ShareConflict(row, op.field, old, cur.at, op.at)
@@ -131,7 +145,12 @@ object ShareMerge {
             } else if (op.at < cur.at && cur.prev < op.at && old != value) {
                 conflicts += ShareConflict(row, op.field, value, op.at, cur.at)
             }
+            return true
         }
-        return Outcome(key, ops, fields, stamps, tombstone, creator, conflicts)
+
+        val waiting = ops.filterNot(::step)
+        // The rest of the batch may have brought the row (or filled its tombstone): retry the waiting edits once; the others stay parked.
+        val parked = if (waiting.isNotEmpty() && (fields != null || tombstone != null)) waiting.filterNot(::step) else waiting
+        return Outcome(key, ops, fields, stamps, tombstone, creator, conflicts, parked)
     }
 }

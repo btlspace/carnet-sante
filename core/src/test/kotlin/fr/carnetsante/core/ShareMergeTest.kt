@@ -160,6 +160,63 @@ class ShareMergeTest {
         assertNull(c.entry("e2"))
     }
 
+    @Test fun editSeenByTheDeleterSurvivesWhenTheDeleteArrivesFirst() {
+        val (a, b, c, x) = phones(4)
+        b.edit { it.withEntry("e2") { e -> e.copy(notes = "F1") } }
+        val edit = b.send()
+        a.receive(edit)
+        a.edit { it.copy(entries = it.entries.filter { e -> e.id != "e2" }) }
+        val delete = a.send()
+        c.edit { it.withEntry("e2") { e -> e.copy(title = "Bilan C") } }   // C saw neither: its edit beats the delete
+        val title = c.send()
+        a.receive(title); b.receive(delete); b.receive(title); c.receive(delete); c.receive(edit)
+        x.receive(delete); x.receive(edit); x.receive(title)
+        assertSame(a, b, c, x)
+        listOf(a, b, c, x).forEach { assertEquals("F1", it.entry("e2")!!.notes); assertEquals("Bilan C", it.entry("e2")!!.title) }
+        assertTrue(x.meta.quarantine.isEmpty())
+    }
+
+    @Test fun editBeforeItsCreateIsParkedThenApplied() {
+        for (editFirst in listOf(true, false)) {
+            val (a, b) = phones(2)
+            a.edit { it.copy(entries = it.entries + record("e3", "Radio")) }
+            val create = a.send()
+            b.receive(create)
+            b.edit { it.withEntry("e3") { e -> e.copy(notes = "Vu") } }
+            val edit = b.send()
+            a.receive(edit)
+            val x = Phone(ids[3]).also { it.receive(creation) }
+            if (editFirst) {
+                val parked = x.receive(edit)
+                assertTrue(parked.quarantined.isEmpty()); assertEquals(edit, x.meta.parked); assertNull(x.entry("e3"))
+                x.receive(edit)                                          // the same packet again: parked once
+                assertEquals(edit, x.meta.parked)
+                x.receive(create)
+            } else { x.receive(create); x.receive(edit) }
+            assertSame(a, b, x)
+            assertEquals("Vu", x.entry("e3")!!.notes)
+            assertTrue(x.meta.quarantine.isEmpty()); assertTrue(x.meta.parked.isEmpty()); assertTrue(x.meta.conflicts.isEmpty())
+            assertEquals(ids[0], x.meta.creators["ENTRY/e3"])
+        }
+    }
+
+    @Test fun unseenEditOfARowDeletedBeforeItsCreateArrivedWaitsForTheCreate() {
+        val (a, b, c) = phones(3)
+        a.edit { it.copy(entries = it.entries + record("e3", "Radio")) }
+        val create = a.send()
+        b.receive(create); c.receive(create)
+        b.edit { it.copy(entries = it.entries.filter { e -> e.id != "e3" }) }
+        val delete = b.send()
+        c.edit { it.withEntry("e3") { e -> e.copy(notes = "À revoir") } }   // C never saw the delete: its edit wins
+        val edit = c.send()
+        a.receive(delete); a.receive(edit); b.receive(edit); c.receive(delete)
+        val x = Phone(ids[3]).also { it.receive(creation) }
+        x.receive(delete); x.receive(edit); x.receive(create)
+        assertSame(a, b, c, x)
+        assertEquals("À revoir", x.entry("e3")!!.notes)
+        assertTrue(x.meta.quarantine.isEmpty()); assertTrue(x.meta.parked.isEmpty())
+    }
+
     @Test fun stockEventsUnion() {
         val (a, b) = phones(2)
         val s2 = StockEvent("s2", "2026-11-10T08:00:00+01:00", 30.0, refill = true)
@@ -189,6 +246,35 @@ class ShareMergeTest {
         assertNull(receiver.meta.creators["ENTRY/i1"]); assertEquals(ids[1], receiver.meta.creators["ENTRY/m1"])
     }
 
+    @Test fun quarantineDoesNotDependOnRowOrder() {
+        val treatment = Clinical.create("b", ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2026-11-01", details = mapOf("status" to "active"))).copy(id = "t1")
+        val receiver = Phone(ids[0], Snapshot(profiles = listOf(Profile("a", "Sam"), Profile("b", "Lou")), entries = listOf(treatment)).validate())
+        val sender = Phone(ids[1], Snapshot(profiles = listOf(Profile("a", "Sam"))))
+        val intake = Clinical.create("a", ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-12-01T08:04:00+01:00", details = mapOf("treatment" to "t1"))).copy(id = "i1")
+        val scan = Document("d1", "a", "radio.pdf", "ab".repeat(32), 12)
+        val report = record("r1", "Radio").copy(attachmentIds = listOf("d1"))
+        sender.edit { it.copy(entries = listOf(report, intake), documents = listOf(scan)) }
+        val byRow = sender.send().groupBy { it.row }
+        // The record is checked alone before the document it attaches: only the foreign intake may be refused.
+        val ops = listOf("ENTRY/r1", "ENTRY/i1", "DOCUMENT/d1").flatMap { byRow.getValue(it) }
+        val result = receiver.receive(ops)
+        assertEquals(byRow.getValue("ENTRY/i1"), result.quarantined)
+        assertEquals(listOf("t1", "r1"), receiver.state.entries.map { it.id }); assertEquals(listOf(scan), receiver.state.documents)
+    }
+
+    @Test fun reapplyingAQuarantinedPacketChangesNothing() {
+        val treatment = Clinical.create("b", ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2026-11-01", details = mapOf("status" to "active"))).copy(id = "t1")
+        val receiver = Phone(ids[0], Snapshot(profiles = listOf(Profile("a", "Sam"), Profile("b", "Lou")), entries = listOf(treatment)).validate())
+        val sender = Phone(ids[1], Snapshot(profiles = listOf(Profile("a", "Sam"))))
+        val intake = Clinical.create("a", ClinicalInput(Category.INTAKE, "Lévothyroxine 75 µg", "2026-12-01T08:04:00+01:00", details = mapOf("treatment" to "t1"))).copy(id = "i1")
+        sender.edit { it.copy(entries = listOf(intake)) }
+        val ops = sender.send()
+        val first = receiver.receive(ops)
+        val second = receiver.receive(ops)
+        assertEquals(ops, first.meta.quarantine)
+        assertEquals(first.meta, second.meta); assertEquals(first.state, second.state)
+    }
+
     @Test fun malformedOpIsQuarantined() {
         val receiver = Phone(ids[0], Snapshot(profiles = listOf(Profile("a", "Sam"))))
         val bad = listOf(ShareOp("ENTRY/x", "notes", JsonPrimitive("?"), "hier"), ShareOp("NOPE/x", "notes", JsonPrimitive("?"), Hlc(1, 0, ids[1]).toString()))
@@ -199,18 +285,22 @@ class ShareMergeTest {
     @Test fun convergesInAnyOrder() {
         val (a, b, c) = phones(3)
         val s2 = StockEvent("s2", "2026-11-10T08:00:00+01:00", 30.0, refill = true)
+        b.edit { it.withEntry("e2") { e -> e.copy(notes = "F1") } }
+        val seen = b.send()
+        a.receive(seen)                                          // A deletes e2 after seeing B's notes
         a.edit { it.withEntry("e1") { e -> e.copy(notes = "A") }.withStock { st -> st + s2 } }
         a.edit { it.copy(entries = it.entries.filter { e -> e.id != "e2" }) }
         b.edit { it.withEntry("e1") { e -> e.copy(notes = "B") }.withEntry("e2") { e -> e.copy(title = "Bilan complet") }.let { s -> s.copy(entries = s.entries + record("e3", "Radio")) } }
         c.edit { it.withEntry("e1") { e -> e.copy(notes = "C", title = "Visite C") } }
-        val lists = listOf(a.send(), b.send(), c.send())
-        a.receive(lists[1]); a.receive(lists[2])
-        b.receive(lists[2]); b.receive(lists[0])
-        c.receive(lists[0]); c.receive(lists[1])
+        val lists = listOf(listOf(a.send()), listOf(seen, b.send()), listOf(c.send()))
+        fun Phone.take(d: Int) = lists[d].forEach { receive(it) }
+        a.take(1); a.take(2)
+        b.take(2); b.take(0)
+        c.take(0); c.take(1)
         val orders = listOf(listOf(0, 1, 2), listOf(0, 2, 1), listOf(1, 0, 2), listOf(1, 2, 0), listOf(2, 0, 1), listOf(2, 1, 0))
-        val observers = orders.map { order -> Phone(ids[3]).also { o -> o.receive(creation); order.forEach { o.receive(lists[it]) } } }
+        val observers = orders.map { order -> Phone(ids[3]).also { o -> o.receive(creation); order.forEach { o.take(it) } } }
         assertSame(a, b, c, *observers.toTypedArray())
-        assertEquals("C", a.entry("e1")!!.notes); assertEquals("Bilan complet", a.entry("e2")!!.title); assertNotNull(a.entry("e3"))
+        assertEquals("C", a.entry("e1")!!.notes); assertEquals("Bilan complet", a.entry("e2")!!.title); assertEquals("F1", a.entry("e2")!!.notes); assertNotNull(a.entry("e3"))
         assertEquals(setOf(s1, s2), a.state.directory.single { it.id == "med" }.stock.toSet())
         assertEquals(setOf(JsonPrimitive("A"), JsonPrimitive("B"), null), a.meta.conflicts.map { it.lost }.toSet())
     }

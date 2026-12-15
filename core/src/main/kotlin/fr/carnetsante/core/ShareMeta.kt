@@ -34,6 +34,8 @@ data class ShareMeta(
     val applied: Map<String, Long> = emptyMap(),
     val conflicts: List<ShareConflict> = emptyList(),
     val quarantine: List<ShareOp> = emptyList(),
+    /** Edits received before the row they change (its create still on the way): retried at every merge. */
+    val parked: List<ShareOp> = emptyList(),
     /** Row to the device that created it. */
     val creators: Map<String, String> = emptyMap(),
     /** Device to display name. */
