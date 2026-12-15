@@ -56,7 +56,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
     if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
-    val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
+    val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage", "paperpdf", "paperphotos")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
     var quittingDemo by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(ShellTabs.HOME) }
     // The profile page (identity, body metrics, Health Connect) and the settings page: both opened from the profile menu, full
@@ -177,7 +177,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             }
         } }
     } }
-    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false },
+    if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onSendPaper = { profileSheet = false; vm.sharePapers(listOf(it)) },
         onOpenProfile = { profileSheet = false; searching = false; settingsPage = false; profilePage = true },
         onSelect = { profileSheet = false; searching = false; vm.selectProfile(it); tab = ShellTabs.HOME },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
@@ -190,6 +190,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir, qr = ui.previewQr) }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
+    if (ui.paperDraft?.camera == true) PaperCameraDialog(ui, vm)
+    PaperShareEffect(ui, vm)
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
 
@@ -251,7 +253,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
  * opens its page; the other profiles, one tap to switch; « Ajouter un profil »; then « Réglages ». Each action is here once.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
+@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onSendPaper: (String) -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
     val count = { p: Profile -> ui.snapshot.entries.count { it.profileId == p.id && it.active }.let { "$it élément${if (it > 1) "s" else ""}" } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
@@ -272,6 +274,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                     }
                 }
             }
+            // Two touches from anywhere to the share sheet: the name, then the card (rule 39).
+            PaperChips(remember(ui.snapshot, ui.selectedProfile) { Papers.list(ui.snapshot, ui.selectedProfile) }, enabled = !ui.busy && !ui.demo) { onSendPaper(it.id) }
             val others = ui.snapshot.profiles.filter { it.id != ui.selectedProfile }.sortedBy { it.name.lowercase() }
             SectionLabel(if (others.isEmpty()) "Autres profils" else "Changer de profil", Modifier.padding(start = 16.dp, top = 12.dp))
             others.forEach { p ->

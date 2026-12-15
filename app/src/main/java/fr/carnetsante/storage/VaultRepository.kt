@@ -71,6 +71,23 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             db.write(state, next); mutableState.value = next
         } finally { cleanOrphans() }
     } }
+    /**
+     * Stores [bytes] (a PDF) as a paper of [profileId] (rule 39) under [label]. A PDF already in this profile's vault
+     * (same hash) becomes the paper instead of being stored twice.
+     */
+    suspend fun savePaper(profileId: String, label: String, validUntil: String, filename: String, bytes: ByteArray, today: String) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }; checkPdf(bytes)
+        val state = mutableState.value; require(state.profiles.any { it.id == profileId }) { "Profil introuvable." }
+        val hash = Crypto.sha256(bytes)
+        val prior = state.documents.find { it.profileId == profileId && it.sha256 == hash }
+        require(prior == null || prior.paper.isEmpty()) { "Ce fichier est déjà dans les papiers : « ${prior?.paper} »." }
+        val doc = prior ?: Document(profileId = profileId, name = filename.take(150), sha256 = hash, size = bytes.size.toLong())
+        try {
+            if (prior == null) writeDocument(doc.id, bytes)
+            val next = state.putPaper(doc, label, validUntil, today)
+            db.write(state, next); mutableState.value = next
+        } finally { cleanOrphans() }
+    } }
     suspend fun readDocument(id: String, profileId: String): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database); decryptDocument(mutableState.value.documents.single { it.id == id && it.profileId == profileId })
     } }

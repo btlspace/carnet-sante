@@ -54,7 +54,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .box{height:48px;border:1px solid #7C8984;border-radius:10px;background:#fff;padding:0 10px;font-size:16px;width:100%;min-width:0;text-align:right}
 </style>
 </helmet>
-<div class="s" style="width: 1100px; height: 3760px; padding: 48px">
+<div class="s" style="width: 1100px; height: 3920px; padding: 48px">
 
   <div style="display: flex; align-items: flex-end; gap: 24px; margin-bottom: 32px">
     <div style="flex: 1">
@@ -220,12 +220,13 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
         <div class="rule"><b>36</b><span>Exporter : une seule page « Exporter », rangée par destinataire. Pour un soignant : Résumé de santé, Résumé en QR code, Carnet détaillé, Humeur, sommeil et prises. Pour un autre logiciel : FHIR, CSV, ZIP. Sauvegarde : le coffre chiffré. Chaque ligne dit ce que le fichier contient ; les options (rubriques, période) viennent après le choix, jamais avant. Tous les PDF partagent une mise en page : A4, marges de 40 pt, police Figtree, corps 10 pt, vert du thème pour les titres de section et le filet d'en-tête, rouille pour une allergie grave ou un résultat hors normes. En-tête : nom en 22 pt, naissance, âge, sexe, puis le type de document et la date d'édition à droite. Les listes sont des tableaux à colonnes fixes, en-tête répété sur chaque page, ligne jamais coupée. Pied : mention « pas un avis médical », nom et page n/N. Une rubrique vide reste écrite (« Aucune allergie connue du carnet »).</span></div>
         <div class="rule"><b>37</b><span>Résumé de santé : une page à montrer à un soignant, avec les allergies, les traitements en cours, les antécédents médicaux, les antécédents familiaux et les vaccins, dans cet ordre. Un antécédent familial se saisit sans date : la maladie, le membre de la famille, l'âge au diagnostic si on le connaît. Le numéro de sécurité sociale est facultatif, se saisit dans le profil d'une personne, reste dans le coffre chiffré, s'affiche masqué sur la page Profil et ne sort que dans le PDF du résumé, où une case permet de le retirer.</span></div>
         <div class="rule"><b>38</b><span>Grossesse : un antécédent en cours avec sa page de suivi. L'avancement se lit en semaines d'aménorrhée, mois et trimestre, avec le terme prévu ; sur l'Accueil, une section « Grossesse » au-dessus de « À venir ». Les étapes du suivi sont des repères calculés, rangés par trimestre : faite, rendez-vous pris, à prendre, en cours, à venir. Une étape passée sans être notée reste en encre neutre : jamais de rouille, jamais dans « À surveiller », aucun conseil. Une étape devient un rendez-vous ou se relie à un élément du carnet. « Fin de grossesse » ne demande qu'une date.</span></div>
+        <div class="rule"><b>39</b><span>Cartes et papiers : chaque profil garde ses papiers administratifs (carte Vitale, carte mutuelle, attestation de droits, pièce d’identité ; pour un animal : passeport, carte d’identification, assurance) dans la section « Cartes et papiers » de la page Profil. Une carte se photographie dans l’app, cadre aux proportions d’une carte bancaire, recto puis verso facultatif : les photos ne passent jamais par la galerie et deviennent un PDF où la carte est à sa taille réelle. Une photo choisie ou un PDF s’ajoute aussi. Le menu du profil propose « Envoyer une carte » : un toucher ouvre le partage Android avec le PDF nommé « Carte Vitale – Camille Martin.pdf ». « Envoyer plusieurs papiers » en coche plusieurs. Une date « Valable jusqu’au » est facultative ; passée, la ligne dit « Validité dépassée » en encre d’alerte et le papier n’est plus coché d’office dans « Envoyer plusieurs papiers ». Les papiers restent dans le coffre et la sauvegarde, jamais dans les exports FHIR, CSV ou ZIP.</span></div>
       </div>
     </div>
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":3760}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":3920}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};

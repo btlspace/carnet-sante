@@ -55,6 +55,7 @@ L'application tient en trois onglets. Le nom en haut de l'écran ouvre le menu d
 - **Médicaments** : une page par médicament réunit ses traitements, ses prises, son stock et ses ordonnances. Les rappels de prise sont discrets par défaut (sans nom de médicament).
 - **Répertoire** des soignants et établissements : appel, itinéraire, lien de prise de rendez-vous, carte de visite (vCard).
 - **Dossiers de suivi** pour regrouper ce qui concerne un même problème de santé, et des liens entre les éléments (une ordonnance et ses médicaments, une consultation et son compte rendu).
+- **Cartes et papiers** de chaque profil (carte Vitale, carte mutuelle, attestation, pièce d'identité ; passeport et assurance pour un animal) : photographiés dans l'application, ou choisis en photo ou en PDF, puis envoyés en deux touchers depuis le nom du profil, par exemple à la pharmacie. Une carte photographiée devient un PDF à sa taille réelle, recto et verso.
 - **Historique** daté de tout le carnet, avec un sélecteur de date pour remonter vite dans le temps.
 - **Suivi de grossesse** : une seule date suffit (dernières règles, début de grossesse ou terme prévu) ; l'application calcule le terme et les semaines d'aménorrhée et propose le calendrier des étapes du suivi en France (source : service-public.gouv.fr), à relier aux rendez-vous. Ce sont des repères, sans conseil médical.
 

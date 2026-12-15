@@ -33,11 +33,11 @@ private val dashedShape = RoundedCornerShape(12.dp)
 
 /**
  * The PDFs of a record: one row per file (name, size, ✕), then a dashed « Joindre un PDF » row, marked « Facultatif »
- * while there is none: a PDF is never required. [onOpen] makes the file rows open the file; [removable] false hides the ✕.
+ * while there is none ([hint]): a PDF is never required. [onOpen] makes the file rows open the file; [removable] false hides the ✕.
  */
 @Composable fun AttachmentSection(
     files: List<Pair<String, Long>>, onAdd: () -> Unit, onRemove: (Int) -> Unit, label: String = "Joindre un PDF",
-    enabled: Boolean = true, removable: Boolean = true, onOpen: ((Int) -> Unit)? = null,
+    enabled: Boolean = true, removable: Boolean = true, onOpen: ((Int) -> Unit)? = null, hint: String = "Facultatif",
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         files.forEachIndexed { index, (name, size) ->
@@ -72,7 +72,7 @@ private val dashedShape = RoundedCornerShape(12.dp)
             Icon(Icons.Outlined.AttachFile, null, tint = content)
             Column {
                 Text(label, style = MaterialTheme.typography.bodyLarge, color = content)
-                if (files.isEmpty()) Text("Facultatif", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (files.isEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

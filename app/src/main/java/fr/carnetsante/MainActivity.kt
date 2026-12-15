@@ -42,7 +42,14 @@ class MainActivity : FragmentActivity() {
     private var requestedProfile = ""
     // Each result ends the system flow it was launched for: a dialog that leaves the activity started (the notification
     // permission) never goes through onStart, so its exemption from the lock delay would otherwise last until the next one.
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> systemFlow = false; if (uri != null) receivePicked(uri) }
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> systemFlow = false; if (uri != null) receivePicked(uri) else if (requestedType == "paperpdf") vm.cancelPaper() }
+    /** Photos of a paper (rule 39): one to four, made into one PDF. */
+    private val photosPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        systemFlow = false
+        if (uris.isEmpty()) vm.cancelPaper()
+        else if (!vm.ui.value.unlocked || vm.ui.value.paperDraft == null) vm.message("Déverrouillez le carnet, puis ajoutez le papier à nouveau.")
+        else vm.addPaperPhotos(uris)
+    }
     private val saver = registerForActivityResult(object : ActivityResultContract<Pair<String, String>, Uri?>() {
         override fun createIntent(context: Context, input: Pair<String, String>): Intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.second).putExtra(Intent.EXTRA_TITLE, input.first)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
@@ -87,7 +94,8 @@ class MainActivity : FragmentActivity() {
                 CarnetApp(vm, onUnlock = ::authenticate, onPick = { type ->
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true
-                    picker.launch(when (type.substringBefore(':')) { "pdf", "attach" -> arrayOf("application/pdf"); "qrimage" -> arrayOf("image/*"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
+                    if (type == "paperphotos") { photosPicker.launch(arrayOf("image/*")); return@CarnetApp }
+                    picker.launch(when (type.substringBefore(':')) { "pdf", "attach", "paperpdf" -> arrayOf("application/pdf"); "qrimage" -> arrayOf("image/*"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
                 }, onHealthPermission = {
                     systemFlow = true
                     runCatching { healthPermissions.launch(vm.health.permissions(vm.ui.value.snapshot.sync)) }.onFailure { systemFlow = false; vm.message("Health Connect n'est pas disponible sur cet appareil.") }
@@ -142,6 +150,10 @@ class MainActivity : FragmentActivity() {
      */
     private fun receivePicked(uri: Uri) {
         val type = requestedType
+        if (type == "paperpdf") {
+            if (!vm.ui.value.unlocked || vm.ui.value.paperDraft == null) { vm.message("Déverrouillez le carnet, puis ajoutez le papier à nouveau."); return }
+            vm.addPaperPdf(uri); return
+        }
         if (type == "attach" || type.startsWith("attach:")) {
             if (!vm.ui.value.unlocked) { vm.message("Déverrouillez le carnet, puis joignez le PDF à nouveau."); return }
             if (type == "attach") vm.pickAttachment(uri) else vm.attachTo(type.removePrefix("attach:"), uri)
