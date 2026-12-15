@@ -1,0 +1,51 @@
+# Synchroniser un profil entre deux utilisateurs — conception
+
+Date : 15 décembre 2026. Demande du mainteneur : « pouvoir synchroniser un profil entre deux utilisateurs », avec un serveur libre auto-hébergé (URL et jeton dans les réglages), la gestion des conflits de synchro, et d'autres pistes (WebDAV, Drive…). Étude complète et comparatif : document « Synchroniser un profil entre deux utilisateurs » (Claude Doc du projet).
+
+## Décisions du mainteneur (15 décembre 2026)
+
+- **Accès réseau accepté** : l'app demande la permission `INTERNET`, la synchro est désactivée par défaut et ne joint que l'adresse saisie par l'utilisateur. README et PRIVACY.md seront réécrits en conséquence : « aucun serveur du développeur ; le réseau ne sert qu'à joindre le stockage que vous choisissez ».
+- **Tout est récupéré** : chaque synchro télécharge toutes les données du profil, pièces jointes comprises. Pas de téléchargement à la demande : chaque téléphone garde une copie complète, utilisable hors ligne.
+- **Premier transport : WebDAV sur Nextcloud**, puis le serveur `carnet-sync` (auto-hébergeable sur un NAS).
+
+## Intention
+
+Deux personnes (par exemple deux parents) tiennent le même profil, chacune sur son téléphone, et voient les saisies de l'autre. Rien n'est lisible par le stockage ni par le serveur : chiffrement de bout en bout, clé transmise en personne par QR code.
+
+## Principe
+
+- Chaque modification d'un profil partagé devient une liste d'**opérations par champ** (élément X, champ `notes` = …), horodatées par une **horloge logique hybride** (heure, compteur, identifiant du téléphone).
+- Les opérations partent par **paquets** numérotés par téléphone, chiffrés en AES-256-GCM avec la clé de l'espace. Un téléphone n'écrit que ses propres fichiers : `paquets/{appareil}/{numéro}`, `pieces/{sha256}`, `instantane`.
+- Le stockage n'a besoin que de déposer, lire et lister des fichiers : WebDAV, dossier Android ou serveur `carnet-sync` sont des adaptateurs du même moteur.
+- Les opérations sont tirées des écritures du coffre : à chaque écriture, le moteur compare l'ancien et le nouvel état du profil partagé, champ par champ. Aucun écran n'a à connaître la synchro.
+- Coffre verrouillé : rien n'est appliqué. Les paquets reçus sont appliqués au déverrouillage.
+
+## Périmètre d'un profil partagé
+
+Le profil lui-même, ses éléments, documents (pièces jointes et papiers du profil), dossiers de suivi et leurs liens, ses médicaments du répertoire, et les fiches de soignants et d'établissements partagées que ses éléments citent. Restent propres à chaque téléphone : la configuration Health Connect, l'état de publication vers Health Connect (`publishedId`, `publishedVersion`), les rappels et les réglages.
+
+Supprimer un profil partagé sur un téléphone le retire de ce téléphone et quitte le partage : ce n'est jamais envoyé comme une suppression à l'autre.
+
+## Conflits
+
+| Situation | Règle |
+| --- | --- |
+| Deux créations simultanées | Les deux sont gardées (UUID distincts) |
+| Deux champs différents d'un même élément | Les deux sont gardés |
+| Même champ modifié des deux côtés | Le plus récent (horloge hybride) gagne ; la valeur perdante est gardée dans la liste des conflits, récupérable |
+| Suppression d'un côté, modification non vue de l'autre | La modification gagne, l'élément revient, conflit « Restauré » |
+| Mouvements de stock d'un médicament | Union des mouvements (chacun a son identifiant) |
+| Lien dossier ↔ élément | Présent ou absent, le plus récent gagne |
+| Résultat refusé par les règles du coffre | Les opérations fautives sont mises en quarantaine, le reste est appliqué |
+
+Alerte de sécurité : une prise d'un traitement notée par l'autre téléphone moins d'une heure avant ou après une prise saisie ici est signalée.
+
+## Partage
+
+« Partager ce profil » crée un espace (identifiant opaque, clé aléatoire de 256 bits gardée dans le coffre). Le QR code d'invitation (préfixe `carnetsante-partage:1:`) contient le transport, l'adresse, l'espace, la clé, un éventuel identifiant et secret d'accès, et le nom du profil. Il s'affiche à l'écran, sans fichier.
+
+## Découpage
+
+1. Moteur dans `core` (ce plan : `docs/superpowers/plans/2026-12-15-synchro-moteur.md`), testé sans téléphone ni réseau.
+2. Maquette (réglages Synchronisation, Partager / Rejoindre, bandeau de conflit, état de synchro ; règle 40 ou suivante), puis branchement dans l'app : table de métadonnées, adaptateur WebDAV, QR code, synchro périodique, permission `INTERNET`, textes de confidentialité.
+3. Serveur `carnet-sync` (dépôt à part, Docker, URL + jeton, connexion longue, UnifiedPush en option).
