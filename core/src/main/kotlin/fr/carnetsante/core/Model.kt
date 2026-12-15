@@ -42,7 +42,16 @@ fun Snapshot.isAnimal(profileId: String): Boolean = profiles.find { it.id == pro
     /** Ids of other records of the same profile linked to this one; a link is stored on one side only (see [relatedTo]). */
     val related: List<String> = emptyList(),
 )
-@Serializable data class Document(val id: String = newId(), val profileId: String, val name: String, val sha256: String, val size: Long)
+/**
+ * An encrypted PDF of the vault. Most are attachments of records. [paper], when not empty, makes it one of the profile's
+ * « cartes et papiers » under that label (carte Vitale, carte mutuelle…, see [Papers]): never a record's attachment, even
+ * for the same file (then stored twice), so that no export carries it.
+ * [added] is the day it became a paper and [validUntil] the optional last day it is valid, both ISO dates or empty.
+ */
+@Serializable data class Document(
+    val id: String = newId(), val profileId: String, val name: String, val sha256: String, val size: Long,
+    val paper: String = "", val added: String = "", val validUntil: String = "",
+)
 @Serializable data class Dossier(val id: String = newId(), val profileId: String, val title: String, val notes: String = "")
 @Serializable data class Link(val dossierId: String, val entryId: String)
 @Serializable data class SyncConfig(
@@ -78,6 +87,7 @@ fun Snapshot.validate(): Snapshot {
     require(links.distinct().size == links.size && links.all { records[it.entryId] != null && folders[it.dossierId]?.profileId == records[it.entryId]?.profileId }) { "Lien entre profils interdit." }
     // An imported intake keeps its file's reference, which may by chance name an entry of another profile: only intakes entered here are checked.
     require(entries.all { e -> e.category != Category.INTAKE || e.source != Source.MANUAL || Journal.treatmentId(e)?.let { records[it] }?.let { it.profileId == e.profileId } ?: true }) { "Prise liée au traitement d'un autre profil." }
+    Papers.validate(this)
     validateRelations()
     require(sync.profileId.isEmpty() || sync.profileId in patients)
     require(!isAnimal(sync.profileId)) { "Health Connect ne peut pas être associé au carnet d'un animal." }
@@ -105,7 +115,7 @@ fun Snapshot.deleteEntry(id: String, deletePublished: Boolean = false): Snapshot
     val pending = if (deletePublished && e.source == Source.MANUAL && e.publishedVersion > 0 && e.profileId == sync.profileId) pendingDeletes + PendingDelete(e.profileId, e.healthType, e.id) else pendingDeletes
     val remaining = entries.filterNot { it.id == id }.withoutRelationsTo(id)
     val used = remaining.flatMap { it.attachmentIds }.toSet()
-    return copy(entries = remaining, links = links.filterNot { it.entryId == id }, documents = documents.filter { it.id in used }, pendingDeletes = pending).validate()
+    return copy(entries = remaining, links = links.filterNot { it.entryId == id }, documents = documents.filter { it.id in used || it.paper.isNotEmpty() }, pendingDeletes = pending).validate()
 }
 /**
  * Adds or replaces [entry], with [attached] documents (new or already stored) appended to its attachments. [dossierIds],
@@ -151,7 +161,7 @@ fun Snapshot.detach(entryId: String, documentId: String): Snapshot {
     )
     val next = entries.map { if (it.id == entryId) revised else it }
     val used = next.flatMap { it.attachmentIds }.toSet()
-    return copy(entries = next, documents = documents.filter { it.id in used || it.id != documentId }).validate()
+    return copy(entries = next, documents = documents.filter { it.id in used || it.id != documentId || it.paper.isNotEmpty() }).validate()
 }
 /**
  * Adds or replaces [profile]. An animal's carnet is never linked to Health Connect: the link of a person who becomes an

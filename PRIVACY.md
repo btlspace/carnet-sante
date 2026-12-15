@@ -1,6 +1,6 @@
 # Politique de confidentialité de Carnet Santé
 
-Dernière mise à jour : 2 décembre 2026.
+Dernière mise à jour : 15 décembre 2026.
 
 Carnet Santé est un carnet de santé familial pour Android, qui fonctionne sans compte et sans serveur. Cette politique décrit ce que l'application fait des données. Elle vaut pour l'application `fr.carnetsante`, quel que soit le canal d'installation (Google Play, F-Droid, dépôt F-Droid du développeur, APK des GitHub Releases).
 
@@ -23,6 +23,7 @@ Vous pouvez saisir, pour chaque profil (personne de la famille ou animal) :
 - identité du profil : nom ou prénom, date de naissance, sexe, espèce pour un animal ;
 - mesures : poids, taille, tension, fréquence cardiaque, glycémie, saturation en oxygène, température, pas, sommeil, activité ;
 - dossier médical : consultations, vaccins, allergies, antécédents, traitements, prescriptions, prises de médicaments, analyses, examens, documents PDF, soignants et établissements ;
+- cartes et papiers : photos ou PDF de la carte Vitale, de la carte mutuelle, d'une attestation ou d'une pièce d'identité ;
 - journal : humeur, notes de sommeil, notes libres.
 
 Ces données sont enregistrées dans le stockage privé de l'application, dans un **coffre chiffré** : base SQLCipher et documents chiffrés en AES-256-GCM. La clé est protégée par le Keystore Android et ne s'ouvre qu'après une authentification du téléphone (biométrie forte ou code). Le coffre se reverrouille automatiquement après le délai choisi. Les captures d'écran sont bloquées par défaut et les sauvegardes automatiques d'Android sont désactivées.
@@ -69,13 +70,14 @@ Ces préférences sont privées à l'application et exclues des sauvegardes Andr
 | Notifications (`POST_NOTIFICATIONS`) | Afficher les rappels, demandée quand un rappel est activé |
 | Alarmes exactes (`SCHEDULE_EXACT_ALARM`) | Sonner à l'heure précise, facultative |
 | Démarrage (`RECEIVE_BOOT_COMPLETED`) | Reprogrammer les rappels après un redémarrage |
-| Appareil photo (`CAMERA`) | Scanner un QR code de santé, demandée à l'ouverture du scanner ; l'image n'est ni enregistrée ni envoyée, et « Choisir une image » fonctionne sans elle |
+| Appareil photo (`CAMERA`) | Scanner un QR code de santé, ou photographier une carte (carte Vitale, mutuelle…) pour la ranger dans « Cartes et papiers » ; demandée à l'ouverture de l'appareil photo. L'image d'un QR code n'est ni enregistrée ni envoyée ; la photo d'une carte va directement dans le coffre chiffré, jamais dans la galerie. « Choisir une image » et « Choisir des photos » fonctionnent sans elle |
 
 L'application ne demande **pas** l'accès à Internet, à la localisation, aux contacts ni au micro.
 
 ## Exports et sauvegardes
 
 - Les exports PDF, FHIR/JSON, CSV et ZIP sont une **sortie volontaire** du coffre : ils sont lisibles par quiconque les reçoit. Ils sont préparés dans un cache privé puis enregistrés là où vous le choisissez. Une fois enregistrés hors de l'application, ils restent sous votre contrôle.
+- Les cartes et papiers d'un profil (carte Vitale, carte mutuelle, attestation…) restent dans le coffre chiffré et la sauvegarde chiffrée, jamais dans les exports FHIR, CSV ou ZIP. « Envoyer » les copie en PDF lisible, à leur nom, vers l'application que vous choisissez dans le partage Android : le destinataire les reçoit en clair.
 - Le numéro de sécurité sociale, facultatif, reste dans le coffre chiffré et s'affiche masqué. Il n'est écrit que dans le PDF « Résumé de santé », où vous pouvez le décocher, et dans la sauvegarde chiffrée ; jamais dans les exports FHIR, CSV, ZIP ou QR code.
 - Le partage d'une fiche de soignant ou d'établissement (carte de visite vCard) et « Ajouter aux contacts du téléphone » ne transmettent que ses coordonnées (nom, spécialité, établissement, téléphone, e-mail, adresse, lien), jamais ses notes ni les éléments du carnet. Le contact n'est créé qu'une fois validé dans l'application Contacts, qui le garde alors hors du coffre. L'application n'obtient aucun accès à vos contacts.
 - La sauvegarde complète `.csbk` est chiffrée par une phrase secrète que vous choisissez (Argon2id et AES-256-GCM). **Personne ne peut la récupérer à votre place** : sans elle, la sauvegarde est illisible.

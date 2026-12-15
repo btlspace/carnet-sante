@@ -62,6 +62,16 @@ data class UiState(
     val scanning: Boolean = false,
     /** The « Résumé en QR code » screen is open, for the selected profile. */
     val qrSummary: Boolean = false,
+    /** A paper being added (mockup board PapierAjouter, rule 39), waiting for its photos or PDF; [PaperDraft.camera] opens the card camera. */
+    val paperDraft: PaperDraft? = null,
+    /** Clear PDFs of papers written to the exports cache, for the screen to hand to the share sheet, then [paperShareLaunched]. */
+    val paperShare: List<File>? = null,
+)
+/** What is known of a paper before its file: whose, under which label, valid until when (ISO date or empty). */
+data class PaperDraft(
+    val profileId: String, val label: String, val validUntil: String, val camera: Boolean = false,
+    /** The card photos already taken in the app (the recto, in memory only), kept here across a rotation. */
+    val shots: List<android.graphics.Bitmap> = emptyList(),
 )
 class CarnetViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application
@@ -438,6 +448,87 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         } finally { bytes.fill(0) }
         markChanged()
     }
+    /** Starts adding a paper (rule 39): [PaperDraft.camera] opens the card camera, otherwise the screen opens the file picker. */
+    fun startPaper(draft: PaperDraft) {
+        if (ui.value.demo) { message(DemoLimits.IMPORT); return }
+        mutableUi.update { it.copy(paperDraft = draft) }
+    }
+    fun cancelPaper() = mutableUi.update { it.copy(paperDraft = null) }
+    /** Stores the PDF at [uri] as the paper of the open draft. */
+    fun addPaperPdf(uri: Uri) {
+        val draft = ui.value.paperDraft ?: return
+        runTask("Lecture du PDF…", { "Papier ajouté" }) { repo ->
+            mutableUi.update { it.copy(paperDraft = null) }
+            val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024) }
+            try {
+                checkPdf(bytes)
+                val name = withContext(Dispatchers.IO) { Documents.name(context, uri) }
+                repo.savePaper(draft.profileId, draft.label, draft.validUntil, name, bytes, LocalDate.now().toString())
+            } finally { bytes.fill(0) }
+            markChanged()
+        }
+    }
+    /** Makes one PDF of the photos at [uris] (one to four, fitted to the page) and stores it as the paper of the open draft. */
+    fun addPaperPhotos(uris: List<Uri>) {
+        val draft = ui.value.paperDraft ?: return
+        if (uris.isEmpty()) return
+        runTask("Préparation du PDF…", { "Papier ajouté" }) { repo ->
+            mutableUi.update { it.copy(paperDraft = null) }
+            require(uris.size <= 4) { "Choisissez quatre photos au plus." }
+            val photos = withContext(Dispatchers.IO) { uris.map { Documents.photo(context, it) } }
+            savePaperPhotos(repo, draft, photos)
+        }
+    }
+    /** Adds a card photo taken in the app: the recto waits for the verso, the verso saves both. */
+    fun addPaperShot(bitmap: android.graphics.Bitmap) {
+        val draft = ui.value.paperDraft ?: return
+        val shots = draft.shots + bitmap
+        if (shots.size >= 2) addPaperCapture(shots) else mutableUi.update { it.copy(paperDraft = draft.copy(shots = shots)) }
+    }
+    /** Stores the card photos taken in the app (recto, then verso if any) as one PDF, the card at its real size. */
+    fun addPaperCapture(bitmaps: List<android.graphics.Bitmap>) {
+        val draft = ui.value.paperDraft ?: return
+        runTask("Préparation du PDF…", { "Papier ajouté" }) { repo ->
+            mutableUi.update { it.copy(paperDraft = null) }
+            // Not recycled here: the camera screen may still be drawing the recto; the collector frees them.
+            val photos = withContext(Dispatchers.Default) { bitmaps.map { Documents.jpeg(it, card = true) } }
+            savePaperPhotos(repo, draft, photos)
+        }
+    }
+    private suspend fun savePaperPhotos(repo: VaultRepository, draft: PaperDraft, photos: List<CardPdf.Photo>) {
+        val profile = repo.state.value.profiles.find { it.id == draft.profileId }
+        val title = Papers.fileName(Document(profileId = draft.profileId, name = "", sha256 = "", size = 0, paper = draft.label), profile).removeSuffix(".pdf")
+        val pdf = withContext(Dispatchers.Default) { CardPdf.build(photos, title) }
+        photos.forEach { it.jpeg.fill(0) }
+        try { repo.savePaper(draft.profileId, draft.label, draft.validUntil, "$title.pdf", pdf, LocalDate.now().toString()) } finally { pdf.fill(0) }
+        markChanged()
+    }
+    /** Renames the paper [id] or changes its « valable jusqu'au » day. */
+    fun updatePaper(id: String, label: String, validUntil: String) = runTask(done = { "Papier enregistré" }) { repo ->
+        repo.update { s -> s.putPaper(s.documents.single { it.id == id }, label, validUntil, LocalDate.now().toString()) }; markChanged()
+    }
+    fun removePaper(id: String) = runTask("Suppression…", { "Papier supprimé" }) { repo -> repo.update { it.removePaper(id) }; markChanged() }
+    /**
+     * Writes the papers [ids] in clear to the exports cache (emptied when the app starts), each under its file name
+     * (« Carte Vitale – Camille Martin.pdf »), for the screen to open the share sheet with them.
+     */
+    fun sharePapers(ids: List<String>) {
+        if (ui.value.demo) { message(DemoLimits.EXPORT); return }
+        if (ids.isEmpty()) return
+        runTask("Préparation de l'envoi…") { repo ->
+            val state = repo.state.value
+            val files = ids.mapNotNull { id -> state.documents.find { it.id == id && it.paper.isNotEmpty() } }.map { d ->
+                val bytes = repo.readDocument(d.id, d.profileId)
+                try {
+                    withContext(Dispatchers.IO) {
+                        File(context.cacheDir, "exports/${newId()}/${Papers.fileName(d, state.profiles.find { it.id == d.profileId })}").also { f -> f.parentFile!!.mkdirs(); f.writeBytes(bytes) }
+                    }
+                } finally { bytes.fill(0) }
+            }
+            mutableUi.update { it.copy(paperShare = files) }
+        }
+    }
+    fun paperShareLaunched() = mutableUi.update { it.copy(paperShare = null) }
     /** Removes a PDF from an entry; its encrypted file is deleted when no other entry uses it. */
     fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; markChanged() }
     fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; markChanged() }

@@ -216,7 +216,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 3760,
+   "h": 3920,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -374,7 +374,7 @@
    "x": 470,
    "y": 0,
    "w": 390,
-   "h": 760,
+   "h": 1140,
    "title": "Page Profil",
    "is_interactive": true,
    "radius": 28,
@@ -605,6 +605,36 @@
    "is_interactive": true,
    "radius": 28,
    "page": "grossesse"
+  },
+  "PapierAjouter.dc.html": {
+   "x": 0,
+   "y": 1460,
+   "w": 390,
+   "h": 844,
+   "title": "Ajouter une carte ou un papier",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "profils"
+  },
+  "PapierPhoto.dc.html": {
+   "x": 470,
+   "y": 1460,
+   "w": 390,
+   "h": 844,
+   "title": "Photographier une carte",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "profils"
+  },
+  "PapierEnvoyer.dc.html": {
+   "x": 940,
+   "y": 1460,
+   "w": 390,
+   "h": 844,
+   "title": "Envoyer des papiers",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "profils"
   }
  },
  "order": [
@@ -663,7 +693,10 @@
   "AjouterQr.dc.html",
   "QrScanner.dc.html",
   "QrApercu.dc.html",
-  "Systeme.dc.html"
+  "Systeme.dc.html",
+  "PapierAjouter.dc.html",
+  "PapierPhoto.dc.html",
+  "PapierEnvoyer.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -936,6 +969,23 @@
    "kind": "title1",
    "maxW": 1100,
    "page": "systeme"
+  },
+  "t-profils-1": {
+   "x": 0,
+   "y": 1160,
+   "kind": "title1",
+   "maxW": 1330,
+   "page": "profils",
+   "text": "Cartes et papiers du profil"
+  },
+  "n-papiers": {
+   "x": 1410,
+   "y": 2000,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "profils",
+   "text": "15 déc. 2026, demande du mainteneur : rattacher des papiers à un profil (carte Vitale, carte mutuelle…) pour les envoyer vite, à une pharmacie par exemple. Deux chemins : le nom en haut de l'écran › « Envoyer une carte » (deux touchers jusqu'au partage Android), ou Profil › « Cartes et papiers » pour ajouter, ouvrir, renommer, supprimer ou envoyer plusieurs papiers. La photo se prend dans l'app (règle 39) et devient un PDF à taille réelle, prêt à imprimer comme une photocopie recto verso."
   }
  },
  "designSystems": []

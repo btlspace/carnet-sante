@@ -10,7 +10,7 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo et le c
 | Page | Écrans |
 | --- | --- |
 | [Accueil et navigation](pages/accueil.png) | Accueil, Suivi, Carnet, recherche, thème sombre, widgets et raccourcis |
-| [Profils et réglages](pages/profils.png) | Profil animal et icône, menu du profil, page Profil, Réglages |
+| [Profils et réglages](pages/profils.png) | Profil animal et icône, menu du profil, page Profil, Réglages, cartes et papiers (ajout, photo, envoi) |
 | [Découverte et mode démo](pages/demo.png) | Présentation, Accueil en mode démo, quitter la démo |
 | [Carnet : consulter et saisir](pages/carnet.png) | Biologie, bilans, consultations, historique, ordonnances, examens, éléments liés, formulaires de saisie |
 | [Médicaments et prises](pages/medicaments.png) | Traitements, page d'un médicament, saisie d'un traitement et d'une prise |

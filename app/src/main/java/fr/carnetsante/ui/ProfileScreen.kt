@@ -23,7 +23,7 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
 
 /**
  * The page « Profil », opened from the profile menu (touch the name at the top of the screen, then « Voir le profil »): who
- * the record is for (identity, body metrics), its link to Health Connect and its removal. The app settings are not here:
+ * the record is for (identity, its cards and papers, body metrics), its link to Health Connect and its removal. The app settings are not here:
  * they have their own page, opened from the same menu (maquette, rule 28).
  */
 @Composable fun ProfileScreen(
@@ -75,6 +75,9 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
                     }
                 }
             }
+
+            // What is sent at the counter: the carte Vitale, the mutuelle… (rule 39).
+            PapersSection(ui, vm, profile)
 
             SectionLabel("Corps", Modifier.padding(top = 14.dp))
             CarnetCard {

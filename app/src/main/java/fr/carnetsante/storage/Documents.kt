@@ -50,6 +50,36 @@ object Documents {
             }
         } catch (e: Exception) { target.delete(); throw e }
     }
+    /**
+     * A photo picked for a paper, turned upright (EXIF) and at most 2000 px on its long side, as a JPEG for [CardPdf]:
+     * decoded by [android.graphics.ImageDecoder], which refuses what is not an image.
+     */
+    fun photo(context: Context, uri: Uri): CardPdf.Photo {
+        require(uri.scheme == "content") { "Sélectionnez un fichier avec le sélecteur Android." }
+        val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+        val bitmap = try {
+            android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                val long = maxOf(info.size.width, info.size.height)
+                if (long > 2000) { val scale = 2000f / long; decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1)) }
+            }
+        } catch (e: IOException) { throw IllegalArgumentException("Cette image ne peut pas être lue.") }
+        try { return jpeg(bitmap, card = false) } finally { bitmap.recycle() }
+    }
+    /** [bitmap] as a JPEG (quality 85) on a white background, at most 2000 px on its long side; [card]: taken in the card frame. */
+    fun jpeg(bitmap: android.graphics.Bitmap, card: Boolean): CardPdf.Photo {
+        val long = maxOf(bitmap.width, bitmap.height)
+        val scaled = if (long > 2000) android.graphics.Bitmap.createScaledBitmap(bitmap, (bitmap.width * 2000L / long).toInt().coerceAtLeast(1), (bitmap.height * 2000L / long).toInt().coerceAtLeast(1), true) else bitmap
+        // A JPEG has no transparency: a transparent PNG would turn black.
+        val opaque = android.graphics.Bitmap.createBitmap(scaled.width, scaled.height, android.graphics.Bitmap.Config.ARGB_8888)
+        Canvas(opaque).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(scaled, 0f, 0f, null) }
+        if (scaled !== bitmap) scaled.recycle()
+        try {
+            val out = ByteArrayOutputStream()
+            check(opaque.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)) { "Photo illisible." }
+            return CardPdf.Photo(out.toByteArray(), opaque.width, opaque.height, card)
+        } finally { opaque.recycle() }
+    }
     fun name(context: Context, uri: Uri): String = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.substringAfterLast('/')?.take(150) ?: "Document.pdf"
     /**
      * The fonts of a PDF: Figtree (the app's variable font) in regular, semi-bold and bold; the system's default
