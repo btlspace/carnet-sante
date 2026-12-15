@@ -27,9 +27,11 @@ data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: Str
  * [links] are records linked to the entry with it (the records an appointment's list brings), those already linked left as they are.
  * [profileId], when given, is the profile a new entry goes in (that of the record it is linked to); see [entryProfile].
  * [pregnancyStep] (pregnancy id, step code) notes the saved entry as the appointment of that step of the follow-up.
+ * [detach]: documents of the edited entry to take off it in the same save (photos removed from a diaper's form).
  */
 data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null,
-    val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null, val endsNursing: Long? = null)
+    val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null, val endsNursing: Long? = null,
+    val detach: Set<String> = emptySet())
 /** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
 fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
@@ -407,6 +409,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 state.entries.any { it.id == id && it.profileId == created.profileId && relatable(it) } }
             val revised = if (added.isEmpty()) created else created.copy(related = created.related + added)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
+            val gone = extras.detach.filter { it in (repo.state.value.entries.find { e -> e.id == revised.id }?.attachmentIds ?: emptyList()) }
+            if (gone.isNotEmpty()) repo.update { s -> gone.fold(s) { acc, id -> acc.detach(revised.id, id) } }
             // An appointment booked from a step of a pregnancy is noted on that step.
             extras.pregnancyStep?.let { (id, code) ->
                 repo.state.value.entries.find { it.id == id && it.profileId == revised.profileId && it.source == Source.MANUAL && Pregnancy.data(it) != null }?.let { p ->
