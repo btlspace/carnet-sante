@@ -1,0 +1,101 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.json.*
+
+/** The kinds of rows a shared profile is flattened into. */
+enum class RowKind { PROFILE, ENTRY, DOCUMENT, DOSSIER, LINK, DIRECTORY }
+
+/** Identity of a row: its [kind] and its [id] (a link's id is `dossierId+entryId`). Written `KIND/id`. */
+data class RowKey(val kind: RowKind, val id: String) {
+    override fun toString() = "${kind.name}/$id"
+    companion object {
+        /** The key written by [toString]; anything else is refused. */
+        fun parse(text: String): RowKey {
+            val kind = RowKind.entries.firstOrNull { text.startsWith(it.name + "/") }
+            require(kind != null && text.length > kind.name.length + 1) { "Clé de ligne invalide : $text" }
+            return RowKey(kind, text.substring(kind.name.length + 1))
+        }
+    }
+}
+
+/** The fields of a row, by name, as JSON. */
+typealias Fields = Map<String, JsonElement>
+
+/** A shared profile flattened into rows of fields, and back: [into] undoes [of] on the part of the vault [of] covers. */
+object ShareRows {
+    private const val STOCK = "stock"
+    private const val STOCK_PREFIX = "stock:"
+    private val LOCAL_ENTRY_FIELDS = setOf("publishedId", "publishedVersion")
+
+    private inline fun <reified T> fieldsOf(row: T): Map<String, JsonElement> = json.encodeToJsonElement(row).jsonObject.toMap()
+    private inline fun <reified T> rowOf(fields: Fields): T = json.decodeFromJsonElement<T>(JsonObject(fields))
+
+    /** Ids of the shared practitioners and facilities on the side of [profileId] (the people's or the animals'). */
+    private fun sharedItems(snapshot: Snapshot, profileId: String): Map<String, DirectoryCard> =
+        listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION).flatMap { Directory.cards(snapshot, it, profileId) }
+            .mapNotNull { c -> c.item?.takeIf { it.profileId.isEmpty() }?.let { it.id to c } }.toMap()
+
+    private fun inScope(item: DirectoryItem, profileId: String, shared: Set<String>) = item.profileId == profileId || item.id in shared
+    private fun linkId(l: Link) = "${l.dossierId}+${l.entryId}"
+
+    /** The rows of [profileId]: the profile, its records, documents, dossiers, links and directory cards (shared ones included). */
+    fun of(snapshot: Snapshot, profileId: String): Map<RowKey, Fields> {
+        val rows = LinkedHashMap<RowKey, Fields>()
+        snapshot.profiles.filter { it.id == profileId }.forEach { rows[RowKey(RowKind.PROFILE, it.id)] = fieldsOf(it) }
+        snapshot.entries.filter { it.profileId == profileId }.forEach { e -> rows[RowKey(RowKind.ENTRY, e.id)] = fieldsOf(e) - LOCAL_ENTRY_FIELDS }
+        snapshot.documents.filter { it.profileId == profileId }.forEach { rows[RowKey(RowKind.DOCUMENT, it.id)] = fieldsOf(it) }
+        val dossiers = snapshot.dossiers.filter { it.profileId == profileId }
+        dossiers.forEach { rows[RowKey(RowKind.DOSSIER, it.id)] = fieldsOf(it) }
+        val own = dossiers.mapTo(HashSet()) { it.id }
+        snapshot.links.filter { it.dossierId in own }.forEach { rows[RowKey(RowKind.LINK, linkId(it))] = mapOf("present" to JsonPrimitive(true)) }
+        val shared = sharedItems(snapshot, profileId).keys
+        snapshot.directory.filter { inScope(it, profileId, shared) }.forEach { item ->
+            rows[RowKey(RowKind.DIRECTORY, item.id)] = fieldsOf(item) - STOCK + item.stock.associate { "$STOCK_PREFIX${it.id}" to json.encodeToJsonElement(it) }
+        }
+        return rows
+    }
+
+    /**
+     * Replaces the part of [snapshot] that [of] covers for [profileId] by [rows]: rows of it missing from [rows] are removed (a
+     * shared card stays while another profile's records still name it), the others are upserted, new ones appended; the fields
+     * [of] leaves out are kept from the row of the same id. The shared profile row missing from [rows] leaves the profiles as
+     * they are. Other profiles' rows are untouched.
+     */
+    fun into(snapshot: Snapshot, profileId: String, rows: Map<RowKey, Fields>): Snapshot {
+        fun ids(kind: RowKind) = rows.filterKeys { it.kind == kind }.mapKeys { it.key.id }
+        val shared = sharedItems(snapshot, profileId)
+        val oldEntries = snapshot.entries.associateBy { it.id }
+        val oldItems = snapshot.directory.associateBy { it.id }
+        val ownDossiers = snapshot.dossiers.filter { it.profileId == profileId }.mapTo(HashSet()) { it.id }
+
+        val profile = ids(RowKind.PROFILE)[profileId]?.let { rowOf<Profile>(it) }
+        val profiles = if (profile == null) snapshot.profiles else upsert(snapshot.profiles, { it.id }, { it.id == profileId }, mapOf(profileId to profile))
+        val entries = upsert(snapshot.entries, { it.id }, { it.profileId == profileId },
+            ids(RowKind.ENTRY).mapValues { (id, f) -> rowOf<Entry>(f - LOCAL_ENTRY_FIELDS).let { e -> oldEntries[id]?.let { e.copy(publishedId = it.publishedId, publishedVersion = it.publishedVersion) } ?: e } })
+        val documents = upsert(snapshot.documents, { it.id }, { it.profileId == profileId }, ids(RowKind.DOCUMENT).mapValues { rowOf<Document>(it.value) })
+        val dossiers = upsert(snapshot.dossiers, { it.id }, { it.profileId == profileId }, ids(RowKind.DOSSIER).mapValues { rowOf<Dossier>(it.value) })
+        val links = upsert(snapshot.links, ::linkId, { it.dossierId in ownDossiers },
+            ids(RowKind.LINK).filterValues { it["present"].let { p -> p != null && p != JsonNull && p != JsonPrimitive(false) } }
+                .mapValues { (id, _) -> Link(id.substringBefore('+'), id.substringAfter('+')) })
+        val directory = upsert(snapshot.directory, { it.id },
+            { inScope(it, profileId, shared.keys) && !(it.id in shared && shared.getValue(it.id).entries.any { e -> e.profileId != profileId }) },
+            ids(RowKind.DIRECTORY).mapValues { (id, f) -> directoryItem(f, oldItems[id]) })
+        return snapshot.copy(profiles = profiles, entries = entries, documents = documents, dossiers = dossiers, links = links, directory = directory).withoutDanglingRelations()
+    }
+
+    private fun directoryItem(fields: Fields, old: DirectoryItem?): DirectoryItem {
+        val item = rowOf<DirectoryItem>(fields.filterKeys { !it.startsWith(STOCK_PREFIX) } + (STOCK to JsonArray(emptyList())))
+        val events = fields.filter { it.key.startsWith(STOCK_PREFIX) && it.value !is JsonNull }.map { json.decodeFromJsonElement<StockEvent>(it.value) }.associateBy { it.id }
+        val known = old?.stock.orEmpty().mapNotNull { events[it.id] }
+        return item.copy(stock = known + events.values.filter { e -> known.none { it.id == e.id } })
+    }
+
+    /**
+     * [existing] without the in-[scope] rows absent from [rows], those present replaced in place, then the rows not yet in the
+     * list appended in [rows] order. Rows out of scope keep their place; a new row never replaces an out-of-scope one.
+     */
+    private fun <T> upsert(existing: List<T>, key: (T) -> String, scope: (T) -> Boolean, rows: Map<String, T>): List<T> {
+        val seen = existing.mapTo(HashSet()) { key(it) }
+        return existing.mapNotNull { if (!scope(it)) it else rows[key(it)] } + rows.filterKeys { it !in seen }.values
+    }
+}
