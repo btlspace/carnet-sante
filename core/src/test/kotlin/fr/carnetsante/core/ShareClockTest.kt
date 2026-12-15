@@ -1,6 +1,7 @@
 package fr.carnetsante.core
 
 import org.junit.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -47,6 +48,19 @@ class ShareClockTest {
     @Test fun resumesFromPersistedLatest() {
         val clock = ShareClock(a, last = Hlc(7_000, 3, a), now = { 1_000 })
         assertEquals(Hlc(7_000, 4, a), clock.tick())
+    }
+
+    @Test fun textIsAsciiUnderArabicLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+            val stamp = Hlc(1_234_567_890_123, 42, a)
+            val text = stamp.toString()
+            assertTrue(text.all { it in '0'..'9' || it == '.' || it in 'a'..'f' }, text)
+            assertEquals(stamp, Hlc.parse(text))
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test fun parseRefusesGarbage() {

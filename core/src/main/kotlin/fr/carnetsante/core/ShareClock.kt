@@ -1,5 +1,7 @@
 package fr.carnetsante.core
 
+import java.util.Locale
+
 private val HLC_TEXT = Regex("""(\d{13})\.(\d{5})\.([0-9a-f]{16})""")
 
 /** Hybrid logical timestamp: wall-clock millis, tie-breaking counter, then the 16-hex device id. */
@@ -13,7 +15,7 @@ data class Hlc(val millis: Long, val counter: Int, val device: String) : Compara
     override fun compareTo(other: Hlc) = compareValuesBy(this, other, { it.millis }, { it.counter }, { it.device })
 
     /** Fixed-width text whose lexicographic order equals the clock order. */
-    override fun toString() = "%013d.%05d.%s".format(millis, counter, device)
+    override fun toString() = String.format(Locale.ROOT, "%013d.%05d.%s", millis, counter, device)
 
     companion object {
         private val DEVICE_ID = Regex("[0-9a-f]{16}")
