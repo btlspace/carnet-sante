@@ -98,8 +98,45 @@ class ShareLocalTest {
     @Test fun keyAndInvite() {
         assertContentEquals(key, shareA.keyBytes())
         val invite = shareA.invite("Sam")
-        assertEquals(ShareInvite("webdav", "https://nc.example/dav", "esp", "a", shareA.key, "lea", "secret", "Sam"), invite)
+        assertEquals(ShareInvite("webdav", "esp", "a", shareA.key, "Sam"), invite)
         assertEquals(invite, ShareInvite.decode(invite.encode()))
+    }
+
+    private fun inviteJson(share: ShareState) = String(Base64.getUrlDecoder().decode(share.invite("Sam").encode().substringAfterLast(':')), Charsets.UTF_8)
+
+    @Test fun inviteNeverCarriesTheOwnersCredentials() {
+        val link = ShareLink("https://nc.example/public.php/dav/files/tok/", "link-pw-123")
+        val owner = shareA.copy(target = ShareTarget("webdav", "https://nc.example/remote.php/dav/files/lea/Carnet%20sant%C3%A9", "lea", "app-password-xyz",
+            ShareAccess.OWNER, "https://nc.example", link, "42"))
+        val json = inviteJson(owner)
+        assertFalse("lea" in json); assertFalse("app-password-xyz" in json); assertFalse("remote.php" in json)
+        assertTrue("link-pw-123" in json)
+        assertEquals(link, owner.invite("Sam").link)
+        val own = shareA.copy(target = ShareTarget("webdav", "https://nas.example.org/dav", "lea", "pw-typed"))
+        assertNull(own.invite("Sam").link)
+        val ownJson = inviteJson(own)
+        assertFalse("lea" in ownJson); assertFalse("pw-typed" in ownJson); assertFalse("nas.example.org" in ownJson)
+    }
+
+    @Test fun linkSpaceRootIsTheLinkItself() {
+        assertEquals("https://nc.example/public.php/dav/files/tok/", ShareNextcloud.linkTarget("webdav", ShareLink("https://nc.example/public.php/dav/files/tok", "p")).spaceRoot("esp1"))
+        assertEquals("https://nc.example/public.php/dav/files/tok/", ShareNextcloud.linkTarget("webdav", ShareLink("https://nc.example/public.php/dav/files/tok/", "p")).spaceRoot("esp1"))
+    }
+
+    @Test fun joinedPhoneInvitesWithTheSameLink() {
+        val link = ShareLink("https://nc.example/public.php/dav/files/tok/", "p")
+        val joined = ShareNextcloud.linkTarget("webdav", link)
+        assertEquals(link, joined.publicLink())
+        assertEquals(link, shareA.copy(target = joined).invite("Sam").link)
+        assertNull(target.publicLink())
+    }
+
+    @Test fun storedStateFromAnOlderShapeStillReads() {
+        val older = """{"meta":${shareJson.encodeToString(meta)},"key":"${shareA.key}","target":{"transport":"webdav","url":"https://nc.example/dav","user":"lea","secret":"secret","retired":1},"future":true}"""
+        val read = ShareState.decode(older)
+        assertEquals(target, read.target); assertEquals(ShareAccess.OWN, read.target.access)
+        val full = shareA.copy(target = ShareNextcloud.linkTarget("webdav", ShareLink("https://nc.example/public.php/dav/files/tok/", "p")))
+        assertEquals(full, ShareState.decode(full.encode()))
     }
 
     @Test fun stateRoundTripsThroughJson() {

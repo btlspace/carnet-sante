@@ -117,7 +117,7 @@ abstract class VaultDatabase : RoomDatabase() {
             val payload = StringBuilder(size)
             var start = 1
             while (start <= size) { payload.append(dao.sharePart(id, start, SHARE_PART)); start += SHARE_PART }
-            id to json.decodeFromString<ShareState>(payload.toString())
+            id to ShareState.decode(payload.toString())
         }
     }
     /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. A replaced row gets a new rowid, so it is read back last. */
@@ -140,6 +140,6 @@ abstract class VaultDatabase : RoomDatabase() {
             if (c.settings) dao.settings(SettingsRow(sync = json.encodeToString(next.sync), deletes = json.encodeToString(next.pendingDeletes)))
         }
         shareDeletes.chunked(500).forEach { dao.deleteShares(it) }
-        if (shareUpserts.isNotEmpty()) dao.upsertShares(shareUpserts.map { ShareRow(it.meta.profileId, json.encodeToString(it)) })
+        if (shareUpserts.isNotEmpty()) dao.upsertShares(shareUpserts.map { ShareRow(it.meta.profileId, it.encode()) })
     }
 }

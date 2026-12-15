@@ -4,11 +4,50 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
 import java.util.Base64
 
-/** Where the encrypted files of a shared profile live: the transport ("webdav", "serveur" or "dossier"), its address and credentials. */
+/** A Nextcloud public link: its WebDAV root `{server}/public.php/dav/files/{token}/` and its password. */
 @Serializable
-data class ShareTarget(val transport: String, val url: String, val user: String = "", val secret: String = "") {
-    /** The folder of [space] on the store: [url] without its trailing `/`, then `/{space}/`. */
-    fun spaceRoot(space: String): String = "${url.trimEnd('/')}/$space/"
+data class ShareLink(val url: String, val password: String) {
+    override fun toString(): String = "ShareLink(url=$url, password=***)"
+}
+
+/** How a phone reaches the store of a share ([ShareTarget.access]). */
+object ShareAccess {
+    /** « Configuration avancée »: the WebDAV access typed by the user of this phone. */
+    const val OWN = "own"
+    /** Turnkey, sharing phone: its own Nextcloud account (Login Flow app password) and the public link it created. */
+    const val OWNER = "owner"
+    /** Turnkey, joined phone: the public link of the invitation. */
+    const val LINK = "link"
+}
+
+/**
+ * Where the encrypted files of a shared profile live: the transport ("webdav", "serveur" or "dossier"), its address, credentials
+ * and access mode ([ShareAccess]):
+ * - [ShareAccess.OWN]: [url] is the WebDAV folder that holds the space folder, [user] / [secret] typed by the user;
+ * - [ShareAccess.OWNER]: [url] is [ShareNextcloud.davFolder], [user] the login name, [secret] the Login Flow app password,
+ *   [server] the Nextcloud base URL, [link] the public link this phone created and [linkId] its OCS share id;
+ * - [ShareAccess.LINK]: [url] is the link's WebDAV root (it is the space folder), [user] `anonymous`, [secret] the link password.
+ *
+ * [toString] hides [secret] and [link].
+ */
+@Serializable
+data class ShareTarget(
+    val transport: String, val url: String, val user: String = "", val secret: String = "", val access: String = ShareAccess.OWN,
+    val server: String = "", val link: ShareLink? = null, val linkId: String = "",
+) {
+    /** The folder of [space] on the store: the link itself for [ShareAccess.LINK], else [url] without its trailing `/`, then `/{space}/`. */
+    fun spaceRoot(space: String): String =
+        if (access == ShareAccess.LINK) "${url.trimEnd('/')}/" else "${url.trimEnd('/')}/$space/"
+
+    /** The public link an invitation may carry: the one this phone created, or the one it joined with; none in advanced mode. */
+    fun publicLink(): ShareLink? = when (access) {
+        ShareAccess.OWNER -> link
+        ShareAccess.LINK -> ShareLink(url, secret)
+        else -> null
+    }
+
+    override fun toString(): String =
+        "ShareTarget(transport=$transport, url=$url, user=$user, secret=***, access=$access, server=$server, link=${if (link == null) "null" else "***"}, linkId=$linkId)"
 }
 
 /**
@@ -33,9 +72,20 @@ data class ShareState(
 ) {
     fun keyBytes(): ByteArray = Base64.getUrlDecoder().decode(key)
 
-    /** The invitation another phone scans to join this share. */
+    /**
+     * The invitation another phone scans to join this share: the key and, in turnkey mode, the public link. Never [ShareTarget.user],
+     * nor the secret of an [ShareAccess.OWN] or [ShareAccess.OWNER] target.
+     */
     fun invite(profileName: String): ShareInvite =
-        ShareInvite(target.transport, target.url, meta.space, meta.profileId, key, target.user, target.secret, profileName)
+        ShareInvite(target.transport, meta.space, meta.profileId, key, profileName, target.publicLink())
+
+    /** This state as the JSON stored in the vault's `share` table. */
+    fun encode(): String = shareJson.encodeToString(serializer(), this)
+
+    companion object {
+        /** Reads what [encode] wrote, tolerant of fields an older or newer build added or dropped. */
+        fun decode(text: String): ShareState = shareJson.decodeFromString(serializer(), text)
+    }
 }
 
 /** The vault as it stands and the share of one of its profiles, read together. */
