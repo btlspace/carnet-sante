@@ -42,13 +42,22 @@ import fr.carnetsante.core.*
         when (spec.kind) {
             FieldKind.CHOICE -> {
                 val options = (if (spec.default.isEmpty()) listOf("" to "Non précisé") else emptyList()) + spec.options.map { it.code to it.label }
+                // Rule 41: a fixed choice of the mockup is a row of illustrated tiles; a field without default is cleared by tapping its tile again.
+                val shown = if (category == Category.TREATMENT && spec.key == "status") spec.options.filter { it.code != "on-hold" || value == "on-hold" } else spec.options
+                val tiles = FormTiles.detail(category, spec.key, shown)
+                if (tiles != null) {
+                    TileField(spec.label, tiles, value.ifEmpty { null }, { onChange(spec.key, it.orEmpty()) }, allowClear = spec.default.isEmpty(),
+                        columns = if (spec.key == "allergyCategory") 2 else if (tiles.size == 2) 2 else 3, wide = tiles.size == 2 || spec.key == "allergyCategory")
+                    if (spec.key == "criticality" && value == "high") Text("Élevée : une réaction grave est possible.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 // Short lists are shown whole: one tap instead of two, and every option is visible.
-                if (options.size <= 5) ChipChoice(spec.label, value, options, alert = spec.key == "criticality" && value == "high") { onChange(spec.key, it) }
+                else if (options.size <= 5) ChipChoice(spec.label, value, options, alert = spec.key == "criticality" && value == "high") { onChange(spec.key, it) }
                 else ChoiceField(spec.label, value, options) { onChange(spec.key, it) }
                 if (spec.key == "reminder" && value in Reminders.MODES && notificationsOff)
                     Notice("Les notifications sont désactivées : ce rappel ne s'affichera pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
             }
-            FieldKind.SUGGEST -> SuggestField(spec.label, value, { onChange(spec.key, it) }, spec.options.map { it.label }, supporting = spec.supporting)
+            FieldKind.SUGGEST -> if (category == Category.TREATMENT && spec.key == "frequency") key(spec.key) { FrequencyField(spec.label, value, spec.options.map { it.label }) { onChange(spec.key, it) } }
+                else SuggestField(spec.label, value, { onChange(spec.key, it) }, spec.options.map { it.label }, supporting = spec.supporting)
             FieldKind.TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, supporting = spec.supporting)
             FieldKind.LONG_TEXT -> Field(spec.label, value, { onChange(spec.key, it) }, 3, supporting = spec.supporting)
             FieldKind.SCALE -> ScaleField(spec.label, value, { onChange(spec.key, it) })
@@ -64,6 +73,24 @@ import fr.carnetsante.core.*
             }
         }
     }
+}
+
+/**
+ * The frequency of a treatment (mockup board SaisieTraitement, rule 41): the five usual ones as tiles, any other typed
+ * under « Autre » with the other suggestions. A frequency typed before that matches no tile opens on « Autre ».
+ */
+@Composable private fun FrequencyField(label: String, value: String, suggestions: List<String>, onChange: (String) -> Unit) {
+    val usual = FormTiles.frequencies.map { it.code }.filter { it != FormTiles.OTHER }
+    var other by remember { mutableStateOf(value.isNotBlank() && usual.none { Vocabulary.key(it) == Vocabulary.key(value) }) }
+    val selected = if (other) FormTiles.OTHER else usual.find { Vocabulary.key(it) == Vocabulary.key(value) }
+    TileField(label, FormTiles.frequencies, selected, { code ->
+        when (code) {
+            null -> { other = false; onChange("") }
+            FormTiles.OTHER -> { other = true; if (value in usual) onChange("") }
+            else -> { other = false; onChange(code) }
+        }
+    }, columns = 3, allowClear = true)
+    if (other) SuggestField("Autre fréquence", value, onChange, suggestions.filter { it !in usual }, supporting = "Par exemple : 1 jour sur 2, au coucher")
 }
 
 /** A short list of exclusive options, all visible. The selected one carries a check mark, not only a colour. */
