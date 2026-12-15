@@ -156,7 +156,7 @@ class HealthSync(private val context: Context) {
             if (!SyncPolicy.canPublish(entry, entry.healthType, config) || entry.version <= entry.publishedVersion) continue
             val type = HealthMapper.types[entry.healthType] ?: continue
             if (HealthPermission.getWritePermission(type) !in granted) continue
-            val record = try { HealthMapper.toRecord(entry) } catch (e: IllegalArgumentException) { writeErrors += "${entry.title} : vérifiez heure, durée et valeurs."; continue }
+            val record = try { HealthMapper.toRecord(entry, SyncPolicy.clientVersion(entry, System.currentTimeMillis())) } catch (e: IllegalArgumentException) { writeErrors += "${entry.title} : vérifiez heure, durée et valeurs."; continue }
             val result = client.insertRecords(listOf(record))
             repo.update { state -> state.copy(entries = state.entries.map { if (it.id == entry.id) it.copy(publishedId = result.recordIdsList.first(), publishedVersion = entry.version) else it }) }
         }

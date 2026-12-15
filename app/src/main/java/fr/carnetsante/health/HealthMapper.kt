@@ -14,11 +14,11 @@ object HealthMapper {
         "HeartRate" to HeartRateRecord::class, "BloodGlucose" to BloodGlucoseRecord::class, "OxygenSaturation" to OxygenSaturationRecord::class,
         "BodyTemperature" to BodyTemperatureRecord::class, "Steps" to StepsRecord::class, "SleepSession" to SleepSessionRecord::class, "ExerciseSession" to ExerciseSessionRecord::class
     )
-    fun toRecord(e: Entry): Record {
+    fun toRecord(e: Entry, clientVersion: Long): Record {
         require(e.source == Source.MANUAL)
         val date = runCatching { OffsetDateTime.parse(e.date) }.getOrElse { throw IllegalArgumentException("${e.title} : ajoutez une heure et un fuseau avant publication.") }
         val time = date.toInstant(); val offset = date.offset
-        val metadata = Metadata.manualEntry(clientRecordId = e.id, clientRecordVersion = e.version)
+        val metadata = Metadata.manualEntry(clientRecordId = e.id, clientRecordVersion = clientVersion)
         val v = Clinical.value(e) ?: 0.0
         fun end(): Instant = runCatching { OffsetDateTime.parse(e.resource.obj("effectivePeriod").text("end")).toInstant() }.getOrElse { throw IllegalArgumentException("La durée de l'activité est obligatoire.") }
         return when (e.healthType) {

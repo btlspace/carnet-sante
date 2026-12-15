@@ -2,6 +2,11 @@ package fr.carnetsante.core
 
 object SyncPolicy {
     fun canPublish(entry: Entry, type: String, config: SyncConfig): Boolean = entry.active && entry.profileId == config.profileId && entry.source == Source.MANUAL && type in config.writeTypes
+    /**
+     * Health Connect ignores an upsert whose `clientRecordVersion` is not higher than the stored one, and a received revision can carry the
+     * same or a lower [Entry.version] than what this phone already published: the wall clock keeps every publish above the earlier ones.
+     */
+    fun clientVersion(entry: Entry, nowMillis: Long): Long = maxOf(nowMillis, entry.version)
     fun sourceDeleted(state: Snapshot, profile: String, sourceKey: String): Snapshot = state.copy(entries = state.entries.map {
         if (it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.sourceKey == sourceKey) it.copy(active = false) else it
     })
