@@ -68,6 +68,43 @@ class EntryFormTest {
         }
     }
 
+    /** Rule 41: an allergy's choices are illustrated tiles; tapping one picks its code, the allergen can be cleared by tapping it again. */
+    @Test fun allergyChoicesAreTiles() {
+        var saved: ClinicalInput? = null
+        compose.setContent { CarnetTheme { EntryForm(null, Category.ALLERGY, onDismiss = {}, onSave = { saved = it }) } }
+        compose.onNodeWithText("Allergène (ex. pénicilline, arachide)").performTextInput("Pénicilline")
+        compose.onNodeWithText("Intolérance").performScrollTo().performClick()
+        compose.onNodeWithText("Aliment").performScrollTo().performClick()
+        compose.onNodeWithText("Aliment").performClick()
+        compose.onNodeWithText("Médicament").performScrollTo().performClick()
+        compose.onNodeWithText("Élevée").performScrollTo().performClick()
+        compose.onNodeWithText("Élevée : une réaction grave est possible.").assertExists()
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle {
+            val details = saved!!.details
+            assertEquals("intolerance", details["allergyType"])
+            assertEquals("medication", details["allergyCategory"])
+            assertEquals("high", details["criticality"])
+        }
+    }
+
+    /** Rule 41 (board SaisieTraitement): the usual frequencies are tiles, any other is typed under « Autre ». */
+    @Test fun treatmentFrequencyIsATileOrTypedUnderOther() {
+        val item = DirectoryItem(kind = DirectoryKind.MEDICATION, name = "Lévothyroxine 75 µg", profileId = "adult", form = "comprimé", route = "Voie orale")
+        val card = DirectoryCard(DirectoryKind.MEDICATION, item.name, item, emptyList(), "adult")
+        val saved = mutableListOf<ClinicalInput>()
+        compose.setContent { CarnetTheme { EntryForm(null, onDismiss = {}, initialInput = ClinicalInput(Category.TREATMENT, item.name, "2026-11-01"),
+            medicationCard = { card }, onSave = { saved += it }) } }
+        compose.onNodeWithText("Matin et soir").performScrollTo().performClick()
+        compose.onNodeWithText("Autre fréquence").assertDoesNotExist()
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle { assertEquals("Matin et soir", saved.last().details["frequency"]) }
+        compose.onNodeWithText("Autre").performScrollTo().performClick()
+        compose.onNodeWithText("Autre fréquence").performScrollTo().performTextInput("1 jour sur 2")
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle { assertEquals("1 jour sur 2", saved.last().details["frequency"]) }
+    }
+
     /** The empty PDF row: « Joindre un PDF » marked « Facultatif » (a date field's « Facultatif » placeholder is another node). */
     private val optionalPdfRow = hasText("Joindre un PDF") and hasText("Facultatif")
 

@@ -129,7 +129,8 @@ enum class PaperSource { CAMERA, PHOTOS, PDF }
                 if (prior == null) Text("Pour ${profile.name}. Il reste dans le coffre chiffré et ne part que si vous l’envoyez.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ChipChoice("Quel papier ?", kind, (kinds + OTHER).map { it to it }) { kind = it }
+                // Rule 41 (mockup board PapierAjouter): each kind of paper as an illustrated tile.
+                TileField("Quel papier ?", (kinds + OTHER).map(FormTiles::paperKind), kind, { kind = it ?: kind }, columns = 3)
                 if (kind == OTHER) Field("Nom du papier", other, { other = it.take(Papers.MAX_LABEL) }, supporting = "Par exemple : Ordonnance de lunettes")
                 DateField("Valable jusqu’au", validUntil, { validUntil = it }, allowClear = true, pastOnly = false, placeholder = "Facultatif", supporting = "Une carte mutuelle se renouvelle souvent chaque année")
             }

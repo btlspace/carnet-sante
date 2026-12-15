@@ -287,3 +287,11 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Suivi : cartes Repas et Couches à la place d'Humeur et Sommeil ; chaque page liste les jours (en-tête « 8 repas · 330 mL »), l'heure en tête de ligne, un toucher ouvre l'élément, « Modifier » rouvre le bon formulaire.
 - [ ] Profil d'un enfant de moins de 3 ans : interrupteur « Repas et couches » ; l'éteindre retire tout de l'Accueil et de Suivi, sans rien supprimer.
 - [ ] Grande police (1,5 et plus) : tuiles sur deux lignes sans texte coupé ; thème sombre lisible.
+
+## Formulaires en tuiles illustrées (15 décembre, règle 41)
+- [ ] Allergie : Nature (Allergie, Intolérance), Type d'allergène (quatre tuiles larges, un second toucher efface le choix) et Gravité en tuiles ; « Élevée » choisie prend le cadre rouille et la phrase « Élevée : une réaction grave est possible. ».
+- [ ] Traitement : Fréquence en six tuiles ; « Autre » ouvre « Autre fréquence » ; un traitement enregistré avec une fréquence libre rouvre sur « Autre » ; Statut En cours, Terminé, Arrêté (« Suspendu » seulement pour un traitement déjà suspendu).
+- [ ] Prise : médicaments habituels en tuiles larges et « Autre » ; « Quand » en deux tuiles, « Plus tôt » affiche la date et l'heure.
+- [ ] Rendez-vous : Pris / À prendre et Lieu en tuiles ; consultation passée : Lieu en tuiles aussi.
+- [ ] Fiche : Soignant / Établissement ; Grossesse : Je connais et Nombre de bébés ; Ma nuit : cinq visages violets lisibles sans texte coupé ; Ajouter un papier (personne et animal) ; Nouveau profil : Personne / Animal.
+- [ ] Thème sombre, grande police (1,5) et TalkBack : chaque tuile est lue comme un bouton radio avec son libellé et son état.

@@ -62,15 +62,13 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ProfileKind.entries.forEachIndexed { index, k ->
-                SegmentedButton(selected = kind == k, onClick = {
-                    // The suggested icons follow the kind: an icon of the other list is dropped, a chosen one of the same list kept.
-                    if (k != kind && icon in (if (k == ProfileKind.ANIMAL) humanIcons else animalIcons)) icon = ""
-                    kind = k
-                }, shape = SegmentedButtonDefaults.itemShape(index, ProfileKind.entries.size)) { Text(k.label) }
-            }
-        }
+        // Rule 41 (mockup board Profils): Personne or Animal as two illustrated tiles.
+        ChoiceTiles(FormTiles.profileKinds, if (animal) "animal" else "human", { code ->
+            val k = if (code == "animal") ProfileKind.ANIMAL else ProfileKind.HUMAN
+            // The suggested icons follow the kind: an icon of the other list is dropped, a chosen one of the same list kept.
+            if (k != kind && icon in (if (k == ProfileKind.ANIMAL) humanIcons else animalIcons)) icon = ""
+            kind = k
+        })
         if (animal) Text("Un animal a ses propres médicaments et ses propres soignants (vétérinaires, cliniques), séparés de ceux des personnes.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Field(if (animal) "Nom" else "Nom ou prénom", name, { name = it; error = "" })
@@ -308,11 +306,8 @@ private fun practitionerLabel(c: Category) = when (c) {
         // A treatment names a medication (a prescription, in each of its lines): those of the directory are offered.
         val suggestions = Vocabulary.titleSuggestions(category) + if (category == Category.TREATMENT) names.medications else emptyList()
         if (appointmentForm) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(false to "Pris", true to "À prendre").forEachIndexed { index, (value, label) ->
-                    SegmentedButton(selected = toBook == value, onClick = { if (toBook != value) changed(); toBook = value; error = "" }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(label) }
-                }
-            }
+            // Rule 41 (mockup boards SaisieRendezVous and SaisieRendezVousAPrendre): two illustrated tiles.
+            ChoiceTiles(FormTiles.booking, if (toBook) "toBook" else "booked", { toBook = it == "toBook"; error = "" })
             if (toBook) Text("Un rendez-vous à prendre reste dans « À venir » jusqu'à ce que vous indiquiez sa date.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // The practitioner first: their card gives the specialty, which titles the appointment.

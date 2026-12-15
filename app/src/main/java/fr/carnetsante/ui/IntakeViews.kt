@@ -164,17 +164,17 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
 
     FullScreenDialog(if (prior == null) "Nouvelle prise" else "Modifier la prise", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
-        if (prior == null && picks.isNotEmpty()) Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Médicament", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                picks.forEach { name ->
-                    val on = !typing && Directory.key(name) == Directory.key(title)
-                    FilterChip(selected = on, onClick = { if (!on) changed(); typing = false; pick(name) }, label = { MiddleText(name, maxLines = 1) },
-                        leadingIcon = if (on) { { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)) } } else null)
-                }
-                FilterChip(selected = typing, onClick = { if (!typing) { changed(); typing = true; title = ""; setDose("", ""); error = "" } }, label = { Text("Autre") },
-                    leadingIcon = { Icon(if (typing) Icons.Outlined.Check else Icons.Outlined.Add, null, Modifier.size(18.dp)) })
-            }
+        // Rule 41 (mockup board SaisiePrise): the usual medications and « Autre » as wide illustrated tiles, two per row.
+        if (prior == null && picks.isNotEmpty()) {
+            val chosen = if (typing) OTHER_PICK else picks.find { Directory.key(it) == Directory.key(title) }
+            TileField("Médicament", picks.map { TileOption(it, it, FormGlyphs.Tablet, Tint.VIOLET) } + TileOption(OTHER_PICK, "Autre", FormGlyphs.Plus, Tint.GREY, "chercher"),
+                chosen, { code ->
+                    when (code) {
+                        null -> {}
+                        OTHER_PICK -> { typing = true; title = ""; setDose("", ""); error = "" }
+                        else -> { typing = false; pick(code) }
+                    }
+                }, columns = 2, wide = true)
         }
         if (typing || picks.isEmpty() || prior != null) SuggestField("Médicament", title, { text ->
             val match = if (prior == null) candidates.find { it.title == text.trim() } else null
@@ -194,7 +194,7 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
         if (prior != null) CarnetCard {
             Box(Modifier.padding(16.dp)) { ChipChoice("Statut", status, Vocabulary.intakeStatuses.map { it.code to it.label }) { status = it; error = "" } }
         }
-        if (prior == null) ChipChoice("Quand", if (earlier) "earlier" else "now", listOf("now" to "Maintenant · ${Dates.time(LocalTime.now())}", "earlier" to "Plus tôt")) { earlier = it == "earlier"; error = "" }
+        if (prior == null) TileField("Quand", FormTiles.moment(Dates.time(LocalTime.now())), if (earlier) "earlier" else "now", { earlier = it == "earlier"; error = "" })
         if (earlier) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField("Date", day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1.5f), short = true)
             TimeField("Heure", time, { time = it; error = "" }, Modifier.weight(1f))
@@ -202,6 +202,9 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
         Field("Commentaire", note, { note = it; error = "" }, 3)
     }
 }
+
+/** The code of the « Autre » tile among the medications of an intake (a medication name never is). */
+private const val OTHER_PICK = "\u0000other"
 
 /** « 2 » for 2.0, « 0,5 » for 0.5: a quantity as it is typed in French. */
 private fun quantityText(value: Double): String =

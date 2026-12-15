@@ -489,12 +489,9 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
     }
     FullScreenDialog(if (card == null) "Nouvelle fiche" else "Compléter la fiche", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
-        val changed = LocalFormChanged.current
-        if (kind != DirectoryKind.MEDICATION) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION).forEachIndexed { index, k ->
-                SegmentedButton(selected = kind == k, onClick = { if (kind != k) changed(); kind = k }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(k.label) }
-            }
-        }
+        // Rule 41 (mockup board SaisieSoignant): Soignant or Établissement as two illustrated tiles.
+        if (kind != DirectoryKind.MEDICATION) ChoiceTiles(FormTiles.practitionerKinds, if (kind == DirectoryKind.ORGANIZATION) "organization" else "practitioner",
+            { kind = if (it == "organization") DirectoryKind.ORGANIZATION else DirectoryKind.PRACTITIONER })
         Field(when (kind) { DirectoryKind.PRACTITIONER -> "Nom (par exemple Dr Martin)"; DirectoryKind.ORGANIZATION -> "Nom de l'établissement"; DirectoryKind.MEDICATION -> "Nom, tel qu'écrit sur la boîte" },
             name, { name = it; error = "" }, supporting = if (card != null && prior?.name != name.trim() && card.name != name.trim()) "L'ancien nom reste reconnu dans vos saisies." else null)
         when (kind) {
