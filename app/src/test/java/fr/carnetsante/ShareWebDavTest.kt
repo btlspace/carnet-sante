@@ -7,6 +7,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
+import okhttp3.Credentials
 import okhttp3.Headers.Companion.headersOf
 import okio.Buffer
 import org.junit.After
@@ -56,7 +57,7 @@ class ShareWebDavTest {
         server.enqueue(status(204))
         ShareWebDav(ShareTarget("webdav", base), space).put("instantane", byteArrayOf(1), overwrite = true)
         val r = server.takeRequest()
-        assertNull(r.headers["If-None-Match"]); assertNull(r.headers["Authorization"])
+        assertNull(r.headers["If-None-Match"]); assertNull(r.headers["Authorization"]); assertNull(r.headers["X-Requested-With"])
     }
 
     @Test fun existingSameBytesIsNoOp() {
@@ -133,15 +134,31 @@ class ShareWebDavTest {
         ShareWebDav(ShareTarget("webdav", "https://example.org/dav"), space)
     }
 
-    /** A tiny WebDAV server in memory: PUT (with `If-None-Match: *`), GET, PROPFIND depth 1 and MKCOL, with folders that must exist. */
-    private class MemoryDav : Dispatcher() {
+    /**
+     * A tiny WebDAV server in memory: PUT (with `If-None-Match: *`), GET, PROPFIND depth 0 or 1 and MKCOL, with folders that must
+     * exist. [home] and its parents exist from the start. With [publicLink] (a public link root, its folder and its password), paths
+     * under the link root are served from that folder, like a Nextcloud public link: they need the Basic credentials `anonymous` /
+     * password, and non-GET requests also need `X-Requested-With: XMLHttpRequest`, else 401.
+     */
+    private class MemoryDav(home: String = "/remote.php/dav/files/sam/Carnet/", private val publicLink: Triple<String, String, String>? = null) : Dispatcher() {
         val files = HashMap<String, ByteArray>()
-        val folders = hashSetOf("/", "/remote.php/", "/remote.php/dav/", "/remote.php/dav/files/", "/remote.php/dav/files/sam/", "/remote.php/dav/files/sam/Carnet/")
+        val folders = hashSetOf("/").apply {
+            val segments = home.trim('/').split('/')
+            segments.indices.forEach { add("/" + segments.subList(0, it + 1).joinToString("/") + "/") }
+        }
 
         private fun parent(path: String) = path.trimEnd('/').substringBeforeLast('/') + "/"
 
         @Synchronized override fun dispatch(request: RecordedRequest): MockResponse {
-            val path = URLDecoder.decode(request.url.encodedPath, "UTF-8")
+            val asked = URLDecoder.decode(request.url.encodedPath, "UTF-8")
+            var shown: (String) -> String = { it }
+            val path = if (publicLink != null && asked.startsWith(publicLink.first)) {
+                val (prefix, folder, password) = publicLink
+                if (request.headers["Authorization"] != Credentials.basic("anonymous", password, Charsets.UTF_8)) return MockResponse(code = 401)
+                if (request.method != "GET" && request.headers["X-Requested-With"] != "XMLHttpRequest") return MockResponse(code = 401)
+                shown = { prefix + it.removePrefix(folder) }
+                folder + asked.removePrefix(prefix)
+            } else asked
             return when (request.method) {
                 "PUT" -> when {
                     parent(path) !in folders -> MockResponse(code = 409)
@@ -155,12 +172,13 @@ class ShareWebDavTest {
                     else -> { folders += path; MockResponse(code = 201) }
                 }
                 "PROPFIND" -> {
-                    if (request.headers["Depth"] != "1") return MockResponse(code = 400)
+                    val depth = request.headers["Depth"]
+                    if (depth != "1" && depth != "0") return MockResponse(code = 400)
                     if (path !in folders) return MockResponse(code = 404)
-                    val kids = folders.filter { it != path && parent(it) == path }.map { it to true } +
+                    val kids = if (depth == "0") emptyList() else folders.filter { it != path && parent(it) == path }.map { it to true } +
                         files.keys.filter { parent(it) == path }.map { it to false }
                     val xml = """<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">""" + (listOf(path to true) + kids).joinToString("") { (href, folder) ->
-                        "<d:response><d:href>${href.replace(" ", "%20")}</d:href><d:propstat><d:prop><d:resourcetype>${if (folder) "<d:collection/>" else ""}</d:resourcetype></d:prop>" +
+                        "<d:response><d:href>${ShareDav.encodePath(shown(href))}</d:href><d:propstat><d:prop><d:resourcetype>${if (folder) "<d:collection/>" else ""}</d:resourcetype></d:prop>" +
                             "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
                     } + "</d:multistatus>"
                     MockResponse(code = 207, body = xml)
@@ -197,6 +215,76 @@ class ShareWebDavTest {
         val joined = engineB.join(Snapshot(profiles = listOf(Profile("z", "Moi"))), metaA.space, "a", clockB.device, clockB)
         val stateB = joined.result.state
         assertEquals(listOf("d1"), stateB.entries.single { it.id == "e1" }.attachmentIds)
+        assertArrayEquals(pdf, joined.pieces.getValue("d1"))
+        assertEquals(mapOf("aaaaaaaaaaaaaaaa" to 1L), joined.result.meta.applied)
+    }
+
+    private val publicPath = "/public.php/dav/files/tok/"
+    private val nextcloud get() = server.url("/").toString().trimEnd('/')
+    private fun linkDav(password: String = "pw") =
+        ShareWebDav(ShareNextcloud.linkTarget("webdav", ShareLink(ShareNextcloud.publicRoot(nextcloud, "tok"), password)), space)
+
+    @Test fun publicLinkSendsAnonymousAuthAndRequestedWith() {
+        server.enqueue(status(201)); server.enqueue(bytes(200, byteArrayOf(7))); server.enqueue(status(207, multistatus("${publicPath}paquets/" to true, "${publicPath}paquets/$device/" to true)))
+        val dav = linkDav()
+        dav.put("paquets/$device/000000000001", byteArrayOf(7), overwrite = false)
+        assertArrayEquals(byteArrayOf(7), dav.get("instantane"))
+        assertEquals(listOf("paquets/$device/"), dav.list("paquets/"))
+        val requests = List(3) { server.takeRequest() }
+        assertEquals(listOf("PUT", "GET", "PROPFIND"), requests.map { it.method })
+        assertEquals(listOf("${publicPath}paquets/$device/000000000001", "${publicPath}instantane", "${publicPath}paquets/"), requests.map { it.url.encodedPath })
+        for (r in requests) {
+            assertEquals(Credentials.basic("anonymous", "pw", Charsets.UTF_8), r.headers["Authorization"])
+            assertEquals("XMLHttpRequest", r.headers["X-Requested-With"])
+        }
+    }
+
+    @Test fun deletedLinkSaysSo() {
+        val gone = "Le lien de partage n'existe plus ou son mot de passe a changé : demandez une nouvelle invitation."
+        server.enqueue(status(401))
+        assertEquals(gone, fails<IOException> { linkDav().get("instantane") }.message)
+        server.takeRequest()
+
+        server.enqueue(status(404)); server.enqueue(status(404))
+        assertEquals(gone, fails<IOException> { linkDav().list("paquets/") }.message)
+        assertEquals("1", server.takeRequest().headers["Depth"])
+        val root = server.takeRequest()
+        assertEquals("PROPFIND", root.method); assertEquals("0", root.headers["Depth"]); assertEquals(publicPath, root.url.encodedPath)
+        assertEquals("XMLHttpRequest", root.headers["X-Requested-With"])
+
+        server.enqueue(status(404)); server.enqueue(status(207, multistatus(publicPath to true)))
+        assertEquals(emptyList<String>(), linkDav().list("paquets/"))
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test fun engineRoundTripThroughPublicLink() {
+        val folder = "/remote.php/dav/files/lea/Carnet santé/"
+        val store = MemoryDav(home = folder, publicLink = Triple(publicPath, "${folder}esp1/", "pw"))
+        server.dispatcher = store
+        var time = 1_765_000_000_000L
+        val key = Crypto.randomKey()
+        val pdf = "%PDF-1.7 radio du genou".toByteArray()
+        val doc = Document("d1", "a", "radio.pdf", Crypto.sha256(pdf), pdf.size.toLong())
+        val record = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Radio", "2026-11-10")).copy(id = "e1", attachmentIds = listOf("d1"))
+
+        // Phone A shares from its own Nextcloud account and pushes a record with its PDF into « Carnet santé/esp1 ».
+        val owner = ShareNextcloud.ownerTarget(ShareNextcloud.LoginResult(nextcloud, "lea", "app-pw"), ShareNextcloud.LinkShare("42", "tok", 15), "pw")
+        val clockA = ShareClock("aaaaaaaaaaaaaaaa", now = { time++ })
+        val engineA = ShareEngine(ShareWebDav(owner, "esp1"), key)
+        var stateA = Snapshot(profiles = listOf(Profile("a", "Léa")))
+        var metaA = engineA.start(stateA, "a", clockA.device, clockA) { error("aucun PDF") }
+        val next = stateA.copy(documents = listOf(doc), entries = listOf(record)).validate()
+        metaA = ShareDiff.record(stateA, next, metaA, clockA); stateA = next
+        metaA = engineA.push(metaA, stateA) { pdf }
+        assertTrue(metaA.pending.isEmpty())
+        assertTrue(store.files.keys.any { it.startsWith("${folder}esp1/paquets/aaaaaaaaaaaaaaaa/") })
+
+        // Phone B joins with the public link of the invitation only, and gets the record and the PDF.
+        val clockB = ShareClock("bbbbbbbbbbbbbbbb", now = { time++ })
+        val invite = ShareState(metaA, "k", owner).invite("Léa")
+        val engineB = ShareEngine(ShareWebDav(ShareNextcloud.linkTarget(invite.transport, invite.link!!), "esp1"), key)
+        val joined = engineB.join(Snapshot(profiles = listOf(Profile("z", "Moi"))), metaA.space, "a", clockB.device, clockB)
+        assertEquals(listOf("d1"), joined.result.state.entries.single { it.id == "e1" }.attachmentIds)
         assertArrayEquals(pdf, joined.pieces.getValue("d1"))
         assertEquals(mapOf("aaaaaaaaaaaaaaaa" to 1L), joined.result.meta.applied)
     }
