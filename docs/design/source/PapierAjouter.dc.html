@@ -39,6 +39,24 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:0 0 24px;display:flex;flex-direction:column}
 .handle{width:32px;height:4px;border-radius:2px;background:#7C8984;margin:12px auto 8px}
 .scrim{position:absolute;inset:0;background:rgba(20,33,29,0.48)}
+/* Tuiles de choix illustrées (règle 41) */
+.tg{display:grid;gap:8px}
+.tg2{grid-template-columns:repeat(2,minmax(0,1fr))}.tg3{grid-template-columns:repeat(3,minmax(0,1fr))}.tg4{grid-template-columns:repeat(4,minmax(0,1fr))}.tg5{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.s .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:88px;padding:10px 6px 8px;border:1px solid #7C8984;border-radius:14px;background:#fff;color:#14211D;font-family:inherit;font-size:13px;line-height:16px;font-weight:400;text-align:center;text-decoration:none;height:auto;white-space:normal}
+.s .tl .p{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.s .tl .gi{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.s .tl.on{border:2px solid #0B6B58;background:#E3F1EC;color:#0A4A3D;font-weight:700;padding:9px 5px 7px}
+.s .tl .k{position:absolute;top:4px;right:4px;width:16px;height:16px;border-radius:8px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center}
+.s .tl .k .gi{width:10px;height:10px;stroke-width:3.4}
+.s .tl.h{flex-direction:row;align-items:center;gap:8px;min-height:64px;padding:0 10px;text-align:left;font-size:15px;line-height:20px}
+.s .tl.h.on{padding:0 9px}
+.s .tl.h .k{top:6px;right:6px;width:18px;height:18px;border-radius:9px}
+.s .tl.h .k .gi{width:12px;height:12px;stroke-width:3}
+.s .tl small{display:block;font-size:13px;line-height:16px;font-weight:400;color:#55635E}
+.s .tg5 .tl{font-size:12px;line-height:15px;padding-left:1px;padding-right:1px}
+.s .tg5 .tl.on{padding-left:0;padding-right:0}
+.s .tl.on.warn{border-color:#B3400E;background:#FCEBE1;color:#8A2F08}
+.s .tl.warn .k{background:#B3400E}
 </style>
 </helmet>
 <div class="s" style="width: 390px; height: 844px">
@@ -50,7 +68,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
     <h2 style="margin: 8px 24px 4px; font-size: 22px; line-height: 28px; font-weight: 700">Ajouter une carte ou un papier</h2>
     <p class="d" style="margin: 0 24px; font-size: 14px; line-height: 20px">Pour Camille Martin. Il reste dans le coffre chiffré et ne part que si vous l’envoyez.</p>
     <h3 class="sec" style="padding: 20px 24px 8px">Quel papier ?</h3>
-    <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 0 24px"><button class="chip on" aria-pressed="true"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Carte Vitale</button><button class="chip" aria-pressed="false">Carte mutuelle</button><button class="chip" aria-pressed="false">Attestation de droits</button><button class="chip" aria-pressed="false">Pièce d’identité</button><button class="chip" aria-pressed="false">Autre…</button></div>
+    <div class="tg tg3" style="padding: 0 24px"><button class="tl on" aria-pressed="true"><span class="p" style="background: #DCEDC8; color: #2E5212"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>Carte Vitale<span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl" aria-pressed="false"><span class="p" style="background: #D6E7FA; color: #1D4A73"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.500 7.500-7.660 8.950a1 1 0 0 1-.670-.010C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.240-2.720a1.170 1.170 0 0 1 1.520 0C14.510 3.810 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg></span>Carte mutuelle</button><button class="tl" aria-pressed="false"><span class="p" style="background: #E6DEF8; color: #4A3B7A"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8M8 17h5"/></svg></span>Attestation de droits</button><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8.500" cy="11" r="2"/><path d="M5.500 16a3 3 0 0 1 6 0"/><path d="M14.500 10h4M14.500 14h3"/></svg></span>Pièce d’identité</button><button class="tl" aria-pressed="false"><span class="p" style="background: #E2E6E4; color: #3F4946"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg></span>Autre…</button></div>
     <label style="display: block; margin: 20px 24px 0"><span class="d" style="font-weight: 600; color: #14211D; font-size: 14px; margin-bottom: 6px">Valable jusqu’au · facultatif</span><input type="text" placeholder="jj/mm/aaaa" style="width: 100%; height: 56px; border: 1px solid #7C8984; border-radius: 12px; padding: 0 16px; font: inherit; font-size: 16px; color: #14211D; background: #fff"></label>
     <h3 class="sec" style="padding: 24px 24px 4px">D’où vient-il ?</h3>
     <div>

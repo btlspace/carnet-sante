@@ -275,3 +275,15 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Page d'une nuit notée : la section « Carnet du sommeil » liste les heures, une par ligne.
 - [ ] Export (icône de partage de l'écran Sommeil) : 2 semaines, 4 semaines, 3 mois et dates personnalisées ; le PDF s'ouvre dans un lecteur, l'agenda tient sur la page, les nuits sans note restent visibles avec le sommeil mesuré.
 - [ ] Page « Exporter » › « Carnet du sommeil » : ouvre le même choix de période ; « Annuler » revient à la page.
+
+## Suivi bébé : noter repas et couches (15 décembre, règles 40 et 41)
+- [ ] Mode démo, profil Zoé (4 mois) : l'Accueil s'appelle « Carnet de Zoé » ; « Aujourd'hui » montre Dernier repas et Dernière couche (sans humeur ni nuit) ; « Ajouter » propose Tétée (avec « sein gauche » ou « sein droit » dessous), Biberon, Couche, Autre.
+- [ ] Tétée : un toucher lance le chrono sur le sein proposé ; la carte verte apparaît en tête de l'Accueil, le temps avance chaque seconde ; « Passer à droite », Pause puis Reprendre font ce qu'ils disent.
+- [ ] Notification « Tétée en cours » : aucun prénom, téléphone verrouillé compris ; ses boutons « Passer à … » et « Pause » marchent coffre verrouillé ; « Terminer » ouvre l'app, puis après déverrouillage le formulaire rempli (sein, minutes, heure).
+- [ ] Chrono plein écran (toucher l'en-tête de la carte) : total en grand, deux tuiles, Pause et Terminer en bas, « Annuler cette tétée » demande confirmation et n'enregistre rien.
+- [ ] Après « Enregistrer » d'une tétée terminée : la carte et la notification disparaissent, le sein proposé change.
+- [ ] Biberon : tuiles Type et Contenu (cadre vert, coche), volumes récents en un toucher, « Volume préparé » replié, nom du lait repris du dernier biberon de lait infantile.
+- [ ] Couche : tuiles Contenu ; « Plus tôt » ouvre l'heure (une heure à venir compte pour hier) ; une couleur décolorée affiche la phrase du carnet ; après enregistrement, « Selles décolorées notées » en tête d'« À surveiller » ; « C'est vu » la retire ; « Rendez-vous à prendre » ouvre un rendez-vous à prendre.
+- [ ] Suivi : cartes Repas et Couches à la place d'Humeur et Sommeil ; chaque page liste les jours (en-tête « 8 repas · 330 mL »), l'heure en tête de ligne, un toucher ouvre l'élément, « Modifier » rouvre le bon formulaire.
+- [ ] Profil d'un enfant de moins de 3 ans : interrupteur « Repas et couches » ; l'éteindre retire tout de l'Accueil et de Suivi, sans rien supprimer.
+- [ ] Grande police (1,5 et plus) : tuiles sur deux lignes sans texte coupé ; thème sombre lisible.
