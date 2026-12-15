@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,38 @@ internal object BabyPagesData {
             BabyDay(day, listOfNotNull("$n couche${if (n > 1) "s" else ""}", stools.takeIf { it > 0 }?.let { "$it avec selles" }).joinToString(" · "), list.map { it.first }.asReversed())
         }
 
+    /** What the statistics of a page show for a period (see [BabyListPage]); [facts] is empty when the period holds nothing. */
+    data class Stats(
+        val facts: List<BabyStatsText.Fact>, val rows: List<GridRow>, val bands: List<GridBand>, val volumes: List<FeedingDay>,
+        val stools: Int, val colors: List<Pair<String, Int>>, val pale: List<Pair<Entry, BabyLog.Diaper>>,
+    )
+
+    /** The statistics of [period] around [anchor]; the grid stops at [today]. */
+    fun stats(snapshot: Snapshot, profileId: String, meals: Boolean, period: StatsPeriod, anchor: LocalDate, today: LocalDate, zone: ZoneId): Stats {
+        val from = period.first(anchor); val to = period.last(anchor)
+        val shown = minOf(to, maxOf(today, from))
+        if (meals) {
+            val feedings = BabyLog.feedings(snapshot, profileId).map { it.second }
+            val sum = BabyStats.feedingSummary(feedings, from, to, zone) ?: return Stats(emptyList(), emptyList(), emptyList(), emptyList(), 0, emptyList(), emptyList())
+            val gap = BabyStats.longestGap(feedings, from, to, zone)
+            val perDay = BabyStats.feedingDays(feedings, from, shown, zone)
+            val rows = perDay.map { d ->
+                GridRow(d.date, BabyStats.mealMarks(feedings, d.date, zone), listOf(d.count.toString(), if (d.volumeMl > 0) d.volumeMl.toString() else "–"),
+                    "${dayTitle(d.date)} : ${d.count} repas" + (if (d.volumeMl > 0) ", ${d.volumeMl} mL au biberon" else ""))
+            }
+            return Stats(BabyStatsText.mealFacts(sum, BabyStats.volumes(feedings, from, to, zone), gap, period, zone), rows, gapBands(gap, zone), perDay, 0, emptyList(), emptyList())
+        }
+        val all = BabyLog.diapers(snapshot, profileId)
+        val diapers = all.map { it.second }
+        val sum = BabyStats.diaperSummary(diapers, from, to, zone) ?: return Stats(emptyList(), emptyList(), emptyList(), emptyList(), 0, emptyList(), emptyList())
+        val rows = BabyStats.diaperDays(diapers, from, shown, zone).map { d ->
+            GridRow(d.date, BabyStats.diaperMarks(diapers, d.date, zone), listOf(d.count.toString(), d.withStool.toString()),
+                "${dayTitle(d.date)} : ${d.count} couche${if (d.count > 1) "s" else ""}, ${d.withStool} avec selles")
+        }
+        val pale = all.filter { (_, d) -> d.pale && d.at.atZoneSameInstant(zone).toLocalDate().let { !it.isBefore(from) && !it.isAfter(to) } }
+        return Stats(BabyStatsText.diaperFacts(sum, period), rows, emptyList(), emptyList(), sum.stools, sum.colors, pale)
+    }
+
     /** « Tétée · 13 min », « Biberon · 120 mL ». */
     fun mealTitle(f: BabyLog.Feeding): String =
         if (f.breast) listOfNotNull("Tétée", f.breastMinutes.takeIf { it > 0 }?.let { "$it min" }).joinToString(" · ") else "Biberon · ${f.volumeMl ?: 0} mL"
@@ -75,27 +108,49 @@ internal object BabyPagesData {
 }
 
 /**
- * « Repas » or « Couches » (mockup boards Repas and Couches, rule 40): every meal or diaper of the profile, one card per day
- * with its counts, the time first on each row. The statistics of the boards come with the next part of the work. A row opens
- * the entry; « + » adds one.
+ * « Repas » or « Couches » (mockup boards Repas and Couches, rule 40): Jour, Semaine or Mois and the period's arrows; the facts of
+ * the period (totals for a day, averages per day otherwise); « heure par heure », one row per day with its totals; for meals the
+ * volume drunk per day, for diapers the stool colours; then every meal or diaper of the period, one card per day, the time first
+ * on each row. A row opens the entry; « + » adds one.
  */
 @Composable fun BabyListPage(category: Category, ui: UiState, vm: CarnetViewModel, onBack: () -> Unit, onAllowNotifications: () -> Unit = {}) {
     val zone = ZoneId.systemDefault()
     val profileId = ui.selectedProfile
     val meals = category == Category.FEEDING
-    val days = remember(ui.snapshot, profileId, category) { if (meals) BabyPagesData.mealDays(ui.snapshot, profileId, zone) else BabyPagesData.diaperDays(ui.snapshot, profileId, zone) }
+    val today = LocalDate.now()
+    var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
+    var anchor by rememberSaveable { mutableStateOf(today) }
+    val first = period.first(anchor); val last = period.last(anchor)
+    val allDays = remember(ui.snapshot, profileId, category) { if (meals) BabyPagesData.mealDays(ui.snapshot, profileId, zone) else BabyPagesData.diaperDays(ui.snapshot, profileId, zone) }
+    val days = remember(allDays, first, last) { allDays.filter { !it.date.isBefore(first) && !it.date.isAfter(last) } }
+    val stats = remember(ui.snapshot, profileId, category, period, anchor) { BabyPagesData.stats(ui.snapshot, profileId, meals, period, anchor, today, zone) }
     var adding by remember { mutableStateOf(false) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     FullScreenDialog(if (meals) "Repas" else "Couches", onBack, back = true, scroll = false,
         actions = { IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, if (meals) "Noter un repas" else "Noter une couche") } }) {
-        if (days.isEmpty()) {
+        if (allDays.isEmpty()) {
             EmptyState(if (meals) "Aucun repas noté" else "Aucune couche notée",
                 if (meals) "Les tétées et les biberons s'afficheront ici, jour par jour." else "Les couches s'afficheront ici, jour par jour.")
             return@FullScreenDialog
         }
-        SectionLabel(if (meals) "Tous les repas" else "Toutes les couches")
+        val ink = category.tone().content
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item("period") { PeriodBar(period, anchor, today, onPeriod = { period = it }, onAnchor = { anchor = it }) }
+            if (stats.facts.isEmpty()) item("none") {
+                Text(if (meals) "Aucun repas noté sur cette période." else "Aucune couche notée sur cette période.", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
+            } else {
+                item("facts") { FactsCard(BabyStatsText.factsTitle(period), stats.facts) }
+                item("grid") {
+                    if (meals) HourGrid(BabyStatsText.gridTitle(period), listOf("breast" to "Tétée", "bottle" to "Biberon"), listOf("repas", "mL"), stats.rows, stats.bands, ink,
+                        bandLegend = if (stats.bands.isNotEmpty()) "Plus long intervalle" else null)
+                    else HourGrid(BabyStatsText.gridTitle(period), listOf("pee" to "Pipi seul", "stool" to "Avec selles"), listOf("couches", "selles"), stats.rows, emptyList(), ink)
+                }
+                if (meals && period != StatsPeriod.DAY && stats.volumes.any { it.volumeMl > 0 }) item("volumes") { VolumeBars(stats.volumes, ink) }
+                if (!meals && stats.stools > 0) item("colors") { StoolColorsCard(stats.stools, stats.colors, stats.pale, zone) { detailId = it.id } }
+            }
+            if (days.isNotEmpty()) item("all") { SectionLabel(if (meals) "Tous les repas" else "Toutes les couches") }
             items(days, key = { it.date.toString() }) { day ->
                 CarnetCard {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

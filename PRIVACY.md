@@ -51,7 +51,7 @@ Les rappels sont facultatifs. Pour sonner quand le coffre est verrouillé, ils c
 
 ## Chrono d'une tétée
 
-Le suivi bébé est facultatif. Pendant qu'une tétée est chronométrée, pour que les boutons de sa notification marchent coffre verrouillé, l'application garde **hors du coffre**, dans ses préférences privées (exclues des sauvegardes Android) : l'heure de début, les minutes passées à chaque sein, le sein en cours, si le chrono est en pause, l'identifiant opaque du profil (sans nom) et s'il a été lancé dans la démo. Ces données sont effacées dès que le repas est enregistré dans le coffre ou que la tétée est annulée ; celles d'une tétée lancée dans la démo le sont aussi en quittant la démo. Le chrono s'arrête de compter au bout de trois heures. La notification « Tétée en cours » affiche le chrono et le sein, **sans nom**, y compris sur l'écran de verrouillage.
+Le suivi bébé est facultatif. Pendant qu'une tétée est chronométrée, pour que les boutons de sa notification marchent coffre verrouillé, l'application garde **hors du coffre**, dans ses préférences privées (exclues des sauvegardes Android) : l'heure de début, les minutes passées à chaque sein, le sein en cours, si le chrono est en pause, l'heure de fin quand « Terminer » a été touché, l'identifiant opaque du profil (sans nom) et s'il a été lancé dans la démo. Ces données sont effacées dès que le repas est enregistré dans le coffre ou que la tétée est annulée ; celles d'une tétée lancée dans la démo le sont aussi en quittant la démo. Le chrono s'arrête de compter au bout de trois heures. La notification « Tétée en cours » affiche le chrono et le sein, **sans nom**, y compris sur l'écran de verrouillage.
 
 ## Widgets et raccourcis
 

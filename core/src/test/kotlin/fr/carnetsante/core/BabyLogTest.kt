@@ -141,6 +141,37 @@ class BabyLogTest {
         assertEquals(10, BabyStats.timeline(feedings, LocalDate.parse("2026-12-14"), zone).single().minutes, "cut at midnight")
     }
 
+    @Test fun gridGapAndVolumesOfAPeriod() {
+        val entries = listOf(
+            breast("2026-12-14T23:50+01:00", 10, 8),
+            feed("2026-12-15T03:00+01:00", mapOf("kind" to "bottle-breast-milk", "volume" to "90")),
+            breast("2026-12-15T06:00+01:00", 12, null),
+            feed("2026-12-15T09:30+01:00", mapOf("kind" to "bottle-other", "milk" to "formula", "volume" to "120")),
+            feed("2026-12-15T11:00+01:00", mapOf("kind" to "bottle-other", "milk" to "water", "volume" to "20")),
+        )
+        val feedings = BabyLog.feedings(Snapshot(profiles = listOf(baby), entries = entries), baby.id).map { it.second }
+        val d14 = LocalDate.parse("2026-12-14"); val d15 = LocalDate.parse("2026-12-15")
+        val gap = BabyStats.longestGap(feedings, d14, d15, zone)!!
+        assertEquals(OffsetDateTime.parse("2026-12-15T06:00+01:00"), gap.from)
+        assertEquals(210L, gap.minutes)
+        assertEquals(BabyStats.feedingSummary(feedings, d14, d15, zone)!!.longestIntervalMinutes, gap.minutes, "the same gap as the summary")
+        assertNull(BabyStats.longestGap(feedings, d14, d14, zone), "one meal has no gap")
+        assertEquals(listOf("breast-milk" to 90, "formula" to 120, "water" to 20), BabyStats.volumes(feedings, d14, d15, zone))
+        assertEquals(listOf(DayMark(180, "bottle"), DayMark(360, "breast"), DayMark(570, "bottle"), DayMark(660, "bottle")), BabyStats.mealMarks(feedings, d15, zone))
+        val diapers = listOf(diaper("2026-12-15T04:00+01:00", mapOf("content" to "both", "color" to "mustard")), diaper("2026-12-15T01:00+01:00", mapOf("content" to "pee")),
+            diaper("2026-12-15T08:00+01:00", mapOf("content" to "dry"))).map { BabyLog.diaper(it)!! }
+        assertEquals(listOf(DayMark(60, "pee"), DayMark(240, "stool"), DayMark(480, "dry")), BabyStats.diaperMarks(diapers, d15, zone))
+    }
+
+    @Test fun periodsRunFromMondayAndFromTheFirst() {
+        val wed = LocalDate.parse("2026-12-16")
+        assertEquals(LocalDate.parse("2026-12-14"), StatsPeriod.WEEK.first(wed))
+        assertEquals(LocalDate.parse("2026-12-20"), StatsPeriod.WEEK.last(wed))
+        assertEquals(LocalDate.parse("2026-12-31"), StatsPeriod.MONTH.last(wed))
+        assertEquals(LocalDate.parse("2026-11-16"), StatsPeriod.MONTH.shift(wed, -1))
+        assertEquals(wed, StatsPeriod.DAY.first(wed))
+    }
+
     @Test fun diaperStatisticsCountColours() {
         val list = listOf(
             diaper("2026-12-15T08:00+01:00", mapOf("content" to "pee")),

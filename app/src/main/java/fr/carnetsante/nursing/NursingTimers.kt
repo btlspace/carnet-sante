@@ -22,8 +22,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** A breastfeeding being timed: its [timer], the profile it is for (an id, never a name) and whether it was started in the demo carnet. */
-data class RunningNursing(val timer: NursingTimer, val profileId: String, val demo: Boolean)
+/**
+ * A breastfeeding being timed: its [timer], the profile it is for (an id, never a name), whether it was started in the demo
+ * carnet, and [finishedAt], when « Terminer » stopped it (from the notification, before the unlock).
+ */
+data class RunningNursing(val timer: NursingTimer, val profileId: String, val demo: Boolean, val finishedAt: Long? = null) {
+    /** When the breastfeeding ends: when « Terminer » was touched, else [now]. */
+    fun endAt(now: Long): Long = finishedAt ?: now
+}
 
 /**
  * The running breastfeeding timer (mockup board TeteeEnCours, rule 40). It lives outside the vault, in plain preferences, like
@@ -35,6 +41,7 @@ object NursingTimers {
     private const val TIMER = "timer"
     private const val PROFILE = "profile"
     private const val DEMO = "demo"
+    private const val FINISHED = "finished"
     private val mutable = MutableStateFlow<RunningNursing?>(null)
     private var loaded = false
 
@@ -45,14 +52,15 @@ object NursingTimers {
     @Synchronized private fun load(context: Context) {
         if (loaded) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        mutable.value = prefs.getString(TIMER, null)?.let(NursingTimer::decode)?.let { RunningNursing(it, prefs.getString(PROFILE, "").orEmpty(), prefs.getBoolean(DEMO, false)) }
+        mutable.value = prefs.getString(TIMER, null)?.let(NursingTimer::decode)?.let { RunningNursing(it, prefs.getString(PROFILE, "").orEmpty(), prefs.getBoolean(DEMO, false), prefs.getLong(FINISHED, 0L).takeIf { t -> t > 0 }) }
         loaded = true
     }
 
     @Synchronized private fun write(context: Context, running: RunningNursing?) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (running == null) prefs.edit().clear().apply()
-        else prefs.edit().putString(TIMER, running.timer.encode()).putString(PROFILE, running.profileId).putBoolean(DEMO, running.demo).apply()
+        else prefs.edit().putString(TIMER, running.timer.encode()).putString(PROFILE, running.profileId).putBoolean(DEMO, running.demo)
+            .apply { if (running.finishedAt != null) putLong(FINISHED, running.finishedAt) else remove(FINISHED) }.apply()
         loaded = true
         mutable.value = running
         NursingNotification.update(context, running)
@@ -68,6 +76,13 @@ object NursingTimers {
         val orphan = running != null && running.demo == demo && running.profileId !in profiles
         if (running != null && !orphan && (running.demo == demo || !running.demo)) return
         write(context, RunningNursing(NursingTimer.begin(side, System.currentTimeMillis()), profileId, demo))
+    }
+    /** « Terminer »: the timer stops now and keeps this end time until the meal is saved (or the timer started again). */
+    fun finish(context: Context) {
+        val running = current(context) ?: return
+        if (running.finishedAt != null) return
+        val now = System.currentTimeMillis()
+        write(context, running.copy(timer = running.timer.pause(now), finishedAt = running.timer.endedAt(now)))
     }
     fun switch(context: Context) = change(context) { it.switch(System.currentTimeMillis()) }
     fun pause(context: Context) = change(context) { it.pause(System.currentTimeMillis()) }
@@ -87,7 +102,8 @@ object NursingTimers {
         // Past the longest breastfeeding, the timer stops counting: it waits for « Terminer ».
         val now = System.currentTimeMillis()
         val next = if (running.timer.expired(now)) running.timer.pause(now) else step(running.timer)
-        write(context, running.copy(timer = next))
+        // Started again after « Terminer »: the end time chosen then no longer holds.
+        write(context, running.copy(timer = next, finishedAt = running.finishedAt?.takeIf { next.paused }))
     }
 }
 
@@ -119,7 +135,7 @@ object NursingNotification {
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setContentIntent(PendingIntent.getActivity(context, 1, quickIntent(context, QuickAction.NURSING), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .addAction(0, "Passer à $other", broadcast(context, NursingReceiver.SWITCH))
-        if (timer.paused) builder.setContentTitle("Tétée en pause · ${total / 60_000} min").setShowWhen(false)
+        if (timer.paused) builder.setContentTitle(if (running.finishedAt != null) "Tétée terminée · ${total / 60_000} min, à enregistrer" else "Tétée en pause · ${total / 60_000} min").setShowWhen(false)
             .addAction(0, "Reprendre", broadcast(context, NursingReceiver.RESUME))
         else builder.setContentTitle("Tétée en cours").setUsesChronometer(true).setWhen(now - total).setShowWhen(true)
             .setTimeoutAfter((BabyLog.MAX_FEED_MINUTES * 60_000L - total).coerceAtLeast(60_000L))
