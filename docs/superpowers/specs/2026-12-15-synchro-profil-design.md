@@ -6,11 +6,11 @@ Date : 15 décembre 2026. Demande du mainteneur : « pouvoir synchroniser un pro
 
 - **Accès réseau accepté** : l'app demande la permission `INTERNET`, la synchro est désactivée par défaut et ne joint que l'adresse saisie par l'utilisateur. README et PRIVACY.md seront réécrits en conséquence : « aucun serveur du développeur ; le réseau ne sert qu'à joindre le stockage que vous choisissez ».
 - **Tout est récupéré** : chaque synchro télécharge toutes les données du profil, pièces jointes comprises. Pas de téléchargement à la demande : chaque téléphone garde une copie complète, utilisable hors ligne.
-- **Premier transport : WebDAV sur Nextcloud**, puis le serveur `carnet-sync` (auto-hébergeable sur un NAS).
+- **Premier transport : WebDAV sur Nextcloud**, puis le serveur `carnet-sync` (auto-hébergeable sur un NAS). Accès clé en main par lien de partage Nextcloud, décidé le 16 décembre 2026 (voir « Partage »).
 
 ## Intention
 
-Deux personnes (par exemple deux parents) tiennent le même profil, chacune sur son téléphone, et voient les saisies de l'autre. Rien n'est lisible par le stockage ni par le serveur : chiffrement de bout en bout, clé transmise en personne par QR code.
+Deux personnes (par exemple deux parents) tiennent le même profil, chacune sur son téléphone, et voient les saisies de l'autre. Rien n'est lisible par le stockage ni par le serveur : chiffrement de bout en bout, clé transmise en personne par QR code. Le QR code ne porte jamais les identifiants personnels de celui qui partage (voir « Partage »).
 
 ## Principe
 
@@ -51,10 +51,28 @@ Alerte de sécurité : une prise d'un traitement notée par l'autre téléphone 
 
 ## Partage
 
-« Partager ce profil » crée un espace (identifiant opaque, clé aléatoire de 256 bits gardée dans le coffre). Le QR code d'invitation (préfixe `carnetsante-partage:1:`) contient le transport, l'adresse, l'espace, l'identifiant du profil, la clé, un éventuel identifiant et secret d'accès, et le nom du profil. Il s'affiche à l'écran, sans fichier.
+« Partager ce profil » crée un espace (identifiant opaque, clé aléatoire de 256 bits gardée dans le coffre). Le QR code d'invitation s'affiche à l'écran, sans fichier.
+
+Décision du mainteneur (16 décembre 2026) : **le QR code ne porte jamais les identifiants personnels du stockage** (identifiant, mot de passe ou mot de passe d'application du compte de celui qui partage). Les accès WebDAV diffèrent d'une personne à l'autre ; chacun garde les siens dans son coffre.
+
+**Clé en main (par défaut), avec Nextcloud.** Celui qui partage saisit l'adresse de son Nextcloud et touche « Se connecter à Nextcloud » :
+
+1. L'app ouvre la connexion Nextcloud (Login Flow v2 : `POST {serveur}/index.php/login/v2`) dans le navigateur ; la personne s'y connecte et autorise l'app. L'app interroge le point de retour toutes les 2 secondes, 20 minutes au plus (durée de validité du jeton), et l'attente s'annule (« Annuler », verrouillage du coffre). Elle reçoit l'adresse du serveur, l'identifiant et un **mot de passe d'application** propre à Carnet Santé, révocable dans les réglages de sécurité de Nextcloud. Il reste dans le coffre de ce téléphone seul.
+2. Avec ce mot de passe d'application, l'app crée le dossier `Carnet santé/{espace}` (WebDAV `MKCOL`) puis un **lien de partage public** sur ce dossier (API OCS de partage : type 3, droits lecture, modification, création et suppression, protégé par un mot de passe aléatoire fort tiré par l'app).
+3. Le QR code d'invitation porte : la racine WebDAV publique du lien `{serveur}/public.php/dav/files/{jeton}/`, le mot de passe du lien, la clé, l'espace, l'identifiant et le nom du profil.
+
+Celui qui rejoint scanne et n'a rien d'autre à saisir : il lit et écrit les fichiers chiffrés par le lien public (authentification `anonymous` + mot de passe du lien, Nextcloud 29 ou plus récent). Il ne se connecte à aucun compte. Il peut à son tour inviter une troisième personne : son QR code porte le même lien.
+
+**Configuration avancée** (petit bouton, au partage comme à la jonction). La personne saisit l'adresse WebDAV du dossier commun (celui qui contient le dossier de l'espace), son identifiant et son mot de passe. Le QR code ne porte alors que la clé, l'espace, l'identifiant et le nom du profil ; celui qui rejoint saisit ses propres accès à ce même dossier (par exemple un dossier Nextcloud partagé avec son compte, ou un compte du même NAS). La configuration avancée sert aussi aux stockages WebDAV qui ne sont pas Nextcloud.
+
+**Révocation.** Supprimer le lien de partage dans Nextcloud coupe l'accès de tous ceux qui l'utilisent : leur synchro affiche « Le lien de partage n'existe plus ou son mot de passe a changé : demandez une nouvelle invitation. » et leur copie locale reste. Révoquer le mot de passe d'application dans Nextcloud coupe l'accès du téléphone qui partage. En configuration avancée, on retire l'accès de la personne à son dossier. Dans tous les cas la clé de l'espace ne change pas : un accès retiré empêche de lire les fichiers à venir, pas les données déjà synchronisées.
+
+**Ce que voit le stockage.** Le compte Nextcloud de celui qui partage contient le dossier `Carnet santé/{espace}` : des noms de fichiers techniques (numéros de paquets, empreintes des pièces jointes, identifiants d'appareils), leur taille et leur date, et rien de lisible (ni nom de profil, ni contenu). Nextcloud voit aussi qu'un lien public existe, les adresses IP qui l'utilisent et à quel rythme. Le mot de passe du lien est dans le QR code : qui photographie le QR code obtient l'accès aux fichiers chiffrés **et** la clé ; le QR code se montre donc en personne et ne s'enregistre pas.
+
+**Format du QR code.** Préfixe `carnetsante-partage:2:` puis le JSON en base64url : transport, espace, identifiant du profil, clé, nom du profil, et `lien` (adresse publique et mot de passe) en clé en main, absent en configuration avancée. Une invitation `carnetsante-partage:1:` (format provisoire, qui portait des identifiants, jamais publié) est refusée : « Cette invitation vient d'une version précédente de Carnet Santé : demandez-en une nouvelle. »
 
 ## Découpage
 
 1. Moteur dans `core` (ce plan : `docs/superpowers/plans/2026-12-15-synchro-moteur.md`), testé sans téléphone ni réseau.
-2. Maquette (réglages Synchronisation, Partager / Rejoindre, bandeau de conflit, état de synchro ; règle 40 ou suivante), puis branchement dans l'app : table de métadonnées, adaptateur WebDAV, QR code, synchro périodique, permission `INTERNET`, textes de confidentialité.
+2. Maquette (réglages Synchronisation, Partager / Rejoindre, bandeau de conflit, état de synchro ; règle 40 ou suivante), puis branchement dans l'app : table de métadonnées, adaptateur WebDAV, accès clé en main par Nextcloud (Login Flow v2 et lien de partage public) et configuration avancée, QR code, synchro périodique, permission `INTERNET`, textes de confidentialité.
 3. Serveur `carnet-sync` (dépôt à part, Docker, URL + jeton, connexion longue, UnifiedPush en option).
