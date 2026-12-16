@@ -166,9 +166,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     val milk = content.takeIf { kind == "bottle-other" }
     val volumes = remember(kind, milk) { recent(kind, milk) }
 
-    // The moment of a diaper saved by its first tap: « Terminé » keeps it while « Maintenant » stays chosen.
-    var quickDate by remember { mutableStateOf<String?>(null) }
-    fun dateValue(): String = if (now && prior == null) quickDate.takeIf { quick?.savedAt != null } ?: nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+    fun dateValue(): String = if (now && prior == null) nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
     fun save() {
         val details = buildMap {
             put(BabyLog.KIND, kind)
@@ -282,7 +280,9 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     val hasPee = content == "pee" || content == "both"
     val hasStool = content == "stool" || content == "both"
 
-    fun dateValue(): String = if (now && prior == null) nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+    // The moment of a diaper saved by its first tap: « Terminé » keeps it while « Maintenant » stays chosen.
+    var quickDate by remember { mutableStateOf<String?>(null) }
+    fun dateValue(): String = if (now && prior == null) quickDate.takeIf { quick?.savedAt != null } ?: nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
     fun input(): ClinicalInput {
         val peeToo = content == "pee" || content == "both"
         val stoolToo = content == "stool" || content == "both"
