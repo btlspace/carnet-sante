@@ -184,8 +184,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
                 else tabStates.SaveableStateProvider(tabKey) { Entering(Modifier.fillMaxSize()) {
                     when (ShellTabs.valid(tab)) {
-                        ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING })
-                        ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null })
+                        // Health Connect is set in Réglages (mockup): « Relier Health Connect » of an empty tab opens them.
+                        ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING },
+                            onConnectHealth = { settingsPage = true })
+                        ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null },
+                            onPick = pick, onConnectHealth = { settingsPage = true })
                         else -> RecordsScreen(ui, vm, pick, onAllowNotifications)
                     }
                 } }

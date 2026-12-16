@@ -8,7 +8,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -32,12 +35,14 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
  * Suivi: what changes over time. « Au quotidien » (mood, sleep, intakes), then the measures by type as in a health app; each
  * card opens its history. [target], a measure type, opens that series once and is acknowledged with [onTargetConsumed].
  */
-@Composable fun TrackingScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, target: String? = null, onTargetConsumed: () -> Unit = {}) {
+@Composable fun TrackingScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, target: String? = null, onTargetConsumed: () -> Unit = {},
+    onPick: (String) -> Unit = {}, onConnectHealth: () -> Unit = {}) {
     // A measure type, "other:<key>", "mood", "sleep", "sleep-series" or "intake".
     // Seeded with [target] so that the Suivi home does not flash before the series; the effect below only acknowledges it.
     var opened by rememberSaveable { mutableStateOf(target) }
     var adding by remember { mutableStateOf(false) }
     var newType by remember { mutableStateOf<String?>(null) }
+    var addingMeasure by remember { mutableStateOf(false) }
     var newMood by remember { mutableStateOf(false) }
     var sleepNote by remember { mutableStateOf(false) }
     var newIntake by remember { mutableStateOf(false) }
@@ -54,7 +59,6 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     // A baby's meals and diapers (rule 40) take the place of the mood and the sleep notes.
     val baby = remember(ui.snapshot, ui.selectedProfile, today) { BabyHomeData.of(ui.snapshot, ui.selectedProfile, today, zone) }
     var babyPage by remember { mutableStateOf<Category?>(null) }
-    var newBaby by remember { mutableStateOf<Category?>(null) }
     val daily = HomeData.daily(ui.snapshot, ui.selectedProfile) && baby == null
     val showMood = daily
     val showSleep = daily
@@ -63,6 +67,12 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val activity = remember(ui.snapshot, ui.selectedProfile, showSleep) { activityTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
     val others = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherSeries(ui.snapshot, ui.selectedProfile) }
     val observations = remember(ui.snapshot, ui.selectedProfile) { HealthData.otherObservations(ui.snapshot, ui.selectedProfile) }
+    val body = remember(ui.snapshot, ui.selectedProfile) { HealthData.bodyTypes.associateWith { HealthData.series(ui.snapshot, ui.selectedProfile, it) } }
+    // Rule 46: a section shows the measures that have values; without any, one card says what to do.
+    val shownVitals = HealthData.vitalTypes.filter { vitals[it].orEmpty().isNotEmpty() }
+    val shownActivity = activityTypes.filter { activity[it].orEmpty().isNotEmpty() }
+    val shownBody = HealthData.bodyTypes.filter { body[it].orEmpty().isNotEmpty() }
+    val noMeasure = shownVitals.isEmpty() && shownActivity.isEmpty() && shownBody.isEmpty() && others.isEmpty() && observations.isEmpty()
     val moods = remember(ui.snapshot, ui.selectedProfile) { JournalData.moods(ui.snapshot, ui.selectedProfile) }
     val night = remember(ui.snapshot, ui.selectedProfile, today) { Sleep.night(ui.snapshot, ui.selectedProfile, today, zone) }
     val sleepPoints = remember(ui.snapshot, ui.selectedProfile, today) {
@@ -96,25 +106,37 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
           LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("title") { TabBand(bleed = 20.dp, top = 8.dp) { ScreenTitle("Suivi", "Ce qui évolue dans le temps") } }
             item("daily") { SectionLabel("Au quotidien") }
-            if (showMood) item("mood") { MoodTrendCard(moods, today, zone) { opened = "mood" } }
-            if (showSleep) item("sleep") { SleepTrendCard(night, sleepPoints) { opened = "sleep" } }
+            if (showMood) item("mood") { MoodTrendCard(moods, today, zone, onNote = { if (!ui.busy) newMood = true }) { opened = "mood" } }
+            if (showSleep) item("sleep") { SleepTrendCard(night, sleepPoints, onNote = { if (!ui.busy) sleepNote = true }) { opened = "sleep" } }
             baby?.let { b ->
                 item("meals") { TrendCard("Repas", if (b.meals == 0) "Aucun repas" else "${b.meals} repas", "aujourd'hui", BabyGlyphs.Drop, Category.FEEDING.tone(), emptyList(),
                     empty = b.meals == 0, under = b.lastFeeding?.let { "Dernier ${BabyUi.since(it.start, now)}" }, onClick = { babyPage = Category.FEEDING }) }
                 item("diapers") { TrendCard("Couches", if (b.diapers == 0) "Aucune couche" else "${b.diapers} couche${if (b.diapers > 1) "s" else ""}", "aujourd'hui", BabyGlyphs.Diaper,
                     Category.DIAPER.tone(), emptyList(), empty = b.diapers == 0, under = b.lastDiaper?.let { "Dernière ${BabyUi.since(it.at, now)}" }, onClick = { babyPage = Category.DIAPER }) }
             }
-            item("intake") { IntakeTrendCard(week) { opened = "intake" } }
-            item("vitals") { SectionLabel("Signes vitaux") }
-            items(HealthData.vitalTypes, key = { it }) { type -> MeasureCard(type, vitals[type].orEmpty()) { opened = type } }
+            item("intake") { IntakeTrendCard(week, onNote = { if (!ui.busy) newIntake = true }) { opened = "intake" } }
+            if (noMeasure) {
+                item("measures") { SectionLabel("Mesures") }
+                item("no-measure") { NoMeasureCard(enabled = !ui.busy, onAdd = { addingMeasure = true }, onConnectHealth = onConnectHealth, health = !ui.snapshot.isAnimal(ui.selectedProfile)) }
+            }
+            if (shownVitals.isNotEmpty()) {
+                item("vitals") { SectionLabel("Signes vitaux") }
+                items(shownVitals, key = { it }) { type -> MeasureCard(type, vitals[type].orEmpty()) { opened = type } }
+            }
             if (others.isNotEmpty()) {
                 item("others") { SectionLabel("Autres mesures importées") }
                 items(others.entries.sortedBy { it.value.first().title.lowercase() }, key = { "o-" + it.key }) { (key, list) ->
                     MeasureCard(null, list, title = list.first().title, icon = Icons.Outlined.Straighten) { opened = "other:$key" }
                 }
             }
-            item("activity") { SectionLabel("Activité") }
-            items(activityTypes, key = { it }) { type -> MeasureCard(type, activity[type].orEmpty(), aggregates = linkedTotals(ui, type)) { opened = type } }
+            if (shownActivity.isNotEmpty()) {
+                item("activity") { SectionLabel("Activité") }
+                items(shownActivity, key = { it }) { type -> MeasureCard(type, activity[type].orEmpty(), aggregates = linkedTotals(ui, type)) { opened = type } }
+            }
+            if (shownBody.isNotEmpty()) {
+                item("body") { SectionLabel("Corps") }
+                items(shownBody, key = { "b-$it" }) { type -> MeasureCard(type, body[type].orEmpty()) { opened = type } }
+            }
             // Imported observations that have no number to chart: listed here so they can be opened and deleted.
             if (observations.isNotEmpty()) {
                 item("observations-label") { SectionLabel("Autres observations") }
@@ -126,10 +148,6 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                         }
                     }
                 }
-            }
-            item("note") {
-                Text("Le poids et la taille sont dans le profil.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             }
           }
           HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
@@ -153,9 +171,9 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             else -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
         }
     }
-    if (adding) AddTrackingSheet(daily, onDismiss = { adding = false }, onMood = { adding = false; newMood = true }, onSleep = { adding = false; sleepNote = true },
-        onIntake = { adding = false; newIntake = true }, onBaby = if (baby != null) { { c -> adding = false; newBaby = c } } else null) { adding = false; newType = it }
-    newBaby?.let { c -> VaultBabyForm(null, c, ui.selectedProfile, ui, vm, onClose = { newBaby = null }) }
+    // Rule 14: the same « Ajouter » sheet as on Accueil and Carnet.
+    if (adding) AddFlow(ui, vm, onPick, onAllowNotifications) { adding = false }
+    if (addingMeasure) AddMeasureSheet(onDismiss = { addingMeasure = false }) { addingMeasure = false; newType = it }
     babyPage?.let { c -> BabyListPage(c, ui, vm, onBack = { babyPage = null }, onAllowNotifications = onAllowNotifications) }
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type,
@@ -173,29 +191,29 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
 }
 
 /** Humeur: the label of the mean level of the last 30 days and the daily means as a sparkline. */
-@Composable private fun MoodTrendCard(moods: List<Entry>, today: LocalDate, zone: ZoneId, onClick: () -> Unit) {
+@Composable private fun MoodTrendCard(moods: List<Entry>, today: LocalDate, zone: ZoneId, onNote: () -> Unit, onClick: () -> Unit) {
     val from = today.minusDays(29)
     val recent = remember(moods, today) { moods.filter { Periods.localDay(it.date, zone)?.isBefore(from) == false } }
     val points = remember(recent) { JournalData.moodPoints(recent, zone) }
     val mean = recent.mapNotNull { Journal.level(it) }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
     val label = mean?.let { JournalData.levelLabel(it) }.orEmpty()
-    TrendCard("Humeur", label.ifEmpty { "Aucune note" }, "30 jours", Category.MOOD.icon, Category.MOOD.tone(), points, empty = label.isEmpty(), onClick = onClick)
+    TrendCard("Humeur", label.ifEmpty { "Aucune note" }, "30 jours", Category.MOOD.icon, Category.MOOD.tone(), points, empty = label.isEmpty(), onNote = onNote, onClick = onClick)
 }
 
 /** Sommeil: last night's duration, else the quality of its note; the quality under the duration when both exist. */
-@Composable private fun SleepTrendCard(night: Night?, points: List<Pair<LocalDate, List<Double>>>, onClick: () -> Unit) {
+@Composable private fun SleepTrendCard(night: Night?, points: List<Pair<LocalDate, List<Double>>>, onNote: () -> Unit, onClick: () -> Unit) {
     val duration = night?.takeIf { it.sessions.isNotEmpty() }?.let { Sleep.duration(it.asleepMinutes) }
     val quality = night?.note?.let(Journal::summary).orEmpty()
     val value = duration ?: quality.ifEmpty { null }
     TrendCard("Sommeil", value ?: "Aucune nuit", if (value != null) "cette nuit" else null, Category.SLEEP.icon, Category.SLEEP.tone(), points,
-        empty = value == null, under = if (duration != null && quality.isNotEmpty()) quality else null, onClick = onClick)
+        empty = value == null, under = if (duration != null && quality.isNotEmpty()) quality else null, onNote = onNote, onClick = onClick)
 }
 
 /**
  * Prises: the planned doses taken over the planned doses of the last 7 days, said as such (« prévues »); an intake noted
  * outside the plan is counted apart, never in that ratio. Without a plan, the intakes noted.
  */
-@Composable private fun IntakeTrendCard(week: IntakeWeek, onClick: () -> Unit) {
+@Composable private fun IntakeTrendCard(week: IntakeWeek, onNote: () -> Unit, onClick: () -> Unit) {
     val value = when {
         week.planned > 0 -> "${week.taken} sur ${week.planned} prévue${if (week.planned > 1) "s" else ""}"
         week.noted > 0 -> "${week.noted} prise${if (week.noted > 1) "s" else ""} notée${if (week.noted > 1) "s" else ""}"
@@ -203,7 +221,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     }
     val apart = if (week.planned > 0 && week.extra > 0) "et ${week.extra} hors programme" else null
     val tone = Category.INTAKE.tone()
-    TrendCard("Prises", value ?: "Aucune prise", "7 jours", Category.INTAKE.icon, tone, emptyList(), empty = value == null, onClick = onClick, under = apart,
+    TrendCard("Prises", value ?: "Aucune prise", "7 jours", Category.INTAKE.icon, tone, emptyList(), empty = value == null, onNote = onNote, onClick = onClick, under = apart,
         chart = if (week.planned > 0) ({ DoseBars(week.days, tone.line, Modifier.width(76.dp).height(28.dp)) }) else null)
 }
 
@@ -221,30 +239,21 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     }
 }
 
-/** « Ajouter au suivi »: a mood and a sleep note when [daily], an intake, then the measure types. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddTrackingSheet(daily: Boolean, onDismiss: () -> Unit, onMood: () -> Unit, onSleep: () -> Unit, onIntake: () -> Unit,
-    onBaby: ((Category) -> Unit)? = null, onType: (String) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        // Scrolls: the rows and the measure grid are taller than a short or landscape screen.
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Ajouter au suivi", style = MaterialTheme.typography.titleLarge)
-            CarnetCard {
-                if (daily) {
-                    ListRow("Humeur", onClick = onMood, leading = { CategoryBadge(Category.MOOD, 36.dp) })
-                    RowDivider()
-                    ListRow("Note de sommeil", onClick = onSleep, leading = { CategoryBadge(Category.SLEEP, 36.dp) })
-                    RowDivider()
-                }
-                if (onBaby != null) {
-                    ListRow("Repas", onClick = { onBaby(Category.FEEDING) }, leading = { IconBadge(BabyGlyphs.Drop, Category.FEEDING.tone(), 36.dp) })
-                    RowDivider()
-                    ListRow("Couche", onClick = { onBaby(Category.DIAPER) }, leading = { IconBadge(BabyGlyphs.Diaper, Category.DIAPER.tone(), 36.dp) })
-                    RowDivider()
-                }
-                ListRow("Prise de médicament", onClick = onIntake, leading = { CategoryBadge(Category.INTAKE, 36.dp) })
+/**
+ * « Pas encore de mesure » (mockup board SuiviVide, rule 46): what this section will hold, « Ajouter une mesure » and, for a
+ * person, « Relier Health Connect ».
+ */
+@Composable private fun NoMeasureCard(enabled: Boolean, onAdd: () -> Unit, onConnectHealth: () -> Unit, health: Boolean) {
+    CarnetCard {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconBadge(Icons.Outlined.ShowChart, Tint.BLUE.tone().let { it.copy(vivid = it.container, onVivid = it.content) }, 56.dp)
+            Text("Pas encore de mesure", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text("Tension, pouls, glycémie, poids : chaque mesure a sa carte ici, et sa courbe dès la deuxième valeur.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            FilledTonalButton(onClick = onAdd, enabled = enabled, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+                Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter une mesure")
             }
-            MeasureTypeGrid(onType)
+            if (health) TextButton(onClick = onConnectHealth) { Text("Relier Health Connect") }
         }
     }
 }
