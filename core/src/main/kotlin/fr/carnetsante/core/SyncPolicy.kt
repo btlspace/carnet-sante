@@ -49,5 +49,13 @@ object SyncPolicy {
         val replaced = merged.values.mapTo(HashSet()) { it.id }
         return state.copy(entries = state.entries.filterNot { it.id in replaced } + merged.values)
     }
+    /**
+     * Marks [current] as published after [sent] went to Health Connect as record [recordId]. Only when [current] still is the content
+     * that was sent: a revision received from a shared profile (or a local edit) during the insert keeps its unpublished state, so the
+     * next sync sends it; the record id is kept either way, since the record now exists.
+     */
+    fun acknowledge(current: Entry, sent: Entry, recordId: String): Entry =
+        if (current.copy(publishedId = "", publishedVersion = 0) == sent.copy(publishedId = "", publishedVersion = 0)) current.copy(publishedId = recordId, publishedVersion = sent.version)
+        else current.copy(publishedId = recordId)
     fun afterRestore(state: Snapshot): Snapshot = state.copy(sync = SyncConfig(), pendingDeletes = emptyList(), entries = state.entries.map { it.copy(publishedId = "", publishedVersion = it.version) })
 }

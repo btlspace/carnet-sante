@@ -169,7 +169,7 @@ class HealthSync(private val context: Context) {
             // Kept before the insert: a version skipped is harmless, a version emitted twice would be ignored by Health Connect.
             versions.edit().putLong(LAST_VERSION, version).apply()
             val result = client.insertRecords(listOf(record))
-            repo.update { state -> state.copy(entries = state.entries.map { if (it.id == entry.id) it.copy(publishedId = result.recordIdsList.first(), publishedVersion = entry.version) else it }) }
+            repo.update { state -> state.copy(entries = state.entries.map { if (it.id == entry.id) SyncPolicy.acknowledge(it, entry, result.recordIdsList.first()) else it }) }
         }
         for (pending in repo.state.value.pendingDeletes) {
             val type = HealthMapper.types[pending.type] ?: continue

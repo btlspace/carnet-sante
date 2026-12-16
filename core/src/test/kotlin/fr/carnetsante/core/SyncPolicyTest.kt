@@ -52,4 +52,14 @@ class SyncPolicyTest {
         // A shared profile may hold another phone's imports: none is taken as this phone's.
         assertEquals(listOf("a" to "k1", "a" to "k2"), SyncPolicy.ownImports(state, setOf("b")))
     }
+
+    @Test fun acknowledgeMarksPublishedOnlyWhenTheContentSentIsStillCurrent() {
+        val sent = entry(5).copy(notes = "avant")
+        val same = SyncPolicy.acknowledge(sent, sent, "hc1")
+        assertEquals("hc1", same.publishedId); assertEquals(5, same.publishedVersion)
+        // A revision received during the insert, with a lower version (other phone's clock): stays unpublished, record id kept.
+        val received = entry(3).copy(notes = "reçu", publishedVersion = 2)
+        val kept = SyncPolicy.acknowledge(received, sent, "hc1")
+        assertEquals("hc1", kept.publishedId); assertEquals(2, kept.publishedVersion); assertTrue(kept.version > kept.publishedVersion)
+    }
 }
