@@ -12,7 +12,7 @@
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
-.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .s *{box-sizing:border-box}
 .s>*{flex-shrink:0}
 .s button{font:inherit;color:inherit}
@@ -26,33 +26,43 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .d{font-size:13px;line-height:18px;color:#55635E}
 .o{font-size:12px;line-height:16px;color:#55635E;font-weight:600;display:block}
 .v{font-size:16px;line-height:22px;display:block}
-.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:22px 24px 8px}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:22px 24px 8px}
 .chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
 .chipi .i{width:20px;height:20px}
 .acts{display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:8px;padding:20px 16px 0}
 .qa{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;font-size:13px;font-weight:600;color:#0A4A3D !important;min-height:72px}
-.qa span.c{width:56px;height:56px;border-radius:28px;background:#D6EEE7;display:flex;align-items:center;justify-content:center}
+.qa span.c{width:56px;height:56px;border-radius:28px;background:#B9ECDD;display:flex;align-items:center;justify-content:center}
 .qa .i{width:24px;height:24px}
 .act{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
 .trail{width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:#0B6B58;flex:none}
+.hero{margin:4px 16px 0;padding:16px 16px 14px;border-radius:24px}
+.hc{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hp{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:20px;background:#fff;font-size:14px;font-weight:600;color:#14211D}
+.hp .i{width:18px;height:18px}
+.qa span.c{background:#0B6B58;color:#fff}
+.acts{padding-top:16px}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.cnt{min-width:32px;height:28px;padding:0 9px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none}
+.map{width:72px;height:56px;border-radius:12px;flex:none;display:block;border:1px solid #DCE4E0}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 1400px">
+<div class="s" style="width: 390px; height: 1319px">
 
   <header class="bar">
     <a class="ib" href="Consultation.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
-    <div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Soignant</h1></div>
+    <div style="flex: 1"></div>
     <button class="ib" aria-label="Partager la fiche (vCard)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg></button>
     <a href="SaisieSoignant.dc.html" class="ib" aria-label="Modifier la fiche"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></a>
   </header>
 
-  <div style="display: flex; align-items: center; gap: 16px; padding: 4px 24px 0">
-    <span class="chipi" style="width: 52px; height: 52px; border-radius: 26px; background: #DCEBFA; color: #1F4E7A"><svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span>
-    <div style="flex: 1; min-width: 0">
-      <div style="font-size: 24px; line-height: 32px; font-weight: 700">Dr Claire Martin</div>
-      <div class="d" style="font-size: 15px; line-height: 22px">Médecin généraliste · Cabinet des Lilas</div>
-    </div>
-  </div>
+  <section class="hero" style="background: #ACEEDE" aria-label="Soignant">
+    <div style="display: flex; align-items: center; gap: 10px"><span class="hc" style="background: #048E7A"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span><span style="flex: 1; font-size: 14px; font-weight: 700; color: #045A4D; letter-spacing: .02em">Soignant</span></div>
+    <h1 style="margin: 12px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em">Dr Claire Martin</h1>
+    <div class="pills"><span class="hp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg>Endocrinologue</span><span class="hp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg>Cabinet des Lilas</span></div>
+  </section>
 
   <div class="acts">
     <button class="qa"><span class="c"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>Appeler</button>
@@ -61,13 +71,43 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
     <button class="qa"><span class="c"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>Doctolib</button>
   </div>
 
+  <h2 class="sec">Prochain rendez-vous</h2>
+  <a class="card" href="RendezVous.dc.html" style="margin: 0 16px; display: flex; align-items: center; gap: 12px; padding: 12px 4px 12px 16px">
+    <span class="dp" aria-hidden="true"><small>mar.</small><b>8</b></span>
+    <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Mar. 8 déc. à 10:30</span><span class="d" style="display: block">Dans 6 jours · contrôle à 3 mois</span><span class="d" style="display: block; color: #6F4100; font-weight: 600">2 points à préparer sur 3</span></span>
+    <span class="trail" style="color: #55635E" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+  </a>
+
+  <h2 class="sec">Dans le carnet · 14</h2>
+  <div class="card" style="margin: 0 16px">
+    <a class="row" href="ListeRubrique.dc.html" aria-label="Consultations, 8 éléments, la plus récente : Suivi de l'hypothyroïdie, 12 nov. 2026. Voir la rubrique">
+      <span class="chipi" style="background: #C57702; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="o">Dernière consultation</span><span class="t" style="display: block">Suivi de l'hypothyroïdie</span><span class="d">12 nov. 2026</span></span>
+      <span class="cnt" style="background: #ECF1EE; color: #14211D" aria-hidden="true">8</span>
+      <span class="trail" style="color: #55635E; width: 36px" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+    </a>
+    <a class="row" href="ListeRubrique.dc.html" aria-label="Ordonnances, 5 éléments, la plus récente : 3 médicaments, 12 nov. 2026. Voir la rubrique">
+      <span class="chipi" style="background: #8663E6; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="o">Dernière ordonnance</span><span class="t" style="display: block">3 médicaments</span><span class="d">12 nov. 2026</span></span>
+      <span class="cnt" style="background: #ECF1EE; color: #14211D" aria-hidden="true">5</span>
+      <span class="trail" style="color: #55635E; width: 36px" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+    </a>
+    <a class="row" href="ListeRubrique.dc.html" aria-label="Examens, 1 élément, le plus récent : Échographie thyroïdienne, 3 sept. 2026. Voir la rubrique">
+      <span class="chipi" style="background: #127EEE; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="o">Dernier examen</span><span class="t" style="display: block">Échographie thyroïdienne</span><span class="d">3 sept. 2026</span></span>
+      <span class="cnt" style="background: #ECF1EE; color: #14211D" aria-hidden="true">1</span>
+      <span class="trail" style="color: #55635E; width: 36px" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+    </a>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="ListeRubrique.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>Tout l'historique avec Dr Martin</a></div>
+  </div>
+
   <h2 class="sec">Coordonnées</h2>
   <div class="card" style="margin: 0 16px">
-    <button class="row"><span style="flex: 1; min-width: 0"><span class="o">Téléphone</span><span class="v">01 23 45 67 89</span></span><span class="trail" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span></button>
-    <button class="row"><span style="flex: 1; min-width: 0"><span class="o">E-mail</span><span class="v">cabinet.lilas@example.org</span></span></button>
-    <button class="row"><span style="flex: 1; min-width: 0"><span class="o">Adresse</span><span class="v">12 rue des Lilas, 75019 Paris</span></span></button>
-    <button class="row"><span style="flex: 1; min-width: 0"><span class="o">Prise de rendez-vous</span><span class="v">doctolib.fr › claire-martin</span></span><span class="trail" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span></button>
-    <div style="border-top: 1px solid #E9EFEC"><button class="act"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>Ajouter aux contacts du téléphone</button></div>
+    <button class="row" style="padding-left: 12px"><span class="chipi" style="background: #ACEEDE; color: #045A4D"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg></span><span style="flex: 1; min-width: 0"><span class="o">Téléphone</span><span class="v">01 23 45 67 89</span></span></button>
+    <button class="row" style="padding-left: 12px"><span class="chipi" style="background: #ACEEDE; color: #045A4D"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg></span><span style="flex: 1; min-width: 0"><span class="o">E-mail</span><span class="v">cabinet.lilas@example.org</span></span></button>
+    <button class="row" style="padding-left: 12px"><span class="chipi" style="background: #ACEEDE; color: #045A4D"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></span><span style="flex: 1; min-width: 0"><span class="o">Adresse</span><span class="v">12 rue des Lilas<br>75019 Paris</span></span><span style="padding-right: 12px; display: flex"><svg class="map" viewBox="0 0 72 56" role="img" aria-label="Plan du quartier"><rect width="72" height="56" fill="#E6EEEA"/><path d="M-4 40 30 22 76 30" fill="none" stroke="#fff" stroke-width="7"/><path d="M22 -4 30 22 24 60" fill="none" stroke="#fff" stroke-width="5"/><path d="M52 -4 48 60" fill="none" stroke="#fff" stroke-width="4"/><path d="M54 36h22v24H52z" fill="#BBEDC1"/><path d="M-2 -2h18l4 14-22 10z" fill="#DCE3E0"/><path d="M40 12c0 6-7.5 13-7.500 13S25 18 25 12a7.500 7.500 0 0 1 15 0z" fill="#0B6B58"/><circle cx="32.500" cy="12" r="2.800" fill="#fff"/></svg></span></button>
+    <button class="row" style="padding-left: 12px"><span class="chipi" style="background: #ACEEDE; color: #045A4D"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.500" width="18" height="16.500" rx="2"/><path d="M8 2.500v4M16 2.500v4M3 10h18"/><path d="m9 15.500 2 2 4-4"/></svg></span><span style="flex: 1; min-width: 0"><span class="o">Prise de rendez-vous</span><span class="v">doctolib.fr › claire-martin</span></span><span class="trail" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span></button>
+    <div style="border-top: 1px solid #E9EFEC"><button class="act"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>Ajouter aux contacts du téléphone</button></div>
   </div>
 
   <h2 class="sec">Notes</h2>
@@ -75,31 +115,10 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
     <div class="v">Consultations le matin sans rendez-vous, sonner à l'interphone 2.</div>
   </div>
 
-  <h2 class="sec">Dans le carnet · 14</h2>
-  <div class="card" style="margin: 0 16px">
-    <a class="row" href="ListeRubrique.dc.html" aria-label="Consultations, 8 éléments, le plus récent : Suivi annuel, 28 nov. 2026. Voir la rubrique">
-      <span class="chipi" style="background: #DCEBFA; color: #1F4E7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span>
-      <span style="flex: 1; min-width: 0"><span class="o">Consultations · 8</span><span class="t" style="display: block">Suivi annuel</span><span class="d">28 nov. 2026</span></span>
-      <span class="trail" style="color: #55635E" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>
-    </a>
-    <a class="row" href="ListeRubrique.dc.html" aria-label="Ordonnances, 5 éléments, le plus récent : Escitalopram 10 mg, 12 nov. 2026. Voir la rubrique">
-      <span class="chipi" style="background: #E6DEF8; color: #4A3B7A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/></svg></span>
-      <span style="flex: 1; min-width: 0"><span class="o">Ordonnances · 5</span><span class="t" style="display: block">Escitalopram 10 mg</span><span class="d">12 nov. 2026</span></span>
-      <span class="trail" style="color: #55635E" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>
-    </a>
-    <a class="row" href="ListeRubrique.dc.html" aria-label="Examens, 1 éléments, le plus récent : Échographie thyroïdienne, 3 sept. 2026. Voir la rubrique">
-      <span class="chipi" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/></svg></span>
-      <span style="flex: 1; min-width: 0"><span class="o">Examens · 1</span><span class="t" style="display: block">Échographie thyroïdienne</span><span class="d">3 sept. 2026</span></span>
-      <span class="trail" style="color: #55635E" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>
-    </a>
-    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="ListeRubrique.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Tout l'historique avec Dr Martin</a></div>
-  </div>
-
-  <p class="d" style="margin: 20px 24px 0">Les actions rapides n'apparaissent que pour ce qui est renseigné : téléphone, e-mail, adresse, lien. Le quatrième bouton porte le nom du site reconnu (Doctolib, Maiia, Keldoc…) ou « Site ». Toucher une coordonnée l'ouvre aussi. Le partage (barre) et « Ajouter aux contacts du téléphone » produisent la même carte de visite vCard : nom, spécialité, établissement, téléphone, e-mail, adresse et lien, jamais les éléments du carnet. Même page pour un établissement.</p>
-  <p class="d" style="margin: 8px 24px 0">« Dans le carnet » : un encart par catégorie, la plus récente en tête, avec le nombre d'éléments et le dernier. Toucher un encart ouvre l'historique du soignant (titre « Avec Dr Claire Martin ») avec la puce de cette catégorie cochée ; la décocher montre toutes les catégories. « Tout l'historique » ouvre le même écran sans puce cochée : recherche, une puce par catégorie, regroupement par année comme la liste d'une rubrique.</p>
+  <div style="height: 24px; flex: none"></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1319}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};

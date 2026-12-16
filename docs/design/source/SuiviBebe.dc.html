@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi, profil bébé</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 16px;flex:none}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:18px 24px 8px}
+.chipi{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.sub{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:72px;margin:0 16px}
+.sub+.sub{margin-top:8px}
+.sub .v{display:block;font-size:20px;line-height:26px;font-weight:700}
+.sub svg.sp{width:92px;height:32px;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 854px">
+
+  <div class="tabhead" style="background: #0B6B58; color: #fff; border-radius: 0 0 28px 28px; padding-bottom: 20px; margin-bottom: 4px">
+  <header class="bar">
+    <a href="MenuProfil.dc.html" style="display: flex; align-items: center; gap: 10px; height: 48px; border: 0; background: none; padding: 0; flex: 1; text-align: left" aria-label="Changer de profil, Zoé Martin">
+      <span class="av">ZM</span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; line-height: 20px; display: flex; align-items: center; gap: 4px">Zoé Martin<svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><span class="d" style="color: #BFE9DD">4 mois</span></span>
+    </a>
+    <a class="ib" href="Recherche.dc.html" aria-label="Rechercher dans le carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a>
+    <button class="ib" aria-label="Exporter les repas et les couches"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg></button>
+    <button class="ib" aria-label="Verrouiller le carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+  </header>
+
+  <div style="display: flex; align-items: center; padding: 4px 24px 0 24px">
+    <div style="flex: 1">
+      <h1 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em">Suivi</h1>
+      <div class="d" style="font-size: 15px; line-height: 22px; color: #BFE9DD">Ce qui évolue dans le temps</div>
+    </div>
+  </div>
+  </div>
+
+  <h2 class="sec">Repas et couches</h2>
+  <a class="card sub" href="Repas.dc.html">
+    <span class="chipi" style="background: #048E7A; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Repas · aujourd'hui</span><span class="v">7 repas</span><span class="d">dont 2 biberons (240 mL)</span></span>
+    <svg class="sp" viewBox="0 0 92 32" role="img" aria-label="Repas par jour sur 7 jours : 8, 7, 8, 9, 8, 8, 7"><g fill="#048E7A"><rect x="2" y="6.9" width="9" height="23.1" rx="2"/><rect x="15" y="9.8" width="9" height="20.2" rx="2"/><rect x="28" y="6.9" width="9" height="23.1" rx="2"/><rect x="41" y="4.0" width="9" height="26.0" rx="2"/><rect x="54" y="6.9" width="9" height="23.1" rx="2"/><rect x="67" y="6.9" width="9" height="23.1" rx="2"/><rect x="80" y="9.8" width="9" height="20.2" rx="2"/></g></svg>
+  </a>
+  <a class="card sub" href="Couches.dc.html">
+    <span class="chipi" style="background: #127EEE; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a9 9 0 0 1-18 0Z"/><path d="M8 6v3"/><path d="M16 6v3"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Couches · aujourd'hui</span><span class="v">5 couches</span><span class="d">dont 2 avec selles</span></span>
+    <svg class="sp" viewBox="0 0 92 32" role="img" aria-label="Couches par jour sur 7 jours : 7, 7, 6, 8, 7, 7, 5"><g fill="#127EEE"><rect x="2" y="7.2" width="9" height="22.8" rx="2"/><rect x="15" y="7.2" width="9" height="22.8" rx="2"/><rect x="28" y="10.5" width="9" height="19.5" rx="2"/><rect x="41" y="4.0" width="9" height="26.0" rx="2"/><rect x="54" y="7.2" width="9" height="22.8" rx="2"/><rect x="67" y="7.2" width="9" height="22.8" rx="2"/><rect x="80" y="13.8" width="9" height="16.2" rx="2"/></g></svg>
+  </a>
+
+  <h2 class="sec">Croissance</h2>
+  <a class="card sub" href="Croissance.dc.html">
+    <span class="chipi" style="background: #048E7A; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><path d="M6.5 8a2 2 0 0 0-1.9 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.93-2.5L19.4 9.5A2 2 0 0 0 17.48 8Z"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Poids · 12 déc.</span><span class="v">6,7 kg</span><span class="d">Dans la zone habituelle</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><defs><linearGradient id="vgb1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#048E7A" stop-opacity="0.28"/><stop offset="1" stop-color="#048E7A" stop-opacity="0"/></linearGradient></defs><path d="M2 26 20 21 38 15 56 10 74 7 90 5 V32 H2 Z" fill="url(#vgb1)" stroke="none"/><path d="M2 26 20 21 38 15 56 10 74 7 90 5" fill="none" stroke="#048E7A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="card sub" href="CroissanceTaille.dc.html">
+    <span class="chipi" style="background: #048E7A; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Taille · 12 déc.</span><span class="v">61,8 cm</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><defs><linearGradient id="vgb2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#048E7A" stop-opacity="0.28"/><stop offset="1" stop-color="#048E7A" stop-opacity="0"/></linearGradient></defs><path d="M2 27 20 20 38 14 56 9 74 6 90 4 V32 H2 Z" fill="url(#vgb2)" stroke="none"/><path d="M2 27 20 20 38 14 56 9 74 6 90 4" fill="none" stroke="#048E7A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="card sub" href="CroissanceTete.dc.html">
+    <span class="chipi" style="background: #048E7A; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M15 12h.01"/><path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/><path d="M9 12h.01"/></svg></span>
+    <span style="flex: 1; min-width: 0"><span class="d">Tour de tête · 12 déc.</span><span class="v">40,8 cm</span></span>
+    <svg class="sp" viewBox="0 0 92 32" aria-hidden="true"><defs><linearGradient id="vgb3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#048E7A" stop-opacity="0.28"/><stop offset="1" stop-color="#048E7A" stop-opacity="0"/></linearGradient></defs><path d="M2 25 20 17 38 12 56 9 74 7 90 6 V32 H2 Z" fill="url(#vgb3)" stroke="none"/><path d="M2 25 20 17 38 12 56 9 74 7 90 6" fill="none" stroke="#048E7A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+
+  <div style="height: 88px" aria-hidden="true"></div>
+
+  <a href="Ajouter.dc.html" aria-label="Ajouter" style="position: absolute; right: 16px; bottom: 96px; height: 56px; padding: 0 20px 0 16px; border-radius: 16px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 16px rgba(11,107,88,.28)">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter
+  </a>
+
+  <nav class="nav" aria-label="Navigation principale" style="margin-top: auto; height: 80px; display: flex; background: #fff; border-top: 1px solid #DCE4E0; flex: none">
+    <a href="AccueilBebe.dc.html"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>Accueil</a>
+    <a href="SuiviBebe.dc.html" aria-current="page" style="color: #0A4A3D; font-weight: 700"><span style="background: #0B6B58; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>Suivi</a>
+    <a href="Carnet.dc.html"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M12 7v6M9 10h6"/></svg></span>Carnet</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":854}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Détail d'un antécédent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F2BD7C;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6F4100;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#2E9226;color:#fff}
+.st.ok .i{stroke-width:2.4}
+.st.rdv{background:#C57702;color:#fff}
+.st.book{background:#fff;border:2px dashed #C57702;color:#C57702}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+
+.alert{background:#FFDCCD;border-radius:20px;margin:0 16px}
+.alert .d{color:#5C3A2A}
+.pill{height:48px;padding:0 16px;border-radius:24px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
+.lv{display:block;font-size:20px;line-height:26px;font-weight:700;white-space:nowrap}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;height:108px;padding:14px 4px 0;font-size:13px;font-weight:600;line-height:16px;text-align:center;white-space:nowrap}
+.add span.c{width:44px;height:44px;border-radius:22px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.add .u{font-size:12px;line-height:14px;font-weight:500;color:#55635E;margin-top:-4px}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+.f label em{font-style:normal;font-weight:400;color:#55635E}
+.chip{min-height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.opt{min-height:48px;padding:0 8px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.opt.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.vols .opt{font-size:14px;gap:3px;padding:0 2px;border-radius:24px}
+.vols .ck{width:16px;height:16px}
+.step{display:flex;align-items:center;gap:12px}
+.step .ib{width:56px;height:56px;border-radius:28px;border:1px solid #7C8984;background:#fff}
+.s .qty{width:112px;height:64px;border:1px solid #7C8984;border-radius:12px;background:#fff;text-align:center;font-size:32px;font-weight:700;letter-spacing:-0.01em}
+.unit{font-size:18px;font-weight:600;line-height:24px}
+.suf{position:relative}
+.s .suf .in{padding-right:52px;font-weight:600}
+.suf span{position:absolute;right:14px;top:0;height:52px;display:flex;align-items:center;font-size:15px;color:#55635E}
+.run{margin:12px 16px 0;border-radius:24px;background:#D3F2E8;border:2px solid #0B6B58;color:#14211D;padding:8px 10px 10px}
+.run .d{color:#33423D}
+.run .rb{height:48px;border-radius:24px;border:1px solid #0B6B58;background:none;color:#0A4A3D;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.run .rb.main{background:#0B6B58;color:#fff;border-color:#0B6B58;padding:0 18px}
+.s .sw{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:8px 2px 6px;border:1px solid transparent;border-radius:14px;background:none;font-size:12px;line-height:15px;font-weight:500;text-align:center}
+.s .sw i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:18px;border:1px solid rgba(20,33,29,.28);flex:none}
+.s .sw.on{border-color:#0B6B58;background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#E9EFEC;font-size:14px;line-height:20px}
+.ph{width:88px;height:88px;border-radius:12px;background:#DDE4E0;display:flex;align-items:center;justify-content:center;color:#55635E;flex:none;position:relative}
+.side{flex:1;min-width:0;border-radius:20px;border:1px solid #C3CEC9;background:#fff;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;height:168px;justify-content:space-between}
+.side.on{border:2px solid #0B6B58;background:#D3F2E8;padding:15px 7px 13px}
+.side .st2{min-height:24px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600}
+.big{font-weight:700;letter-spacing:-0.02em}
+.annex{padding:16px 16px 20px;background:#E4EAE7;border-top:1px dashed #7C8984;display:flex;flex-direction:column;gap:12px}
+.annex h2{margin:0;font-size:13px;line-height:18px;font-weight:600;color:#55635E}
+.fct{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 16px}
+.fct+.fct{border-top:1px solid #E9EFEC}
+.fct .kv{font-size:20px;line-height:26px;font-weight:700;white-space:nowrap;text-align:right}
+.fct .kv small{font-size:14px;font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:16px;color:#55635E}
+.lg span{display:flex;align-items:center;gap:6px}
+svg text{font-family:'Figtree',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.dh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px 8px;font-size:14px;line-height:20px;font-weight:700}
+.dh span{font-size:13px;font-weight:400;color:#55635E}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;border-top:1px solid #E9EFEC}
+.lrow .tm{width:42px;flex:none;font-size:15px;line-height:20px;font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;border:1px solid rgba(20,33,29,.28);vertical-align:-1px;margin-right:6px}
+.peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek .i{width:16px;height:16px;stroke-width:2.2}
+.quiet{min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:#55635E;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+.hc{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.big{display:block;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0}
+.big small{font-size:16px;font-weight:600}
+.info{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#E1EAE6;font-size:14px;line-height:20px}
+.sd{width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.sd .i{width:14px;height:14px;stroke-width:3}
+.sd.ok{background:#2E9226}
+.sd.no{background:#697873}
+.leg{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:18px;color:#3F4946;padding:4px 4px 0}
+.leg span{display:flex;align-items:center;gap:8px}
+.lr{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 16px}
+.lr+.lr,.dh+.lr,.lr+.dh{border-top:1px solid #E9EFEC}
+.tg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;background:#FFDCCD;color:#8F320A;font-size:13px;font-weight:600;flex:none}
+.tg .i{width:14px;height:14px;stroke-width:2.4}
+.src{margin:12px 24px 0}
+svg text{font-size:12px;fill:#55635E}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hp{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;font-size:14px;font-weight:600;color:#14211D}
+.hp .i{width:16px;height:16px}
+.lk{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 4px 8px 16px}
+.lk+.lk,.dh+.lk,.lk+.dh{border-top:1px solid #E9EFEC}
+.lk>a{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.fact>span:first-child{font-size:14px;line-height:20px;font-weight:400;color:#55635E;text-align:left;flex:none}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 997px">
+
+  <header class="bar">
+    <a class="ib" href="Carnet.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1"></div>
+    <button class="ib" aria-label="Modifier"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></button>
+    <button class="ib" aria-label="Plus d'actions pour l'antécédent : supprimer, données techniques"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg></button>
+  </header>
+
+  <section class="hero" style="background: #FED6A9; padding: 16px 16px 14px" aria-label="Antécédent">
+    <div style="display: flex; align-items: center; gap: 10px"><span class="hc" style="background: #C57702"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span style="flex: 1; font-size: 14px; font-weight: 700; color: #6F4100; letter-spacing: .02em">Antécédent</span><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: #fff; color: #6F4100; font-size: 13px; font-weight: 700; flex: none"><i style="width: 8px; height: 8px; border-radius: 4px; background: #C57702"></i>Actuel</span></div>
+    <h1 style="margin: 12px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em">Hypothyroïdie</h1>
+    <div class="pills"><span class="hp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Depuis oct. 2024</span><a class="hp" href="FicheSoignant.dc.html" aria-label="Ouvrir la fiche de Dr Martin"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>Dr Martin<svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a></div>
+  </section>
+
+  <h2 class="sec">Informations</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="fact"><span>Statut</span><span>Actuel</span></div>
+    <div class="fact"><span>Depuis</span><span>oct. 2024</span></div>
+    <div class="fact"><span>Suivi par</span><span>Dr Martin, endocrinologue</span></div>
+  </div>
+
+  <h2 class="sec">Notes</h2>
+  <div class="card" style="margin: 0 16px; padding: 14px 16px; font-size: 16px; line-height: 24px">Découverte sur un bilan demandé pour de la fatigue. Équilibrée sous Lévothyrox 75 µg.</div>
+
+  <h2 class="sec">Liens et documents · 3</h2>
+  <div class="card" style="margin: 0 16px">
+    <div class="lk"><a href="Medicament.dc.html"><span class="chipi" style="background: #0B6B58; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Lévothyrox 75 µg</span><span class="d" style="display: block">En cours depuis nov. 2024</span></span></a><span class="ib" role="button" aria-label="Actions sur Lévothyrox 75 µg : ouvrir, retirer le lien" style="color: #55635E"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg></span></div>
+    <div class="lk"><a href="Bilan.dc.html"><span class="chipi" style="background: #127EEE; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.5L4.7 18.6A2 2 0 0 0 6.4 21.5h11.2a2 2 0 0 0 1.7-2.9L14 9.5V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Bilan thyroïdien</span><span class="d" style="display: block">5 nov. 2026 · 1 hors normes</span></span></a><span class="ib" role="button" aria-label="Actions sur Bilan thyroïdien : ouvrir, retirer le lien" style="color: #55635E"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg></span></div>
+    <div class="lk"><a href="Consultation.dc.html"><span class="chipi" style="background: #C57702; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Endocrinologie</span><span class="d" style="display: block">10 mai 2025 · Première consultation</span></span></a><span class="ib" role="button" aria-label="Actions sur Endocrinologie : ouvrir, retirer le lien" style="color: #55635E"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg></span></div>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="LienAjouter.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter un lien ou un document</a></div>
+  </div>
+
+  <h2 class="sec">Dossiers</h2>
+  <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px">
+    <span style="height: 44px; border-radius: 22px; padding: 0 4px 0 14px; background: #B9ECDD; color: #0A4A3D; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center"><a href="Dossier.dc.html">Thyroïde</a><button class="ib" style="width: 40px; height: 40px" aria-label="Retirer du dossier Thyroïde"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span>
+    <button style="height: 44px; padding: 0 14px; border: 1px dashed #0B6B58; border-radius: 22px; background: none; color: #0B6B58; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter à un dossier</button>
+  </div>
+  <div style="height: 24px" aria-hidden="true"></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":997}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

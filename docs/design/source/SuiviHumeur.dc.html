@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi de l'humeur</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F2BD7C;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6F4100;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#2E9226;color:#fff}
+.st.ok .i{stroke-width:2.4}
+.st.rdv{background:#C57702;color:#fff}
+.st.book{background:#fff;border:2px dashed #C57702;color:#C57702}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+
+.alert{background:#FFDCCD;border-radius:20px;margin:0 16px}
+.alert .d{color:#5C3A2A}
+.pill{height:48px;padding:0 16px;border-radius:24px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
+.lv{display:block;font-size:20px;line-height:26px;font-weight:700;white-space:nowrap}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;height:108px;padding:14px 4px 0;font-size:13px;font-weight:600;line-height:16px;text-align:center;white-space:nowrap}
+.add span.c{width:44px;height:44px;border-radius:22px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.add .u{font-size:12px;line-height:14px;font-weight:500;color:#55635E;margin-top:-4px}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+.f label em{font-style:normal;font-weight:400;color:#55635E}
+.chip{min-height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.opt{min-height:48px;padding:0 8px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.opt.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.vols .opt{font-size:14px;gap:3px;padding:0 2px;border-radius:24px}
+.vols .ck{width:16px;height:16px}
+.step{display:flex;align-items:center;gap:12px}
+.step .ib{width:56px;height:56px;border-radius:28px;border:1px solid #7C8984;background:#fff}
+.s .qty{width:112px;height:64px;border:1px solid #7C8984;border-radius:12px;background:#fff;text-align:center;font-size:32px;font-weight:700;letter-spacing:-0.01em}
+.unit{font-size:18px;font-weight:600;line-height:24px}
+.suf{position:relative}
+.s .suf .in{padding-right:52px;font-weight:600}
+.suf span{position:absolute;right:14px;top:0;height:52px;display:flex;align-items:center;font-size:15px;color:#55635E}
+.run{margin:12px 16px 0;border-radius:24px;background:#D3F2E8;border:2px solid #0B6B58;color:#14211D;padding:8px 10px 10px}
+.run .d{color:#33423D}
+.run .rb{height:48px;border-radius:24px;border:1px solid #0B6B58;background:none;color:#0A4A3D;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.run .rb.main{background:#0B6B58;color:#fff;border-color:#0B6B58;padding:0 18px}
+.s .sw{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:8px 2px 6px;border:1px solid transparent;border-radius:14px;background:none;font-size:12px;line-height:15px;font-weight:500;text-align:center}
+.s .sw i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:18px;border:1px solid rgba(20,33,29,.28);flex:none}
+.s .sw.on{border-color:#0B6B58;background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#E9EFEC;font-size:14px;line-height:20px}
+.ph{width:88px;height:88px;border-radius:12px;background:#DDE4E0;display:flex;align-items:center;justify-content:center;color:#55635E;flex:none;position:relative}
+.side{flex:1;min-width:0;border-radius:20px;border:1px solid #C3CEC9;background:#fff;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;height:168px;justify-content:space-between}
+.side.on{border:2px solid #0B6B58;background:#D3F2E8;padding:15px 7px 13px}
+.side .st2{min-height:24px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600}
+.big{font-weight:700;letter-spacing:-0.02em}
+.annex{padding:16px 16px 20px;background:#E4EAE7;border-top:1px dashed #7C8984;display:flex;flex-direction:column;gap:12px}
+.annex h2{margin:0;font-size:13px;line-height:18px;font-weight:600;color:#55635E}
+.fct{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 16px}
+.fct+.fct{border-top:1px solid #E9EFEC}
+.fct .kv{font-size:20px;line-height:26px;font-weight:700;white-space:nowrap;text-align:right}
+.fct .kv small{font-size:14px;font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:16px;color:#55635E}
+.lg span{display:flex;align-items:center;gap:6px}
+svg text{font-family:'Figtree',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.dh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px 8px;font-size:14px;line-height:20px;font-weight:700}
+.dh span{font-size:13px;font-weight:400;color:#55635E}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;border-top:1px solid #E9EFEC}
+.lrow .tm{width:42px;flex:none;font-size:15px;line-height:20px;font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;border:1px solid rgba(20,33,29,.28);vertical-align:-1px;margin-right:6px}
+.peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek .i{width:16px;height:16px;stroke-width:2.2}
+.quiet{min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:#55635E;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+.hc{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.big{display:block;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0}
+.big small{font-size:16px;font-weight:600}
+.info{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#E1EAE6;font-size:14px;line-height:20px}
+.sd{width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.sd .i{width:14px;height:14px;stroke-width:3}
+.sd.ok{background:#2E9226}
+.sd.no{background:#697873}
+.leg{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:18px;color:#3F4946;padding:4px 4px 0}
+.leg span{display:flex;align-items:center;gap:8px}
+.lr{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 16px}
+.lr+.lr,.dh+.lr,.lr+.dh{border-top:1px solid #E9EFEC}
+.tg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;background:#FFDCCD;color:#8F320A;font-size:13px;font-weight:600;flex:none}
+.tg .i{width:14px;height:14px;stroke-width:2.4}
+.src{margin:12px 24px 0}
+svg text{font-size:12px;fill:#55635E}
+.face{width:52px;height:52px;border-radius:26px;border:0;display:flex;align-items:center;justify-content:center;padding:0}
+.face .i{width:30px;height:30px;stroke-width:1.6}
+.face.m1{background:#FFD9D6;color:#A3151B}
+.face.m2{background:#FFDCCD;color:#8F320A}
+.face.m3{background:#FED6A9;color:#6F4100}
+.face.m4{background:#BBEDC1;color:#035E23}
+.face.m5{background:#ACEEDE;color:#045A4D}
+.face.on{width:56px;height:56px;margin:-2px;border-radius:28px}
+.face.on .i{width:32px;height:32px;stroke-width:2}
+.face.m4.on{background:#2E9226;color:#fff;box-shadow:0 0 0 3px #fff,0 0 0 5px #2E9226}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1538px">
+
+  <header class="bar" style="padding: 0 8px">
+    <a class="ib" href="Suivi.dc.html" aria-label="Retour au suivi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Humeur</h1>
+      <div class="d">Camille · notée 26 jours sur 30</div>
+    </div>
+  </header>
+
+  <section class="card" style="margin: 4px 16px 0; padding: 14px 16px 16px" aria-label="Humeur du jour">
+    <div class="t" style="font-size: 15px">Comment allez-vous aujourd'hui ?</div>
+    <div style="display: flex; justify-content: space-between; margin-top: 12px" role="group" aria-label="Humeur du jour"><button class="face m1" aria-label="Très mal" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 17s-1.5-2.5-4-2.5S8 17 8 17"/><path d="M8 9.5h.01M16 9.5h.01"/></svg></button><button class="face m2" aria-label="Mal" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15.5 16.5s-1.2-1.3-3.5-1.3-3.5 1.3-3.5 1.3"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button><button class="face m3" aria-label="Moyen" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 15.5h8"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button><button class="face m4 on" aria-label="Bien" aria-pressed="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button><button class="face m5" aria-label="Très bien" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 3 4 3 4-3 4-3"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button></div>
+    <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 4px 4px 4px 12px; border-radius: 12px; background: #E1EAE6" role="status">
+      <svg class="i" style="width: 20px; height: 20px; color: #0B6B58" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
+      <span style="flex: 1; font-size: 14px; line-height: 20px"><b style="font-weight: 600">Bien</b>, noté à 14:32</span>
+      <button style="height: 44px; padding: 0 12px; border: 0; background: none; color: #0B6B58; font-size: 14px; font-weight: 600">Ajouter des détails</button>
+    </div>
+  </section>
+
+  <div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 4px">
+    <div class="seg" role="group" aria-label="Période"><button aria-pressed="false">Semaine</button><button class="on" aria-pressed="true"><svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mois</button><button aria-pressed="false">Année</button></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin: 0 -8px">
+      <button class="ib" aria-label="Période précédente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span class="t" style="font-size: 15px">Du 3 nov. au 2 déc.</span>
+      <button class="ib" aria-label="Période suivante"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+  </div>
+
+  <section class="card" style="margin: 8px 16px 0; padding: 14px 16px 12px" aria-label="Humeur au fil des jours">
+    <h2 class="t" style="margin: 0; font-size: 15px">Au fil des jours</h2>
+    <div style="margin: 10px -4px 0"><svg viewBox="0 0 326 152" style="width: 100%; height: auto; display: block" role="img" aria-label="Humeur notée 26 jours sur 30 : le plus souvent bien, un passage plus bas autour du 20 novembre."><path d="M28 16H322" stroke="#E9EFEC" stroke-width="1"/><g transform="translate(2 8) scale(.667)" fill="none" stroke="#048E7A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 3 4 3 4-3 4-3"/><path d="M9 9.5h.01M15 9.5h.01"/></g><path d="M28 42H322" stroke="#E9EFEC" stroke-width="1"/><g transform="translate(2 34) scale(.667)" fill="none" stroke="#2E9226" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><path d="M9 9.5h.01M15 9.5h.01"/></g><path d="M28 68H322" stroke="#E9EFEC" stroke-width="1"/><g transform="translate(2 60) scale(.667)" fill="none" stroke="#C57702" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 15.5h8"/><path d="M9 9.5h.01M15 9.5h.01"/></g><path d="M28 94H322" stroke="#E9EFEC" stroke-width="1"/><g transform="translate(2 86) scale(.667)" fill="none" stroke="#D45003" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15.5 16.5s-1.2-1.3-3.5-1.3-3.5 1.3-3.5 1.3"/><path d="M9 9.5h.01M15 9.5h.01"/></g><path d="M28 120H322" stroke="#E9EFEC" stroke-width="1"/><g transform="translate(2 112) scale(.667)" fill="none" stroke="#DE3B40" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 17s-1.5-2.5-4-2.5S8 17 8 17"/><path d="M8 9.5h.01M16 9.5h.01"/></g><polyline points="34.0,42 43.7,68 53.4,42 63.2,16 72.9,42" fill="none" stroke="#AEB9B5" stroke-width="1.5" stroke-linejoin="round"/><polyline points="92.3,68 102.1,94 111.8,68 121.5,42 131.2,42 141.0,16 150.7,42 160.4,68" fill="none" stroke="#AEB9B5" stroke-width="1.5" stroke-linejoin="round"/><polyline points="179.9,42 189.6,94 199.3,120 209.0,94 218.8,68" fill="none" stroke="#AEB9B5" stroke-width="1.5" stroke-linejoin="round"/><polyline points="238.2,68 247.9,42 257.7,42 267.4,16 277.1,68" fill="none" stroke="#AEB9B5" stroke-width="1.5" stroke-linejoin="round"/><polyline points="296.6,42 306.3,16 316.0,42" fill="none" stroke="#AEB9B5" stroke-width="1.5" stroke-linejoin="round"/><circle cx="34.0" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="43.7" cy="68" r="3.5" fill="#C57702" stroke="#fff" stroke-width="1.5"/><circle cx="53.4" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="63.2" cy="16" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="1.5"/><circle cx="72.9" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="92.3" cy="68" r="3.5" fill="#C57702" stroke="#fff" stroke-width="1.5"/><circle cx="102.1" cy="94" r="3.5" fill="#D45003" stroke="#fff" stroke-width="1.5"/><circle cx="111.8" cy="68" r="3.5" fill="#C57702" stroke="#fff" stroke-width="1.5"/><circle cx="121.5" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="131.2" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="141.0" cy="16" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="1.5"/><circle cx="150.7" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="160.4" cy="68" r="3.5" fill="#C57702" stroke="#fff" stroke-width="1.5"/><circle cx="179.9" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="189.6" cy="94" r="3.5" fill="#D45003" stroke="#fff" stroke-width="1.5"/><circle cx="199.3" cy="120" r="3.5" fill="#DE3B40" stroke="#fff" stroke-width="1.5"/><circle cx="209.0" cy="94" r="3.5" fill="#D45003" stroke="#fff" stroke-width="1.5"/><circle cx="218.8" cy="68" r="3.5" fill="#C57702" stroke="#fff" stroke-width="1.5"/><circle cx="238.2" cy="68" r="3.5" fill="#C57702" stroke="#fff" stroke-width="1.5"/><circle cx="247.9" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="257.7" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="267.4" cy="16" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="1.5"/><circle cx="277.1" cy="68" r="3.5" fill="#C57702" stroke="#fff" stroke-width="1.5"/><circle cx="296.6" cy="42" r="3.5" fill="#2E9226" stroke="#fff" stroke-width="1.5"/><circle cx="306.3" cy="16" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="1.5"/><circle cx="316.0" cy="42" r="5" fill="#2E9226" stroke="#fff" stroke-width="2"/><text x="34" y="146">3 nov.</text><text x="170.1" y="146" text-anchor="middle">17 nov.</text><text x="322" y="146" text-anchor="end">2 déc.</text></svg></div>
+    <p class="d" style="margin: 6px 0 0">Un point par jour noté. Les jours sans note restent vides.</p>
+  </section>
+
+  <h2 class="sec">Répartition</h2>
+  <section class="card" style="margin: 0 16px; padding: 10px 16px" aria-label="Répartition des jours par humeur">
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #048E7A; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 3 4 3 4-3 4-3"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="width: 68px; font-size: 14px; line-height: 20px; flex: none">Très bien</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 36%; height: 10px; border-radius: 5px; background: #048E7A"></i></span><span style="width: 34px; text-align: right; font-size: 14px; font-weight: 600; flex: none">4 j</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="width: 68px; font-size: 14px; line-height: 20px; flex: none">Bien</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 100%; height: 10px; border-radius: 5px; background: #2E9226"></i></span><span style="width: 34px; text-align: right; font-size: 14px; font-weight: 600; flex: none">11 j</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #C57702; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 15.5h8"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="width: 68px; font-size: 14px; line-height: 20px; flex: none">Moyen</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 64%; height: 10px; border-radius: 5px; background: #C57702"></i></span><span style="width: 34px; text-align: right; font-size: 14px; font-weight: 600; flex: none">7 j</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #D45003; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15.5 16.5s-1.2-1.3-3.5-1.3-3.5 1.3-3.5 1.3"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="width: 68px; font-size: 14px; line-height: 20px; flex: none">Mal</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 27%; height: 10px; border-radius: 5px; background: #D45003"></i></span><span style="width: 34px; text-align: right; font-size: 14px; font-weight: 600; flex: none">3 j</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #DE3B40; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 17s-1.5-2.5-4-2.5S8 17 8 17"/><path d="M8 9.5h.01M16 9.5h.01"/></svg></span><span style="width: 68px; font-size: 14px; line-height: 20px; flex: none">Très mal</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 9%; height: 10px; border-radius: 5px; background: #DE3B40"></i></span><span style="width: 34px; text-align: right; font-size: 14px; font-weight: 600; flex: none">1 j</span></div>
+  </section>
+
+  <h2 class="sec">Ressentis, en moyenne</h2>
+  <section class="card" style="margin: 0 16px; padding: 10px 16px" aria-label="Ressentis, moyenne sur 30 jours">
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 32px"><span style="width: 84px; font-size: 14px; line-height: 20px; flex: none">Stress</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 40%; height: 10px; border-radius: 5px; background: #C57702"></i></span><span style="width: 62px; text-align: right; font-size: 14px; font-weight: 600; flex: none; white-space: nowrap">4 <span style="font-weight: 400; color: #55635E">sur 10</span></span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 32px"><span style="width: 84px; font-size: 14px; line-height: 20px; flex: none">Anxiété</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 30%; height: 10px; border-radius: 5px; background: #C57702"></i></span><span style="width: 62px; text-align: right; font-size: 14px; font-weight: 600; flex: none; white-space: nowrap">3 <span style="font-weight: 400; color: #55635E">sur 10</span></span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 32px"><span style="width: 84px; font-size: 14px; line-height: 20px; flex: none">Fatigue</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 60%; height: 10px; border-radius: 5px; background: #C57702"></i></span><span style="width: 62px; text-align: right; font-size: 14px; font-weight: 600; flex: none; white-space: nowrap">6 <span style="font-weight: 400; color: #55635E">sur 10</span></span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 32px"><span style="width: 84px; font-size: 14px; line-height: 20px; flex: none">Énergie</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 50%; height: 10px; border-radius: 5px; background: #C57702"></i></span><span style="width: 62px; text-align: right; font-size: 14px; font-weight: 600; flex: none; white-space: nowrap">5 <span style="font-weight: 400; color: #55635E">sur 10</span></span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 32px"><span style="width: 84px; font-size: 14px; line-height: 20px; flex: none">Ennui</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 20%; height: 10px; border-radius: 5px; background: #C57702"></i></span><span style="width: 62px; text-align: right; font-size: 14px; font-weight: 600; flex: none; white-space: nowrap">2 <span style="font-weight: 400; color: #55635E">sur 10</span></span></div>
+      <div style="display: flex; align-items: center; gap: 10px; min-height: 32px"><span style="width: 84px; font-size: 14px; line-height: 20px; flex: none">Irritabilité</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #E9EFEC"><i style="display: block; width: 30%; height: 10px; border-radius: 5px; background: #C57702"></i></span><span style="width: 62px; text-align: right; font-size: 14px; font-weight: 600; flex: none; white-space: nowrap">3 <span style="font-weight: 400; color: #55635E">sur 10</span></span></div>
+      <p class="d" style="margin: 6px 0 4px">Sur les 14 jours où vous avez ajouté des détails.</p>
+  </section>
+
+  <h2 class="sec">Notes</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Notes d'humeur">
+    <a class="lr" href="#"><span style="width: 36px; height: 36px; border-radius: 18px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 22px; height: 22px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Aujourd'hui · Bien</span><span class="d" style="display: block">Bonne journée, marche à midi.</span></span></a>
+    <a class="lr" href="#"><span style="width: 36px; height: 36px; border-radius: 18px; background: #048E7A; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 22px; height: 22px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 3 4 3 4-3 4-3"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Hier · Très bien</span><span class="d" style="display: block">Soirée entre amis.</span></span></a>
+    <a class="lr" href="#"><span style="width: 36px; height: 36px; border-radius: 18px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 22px; height: 22px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">30 nov. · Bien</span></span></a>
+    <a class="lr" href="#"><span style="width: 36px; height: 36px; border-radius: 18px; background: #C57702; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 22px; height: 22px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 15.5h8"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">28 nov. · Moyen</span><span class="d" style="display: block">Fatiguée en fin de journée.</span></span></a>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="#">Voir toutes les notes</a></div>
+  </section>
+  <div style="height: 24px" aria-hidden="true"></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1538}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
