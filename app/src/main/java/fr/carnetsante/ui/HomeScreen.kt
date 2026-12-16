@@ -288,7 +288,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val intakes = model.doses.isNotEmpty() || model.oneOffs.isNotEmpty()
     // One item per section, 24 dp apart with the top margin of its label (rule 16); a section that comes or goes slides the others instead of jumping.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("greeting") { HomeGreeting(model.greeting, model.date) }
+        item("greeting") { TabBand(bleed = 20.dp, top = 8.dp) { HomeGreeting(model.greeting, model.date) } }
         model.nursing?.let { n -> item("nursing") { Box(Modifier.animateItem()) { NursingCard(n, actions.baby.nursing, actions.baby.onOpenNursing) } } }
         if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
         if (intakes || model.quickIntakes.isNotEmpty() || model.showMood || model.showNight || model.baby != null) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
@@ -302,18 +302,14 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
 
 /** « Bonjour Sam » and the date in full. */
 @Composable private fun HomeGreeting(greeting: String, date: String) {
-    Column(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)) {
+    Column {
         Text(greeting, style = MaterialTheme.typography.headlineMedium)
-        Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(date, style = MaterialTheme.typography.bodyMedium, color = mutedInk())
     }
 }
 
-/** The icon of an alert, on a light circle of the alert card. */
-@Composable private fun AlertBadge(icon: ImageVector) {
-    Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.error)
-    }
-}
+/** The icon of an alert (rule 43): white on a full rust disc, on the alert card. */
+@Composable private fun AlertBadge(icon: ImageVector) = IconBadge(icon, alertTone())
 
 /** One row of « À surveiller »: what it says and where a tap leads. */
 @Composable private fun AlertRow(alert: HomeAlert, backup: BackupState, today: LocalDate, actions: HomeActions) {
@@ -366,7 +362,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val shown = if (expanded || alerts.size <= HomeData.ALERT_ROWS) alerts else alerts.take(HomeData.ALERT_ROWS)
     val hidden = alerts.size - shown.size
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel("À surveiller")
+        SectionLabel("À surveiller", color = MaterialTheme.colorScheme.error)
         CarnetCard(color = MaterialTheme.colorScheme.errorContainer, border = false) {
             shown.forEachIndexed { index, alert -> if (index > 0) RowDivider(); AlertRow(alert, backup, today, actions) }
             if (hidden > 0) {
@@ -398,7 +394,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             if (model.quickIntakes.isNotEmpty()) {
                 if (drawn) RowDivider(); drawn = true
                 ListRow("Noter une prise", supporting = model.quickIntakes.joinToString(", "), chevron = true,
-                    leading = { IconBadge(Icons.Outlined.Add, Category.TREATMENT.tone()) }, onClick = { if (!busy) actions.onAddIntake() })
+                    leading = { IconBadge(Icons.Outlined.Add, Category.INTAKE.tone()) }, onClick = { if (!busy) actions.onAddIntake() })
             }
             if (model.showMood) {
                 if (drawn) RowDivider(); drawn = true
@@ -537,7 +533,7 @@ private const val LARGE_FONT = 1.5f
                 MiddleText(tile.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             MiddleText(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-            if (tile.points.size >= 2) Sparkline(tile.points, Modifier.padding(top = 4.dp).fillMaxWidth().height(28.dp), color = measureTone(tile.type).content)
+            if (tile.points.size >= 2) Sparkline(tile.points, Modifier.padding(top = 4.dp).fillMaxWidth().height(28.dp), color = measureTone(tile.type).line)
         }
     }
 }

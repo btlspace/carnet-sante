@@ -1,15 +1,13 @@
 package fr.carnetsante.ui
 
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PriorityHigh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -40,10 +39,10 @@ private fun timeOf(value: String): String = Dates.localDateTime(value)?.toLocalT
 /** Now as an ISO date-time with offset, to the minute, for an answer given in the app. */
 internal fun nowDateTime(): String = Dates.dateTime(LocalDate.now(), LocalTime.now())
 
-/** The word of a dose state, with its tone and icon: the state never rests on colour alone. */
+/** The word of a dose state, with its tone and icon (rule 44): taken is green with a check, skipped grey with a cross, never the same pair. */
 @Composable private fun DoseTag(dose: Dose, state: DoseState) = when (state) {
-    DoseState.TAKEN -> StatusTag("Prise à ${timeOf(dose.intake?.date.orEmpty())}", TagTone.ACTIVE, Icons.Outlined.Check)
-    DoseState.SKIPPED -> StatusTag("Non prise")
+    DoseState.TAKEN -> StatusTag("Prise à ${timeOf(dose.intake?.date.orEmpty())}", TagTone.DONE, Icons.Outlined.Check)
+    DoseState.SKIPPED -> StatusTag("Non prise", TagTone.SKIPPED, Icons.Outlined.Close)
     DoseState.UNKNOWN -> StatusTag("Statut inconnu")
     DoseState.LATE -> StatusTag("À confirmer", TagTone.ALERT, Icons.Outlined.PriorityHigh)
     DoseState.UPCOMING -> StatusTag("À venir")
@@ -51,8 +50,8 @@ internal fun nowDateTime(): String = Dates.dateTime(LocalDate.now(), LocalTime.n
 
 /** The status of an intake, as in [DoseTag]; an imported intake with another status (in progress, stopped…) is neither taken nor skipped. */
 @Composable fun IntakeTag(intake: Entry) = when (Journal.details(intake)["intakeStatus"]) {
-    "completed" -> StatusTag("Prise", TagTone.ACTIVE, Icons.Outlined.Check)
-    "not-done" -> StatusTag("Non prise")
+    "completed" -> StatusTag("Prise", TagTone.DONE, Icons.Outlined.Check)
+    "not-done" -> StatusTag("Non prise", TagTone.SKIPPED, Icons.Outlined.Close)
     else -> StatusTag("Statut inconnu")
 }
 
@@ -65,11 +64,22 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     DoseState.UPCOMING -> "à venir"
 }
 
-/** The pill badge of a dose or an intake row; a late dose takes the alert tone, so the eye finds it, its words say it too. */
-@Composable private fun PillBadge(alert: Boolean = false) {
-    if (alert) Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.errorContainer), contentAlignment = Alignment.Center) {
-        Icon(Category.TREATMENT.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
-    } else CategoryBadge(Category.TREATMENT)
+/**
+ * The badge of a dose or an intake row (rule 44): each state has its own disc, never the same icon and colour for two
+ * of them. Taken is a green disc with a check, skipped a grey disc with a cross, a dose to confirm the full green
+ * pill of actions, a dose to come or of unknown status a tinted pill. The words of the row say the state too.
+ */
+@Composable private fun DoseBadge(state: DoseState) {
+    val scheme = MaterialTheme.colorScheme
+    // Only the disc and its glyph are drawn: the tinted pair of these tones is not used.
+    fun disc(ground: Color, glyph: Color) = Tone(scheme.surface, scheme.onSurface, ground, glyph)
+    when (state) {
+        DoseState.TAKEN -> IconBadge(Icons.Outlined.Check, disc(DoneGreen, Color.White))
+        DoseState.SKIPPED -> IconBadge(Icons.Outlined.Close, disc(SkippedGrey, Color.White))
+        DoseState.LATE -> IconBadge(Category.INTAKE.icon, Category.INTAKE.tone())
+        DoseState.UPCOMING -> IconBadge(Category.INTAKE.icon, if (LocalDarkTheme.current) disc(scheme.surfaceContainerHigh, scheme.primary) else disc(scheme.primaryContainer, scheme.onPrimaryContainer))
+        DoseState.UNKNOWN -> IconBadge(Category.INTAKE.icon, disc(scheme.surfaceContainerHigh, scheme.onSurfaceVariant))
+    }
 }
 
 /**
@@ -83,22 +93,25 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     val name = dose.treatment.title
     Column {
         ListRow(name, supporting = listOfNotNull("$time · ${doseWords(dose, state)}", Clinical.details(dose.treatment)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
-            onClick = dose.intake?.let { { onOpen(it) } }, leading = { PillBadge(alert = state == DoseState.LATE) })
+            onClick = dose.intake?.let { { onOpen(it) } }, leading = { DoseBadge(state) })
         if (dose.intake == null && now.plusHours(1).toInstant() >= dose.scheduled.toInstant())
             Row(Modifier.fillMaxWidth().padding(start = 68.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onAnswer("completed") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme pris" }) {
                     Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pris")
                 }
-                OutlinedButton(onClick = { onAnswer("not-done") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme non pris" }) { Text("Pas pris") }
+                OutlinedButton(onClick = { onAnswer("not-done") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme non pris" }) {
+                    Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pas pris")
+                }
             }
     }
 }
 
 /** An intake in a list: the medication, then its time, its status and its dose. */
 @Composable fun IntakeRow(intake: Entry, onClick: () -> Unit) {
-    val words = when (Journal.details(intake)["intakeStatus"]) { "completed" -> "prise"; "not-done" -> "non prise"; else -> "statut inconnu" }
+    val status = Journal.details(intake)["intakeStatus"]
+    val words = when (status) { "completed" -> "prise"; "not-done" -> "non prise"; else -> "statut inconnu" }
     ListRow(intake.title, supporting = listOfNotNull("${timeOf(intake.date)} · $words", Journal.details(intake)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
-        onClick = onClick, leading = { PillBadge() })
+        onClick = onClick, leading = { DoseBadge(when (status) { "completed" -> DoseState.TAKEN; "not-done" -> DoseState.SKIPPED; else -> DoseState.UNKNOWN }) })
 }
 
 /**
@@ -183,7 +196,7 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
         // Rule 41 (mockup board SaisiePrise): the usual medications and « Autre » as wide illustrated tiles, two per row.
         if (prior == null && picks.isNotEmpty()) {
             val chosen = if (typing) OTHER_PICK else picks.find { Directory.key(it) == Directory.key(title) }
-            TileField("Médicament", picks.map { TileOption(it, it, FormGlyphs.Tablet, Tint.VIOLET) } + TileOption(OTHER_PICK, "Autre", FormGlyphs.Plus, Tint.GREY, "chercher"),
+            TileField("Médicament", picks.map { TileOption(it, it, FormGlyphs.Pill, Tint.VIOLET) } + TileOption(OTHER_PICK, "Autre", FormGlyphs.Plus, Tint.GREY, "chercher"),
                 chosen, { code ->
                     when (code) {
                         null -> {}
@@ -326,9 +339,9 @@ private fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, Strin
                         if (answered == null) Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val time = Dates.time(single.scheduled.toLocalTime())
                             Button(onClick = { answer(single, "completed") }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .semantics { contentDescription = "Marquer ${treatment.title} $time comme pris" }) { Text("Pris") }
+                                .semantics { contentDescription = "Marquer ${treatment.title} $time comme pris" }) { Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pris") }
                             OutlinedButton(onClick = { answer(single, "not-done") }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .semantics { contentDescription = "Marquer ${treatment.title} $time comme non pris" }) { Text("Pas pris") }
+                                .semantics { contentDescription = "Marquer ${treatment.title} $time comme non pris" }) { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pas pris") }
                             TextButton(onClick = close, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) { Text("Plus tard") }
                         }
                     }

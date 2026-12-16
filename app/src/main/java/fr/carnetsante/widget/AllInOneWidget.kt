@@ -134,8 +134,7 @@ private fun DoseLine(model: DosesModel) {
         }
         when {
             first?.state == DoseState.DUE -> TakeButton(first, title)
-            model.doses.isNotEmpty() && first == null -> Image(ImageProvider(R.drawable.ic_w_check_circle), contentDescription = null,
-                modifier = GlanceModifier.size(22.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
+            model.doses.isNotEmpty() && first == null -> ResultDisc(taken = true)
             else -> {}
         }
         Spacer(GlanceModifier.width(4.dp))
@@ -182,13 +181,13 @@ private fun MoodLine(model: MoodModel) {
 
 @Composable
 private fun Face(level: Int, onClick: Action?, selected: Boolean = false) {
-    val (container, content) = moodTone(level)
-    var modifier = GlanceModifier.size(40.dp).cornerRadius(20.dp).background(if (selected) content else container)
+    val (container, content, vivid) = moodTone(level)
+    var modifier = GlanceModifier.size(40.dp).cornerRadius(20.dp).background(if (selected) vivid else container)
         .semantics { contentDescription = MOODS[level - 1] }
     if (onClick != null) modifier = modifier.clickable(onClick)
     Box(modifier, contentAlignment = Alignment.Center) {
         Image(ImageProvider(FACES[level - 1]), contentDescription = null, modifier = GlanceModifier.size(24.dp),
-            colorFilter = ColorFilter.tint(if (selected) GlanceTheme.colors.surface else content))
+            colorFilter = ColorFilter.tint(if (selected) OnDisc else content))
     }
 }
 

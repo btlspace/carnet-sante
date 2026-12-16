@@ -93,9 +93,12 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
         trailingIcon = if (query.isNotEmpty()) { { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Outlined.Close, "Effacer la recherche") } } } else null)
 }
 
-/** The one top bar of the shell. [home] is the title area of a tab's home, [homeActions] its icons. */
+/**
+ * The one top bar of the shell. [home] is the title area of a tab's home, [homeActions] its icons. With [band], the home
+ * of a tab wears the green band of rule 43: white text and icons on [tabBandColor], whatever the scroll.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun ShellTopBar(state: ShellBarState, home: @Composable () -> Unit, homeActions: @Composable RowScope.() -> Unit) {
+@Composable fun ShellTopBar(state: ShellBarState, band: Boolean = false, home: @Composable () -> Unit, homeActions: @Composable RowScope.() -> Unit) {
     // A page registers one frame after it appears: a short fade between the home, a titled page and the search hides that frame.
     // Keyed by kind, so another titled page, a new subtitle or a typed letter updates the bar in place (the field keeps its focus).
     AnimatedContent(
@@ -105,7 +108,11 @@ private fun BarPage.sameDisplay(other: BarPage): Boolean = when (this) {
         label = "ShellTopBar",
     ) { page ->
         when (page) {
-            null -> TopAppBar(title = home, actions = homeActions)
+            null -> if (band) CompositionLocalProvider(LocalOnBand provides true) {
+                TopAppBar(title = home, actions = homeActions, colors = tabBandColor().let { green ->
+                    TopAppBarDefaults.topAppBarColors(containerColor = green, scrolledContainerColor = green, titleContentColor = Color.White, actionIconContentColor = Color.White)
+                })
+            } else TopAppBar(title = home, actions = homeActions)
             is TitledPage -> TopAppBar(
                 title = {
                     Column {

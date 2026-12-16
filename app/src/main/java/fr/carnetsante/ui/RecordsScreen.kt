@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -63,7 +62,7 @@ import fr.carnetsante.core.*
             val filter = filterName?.let { Category.valueOf(it) }
             val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter) { historyOf(ui, filter) } else null
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
-                item("title") { ScreenTitle("Carnet de santé") }
+                item("title") { TabBand(bleed = 16.dp, top = 4.dp) { ScreenTitle("Carnet de santé") } }
                 item("view") {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         SegmentedButton(selected = !history, onClick = { history = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Résumé") }
@@ -124,11 +123,7 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
                 ListRow(
                     if (abnormal > 1) "$abnormal résultats hors normes" else "1 résultat hors normes", supporting = "${report.title} · ${day(report)}", chevron = true,
                     modifier = Modifier.padding(vertical = 4.dp),
-                    leading = {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.error)
-                        }
-                    },
+                    leading = { IconBadge(Icons.Outlined.ArrowUpward, alertTone()) },
                 )
             }
         }
@@ -143,8 +138,7 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
     }
     item("dossiers-label") { SectionLabel("Dossiers de suivi") }
     item("dossiers") {
-        val scheme = MaterialTheme.colorScheme
-        CarnetCard { ListRow("Dossiers de suivi", supporting = count(ui.snapshot.dossiers.count { it.profileId == ui.selectedProfile }, "dossier", "dossiers"), onClick = onDossiers, leading = { IconBadge(Icons.Outlined.FolderOpen, Tone(scheme.tertiaryContainer, scheme.onTertiaryContainer)) }) }
+        CarnetCard { ListRow("Dossiers de suivi", supporting = count(ui.snapshot.dossiers.count { it.profileId == ui.selectedProfile }, "dossier", "dossiers"), onClick = onDossiers, leading = { IconBadge(Icons.Outlined.FolderOpen, Tint.BLUE.tone()) }) }
     }
     item("directory-label") { SectionLabel("Répertoire") }
     item("directory") { DirectoryEntryCard(ui, onDirectory) }
@@ -153,8 +147,8 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
 /** One line of "L'essentiel": what is current in a category, or that nothing is recorded. Always opens the category. */
 @Composable private fun EssentialRow(category: Category, current: List<Entry>, onClick: () -> Unit) {
     val severe = category == Category.ALLERGY && current.any { Clinical.details(it)["criticality"] == "high" }
-    val scheme = MaterialTheme.colorScheme
-    val tone = if (severe) Tone(scheme.errorContainer, scheme.error) else Tone(scheme.surfaceContainerHigh, scheme.primary)
+    // Rule 43: the rose of allergies (rust when one is severe), the green of actions for the treatments in progress, the amber of antecedents.
+    val tone = if (severe) alertTone() else if (category == Category.TREATMENT) Category.INTAKE.tone() else category.tone()
     val (heading, none) = when (category) {
         Category.ALLERGY -> (if (current.size > 1) "Allergies" else "Allergie") to "Aucune allergie enregistrée"
         Category.TREATMENT -> (if (current.size > 1) "Traitements en cours" else "Traitement en cours") to "Aucun traitement en cours"
@@ -179,7 +173,7 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
     val empty = records.isEmpty()
     CarnetCard(modifier, onClick = onClick, color = if (empty) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLowest) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(category.icon, null, tint = if (empty) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+            IconBadge(category.icon, category.tone(), 36.dp)
             Column(Modifier.weight(1f)) {
                 MiddleText(category.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 MiddleText(if (empty) "Aucun élément" else "${records.size} · ${day(records.first())}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

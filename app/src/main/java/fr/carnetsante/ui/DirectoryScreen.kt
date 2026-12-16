@@ -47,8 +47,8 @@ val DirectoryKind.icon: ImageVector get() = when (this) {
     DirectoryKind.ORGANIZATION -> Icons.Outlined.Apartment
     DirectoryKind.MEDICATION -> Icons.Outlined.Medication
 }
-/** Practitioners and facilities wear the amber of consultations, medications the violet of treatments. */
-@Composable fun DirectoryKind.tone(): Tone = (if (this == DirectoryKind.MEDICATION) Category.TREATMENT else Category.CONSULTATION).tone()
+/** Practitioners and facilities wear teal (mockup FicheSoignant, rule 43), medications the violet of treatments. */
+@Composable fun DirectoryKind.tone(): Tone = if (this == DirectoryKind.MEDICATION) Category.TREATMENT.tone() else Tint.TEAL.tone()
 
 /** Names of a kind; an animal's practitioners are its veterinarians. */
 fun DirectoryKind.label(animal: Boolean): String = if (animal && this == DirectoryKind.PRACTITIONER) "Vétérinaire" else label
@@ -564,7 +564,8 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
                 if (treatment.practitioner.isNotBlank()) Text("Prescrit par ${treatment.practitioner}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val status = Vocabulary.medicationStatuses.find { it.code == d["status"] }?.label ?: "En cours"
-            StatusTag(status, TagTone.ACTIVE, Icons.Outlined.Check)
+            // Rule 44: a treatment in progress is a play mark, a suspended one a pause, never the check of what is done.
+            StatusTag(status, TagTone.ACTIVE, if (d["status"] == "on-hold") Icons.Outlined.Pause else Icons.Outlined.PlayArrow)
         }
         val times = d["times"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.sorted()
         val facts = listOfNotNull(

@@ -109,7 +109,8 @@ import fr.carnetsante.core.*
         val startable = !taken && prescription.source == Source.MANUAL && line.medication.isNotBlank()
         ListRow(line.medication, supporting = Prescriptions.summary(line), onClick = page?.let { p -> { onOpen(p) } }, leading = { CategoryBadge(Category.TREATMENT, 36.dp) },
             trailing = when {
-                taken -> { { StatusTag("En cours", TagTone.ACTIVE, Icons.Outlined.Check) } }
+                // Rule 44: « en cours » is a play mark, never the check of what is done.
+                taken -> { { StatusTag("En cours", TagTone.ACTIVE, Icons.Outlined.PlayArrow) } }
                 startable -> { { OutlinedButton(onClick = { onStart(line) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Commencer") } } }
                 else -> null
             })
