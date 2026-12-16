@@ -120,8 +120,12 @@ class ShareSync(
     /** Syncs [profileId] now, after the run in progress if any, and returns its status. */
     suspend fun syncNow(profileId: String): ShareStatus = syncOne(profileId)
 
-    /** Records [status] for [profileId] (the share just created or joined), until its next sync. */
-    fun report(profileId: String, status: ShareStatus) = mutableStatus.update { it + (profileId to status) }
+    /** Records [status] for [profileId] (the share just created or joined), until its next sync; the schedule takes it in. */
+    fun report(profileId: String, status: ShareStatus) {
+        mutableStatus.update { it + (profileId to status) }
+        last[profileId] = now()
+        wake.trySend(Unit)
+    }
 
     /** Forgets the status of [profileId] (its share was left). */
     fun forget(profileId: String) {
@@ -168,6 +172,8 @@ class ShareSync(
             if (result.error.isEmpty()) failures.remove(profileId) else failures.merge(profileId, 1, Int::plus)
         }
         mutableStatus.update { if (shared) it + (profileId to result) else it - profileId }
+        // The schedule may be waiting with no shared profile, or for a time this run moved: it looks again.
+        wake.trySend(Unit)
         result
     }
 }

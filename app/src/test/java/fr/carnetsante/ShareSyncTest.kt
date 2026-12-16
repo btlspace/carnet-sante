@@ -174,4 +174,23 @@ class ShareSyncTest {
         assertEquals(null, sync.running.value)
         scope.cancel()
     }
+
+    @Test fun aShareCreatedLaterJoinsTheSchedule() = runTest {
+        val shared = mutableListOf<String>()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        val sync = ShareSync(scope, { shared.toList() }, { id -> runs += testScheduler.currentTime to id; ShareStatus(lastSync = 1) },
+            writes, io = dispatcher, now = { testScheduler.currentTime })
+        sync.show("a")
+        sync.start()
+        advanceTimeBy(30.seconds)
+        runCurrent()
+        // The first share of the shown profile is created: checked every minute from then on.
+        shared += "a"
+        sync.report("a", ShareStatus(lastSync = 1))
+        advanceTimeBy(2.minutes)
+        runCurrent()
+        assertEquals(listOf(90_000L, 150_000L), runs.map { it.first })
+        scope.cancel()
+    }
 }

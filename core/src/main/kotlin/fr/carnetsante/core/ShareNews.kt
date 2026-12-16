@@ -88,7 +88,7 @@ data class ShareNews(val rows: Map<String, String> = emptyMap(), val names: Map<
                 RowKind.ENTRY -> state.entries.find { it.id == row.id }?.let { noun(it.category) }
                 RowKind.DOCUMENT -> state.documents.find { it.id == row.id }?.let { "un document" to "documents" }
                 RowKind.DOSSIER -> state.dossiers.find { it.id == row.id }?.let { "un dossier" to "dossiers" }
-                RowKind.DIRECTORY -> "une fiche" to "fiches"
+                RowKind.DIRECTORY -> state.directory.find { it.id == row.id }?.let { "une fiche" to "fiches" }
                 RowKind.PROFILE -> state.profiles.find { it.id == row.id }?.let { "le profil" to "profils" }
                 RowKind.LINK -> null
             }
