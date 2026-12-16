@@ -751,13 +751,6 @@ private fun leaveText(first: String, others: List<String>): String {
     )
 }
 
-/** The error of a field, under it (board PartageStockageAvance): an icon and the message, in the alert colour (rule 1). */
-@Composable private fun FieldError(text: String) {
-    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Outlined.WarningAmber, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
-    }
-}
 
 /** The tinted panel of the boards (`.notice`): an icon and a sentence; [outlined] for the white one with a hairline. */
 @Composable private fun ShareNotice(icon: ImageVector, text: String, outlined: Boolean = false) = ShareNotice(icon, AnnotatedString(text), outlined)
