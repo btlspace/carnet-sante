@@ -97,6 +97,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             HealthData.series(ui.snapshot, ui.selectedProfile, "SleepSession"), ui, vm, onBack = { opened = "sleep" },
             icon = measureIcon("SleepSession"), tone = measureTone("SleepSession"), measureType = "SleepSession")
         other != null -> SeriesScreen(other.first().title, Clinical.unit(other.first()), other, ui, vm, onBack = { opened = null }, icon = Icons.Outlined.Straighten, tone = Category.MEASURE.tone())
+        // Rule 40: a baby's weight and length open the growth curve on the WHO standards.
+        page != null && page in growthTypes && baby != null -> GrowthScreen(page, ui, vm, onBack = { opened = null }, onAllowNotifications = onAllowNotifications)
         page != null && page in detailTypes -> {
             val list = vitals[page] ?: activity[page] ?: body[page] ?: HealthData.series(ui.snapshot, ui.selectedProfile, page)
             MeasureDetailScreen(page, list, ui, vm, onBack = { opened = null }, onAllowNotifications = onAllowNotifications)
@@ -141,7 +143,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                 items(shownActivity, key = { it }) { type -> MeasureCard(type, activity[type].orEmpty(), aggregates = linkedTotals(ui, type)) { opened = type } }
             }
             if (shownBody.isNotEmpty()) {
-                item("body") { SectionLabel("Corps") }
+                item("body") { SectionLabel(if (baby != null) "Croissance" else "Corps") }
                 items(shownBody, key = { "b-$it" }) { type -> MeasureCard(type, body[type].orEmpty()) { opened = type } }
             }
             // Imported observations that have no number to chart: listed here so they can be opened and deleted.
