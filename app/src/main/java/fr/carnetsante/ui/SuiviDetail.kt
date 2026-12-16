@@ -59,7 +59,7 @@ object SuiviPeriods {
     }
 
     /** The French short months and days end with a dot only when cut (« nov. », « mai »): the formatter gives them already. */
-    private fun dot(text: String) = text.replaceFirst(Regex("^(\\d+) ")) { if (it.groupValues[1] == "1") "1er " else it.value }
+    private fun dot(text: String) = if (text.startsWith("1 ")) "1er " + text.removePrefix("1 ") else text
 
     /** The Mondays of the weeks that meet [window], for a chart by week. */
     fun weeks(window: Window): List<LocalDate> {

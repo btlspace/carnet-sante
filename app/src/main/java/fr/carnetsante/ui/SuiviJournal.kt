@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import fr.carnetsante.*
 import fr.carnetsante.core.*
 import java.time.LocalDate
 import java.time.ZoneId
@@ -40,6 +41,14 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+
+/** One mood note: its face, its level, then the time and the factors that were set. */
+@Composable internal fun MoodRow(entry: Entry, onClick: () -> Unit) {
+    val level = Journal.level(entry)
+    val time = Dates.localDateTime(entry.date)?.toLocalTime()?.let(Dates::time).orEmpty()
+    ListRow(JournalData.levelLabel(level), supporting = listOf(time, JournalData.factorsLine(entry)).filter { it.isNotBlank() }.joinToString(" · "), onClick = onClick,
+        leading = { IconBadge(moodIcon(level ?: 3), Category.MOOD.tone()) })
+}
 
 /** « Aujourd'hui », « Hier », else « Lundi 30 novembre », the head of a day in a journal. */
 internal fun dayHead(day: LocalDate, today: LocalDate): String = when (day) {
