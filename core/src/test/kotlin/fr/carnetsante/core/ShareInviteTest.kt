@@ -73,4 +73,17 @@ class ShareInviteTest {
         assertEquals("Le type de partage de l'invitation est inconnu.", refused(invite(transport = "ftp").encode()))
         assertEquals("dossier", ShareInvite.decode(invite(transport = "dossier", link = null).encode()).transport)
     }
+
+    @Test fun folderInviteRoundTrip() {
+        val i = invite(transport = "dossier", link = null)
+        val decoded = ShareInvite.decode(i.encode())
+        assertEquals(i, decoded)
+        assertEquals("dossier", decoded.transport); assertNull(decoded.link); assertFalse(decoded.hasAccess())
+    }
+
+    @Test fun linkOnlyWithWebdav() {
+        assertEquals(badLink, refused(invite(transport = "dossier").encode()))
+        assertEquals(badLink, refused(invite(transport = "serveur").encode()))
+        assertNotNull(ShareInvite.decode(invite(transport = "webdav").encode()).link)
+    }
 }

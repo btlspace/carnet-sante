@@ -33,6 +33,10 @@ class ShareRunner(
         const val TIMEOUT = "Le stockage ne répond pas."
         const val TLS = "Connexion sécurisée impossible avec le stockage."
         const val NOT_CREATOR = "Ce stockage ne permet pas de créer un partage."
+        const val NOTHING_THERE = "Aucun partage de ce profil dans ce stockage : vérifiez l'adresse ou le dossier ; avec une application de " +
+            "synchronisation, attendez qu'elle ait copié les fichiers, puis réessayez."
+        const val OTHER_STORAGE = "Choisissez un stockage du même type que celui du partage."
+        const val CHECKPOINT = "instantane"
         val DEVICE_ID = Regex("[0-9a-f]{16}")
 
         /** Function words and accents that mark a message written by this app (French); library messages are English. */
@@ -93,9 +97,10 @@ class ShareRunner(
 
     /**
      * Joins the share of [invite] as a new device named [deviceName], reaching the store through [own] (WebDAV or a phone folder,
-     * an [ShareAccess.OWN] target) or else the invitation's public link. Brings the profile and its PDFs, publishes the name, then
-     * stores the share. Throws [IllegalArgumentException] when the profile is already on this phone or no access is given, and the
-     * store's error otherwise (nothing stored then).
+     * an [ShareAccess.OWN] target, whatever the invitation's transport) or else the invitation's public link. Brings the profile and
+     * its PDFs, publishes the name, then stores the share. Throws [IllegalArgumentException] when the profile is already on this phone,
+     * no access is given or the store has no checkpoint of the space yet (a wrong folder, or a sync app that has not copied the files),
+     * and the store's error otherwise (nothing stored then).
      */
     fun join(invite: ShareInvite, deviceName: String, own: ShareTarget? = null): ShareState = lock.withLock {
         val target = if (own != null) {
@@ -107,6 +112,8 @@ class ShareRunner(
         val device = newDevice()
         val name = ShareLocal.sealName(key, invite.space, device, deviceName)
         val transport = transportFor(target, invite.space)
+        // `create` always writes a checkpoint: without one this is not the share's store, or not yet.
+        require(transport.get(CHECKPOINT) != null) { NOTHING_THERE }
         val engine = ShareEngine(transport, key)
         repeat(ATTEMPTS) {
             val state = vault.snapshot()
@@ -130,6 +137,16 @@ class ShareRunner(
         vault.updateShare(profileId) {
             it.copy(meta = it.meta.copy(devices = it.meta.devices + (it.meta.device to deviceName)), status = it.status.copy(namePublished = false))
         }
+    }
+
+    /**
+     * Points the share of [profileId] at a new [target] of the same transport ([ShareAccess.OWN]): the folder picked again after a
+     * revoked permission, or new WebDAV access. The meta and the key stay; the last error is cleared.
+     */
+    fun retarget(profileId: String, target: ShareTarget) = lock.withLock {
+        val current = view(profileId).share.target
+        require(target.access == ShareAccess.OWN && target.transport == current.transport) { OTHER_STORAGE }
+        vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "")) }
     }
 
     /** Leaves the share of [profileId]: only the local share is forgotten, the profile stays and nothing goes to the store. */

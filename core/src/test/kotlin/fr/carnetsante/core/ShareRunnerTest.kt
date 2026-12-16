@@ -343,4 +343,53 @@ class ShareRunnerTest {
         a.add("e1")   // stamped by the real clock, two days ahead of the runner's
         assertTrue(ra.sync("a").clockAhead)
     }
+
+    @Test fun joinBeforeFilesArriveIsRefused() {
+        val a = vaultA()
+        val invite = ShareInvite.decode(runner(a).create("a", own, "Téléphone de Léa").invite("Sam").encode())
+        store.files.clear()   // the sync app has not copied anything yet
+        val b = vaultB()
+        val state = b.state
+        val e = assertFailsWith<IllegalArgumentException> { runner(b).join(invite, "Téléphone de Sam", ownB) }
+        assertEquals("Aucun partage de ce profil dans ce stockage : vérifiez l'adresse ou le dossier ; avec une application de synchronisation, " +
+            "attendez qu'elle ait copié les fichiers, puis réessayez.", e.message)
+        assertTrue(b.shares.isEmpty()); assertSame(state, b.state)
+        assertTrue(store.files.isEmpty())
+    }
+
+    @Test fun joinWithAFolderForAWebdavInvite() {
+        val a = vaultA()
+        val invite = ShareInvite.decode(runner(a).create("a", own, "Téléphone de Léa").invite("Sam").encode())
+        assertEquals("webdav", invite.transport); assertNull(invite.link)
+        val b = vaultB()
+        val folder = ShareFolder.target("content://com.android.externalstorage.documents/tree/primary%3ACarnet")
+        runner(b).join(invite, "Téléphone de Sam", folder)
+        assertEquals(folder, b.shares.getValue("a").target)
+        assertEquals("dossier", b.shares.getValue("a").target.transport)
+        assertEquals(folder to invite.space, targets.last())
+        assertTrue(b.state.entries.any { it.id == "e0" })
+    }
+
+    @Test fun retargetKeepsTheShare() {
+        val a = vaultA()
+        val ra = runner(a)
+        val first = ShareFolder.target("content://provider/tree/ancien")
+        ra.create("a", first, "Téléphone de Léa")
+        a.updateShare("a") { it.copy(status = it.status.copy(error = "Carnet Santé n'a plus accès au dossier du partage : choisissez-le de nouveau dans le partage du profil.")) }
+        val before = a.shares.getValue("a")
+        val second = ShareFolder.target("content://provider/tree/nouveau")
+        ra.retarget("a", second)
+        val after = a.shares.getValue("a")
+        assertEquals(second, after.target)
+        assertEquals("", after.status.error)
+        assertEquals(before.meta, after.meta); assertEquals(before.key, after.key)
+        assertEquals(before.status.copy(error = ""), after.status)
+
+        assertFailsWith<IllegalArgumentException> { ra.retarget("a", own) }   // another transport
+        assertFailsWith<IllegalArgumentException> { ra.retarget("a", second.copy(access = ShareAccess.LINK)) }
+        assertFailsWith<IllegalArgumentException> { ra.retarget("z", second) }
+        assertEquals(second, a.shares.getValue("a").target)
+        assertEquals("", ra.sync("a").error)
+        assertEquals(second to before.meta.space, targets.last())
+    }
 }

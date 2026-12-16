@@ -6,7 +6,7 @@ import java.util.Base64
 
 /**
  * What a QR code carries to join a shared profile: the transport, the space, the shared profile's id, the key (base64url, no
- * padding), the profile's name and, in turnkey mode, the Nextcloud public [link]. Never the credentials of anyone's account: a
+ * padding), the profile's name and, in turnkey mode (transport "webdav" only), the Nextcloud public [link]. Never the credentials of anyone's account: a
  * key-only invitation ([link] null) asks the joiner for their own access.
  */
 @Serializable
@@ -38,7 +38,7 @@ data class ShareInvite(
             if (key.size != 32) throw IllegalArgumentException("La clé de l'invitation est invalide.")
             if (invite.transport !in TRANSPORTS) throw IllegalArgumentException("Le type de partage de l'invitation est inconnu.")
             val link = invite.link
-            if (link != null && (!ShareNextcloud.isPublicRoot(link.url) || link.password.isBlank())) throw IllegalArgumentException("Le lien de l'invitation est invalide.")
+            if (link != null && (invite.transport != "webdav" || !ShareNextcloud.isPublicRoot(link.url) || link.password.isBlank())) throw IllegalArgumentException("Le lien de l'invitation est invalide.")
             return invite
         }
     }
