@@ -87,7 +87,8 @@ class ShareWebDav(target: ShareTarget, space: String, private val client: OkHttp
             return call(builder.build()) { it.code }
         }
         var code = send()
-        if (code == 409) { makeFolders(path); code = send() }
+        // A missing parent folder: 409 per RFC 4918, but Nextcloud answers 404 to a PUT into a folder that does not exist.
+        if (code == 409 || code == 404) { makeFolders(path); code = send() }
         when {
             code in 200..299 -> return
             code == 412 && !overwrite -> {

@@ -81,6 +81,15 @@ class ShareWebDavTest {
         assertEquals("*", requests[4].headers["If-None-Match"])
     }
 
+    @Test fun missingParentAnswered404CreatesFolders() {
+        // Nextcloud answers 404, not 409, to a PUT into a folder that does not exist.
+        server.enqueue(status(404)); server.enqueue(status(405)); server.enqueue(status(201)); server.enqueue(status(201))
+        dav().put("pieces/abc", byteArrayOf(1), overwrite = true)
+        val requests = List(4) { server.takeRequest() }
+        assertEquals(listOf("PUT", "MKCOL", "MKCOL", "PUT"), requests.map { it.method })
+        assertEquals(listOf(rootPath, "${rootPath}pieces/"), requests.subList(1, 3).map { it.url.encodedPath })
+    }
+
     @Test fun getMissingIsNull() {
         server.enqueue(status(404))
         assertNull(dav().get("instantane"))
@@ -170,7 +179,8 @@ class ShareWebDavTest {
             } else asked
             return when (request.method) {
                 "PUT" -> when {
-                    parent(path) !in folders -> MockResponse(code = 409)
+                    // Like Nextcloud: 404, not 409, for a PUT into a missing folder.
+                    parent(path) !in folders -> MockResponse(code = 404)
                     path in files && request.headers["If-None-Match"] == "*" -> MockResponse(code = 412)
                     else -> { files[path] = request.body!!.toByteArray(); MockResponse(code = 201) }
                 }
