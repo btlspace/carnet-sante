@@ -128,6 +128,24 @@ class VaultShareTest {
         } finally { repo.close() }
     }
 
+    // B5: a piece a sync set aside is taken by the commit that brings its document, then its staged copy goes.
+    @Test fun stagedPieceIsWrittenByTheCommit() = runBlocking {
+        val repo = open()
+        try {
+            repo.update { it.copy(profiles = profiles) }
+            val shared = share(repo, "a")
+            val doc = Document(profileId = "a", name = "reçu.pdf", sha256 = Crypto.sha256(pdf), size = pdf.size.toLong())
+            assertFalse(repo.hasPiece(doc.sha256))
+            repo.stagePiece(doc.sha256, pdf)
+            assertTrue(repo.hasPiece(doc.sha256))
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.stagePiece(doc.sha256, "autre".toByteArray()) } }
+            val base = repo.state.value
+            assertTrue(repo.commitShare(base, shared.meta, base.copy(documents = base.documents + doc), emptyMap(), shared))
+            assertArrayEquals(pdf, repo.readDocument(doc))
+            assertEquals(emptyList<String>(), File(root, "partage-pieces").list().orEmpty().toList())
+        } finally { repo.close() }
+    }
+
     @Test fun receivedDocumentWithKnownHashGetsItsFile() = runBlocking {
         val repo = open()
         try {
@@ -307,12 +325,15 @@ class VaultShareTest {
         }
         repo.update { it.copy(profiles = profiles, entries = entries) }
         share(repo, "a")
+        // A first write warms up the code paths (class loading, JIT) so that the measure is the cost of an edit, not of the first one.
+        repo.update { s -> s.copy(entries = s.entries.map { if (it.id == "hc41") it.copy(notes = "Avant le repas", version = it.version + 1) else it }) }
         val started = System.nanoTime()
         repo.update { s -> s.copy(entries = s.entries.map { if (it.id == "hc42") it.copy(notes = "Après le repas", version = it.version + 1) else it }) }
         val elapsed = (System.nanoTime() - started) / 1_000_000
+        // Only the edited record is diffed (ShareDiff.record), not the 20 000 of the profile.
         assertTrue("Écriture en $elapsed ms", elapsed < 2_000)
         val pending = repo.shareView("a")!!.share.meta.pending
-        assertEquals(listOf("ENTRY/hc42"), pending.map { it.row })
+        assertEquals(listOf("ENTRY/hc41", "ENTRY/hc42"), pending.map { it.row })
         repo.close()
         // A payload of a few MB (one stamp per record) is read back whole.
         val reopened = open()

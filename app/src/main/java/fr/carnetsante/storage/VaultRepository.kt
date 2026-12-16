@@ -24,6 +24,9 @@ import java.io.OutputStream
  */
 class VaultRepository(private val context: Context, val root: File, master: ByteArray, val demo: Boolean = false) {
     companion object {
+        /** Folder of the vault where a sync sets aside the pieces it downloaded until their commit ([stagePiece]). */
+        private const val STAGING = "partage-pieces"
+        private const val STAGING_DAYS = 7
         /** The error of a shared profile whose `share` row cannot be read on this phone. */
         const val UNREADABLE_SHARE = "Le partage de ce profil est illisible sur ce téléphone : quittez-le, supprimez la copie du profil sur ce téléphone, puis rejoignez le partage avec une nouvelle invitation."
     }
@@ -169,10 +172,23 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         checkNotNull(database) { "Coffre verrouillé." }
         shares.keys.toList() + unreadableShares.filter { it !in shares }
     } }
-    /** True when this phone holds the encrypted file of a document of hash [sha256]. */
+    /** True when this phone holds the encrypted file of a document of hash [sha256], or a piece of it set aside ([stagePiece]). */
     suspend fun hasPiece(sha256: String): Boolean = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }
-        mutableState.value.documents.any { it.sha256 == sha256 && documentFile(it.id).exists() }
+        mutableState.value.documents.any { it.sha256 == sha256 && documentFile(it.id).exists() } || stagedFile(sha256).exists()
+    } }
+    /**
+     * Sets aside, encrypted, the clear bytes of a piece of hash [sha256] that a sync downloaded ([ShareVault.stagePiece]):
+     * [commitShare] takes it from there for the documents it brings. Checked against its hash; refused in the demo.
+     */
+    suspend fun stagePiece(sha256: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
+        if (demo) throw IllegalStateException(DemoLimits.SHARE)
+        checkNotNull(database) { "Coffre verrouillé." }
+        require(Crypto.sha256(bytes) == sha256) { "Pièce jointe corrompue." }
+        val file = stagedFile(sha256); file.parentFile!!.mkdirs()
+        val tmp = File(file.parentFile, "$sha256.tmp")
+        FileOutputStream(tmp).use { out -> out.write(Crypto.encrypt(fileKey, bytes, stagedContext(sha256))); out.fd.sync() }
+        check(tmp.renameTo(file)) { "Écriture de la pièce jointe impossible." }
     } }
     /** The clear bytes of [doc]'s PDF, checked against its size and hash. */
     suspend fun readDocument(doc: Document): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
@@ -247,7 +263,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     }
     /**
      * Writes the file of each document of [next] that needs one: its piece in [pieces] (by document id, or by hash), else, for a
-     * document new since [old], the bytes of a document of the same hash already here. The caller holds [mutex] and cleans orphans.
+     * document new since [old], the bytes of a document of the same hash already here, else the piece a sync set aside
+     * ([stagePiece]). The caller holds [mutex] and cleans orphans.
      */
     private fun writePieces(old: Snapshot, next: Snapshot, pieces: Map<String, ByteArray>) {
         val known = old.documents.mapTo(HashSet()) { it.id }
@@ -256,7 +273,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             val given = pieces[doc.id] ?: pieces[doc.sha256]
             if (given == null && (doc.id in known || documentFile(doc.id).exists())) continue
             val twin = if (given == null) (old.documents + written).firstOrNull { it.sha256 == doc.sha256 && it.size == doc.size && documentFile(it.id).exists() } else null
-            val bytes = given ?: twin?.let(::decryptDocument) ?: throw IllegalStateException("Pièce jointe absente du stockage.")
+            val bytes = given ?: twin?.let(::decryptDocument) ?: readStaged(doc.sha256) ?: throw IllegalStateException("Pièce jointe absente du stockage.")
             try {
                 if (Crypto.sha256(bytes) != doc.sha256 || bytes.size.toLong() != doc.size) throw IllegalArgumentException("Pièce jointe corrompue.")
                 writeDocument(doc.id, bytes); written += doc
@@ -264,6 +281,21 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         }
     }
     private fun documentFile(id: String) = File(root, "documents/$id.enc")
+    private fun stagedFile(sha256: String): File {
+        require(sha256.matches(Regex("[0-9a-f]{64}"))) { "Pièce jointe corrompue." }
+        return File(root, "$STAGING/$sha256.enc")
+    }
+    private fun stagedContext(sha256: String) = "share-piece/$sha256"
+    /**
+     * The clear bytes of the piece of hash [sha256] set aside by [stagePiece], or null when there is none. A copy that does not open
+     * or does not match its hash is deleted (null too): the next sync downloads the piece again. The caller holds [mutex].
+     */
+    private fun readStaged(sha256: String): ByteArray? {
+        val file = stagedFile(sha256).takeIf { it.exists() } ?: return null
+        val bytes = runCatching { Crypto.decrypt(fileKey, file.readBytes(), stagedContext(sha256)) }.getOrNull()
+        if (bytes == null || Crypto.sha256(bytes) != sha256) { bytes?.fill(0); file.delete(); return null }
+        return bytes
+    }
     /** Clear bytes of [document], checked against its size and hash. The caller holds [mutex] (it is not reentrant). */
     private fun decryptDocument(document: Document): ByteArray {
         require(document.id.matches(Regex("[A-Za-z0-9.-]{1,64}")))
@@ -281,5 +313,9 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     private fun cleanOrphans() {
         val known = mutableState.value.documents.map { "${it.id}.enc" }.toSet()
         File(root, "documents").listFiles()?.filter { it.name !in known }?.forEach { it.delete() }
+        // A piece set aside goes once a document of its hash has its file, or after a week (a document deleted before it arrived).
+        val stored = mutableState.value.documents.filter { documentFile(it.id).exists() }.mapTo(HashSet()) { "${it.sha256}.enc" }
+        val stale = System.currentTimeMillis() - STAGING_DAYS * 86_400_000L
+        File(root, STAGING).listFiles()?.filter { it.name in stored || !it.name.endsWith(".enc") || it.lastModified() < stale }?.forEach { it.delete() }
     }
 }

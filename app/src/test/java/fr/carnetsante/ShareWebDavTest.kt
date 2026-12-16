@@ -42,6 +42,13 @@ class ShareWebDavTest {
         fail("${T::class.java.simpleName} attendue"); throw AssertionError()
     }
 
+    // B15: a request that never ends (a store sending a trickle) fails after a bounded time instead of holding the sync.
+    @Test fun everyRequestHasABoundedDuration() {
+        val client = ShareWebDav.client()
+        assertEquals(ShareWebDav.CALL_TIMEOUT_MINUTES * 60_000, client.callTimeoutMillis.toLong())
+        assertEquals(30_000, client.readTimeoutMillis)
+    }
+
     @Test fun putWithoutOverwriteSendsIfNoneMatch() {
         server.enqueue(status(201))
         dav().put("paquets/$device/000000000001", byteArrayOf(1, 2, 3), overwrite = false)

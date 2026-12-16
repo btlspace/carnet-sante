@@ -23,8 +23,10 @@ object ShareDiff {
      * into the scope with the same fields on every phone.
      */
     fun record(old: Snapshot, next: Snapshot, meta: ShareMeta, clock: ShareClock): ShareMeta {
-        val inScopeBefore = ShareRows.of(old, meta.profileId)
-        val inScopeAfter = ShareRows.of(next, meta.profileId)
+        // Only the records that changed are flattened and compared: an edit in a profile of 20 000 records encodes one, not all.
+        val changed = changedEntries(old, next, meta.profileId)
+        val inScopeBefore = ShareRows.of(old, meta.profileId, changed)
+        val inScopeAfter = ShareRows.of(next, meta.profileId, changed)
         val profileRow = RowKey(RowKind.PROFILE, meta.profileId)
         if (profileRow in inScopeBefore && profileRow !in inScopeAfter) return meta
         // A card the share knows stays shared out of the scope: its edits and its delete are sent, or the phones would hold two versions of it.
@@ -32,6 +34,23 @@ object ShareDiff {
         val after = inScopeAfter + ShareRows.knownCards(next, meta.profileId, inScopeAfter, meta.stamps)
         val cards = next.directory.mapTo(HashSet()) { it.id }
         return recordRows(before, after, meta, clock) { it.kind == RowKind.DIRECTORY && it.id in cards }
+    }
+
+    /**
+     * The ids of [profileId]'s records that differ between [old] and [next] (added, removed or edited). An unchanged record is
+     * usually the same instance, and a data class compares itself by identity first, so this costs no encoding.
+     */
+    private fun changedEntries(old: Snapshot, next: Snapshot, profileId: String): Set<String> {
+        val before = old.entries.filter { it.profileId == profileId }.associateBy { it.id }
+        val ids = HashSet<String>()
+        val after = HashSet<String>()
+        for (e in next.entries) {
+            if (e.profileId != profileId) continue
+            after += e.id
+            if (before[e.id] != e) ids += e.id
+        }
+        before.keys.filterTo(ids) { it !in after }
+        return ids
     }
 
     /**

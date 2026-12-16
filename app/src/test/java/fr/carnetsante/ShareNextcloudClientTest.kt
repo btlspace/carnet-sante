@@ -188,6 +188,28 @@ class ShareNextcloudClientTest {
         assertEquals(Credentials.basic("lea", "app-pw", Charsets.UTF_8), delete.headers["Authorization"])
     }
 
+    // B13: a share that could not be created on a new link leaves neither the link nor its folder behind.
+    @Test fun discardDeletesTheLinkAndTheSpaceFolder() {
+        server.enqueue(status(200, user())); server.enqueue(status(405)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100)))
+        val target = client.createLink(login, "esp1")
+        repeat(4) { server.takeRequest() }
+        server.enqueue(status(200, deleted())); server.enqueue(status(204))
+        client.discard(login, target, "esp1")
+        val auth = Credentials.basic("lea", "app-pw", Charsets.UTF_8)
+        val link = server.takeRequest()
+        assertEquals("DELETE", link.method)
+        assertEquals("/ocs/v2.php/apps/files_sharing/api/v1/shares/42", link.url.encodedPath)
+        assertEquals("true", link.headers["OCS-APIRequest"]); assertEquals(auth, link.headers["Authorization"])
+        val folder = server.takeRequest()
+        assertEquals("DELETE", folder.method)
+        assertEquals("/remote.php/dav/files/lea/Carnet%20sant%C3%A9/esp1/", folder.url.encodedPath)
+        assertEquals(auth, folder.headers["Authorization"])
+        // Best effort: failures are ignored.
+        server.enqueue(status(500)); server.enqueue(status(500))
+        client.discard(login, target, "esp1")
+        assertEquals(8, server.requestCount)
+    }
+
     @Test fun failedDeletionOfARefusedLinkKeepsTheRefusal() {
         server.enqueue(status(200, user())); server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1))); server.enqueue(status(500))
         assertEquals("Nextcloud n'a pas accordé l'écriture au lien public : l'administrateur limite peut-être les liens publics.",

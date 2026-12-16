@@ -55,12 +55,14 @@ data class ShareTarget(
  * device it covers), the French message of the last failure (empty when it worked), the packets that could not be opened, whether
  * the share clock runs ahead of this phone's, and whether this phone's name is on the store. [damaged]: a local write could not
  * record its ops in this share ([ShareLocal.recordAll] with `failed`); the vault then treats the share as unreadable until it is
- * left, since syncing it again would silently miss that write.
+ * left, since syncing it again would silently miss that write. [checkedPieces]: the hashes of the profile's pieces known whole
+ * on the store (uploaded, downloaded or checked by this phone), so a checkpoint does not download them again to check them.
  */
 @Serializable
 data class ShareStatus(
     val lastSync: Long = 0, val lastCheckpoint: Long = 0, val checkpointPacket: Long = 0, val error: String = "",
     val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
+    val checkedPieces: Set<String> = emptySet(),
 )
 
 /** The local state of one shared profile, stored in the vault's `share` table and never in backups or exports. */
@@ -107,14 +109,22 @@ interface ShareVault {
     /** The ids of the shared profiles. */
     fun shared(): List<String>
 
-    /** True when this phone holds the encrypted file of hash [sha256]. */
+    /** True when this phone holds the encrypted file of hash [sha256], or has it set aside by [stagePiece]. */
     fun hasPiece(sha256: String): Boolean
+
+    /**
+     * Sets aside, encrypted, the clear bytes of the piece of hash [sha256] that a pull just downloaded, before the commit that
+     * names its documents: [commit] then takes it from there. A piece is never held in memory with the others, and a commit
+     * retried after a local write does not download it again. The caller wipes [bytes] afterwards.
+     */
+    fun stagePiece(sha256: String, bytes: ByteArray)
 
     /** The clear bytes of [doc]'s PDF. */
     fun readDocument(doc: Document): ByteArray
 
     /**
-     * Compare-and-set: in one transaction, writes [pieces] (by hash), [state] WITHOUT `ShareDiff.record` and [share], only when the
+     * Compare-and-set: in one transaction, writes [pieces] (by document id) and the pieces set aside by [stagePiece] that the new
+     * documents of [state] need, [state] WITHOUT `ShareDiff.record` and [share], only when the
      * vault state is still [baseState] (the same instance) and the stored meta of the profile is still [baseMeta] (null: no share
      * yet). Returns false, writing nothing, otherwise. The ops of [state] are not recorded in [share] (they come from the store, or
      * are already in its meta), but every OTHER share records what [state] changes in its scope (a family card that two shared
@@ -201,10 +211,13 @@ object ShareLocal {
 
     /**
      * [state] with the value [conflict] lost put back in its field of [profileId]'s rows. The caller writes it as an ordinary edit,
-     * so [ShareDiff.record] sends it. A restored delete conflict is refused, and so is a conflict whose row is no longer here.
+     * so [ShareDiff.record] sends it. A restored delete conflict is refused, and so is a conflict whose row is no longer here, and,
+     * given the share's [meta], one whose field was edited after the conflict ([changedSince]): the lost value is a whole record,
+     * and putting it back would silently undo those later edits.
      */
-    fun restore(state: Snapshot, profileId: String, conflict: ShareConflict): Snapshot {
+    fun restore(state: Snapshot, profileId: String, conflict: ShareConflict, meta: ShareMeta? = null): Snapshot {
         require(!conflict.restored) { "Ce conflit a déjà été résolu." }
+        require(meta == null || !changedSince(meta, conflict)) { "L'élément a été modifié depuis ce conflit : remettre l'autre version effacerait ces modifications." }
         val key = RowKey.parse(conflict.row)
         val rows = ShareRows.of(state, profileId)
         val fields = rows[key] ?: ShareRows.card(state, profileId, key)
@@ -212,6 +225,13 @@ object ShareLocal {
         val restored = LinkedHashMap(rows).apply { put(key, fields + (conflict.field to (conflict.lost ?: JsonNull))) }
         return ShareRows.into(state, profileId, restored, keepTwinLinks = true)
     }
+
+    /**
+     * True when the field of [conflict] holds a value newer than the one that won it (an edit made since, here or on another
+     * phone): its lost value would undo that edit too. False when the share holds no stamp for it.
+     */
+    fun changedSince(meta: ShareMeta, conflict: ShareConflict): Boolean =
+        meta.stamps["${conflict.row}#${conflict.field}"]?.at?.let { it > conflict.keptAt } == true
 
     /** [meta] without [conflict]: the user keeps the value that won. */
     fun dismiss(meta: ShareMeta, conflict: ShareConflict): ShareMeta = meta.copy(conflicts = meta.conflicts - conflict)

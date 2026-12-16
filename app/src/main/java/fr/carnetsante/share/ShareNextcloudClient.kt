@@ -194,7 +194,23 @@ class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client
         return ShareNextcloud.parseUserId(body)
     }
 
-    /** Deletes the public link [id] (OCS), ignoring any failure: the link was refused and is not used. */
+    /**
+     * Undoes [createLink] after the share could not be created on it ([target], from [createLink] with [login]): deletes the public
+     * link, then the space folder of [space] with whatever was written in it. Best effort, every failure ignored: the user can still
+     * delete them in Nextcloud. Nothing else is touched (the « Carnet santé » folder and the other spaces stay).
+     */
+    fun discard(login: ShareNextcloud.LoginResult, target: ShareTarget, space: String) {
+        require(space.isNotBlank() && '/' !in space && '?' !in space && '#' !in space && space != "." && space != "..") { BAD_SPACE }
+        val auth = Credentials.basic(login.loginName, login.appPassword, Charsets.UTF_8)
+        if (target.linkId.isNotEmpty()) deleteLink(login.server, target.linkId, auth)
+        try {
+            call(request(target.spaceRoot(space)).header("Authorization", auth).delete().build()) { it.code }
+        } catch (e: Exception) {
+            // Best effort, as for the link.
+        }
+    }
+
+    /** Deletes the public link [id] (OCS), ignoring any failure: the link was refused or its share failed, and it is not used. */
     private fun deleteLink(server: String, id: String, auth: String) {
         try {
             val delete = request(ShareNextcloud.shareUrl(server, id)).header("Authorization", auth)

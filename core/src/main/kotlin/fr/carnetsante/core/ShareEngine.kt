@@ -13,8 +13,12 @@ interface ShareTransport {
 /** What a pull brought: the merge result, the clear bytes of the attachments it downloaded by document id, and the paths of the packets it could not read. */
 data class Pulled(val result: ShareResult, val pieces: Map<String, ByteArray>, val unreadable: List<String> = emptyList())
 
-/** Drives a shared profile through a [ShareTransport]: sends the pending ops, merges the other devices' packets, downloads every attachment. */
-class ShareEngine(private val transport: ShareTransport, private val key: ByteArray) {
+/**
+ * Drives a shared profile through a [ShareTransport]: sends the pending ops, merges the other devices' packets, downloads every attachment.
+ * [checked]: the hashes of the pieces already uploaded or found sound on the store by an earlier engine of this share (kept in
+ * [ShareStatus.checkedPieces]), so a checkpoint does not download every PDF again to check it.
+ */
+class ShareEngine(private val transport: ShareTransport, private val key: ByteArray, checked: Set<String> = emptySet()) {
     private companion object {
         const val CHECKPOINT = "instantane"
         const val PACKETS = "paquets/"
@@ -26,8 +30,11 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
     private fun packetPath(device: String, number: Long) = PACKETS + device + "/" + number.toString().padStart(12, '0')
     private fun piecePath(sha256: String) = "pieces/$sha256"
 
-    /** Hashes of the pieces this engine has uploaded or found sound on the store: checked once per engine, not at every push. */
-    private val sound = HashSet<String>()
+    /** Hashes of the pieces uploaded, downloaded or found sound on the store: checked once per share, not at every push or checkpoint. */
+    private val sound = HashSet(checked)
+
+    /** The hashes of the pieces known whole on the store (those given at construction, plus those this engine uploaded, read or checked). */
+    val checked: Set<String> get() = sound
 
     /**
      * Uploads the piece of [doc] unless the store already has it whole (pieces are named by their hash): a stored piece that does
@@ -77,11 +84,14 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
      * Lists the device folders, then reads the new packets of every other device in sequence (from `applied + 1` up to the first
      * missing number), merges all their ops at once in stamp order, then downloads the piece of every document of the profile that
      * [hasPiece] (by hash) says is missing here. A packet that cannot be opened is a gap for its device only: that device stops
-     * before it and its path goes to [Pulled.unreadable]. A missing piece throws `IllegalStateException("Pièce jointe absente du
-     * stockage.")` and nothing of the pull is kept. The caller writes the merged state to the vault WITHOUT running
-     * [ShareDiff.record] on it (see [ShareMerge.apply]).
+     * before it and its path goes to [Pulled.unreadable]. So does a missing packet that later packets of the same device follow (a
+     * deleted file, a sync app that has not copied it yet): the device stops there, and the gap is told instead of being taken for
+     * the end. A missing piece throws `IllegalStateException("Pièce jointe absente du stockage.")` and nothing of the pull is kept.
+     * With [keep], each downloaded piece is handed to it (by hash) as soon as it is read and is not kept in [Pulled.pieces]: a
+     * profile of many PDFs never sits whole in memory, and a retry finds the pieces [keep] stored ([hasPiece] then says so).
+     * The caller writes the merged state to the vault WITHOUT running [ShareDiff.record] on it (see [ShareMerge.apply]).
      */
-    fun pull(state: Snapshot, meta: ShareMeta, clock: ShareClock, hasPiece: (String) -> Boolean): Pulled {
+    fun pull(state: Snapshot, meta: ShareMeta, clock: ShareClock, keep: ((String, ByteArray) -> Unit)? = null, hasPiece: (String) -> Boolean): Pulled {
         val devices = transport.list(PACKETS).mapNotNull { DEVICE_FOLDER.matchEntire(it)?.groupValues?.get(1) }.filter { it != meta.device }.toSortedSet()
         val ops = ArrayList<ShareOp>()
         val applied = HashMap(meta.applied)
@@ -90,7 +100,11 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
             var n = (meta.applied[device] ?: 0) + 1
             while (true) {
                 val path = packetPath(device, n)
-                val bytes = transport.get(path) ?: break
+                val bytes = transport.get(path)
+                if (bytes == null) {
+                    if (laterPacket(device, n)) unreadable += path
+                    break
+                }
                 val packet = runCatching { ShareCrypto.open(key, bytes, meta.space, device, n) }.getOrNull()
                 if (packet == null) { unreadable += path; break }
                 ops += packet.ops
@@ -101,14 +115,28 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
         val result = merged.copy(meta = merged.meta.copy(applied = applied))
         val bytes = HashMap<String, ByteArray>()
         val pieces = LinkedHashMap<String, ByteArray>()
+        val kept = HashSet<String>()
         for (doc in result.state.documents) {
-            if (doc.profileId != meta.profileId || hasPiece(doc.sha256)) continue
-            pieces[doc.id] = bytes.getOrPut(doc.sha256) {
-                val sealed = transport.get(piecePath(doc.sha256)) ?: throw IllegalStateException(PIECE_MISSING)
-                ShareCrypto.openPiece(key, meta.space, doc.sha256, sealed)
-            }
+            if (doc.profileId != meta.profileId || doc.sha256 in kept || hasPiece(doc.sha256)) continue
+            if (keep != null) {
+                val clear = read(meta.space, doc.sha256)
+                try { keep(doc.sha256, clear) } finally { clear.fill(0) }
+                kept += doc.sha256
+            } else pieces[doc.id] = bytes.getOrPut(doc.sha256) { read(meta.space, doc.sha256) }
         }
         return Pulled(result, pieces, unreadable)
+    }
+
+    /** The clear bytes of the piece [sha256], checked against its hash ([ShareCrypto.openPiece]); a missing one throws. */
+    private fun read(space: String, sha256: String): ByteArray {
+        val sealed = transport.get(piecePath(sha256)) ?: throw IllegalStateException(PIECE_MISSING)
+        return ShareCrypto.openPiece(key, space, sha256, sealed).also { sound += sha256 }
+    }
+
+    /** True when the folder of [device] holds a packet numbered above [missing]: [missing] is then a gap, not the end. */
+    private fun laterPacket(device: String, missing: Long): Boolean {
+        val folder = "$PACKETS$device/"
+        return transport.list(folder).any { path -> path.removePrefix(folder).takeIf { name -> name.length == 12 && name.all(Char::isDigit) }?.toLong()?.let { it > missing } == true }
     }
 
     /**
@@ -143,11 +171,12 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
 
     /**
      * Joins [space] from this device: rebuilds the profile in [state] from `instantane` (empty when absent), every loaded stamp
-     * observed by [clock], then pulls the newer packets and every piece. A card of this phone only with the name of a shared card
+     * observed by [clock], then pulls the newer packets and every piece that [hasPiece] says is missing here, each handed to [keep]
+     * when given (see [pull]). A card of this phone only with the name of a shared card
      * merges into it ([ShareRows.withHomonymsMerged]): its details become pending ops of this phone. A checkpoint of another
      * profile, or one the vault refuses, throws `IllegalArgumentException("Paquet de synchronisation illisible.")`.
      */
-    fun join(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock): Pulled {
+    fun join(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock, keep: ((String, ByteArray) -> Unit)? = null, hasPiece: (String) -> Boolean = { false }): Pulled {
         val checkpoint = transport.get(CHECKPOINT)?.let { ShareCrypto.openCheckpoint(key, space, it) }
         var meta = ShareMeta(space, profileId, device)
         var joined = state
@@ -164,6 +193,6 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
             val adopted = ShareRows.withHomonymsMerged(state, joined, profileId, cards)
             if (adopted !== joined) { meta = ShareDiff.record(joined, adopted, meta, clock); joined = adopted }
         }
-        return pull(joined, meta, clock) { false }
+        return pull(joined, meta, clock, keep, hasPiece)
     }
 }

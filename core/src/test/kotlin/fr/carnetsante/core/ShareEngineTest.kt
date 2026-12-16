@@ -337,7 +337,8 @@ class ShareEngineTest {
         assertEquals(listOf("paquets/aaaaaaaaaaaaaaaa/"), store.list("paquets/"))
         store.reads.clear(); store.listings.clear()
         b.pull()
-        assertEquals(listOf("paquets/"), store.listings)
+        // The device folder is listed once, at the first missing number, to tell the end from a gap.
+        assertEquals(listOf("paquets/", "paquets/aaaaaaaaaaaaaaaa/"), store.listings)
         assertEquals((1L..3L).map { packet("aaaaaaaaaaaaaaaa", it) }, store.reads.filter { it.startsWith("paquets/") })
         assertEquals(listOf("e1", "e2"), b.state.entries.map { it.id })
     }
