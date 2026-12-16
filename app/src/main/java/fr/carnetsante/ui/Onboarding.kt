@@ -25,7 +25,7 @@ import fr.carnetsante.OnboardingStep.*
 import fr.carnetsante.health.HealthChoices
 
 /** Stateful: owns the current step, the profile form and the restore dialog. */
-@Composable fun Onboarding(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit) {
+@Composable fun Onboarding(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: (Boolean) -> Unit = {}) {
     val hasProfile = ui.snapshot.profiles.isNotEmpty()
     // The steps are fixed when the run starts; saved as names so that a rotation after creating the profile keeps the PROFILE step in the list.
     val stepNames = rememberSaveable { OnboardingFlow.steps(hasProfile, vm.health.available()).joinToString(",") { it.name } }
@@ -42,12 +42,29 @@ import fr.carnetsante.health.HealthChoices
     }
     val back = OnboardingFlow.previous(steps, step, hasProfile)
     BackHandler(enabled = back != null) { back?.let { vm.message(null); stepName = it.name } }
-    LaunchedEffect(hasProfile) { if (step == PROFILE && hasProfile) advance(clear = false) }
+    // Rule 53: a profile joined from « Votre carnet » opens « … est sur ce téléphone » (board PremierRejoint) rather than the next
+    // step; profiles brought back by a recovery key wait until « Retrouver mon carnet » is closed.
+    var joined by rememberSaveable { mutableStateOf("") }
+    val joinedProfile = ui.snapshot.profiles.find { it.id == joined }
+    LaunchedEffect(hasProfile, joinedProfile != null, ui.recovery == null) {
+        if (step == PROFILE && hasProfile && joinedProfile == null && ui.recovery == null) advance(clear = false)
+    }
     val access = ui.reminderAccess
     // Replaying the tour must not move an existing Health Connect link to the profile on screen.
     // An animal's carnet is never linked: the first person's is offered instead.
     val healthProfile = ui.snapshot.sync.profileId.ifEmpty { ui.snapshot.profiles.find { it.id == ui.selectedProfile && !it.animal }?.id ?: ui.snapshot.profiles.firstOrNull { !it.animal }?.id.orEmpty() }
-    OnboardingScreen(
+    if (step == PROFILE && joinedProfile != null) {
+        FirstJoinedScreen(joinedProfile, ui, vm,
+            // Reminders and Health Connect follow only when one's own profile is here too (rule 53).
+            onOpen = { vm.selectProfile(joinedProfile.id); vm.message(null); if (ui.snapshot.profiles.size > 1) joined = "" else vm.onboarding.finish() },
+            onCreateOwn = { profileForm = true })
+        if (profileForm) ProfileForm(null, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
+        return
+    }
+    if (step == PROFILE) FirstLaunchScreen(ui, vm, index = steps.indexOf(step), count = steps.size, onSystemFlow = onSystemFlow,
+        onCreateProfile = { profileForm = true }, onRestoreFile = { onPick("restore") }, onJoined = { joined = it },
+        onSkip = { vm.message(null); vm.onboarding.finish() })
+    else OnboardingScreen(
         step, steps.indexOf(step), steps.size, ui.snapshot.profiles.find { it.id == healthProfile }?.name.orEmpty(), access, healthAsked, ui.busy, ui.message, syncing = ui.syncing,
         onNext = { advance() }, onSkip = { vm.message(null); vm.onboarding.finish() }, onCreateProfile = { profileForm = true }, onRestore = { onPick("restore") },
         onAllowNotifications = onAllowNotifications, onAllowExactAlarms = onAllowExactAlarms,
@@ -66,7 +83,7 @@ import fr.carnetsante.health.HealthChoices
     onTryDemo: () -> Unit = {},
 ) {
     val page = when (step) {
-        WELCOME -> OnboardingPage(Icons.Outlined.HealthAndSafety, "Bienvenue dans votre carnet", "Quelques étapes pour le préparer. Tout reste modifiable ensuite : touchez votre nom en haut de l'écran.",
+        WELCOME -> OnboardingPage(Icons.Outlined.HealthAndSafety, "Bienvenue dans votre carnet", "Quelques étapes pour le préparer. Tout reste modifiable ensuite.",
             "Commencer", onNext)
         PROFILE -> OnboardingPage(Icons.Outlined.FamilyRestroom, "Créez votre profil", "Chaque membre de la famille a son profil. Commencez par le vôtre : un nom suffit.",
             "Créer mon profil", onCreateProfile, "Restaurer une sauvegarde", onRestore)
@@ -99,7 +116,8 @@ import fr.carnetsante.health.HealthChoices
                         WELCOME -> {
                             OnboardingFeature(Icons.Outlined.Home, "Accueil", "Ce qui presse, les prises du jour, l'humeur et les ajouts courants.")
                             OnboardingFeature(Icons.Outlined.Insights, "Suivi", "Tension, glycémie, activité, sommeil, humeur et prises au fil des jours.")
-                            OnboardingFeature(Icons.Outlined.Description, "Documents et bilans", "Ordonnances, analyses et comptes rendus, classés par profil.")
+                            OnboardingFeature(Icons.Outlined.Description, "Carnet", "Le dossier : ordonnances, analyses, vaccins, comptes rendus.")
+                            OnboardingFeature(Icons.Outlined.Groups, "Votre nom, en haut", "Il ouvre votre profil, les autres profils et les réglages.")
                         }
                         PROFILE -> {
                             OnboardingFeature(Icons.Outlined.EnhancedEncryption, "Chiffré sur ce téléphone", "Sans compte à créer.")
