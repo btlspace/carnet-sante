@@ -1,6 +1,8 @@
 package fr.carnetsante.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -68,13 +70,13 @@ fun prepSummary(items: List<PrepItem>): String? {
 }
 
 /**
- * The tile of an appointment to book (mockup « Accueil », rule 22): a dashed outline around a phone, in the consultation's
- * tone, or in the error colour once its deadline has passed.
+ * The tile of an appointment to book (mockup « Accueil », rules 22 and 44): an empty tile with a dashed outline around a
+ * phone, in the vivid amber of consultations, never the full tile of a booked one; in the error colour once its deadline has passed.
  */
 @Composable fun ToBookTile(late: Boolean) {
-    val color = if (late) MaterialTheme.colorScheme.error else Category.CONSULTATION.tone().content
-    Box(Modifier.size(width = 48.dp, height = 56.dp).clearAndSetSemantics { }.drawBehind {
-        val stroke = 1.5.dp.toPx()
+    val color = if (late) MaterialTheme.colorScheme.error else Category.CONSULTATION.tone().line
+    Box(Modifier.size(width = 48.dp, height = 56.dp).clearAndSetSemantics { }.background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp)).drawBehind {
+        val stroke = 2.dp.toPx()
         drawRoundRect(color, topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
             size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke), cornerRadius = CornerRadius(12.dp.toPx()),
             style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))

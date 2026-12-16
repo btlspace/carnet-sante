@@ -25,11 +25,14 @@ import androidx.compose.ui.unit.sp
 /**
  * One option of a choice made of tiles: its [label], an optional second line ([supporting], « 14:35 »), its illustration
  * [icon] on a disc of [tint] (or two icons on a half-and-half disc: [secondIcon], [secondTint]). A [warning] option (« Élevée »
- * gravity of an allergy, rule 41) is framed in rust instead of green once chosen.
+ * gravity of an allergy, rule 41) is framed in rust instead of green once chosen. A [dashed] option is what is still to do
+ * (an appointment to book, rule 44): an empty disc with a dashed outline, never the full disc of what is done. A [scale] option
+ * (the quality of a night, 1 to 5) wears the mood scale from red to teal instead of [tint] (rule 43, its exception).
  */
 data class TileOption(
     val code: String, val label: String, val icon: ImageVector, val tint: Tint, val supporting: String? = null,
-    val secondIcon: ImageVector? = null, val secondTint: Tint? = null, val warning: Boolean = false,
+    val secondIcon: ImageVector? = null, val secondTint: Tint? = null, val warning: Boolean = false, val dashed: Boolean = false,
+    val scale: Int? = null,
 )
 
 /**
@@ -96,21 +99,21 @@ data class TileOption(
     }
 }
 
-/** The 40 dp disc of a tile: its icon on its tint, or two icons on two halves. */
+/** The 40 dp disc of a tile (rule 43): its light icon on the vivid tone of its tint, two icons on two halves, or a dashed outline for what is still to do. */
 @Composable private fun TileDisc(option: TileOption) {
-    val tone = option.tint.tone()
+    val tone = option.scale?.let { moodTone(it) } ?: option.tint.tone()
     val second = option.secondIcon
-    if (second == null) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(tone.container), contentAlignment = Alignment.Center) {
-            Icon(option.icon, null, Modifier.size(22.dp), tint = tone.content)
-        }
+    if (option.dashed) {
+        DashedBadge(option.icon, tone.line)
+    } else if (second == null) {
+        IconBadge(option.icon, tone)
     } else {
         val other = (option.secondTint ?: option.tint).tone()
-        Row(Modifier.size(40.dp).clip(CircleShape).background(Brush.horizontalGradient(0f to tone.container, 0.5f to tone.container, 0.5f to other.container, 1f to other.container)),
+        Row(Modifier.size(40.dp).clip(CircleShape).background(Brush.horizontalGradient(0f to tone.vivid, 0.5f to tone.vivid, 0.5f to other.vivid, 1f to other.vivid)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(option.icon, null, Modifier.size(15.dp), tint = tone.content)
+            Icon(option.icon, null, Modifier.size(15.dp), tint = tone.onVivid)
             Spacer(Modifier.width(2.dp))
-            Icon(second, null, Modifier.size(15.dp), tint = other.content)
+            Icon(second, null, Modifier.size(15.dp), tint = other.onVivid)
         }
     }
 }

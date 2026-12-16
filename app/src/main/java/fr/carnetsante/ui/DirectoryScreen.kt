@@ -564,7 +564,8 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
                 if (treatment.practitioner.isNotBlank()) Text("Prescrit par ${treatment.practitioner}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val status = Vocabulary.medicationStatuses.find { it.code == d["status"] }?.label ?: "En cours"
-            StatusTag(status, TagTone.ACTIVE, Icons.Outlined.Check)
+            // Rule 44: a treatment in progress is a play mark, a suspended one a pause, never the check of what is done.
+            StatusTag(status, TagTone.ACTIVE, if (d["status"] == "on-hold") Icons.Outlined.Pause else Icons.Outlined.PlayArrow)
         }
         val times = d["times"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.sorted()
         val facts = listOfNotNull(

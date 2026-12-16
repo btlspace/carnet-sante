@@ -39,9 +39,9 @@ import java.time.LocalTime
                         // Drawn before the clip, so the disc and its ring may exceed the slot: the row keeps its spacing.
                         .drawBehind {
                             if (chosen) {
-                                drawCircle(tone.content, radius = 28.dp.toPx())
+                                drawCircle(tone.vivid, radius = 28.dp.toPx())
                                 // A 2 dp ring, 3 dp away from the disc; the gap shows the card behind.
-                                drawCircle(tone.content, radius = 32.dp.toPx(), style = Stroke(2.dp.toPx()))
+                                drawCircle(tone.vivid, radius = 32.dp.toPx(), style = Stroke(2.dp.toPx()))
                             }
                         }
                         .clip(CircleShape).then(if (chosen) Modifier else Modifier.background(tone.container))
