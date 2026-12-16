@@ -191,6 +191,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     var details by remember { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
     var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by remember { mutableStateOf("") }
+    var valueError by remember { mutableStateOf("") }
     // A blood test or a consultation has a known day: the month/year choice stays one tap away instead of on top.
     var partialDate by remember { mutableStateOf(precision != Precision.DAY || category in roughlyDated) }
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
@@ -264,7 +265,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             if (injected != null && !next.isAfter(injected)) { error = "Le prochain rappel doit être après la date d'injection."; return }
         }
         if (visit && toBook && title.isBlank() && professional.isBlank()) { error = "Indiquez le soignant ou l'objet du rendez-vous à prendre."; return }
-        if (numeric) MeasureEntry.check(measure, value, second, adult = adultSince != null && !day.isBefore(adultSince))?.let { error = it; return }
+        // Rule 48: a wrong value is said under its field, which is outlined; the banner at the top is for the rest.
+        if (numeric) MeasureEntry.check(measure, value, second, adult = adultSince != null && !day.isBefore(adultSince))?.let { valueError = it; return }
         // « 12,5 / 8 » as it is said in France (centimetres of mercury) is saved in mmHg: 125 / 80.
         val untouched = prior != null && measure == prior.healthType && (value to second) == shownFirst
         val (first, other) = when {
@@ -300,7 +302,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (error.isNotEmpty()) Notice(error, error = true)
         val changed = LocalFormChanged.current
         if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
-            measure = it; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
+            measure = it; valueError = ""; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
         val names = LocalDirectoryNames.current
         // A treatment names a medication (a prescription, in each of its lines): those of the directory are offered.
@@ -380,9 +382,10 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (!dateInFold) dateSection()
 
         if (numeric) {
+            val (firstWrong, secondWrong) = if (valueError.isEmpty()) false to false else MeasureEntry.wrongFields(measure, value, second)
             if (measure == "BloodPressure") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field("Systolique (${MeasureUnits.unit(measure)})", value, { value = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                Field("Diastolique (${MeasureUnits.unit(measure)})", second, { second = it }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                CheckedField("Systolique (${MeasureUnits.unit(measure)})", value, { value = it; valueError = "" }, firstWrong, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                CheckedField("Diastolique (${MeasureUnits.unit(measure)})", second, { second = it; valueError = "" }, secondWrong, modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal)
             } else if (measure in setOf("SleepSession", "ExerciseSession")) {
                 // A duration is said in hours and minutes; it is stored in minutes.
                 val total = value.replace(',', '.').toDoubleOrNull()?.toInt()
@@ -392,7 +395,9 @@ private fun practitionerLabel(c: Category) = when (c) {
                 }
                 if (measure == "SleepSession") Text("Une période de sommeil : elle s'ajoute à celles déjà enregistrées pour la même nuit.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else Field("Valeur (${MeasureUnits.unit(measure, metric.unit)})", value, { value = it }, keyboard = KeyboardType.Decimal, supporting = MeasureEntry.hint(measure))
+            } else CheckedField("Valeur (${MeasureUnits.unit(measure, metric.unit)})", value, { value = it; valueError = "" }, firstWrong, keyboard = KeyboardType.Decimal,
+                supporting = MeasureEntry.hint(measure).takeIf { valueError.isEmpty() })
+            if (valueError.isNotEmpty()) FieldError(valueError)
             if (measure == "Steps" && category == Category.ACTIVITY) Field("Durée de la période (minutes)", second, { second = it }, keyboard = KeyboardType.Number)
         }
         // An appointment names its specialty in its title (« Spécialité ou objet »).

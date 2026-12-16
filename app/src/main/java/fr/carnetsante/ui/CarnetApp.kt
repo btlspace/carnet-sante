@@ -55,7 +55,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
     // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
-    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
+    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.importFailure == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
     val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage", "paperpdf", "paperphotos")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
     var quittingDemo by remember { mutableStateOf(false) }
@@ -202,6 +202,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         onSettings = { profileSheet = false; searching = false; profilePage = false; settingsPage = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
+    ui.importFailure?.let { failure -> ImportErrorScreen(failure, vm::dismissImportFailure) { vm.dismissImportFailure(); pick("pdf") } }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     if (ui.scanning) QrScannerDialog(ui, vm) { pick("qrimage") }
     if (ui.qrSummary) QrSummaryDialog(ui, vm)

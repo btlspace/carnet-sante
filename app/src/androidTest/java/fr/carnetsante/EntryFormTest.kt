@@ -152,4 +152,18 @@ class EntryFormTest {
         compose.onNodeWithText("Moins de détails").assertExists()
         compose.onNodeWithText("Prescrit par (facultatif)").performScrollTo().assertIsDisplayed()
     }
+
+    /** Rule 48 (board SaisieMesureErreur): a missing number is said under the fields, and typing clears it. */
+    @Test fun missingDiastolicIsSaidUnderTheField() {
+        var saved: ClinicalInput? = null
+        compose.setContent { CarnetTheme { EntryForm(null, Category.MEASURE, onDismiss = {}, fixedMeasure = "BloodPressure", onSave = { saved = it }) } }
+        compose.onNodeWithText("Systolique (mmHg)").performScrollTo().performTextInput("124")
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.onNodeWithText("Il manque le second chiffre, par exemple 80.").assertIsDisplayed()
+        compose.runOnIdle { assertNull(saved) }
+        compose.onNodeWithText("Diastolique (mmHg)").performTextInput("80")
+        compose.onAllNodesWithText("Il manque le second chiffre, par exemple 80.").assertCountEquals(0)
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.runOnIdle { assertNotNull(saved) }
+    }
 }
