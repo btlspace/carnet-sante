@@ -544,7 +544,9 @@ class ShareRunnerTest {
         assertEquals(second, after.target)
         assertEquals("", after.status.error)
         assertEquals(before.meta, after.meta); assertEquals(before.key, after.key)
-        assertEquals(before.status.copy(error = ""), after.status)
+        // The pieces checked on the old store are checked again on the new one.
+        assertEquals(setOf(d1.sha256), before.status.checkedPieces)
+        assertEquals(before.status.copy(error = "", checkedPieces = emptySet()), after.status)
 
         assertFailsWith<IllegalArgumentException> { ra.retarget("a", own) }   // another transport
         assertFailsWith<IllegalArgumentException> { ra.retarget("a", second.copy(access = ShareAccess.LINK)) }

@@ -202,7 +202,8 @@ class ShareRunner(
         val current = share.target
         require(target.access == ShareAccess.OWN && target.transport == current.transport) { OTHER_STORAGE }
         require(transportFor(target, share.meta.space).get(CHECKPOINT) != null) { NOTHING_THERE }
-        vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "")) }
+        // The pieces checked on the old store say nothing of the new one: the next checkpoint checks them all again.
+        vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "", checkedPieces = emptySet())) }
     }
 
     /** Leaves the share of [profileId]: only the local share is forgotten, the profile stays and nothing goes to the store. */
