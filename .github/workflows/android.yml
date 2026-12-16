@@ -302,7 +302,7 @@ jobs:
           api-level: 36
           arch: x86_64
           profile: pixel_2
-          script: ./gradlew :app:connectedDebugAndroidTest
+          script: adb logcat -c; timeout 1080 ./gradlew :app:connectedDebugAndroidTest; rc=$?; adb logcat -d -v time | grep -E 'TestRunner|AndroidRuntime|FATAL|ANR|carnetsante|System.err|StrictMode' | tail -n 500; exit $rc
       - name: Print failing device tests
         if: failure()
         run: |
