@@ -160,7 +160,7 @@ Aucun keystore de distribution ni mot de passe n'est versionné.
 
 ## Design
 
-L'interface suit une maquette de design, source de vérité décrite dans [AGENTS.md](AGENTS.md#design--la-maquette-est-la-source-de-vérité) : toute modification de l'interface commence par la maquette, puis le code suit. Une copie lisible est dans [docs/design](docs/design/README.md) : une image par page (accueil, carnet, médicaments, rendez-vous, sommeil, grossesse, export, système de design) et les sources des écrans.
+L'interface suit une maquette de design, source de vérité décrite dans [AGENTS.md](AGENTS.md#design--la-maquette-est-la-source-de-vérité) : toute modification de l'interface commence par la maquette, puis le code suit. Une copie lisible est dans [docs/design](docs/design/README.md) : une image par page (accueil, carnet, médicaments, rendez-vous, sommeil, grossesse, suivi bébé, export, partage d'un profil, système de design) et les sources des écrans.
 
 <p align="center"><a href="docs/design/pages/accueil.png"><img src="docs/design/pages/accueil.png" width="820" alt="Page Accueil et navigation de la maquette"></a></p>
 

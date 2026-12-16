@@ -12,7 +12,7 @@
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
-.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .s *{box-sizing:border-box}
 .s>*{flex-shrink:0}
 .s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
@@ -28,9 +28,9 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .seg{display:flex;height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
 .seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
 .seg button+button{border-left:1px solid #7C8984}
-.seg .on{background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
 .chip{height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;gap:6px}
-.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
 .ck{width:18px;height:18px;stroke-width:2.4}
 .step{display:flex;align-items:center;gap:12px}
 .step .ib{width:56px;height:56px;border-radius:28px;border:1px solid #7C8984;background:#fff}
@@ -42,7 +42,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .s .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:88px;padding:10px 6px 8px;border:1px solid #7C8984;border-radius:14px;background:#fff;color:#14211D;font-family:inherit;font-size:13px;line-height:16px;font-weight:400;text-align:center;text-decoration:none;height:auto;white-space:normal}
 .s .tl .p{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
 .s .tl .gi{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.s .tl.on{border:2px solid #0B6B58;background:#E3F1EC;color:#0A4A3D;font-weight:700;padding:9px 5px 7px}
+.s .tl.on{border:2px solid #0B6B58;background:#D3F2E8;color:#0A4A3D;font-weight:700;padding:9px 5px 7px}
 .s .tl .k{position:absolute;top:4px;right:4px;width:16px;height:16px;border-radius:8px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center}
 .s .tl .k .gi{width:10px;height:10px;stroke-width:3.4}
 .s .tl.h{flex-direction:row;align-items:center;gap:8px;min-height:64px;padding:0 10px;text-align:left;font-size:15px;line-height:20px}
@@ -52,8 +52,15 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .s .tl small{display:block;font-size:13px;line-height:16px;font-weight:400;color:#55635E}
 .s .tg5 .tl{font-size:12px;line-height:15px;padding-left:1px;padding-right:1px}
 .s .tg5 .tl.on{padding-left:0;padding-right:0}
-.s .tl.on.warn{border-color:#B3400E;background:#FCEBE1;color:#8A2F08}
+.s .tl.on.warn{border-color:#B3400E;background:#FFDCCD;color:#8A2F08}
 .s .tl.warn .k{background:#B3400E}
+/* Barre d'enregistrement, collée en bas (règle 10) */
+.s .savebar{flex:none;padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;gap:8px}
+.s .savebtn{flex:1;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff !important;font-family:inherit;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+/* Ligne « Plus de détails » : replie les champs facultatifs */
+.s .more{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px 10px 16px;border:1px solid #DCE4E0;border-radius:16px;background:#fff;color:#14211D;text-decoration:none}
+.s .more .mt{display:block;font-size:16px;line-height:22px;font-weight:600;color:#0B6B58}
+.s .more .md{display:block;font-size:13px;line-height:18px;color:#55635E}
 </style>
 </helmet>
 <div class="s" style="width: 390px; height: 844px">
@@ -61,12 +68,11 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   <header class="bar">
     <a class="ib" href="Main.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
     <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouvelle prise</h1>
-    <a class="save" href="Main.dc.html">Enregistrer</a>
   </header>
 
   <div style="display: flex; flex-direction: column; gap: 20px; padding: 8px 16px 0">
     <div class="f" role="group" aria-labelledby="lm"><span class="lab" id="lm">Médicament</span>
-      <div class="tg tg2"><button class="tl h on" aria-pressed="true"><span class="p" style="background: #E6DEF8; color: #4A3B7A"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M6.200 17.800 17.800 6.200"/></svg></span><span>Doliprane<small>1000 mg</small></span><span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #E6DEF8; color: #4A3B7A"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M6.200 17.800 17.800 6.200"/></svg></span>Spasfon</button><button class="tl h" aria-pressed="false"><span class="p" style="background: #E6DEF8; color: #4A3B7A"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M6.200 17.800 17.800 6.200"/></svg></span><span>Lévothyrox<small>75 µg</small></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #E2E6E4; color: #3F4946"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span><span>Autre<small>chercher</small></span></button></div>
+      <div class="tg tg2"><button class="tl h on" aria-pressed="true"><span class="p" style="background: #8663E6; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.500 7 7"/></svg></span><span>Doliprane<small>1000 mg</small></span><span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #8663E6; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.500 7 7"/></svg></span>Spasfon</button><button class="tl h" aria-pressed="false"><span class="p" style="background: #8663E6; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.500 7 7"/></svg></span><span>Lévothyrox<small>75 µg</small></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #697873; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span><span>Autre<small>chercher</small></span></button></div>
     </div>
 
     <div class="f" role="group" aria-labelledby="lq"><span class="lab" id="lq">Quantité</span>
@@ -79,12 +85,16 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
     </div>
 
     <div class="f" role="group" aria-labelledby="lw"><span class="lab" id="lw">Quand</span>
-      <div class="tg tg2"><button class="tl h on" aria-pressed="true"><span class="p" style="background: #CDEFE6; color: #0B5147"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Maintenant<small>14:35</small></span><span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #E2E6E4; color: #3F4946"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span>Plus tôt<small>choisir l'heure</small></span></button></div>
+      <div class="tg tg2"><button class="tl h on" aria-pressed="true"><span class="p" style="background: #048E7A; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Maintenant<small>14:35</small></span><span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #697873; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span>Plus tôt<small>choisir l'heure</small></span></button></div>
     </div>
 
     <div class="f"><label for="notes">Commentaire <em>(facultatif)</em></label>
       <textarea class="in" id="notes" style="height: 96px; padding: 12px 14px; resize: none" placeholder="Pourquoi, effet ressenti…"></textarea>
     </div>
+  </div>
+  <div style="flex: 1; min-height: 24px"></div>
+  <div class="savebar">
+    <a class="savebtn" href="Main.dc.html">Enregistrer</a>
   </div>
 </div>
 </x-dc>
