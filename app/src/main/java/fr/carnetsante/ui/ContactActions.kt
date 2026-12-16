@@ -20,12 +20,13 @@ import java.io.File
 object ContactActions {
     /**
      * Shares the card's vCard (« Dr Martin.vcf ») through the share sheet. The file is written in the exports cache,
-     * emptied when the application starts. False when no app can receive it.
+     * emptied after [fr.carnetsante.ExportFiles.KEEP_MILLIS]. False when no app can receive it.
      */
     fun share(context: Context, item: DirectoryItem): Boolean {
         val text = ContactCard.of(item) ?: return false
         val file = File(context.cacheDir, "exports/${newId()}/${ContactCard.fileName(item)}")
         file.parentFile!!.mkdirs(); file.writeText(text, Charsets.UTF_8)
+        fr.carnetsante.ExportFiles.scheduleSweep(context)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
         val send = Intent(Intent.ACTION_SEND).setType("text/x-vcard").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).also { it.clipData = ClipData.newRawUri(item.name, uri) }

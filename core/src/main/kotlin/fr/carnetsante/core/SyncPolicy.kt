@@ -39,12 +39,14 @@ object SyncPolicy {
      */
     fun upsertAll(state: Snapshot, profile: String, incoming: List<Entry>): Snapshot {
         if (incoming.isEmpty()) return state
-        val prior = HashMap<String, String>()
-        state.entries.forEach { if (it.profileId == profile && it.source == Source.HEALTH_CONNECT) prior.putIfAbsent(it.sourceKey, it.id) }
+        val prior = HashMap<String, Entry>()
+        state.entries.forEach { if (it.profileId == profile && it.source == Source.HEALTH_CONNECT) prior.putIfAbsent(it.sourceKey, it) }
         val merged = LinkedHashMap<String, Entry>()
         incoming.forEach { e ->
-            val id = merged[e.sourceKey]?.id ?: prior[e.sourceKey] ?: e.id
-            merged[e.sourceKey] = e.copy(id = id)
+            val held = merged[e.sourceKey] ?: prior[e.sourceKey]
+            // A PDF the user added to the stored entry is kept: Health Connect knows nothing of it, and a PDF left unattached would
+            // be deleted with the next record removed (review B2). Links never involve a Health Connect entry ([relatable]).
+            merged[e.sourceKey] = if (held == null) e else e.copy(id = held.id, attachmentIds = (e.attachmentIds + held.attachmentIds).distinct())
         }
         val replaced = merged.values.mapTo(HashSet()) { it.id }
         return state.copy(entries = state.entries.filterNot { it.id in replaced } + merged.values)
