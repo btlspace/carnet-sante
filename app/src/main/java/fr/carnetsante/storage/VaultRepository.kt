@@ -151,6 +151,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     /** Writes an encrypted backup of the whole vault to [out] (not closed), one document in clear at a time. */
     suspend fun backupTo(out: OutputStream, password: CharArray) = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }
+        // A backup without the rows set aside would look complete, and its restore would lose them.
+        require(setAside == 0) { VaultRead.backupRefused(setAside) }
         Archives.backup(mutableState.value, { d -> decryptDocument(d) }, password, out)
     } }
     /**

@@ -140,4 +140,16 @@ class VaultBackupReviewTest {
         val next = VaultRead.keepReserved(result.snapshot, result.snapshot.deleteEntry("readable"), result.reserved)
         assertEquals(listOf("shared"), next.documents.map { it.id })
     }
+
+    // B23 (review of #33) — an unreadable settings part is kept as stored while the other part changes.
+    @Test fun unreadableSettingsPartIsKept() {
+        val result = VaultRead.read(VaultRead.Rows(profiles = listOf(json.encodeToString(parent)), sync = json.encodeToString(SyncConfig(profileId = "parent")), deletes = "[{broken"))
+        assertEquals("parent", result.snapshot.sync.profileId)
+        assertEquals("[{broken", result.keptDeletes); assertNull(result.keptSync); assertEquals(1, result.setAside)
+        val encode = { d: List<PendingDelete> -> json.encodeToString(d) }
+        assertEquals("[{broken", VaultRead.settingsPayload(result.keptDeletes, result.snapshot.pendingDeletes, emptyList(), encode))
+        val queued = listOf(PendingDelete("parent", "Weight", "x"))
+        assertEquals(encode(queued), VaultRead.settingsPayload(result.keptDeletes, queued, emptyList(), encode))
+        assertTrue(VaultRead.backupRefused(1).startsWith("Sauvegarde impossible"))
+    }
 }

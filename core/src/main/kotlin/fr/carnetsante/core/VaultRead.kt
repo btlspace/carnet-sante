@@ -28,7 +28,11 @@ object VaultRead {
      * when a readable record shares them), and the [asideDocuments]: document rows left out of the snapshot, whose encrypted
      * files must not be taken for orphans.
      */
-    data class Result(val snapshot: Snapshot, val setAside: Int, val reserved: Set<String>, val asideDocuments: Set<String> = emptySet())
+    data class Result(
+        val snapshot: Snapshot, val setAside: Int, val reserved: Set<String>, val asideDocuments: Set<String> = emptySet(),
+        /** The stored payloads of the settings parts that could not be used ([Rows.sync], [Rows.deletes]); null when read. */
+        val keptSync: String? = null, val keptDeletes: String? = null,
+    )
 
     /** What the user is told when [n] rows were set aside at opening. */
     fun asideMessage(n: Int): String =
@@ -58,14 +62,28 @@ object VaultRead {
         val records = entries.associateBy { it.id }; val folders = dossiers.associateBy { it.id }
         val links = rows.links.distinct().filter { l -> records[l.entryId] != null && folders[l.dossierId]?.profileId == records[l.entryId]?.profileId }
         val directory = decode(rows.directory, { json.decodeFromString<DirectoryItem>(it) }).filter { d -> (d.profileId.isEmpty() || d.profileId in patients).also { if (!it) aside++ } }
-        val sync = rows.sync?.let { s -> try { json.decodeFromString<SyncConfig>(s) } catch (e: IllegalArgumentException) { aside++; null } }
-            ?.takeIf { it.profileId.isEmpty() || it.profileId in patients } ?: SyncConfig()
-        val deletes = rows.deletes?.let { s -> try { json.decodeFromString<List<PendingDelete>>(s) } catch (e: IllegalArgumentException) { aside++; null } }.orEmpty()
+        val readSync = rows.sync?.let { s -> try { json.decodeFromString<SyncConfig>(s) } catch (e: IllegalArgumentException) { null } }
+            ?.takeIf { it.profileId.isEmpty() || it.profileId in patients }
+        val readDeletes = rows.deletes?.let { s -> try { json.decodeFromString<List<PendingDelete>>(s) } catch (e: IllegalArgumentException) { null } }
+        val keptSync = rows.sync?.takeIf { readSync == null }?.also { aside++ }
+        val keptDeletes = rows.deletes?.takeIf { readDeletes == null }?.also { aside++ }
+        val sync = readSync ?: SyncConfig(); val deletes = readDeletes.orEmpty()
         val snapshot = Snapshot(profiles = profiles, entries = entries, documents = documents, dossiers = dossiers, links = links, sync = sync, pendingDeletes = deletes, directory = directory)
             .withoutDanglingRelations().let(Prescriptions::wholeTitles).validate()
         val held = snapshot.documents.mapTo(HashSet()) { it.id }
-        return Result(snapshot, aside, reserved, rows.documentIds.filterTo(HashSet()) { it !in held })
+        return Result(snapshot, aside, reserved, rows.documentIds.filterTo(HashSet()) { it !in held }, keptSync, keptDeletes)
     }
+
+    /**
+     * The payload to store for a settings part: the [kept] payload set aside while [value] is still the [fallback] it was
+     * replaced by (a write of the other part must not erase it), else [value] encoded by [encode].
+     */
+    fun <T> settingsPayload(kept: String?, value: T, fallback: T, encode: (T) -> String): String =
+        if (kept != null && value == fallback) kept else encode(value)
+
+    /** What a full backup says while rows are set aside: it would leave them out, and its restore would lose them. */
+    fun backupRefused(n: Int): String =
+        "Sauvegarde impossible pour l'instant : ${if (n == 1) "un élément du carnet est illisible et serait perdu" else "$n éléments du carnet sont illisibles et seraient perdus"} à la restauration. Mettez l'application à jour, puis relancez la sauvegarde."
 
     /**
      * [next] with the documents of [reserved] that [current] holds and [next] dropped (as unused) put back, while their profile
