@@ -106,18 +106,18 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         } finally { cleanOrphans() }
     } }
     /**
-     * Stores [bytes] (a PDF) as a paper of [profileId] (rule 39) under [label]. The same file already joined to a record
+     * Stores [bytes] (a PDF) as a paper of [profileId] (rule 39) of kind [label], named [paperName] (empty: none). The same file already joined to a record
      * is stored again, apart: a paper never leaves in an export (see [Papers.validate]).
      */
-    suspend fun savePaper(profileId: String, label: String, validUntil: String, filename: String, bytes: ByteArray, today: String) = withContext(Dispatchers.IO) { mutex.withLock {
+    suspend fun savePaper(profileId: String, label: String, paperName: String, validUntil: String, filename: String, bytes: ByteArray, today: String) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }; checkPdf(bytes)
         val state = mutableState.value; require(state.profiles.any { it.id == profileId }) { "Profil introuvable." }
         val hash = Crypto.sha256(bytes)
-        state.documents.find { it.profileId == profileId && it.sha256 == hash && it.paper.isNotEmpty() }?.let { throw IllegalArgumentException("Ce fichier est déjà dans les papiers : « ${it.paper} ».") }
+        state.documents.find { it.profileId == profileId && it.sha256 == hash && it.paper.isNotEmpty() }?.let { throw IllegalArgumentException("Ce fichier est déjà dans les papiers : « ${Papers.title(state, it)} ».") }
         val doc = Document(profileId = profileId, name = filename.take(150), sha256 = hash, size = bytes.size.toLong())
         try {
             writeDocument(doc.id, bytes)
-            val next = state.putPaper(doc, label, validUntil, today)
+            val next = state.putPaper(doc, label, validUntil, today, paperName)
             commit(db, state, next)
         } finally { cleanOrphans() }
     } }

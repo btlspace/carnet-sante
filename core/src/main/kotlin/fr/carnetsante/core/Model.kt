@@ -1,5 +1,7 @@
 package fr.carnetsante.core
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.time.*
@@ -47,13 +49,17 @@ fun Snapshot.isAnimal(profileId: String): Boolean = profiles.find { it.id == pro
 )
 /**
  * An encrypted PDF of the vault. Most are attachments of records. [paper], when not empty, makes it one of the profile's
- * « cartes et papiers » under that label (carte Vitale, carte mutuelle…, see [Papers]): never a record's attachment, even
- * for the same file (then stored twice), so that no export carries it.
+ * « cartes et papiers » of that kind (carte Vitale, carte mutuelle…, see [Papers]): never a record's attachment, even
+ * for the same file (then stored twice), so that no export carries it. [paperName] is its optional own name (the insurer,
+ * the person covered), which tells two papers of the same kind apart. Left out of the JSON while empty, so that the
+ * vault, the backups and the share rows of a document without a name stay readable by an older version of the app.
  * [added] is the day it became a paper and [validUntil] the optional last day it is valid, both ISO dates or empty.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable data class Document(
     val id: String = newId(), val profileId: String, val name: String, val sha256: String, val size: Long,
     val paper: String = "", val added: String = "", val validUntil: String = "",
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val paperName: String = "",
 )
 @Serializable data class Dossier(val id: String = newId(), val profileId: String, val title: String, val notes: String = "")
 @Serializable data class Link(val dossierId: String, val entryId: String)

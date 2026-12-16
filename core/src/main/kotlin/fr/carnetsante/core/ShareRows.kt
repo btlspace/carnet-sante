@@ -122,7 +122,7 @@ object ShareRows {
         val received = untwinned.mapValues { (_, e) -> if (e.related.all { it in present }) e else e.copy(related = e.related.filter { it in present }) }
         val entries = upsert(snapshot.entries, { it.id }, { it.profileId == profileId },
             received.mapValues { (id, e) -> oldEntries[id]?.let { published(e, it) } ?: e })
-        val documents = upsert(snapshot.documents, { it.id }, { it.profileId == profileId }, ids(RowKind.DOCUMENT).mapValues { rowOf<Document>(it.value) })
+        val documents = upsert(snapshot.documents, { it.id }, { it.profileId == profileId }, ids(RowKind.DOCUMENT).mapValues { d -> rowOf<Document>(d.value.filterNot { it.key == "paperName" && it.value is JsonNull }) })
         val dossiers = upsert(snapshot.dossiers, { it.id }, { it.profileId == profileId }, ids(RowKind.DOSSIER).mapValues { rowOf<Dossier>(it.value) })
         val links = upsert(snapshot.links, ::linkId, { it.dossierId in ownDossiers },
             ids(RowKind.LINK).filterValues { it["present"].let { p -> p != null && p != JsonNull && p != JsonPrimitive(false) } }
