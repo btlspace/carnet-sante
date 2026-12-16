@@ -28,7 +28,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** The measure types that have a growth curve (rule 40), and the WHO table each follows. */
-val growthTypes = mapOf("Weight" to GrowthMeasure.WEIGHT, "Height" to GrowthMeasure.LENGTH)
+val growthTypes = mapOf("Weight" to GrowthMeasure.WEIGHT, "Height" to GrowthMeasure.LENGTH, "HeadCircumference" to GrowthMeasure.HEAD)
 
 /** « Naissance », « 2 semaines », « 4 mois », « 1 an et 2 mois »: the age of a baby on [day]. */
 internal fun babyAge(birth: LocalDate, day: LocalDate): String {

@@ -33,7 +33,7 @@ import fr.carnetsante.core.Entry
 @Composable fun RecordHero(
     entry: Entry, title: String, practitioner: String, onPractitioner: (() -> Unit)?, pdfs: Int, links: Int, results: Int, abnormal: Int,
     kind: String = entry.category.addLabel, action: (@Composable () -> Unit)? = null, dateText: String = Dates.display(entry.date, short = true),
-    dashed: Boolean = false,
+    dashed: Boolean = false, tag: String? = null,
 ) {
     val tone = entry.category.tone()
     // Rule 44: what is still to do (an appointment to book) wears a paler band with a dashed outline and an empty badge, never the full band of what is done.
@@ -48,7 +48,9 @@ import fr.carnetsante.core.Entry
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (dashed) DashedBadge(entry.category.icon, outline) else CategoryBadge(entry.category, 40.dp)
-                Text(kind, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tone.content)
+                Text(kind, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tone.content, modifier = Modifier.weight(1f))
+                // Board Antecedent: a current condition says so at the top right of its band.
+                if (tag != null) StatusTag(tag, TagTone.ACTIVE)
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
             FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

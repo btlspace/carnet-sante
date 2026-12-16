@@ -37,7 +37,9 @@ data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: Str
  */
 data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null,
     val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null, val endsNursing: Long? = null,
-    val detach: Set<String> = emptySet())
+    val detach: Set<String> = emptySet(),
+    /** The id of a new entry, when the screen needs to find it again (a diaper saved by one tap, then completed or undone). */
+    val id: String? = null)
 /** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
 fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
@@ -462,7 +464,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val entry = try {
             val profile = entryProfile(prior, extras, ui.value.selectedProfile)
             require(prior == null || prior.source == Source.MANUAL) { "Les imports gardent leur source. Créez une nouvelle saisie pour les corriger." }
-            val created = if (prior == null) Clinical.create(profile, input) else Clinical.revise(prior, input)
+            val created = if (prior == null) Clinical.create(profile, input, id = extras.id ?: newId()) else Clinical.revise(prior, input)
             // Records named by the entry (an appointment's records to bring) are linked with it, unless already linked either way.
             val state = repo.state.value
             val added = extras.links.filter { id -> id != created.id && id != extras.relatedTo && id !in created.related && !state.related(created.id, id) &&
@@ -628,6 +630,22 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun paperShareLaunched() = mutableUi.update { it.copy(paperShare = null) }
+    /**
+     * « Envoyer » on a document (board Document): its PDF [id] written in clear to the exports cache (emptied when the app
+     * starts) under its own name, for the share sheet, as for the papers.
+     */
+    fun shareDocument(id: String) {
+        if (ui.value.demo) { message(DemoLimits.EXPORT); return }
+        runTask("Préparation de l'envoi…") { repo ->
+            val d = repo.state.value.documents.find { it.id == id } ?: error("Ce document n'est plus dans le carnet.")
+            val bytes = repo.readDocument(d.id, d.profileId)
+            val name = d.name.replace(Regex("[/\\\\:*?\"<>|]"), " ").trim().ifBlank { "Document" }.let { if (it.endsWith(".pdf", ignoreCase = true)) it else "$it.pdf" }
+            val file = try {
+                withContext(Dispatchers.IO) { File(context.cacheDir, "exports/${newId()}/$name").also { f -> f.parentFile!!.mkdirs(); f.writeBytes(bytes) } }
+            } finally { bytes.fill(0) }
+            mutableUi.update { it.copy(paperShare = listOf(file)) }
+        }
+    }
     /** Removes a PDF from an entry; its encrypted file is deleted when no other entry uses it. */
     fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; markChanged() }
     fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; markChanged() }

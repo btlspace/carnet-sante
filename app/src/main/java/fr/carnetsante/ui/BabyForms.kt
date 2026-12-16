@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -260,7 +261,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
  * carnet's card show its sentence: saving one raises « À surveiller » on Accueil until « C'est vu ».
  */
 @Composable fun DiaperForm(prior: Entry?, onDismiss: () -> Unit, existing: List<Document> = emptyList(), profileId: String = prior?.profileId.orEmpty(),
-    onView: (Document) -> Unit = {}, picked: android.net.Uri? = null, onPickedTaken: () -> Unit = {}, onSave: (ClinicalInput, List<NewPhoto>, Set<String>) -> Unit) {
+    onView: (Document) -> Unit = {}, picked: android.net.Uri? = null, onPickedTaken: () -> Unit = {}, quick: DiaperQuick? = null,
+    onSave: (ClinicalInput, List<NewPhoto>, Set<String>) -> Unit) {
     val start = remember { prior?.let(BabyLog::details).orEmpty() }
     var content by remember { mutableStateOf(start[BabyLog.CONTENT]) }
     var pee by remember { mutableStateOf(start[BabyLog.PEE]) }
@@ -278,23 +280,35 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     val hasPee = content == "pee" || content == "both"
     val hasStool = content == "stool" || content == "both"
 
-    fun dateValue(): String = if (now && prior == null) nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
-    fun save() {
+    // The moment of a diaper saved by its first tap: « Terminé » keeps it while « Maintenant » stays chosen.
+    var quickDate by remember { mutableStateOf<String?>(null) }
+    fun dateValue(): String = if (now && prior == null) quickDate.takeIf { quick?.savedAt != null } ?: nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+    fun input(): ClinicalInput {
+        val peeToo = content == "pee" || content == "both"
+        val stoolToo = content == "stool" || content == "both"
         val details = buildMap {
             content?.let { put(BabyLog.CONTENT, it) }
-            if (hasPee) pee?.let { put(BabyLog.PEE, it) }
-            if (hasStool) { color?.let { put(BabyLog.COLOR, it) }; consistency?.let { put(BabyLog.CONSISTENCY, it) }; amount?.let { put(BabyLog.STOOL_AMOUNT, it) } }
+            if (peeToo) pee?.let { put(BabyLog.PEE, it) }
+            if (stoolToo) { color?.let { put(BabyLog.COLOR, it) }; consistency?.let { put(BabyLog.CONSISTENCY, it) }; amount?.let { put(BabyLog.STOOL_AMOUNT, it) } }
             // « C'est vu » stays while the stool stays pale (the core drops it otherwise).
             start[BabyLog.SEEN]?.let { put(BabyLog.SEEN, it) }
         }
-        val input = ClinicalInput(Category.DIAPER, "", dateValue(), notes = note.trim(), practitioner = prior?.practitioner.orEmpty(), details = details)
+        return ClinicalInput(Category.DIAPER, "", dateValue(), notes = note.trim(), practitioner = prior?.practitioner.orEmpty(), details = details)
+    }
+    fun save() {
+        val input = input()
         try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input, added, removed) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
-    FullScreenDialog(if (prior == null) "Nouvelle couche" else "Modifier la couche", onDismiss, confirmLabel = "Enregistrer", confirmEnabled = !photoWorking, onConfirm = ::save) {
+    val saved = quick?.savedAt
+    FullScreenDialog(if (prior == null) "Nouvelle couche" else "Modifier la couche", onDismiss, confirmLabel = if (saved != null) "Terminé" else "Enregistrer",
+        confirmEnabled = !photoWorking, onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
         FormLabel("Contenu")
-        ChoiceTiles(BabyUi.diaperContents, content, { content = it; error = "" })
+        // Rule 17 (board SaisieCouche): on a new diaper, the first tap on its content saves it at once; the rest completes it.
+        if (quick != null) Text("Un appui enregistre la couche. Le reste est facultatif.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChoiceTiles(BabyUi.diaperContents, content, { content = it; error = ""; if (quick != null && saved == null && it != null) input().let { first -> quickDate = first.date; quick.onTap(first) } })
+        if (saved != null) QuickSavedBanner("Couche notée à $saved", enabled = quick.undoEnabled) { quick.onUndo(); content = null; quickDate = null }
         FormLabel("Quand")
         WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
             day = if (prior != null) startAt.toLocalDate() else null)
@@ -385,8 +399,40 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
             vm.photoForm = token
             onDispose { if (vm.photoForm == token) vm.photoForm = null; if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }
         }
-        DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }) { input, added, removed ->
-            if (vm.saveEntry(input, prior, extras.copy(pdfs = added.map { it.pdf }, detach = removed))) onClose()
+        // A new diaper is saved by its first tap under a known id (rule 17): « Terminé » then completes it, « Annuler » removes it.
+        val quickId = androidx.compose.runtime.saveable.rememberSaveable { fr.carnetsante.core.newId() }
+        var tappedAt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+        // Said saved only once it is in the carnet; a save that failed lets the next tap try again.
+        val stored = ui.snapshot.entries.any { it.id == quickId }
+        LaunchedEffect(ui.busy, stored) { if (tappedAt != null && !stored && !ui.busy) tappedAt = null }
+        val savedAt = tappedAt.takeIf { stored }
+        val quick = if (prior == null) DiaperQuick(savedAt, onTap = { input ->
+            if (vm.saveEntry(input, null, extras.copy(id = quickId))) tappedAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        }, onUndo = { if (!ui.busy) { vm.deleteEntry(quickId, false); tappedAt = null } }, undoEnabled = !ui.busy) else null
+        DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }, quick = quick) { input, added, removed ->
+            val quickSaved = if (tappedAt != null) ui.snapshot.entries.find { it.id == quickId } else null
+            if (tappedAt != null && quickSaved == null) { vm.message("La couche est encore en cours d'enregistrement. Réessayez dans un instant."); return@DiaperForm }
+            if (vm.saveEntry(input, quickSaved ?: prior, extras.copy(pdfs = added.map { it.pdf }, detach = removed))) onClose()
+        }
+    }
+}
+
+/**
+ * A diaper saved by one tap (rule 17): [savedAt] (« 14:20 ») once it is in the carnet, null before; [onTap] saves the first
+ * content chosen, [onUndo] removes that diaper again.
+ */
+class DiaperQuick(val savedAt: String?, val onTap: (ClinicalInput) -> Unit, val onUndo: () -> Unit, val undoEnabled: Boolean = true)
+
+/** « Couche notée à 14:20 · Annuler » (board SaisieCouche): the green of what is done, and the way back. */
+@Composable fun QuickSavedBanner(text: String, enabled: Boolean = true, onUndo: () -> Unit) {
+    Surface(color = DoneGreen.copy(alpha = 0.16f), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()
+        .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) {
+        Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(32.dp).background(DoneGreen, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = Color.White)
+            }
+            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onUndo, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text("Annuler", textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline) }
         }
     }
 }

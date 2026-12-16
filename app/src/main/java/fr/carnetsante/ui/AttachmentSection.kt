@@ -1,9 +1,13 @@
 package fr.carnetsante.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -20,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.FileSizes
 
@@ -76,4 +81,44 @@ private val dashedShape = RoundedCornerShape(12.dp)
             }
         }
     }
+}
+
+/**
+ * The file of a document (board Document): a drawn page, its name and size, « Ouvrir » in the secure viewer and « Envoyer »
+ * through the share sheet; [onRemove] when it can be taken off the record.
+ */
+@Composable fun DocumentFileCard(name: String, size: Long, enabled: Boolean, onOpen: () -> Unit, onSend: () -> Unit, onRemove: (() -> Unit)? = null) {
+    CarnetCard {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            PageThumbnail(Modifier.width(96.dp).height(124.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        MiddleText(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Text("PDF · ${FileSizes.label(size)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (onRemove != null) IconButton(onClick = onRemove, enabled = enabled) { Icon(Icons.Outlined.Close, "Retirer $name") }
+                }
+                Button(onClick = onOpen, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Visibility, null); Spacer(Modifier.width(8.dp)); Text("Ouvrir")
+                }
+                OutlinedButton(onClick = onSend, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Envoyer")
+                }
+            }
+        }
+    }
+}
+
+/** A sheet of paper drawn with a few grey lines: the look of a document without reading it. */
+@Composable private fun PageThumbnail(modifier: Modifier) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    Box(modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        .border(1.dp, line, MaterialTheme.shapes.small).drawBehind {
+            val pad = 12.dp.toPx(); val h = 3.dp.toPx(); val gap = 9.dp.toPx()
+            drawRect(ink, Offset(pad, pad), Size(size.width * 0.55f, h + 1))
+            val widths = listOf(0.8f, 0.7f, 0.8f, 0.0f, 0.8f, 0.75f, 0.6f, 0.0f, 0.4f)
+            widths.forEachIndexed { i, w -> if (w > 0f) drawRect(line, Offset(pad, pad + gap * (i + 2)), Size((size.width - 2 * pad) * w, h)) }
+        })
 }

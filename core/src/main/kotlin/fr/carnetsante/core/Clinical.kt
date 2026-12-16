@@ -2,9 +2,11 @@ package fr.carnetsante.core
 
 import kotlinx.serialization.json.*
 
-data class Measure(val type: String, val label: String, val code: String, val unit: String, val ucum: String, val max: Double)
+/** [healthConnect]: the type is exchanged with Health Connect (the head circumference of a baby has no Health Connect record). */
+data class Measure(val type: String, val label: String, val code: String, val unit: String, val ucum: String, val max: Double, val healthConnect: Boolean = true)
 val measures = listOf(
     Measure("Weight", "Poids", "29463-7", "kg", "kg", 1000.0), Measure("Height", "Taille", "8302-2", "cm", "cm", 300.0),
+    Measure("HeadCircumference", "Tour de tête", "9843-4", "cm", "cm", 100.0, healthConnect = false),
     Measure("BloodPressure", "Tension artérielle", "85354-9", "mmHg", "mm[Hg]", 300.0),
     Measure("HeartRate", "Fréquence cardiaque", "8867-4", "bpm", "/min", 400.0),
     Measure("BloodGlucose", "Glycémie", "2339-0", "mg/dL", "mg/dL", 1500.0),

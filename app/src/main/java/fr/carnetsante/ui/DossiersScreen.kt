@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
@@ -35,7 +36,10 @@ import fr.carnetsante.core.*
     BackHandler { if (folder != null) opened = null else onBack() }
     Column(Modifier.fillMaxSize()) {
     if (folder == null) SubHeader("Dossiers de suivi", onBack, subtitle = "Rendez-vous, documents et résultats d'un même suivi.")
-    else SubHeader(folder.title, { opened = null }) { IconButton(onClick = { editing = folder; form = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier le dossier") } }
+    else SubHeader(folder.title, { opened = null }) {
+        IconButton(onClick = { editing = folder; form = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier le dossier") }
+        IconButton(onClick = { deleting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer le dossier") }
+    }
     LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (folder == null) {
             if (dossiers.isEmpty()) item("empty") {
@@ -64,22 +68,50 @@ import fr.carnetsante.core.*
                 }
             }
         } else {
+            // Board Dossier: a blue band (its name, since when, how many elements), its description, « Exporter ce dossier », then
+            // its elements by year, the newest first, and the ways to add one.
+            val linked = ui.snapshot.select(Selection(ui.selectedProfile, dossierId = folder.id, includeInactive = true))
             item("folder-header") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (folder.notes.isNotBlank()) Text(folder.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Nouvel élément") }
-                        OutlinedButton(onClick = { linking = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Link, null); Spacer(Modifier.width(8.dp)); Text("Lier des éléments") }
-                        OutlinedIconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le dossier") }
-                        OutlinedIconButton(onClick = { deleting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer le dossier") }
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val since = linked.minOfOrNull { it.date }?.let { monthYear(it) }
+                    DetailBand(Icons.Outlined.Folder, Tint.BLUE.tone(), "Dossier", folder.title, listOfNotNull(
+                        since?.let { Icons.Outlined.CalendarToday to "Depuis $it" },
+                        Icons.Outlined.Link to if (linked.size == 1) "1 élément" else "${linked.size} éléments"))
+                    if (folder.notes.isNotBlank()) Section("Description") { ReadText(folder.notes) }
+                    if (linked.isNotEmpty()) CarnetCard {
+                        ListRow("Exporter ce dossier", supporting = "Un PDF à montrer ou à envoyer à un soignant", onClick = { exporting = true }.takeIf { !ui.busy },
+                            leading = { IconBadge(Icons.Outlined.IosShare, Tint.TEAL.tone().let { it.copy(vivid = it.container, onVivid = it.content) }, 40.dp) })
                     }
                 }
             }
-            val linked = ui.snapshot.select(Selection(ui.selectedProfile, dossierId = folder.id, includeInactive = true))
             if (linked.isEmpty()) item("folder-empty") {
                 EmptyState("Dossier vide", "Liez des consultations, examens, résultats ou documents déjà présents dans le carnet.", Icons.Outlined.Link)
             }
-            items(linked, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detail = e.id } }
+            // One lazy item per year (a card each), so that a long dossier composes only the years on screen.
+            item("folder-items-label") { SectionLabel(if (linked.isEmpty()) "Ajouter au dossier" else "Éléments du dossier · ${linked.size}") }
+            val years = linked.groupBy { it.date.take(4) }.toSortedMap(compareByDescending { it }).toList()
+            items(years, key = { "year-" + it.first }) { (year, inYear) ->
+                CarnetCard {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(year.ifBlank { "Sans date" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(if (inYear.size == 1) "1 élément" else "${inYear.size} éléments", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    inYear.forEach { e ->
+                        RowDivider()
+                        // A record deleted at its source stays in the dossier, and says so.
+                        ListRow(e.title, supporting = (listOf(Dates.display(e.date, short = true), e.category.addLabel, e.practitioner) + listOfNotNull("supprimé à la source".takeIf { !e.active }))
+                            .filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                            onClick = { detail = e.id }, leading = { CategoryBadge(e.category, 40.dp) })
+                    }
+                }
+            }
+            item("folder-actions") {
+                CarnetCard {
+                    ActionItem(Icons.Outlined.Add, "Ajouter un élément au dossier", enabled = !ui.busy) { adding = true }
+                    RowDivider()
+                    ActionItem(Icons.Outlined.Link, "Lier des éléments du carnet", enabled = !ui.busy) { linking = true }
+                }
+            }
         }
     }
     }

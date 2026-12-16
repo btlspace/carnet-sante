@@ -249,6 +249,7 @@ fun measureIcon(type: String): ImageVector = when (type) {
     "BodyTemperature" -> Icons.Outlined.Thermostat
     "Weight" -> Icons.Outlined.MonitorWeight
     "Height" -> Icons.Outlined.Height
+    "HeadCircumference" -> Icons.Outlined.ChildCare
     "Steps" -> Icons.AutoMirrored.Outlined.DirectionsWalk
     "SleepSession" -> Icons.Outlined.Bedtime
     "ExerciseSession" -> Icons.Outlined.FitnessCenter
