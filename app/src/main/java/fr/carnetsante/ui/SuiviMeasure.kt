@@ -79,6 +79,7 @@ private fun when_(entry: Entry, today: LocalDate, zone: ZoneId): String {
     if (heartDay != null) { HeartDayScreen(heartDay, entries.find { it.sourceKey == "daily:HeartRate:$heartDay" }, ui, vm) { openedHeart = null }; return }
     val steps = type == "Steps"
     val exercise = type == "ExerciseSession"
+    val editableDays = HealthData.editableDays(entries, zone)
     val sources = entries.map { it.sourceLabel.ifBlank { it.source.label } }.filter { it.isNotBlank() }.distinct()
     val subtitle = when {
         steps -> listOfNotNull(profile.ifBlank { null }, sources.firstOrNull()?.let { "comptés par $it" }).joinToString(" · ")
@@ -103,9 +104,11 @@ private fun when_(entry: Entry, today: LocalDate, zone: ZoneId): String {
                     if (steps) {
                         val days = HealthData.chartPoints(entries.filter { HealthData.day(it, zone)?.isAfter(window.to) == false }, zone, sum = true).reversed()
                         if (days.isEmpty()) EmptyLine("Aucun pas sur cette période.")
+                        // A day entered by hand or imported from a file opens its reading, to correct or delete it (Health Connect's are read only).
                         else DatedListCard(days, 5, { "Voir les jours précédents" }) { (day, v) ->
+                            val editable = day in editableDays
                             DatedRow(if (day == today) "Aujourd'hui" else if (day == today.minusDays(1)) "Hier · ${Dates.display(day.toString(), short = true).substringBefore(" ·")}" else Dates.display(day.toString(), short = true).substringBefore(" ·").replaceFirstChar { it.uppercase() },
-                                "", HealthData.display(type, v.first(), bare = true), onClick = null)
+                                "", HealthData.display(type, v.first(), bare = true), onClick = if (editable) { { detailId = HealthData.dayEntries(entries.filter { it.source != Source.HEALTH_CONNECT }, day, zone).firstOrNull()?.id } } else null)
                         }
                     } else {
                         val rows = entries.filter { HealthData.day(it, zone)?.isAfter(window.to) == false }

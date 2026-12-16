@@ -508,8 +508,9 @@ private fun emptyText(category: Category) = when (category) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (animal) "Vétérinaires et lieux" else "Soignants et lieux", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
+            // The medications' directory stays reachable here too: it is its only route from the Carnet.
             CarnetCard {
-                listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION).forEachIndexed { index, kind ->
+                listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION, DirectoryKind.MEDICATION).forEachIndexed { index, kind ->
                     if (index > 0) RowDivider()
                     ListRow(kind.plural(animal), chevron = true, onClick = { onKind(kind) }, leading = { IconBadge(kind.icon, kind.tone()) })
                 }

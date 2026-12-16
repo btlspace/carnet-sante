@@ -67,7 +67,7 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
             val day = HealthData.day(e, zone) ?: return@mapNotNull null
             val v = HealthData.values(e).firstOrNull() ?: return@mapNotNull null
             GrowthPoint(day, birth?.let { WhoGrowth.months(ChronoUnit.DAYS.between(it, day)) } ?: 0.0, v, e)
-        }.sortedBy { it.day }
+        }.sortedBy { HealthData.instant(it.entry) ?: java.time.Instant.EPOCH }
     }
     val last = points.lastOrNull()
     val unit = if (shown == "Weight") "kg" else "cm"
@@ -89,7 +89,8 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
                     }
                 }
                 item("hero") {
-                    val gain = last?.let { l -> points.lastOrNull { !it.day.isAfter(l.day.minusDays(28)) }?.let { p -> l.value - p.value } }
+                    // « en un mois » only for a reading three to six weeks before the last one.
+                    val gain = last?.let { l -> points.lastOrNull { !it.day.isAfter(l.day.minusDays(21)) && !it.day.isBefore(l.day.minusDays(45)) }?.let { p -> l.value - p.value } }
                     DetailHero(measureIcon(shown), tone, last?.let { l -> listOfNotNull(relativeDay(l.day, today), birth?.let { babyAge(it, l.day) }?.ifBlank { null }).joinToString(" · ") },
                         last?.let { shownValue(it.value) } ?: "Aucune mesure", if (last != null) unit else "") {
                         gain?.takeIf { it > 0 }?.let { g ->
@@ -140,8 +141,11 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
         m to listOf(-WhoGrowth.WIDE_Z, -WhoGrowth.USUAL_Z, 0.0, WhoGrowth.USUAL_Z, WhoGrowth.WIDE_Z).map { z -> WhoGrowth.value(measure, female, m, z) ?: 0.0 }
     } else emptyList()
     val values = points.map { it.value } + band.flatMap { it.second }
-    val yMin = floor(values.min() / 2) * 2
-    val yMax = ceil(values.max() / 2) * 2
+    val low = floor(values.min() / 2) * 2
+    val high = ceil(values.max() / 2) * 2
+    // A single reading at an even value would give no height to the chart.
+    val yMin = if (high > low) low else low - 2
+    val yMax = if (high > low) high else high + 2
     val wide = tone.container.copy(alpha = 0.45f)
     val usual = tone.container
     val grid = MaterialTheme.colorScheme.outlineVariant
