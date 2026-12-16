@@ -42,3 +42,25 @@ import androidx.compose.ui.unit.dp
         Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
     }
 }
+
+/**
+ * A failure said in place (rule 48, boards VerrouillageEchec and ReglagesSauvegardeErreur): a white card framed in rust, the
+ * alert mark, what did not happen in bold, why and what stays safe; [actions] below, when the page has a way out.
+ */
+@Composable fun ErrorPanel(title: String, text: String, modifier: Modifier = Modifier, note: String? = null, actions: (@Composable ColumnScope.() -> Unit)? = null) {
+    val alert = alertTone()
+    Surface(
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest, border = androidx.compose.foundation.BorderStroke(1.5.dp, alert.vivid),
+    ) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Outlined.ErrorOutline, null, tint = alert.vivid)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                actions?.let { Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { it() } }
+            }
+        }
+    }
+}

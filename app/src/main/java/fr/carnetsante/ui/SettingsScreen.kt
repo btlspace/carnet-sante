@@ -50,20 +50,27 @@ import fr.carnetsante.health.HealthChoices
             Section("Sauvegarde et données") {
                 val today = java.time.LocalDate.now()
                 val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
-                // The state of the backup, then its action under the text (rule 25); rust only when a backup is advised (rule 1).
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Shield, null, tint = if (advice != BackupAdvice.NONE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f)) {
-                        Text(BackupPolicy.lastLabel(backup, today), style = MaterialTheme.typography.titleMedium)
-                        val changes = backup.changes
-                        val never = BackupPolicy.lastLabel(backup, today).startsWith("Aucune")
-                        Text(if (changes == 0) { if (never) "Rien à sauvegarder pour l'instant" else "Aucune modification depuis" }
-                            else "$changes modification${if (changes > 1) "s" else ""} ${if (never) "à sauvegarder" else "depuis"}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Board ReglagesSauvegardeErreur (rule 48): a backup that could not be written is said first, with a way to save elsewhere.
+                if (backup.failed) ErrorPanel("La sauvegarde n'a pas pu se faire",
+                    "L'emplacement choisi n'a pas reçu le fichier. Votre carnet est intact sur ce téléphone.",
+                    Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), note = BackupPolicy.lastSuccessLabel(backup, today)) {
+                    Button(onClick = { export = "backup" }, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Choisir un autre dossier") }
+                } else {
+                    // The state of the backup, then its action under the text (rule 25); rust only when a backup is advised (rule 1).
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Shield, null, tint = if (advice != BackupAdvice.NONE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(BackupPolicy.lastLabel(backup, today), style = MaterialTheme.typography.titleMedium)
+                            val changes = backup.changes
+                            val never = BackupPolicy.lastLabel(backup, today).startsWith("Aucune")
+                            Text(if (changes == 0) { if (never) "Rien à sauvegarder pour l'instant" else "Aucune modification depuis" }
+                                else "$changes modification${if (changes > 1) "s" else ""} ${if (never) "à sauvegarder" else "depuis"}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                }
-                Button(onClick = { export = "backup" }, enabled = !ui.busy, modifier = Modifier.padding(start = 56.dp, top = 12.dp, bottom = 14.dp).heightIn(min = 48.dp)) {
-                    Text("Sauvegarder maintenant")
+                    Button(onClick = { export = "backup" }, enabled = !ui.busy, modifier = Modifier.padding(start = 56.dp, top = 12.dp, bottom = 14.dp).heightIn(min = 48.dp)) {
+                        Text("Sauvegarder maintenant")
+                    }
                 }
                 RowDivider()
                 ActionItem(Icons.Outlined.IosShare, "Exporter", "Résumé de santé, carnet détaillé, FHIR, CSV ou ZIP", enabled = !ui.busy) { export = "" }

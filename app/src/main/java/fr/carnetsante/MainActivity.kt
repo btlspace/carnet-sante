@@ -80,7 +80,7 @@ class MainActivity : FragmentActivity() {
                 // Arrived after onStop: opening the vault now would leave it open in the background with no lock set. Asked again on return.
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) vm.unlock() else promptOnReturn = true
             }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.message(errString.toString()) }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.lockFailed(LockFailures.sentence(errorCode)) }
         })
         // Reopened from the recent apps, the activity gets its first intent again: the share or reminder was already handled then.
         val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
@@ -91,7 +91,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
             CarnetTheme(theme) {
-                CarnetApp(vm, onUnlock = ::authenticate, onPick = { type ->
+                CarnetApp(vm, onUnlock = { authenticate() }, onUnlockWithCode = { authenticate(codeOnly = true) }, onPick = { type ->
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true
                     if (type == "paperphotos") { photosPicker.launch(arrayOf("image/*")); return@CarnetApp }
@@ -137,9 +137,12 @@ class MainActivity : FragmentActivity() {
             }
         } } }
     }
-    private fun authenticate() {
+    /** [codeOnly]: the phone's code, pattern or password without the fingerprint (« Utiliser le code du téléphone »). */
+    private fun authenticate(codeOnly: Boolean = false) {
         if (authenticating) return
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        vm.lockFailed(null)
+        val authenticators = if (codeOnly) BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            else BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             vm.message("Configurez un code de verrouillage Android ou une biométrie forte dans les réglages du téléphone."); return
         }
