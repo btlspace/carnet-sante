@@ -208,6 +208,7 @@ private const val OTHER = "Autre…"
 @Composable fun PaperSendSheet(papers: List<Document>, profile: Profile, onDismiss: () -> Unit, onSend: (List<String>) -> Unit) {
     val today = remember { LocalDate.now() }
     val titles = remember(papers) { Papers.titles(papers) }
+    val files = remember(papers, profile) { Papers.fileNames(papers, profile) }
     var chosen by remember { mutableStateOf(papers.filterNot { Papers.expired(it, today) }.map { it.id }.toSet()) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
@@ -218,7 +219,7 @@ private const val OTHER = "Autre…"
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 papers.forEach { p ->
                     val title = titles[p.id] ?: p.paper
-                    val file = Papers.fileName(p, profile, title)
+                    val file = files[p.id] ?: Papers.fileName(p, profile, title)
                     CheckRow(title, p.id in chosen, { on -> chosen = if (on) chosen + p.id else chosen - p.id },
                         supporting = if (Papers.expired(p, today)) "Validité dépassée · $file" else file)
                 }

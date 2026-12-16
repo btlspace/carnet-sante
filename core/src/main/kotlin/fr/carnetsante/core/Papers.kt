@@ -44,8 +44,12 @@ object Papers {
      */
     fun split(label: String, animal: Boolean): Pair<String, String> {
         val kind = kindOf(label, animal) ?: return label.trim() to ""
-        val rest = label.trim().drop(kind.length).trim()
-        return if (Vocabulary.key(label) == Vocabulary.key(kind)) kind to "" else kind to rest
+        if (Vocabulary.key(label) == Vocabulary.key(kind)) return kind to ""
+        // The shortest start of the label that reads as the kind (spaces or accents may differ): the rest is the name.
+        val text = label.trim()
+        val end = (1..text.length).firstOrNull { Vocabulary.key(text.take(it)) == Vocabulary.key(kind) } ?: return text to ""
+        val rest = text.drop(end).trimStart { !it.isLetterOrDigit() }.trim()
+        return if (rest.isEmpty()) kind to "" else kind to rest
     }
 
     /** Whether [kind] is said in the feminine (« ajoutée le ») : every offered kind but the passport; another paper is « un papier ». */
@@ -88,9 +92,28 @@ object Papers {
     fun expired(paper: Document, today: LocalDate): Boolean =
         paper.validUntil.length == 10 && runCatching { LocalDate.parse(paper.validUntil).isBefore(today) }.getOrDefault(false)
 
-    /** The file name [paper] is sent under, from its label among the papers of its profile (see [titles]). */
-    fun fileName(state: Snapshot, paper: Document): String =
-        fileName(paper, state.profiles.find { it.id == paper.profileId }, title(state, paper))
+    /**
+     * The file name each of [papers] (one profile's, in the order of [list]) is sent under, by id: from its label (see [titles]),
+     * then numbered when two still meet (« MGEN » and « Carte mutuelle MGEN » both give « Carte mutuelle MGEN »), so that no
+     * two files of one sending share a name.
+     */
+    fun fileNames(papers: List<Document>, profile: Profile?): Map<String, String> {
+        val titles = titles(papers)
+        val taken = mutableSetOf<String>()
+        return papers.associate { p ->
+            val base = fileName(p, profile, titles.getValue(p.id)).removeSuffix(".pdf")
+            var name = base
+            var n = 2
+            while (!taken.add(Vocabulary.key(name))) name = "$base ${n++}"
+            p.id to "$name.pdf"
+        }
+    }
+
+    /** The file name [paper] is sent under among the papers of its profile (see [fileNames]). */
+    fun fileName(state: Snapshot, paper: Document): String {
+        val profile = state.profiles.find { it.id == paper.profileId }
+        return fileNames(list(state, paper.profileId), profile)[paper.id] ?: fileName(paper, profile)
+    }
 
     /**
      * The file name a paper is sent under: « Carte Vitale – Camille Martin.pdf », « Carte mutuelle MGEN – Camille Martin.pdf »

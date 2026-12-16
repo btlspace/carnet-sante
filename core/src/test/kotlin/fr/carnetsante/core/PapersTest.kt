@@ -169,4 +169,27 @@ class PapersTest {
         val restored = Archives.restore(out.toByteArray().inputStream(), "phrase secrète longue".toCharArray()) { _, b -> b.fill(0) }
         assertEquals("MGEN", restored.documents.single().paperName)
     }
+
+    @Test fun fileNamesStayUniqueOnceTheKindIsAdded() {
+        // « MGEN » gets its kind in front of it, and meets the paper named « Carte mutuelle MGEN » and an old label.
+        val both = base.putPaper(doc("a"), "Carte mutuelle", "", "2026-12-01", name = "MGEN")
+            .putPaper(doc("b"), "Carte mutuelle", "", "2026-12-02", name = "Carte mutuelle MGEN")
+            .putPaper(doc("c"), "Carte mutuelle MGEN", "", "2026-12-03")
+        val names = Papers.fileNames(Papers.list(both, "p1"), camille)
+        assertEquals(3, names.values.map { Vocabulary.key(it) }.toSet().size, names.toString())
+        assertEquals(names, both.documents.associate { it.id to Papers.fileName(both, it) })
+    }
+
+    @Test fun splitFindsTheKindWhateverItsSpacing() {
+        assertEquals("Carte mutuelle" to "MGEN", Papers.split("Carte  mutuelle MGEN", false))
+        assertEquals("Carte mutuelle" to "MGEN", Papers.split("carte mutuelle – MGEN", false))
+        assertEquals("Pièce d’identité" to "de Léo", Papers.split("Piece d'identite de Léo", false))
+    }
+
+    @Test fun anEmptyNameStaysOutOfTheJson() {
+        // Older versions read documents strictly: a document without a name must look as it did before.
+        val d = doc("v").copy(paper = "Carte Vitale")
+        assertFalse("paperName" in json.encodeToString(Document.serializer(), d))
+        assertTrue("paperName" in json.encodeToString(Document.serializer(), d.copy(paperName = "MGEN")))
+    }
 }
