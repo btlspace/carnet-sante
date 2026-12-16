@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Saisie d'une mesure, champ à corriger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 16px 0 8px;gap:4px;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.chip{height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;gap:6px}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+/* Tuiles de choix illustrées (règle 41) */
+.tg{display:grid;gap:8px}
+.tg2{grid-template-columns:repeat(2,minmax(0,1fr))}.tg3{grid-template-columns:repeat(3,minmax(0,1fr))}.tg4{grid-template-columns:repeat(4,minmax(0,1fr))}.tg5{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.s .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:88px;padding:10px 6px 8px;border:1px solid #7C8984;border-radius:14px;background:#fff;color:#14211D;font-family:inherit;font-size:13px;line-height:16px;font-weight:400;text-align:center;text-decoration:none;height:auto;white-space:normal}
+.s .tl .p{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.s .tl .gi{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.s .tl.on{border:2px solid #0B6B58;background:#D3F2E8;color:#0A4A3D;font-weight:700;padding:9px 5px 7px}
+.s .tl .k{position:absolute;top:4px;right:4px;width:16px;height:16px;border-radius:8px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center}
+.s .tl .k .gi{width:10px;height:10px;stroke-width:3.4}
+.s .tl.h{flex-direction:row;align-items:center;gap:8px;min-height:64px;padding:0 10px;text-align:left;font-size:15px;line-height:20px}
+.s .tl.h.on{padding:0 9px}
+.s .tl.h .k{top:6px;right:6px;width:18px;height:18px;border-radius:9px}
+.s .tl.h .k .gi{width:12px;height:12px;stroke-width:3}
+.s .tl small{display:block;font-size:13px;line-height:16px;font-weight:400;color:#55635E}
+.s .tg5 .tl{font-size:12px;line-height:15px;padding-left:1px;padding-right:1px}
+.s .tg5 .tl.on{padding-left:0;padding-right:0}
+.s .tl.on.warn{border-color:#B3400E;background:#FFDCCD;color:#8A2F08}
+.s .tl.warn .k{background:#B3400E}
+/* Barre d'enregistrement, collée en bas (règle 10) */
+.s .savebar{flex:none;padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;gap:8px}
+.s .savebtn{flex:1;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff !important;font-family:inherit;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+/* Ligne « Plus de détails » : replie les champs facultatifs */
+.s .more{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px 10px 16px;border:1px solid #DCE4E0;border-radius:16px;background:#fff;color:#14211D;text-decoration:none}
+.s .more .mt{display:block;font-size:16px;line-height:22px;font-weight:600;color:#0B6B58}
+.s .more .md{display:block;font-size:13px;line-height:18px;color:#55635E}
+.lab em,.f label em{font-style:normal;font-weight:400;color:#55635E}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px">
+
+  <header class="bar">
+    <a class="ib" href="Suivi.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
+    <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouvelle mesure</h1>
+  </header>
+
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 0">
+    <div class="f" role="group" aria-labelledby="lm"><span class="lab" id="lm">Mesure</span>
+      <div class="tg tg3"><button class="tl on" aria-pressed="true"><span class="p" style="background: #DF3068; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>Tension<span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl" aria-pressed="false"><span class="p" style="background: #DF3068; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>Pouls</button><button class="tl" aria-pressed="false"><span class="p" style="background: #127EEE; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>Glycémie</button><button class="tl" aria-pressed="false"><span class="p" style="background: #048E7A; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><path d="M6.5 8a2 2 0 0 0-1.9 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.93-2.5L19.4 9.5A2 2 0 0 0 17.48 8Z"/></svg></span>Poids</button><button class="tl" aria-pressed="false"><span class="p" style="background: #048E7A; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg></span>Taille</button><button class="tl" aria-pressed="false"><span class="p" style="background: #C57702; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0"/></svg></span>Température</button><button class="tl" aria-pressed="false"><span class="p" style="background: #127EEE; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg></span>Saturation</button><button class="tl" aria-pressed="false"><span class="p" style="background: #8663E6; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>Sommeil</button><button class="tl" aria-pressed="false"><span class="p" style="background: #2E9226; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.51a2 2 0 1 1-2.83-2.82l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.37-6.36a2 2 0 1 1 2.83 2.82l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/></svg></span>Séance</button></div>
+    </div>
+
+    <div class="f" role="group" aria-labelledby="lv"><span class="lab" id="lv">Tension <em>(mmHg)</em></span>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <input class="in" style="height: 64px; font-size: 24px; font-weight: 700; text-align: center" value="124" inputmode="numeric" aria-label="Systolique, le premier chiffre">
+        <span style="font-size: 24px; color: #55635E" aria-hidden="true">/</span>
+        <input class="in" style="height: 64px; font-size: 24px; font-weight: 700; text-align: center; border: 2px solid #B3400E" value="" inputmode="numeric" aria-label="Diastolique, le second chiffre" aria-invalid="true" aria-describedby="err-tension">
+      </div>
+      <span id="err-tension" role="alert" style="display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; color: #8F320A"><svg class="i" style="width: 18px; height: 18px; color: #B3400E" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>Il manque le second chiffre, par exemple 80.</span>
+    </div>
+
+    <div class="f" role="group" aria-labelledby="lq"><span class="lab" id="lq">Quand</span>
+      <div class="tg tg2"><button class="tl h on" aria-pressed="true"><span class="p" style="background: #0B6B58; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span>Maintenant<small>14:20</small></span><span class="k"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #697873; color: #fff"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg></span><span>Autre moment<small>Date et heure</small></span></button></div>
+    </div>
+
+    <div class="f"><label for="com">Commentaire <em>(facultatif)</em></label>
+      <input class="in" id="com" placeholder="Après le repas, au repos…">
+    </div>
+  </div>
+  <div style="flex: 1; min-height: 24px"></div>
+  <div class="savebar">
+    <a class="savebtn" href="Suivi.dc.html">Enregistrer</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

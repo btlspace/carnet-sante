@@ -175,7 +175,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
                 SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
                     onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
             }
-            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }, warning = { vm.intakeWarning(it, e.id) }) { vm.saveEntry(it, e); editing = null }
             Category.FEEDING, Category.DIAPER -> VaultBabyForm(e, e.category, e.profileId, ui, vm, onClose = { editing = null })
             else -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
         }
@@ -195,7 +195,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); sleepNote = false
         }
     }
-    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
+    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }, warning = { vm.intakeWarning(it, null) }) { vm.saveEntry(it); newIntake = false }
     if (exporting) ExportMenu(ui, vm, { exporting = false }, onQr = vm::openQrSummary)
 }
 

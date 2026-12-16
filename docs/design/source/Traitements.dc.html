@@ -12,7 +12,7 @@
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
-.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .s *{box-sizing:border-box}
 .s>*{flex-shrink:0}
 .s button{font:inherit;color:inherit}
@@ -22,50 +22,81 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
 .t{font-size:16px;font-weight:600;line-height:22px}
 .d{font-size:13px;line-height:18px;color:#55635E}
-.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:20px 24px 8px}
-.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;background:#D6EEE7;color:#0A4A3D;font-size:13px;font-weight:600}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:20px 24px 8px}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;background:#B9ECDD;color:#0A4A3D;font-size:13px;font-weight:600}
 .kv{display:flex;gap:20px;margin-top:12px;padding-top:12px;border-top:1px solid #E9EFEC}
 .kv span{display:block}
 .kv b{font-size:15px;font-weight:600}
+.tc{display:block;margin:0 16px;padding:16px}
+.tc+.tc{margin-top:12px}
+.lead{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.lead .i{width:26px;height:26px}
+.now{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid #E9EFEC}
+.mo{width:32px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.mo .i{width:20px;height:20px}
+.st{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:14px;font-size:13px;font-weight:700;flex:none}
+.bt{display:flex;gap:8px;margin-top:12px}
+.bt button{flex:1;height:48px;border-radius:24px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;padding:0}
+.stock{margin-top:14px;padding:12px;border-radius:16px}
+.stock .g{height:8px;border-radius:4px;margin-top:10px;overflow:hidden}
+.stock .g i{display:block;height:100%;border-radius:4px}
+.old{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;min-height:68px}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 844px">
+<div class="s" style="width: 390px; height: 990px">
 
   <header class="bar">
     <a class="ib" href="Carnet.dc.html" aria-label="Retour au carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
     <div style="flex: 1; min-width: 0">
       <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Traitements</h1>
-      <div class="d">1 en cours · 1 terminé</div>
+      <div class="d">2 en cours · 1 terminé</div>
     </div>
-    <a class="ib" href="SaisieTraitement.dc.html" aria-label="Ajouter un traitement"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a>
   </header>
 
-  <h2 class="sec" style="padding-top: 8px">En cours</h2>
-  <a class="card" href="SaisieTraitement.dc.html" style="display: block; margin: 0 16px; padding: 16px">
-    <span style="display: flex; align-items: flex-start; gap: 8px">
-      <span style="flex: 1"><span style="display: block; font-size: 20px; line-height: 26px; font-weight: 700">Lévothyroxine 75 µg</span><span style="display: block; font-size: 15px; line-height: 22px; margin-top: 2px">1 comprimé, le matin</span></span>
-      <span class="tag">En cours</span>
+  <h2 class="sec" style="padding-top: 8px">En cours · 2</h2>
+  <section class="card tc" aria-label="Lévothyrox 75 µg, en cours">
+    <a href="Medicament.dc.html" style="display: block" aria-label="Ouvrir la page de Lévothyrox 75 µg">
+    <span style="display: flex; align-items: flex-start; gap: 12px">
+      <span class="lead" style="background: #8663E6"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.500 20.500 10-10a4.950 4.950 0 1 0-7-7l-10 10a4.950 4.950 0 1 0 7 7Z"/><path d="m8.500 8.500 7 7"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 18px; line-height: 24px; font-weight: 700">Lévothyrox 75 µg</span><span style="display: block; font-size: 15px; line-height: 20px; margin-top: 2px">1 comprimé, le matin</span><span class="d" style="display: block; margin-top: 2px">Depuis nov. 2024</span></span>
+      <span class="tag"><svg class="i" style="width: 14px; height: 14px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z" fill="currentColor"/></svg>En cours</span>
     </span>
-    <span class="kv">
-      <span><span class="d">Depuis</span><b>1 nov. 2024</b></span>
-      <span><span class="d">Durée</span><b>2 ans</b></span>
-      <span><span class="d">Voie</span><b>Orale</b></span>
+    </a>
+    <div class="now"><span class="mo" style="background: #C57702"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M6.300 17.700l-1.400 1.400M19.100 4.900l-1.400 1.400"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px; line-height: 20px">Aujourd'hui à 8:00</span><span class="d" style="display: block">1 comprimé</span></span><span class="st" style="background: #0B6B58; color: #fff">À confirmer</span></div>
+    <div class="bt" role="group" aria-label="Lévothyrox 75 µg, prise de 8:00"><button style="border: 0; background: #0B6B58; color: #fff"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Pris</button><button style="border: 1px solid #7C8984; background: #fff"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Pas pris</button></div>
+    <div class="stock" style="background: #FFDCCD" role="group" aria-label="Stock bas : 6 comprimés sur 30, environ 3 jours">
+      <div style="display: flex; align-items: center; gap: 10px"><span class="mo" style="background: #D45003"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></svg></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; line-height: 20px; font-weight: 700; color: #8F320A">Stock bas</span><span style="display: block; font-size: 13px; line-height: 18px; color: #8F320A">6 comprimés · environ 3 jours</span></span></div>
+      <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px"><div class="g" style="background: #fff; flex: 1; margin-top: 0" aria-hidden="true"><i style="width: 20%; background: #D45003"></i></div><a href="Medicament.dc.html" style="height: 40px; padding: 0 14px 0 10px; border-radius: 20px; background: #fff; color: #8F320A; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 4px; flex: none"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nouvelle boîte</a></div>
+    </div>
+  </section>
+  <section class="card tc" aria-label="Vitamine D, en cours">
+    <a href="Medicament.dc.html" style="display: block" aria-label="Ouvrir la page de Vitamine D">
+    <span style="display: flex; align-items: flex-start; gap: 12px">
+      <span class="lead" style="background: #8663E6"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 18px; line-height: 24px; font-weight: 700">Vitamine D</span><span style="display: block; font-size: 15px; line-height: 20px; margin-top: 2px">2 gouttes, le soir</span><span class="d" style="display: block; margin-top: 2px">Depuis oct. 2026</span></span>
+      <span class="tag"><svg class="i" style="width: 14px; height: 14px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z" fill="currentColor"/></svg>En cours</span>
     </span>
-    <span style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #FCEBE1; color: #8F320A; font-size: 14px; font-weight: 600"><svg class="i" style="width: 18px; height: 18px; color: #B3400E" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>Stock bas · 6 comprimés restants · environ 3 jours</span>
-  </a>
+    </a>
+    <div class="now"><span class="mo" style="background: #8663E6"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px; line-height: 20px">Aujourd'hui à 20:00</span><span class="d" style="display: block">2 gouttes</span></span><span class="st" style="background: #B9ECDD; color: #0A4A3D">À venir</span></div>
+    <div class="stock" style="background: #EEF2F0" role="group" aria-label="Stock : environ 40 jours">
+      <div style="display: flex; align-items: center; gap: 10px"><span class="mo" style="background: #DCE3E0; color: #3F4946"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></svg></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; line-height: 20px; font-weight: 600">Stock</span><span class="d" style="display: block">1 flacon entamé · environ 40 jours</span></span></div>
+      <div class="g" style="background: #DCE3E0" aria-hidden="true"><i style="width: 65%; background: #0B6B58"></i></div>
+    </div>
+  </section>
 
-  <h2 class="sec">Terminés ou arrêtés</h2>
-  <a class="card" href="Medicament.dc.html" style="display: block; margin: 0 16px; padding: 14px 16px">
-    <span style="display: flex; align-items: flex-start; gap: 8px">
-      <span style="flex: 1"><span class="t" style="display: block">Amoxicilline 1 g</span><span class="d" style="display: block; margin-top: 2px">1 comprimé, matin et soir · févr. 2026</span></span>
-      <span class="tag" style="background: #EAF1EE; color: #14211D">Terminé</span>
-    </span>
-  </a>
+  <h2 class="sec">Terminés ou arrêtés · 1</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Traitements terminés ou arrêtés">
+    <a class="old" href="Medicament.dc.html"><span class="lead" style="width: 40px; height: 40px; background: #697873"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.500 20.500 10-10a4.950 4.950 0 1 0-7-7l-10 10a4.950 4.950 0 1 0 7 7Z"/><path d="m8.500 8.500 7 7"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; color: #3F4946">Amoxicilline 1 g</span><span class="d" style="display: block">Févr. 2026 · 7 jours</span></span><span class="tag" style="background: #DCE3E0; color: #3F4946"><svg class="i" style="width: 14px; height: 14px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Terminé</span></a>
+  </section>
 
-  <p class="d" style="margin: 20px 24px 0">Ces informations sont celles que vous avez saisies. Elles ne remplacent pas votre ordonnance.</p>
+  <p class="d" style="margin: 16px 24px 0">Ces informations sont celles que vous avez saisies. Elles ne remplacent pas votre ordonnance.</p>
+  <div style="height: 96px" aria-hidden="true"></div>
+  <a href="SaisieTraitement.dc.html" aria-label="Ajouter un traitement" style="position: absolute; right: 16px; bottom: 24px; height: 56px; padding: 0 20px 0 16px; border-radius: 16px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 16px rgba(11,107,88,.28)">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter
+  </a>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":990}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};

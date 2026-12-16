@@ -1,9 +1,14 @@
 package fr.carnetsante.storage
 
 import android.content.Context
+import fr.carnetsante.DemoLimits
 import fr.carnetsante.core.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,24 +16,53 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 
-/** [demo]: the vault of the demo carnet (mockup rule 29), never synchronised, exported or backed up. */
+/**
+ * [demo]: the vault of the demo carnet (mockup rule 29), never synchronised, exported or backed up: it refuses any share.
+ *
+ * Every write goes through [commit], which records the ops of each shared profile it touches ([ShareLocal.recordAll]) and
+ * stores them with the rows in one transaction, so no screen knows about sync.
+ */
 class VaultRepository(private val context: Context, val root: File, master: ByteArray, val demo: Boolean = false) {
+    companion object {
+        /** The error of a shared profile whose `share` row cannot be read on this phone. */
+        const val UNREADABLE_SHARE = "Le partage de ce profil est illisible sur ce téléphone : quittez-le, supprimez la copie du profil sur ce téléphone, puis rejoignez le partage avec une nouvelle invitation."
+    }
     private val dbKey = Crypto.derive(master, "database")
     private val fileKey = Crypto.derive(master, "documents")
     private var database: VaultDatabase? = null
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(Snapshot())
     val state = mutableState.asStateFlow()
+    /** The shares of the vault by profile id; read and replaced under [mutex] only. */
+    private var shares: Map<String, ShareState> = emptyMap()
+    /**
+     * The profiles whose `share` row could not be read at [open]: the vault opens anyway, the other shares sync, and this one shows
+     * [UNREADABLE_SHARE] as its error until it is left ([removeShare]) or shared again. Under [mutex] only.
+     */
+    private var unreadableShares: Set<String> = emptySet()
+    private val mutableShareWrites = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** The id of each shared profile whose share gained pending ops by a local write (the sync pushes them soon after). */
+    val shareWrites: SharedFlow<String> = mutableShareWrites.asSharedFlow()
 
     suspend fun open() = withContext(Dispatchers.IO) { mutex.withLock {
         root.mkdirs(); File(root, "documents").mkdirs()
         val db = VaultDatabase.create(context, File(root, "vault.db").absolutePath, dbKey)
-        try { mutableState.value = db.read(); database = db; cleanOrphans() } catch (e: Exception) { db.close(); throw e }
+        try {
+            mutableState.value = db.read()
+            val stored = if (demo) StoredShares(emptyMap(), emptySet()) else db.shares()
+            // A share a write could not record in stays out of sync until it is left (see ShareStatus.damaged).
+            val damaged = stored.readable.filterValues { it.status.damaged }.keys
+            shares = stored.readable - damaged; unreadableShares = stored.unreadable + damaged
+            database = db; cleanOrphans()
+        } catch (e: Exception) { db.close(); throw e }
     } }
     suspend fun update(transform: (Snapshot) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
-        val next = transform(mutableState.value).validate()
-        db.write(mutableState.value, next); mutableState.value = next; cleanOrphans()
+        val current = mutableState.value
+        val next = transform(current).validate()
+        // A write that changes nothing keeps the current instance: a sync's compare-and-set (same instance) must not fail for it.
+        if (next != current) commit(db, current, next)
+        cleanOrphans()
     } }
     suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database)
@@ -37,7 +71,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             val bytes = preview.binaries.values.first { Crypto.sha256(it) == d.sha256 }
             writeDocument(d.id, bytes)
         }
-        db.write(mutableState.value, next); mutableState.value = next; cleanOrphans()
+        commit(db, mutableState.value, next); cleanOrphans()
     } }
     suspend fun addPdf(profileId: String, input: ClinicalInput, filename: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database); checkPdf(bytes)
@@ -49,7 +83,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val entry = documentEntry.copy(category = input.category, attachmentIds = listOf(doc.id), resource = kotlinx.serialization.json.JsonObject(documentEntry.resource + ("type" to kotlinx.serialization.json.buildJsonObject { put("text", kotlinx.serialization.json.JsonPrimitive(input.category.label)) })))
         if (prior == null) writeDocument(doc.id, bytes)
         val next = state.copy(entries = state.entries + entry, documents = if (prior == null) state.documents + doc else state.documents).validate()
-        db.write(state, next); mutableState.value = next
+        commit(db, state, next)
     } }
     /**
      * Stores [entry] in one transaction with the PDFs of [pdfs] (name, clear bytes) encrypted and appended to its attachments,
@@ -68,7 +102,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                     ?: Document(profileId = entry.profileId, name = name.take(150), sha256 = hash, size = bytes.size.toLong()).also { writeDocument(it.id, bytes) }
             }
             val next = state.putEntry(entry, attached, dossierIds, relatedTo)
-            db.write(state, next); mutableState.value = next
+            commit(db, state, next)
         } finally { cleanOrphans() }
     } }
     /**
@@ -84,7 +118,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         try {
             writeDocument(doc.id, bytes)
             val next = state.putPaper(doc, label, validUntil, today)
-            db.write(state, next); mutableState.value = next
+            commit(db, state, next)
         } finally { cleanOrphans() }
     } }
     suspend fun readDocument(id: String, profileId: String): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
@@ -99,17 +133,140 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         checkNotNull(database) { "Coffre verrouillé." }
         Archives.backup(mutableState.value, { d -> decryptDocument(d) }, password, out)
     } }
-    /** Fills this new vault from [load], which hands over each verified document as it is read; each one is written, then wiped. */
+    /**
+     * Fills this new vault from [load], which hands over each verified document as it is read; each one is written, then wiped. Its
+     * Health Connect records are taken as imported by this phone ([VaultDatabase.writeRestored]).
+     */
     suspend fun stageFrom(load: (onDocument: (Document, ByteArray) -> Unit) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database)
         val snapshot = load { d, bytes -> try { writeDocument(d.id, bytes) } finally { bytes.fill(0) } }.validate()
-        database!!.write(snapshot); mutableState.value = snapshot
+        database!!.writeRestored(snapshot); mutableState.value = snapshot
+    } }
+    /**
+     * The source keys of the Health Connect records of [profileId] that this phone imported itself ([HealthImportedRow]): local to
+     * this phone, never in a share, a backup or an export.
+     */
+    suspend fun healthImported(profileId: String): Set<String> = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        db.dao().healthImported(profileId).toHashSet()
+    } }
+    /** Marks [sourceKeys] as Health Connect records of [profileId] that this phone imported itself (see [healthImported]). */
+    suspend fun markHealthImported(profileId: String, sourceKeys: Collection<String>) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        if (sourceKeys.isNotEmpty()) db.dao().addHealthImported(sourceKeys.distinct().map { HealthImportedRow(profileId, it) })
+    } }
+    /**
+     * The vault and the share of [profileId], or null when that profile is not shared. A share whose row could not be read throws
+     * [IllegalStateException] with [UNREADABLE_SHARE], which the runner stores as that profile's error.
+     */
+    suspend fun shareView(profileId: String): ShareView? = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        if (profileId in unreadableShares) throw IllegalStateException(UNREADABLE_SHARE)
+        shares[profileId]?.let { ShareView(mutableState.value, it) }
+    } }
+    /** The ids of the shared profiles, those whose share is unreadable included (none in the demo). */
+    suspend fun sharedProfiles(): List<String> = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        shares.keys.toList() + unreadableShares.filter { it !in shares }
+    } }
+    /** True when this phone holds the encrypted file of a document of hash [sha256]. */
+    suspend fun hasPiece(sha256: String): Boolean = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        mutableState.value.documents.any { it.sha256 == sha256 && documentFile(it.id).exists() }
+    } }
+    /** The clear bytes of [doc]'s PDF, checked against its size and hash. */
+    suspend fun readDocument(doc: Document): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }; decryptDocument(doc)
+    } }
+    /**
+     * Compare-and-set of a sync ([ShareVault.commit]): only when the vault state is still [baseState] (the same instance) and the
+     * stored meta of the profile of [share] is still [baseMeta] (null: no share yet), writes the files of [pieces] (clear bytes, by
+     * document id or by hash), [state] and [share] in one transaction, and returns true; otherwise writes nothing and returns false.
+     * The ops of [state] are not recorded in [share] (they come from the store, or are already in its meta); the other shares record
+     * what [state] changes in their scope (a family card both profiles cite), as for a local write. A new document with no piece
+     * gets a copy of the file of a document of the same hash already here. Refused in the demo.
+     */
+    suspend fun commitShare(baseState: Snapshot, baseMeta: ShareMeta?, state: Snapshot, pieces: Map<String, ByteArray>, share: ShareState): Boolean =
+        withContext(Dispatchers.IO) { mutex.withLock {
+            if (demo) throw IllegalStateException(DemoLimits.SHARE)
+            val db = checkNotNull(database) { "Coffre verrouillé." }
+            val profileId = share.meta.profileId
+            if (mutableState.value !== baseState || shares[profileId]?.meta != baseMeta) return@withLock false
+            val next = state.validate()
+            require(next.profiles.any { it.id == profileId }) { "Profil introuvable." }
+            try {
+                writePieces(baseState, next, pieces)
+                val others = shares - profileId
+                val failed = HashSet<String>()
+                val recorded = if (baseState === next) others else ShareLocal.recordAll(baseState, next, others, failed)
+                val changed = recorded.values.filter { it !== others[it.meta.profileId] }
+                val damaged = failed.map { others.getValue(it).let { s -> s.copy(status = s.status.copy(damaged = true)) } }
+                db.write(baseState, next, changed + damaged + share, others.keys.filter { it !in recorded && it !in failed } + goneUnreadable(next))
+                mutableState.value = next; shares = recorded + (profileId to share)
+                unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet() + failed
+                changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
+            } finally { cleanOrphans() }
+            true
+        } }
+    /** Replaces the share of [profileId] by [update] of it, if there is one. */
+    suspend fun updateShare(profileId: String, update: (ShareState) -> ShareState) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        val current = shares[profileId] ?: return@withLock
+        val next = update(current)
+        require(next.meta.profileId == profileId)
+        db.write(mutableState.value, mutableState.value, listOf(next), emptyList()); shares = shares + (profileId to next)
+    } }
+    /** Forgets the share of [profileId], even an unreadable one: the profile stays and nothing is written to the store. */
+    suspend fun removeShare(profileId: String) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        if (profileId !in shares && profileId !in unreadableShares) return@withLock
+        db.write(mutableState.value, mutableState.value, emptyList(), listOf(profileId))
+        shares = shares - profileId; unreadableShares = unreadableShares - profileId
     } }
     suspend fun close() = withContext(Dispatchers.IO + NonCancellable) { mutex.withLock {
-        database?.close(); database = null; mutableState.value = Snapshot(); dbKey.fill(0); fileKey.fill(0)
+        database?.close(); database = null; mutableState.value = Snapshot(); shares = emptyMap(); unreadableShares = emptySet(); dbKey.fill(0); fileKey.fill(0)
     } }
+    /** The unreadable shares whose profile is no longer in [next]: their rows go with the profile. The caller holds [mutex]. */
+    private fun goneUnreadable(next: Snapshot): List<String> =
+        if (unreadableShares.isEmpty()) emptyList() else unreadableShares.filter { id -> next.profiles.none { it.id == id } }
+    /**
+     * Writes [next] over [old] (the current state) and, in the same transaction, the ops it makes in each share (never in the demo);
+     * a share whose profile is gone is removed, and a share that cannot record its ops is stored [ShareStatus.damaged] and treated
+     * as unreadable from then on (the write goes through). The caller holds [mutex].
+     */
+    private suspend fun commit(db: VaultDatabase, old: Snapshot, next: Snapshot) {
+        // A share that cannot record its ops does not fail the write: it is marked damaged and reads as unreadable until left.
+        val failed = HashSet<String>()
+        val recorded = if (demo || old === next) shares else ShareLocal.recordAll(old, next, shares, failed)
+        val changed = recorded.values.filter { it !== shares[it.meta.profileId] }
+        val damaged = failed.map { shares.getValue(it).let { s -> s.copy(status = s.status.copy(damaged = true)) } }
+        val gone = goneUnreadable(next)
+        db.write(old, next, changed + damaged, shares.keys.filter { it !in recorded && it !in failed } + gone)
+        mutableState.value = next; shares = recorded; unreadableShares = unreadableShares - gone.toSet() + failed
+        changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
+    }
+    /**
+     * Writes the file of each document of [next] that needs one: its piece in [pieces] (by document id, or by hash), else, for a
+     * document new since [old], the bytes of a document of the same hash already here. The caller holds [mutex] and cleans orphans.
+     */
+    private fun writePieces(old: Snapshot, next: Snapshot, pieces: Map<String, ByteArray>) {
+        val known = old.documents.mapTo(HashSet()) { it.id }
+        val written = ArrayList<Document>()
+        for (doc in next.documents) {
+            val given = pieces[doc.id] ?: pieces[doc.sha256]
+            if (given == null && (doc.id in known || documentFile(doc.id).exists())) continue
+            val twin = if (given == null) (old.documents + written).firstOrNull { it.sha256 == doc.sha256 && it.size == doc.size && documentFile(it.id).exists() } else null
+            val bytes = given ?: twin?.let(::decryptDocument) ?: throw IllegalStateException("Pièce jointe absente du stockage.")
+            try {
+                if (Crypto.sha256(bytes) != doc.sha256 || bytes.size.toLong() != doc.size) throw IllegalArgumentException("Pièce jointe corrompue.")
+                writeDocument(doc.id, bytes); written += doc
+            } finally { if (given == null) bytes.fill(0) }
+        }
+    }
+    private fun documentFile(id: String) = File(root, "documents/$id.enc")
     /** Clear bytes of [document], checked against its size and hash. The caller holds [mutex] (it is not reentrant). */
     private fun decryptDocument(document: Document): ByteArray {
+        require(document.id.matches(Regex("[A-Za-z0-9.-]{1,64}")))
         val bytes = Crypto.decrypt(fileKey, File(root, "documents/${document.id}.enc").readBytes(), "document/${document.id}")
         if (Crypto.sha256(bytes) != document.sha256 || bytes.size.toLong() != document.size) { bytes.fill(0); throw IllegalArgumentException("Pièce jointe corrompue.") }
         return bytes

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi des pas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F2BD7C;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6F4100;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#2E9226;color:#fff}
+.st.ok .i{stroke-width:2.4}
+.st.rdv{background:#C57702;color:#fff}
+.st.book{background:#fff;border:2px dashed #C57702;color:#C57702}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+
+.alert{background:#FFDCCD;border-radius:20px;margin:0 16px}
+.alert .d{color:#5C3A2A}
+.pill{height:48px;padding:0 16px;border-radius:24px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
+.lv{display:block;font-size:20px;line-height:26px;font-weight:700;white-space:nowrap}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;height:108px;padding:14px 4px 0;font-size:13px;font-weight:600;line-height:16px;text-align:center;white-space:nowrap}
+.add span.c{width:44px;height:44px;border-radius:22px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.add .u{font-size:12px;line-height:14px;font-weight:500;color:#55635E;margin-top:-4px}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+.f label em{font-style:normal;font-weight:400;color:#55635E}
+.chip{min-height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.opt{min-height:48px;padding:0 8px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.opt.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.vols .opt{font-size:14px;gap:3px;padding:0 2px;border-radius:24px}
+.vols .ck{width:16px;height:16px}
+.step{display:flex;align-items:center;gap:12px}
+.step .ib{width:56px;height:56px;border-radius:28px;border:1px solid #7C8984;background:#fff}
+.s .qty{width:112px;height:64px;border:1px solid #7C8984;border-radius:12px;background:#fff;text-align:center;font-size:32px;font-weight:700;letter-spacing:-0.01em}
+.unit{font-size:18px;font-weight:600;line-height:24px}
+.suf{position:relative}
+.s .suf .in{padding-right:52px;font-weight:600}
+.suf span{position:absolute;right:14px;top:0;height:52px;display:flex;align-items:center;font-size:15px;color:#55635E}
+.run{margin:12px 16px 0;border-radius:24px;background:#D3F2E8;border:2px solid #0B6B58;color:#14211D;padding:8px 10px 10px}
+.run .d{color:#33423D}
+.run .rb{height:48px;border-radius:24px;border:1px solid #0B6B58;background:none;color:#0A4A3D;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.run .rb.main{background:#0B6B58;color:#fff;border-color:#0B6B58;padding:0 18px}
+.s .sw{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:8px 2px 6px;border:1px solid transparent;border-radius:14px;background:none;font-size:12px;line-height:15px;font-weight:500;text-align:center}
+.s .sw i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:18px;border:1px solid rgba(20,33,29,.28);flex:none}
+.s .sw.on{border-color:#0B6B58;background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#E9EFEC;font-size:14px;line-height:20px}
+.ph{width:88px;height:88px;border-radius:12px;background:#DDE4E0;display:flex;align-items:center;justify-content:center;color:#55635E;flex:none;position:relative}
+.side{flex:1;min-width:0;border-radius:20px;border:1px solid #C3CEC9;background:#fff;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;height:168px;justify-content:space-between}
+.side.on{border:2px solid #0B6B58;background:#D3F2E8;padding:15px 7px 13px}
+.side .st2{min-height:24px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600}
+.big{font-weight:700;letter-spacing:-0.02em}
+.annex{padding:16px 16px 20px;background:#E4EAE7;border-top:1px dashed #7C8984;display:flex;flex-direction:column;gap:12px}
+.annex h2{margin:0;font-size:13px;line-height:18px;font-weight:600;color:#55635E}
+.fct{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 16px}
+.fct+.fct{border-top:1px solid #E9EFEC}
+.fct .kv{font-size:20px;line-height:26px;font-weight:700;white-space:nowrap;text-align:right}
+.fct .kv small{font-size:14px;font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:16px;color:#55635E}
+.lg span{display:flex;align-items:center;gap:6px}
+svg text{font-family:'Figtree',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.dh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px 8px;font-size:14px;line-height:20px;font-weight:700}
+.dh span{font-size:13px;font-weight:400;color:#55635E}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;border-top:1px solid #E9EFEC}
+.lrow .tm{width:42px;flex:none;font-size:15px;line-height:20px;font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;border:1px solid rgba(20,33,29,.28);vertical-align:-1px;margin-right:6px}
+.peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek .i{width:16px;height:16px;stroke-width:2.2}
+.quiet{min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:#55635E;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+.hc{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.big{display:block;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0}
+.big small{font-size:16px;font-weight:600}
+.info{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#E1EAE6;font-size:14px;line-height:20px}
+.sd{width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.sd .i{width:14px;height:14px;stroke-width:3}
+.sd.ok{background:#2E9226}
+.sd.no{background:#697873}
+.leg{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:18px;color:#3F4946;padding:4px 4px 0}
+.leg span{display:flex;align-items:center;gap:8px}
+.lr{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 16px}
+.lr+.lr,.dh+.lr,.lr+.dh{border-top:1px solid #E9EFEC}
+.tg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;background:#FFDCCD;color:#8F320A;font-size:13px;font-weight:600;flex:none}
+.tg .i{width:14px;height:14px;stroke-width:2.4}
+.src{margin:12px 24px 0}
+svg text{font-size:12px;fill:#55635E}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1090px">
+
+  <header class="bar" style="padding: 0 8px">
+    <a class="ib" href="Suivi.dc.html" aria-label="Retour au suivi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Pas</h1>
+      <div class="d">Camille · comptés par Samsung Health</div>
+    </div>
+  </header>
+
+  <div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 4px">
+    <div class="seg" role="group" aria-label="Période"><button class="on" aria-pressed="true"><svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Semaine</button><button aria-pressed="false">Mois</button><button aria-pressed="false">Année</button></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin: 0 -8px">
+      <button class="ib" aria-label="Période précédente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span class="t" style="font-size: 15px">Du jeu. 26 nov. au mer. 2 déc.</span>
+      <button class="ib" aria-label="Période suivante"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+  </div>
+
+  <section class="card" style="margin: 8px 16px 0; padding: 16px" aria-label="Pas, aujourd'hui et sur 7 jours">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="hc" style="background: #2E9226"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="d" style="display: block">Aujourd'hui, à 14:20</span><span class="big">6 240 <small>pas</small></span></span>
+
+    </div>
+    <div style="margin: 14px -4px 0"><svg viewBox="0 0 326 176" style="width: 100%; height: auto; display: block" role="img" aria-label="Pas des sept derniers jours : de 4 860 samedi à 11 240 dimanche, 6 240 aujourd'hui."><path d="M8 150H318" stroke="#DCE4E0" stroke-width="1"/><path d="M8 74.1H318" stroke="#697873" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="16" y="92.1" width="30" height="57.9" rx="6" fill="#BBEDC1"/><text x="31.0" y="86.1" text-anchor="middle" style="fill: #14211D; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round">5 430</text><text x="31.0" y="168" text-anchor="middle">jeu.</text><rect x="60" y="52.7" width="30" height="97.3" rx="6" fill="#BBEDC1"/><text x="75.0" y="46.7" text-anchor="middle" style="fill: #14211D; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round">9 120</text><text x="75.0" y="168" text-anchor="middle">ven.</text><rect x="104" y="98.2" width="30" height="51.8" rx="6" fill="#BBEDC1"/><text x="119.0" y="92.2" text-anchor="middle" style="fill: #14211D; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round">4 860</text><text x="119.0" y="168" text-anchor="middle">sam.</text><rect x="148" y="30.1" width="30" height="119.9" rx="6" fill="#BBEDC1"/><text x="163.0" y="24.1" text-anchor="middle" style="fill: #14211D; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round">11 240</text><text x="163.0" y="168" text-anchor="middle">dim.</text><rect x="192" y="85.8" width="30" height="64.2" rx="6" fill="#BBEDC1"/><text x="207.0" y="79.8" text-anchor="middle" style="fill: #14211D; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round">6 020</text><text x="207.0" y="168" text-anchor="middle">lun.</text><rect x="236" y="76.1" width="30" height="73.9" rx="6" fill="#BBEDC1"/><text x="251.0" y="70.1" text-anchor="middle" style="fill: #14211D; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round">6 930</text><text x="251.0" y="168" text-anchor="middle">mar.</text><rect x="280" y="83.4" width="30" height="66.6" rx="6" fill="#2E9226"/><text x="295.0" y="77.4" text-anchor="middle" style="fill: #14211D; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round">6 240</text><text x="295.0" y="168" text-anchor="middle" style="fill: #14211D; font-weight: 700">auj.</text></svg></div>
+    <div class="leg"><span><i style="width: 20px; height: 0; border-top: 2px dashed #697873; flex: none"></i>Moyenne sur 7 jours : 7 120 pas</span></div>
+  </section>
+
+  <h2 class="sec">Par jour</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Pas par jour">
+    <a class="lr" href="#"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Aujourd'hui</span><span class="d" style="display: block">4,4 km</span></span><span class="v">6 240</span></a>
+    <a class="lr" href="#"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Hier · mar. 1 déc.</span><span class="d" style="display: block">4,9 km</span></span><span class="v">6 930</span></a>
+    <a class="lr" href="#"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Lun. 30 nov.</span><span class="d" style="display: block">4,2 km</span></span><span class="v">6 020</span></a>
+    <a class="lr" href="SuiviSeances.dc.html"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Dim. 29 nov.</span><span class="d" style="display: block">8,1 km · dont une course à pied de 45 min</span></span><span class="v">11 240</span></a>
+    <a class="lr" href="#"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Sam. 28 nov.</span><span class="d" style="display: block">3,4 km</span></span><span class="v">4 860</span></a>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="#">Voir les jours précédents</a></div>
+  </section>
+
+  <h2 class="sec">Source</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Source des pas">
+    <a class="lr" href="Reglages.dc.html"><span class="chipi" style="background: #BBEDC1; color: #035E23"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Health Connect</span><span class="d" style="display: block">Samsung Health · dernier échange à 9:12</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </section>
+  <p class="d src">Les pas sont lus depuis Health Connect. Ils ne se saisissent pas à la main.</p>
+  <div style="height: 24px" aria-hidden="true"></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1090}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

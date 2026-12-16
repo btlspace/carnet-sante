@@ -15,6 +15,14 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
 @Entity(tableName = "links", primaryKeys = ["dossierId", "entryId"]) data class LinkRow(val dossierId: String, val entryId: String)
 @Entity(tableName = "directory", indices = [Index("profileId")]) data class DirectoryRow(@PrimaryKey val id: String, val profileId: String, val payload: String)
 @Entity(tableName = "settings") data class SettingsRow(@PrimaryKey val id: Int = 1, val sync: String, val deletes: String)
+/**
+ * A Health Connect record of [profileId] that this phone imported itself, by its source key (the record id): local only, never in a
+ * share, a backup or an export. The full-read sweep deactivates only these, so that in a shared profile a phone never deactivates
+ * what another phone's Health Connect imported.
+ */
+@Entity(tableName = "health_imported", primaryKeys = ["profileId", "sourceKey"]) data class HealthImportedRow(val profileId: String, val sourceKey: String)
+/** The local state of one shared profile ([ShareState] as JSON, transport config included): never in backups or exports. */
+@Entity(tableName = "share") data class ShareRow(@PrimaryKey val profileId: String, val payload: String /* ShareState JSON */)
 
 @Dao interface VaultDao {
     @Query("SELECT * FROM profiles") suspend fun profiles(): List<ProfileRow>
@@ -49,8 +57,20 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("DELETE FROM dossiers WHERE id IN (:ids)") suspend fun deleteDossiers(ids: List<String>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDirectory(rows: List<DirectoryRow>)
     @Query("DELETE FROM directory WHERE id IN (:ids)") suspend fun deleteDirectory(ids: List<String>)
+    @Query("SELECT sourceKey FROM health_imported WHERE profileId = :profileId") suspend fun healthImported(profileId: String): List<String>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addHealthImported(rows: List<HealthImportedRow>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertShares(rows: List<ShareRow>)
+    @Query("DELETE FROM share WHERE profileId IN (:ids)") suspend fun deleteShares(ids: List<String>)
+    /** Ids of the shares, and the length in characters of each payload, read without the payload (it may exceed a cursor window). */
+    @Query("SELECT profileId, length(payload) AS size FROM share") suspend fun shareSizes(): List<ShareSize>
+    /** [count] characters of [profileId]'s payload from [start] (1-based). */
+    @Query("SELECT substr(payload, :start, :count) FROM share WHERE profileId = :profileId") suspend fun sharePart(profileId: String, start: Int, count: Int): String
 }
-@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class], version = 2, exportSchema = false)
+/** The shares read from the `share` table: the [readable] ones by profile id, and the profile ids whose row could not be decoded. */
+data class StoredShares(val readable: Map<String, ShareState>, val unreadable: Set<String>)
+/** A share's id and the length of its payload. */
+data class ShareSize(val profileId: String, val size: Int)
+@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class, ShareRow::class, HealthImportedRow::class], version = 4, exportSchema = false)
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun dao(): VaultDao
     companion object {
@@ -61,11 +81,31 @@ abstract class VaultDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_directory_profileId` ON `directory` (`profileId`)")
             }
         }
+        /** Version 3: the shared profiles (one [ShareState] per profile; no share yet). */
+        val ADD_SHARE = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `share` (`profileId` TEXT NOT NULL, `payload` TEXT NOT NULL, PRIMARY KEY(`profileId`))")
+            }
+        }
+        /**
+         * Version 4: the Health Connect records this phone imported ([HealthImportedRow]). Until now the sweep took every Health
+         * Connect entry for this phone's: the records of the profiles that are not shared are marked, which keeps that behaviour for
+         * them (`daily:` summaries are never swept and are left out).
+         */
+        val ADD_HEALTH_IMPORTED = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `health_imported` (`profileId` TEXT NOT NULL, `sourceKey` TEXT NOT NULL, PRIMARY KEY(`profileId`, `sourceKey`))")
+                db.execSQL("INSERT OR IGNORE INTO `health_imported` (`profileId`, `sourceKey`) SELECT `profileId`, `sourceKey` FROM `entries` " +
+                    "WHERE `sourceKey` != '' AND `sourceKey` NOT LIKE 'daily:%' AND `profileId` NOT IN (SELECT `profileId` FROM `share`)")
+            }
+        }
+        /** Characters of a share payload read at a time: a shared profile of 20 000 records weighs a few MB, more than a cursor window holds. */
+        private const val SHARE_PART = 256 * 1024
         fun create(context: Context, path: String, key: ByteArray): VaultDatabase {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, VaultDatabase::class.java, path)
                 .openHelperFactory(SupportOpenHelperFactory(key.copyOf()))
-                .addMigrations(ADD_DIRECTORY)
+                .addMigrations(ADD_DIRECTORY, ADD_SHARE, ADD_HEALTH_IMPORTED)
                 .setJournalMode(JournalMode.TRUNCATE).build()
         }
     }
@@ -91,20 +131,57 @@ abstract class VaultDatabase : RoomDatabase() {
         dao.directory(state.directory.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
         dao.settings(SettingsRow(sync = json.encodeToString(state.sync), deletes = json.encodeToString(state.pendingDeletes)))
     }
-    /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. A replaced row gets a new rowid, so it is read back last. */
-    suspend fun write(old: Snapshot, next: Snapshot) = withTransaction {
-        val c = next.changesFrom(old); if (c.isEmpty) return@withTransaction
+    /**
+     * [write] of a restored [state] into this new vault, and in the same transaction its Health Connect records marked as imported by
+     * this phone ([SyncPolicy.ownImports]; a restored vault holds no share, so all of them): a backup never carries those marks, and
+     * without them the sweep would never deactivate a restored record deleted from Health Connect since.
+     */
+    suspend fun writeRestored(state: Snapshot) = withTransaction {
+        write(state)
+        val imported = SyncPolicy.ownImports(state, emptySet()).map { (profileId, sourceKey) -> HealthImportedRow(profileId, sourceKey) }
+        if (imported.isNotEmpty()) dao().addHealthImported(imported)
+    }
+    /**
+     * The shares of the vault by profile id, each payload read in parts (see [SHARE_PART]). A payload that cannot be decoded (a
+     * damaged row, or one written by a newer build in a form this one cannot read) does not fail the others: its profile id is
+     * listed in [StoredShares.unreadable].
+     */
+    suspend fun shares(): StoredShares = withTransaction {
         val dao = dao()
-        if (c.removedLinks.isNotEmpty()) dao.removeLinks(c.removedLinks.map { LinkRow(it.dossierId, it.entryId) })
-        c.entries.deletes.chunked(500).forEach { dao.deleteEntries(it) }; c.documents.deletes.chunked(500).forEach { dao.deleteDocuments(it) }
-        c.dossiers.deletes.chunked(500).forEach { dao.deleteDossiers(it) }; c.directory.deletes.chunked(500).forEach { dao.deleteDirectory(it) }
-        c.profiles.deletes.chunked(500).forEach { dao.deleteProfiles(it) }
-        if (c.profiles.upserts.isNotEmpty()) dao.upsertProfiles(c.profiles.upserts.map { ProfileRow(it.id, json.encodeToString(it)) })
-        if (c.entries.upserts.isNotEmpty()) dao.upsertEntries(c.entries.upserts.map { EntryRow(it.id, it.profileId, it.sourceKey, json.encodeToString(it)) })
-        if (c.documents.upserts.isNotEmpty()) dao.upsertDocuments(c.documents.upserts.map { DocumentRow(it.id, it.profileId, json.encodeToString(it)) })
-        if (c.dossiers.upserts.isNotEmpty()) dao.upsertDossiers(c.dossiers.upserts.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
-        if (c.directory.upserts.isNotEmpty()) dao.upsertDirectory(c.directory.upserts.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
-        if (c.addedLinks.isNotEmpty()) dao.addLinks(c.addedLinks.map { LinkRow(it.dossierId, it.entryId) })
-        if (c.settings) dao.settings(SettingsRow(sync = json.encodeToString(next.sync), deletes = json.encodeToString(next.pendingDeletes)))
+        val readable = LinkedHashMap<String, ShareState>()
+        val unreadable = LinkedHashSet<String>()
+        for ((id, size) in dao.shareSizes()) {
+            val payload = StringBuilder(size)
+            var start = 1
+            while (start <= size) { payload.append(dao.sharePart(id, start, SHARE_PART)); start += SHARE_PART }
+            try {
+                readable[id] = ShareState.decode(payload.toString()).also { require(it.meta.profileId == id) }
+            } catch (e: IllegalArgumentException) {   // includes SerializationException
+                unreadable += id
+            }
+        }
+        StoredShares(readable, unreadable)
+    }
+    /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. A replaced row gets a new rowid, so it is read back last. */
+    suspend fun write(old: Snapshot, next: Snapshot) = write(old, next, emptyList(), emptyList())
+    /** [write] of the rows, and in the same transaction the shares of [shareUpserts] stored and those of the profiles [shareDeletes] removed. */
+    suspend fun write(old: Snapshot, next: Snapshot, shareUpserts: List<ShareState>, shareDeletes: List<String>) = withTransaction {
+        val dao = dao()
+        val c = if (old === next) null else next.changesFrom(old)
+        if (c != null && !c.isEmpty) {
+            if (c.removedLinks.isNotEmpty()) dao.removeLinks(c.removedLinks.map { LinkRow(it.dossierId, it.entryId) })
+            c.entries.deletes.chunked(500).forEach { dao.deleteEntries(it) }; c.documents.deletes.chunked(500).forEach { dao.deleteDocuments(it) }
+            c.dossiers.deletes.chunked(500).forEach { dao.deleteDossiers(it) }; c.directory.deletes.chunked(500).forEach { dao.deleteDirectory(it) }
+            c.profiles.deletes.chunked(500).forEach { dao.deleteProfiles(it) }
+            if (c.profiles.upserts.isNotEmpty()) dao.upsertProfiles(c.profiles.upserts.map { ProfileRow(it.id, json.encodeToString(it)) })
+            if (c.entries.upserts.isNotEmpty()) dao.upsertEntries(c.entries.upserts.map { EntryRow(it.id, it.profileId, it.sourceKey, json.encodeToString(it)) })
+            if (c.documents.upserts.isNotEmpty()) dao.upsertDocuments(c.documents.upserts.map { DocumentRow(it.id, it.profileId, json.encodeToString(it)) })
+            if (c.dossiers.upserts.isNotEmpty()) dao.upsertDossiers(c.dossiers.upserts.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
+            if (c.directory.upserts.isNotEmpty()) dao.upsertDirectory(c.directory.upserts.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
+            if (c.addedLinks.isNotEmpty()) dao.addLinks(c.addedLinks.map { LinkRow(it.dossierId, it.entryId) })
+            if (c.settings) dao.settings(SettingsRow(sync = json.encodeToString(next.sync), deletes = json.encodeToString(next.pendingDeletes)))
+        }
+        shareDeletes.chunked(500).forEach { dao.deleteShares(it) }
+        if (shareUpserts.isNotEmpty()) dao.upsertShares(shareUpserts.map { ShareRow(it.meta.profileId, it.encode()) })
     }
 }

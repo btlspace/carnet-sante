@@ -1,14 +1,15 @@
 # Politique de confidentialité de Carnet Santé
 
-Dernière mise à jour : 15 décembre 2026.
+Dernière mise à jour : 16 décembre 2026.
 
-Carnet Santé est un carnet de santé familial pour Android, qui fonctionne sans compte et sans serveur. Cette politique décrit ce que l'application fait des données. Elle vaut pour l'application `fr.carnetsante`, quel que soit le canal d'installation (Google Play, F-Droid, dépôt F-Droid du développeur, APK des GitHub Releases).
+Carnet Santé est un carnet de santé familial pour Android, qui fonctionne sans compte et sans serveur du développeur. Cette politique décrit ce que l'application fait des données. Elle vaut pour l'application `fr.carnetsante`, quel que soit le canal d'installation (Google Play, F-Droid, dépôt F-Droid du développeur, APK des GitHub Releases).
 
 ## En résumé
 
-- **Aucune donnée ne quitte le téléphone sans une action volontaire de votre part** (export, sauvegarde, publication dans Health Connect).
-- **Le développeur ne collecte, ne reçoit et ne voit aucune donnée.** L'application ne demande pas l'accès à Internet, n'utilise ni compte, ni serveur, ni traceur, ni publicité, ni mesure d'audience, ni rapport de plantage.
-- Les données sont **chiffrées sur le téléphone** et ne sont jamais vendues, louées ni partagées.
+- **Aucune donnée ne quitte le téléphone sans une action volontaire de votre part** (export, sauvegarde, publication dans Health Connect, partage d'un profil).
+- **Le développeur ne collecte, ne reçoit et ne voit aucune donnée.** L'application n'utilise ni compte, ni serveur du développeur, ni traceur, ni publicité, ni mesure d'audience, ni rapport de plantage.
+- Les données sont **chiffrées sur le téléphone** et ne sont jamais vendues ni louées.
+- Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez. La synchronisation est désactivée par défaut. Voir « Partage d'un profil ».
 
 ## Responsable et contact
 
@@ -75,9 +76,25 @@ Ces préférences sont privées à l'application et exclues des sauvegardes Andr
 | Notifications (`POST_NOTIFICATIONS`) | Afficher les rappels (demandée quand un rappel est activé) et le chrono d'une tétée en cours |
 | Alarmes exactes (`SCHEDULE_EXACT_ALARM`) | Sonner à l'heure précise, facultative |
 | Démarrage (`RECEIVE_BOOT_COMPLETED`) | Reprogrammer les rappels après un redémarrage |
+| Internet (`INTERNET`) | Partage d'un profil seulement : joindre le stockage que vous avez choisi. Rien n'est envoyé tant que vous ne partagez aucun profil |
 | Appareil photo (`CAMERA`) | Scanner un QR code de santé, photographier une carte (carte Vitale, mutuelle…) pour la ranger dans « Cartes et papiers », ou une couche dans le suivi bébé ; demandée à l'ouverture de l'appareil photo. L'image d'un QR code n'est ni enregistrée ni envoyée ; la photo d'une carte ou d'une couche va directement dans le coffre chiffré, jamais dans la galerie, et n'est jamais analysée. « Choisir une image » et « Choisir des photos » fonctionnent sans elle |
 
-L'application ne demande **pas** l'accès à Internet, à la localisation, aux contacts ni au micro.
+L'application ne demande **pas** l'accès à la localisation, aux contacts ni au micro. Le choix d'un dossier pour le partage passe par le sélecteur de dossiers d'Android et ne demande aucune permission.
+
+## Partage d'un profil
+
+Le partage d'un profil est **facultatif et désactivé par défaut** : tant que vous n'en activez pas un, l'application ne fait aucune requête réseau. Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez. La synchronisation est désactivée par défaut.
+
+- **Ce qui est envoyé** : le contenu du profil partagé (mesures, dossier médical, documents PDF, notes), sous forme de fichiers **chiffrés de bout en bout** (AES-256-GCM) avec une clé qui ne quitte jamais les téléphones. Le stockage voit des fichiers chiffrés, leurs noms techniques, leurs tailles et leurs dates, jamais le contenu ni le nom du profil. Le nom du fichier d'une pièce jointe est l'empreinte (SHA-256) du PDF en clair : quelqu'un qui a accès au stockage et possède déjà un fichier peut vérifier s'il figure parmi les pièces jointes, sans pouvoir lire les autres.
+- **Où** : seulement à l'adresse que vous avez saisie ou scannée. Aucun serveur du développeur n'est impliqué.
+- **La clé** passe d'un téléphone à l'autre par un QR code, montré en personne. Quiconque photographie ce QR code peut lire le profil : ne le montrez qu'à la personne concernée.
+- **Quand** : la synchronisation ne tourne que pendant que le carnet est déverrouillé.
+- **Trois types de stockage** :
+  - **Nextcloud, clé en main** : l'application se connecte à votre Nextcloud par sa page de connexion, ouverte dans votre navigateur, puis crée un dossier et un lien de partage protégé par un mot de passe. Le mot de passe d'application de Nextcloud reste dans le coffre du téléphone qui partage, nulle part ailleurs. Le QR code porte le lien public, son mot de passe et la clé, **jamais l'identifiant ni le mot de passe d'un compte**. Supprimer le lien dans Nextcloud révoque l'accès des autres téléphones. Le mot de passe d'application donne accès à **tout votre compte** Nextcloud, pas seulement au dossier du partage, et **reste valide** après la fin du partage (quitter le partage, supprimer le profil, restaurer une sauvegarde) : pour le révoquer, ouvrez dans Nextcloud les paramètres personnels, rubrique Sécurité, et supprimez l'appareil « Carnet Sante (Android) » de la liste des appareils et sessions.
+  - **WebDAV** : votre serveur ou votre NAS. Le QR code ne porte que la clé ; chaque personne garde son propre accès, qu'elle saisit elle-même.
+  - **Dossier du téléphone** : **Carnet Santé n'utilise aucun réseau dans ce mode**. Les fichiers chiffrés sont déposés dans un dossier ; c'est l'application de synchronisation que vous avez choisie (Syncthing, FolderSync, une application de stockage en ligne…) qui les transporte. Cette application, et son nuage ou ses relais s'il y en a, ne voit que des noms techniques, des tailles et des dates. Le QR code ne porte que la clé.
+- **Quitter un partage** supprime seulement le lien de synchronisation sur ce téléphone : le profil et ses données restent sur le téléphone, et rien n'est effacé du stockage. Le partage ne figure ni dans les sauvegardes `.csbk` ni dans les exports. Après une restauration, ou après avoir quitté un partage, le profil est encore sur le téléphone et l'application refuse de le rejoindre tel quel : supprimez d'abord la copie du profil sur ce téléphone, puis rejoignez le partage avec une nouvelle invitation. Les modifications faites seulement sur cette copie sont alors perdues.
+- **Démo** : le mode démo ne partage jamais rien.
 
 ## Exports et sauvegardes
 
@@ -86,7 +103,7 @@ L'application ne demande **pas** l'accès à Internet, à la localisation, aux c
 - Le numéro de sécurité sociale, facultatif, reste dans le coffre chiffré et s'affiche masqué. Il n'est écrit que dans le PDF « Résumé de santé », où vous pouvez le décocher, et dans la sauvegarde chiffrée ; jamais dans les exports FHIR, CSV, ZIP ou QR code.
 - Le partage d'une fiche de soignant ou d'établissement (carte de visite vCard) et « Ajouter aux contacts du téléphone » ne transmettent que ses coordonnées (nom, spécialité, établissement, téléphone, e-mail, adresse, lien), jamais ses notes ni les éléments du carnet. Le contact n'est créé qu'une fois validé dans l'application Contacts, qui le garde alors hors du coffre. L'application n'obtient aucun accès à vos contacts.
 - La sauvegarde complète `.csbk` est chiffrée par une phrase secrète que vous choisissez (Argon2id et AES-256-GCM). **Personne ne peut la récupérer à votre place** : sans elle, la sauvegarde est illisible.
-- L'import d'un fichier (FHIR, PDF, sauvegarde) ou d'un QR code scanné ne se fait que sur votre action, après un aperçu. La signature d'un QR code SMART Health Card n'est pas vérifiée, car l'application ne se connecte pas à Internet : l'aperçu le rappelle.
+- L'import d'un fichier (FHIR, PDF, sauvegarde) ou d'un QR code scanné ne se fait que sur votre action, après un aperçu. La signature d'un QR code SMART Health Card n'est pas vérifiée, car l'application ne contacte aucun annuaire d'émetteurs : l'aperçu le rappelle.
 - « Résumé en QR code » affiche à l'écran, sans créer de fichier, un QR code SMART Health Card de vos allergies, traitements en cours, antécédents et vaccins, avec votre nom et votre date de naissance. Il est lisible par quiconque le scanne ou le photographie, et « Partager l'image » le transmet à l'application que vous choisissez. Il est signé par une clé créée sur ce téléphone, qui ne prouve pas votre identité.
 - « Ajouter à l'agenda », sur un rendez-vous à venir, ouvre l'application d'agenda du téléphone avec un événement prérempli, que vous enregistrez vous-même. L'application ne demande aucun accès à l'agenda et ne le lit pas. Par défaut, l'événement ne contient que le nom du soignant, la date et l'adresse ; le motif et la liste à préparer n'y sont ajoutés que si vous l'activez. Un agenda peut être synchronisé en ligne : l'événement suit alors les règles de votre agenda.
 

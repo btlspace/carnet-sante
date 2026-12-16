@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi des prises</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F2BD7C;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6F4100;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#2E9226;color:#fff}
+.st.ok .i{stroke-width:2.4}
+.st.rdv{background:#C57702;color:#fff}
+.st.book{background:#fff;border:2px dashed #C57702;color:#C57702}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+
+.alert{background:#FFDCCD;border-radius:20px;margin:0 16px}
+.alert .d{color:#5C3A2A}
+.pill{height:48px;padding:0 16px;border-radius:24px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
+.lv{display:block;font-size:20px;line-height:26px;font-weight:700;white-space:nowrap}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;height:108px;padding:14px 4px 0;font-size:13px;font-weight:600;line-height:16px;text-align:center;white-space:nowrap}
+.add span.c{width:44px;height:44px;border-radius:22px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.add .u{font-size:12px;line-height:14px;font-weight:500;color:#55635E;margin-top:-4px}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+.f label em{font-style:normal;font-weight:400;color:#55635E}
+.chip{min-height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.opt{min-height:48px;padding:0 8px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.opt.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.vols .opt{font-size:14px;gap:3px;padding:0 2px;border-radius:24px}
+.vols .ck{width:16px;height:16px}
+.step{display:flex;align-items:center;gap:12px}
+.step .ib{width:56px;height:56px;border-radius:28px;border:1px solid #7C8984;background:#fff}
+.s .qty{width:112px;height:64px;border:1px solid #7C8984;border-radius:12px;background:#fff;text-align:center;font-size:32px;font-weight:700;letter-spacing:-0.01em}
+.unit{font-size:18px;font-weight:600;line-height:24px}
+.suf{position:relative}
+.s .suf .in{padding-right:52px;font-weight:600}
+.suf span{position:absolute;right:14px;top:0;height:52px;display:flex;align-items:center;font-size:15px;color:#55635E}
+.run{margin:12px 16px 0;border-radius:24px;background:#D3F2E8;border:2px solid #0B6B58;color:#14211D;padding:8px 10px 10px}
+.run .d{color:#33423D}
+.run .rb{height:48px;border-radius:24px;border:1px solid #0B6B58;background:none;color:#0A4A3D;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.run .rb.main{background:#0B6B58;color:#fff;border-color:#0B6B58;padding:0 18px}
+.s .sw{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:8px 2px 6px;border:1px solid transparent;border-radius:14px;background:none;font-size:12px;line-height:15px;font-weight:500;text-align:center}
+.s .sw i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:18px;border:1px solid rgba(20,33,29,.28);flex:none}
+.s .sw.on{border-color:#0B6B58;background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#E9EFEC;font-size:14px;line-height:20px}
+.ph{width:88px;height:88px;border-radius:12px;background:#DDE4E0;display:flex;align-items:center;justify-content:center;color:#55635E;flex:none;position:relative}
+.side{flex:1;min-width:0;border-radius:20px;border:1px solid #C3CEC9;background:#fff;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;height:168px;justify-content:space-between}
+.side.on{border:2px solid #0B6B58;background:#D3F2E8;padding:15px 7px 13px}
+.side .st2{min-height:24px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600}
+.big{font-weight:700;letter-spacing:-0.02em}
+.annex{padding:16px 16px 20px;background:#E4EAE7;border-top:1px dashed #7C8984;display:flex;flex-direction:column;gap:12px}
+.annex h2{margin:0;font-size:13px;line-height:18px;font-weight:600;color:#55635E}
+.fct{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 16px}
+.fct+.fct{border-top:1px solid #E9EFEC}
+.fct .kv{font-size:20px;line-height:26px;font-weight:700;white-space:nowrap;text-align:right}
+.fct .kv small{font-size:14px;font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:16px;color:#55635E}
+.lg span{display:flex;align-items:center;gap:6px}
+svg text{font-family:'Figtree',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.dh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px 8px;font-size:14px;line-height:20px;font-weight:700}
+.dh span{font-size:13px;font-weight:400;color:#55635E}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;border-top:1px solid #E9EFEC}
+.lrow .tm{width:42px;flex:none;font-size:15px;line-height:20px;font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;border:1px solid rgba(20,33,29,.28);vertical-align:-1px;margin-right:6px}
+.peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek .i{width:16px;height:16px;stroke-width:2.2}
+.quiet{min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:#55635E;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+.hc{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.big{display:block;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0}
+.big small{font-size:16px;font-weight:600}
+.info{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#E1EAE6;font-size:14px;line-height:20px}
+.sd{width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.sd .i{width:14px;height:14px;stroke-width:3}
+.sd.ok{background:#2E9226}
+.sd.no{background:#697873}
+.leg{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:18px;color:#3F4946;padding:4px 4px 0}
+.leg span{display:flex;align-items:center;gap:8px}
+.lr{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 16px}
+.lr+.lr,.dh+.lr,.lr+.dh{border-top:1px solid #E9EFEC}
+.tg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;background:#FFDCCD;color:#8F320A;font-size:13px;font-weight:600;flex:none}
+.tg .i{width:14px;height:14px;stroke-width:2.4}
+.src{margin:12px 24px 0}
+svg text{font-size:12px;fill:#55635E}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1370px">
+
+  <header class="bar" style="padding: 0 8px">
+    <a class="ib" href="Suivi.dc.html" aria-label="Retour au suivi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Prises</h1>
+      <div class="d">Camille · 2 traitements en cours</div>
+    </div>
+  </header>
+
+  <div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 4px">
+    <div class="seg" role="group" aria-label="Période"><button class="on" aria-pressed="true"><svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Semaine</button><button aria-pressed="false">Mois</button><button aria-pressed="false">Année</button></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin: 0 -8px">
+      <button class="ib" aria-label="Période précédente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span class="t" style="font-size: 15px">Du jeu. 26 nov. au mer. 2 déc.</span>
+      <button class="ib" aria-label="Période suivante"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+  </div>
+
+  <section class="card" style="margin: 8px 16px 0; padding: 16px 16px 6px" aria-label="Prises de la semaine">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="hc" style="background: #0B6B58"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="d" style="display: block">7 jours</span><span class="big">13 <small>sur 14 prévues</small></span></span>
+
+    </div>
+    <p class="d" style="margin: 6px 0 0 52px">et 2 prises en plus, à la demande</p>
+      <div style="display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 10px"><span style="text-align: center; font-size: 12px; line-height: 16px; color: #55635E">jeu.</span><span style="text-align: center; font-size: 12px; line-height: 16px; color: #55635E">ven.</span><span style="text-align: center; font-size: 12px; line-height: 16px; color: #55635E">sam.</span><span style="text-align: center; font-size: 12px; line-height: 16px; color: #55635E">dim.</span><span style="text-align: center; font-size: 12px; line-height: 16px; color: #55635E">lun.</span><span style="text-align: center; font-size: 12px; line-height: 16px; color: #55635E">mar.</span><span style="text-align: center; font-size: 12px; line-height: 16px; color: #55635E; font-weight: 700; color: #14211D">auj.</span></div>
+      <div style="padding: 10px 0 12px"><div style="display: flex; align-items: baseline; gap: 8px"><span class="t" style="flex: 1; font-size: 15px">Lévothyrox 75 µg</span><span style="font-size: 14px; font-weight: 600">7 sur 7</span></div><div class="d">1 comprimé, le matin</div><div style="display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; margin-top: 8px"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></div></div>
+      <div style="padding: 10px 0 12px; border-top: 1px solid #E9EFEC"><div style="display: flex; align-items: baseline; gap: 8px"><span class="t" style="flex: 1; font-size: 15px">Vitamine D</span><span style="font-size: 14px; font-weight: 600">6 sur 7</span></div><div class="d">2 gouttes, le matin</div><div style="display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; margin-top: 8px"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd no" role="img" aria-label="Non prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></div></div>
+      <div style="padding: 10px 0 12px; border-top: 1px solid #E9EFEC"><div style="display: flex; align-items: baseline; gap: 8px"><span class="t" style="flex: 1; font-size: 15px">Doliprane 1000 mg</span><span style="font-size: 14px; font-weight: 600">2 prises</span></div><div class="d">À la demande</div><div style="display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; margin-top: 8px"><span style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center" role="img" aria-label="Rien de prévu"><i style="width: 6px; height: 6px; border-radius: 3px; background: #AEB9B5"></i></span><span style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center" role="img" aria-label="Rien de prévu"><i style="width: 6px; height: 6px; border-radius: 3px; background: #AEB9B5"></i></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center" role="img" aria-label="Rien de prévu"><i style="width: 6px; height: 6px; border-radius: 3px; background: #AEB9B5"></i></span><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center" role="img" aria-label="Rien de prévu"><i style="width: 6px; height: 6px; border-radius: 3px; background: #AEB9B5"></i></span><span style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center" role="img" aria-label="Rien de prévu"><i style="width: 6px; height: 6px; border-radius: 3px; background: #AEB9B5"></i></span></div></div>
+  </section>
+  <div class="lg" style="margin: 10px 24px 0; font-size: 13px; line-height: 18px"><span><span class="sd ok" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Prise</span><span><span class="sd no" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span>Non prise</span><span><span style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center" aria-hidden="true"><i style="width: 6px; height: 6px; border-radius: 3px; background: #AEB9B5"></i></span>Rien de prévu</span></div>
+
+  <h2 class="sec">Journal</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Journal des prises">
+    <h3 class="dh" style="margin: 0">Aujourd'hui <span>2 prises</span></h3>
+    <a class="lr" href="Medicament.dc.html"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Lévothyrox 75 µg</span><span class="d" style="display: block">Prise à 8:04 · rappel de 8:00</span></span></a>
+    <a class="lr" href="Medicament.dc.html"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Vitamine D</span><span class="d" style="display: block">Prise à 8:04 · rappel de 8:00</span></span></a>
+    <h3 class="dh" style="margin: 0">Lundi 30 novembre <span>3 prises</span></h3>
+    <a class="lr" href="Medicament.dc.html"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Doliprane 1000 mg</span><span class="d" style="display: block">Prise à 14:30 · en plus, mal de tête</span></span></a>
+    <a class="lr" href="Medicament.dc.html"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Lévothyrox 75 µg</span><span class="d" style="display: block">Prise à 8:02 · rappel de 8:00</span></span></a>
+    <a class="lr" href="Medicament.dc.html"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Vitamine D</span><span class="d" style="display: block">Prise à 8:02 · rappel de 8:00</span></span></a>
+    <h3 class="dh" style="margin: 0">Dimanche 29 novembre <span>1 prise sur 2</span></h3>
+    <a class="lr" href="Medicament.dc.html"><span class="sd ok" role="img" aria-label="Prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Lévothyrox 75 µg</span><span class="d" style="display: block">Prise à 8:40 · rappel de 8:00</span></span></a>
+    <a class="lr" href="Medicament.dc.html"><span class="sd no" role="img" aria-label="Non prise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Vitamine D</span><span class="d" style="display: block">Non prise · rappel de 8:00</span></span></a>
+    <div style="border-top: 1px solid #E9EFEC"><a class="act" href="#">Voir les jours précédents</a></div>
+  </section>
+  <div style="height: 96px" aria-hidden="true"></div>
+
+  <a href="SaisiePrise.dc.html" aria-label="Noter une prise" style="position: absolute; right: 16px; bottom: 24px; height: 56px; padding: 0 20px 0 16px; border-radius: 16px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 16px rgba(11,107,88,.28)">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Noter une prise
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1370}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

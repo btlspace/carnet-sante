@@ -1,0 +1,218 @@
+package fr.carnetsante.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import java.util.Base64
+
+/** A Nextcloud public link: its WebDAV root `{server}/public.php/dav/files/{token}/` and its password. */
+@Serializable
+data class ShareLink(val url: String, val password: String) {
+    override fun toString(): String = "ShareLink(url=$url, password=***)"
+}
+
+/** How a phone reaches the store of a share ([ShareTarget.access]). */
+object ShareAccess {
+    /** « Configuration avancée »: the WebDAV access typed by the user of this phone. */
+    const val OWN = "own"
+    /** Turnkey, sharing phone: its own Nextcloud account (Login Flow app password) and the public link it created. */
+    const val OWNER = "owner"
+    /** Turnkey, joined phone: the public link of the invitation. */
+    const val LINK = "link"
+}
+
+/**
+ * Where the encrypted files of a shared profile live: the transport ("webdav", "serveur" or "dossier"), its address, credentials
+ * and access mode ([ShareAccess]):
+ * - [ShareAccess.OWN]: [url] is the WebDAV folder that holds the space folder, [user] / [secret] typed by the user;
+ * - [ShareAccess.OWNER]: [url] is [ShareNextcloud.davFolder], [user] the login name, [secret] the Login Flow app password,
+ *   [server] the Nextcloud base URL, [link] the public link this phone created and [linkId] its OCS share id;
+ * - [ShareAccess.LINK]: [url] is the link's WebDAV root (it is the space folder), [user] `anonymous`, [secret] the link password.
+ *
+ * [toString] hides [secret] and [link].
+ */
+@Serializable
+data class ShareTarget(
+    val transport: String, val url: String, val user: String = "", val secret: String = "", val access: String = ShareAccess.OWN,
+    val server: String = "", val link: ShareLink? = null, val linkId: String = "",
+) {
+    /** The folder of [space] on the store: the link itself for [ShareAccess.LINK], else [url] without its trailing `/`, then `/{space}/`. */
+    fun spaceRoot(space: String): String =
+        if (access == ShareAccess.LINK) "${url.trimEnd('/')}/" else "${url.trimEnd('/')}/$space/"
+
+    /** The public link an invitation may carry: the one this phone created, or the one it joined with; none in advanced mode. */
+    fun publicLink(): ShareLink? = when (access) {
+        ShareAccess.OWNER -> link
+        ShareAccess.LINK -> ShareLink(url, secret)
+        else -> null
+    }
+
+    override fun toString(): String =
+        "ShareTarget(transport=$transport, url=$url, user=$user, secret=***, access=$access, server=$server, link=${if (link == null) "null" else "***"}, linkId=$linkId)"
+}
+
+/**
+ * What the last syncs of a shared profile left: when it last succeeded, the last checkpoint (when, and the last packet of this
+ * device it covers), the French message of the last failure (empty when it worked), the packets that could not be opened, whether
+ * the share clock runs ahead of this phone's, and whether this phone's name is on the store. [damaged]: a local write could not
+ * record its ops in this share ([ShareLocal.recordAll] with `failed`); the vault then treats the share as unreadable until it is
+ * left, since syncing it again would silently miss that write.
+ */
+@Serializable
+data class ShareStatus(
+    val lastSync: Long = 0, val lastCheckpoint: Long = 0, val checkpointPacket: Long = 0, val error: String = "",
+    val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
+)
+
+/** The local state of one shared profile, stored in the vault's `share` table and never in backups or exports. */
+@Serializable
+data class ShareState(
+    val meta: ShareMeta,
+    /** The space key, base64url without padding, 32 bytes. */
+    val key: String,
+    val target: ShareTarget,
+    val status: ShareStatus = ShareStatus(),
+) {
+    fun keyBytes(): ByteArray = Base64.getUrlDecoder().decode(key)
+
+    /** Hides the space key ([ShareTarget.toString] hides its secrets) and the meta's operations, which carry the profile's values. */
+    override fun toString(): String = "ShareState(space=${meta.space}, profileId=${meta.profileId}, key=***, target=$target, status=$status)"
+
+    /**
+     * The invitation another phone scans to join this share: the key and, in turnkey mode, the public link. Never [ShareTarget.user],
+     * nor the secret of an [ShareAccess.OWN] or [ShareAccess.OWNER] target.
+     */
+    fun invite(profileName: String): ShareInvite =
+        ShareInvite(target.transport, meta.space, meta.profileId, key, profileName, target.publicLink())
+
+    /** This state as the JSON stored in the vault's `share` table. */
+    fun encode(): String = shareJson.encodeToString(serializer(), this)
+
+    companion object {
+        /** Reads what [encode] wrote, tolerant of fields an older or newer build added or dropped. */
+        fun decode(text: String): ShareState = shareJson.decodeFromString(serializer(), text)
+    }
+}
+
+/** The vault as it stands and the share of one of its profiles, read together. */
+data class ShareView(val state: Snapshot, val share: ShareState)
+
+/** The vault as the sync runner sees it (blocking; implemented by the app over its vault). */
+interface ShareVault {
+    /** The vault as it stands (to create or join a share, when the profile has no share yet). */
+    fun snapshot(): Snapshot
+
+    /** The vault and the share of [profileId], or null when that profile is not shared. */
+    fun view(profileId: String): ShareView?
+
+    /** The ids of the shared profiles. */
+    fun shared(): List<String>
+
+    /** True when this phone holds the encrypted file of hash [sha256]. */
+    fun hasPiece(sha256: String): Boolean
+
+    /** The clear bytes of [doc]'s PDF. */
+    fun readDocument(doc: Document): ByteArray
+
+    /**
+     * Compare-and-set: in one transaction, writes [pieces] (by hash), [state] WITHOUT `ShareDiff.record` and [share], only when the
+     * vault state is still [baseState] (the same instance) and the stored meta of the profile is still [baseMeta] (null: no share
+     * yet). Returns false, writing nothing, otherwise. The ops of [state] are not recorded in [share] (they come from the store, or
+     * are already in its meta), but every OTHER share records what [state] changes in its scope (a family card that two shared
+     * profiles cite), as for a local write.
+     */
+    fun commit(baseState: Snapshot, baseMeta: ShareMeta?, state: Snapshot, pieces: Map<String, ByteArray>, share: ShareState): Boolean
+
+    /** Replaces the share of [profileId] by [update] of it, if there is one. */
+    fun updateShare(profileId: String, update: (ShareState) -> ShareState)
+
+    /** Forgets the share of [profileId] (leaving is local: the profile stays and nothing is written to the store). */
+    fun removeShare(profileId: String)
+}
+
+/** Pure rules of the local share state: recording writes, after-push bookkeeping, checkpoints, device names and conflicts. */
+object ShareLocal {
+    private const val DAY = 86_400_000L
+    private const val CHECKPOINT_PACKETS = 50
+    private const val CHECKPOINT_DAYS = 7
+    private const val NAME_MAX = 60
+    private const val UNREADABLE = "Paquet de synchronisation illisible."
+
+    /** The clock of [meta]'s device, resumed from its saved stamp. */
+    fun clock(meta: ShareMeta, now: () -> Long = System::currentTimeMillis): ShareClock =
+        ShareClock(meta.device, meta.clock.takeIf { it.isNotEmpty() }?.let(Hlc::parse), now)
+
+    /**
+     * [shares] after the vault write [old] → [next]: each share records its ops ([ShareDiff.record]); a share with no new op is
+     * returned as the same instance. Shares whose profile is gone from [next] are dropped (leaving is local).
+     *
+     * Without [failed], a share that cannot record (a damaged meta, such as an unreadable clock) fails the whole write. With it, that
+     * share's profile id is added to [failed] and the share is left out of the result, so that one damaged share does not make
+     * every write of the vault fail; the caller keeps its row and marks it [ShareStatus.damaged].
+     */
+    fun recordAll(old: Snapshot, next: Snapshot, shares: Map<String, ShareState>, failed: MutableSet<String>? = null): Map<String, ShareState> {
+        if (shares.isEmpty()) return shares
+        val alive = next.profiles.mapTo(HashSet()) { it.id }
+        val out = LinkedHashMap<String, ShareState>()
+        for ((id, share) in shares) {
+            if (id !in alive) continue
+            val meta = try {
+                ShareDiff.record(old, next, share.meta, clock(share.meta))
+            } catch (e: Exception) {
+                if (failed == null) throw e
+                failed += id
+                continue
+            }
+            out[id] = if (meta.pending.size == share.meta.pending.size) share else share.copy(meta = meta)
+        }
+        return out
+    }
+
+    /**
+     * The meta to store after a push of [before] that returned [pushed], when the vault now holds [current]: the ops recorded during
+     * the push (appended after those of [before]) stay pending, and the packet number moves on.
+     */
+    fun afterPush(before: ShareMeta, pushed: ShareMeta, current: ShareMeta): ShareMeta =
+        current.copy(pending = current.pending.drop(before.pending.size), nextPacket = pushed.nextPacket)
+
+    /** True when at least 50 packets were sent since the last checkpoint, or at least one and 7 days passed. */
+    fun checkpointDue(meta: ShareMeta, status: ShareStatus, now: Long): Boolean {
+        val sent = meta.nextPacket - 1 - status.checkpointPacket
+        return sent >= CHECKPOINT_PACKETS || (sent >= 1 && now - status.lastCheckpoint >= CHECKPOINT_DAYS * DAY)
+    }
+
+    /** True when the share clock is more than 24 h ahead of [now] (another phone's wall clock runs fast). */
+    fun clockAhead(meta: ShareMeta, now: Long): Boolean =
+        meta.clock.isNotEmpty() && Hlc.parse(meta.clock).millis - now > DAY
+
+    /** Seals [device]'s display name (at most 60 characters) for the file `appareils/{device}` of [space]. */
+    fun sealName(key: ByteArray, space: String, device: String, name: String): ByteArray {
+        require(name.length <= NAME_MAX) { "Le nom de l'appareil ne doit pas dépasser $NAME_MAX caractères." }
+        return Crypto.encrypt(key, name.toByteArray(Charsets.UTF_8), nameContext(space, device))
+    }
+
+    /** Opens what [sealName] sealed for [device] of [space]; throws [IllegalArgumentException] for anything else. */
+    fun openName(key: ByteArray, space: String, device: String, bytes: ByteArray): String {
+        val name = try { String(Crypto.decrypt(key, bytes, nameContext(space, device)), Charsets.UTF_8) } catch (e: Exception) { throw IllegalArgumentException(UNREADABLE) }
+        if (name.length > NAME_MAX) throw IllegalArgumentException(UNREADABLE)
+        return name
+    }
+
+    private fun nameContext(space: String, device: String) = "share/v1/$space/appareil/$device"
+
+    /**
+     * [state] with the value [conflict] lost put back in its field of [profileId]'s rows. The caller writes it as an ordinary edit,
+     * so [ShareDiff.record] sends it. A restored delete conflict is refused, and so is a conflict whose row is no longer here.
+     */
+    fun restore(state: Snapshot, profileId: String, conflict: ShareConflict): Snapshot {
+        require(!conflict.restored) { "Ce conflit a déjà été résolu." }
+        val key = RowKey.parse(conflict.row)
+        val rows = ShareRows.of(state, profileId)
+        val fields = rows[key] ?: ShareRows.card(state, profileId, key)
+        requireNotNull(fields) { "L'élément de ce conflit n'existe plus." }
+        val restored = LinkedHashMap(rows).apply { put(key, fields + (conflict.field to (conflict.lost ?: JsonNull))) }
+        return ShareRows.into(state, profileId, restored, keepTwinLinks = true)
+    }
+
+    /** [meta] without [conflict]: the user keeps the value that won. */
+    fun dismiss(meta: ShareMeta, conflict: ShareConflict): ShareMeta = meta.copy(conflicts = meta.conflicts - conflict)
+}

@@ -12,7 +12,7 @@
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
-.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#F4F7F5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .s *{box-sizing:border-box}
 .s>*{flex-shrink:0}
 .s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
@@ -24,7 +24,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .row+.row{border-top:1px solid #E9EFEC}
 .t{font-size:16px;font-weight:600;line-height:22px}
 .d{font-size:13px;line-height:18px;color:#55635E}
-.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#55635E;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
 .chipi .i{width:20px;height:20px}
 .fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
@@ -33,23 +33,24 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
 .primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
 .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.tri i{display:block;height:8px;border-radius:4px;background:#F0DDB4;overflow:hidden}
+.tri i{display:block;height:8px;border-radius:4px;background:#F2BD7C;overflow:hidden}
 .tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
-.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6B4500;margin-top:6px;display:block}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6F4100;margin-top:6px;display:block}
 .st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
 .st .i{width:20px;height:20px}
-.st.ok{background:#D6EEE7;color:#0A4A3D}
-.st.rdv{background:#FCF1DC;color:#6B4500}
-.st.book{background:#fff;border:2px dashed #B7791F;color:#6B4500}
+.st.ok{background:#2E9226;color:#fff}
+.st.ok .i{stroke-width:2.4}
+.st.rdv{background:#C57702;color:#fff}
+.st.book{background:#fff;border:2px dashed #C57702;color:#C57702}
 .st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
 .st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
 .st.off{background:#EEF2F0;color:#55635E}
 .grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
 .grp+*{border-top:1px solid #E9EFEC}
-.dp{width:48px;height:56px;border-radius:12px;background:#FCF1DC;color:#6B4500;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
-.dp small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .dp b{font-size:20px;font-weight:700;margin-top:3px}
-.av{width:40px;height:40px;border-radius:20px;background:#D6EEE7;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
 .nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
 .nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
 .tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
@@ -60,13 +61,13 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
 .seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
 .seg button+button{border-left:1px solid #7C8984}
-.seg .on{background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
 .ck{width:18px;height:18px;stroke-width:2.4}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
 .sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
 .sheet .act .i{color:#0B6B58}
 
-.alert{background:#FCEBE1;border-radius:20px;margin:0 16px}
+.alert{background:#FFDCCD;border-radius:20px;margin:0 16px}
 .alert .d{color:#5C3A2A}
 .pill{height:48px;padding:0 16px;border-radius:24px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
 .lv{display:block;font-size:20px;line-height:26px;font-weight:700;white-space:nowrap}
@@ -76,12 +77,12 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .lab em{font-style:normal;font-weight:400;color:#55635E}
 .f label em{font-style:normal;font-weight:400;color:#55635E}
 .chip{min-height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.chip.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
 .opt{min-height:48px;padding:0 8px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.opt.on{background:#D6EEE7;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.opt.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
 .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:88px;padding:10px 6px 8px;border:1px solid #7C8984;border-radius:14px;background:#fff;font-size:13px;line-height:16px;font-weight:600;text-align:center}
 .tl .p{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
-.tl.on{border:2px solid #0B6B58;background:#E3F1EC;color:#0A4A3D;font-weight:700;padding:9px 5px 7px}
+.tl.on{border:2px solid #0B6B58;background:#D3F2E8;color:#0A4A3D;font-weight:700;padding:9px 5px 7px}
 .tl .k{position:absolute;top:4px;right:4px;width:16px;height:16px;border-radius:8px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center}
 .tl .k .i{width:10px;height:10px;stroke-width:3.4}
 .tl.h .k{top:6px;right:6px;width:18px;height:18px;border-radius:9px}
@@ -102,17 +103,17 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .suf{position:relative}
 .s .suf .in{padding-right:52px;font-weight:600}
 .suf span{position:absolute;right:14px;top:0;height:52px;display:flex;align-items:center;font-size:15px;color:#55635E}
-.run{margin:12px 16px 0;border-radius:24px;background:#0B6B58;color:#fff;padding:10px 12px 12px}
-.run .d{color:#CDEFE6}
-.run .rb{height:48px;border-radius:24px;border:1px solid #A8DCCB;background:none;color:#fff;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
-.run .rb.main{background:#fff;color:#0A4A3D;border-color:#fff;padding:0 18px}
+.run{margin:12px 16px 0;border-radius:24px;background:#D3F2E8;border:2px solid #0B6B58;color:#14211D;padding:8px 10px 10px}
+.run .d{color:#33423D}
+.run .rb{height:48px;border-radius:24px;border:1px solid #0B6B58;background:none;color:#0A4A3D;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.run .rb.main{background:#0B6B58;color:#fff;border-color:#0B6B58;padding:0 18px}
 .s .sw{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:8px 2px 6px;border:1px solid transparent;border-radius:14px;background:none;font-size:12px;line-height:15px;font-weight:500;text-align:center}
 .s .sw i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:18px;border:1px solid rgba(20,33,29,.28);flex:none}
-.s .sw.on{border-color:#0B6B58;background:#D6EEE7;color:#0A4A3D;font-weight:700}
+.s .sw.on{border-color:#0B6B58;background:#B9ECDD;color:#0A4A3D;font-weight:700}
 .note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#E9EFEC;font-size:14px;line-height:20px}
 .ph{width:88px;height:88px;border-radius:12px;background:#DDE4E0;display:flex;align-items:center;justify-content:center;color:#55635E;flex:none;position:relative}
 .side{flex:1;min-width:0;border-radius:20px;border:1px solid #C3CEC9;background:#fff;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;height:168px;justify-content:space-between}
-.side.on{border:2px solid #0B6B58;background:#E3F1EC;padding:15px 7px 13px}
+.side.on{border:2px solid #0B6B58;background:#D3F2E8;padding:15px 7px 13px}
 .side .st2{min-height:24px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600}
 .big{font-weight:700;letter-spacing:-0.02em}
 .annex{padding:16px 16px 20px;background:#E4EAE7;border-top:1px dashed #7C8984;display:flex;flex-direction:column;gap:12px}
@@ -131,75 +132,51 @@ svg text{font-family:'Figtree',system-ui,sans-serif;font-variant-numeric:tabular
 .lrow .tm{width:42px;flex:none;font-size:15px;line-height:20px;font-weight:600}
 .dot{display:inline-block;width:12px;height:12px;border-radius:6px;border:1px solid rgba(20,33,29,.28);vertical-align:-1px;margin-right:6px}
 .peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
-.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#D6EEE7;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
 .peek .i{width:16px;height:16px;stroke-width:2.2}
 .quiet{min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:#55635E;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+/* Barre d'enregistrement, collée en bas (règle 10) */
+.s .savebar{flex:none;padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;gap:8px}
+.s .savebtn{flex:1;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff !important;font-family:inherit;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+/* Ligne « Plus de détails » : replie les champs facultatifs */
+.s .more{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px 10px 16px;border:1px solid #DCE4E0;border-radius:16px;background:#fff;color:#14211D;text-decoration:none}
+.s .more .mt{display:block;font-size:16px;line-height:22px;font-weight:600;color:#0B6B58}
+.s .more .md{display:block;font-size:13px;line-height:18px;color:#55635E}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 1670px">
+<div class="s" style="width: 390px; height: 844px">
 
   <header class="bar" style="padding: 0 16px 0 8px">
     <a class="ib" href="AccueilBebe.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
     <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouvelle couche</h1>
-    <a class="save" href="AccueilBebeSombre.dc.html">Enregistrer</a>
   </header>
 
   <div style="display: flex; flex-direction: column; gap: 20px; padding: 8px 16px 0">
     <div class="f" role="group" aria-labelledby="lk"><span class="lab" id="lk">Contenu</span>
-      <div class="grid4 tls"><button class="tl" aria-pressed="false"><span class="p" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>Pipi</button><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c.5 1.7 2.7 2.3 2.7 4.4 0 .5-.1 1-.4 1.4 1.6.2 2.9 1.5 2.9 3.2 0 .6-.2 1.2-.5 1.7a3.2 3.2 0 0 1-.7 6.3H8a3.2 3.2 0 0 1-.7-6.3 3.2 3.2 0 0 1 2.4-4.9c-.3-.4-.4-.9-.4-1.4 0-2.1 2.2-2.7 2.7-4.4z"/></svg></span>Selles</button><button class="tl on" aria-pressed="true"><span class="p" style="background: linear-gradient(90deg, #D6E7FA 50%, #F8E3BF 50%); gap: 3px"><svg class="i" style="width: 15px; height: 15px; stroke-width: 2.2; color: #1D4A73" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><svg class="i" style="width: 15px; height: 15px; stroke-width: 2.2; color: #6B4500" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c.5 1.7 2.7 2.3 2.7 4.4 0 .5-.1 1-.4 1.4 1.6.2 2.9 1.5 2.9 3.2 0 .6-.2 1.2-.5 1.7a3.2 3.2 0 0 1-.7 6.3H8a3.2 3.2 0 0 1-.7-6.3 3.2 3.2 0 0 1 2.4-4.9c-.3-.4-.4-.9-.4-1.4 0-2.1 2.2-2.7 2.7-4.4z"/></svg></span>Les deux<span class="k"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl" aria-pressed="false"><span class="p" style="background: #E2E6E4; color: #3F4946"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a9 9 0 0 1-18 0Z"/><path d="M8 6v3"/><path d="M16 6v3"/></svg></span>Sèche</button></div>
+      <span class="d" style="margin: -4px 0 2px">Un appui enregistre la couche. Le reste est facultatif.</span>
+      <div class="grid4 tls"><button class="tl" aria-pressed="false"><span class="p" style="background: #127EEE; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>Pipi</button><button class="tl" aria-pressed="false"><span class="p" style="background: #C57702; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c.5 1.7 2.7 2.3 2.7 4.4 0 .5-.1 1-.4 1.4 1.6.2 2.9 1.5 2.9 3.2 0 .6-.2 1.2-.5 1.7a3.2 3.2 0 0 1-.7 6.3H8a3.2 3.2 0 0 1-.7-6.3 3.2 3.2 0 0 1 2.4-4.9c-.3-.4-.4-.9-.4-1.4 0-2.1 2.2-2.7 2.7-4.4z"/></svg></span>Selles</button><button class="tl on" aria-pressed="true"><span class="p" style="background: linear-gradient(90deg, #127EEE 50%, #C57702 50%); gap: 3px"><svg class="i" style="width: 15px; height: 15px; stroke-width: 2.2; color: #fff" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><svg class="i" style="width: 15px; height: 15px; stroke-width: 2.2; color: #fff" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c.5 1.7 2.7 2.3 2.7 4.4 0 .5-.1 1-.4 1.4 1.6.2 2.9 1.5 2.9 3.2 0 .6-.2 1.2-.5 1.7a3.2 3.2 0 0 1-.7 6.3H8a3.2 3.2 0 0 1-.7-6.3 3.2 3.2 0 0 1 2.4-4.9c-.3-.4-.4-.9-.4-1.4 0-2.1 2.2-2.7 2.7-4.4z"/></svg></span>Les deux<span class="k"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl" aria-pressed="false"><span class="p" style="background: #697873; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a9 9 0 0 1-18 0Z"/><path d="M8 6v3"/><path d="M16 6v3"/></svg></span>Sèche</button></div>
     </div>
 
+    <div role="status" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 8px 8px 12px; border-radius: 16px; background: #BBEDC1; color: #035E23">
+      <span style="width: 32px; height: 32px; border-radius: 16px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span style="flex: 1; font-size: 16px; line-height: 22px; font-weight: 600">Couche notée à 14:20</span>
+      <a href="AccueilBebe.dc.html" style="height: 48px; padding: 0 12px; display: flex; align-items: center; font-size: 15px; font-weight: 700; color: #035E23; text-decoration: underline">Annuler</a>
+    </div>
     <div class="f" role="group" aria-labelledby="lw"><span class="lab" id="lw">Quand</span>
-      <div class="grid2 tls"><button class="tl h on" aria-pressed="true"><span class="p" style="background: #CDEFE6; color: #0B5147"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Maintenant<small>14:20</small></span><span class="k"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #E2E6E4; color: #3F4946"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span>Plus tôt<small>choisir l'heure</small></span></button></div>
+      <div class="grid2 tls"><button class="tl h on" aria-pressed="true"><span class="p" style="background: #048E7A; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Maintenant<small>14:20</small></span><span class="k"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl h" aria-pressed="false"><span class="p" style="background: #697873; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span>Plus tôt<small>choisir l'heure</small></span></button></div>
     </div>
+    <a class="more" href="SaisieCoucheDetails.dc.html" aria-expanded="false">
+      <span style="flex: 1; min-width: 0"><span class="mt">Plus de détails</span><span class="md">Quantité, couleur et consistance des selles, photos, note</span></span>
+      <svg class="i" style="color: #0B6B58" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </a>
   </div>
-
-  <h2 class="sec" style="padding: 28px 16px 12px">Pipi</h2>
-  <div style="padding: 0 16px">
-    <div class="f" role="group" aria-labelledby="lp"><span class="lab" id="lp">Quantité <em>(facultatif)</em></span>
-      <div class="grid3 tls"><button class="tl" aria-pressed="false"><span class="p" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path transform="translate(3.6 3.6) scale(0.7)" d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" fill="currentColor" stroke="none"/></svg></span>Un peu</button><button class="tl on" aria-pressed="true"><span class="p" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path transform="translate(-0.6 4.8) scale(0.6)" d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" fill="currentColor" stroke="none"/><path transform="translate(10.2 4.8) scale(0.6)" d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" fill="currentColor" stroke="none"/></svg></span>Normale<span class="k"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl" aria-pressed="false"><span class="p" style="background: #D6E7FA; color: #1D4A73"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path transform="translate(5.6 -1.2) scale(0.53)" d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" fill="currentColor" stroke="none"/><path transform="translate(-0.4 10.2) scale(0.53)" d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" fill="currentColor" stroke="none"/><path transform="translate(11.6 10.2) scale(0.53)" d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" fill="currentColor" stroke="none"/></svg></span>Beaucoup</button></div>
-    </div>
+  <div style="flex: 1; min-height: 24px"></div>
+  <div class="savebar">
+    <a class="savebtn" href="AccueilBebe.dc.html">Terminé</a>
   </div>
-
-  <h2 class="sec" style="padding: 28px 16px 12px">Selles</h2>
-  <div style="display: flex; flex-direction: column; gap: 20px; padding: 0 16px">
-    <div class="f" role="group" aria-labelledby="lco"><span class="lab" id="lco">Couleur <em>(facultatif)</em></span>
-      <div class="grid4"><button class="sw" aria-pressed="false"><i style="background: #D4A017"></i>Jaune moutarde</button><button class="sw" aria-pressed="false"><i style="background: #E8B931"></i>Jaune d'or</button><button class="sw" aria-pressed="false"><i style="background: #5E7D2B"></i>Vert</button><button class="sw" aria-pressed="false"><i style="background: #7A4E26"></i>Marron</button><button class="sw" aria-pressed="false"><i style="background: #D9782B"></i>Orangé</button><button class="sw" aria-pressed="false"><i style="background: #2B2622"></i>Noir</button><button class="sw" aria-pressed="false"><i style="background: #B3261E"></i>Rouge ou sang</button></div>
-      <span class="d" style="margin-top: 4px">Décolorées, selon la carte du carnet de santé</span>
-      <div class="grid4"><button class="sw" aria-pressed="false"><i style="background: #F1E6B2"></i>Jaune pâle</button><button class="sw on" aria-pressed="true"><i style="background: #E3D3B5"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.6; color: #14211D" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></i>Beige</button><button class="sw" aria-pressed="false"><i style="background: #DAD8D0"></i>Blanc ou gris mastic</button></div>
-      <div class="note" role="status" style="margin-top: 4px">
-        <svg class="i" style="width: 20px; height: 20px; color: #55635E; margin-top: 1px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-        <span>Le carnet de santé demande de signaler des selles décolorées à un médecin. Une alerte restera sur l'Accueil jusqu'à « C'est vu ».</span>
-      </div>
-    </div>
-
-    <div class="f" role="group" aria-labelledby="lcs"><span class="lab" id="lcs">Consistance <em>(facultatif)</em></span>
-      <div class="grid3 tls"><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg></span>Liquide</button><button class="tl on" aria-pressed="true"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5c0-2.2 2-3 3.6-4.300S9.500 8 12 8s3.300 3.700 4.900 5.200 3.600 2.100 3.600 4.300c0 1.700-1.400 2.500-3 2.500h-11c-1.600 0-3-.800-3-2.500z"/></svg></span>Molle<span class="k"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="9" r="2.6"/><circle cx="15.5" cy="7.5" r="2"/><circle cx="12" cy="14" r="2.8"/><circle cx="18.500" cy="14.500" r="2.2"/><circle cx="6" cy="17" r="2"/></svg></span>Grumeleuse</button><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.500c0-2.800 2.500-4.500 5.500-4.500 1.500 0 2.200.700 3.500.700s2-.700 3.500-.700c3 0 5.500 1.700 5.500 4.500 0 2.300-2.500 3.500-9 3.500s-9-1.200-9-3.500z" fill="currentColor" stroke="none"/></svg></span>Pâteuse</button><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.300 14.300l10-10a3.800 3.800 0 0 1 5.400 5.400l-10 10a3.800 3.800 0 0 1-5.400-5.400z"/></svg></span>Moulée</button><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8.500" r="3.200" fill="currentColor" stroke="none"/><circle cx="16.500" cy="10" r="3.200" fill="currentColor" stroke="none"/><circle cx="10" cy="17" r="3.200" fill="currentColor" stroke="none"/></svg></span>Dure</button></div>
-    </div>
-
-    <div class="f" role="group" aria-labelledby="lqs"><span class="lab" id="lqs">Quantité <em>(facultatif)</em></span>
-      <div class="grid3 tls"><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path transform="translate(4.8 6.6) scale(0.6)" d="M12 3.5c.5 1.7 2.7 2.3 2.7 4.4 0 .5-.1 1-.4 1.4 1.6.2 2.9 1.5 2.9 3.2 0 .6-.2 1.2-.5 1.7a3.2 3.2 0 0 1-.7 6.3H8a3.2 3.2 0 0 1-.7-6.3 3.2 3.2 0 0 1 2.4-4.9c-.3-.4-.4-.9-.4-1.4 0-2.1 2.2-2.7 2.7-4.4z" fill="currentColor" stroke="none"/></svg></span>Un peu</button><button class="tl on" aria-pressed="true"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path transform="translate(2.4 2.8) scale(0.8)" d="M12 3.5c.5 1.7 2.7 2.3 2.7 4.4 0 .5-.1 1-.4 1.4 1.6.2 2.9 1.5 2.9 3.2 0 .6-.2 1.2-.5 1.7a3.2 3.2 0 0 1-.7 6.3H8a3.2 3.2 0 0 1-.7-6.3 3.2 3.2 0 0 1 2.4-4.9c-.3-.4-.4-.9-.4-1.4 0-2.1 2.2-2.7 2.7-4.4z" fill="currentColor" stroke="none"/></svg></span>Normale<span class="k"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button><button class="tl" aria-pressed="false"><span class="p" style="background: #F8E3BF; color: #6B4500"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path transform="translate(0 -0.6) scale(1)" d="M12 3.5c.5 1.7 2.7 2.3 2.7 4.4 0 .5-.1 1-.4 1.4 1.6.2 2.9 1.5 2.9 3.2 0 .6-.2 1.2-.5 1.7a3.2 3.2 0 0 1-.7 6.3H8a3.2 3.2 0 0 1-.7-6.3 3.2 3.2 0 0 1 2.4-4.9c-.3-.4-.4-.9-.4-1.4 0-2.1 2.2-2.7 2.7-4.4z" fill="currentColor" stroke="none"/></svg></span>Beaucoup</button></div>
-    </div>
-  </div>
-
-  <h2 class="sec" style="padding: 28px 16px 12px">Photos et note</h2>
-  <div style="display: flex; flex-direction: column; gap: 20px; padding: 0 16px 24px">
-    <div class="f"><span class="lab">Photos <em>(facultatif, 3 au plus)</em></span>
-      <div style="display: flex; gap: 12px; align-items: center">
-        <span class="ph" role="img" aria-label="Photo 1, prise à 14:20"><svg class="i" style="width: 28px; height: 28px" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><button class="ib" aria-label="Retirer la photo 1" style="position: absolute; top: -10px; right: -10px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #14211D; color: #fff; display: flex; align-items: center; justify-content: center"><svg class="i" style="width: 16px; height: 16px; stroke-width: 2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></span>
-        <button class="ph" style="border: 1px dashed #0B6B58; background: #fff; color: #0B6B58; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600" aria-label="Prendre une photo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Photo</button>
-      </div>
-      <span class="d">Gardées chiffrées dans le carnet, jamais dans la galerie. Aucune analyse.</span>
-    </div>
-
-    <div class="f"><label for="notes">Note <em>(facultatif)</em></label>
-      <textarea class="in" id="notes" style="height: 88px; padding: 12px 14px; resize: none" placeholder="Érythème, fuite, glaires…"></textarea>
-    </div>
-  </div>
-
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1670}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};

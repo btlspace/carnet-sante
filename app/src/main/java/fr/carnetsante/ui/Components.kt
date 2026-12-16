@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import fr.carnetsante.core.Category
 import fr.carnetsante.core.Clinical
 import fr.carnetsante.core.Profile
@@ -79,7 +80,9 @@ import java.time.LocalTime
     // false when the content holds its own lazy list (given the remaining height with weight(1f)): it must not scroll twice.
     scroll: Boolean = true,
     // false for a page of options (an export): nothing typed is lost by leaving it, so it closes without asking.
-    confirmLeave: Boolean = true, content: @Composable ColumnScope.() -> Unit,
+    confirmLeave: Boolean = true,
+    // true for a page that shows a secret (a share invitation): no screenshot, whatever the settings allow.
+    secure: Boolean = false, content: @Composable ColumnScope.() -> Unit,
 ) {
     // A form (it has a confirm button) whose fields were changed asks before it is left: nothing typed is lost by a stray back.
     var dirty by remember { mutableStateOf(false) }
@@ -89,7 +92,9 @@ import java.time.LocalTime
     // before, so a lambda remembered on it would keep calling the old one, with the values the form had then.
     val confirm = remember { arrayOf(onConfirm) }.also { it[0] = onConfirm }
     val leave: () -> Unit = { if (confirmLabel != null && dirty && confirmLeave) { leaving = true } else onDismiss() }
-    Dialog(onDismissRequest = { if (dismissible) leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = { if (dismissible) leave() }, properties = DialogProperties(
+        securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit, usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+    )) {
         KeyboardFirstBack { if (dismissible) leave() }
         if (leaving) AlertDialog(
             onDismissRequest = { leaving = false }, title = { Text("Abandonner la saisie ?") }, text = { Text("Ce que vous avez saisi ne sera pas enregistré.") },

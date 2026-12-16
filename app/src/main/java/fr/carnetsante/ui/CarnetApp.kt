@@ -49,7 +49,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(
     vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
-    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit,
+    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
@@ -64,6 +64,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     // screen, without tabs (maquette, rule 28). Only one of them is open at a time.
     var profilePage by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf(false) }
+    // Réglages opened on « Partage du profil » (the shared line of the profile menu).
+    var shareStart by rememberSaveable { mutableStateOf(false) }
     val page = profilePage || settingsPage
     // The search replaces the tab's content and turns the bar into its field.
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -111,6 +113,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             if (person.isEmpty()) vm.consumeQuick() else if (person != ui.selectedProfile) vm.selectProfile(person)
         }
     }
+    // A share invitation read by the scanner of « Ajouter au carnet » is answered on Réglages › Partage du profil.
+    LaunchedEffect(ui.invite != null) { if (ui.invite != null) { profilePage = false; searching = false; settingsPage = true } }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -132,7 +136,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 ShellTopBar(
                     bar, band,
                     home = {
-                        if (profile != null) ProfileSwitcher(profile) { profileSheet = true }
+                        if (profile != null) ProfileSwitcher(profile, shared = profile.id in ui.shares) { profileSheet = true }
                         else Text("Carnet Santé", fontWeight = FontWeight.SemiBold)
                     },
                     homeActions = {
@@ -167,7 +171,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         }
         val adultSince = remember(ui.snapshot.profiles, ui.selectedProfile) { adultSince(ui.snapshot, ui.selectedProfile) }
         CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince) { Box(Modifier.padding(padding).fillMaxSize()) {
-            if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })
+            if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false }, onSystemFlow = onSystemFlow, openShare = shareStart)
             else if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
             } else if (profile == null) {
@@ -199,12 +203,13 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         onOpenProfile = { profileSheet = false; searching = false; settingsPage = false; profilePage = true },
         onSelect = { profileSheet = false; searching = false; vm.selectProfile(it); tab = ShellTabs.HOME },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
-        onSettings = { profileSheet = false; searching = false; profilePage = false; settingsPage = true })
+        onSettings = { profileSheet = false; searching = false; profilePage = false; shareStart = false; settingsPage = true },
+        shareDetails = { vm.shareDetails(it) }, onShare = { profileSheet = false; searching = false; profilePage = false; shareStart = true; settingsPage = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
     ui.importFailure?.let { failure -> ImportErrorScreen(failure, vm::dismissImportFailure) { vm.dismissImportFailure(); pick("pdf") } }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
-    if (ui.scanning) QrScannerDialog(ui, vm) { pick("qrimage") }
+    if (ui.scanning) QrScannerDialog(ui, vm, onPickImage = { pick("qrimage") })
     if (ui.qrSummary) QrSummaryDialog(ui, vm)
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir, qr = ui.previewQr) }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
@@ -229,7 +234,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder()) {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     LockFeature(Icons.Outlined.EnhancedEncryption, "Données chiffrées", "Rien ne quitte le téléphone sans votre accord.")
-                    LockFeature(Icons.Outlined.CloudOff, "Sans compte ni serveur", "Fonctionne entièrement hors ligne.")
+                    LockFeature(Icons.Outlined.CloudOff, "Sans compte à créer", "Hors ligne, sauf le partage d'un profil si vous l'activez.")
                     LockFeature(Icons.Outlined.Fingerprint, "Votre empreinte ou votre code", "Le déverrouillage Android ouvre tous les profils.")
                 }
             }
@@ -252,16 +257,17 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     )
 }
 
-@Composable private fun ProfileSwitcher(profile: Profile, onClick: () -> Unit) {
+@Composable private fun ProfileSwitcher(profile: Profile, shared: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = "Ouvrir le menu du profil", onClick = onClick).padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(profile, 36.dp)
+        // Board MenuProfilPartage (rule 42): a shared profile carries the mark on its avatar and says so under its name.
+        SharedMark(shared, 36.dp) { ProfileAvatar(profile, 36.dp) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) {
             MiddleText(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = mutedInk())
+            Text(if (shared) listOf(Dates.age(profile.birthDate), "partagé").filter { it.isNotBlank() }.joinToString(" · ") else Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = mutedInk())
         }
         Icon(Icons.Outlined.ExpandMore, null)
     }
@@ -272,7 +278,10 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
  * opens its page; the other profiles, one tap to switch; « Ajouter un profil »; then « Réglages ». Each action is here once.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ProfileSheet(ui: UiState, onDismiss: () -> Unit, onSendPaper: (String) -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
+@Composable private fun ProfileSheet(
+    ui: UiState, onDismiss: () -> Unit, onSendPaper: (String) -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit,
+    shareDetails: suspend (String) -> ShareDetails? = { null }, onShare: () -> Unit = {},
+) {
     val count = { p: Profile -> ui.snapshot.entries.count { it.profileId == p.id && it.active }.let { "$it élément${if (it > 1) "s" else ""}" } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
@@ -280,7 +289,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 Surface(onClick = onOpenProfile, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        ProfileAvatar(current, 56.dp)
+                        SharedMark(current.id in ui.shares, 56.dp) { ProfileAvatar(current, 56.dp) }
                         Column(Modifier.weight(1f)) {
                             MiddleText(current.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
                             Text(listOf(current.species.takeIf { current.animal }.orEmpty(), Dates.age(current.birthDate), count(current)).filter { it.isNotBlank() }.joinToString(" · "),
@@ -293,6 +302,19 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                     }
                 }
             }
+            // Board MenuProfilPartage: who the profile is shared with and its last sync, opening « Partage du profil ».
+            ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.takeIf { it.id in ui.shares }?.let { current ->
+                val details by produceState<ShareDetails?>(null, current.id, ui.shares[current.id]) { value = shareDetails(current.id) }
+                Surface(onClick = onShare, color = MaterialTheme.colorScheme.surfaceContainerLowest, border = cardBorder(), shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                    Row(Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Outlined.Groups, null, tint = MaterialTheme.colorScheme.primary)
+                        Text(sharedLine(ui.shares[current.id], details?.others.orEmpty(), System.currentTimeMillis()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             // Two touches from anywhere to the share sheet: the name, then the card (rule 39).
             PaperChips(remember(ui.snapshot, ui.selectedProfile) { Papers.list(ui.snapshot, ui.selectedProfile) }, enabled = !ui.busy && !ui.demo) { onSendPaper(it.id) }
             val others = ui.snapshot.profiles.filter { it.id != ui.selectedProfile }.sortedBy { it.name.lowercase() }
@@ -301,7 +323,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 ListItem(
                     headlineContent = { Text(p.name) },
                     supportingContent = { Text(listOf(p.species.takeIf { p.animal }.orEmpty(), Dates.age(p.birthDate), count(p)).filter { it.isNotBlank() }.joinToString(" · ")) },
-                    leadingContent = { ProfileAvatar(p) },
+                    leadingContent = { SharedMark(p.id in ui.shares, 40.dp) { ProfileAvatar(p) } },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Afficher ce profil") { onSelect(p.id) }.padding(horizontal = 8.dp),
                 )
@@ -398,6 +420,8 @@ private const val RECENT_INTAKES = 5
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
     }) {
+        // Board ConsultationConflit (rule 42): a record changed on two phones says so first, with its actions.
+        EntryConflictBanner(entry, ui, vm, onAllowNotifications)
         val results = Clinical.results(entry)
         val nested = if (entry.resource.text("resourceType") == "DiagnosticReport") HealthData.referencedResults(ui.snapshot, entry) else emptyList()
         val report = results.size > 1 || (results.size == 1 && entry.resource.text("resourceType") == "DiagnosticReport")
@@ -554,7 +578,7 @@ private const val RECENT_INTAKES = 5
     if (calendar) CalendarSheet(entry, address = Directory.practitionerOf(ui.snapshot, entry)?.item?.address.orEmpty(), onDismiss = { calendar = false },
         onNoCalendar = { vm.message("Aucune application d'agenda n'a été trouvée sur ce téléphone.") })
     opened?.let { c -> OpenedCard(c, entry.profileId, ui, vm, onDismiss = { opened = null }, onAllowNotifications = onAllowNotifications) }
-    if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }) { vm.saveEntry(it); noteIntake = false }
+    if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }, warning = { vm.intakeWarning(it, null, entry.profileId) }) { vm.saveEntry(it); noteIntake = false }
     removing?.let { id ->
         val name = ui.snapshot.documents.find { it.id == id }?.name ?: "Ce document"
         Confirm("Retirer ce PDF ?", "« $name » ne sera plus joint à cet élément. Le fichier chiffré est effacé s'il n'est joint à aucun autre élément.",

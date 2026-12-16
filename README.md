@@ -1,6 +1,6 @@
 # Carnet Santé
 
-**Le carnet de santé de toute la famille, chiffré, sur votre téléphone.** Mesures, traitements, rendez-vous, analyses, humeur et sommeil, pour vous, vos enfants et vos animaux. Sans compte, sans serveur, sans publicité.
+**Le carnet de santé de toute la famille, chiffré, sur votre téléphone.** Mesures, traitements, rendez-vous, analyses, humeur et sommeil, pour vous, vos enfants et vos animaux. Sans compte, sans serveur du développeur, sans publicité.
 
 Application Android 12+ libre (GPL-3.0-or-later), en français, écrite en Kotlin et Jetpack Compose.
 
@@ -90,15 +90,24 @@ Une seule page **Exporter**, rangée par destinataire :
 - **Widgets d'écran d'accueil** : accès rapide (mesure, prise, document, recherche), humeur du jour, prises du jour, et un widget tout-en-un compact qui réunit les trois. Ils n'ouvrent jamais le coffre.
 - **Mode démo** : dès le premier lancement, « Essayer avec des données fictives » ouvre un carnet d'exemple (Camille, Léo et le chat Filou) dans un coffre séparé, sans jamais toucher au vrai.
 - **Import FHIR R4** avec aperçu et choix du profil de destination, depuis un fichier ou en **scannant un QR code** SMART Health Card (caméra ou image). Les liens SMART Health Link demandent Internet et sont refusés.
+- **Partage d'un profil** (facultatif) : garder un profil à jour entre plusieurs téléphones, chiffré de bout en bout, via un stockage que vous choisissez (voir ci-dessous).
 - Thème clair ou sombre, grandes polices et affichage agrandi pris en charge.
 
 ## Vos données restent chez vous
 
 - **Coffre chiffré** : base SQLCipher et documents AES-256-GCM dans le stockage privé ; la clé est protégée par le Keystore Android et ne s'ouvre qu'après la biométrie forte ou le code du téléphone.
 - **Verrouillage automatique** après un délai réglable (immédiat, 1, 5 ou 15 minutes).
-- **Aucun accès réseau** applicatif, aucun traceur, aucun compte. Captures d'écran bloquées par défaut, sauvegardes automatiques d'Android désactivées.
+- **Aucun traceur, aucun compte.** Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez. La synchronisation est désactivée par défaut. Captures d'écran bloquées par défaut, sauvegardes automatiques d'Android désactivées.
 - **Sauvegarde `.csbk`** chiffrée par Argon2id et AES-256-GCM. Sans la phrase secrète, personne ne peut la récupérer, pas même nous.
 - Les exports lisibles (PDF, CSV, FHIR, QR code) sont une sortie volontaire du coffre, enregistrée là où vous le choisissez.
+
+### Partage d'un profil
+
+Facultatif, désactivé par défaut : tant que vous ne partagez aucun profil, l'application n'envoie aucune requête. Un profil partagé reste à jour entre les téléphones de ceux qui le rejoignent. Les données sont chiffrées de bout en bout (AES-256-GCM) avant de quitter le téléphone : le stockage ne voit que des fichiers chiffrés. La clé passe de téléphone à téléphone par un QR code montré en personne. La synchronisation ne tourne que pendant que le carnet est déverrouillé. Trois types de stockage :
+
+- **Nextcloud, clé en main** : l'application se connecte avec la page de connexion de Nextcloud (29 ou plus), crée un dossier et un lien de partage protégé par mot de passe. Le QR code porte ce lien, son mot de passe et la clé, jamais votre compte. Supprimer le lien dans Nextcloud coupe l'accès.
+- **WebDAV** : votre propre serveur ou NAS. Le QR code ne porte que la clé ; chaque personne saisit son propre accès. Le serveur doit accepter l'en-tête `If-None-Match: *` sur `PUT` (Nextcloud et Apache `mod_dav` le font).
+- **Dossier du téléphone** : un dossier que l'application de votre choix garde synchronisé entre les téléphones. Syncthing est recommandé (de téléphone à téléphone, sans compte) ; FolderSync convient aussi. Avec une application de stockage en ligne, gardez ce dossier disponible hors connexion. Le QR code ne porte que la clé, et Carnet Santé n'utilise aucun réseau dans ce mode.
 
 Ce qui est gardé hors du coffre pour que les rappels et les widgets fonctionnent coffre verrouillé, et chaque permission demandée, sont détaillés dans [PRIVACY.md](PRIVACY.md). La même politique est résumée dans l'application, écran **Confidentialité**.
 
@@ -160,7 +169,7 @@ Aucun keystore de distribution ni mot de passe n'est versionné.
 
 ## Design
 
-L'interface suit une maquette de design, source de vérité décrite dans [AGENTS.md](AGENTS.md#design--la-maquette-est-la-source-de-vérité) : toute modification de l'interface commence par la maquette, puis le code suit. Une copie lisible est dans [docs/design](docs/design/README.md) : une image par page (accueil, carnet, médicaments, rendez-vous, sommeil, grossesse, export, système de design) et les sources des écrans.
+L'interface suit une maquette de design, source de vérité décrite dans [AGENTS.md](AGENTS.md#design--la-maquette-est-la-source-de-vérité) : toute modification de l'interface commence par la maquette, puis le code suit. Une copie lisible est dans [docs/design](docs/design/README.md) : une image par page (accueil, carnet, médicaments, rendez-vous, sommeil, grossesse, suivi bébé, export, partage d'un profil, système de design) et les sources des écrans.
 
 <p align="center"><a href="docs/design/pages/accueil.png"><img src="docs/design/pages/accueil.png" width="820" alt="Page Accueil et navigation de la maquette"></a></p>
 

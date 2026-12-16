@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Croissance du bébé, poids</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 16px;gap:0;flex:none}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 16px;min-height:64px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:20px 24px 8px;display:flex;align-items:center;justify-content:space-between}
+.chipi{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.alert{background:#FFDCCD;border-radius:20px;margin:0 16px}
+.alert .row+.row{border-top:1px solid #F5C3AD}
+.alert .d{color:#5C3A2A}
+.pill{height:44px;padding:0 16px;border-radius:22px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
+.face{width:52px;height:52px;border-radius:26px;border:0;display:flex;align-items:center;justify-content:center;padding:0}
+.face .i{width:30px;height:30px;stroke-width:1.6}
+.face.m1{background:#FFD9D6;color:#A3151B}
+.face.m2{background:#FFDCCD;color:#8F320A}
+.face.m3{background:#FED6A9;color:#6F4100}
+.face.m4{background:#BBEDC1;color:#035E23}
+.face.m5{background:#ACEEDE;color:#045A4D}
+.face.on{width:56px;height:56px;margin:-2px;border-radius:28px;color:#fff;box-shadow:0 0 0 3px #fff,0 0 0 5px currentColor}
+.face.on .i{width:32px;height:32px;stroke-width:2}
+.face.m4.on{background:#2E9226;color:#fff;box-shadow:0 0 0 3px #fff,0 0 0 5px #2E9226}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;height:96px;padding:14px 4px 0;font-size:13px;font-weight:600;line-height:16px;text-align:center;white-space:nowrap}
+.add span.c{width:44px;height:44px;border-radius:22px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.sg{display:flex;margin:8px 16px 0;height:48px;border:1px solid #7C8984;border-radius:24px;overflow:hidden;background:#fff}
+.sg a{flex:1 1 auto;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px;white-space:nowrap}
+.sg a+a{border-left:1px solid #7C8984}
+.sg a.on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1193px">
+
+  <header class="bar" style="padding: 0 4px">
+    <a class="ib" href="SuiviBebe.dc.html" aria-label="Retour au suivi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Croissance</h1>
+      <div class="d">Zoé · 4 mois</div>
+    </div>
+  </header>
+
+  <nav class="sg" aria-label="Mesure affichée"><a class="on" href="Croissance.dc.html" aria-current="true"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Poids</a><a href="CroissanceTaille.dc.html">Taille</a><a href="CroissanceTete.dc.html">Tour de tête</a></nav>
+
+  <section class="card" style="margin: 16px 16px 0; padding: 16px" aria-label="Poids de Zoé">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="chipi" style="width: 40px; height: 40px; border-radius: 20px; background: #048E7A; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><path d="M6.5 8a2 2 0 0 0-1.9 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.93-2.5L19.4 9.5A2 2 0 0 0 17.48 8Z"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="d" style="display: block">12 déc. · 4 mois</span><span style="display: block; font-size: 28px; line-height: 34px; font-weight: 700">6,7 kg</span></span>
+      <span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #BBEDC1; color: #035E23; font-size: 13px; font-weight: 600; display: flex; align-items: center; flex: none">+ 500 g en un mois</span>
+    </div>
+    <div style="margin: 14px -4px 0"><svg viewBox="0 0 326 238" style="width: 100%; height: auto; display: block; font-size: 12px; fill: #55635E" role="img" aria-label="Courbe de poids de Zoé, de la naissance à 4 mois, dans la zone habituelle"><path d="M40 200.0H318" stroke="#E9EFEC" stroke-width="1"/><text x="32" y="204.0" text-anchor="end">2</text><path d="M40 156.5H318" stroke="#E9EFEC" stroke-width="1"/><text x="32" y="160.5" text-anchor="end">4</text><path d="M40 113.0H318" stroke="#E9EFEC" stroke-width="1"/><text x="32" y="117.0" text-anchor="end">6</text><path d="M40 69.5H318" stroke="#E9EFEC" stroke-width="1"/><text x="32" y="73.5" text-anchor="end">8</text><path d="M40 26.0H318" stroke="#E9EFEC" stroke-width="1"/><text x="32" y="30.0" text-anchor="end">10</text><text x="32" y="14" text-anchor="end" style="font-weight: 600">kg</text><polygon points="40.0,152.2 86.3,123.9 132.7,100.0 179.0,80.4 225.3,65.2 271.7,52.1 318.0,41.2 318.0,119.5 271.7,126.0 225.3,134.8 179.0,145.6 132.7,158.7 86.3,173.9 40.0,191.3" fill="#ACEEDE" opacity=".45"/><polygon points="40.0,163.0 86.3,139.1 132.7,117.4 179.0,100.0 225.3,84.7 271.7,73.9 318.0,65.2 318.0,102.1 271.7,110.8 225.3,119.5 179.0,130.4 132.7,145.6 86.3,165.2 40.0,182.6" fill="#ACEEDE"/><polyline points="40.0,173.9 86.3,152.2 132.7,132.6 179.0,117.4 225.3,104.3 271.7,93.4 318.0,84.7" fill="none" stroke="#697873" stroke-width="1.5" stroke-dasharray="4 4"/><polyline points="40.0,169.6 63.2,163.0 86.3,145.6 132.7,123.9 179.0,108.6 225.3,97.8" fill="none" stroke="#048E7A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="40.0" cy="169.6" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="2"/><circle cx="63.2" cy="163.0" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="2"/><circle cx="86.3" cy="145.6" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="2"/><circle cx="132.7" cy="123.9" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="2"/><circle cx="179.0" cy="108.6" r="3.5" fill="#048E7A" stroke="#fff" stroke-width="2"/><circle cx="225.3" cy="97.8" r="5" fill="#048E7A" stroke="#fff" stroke-width="2"/><text x="40.0" y="218" text-anchor="middle">0</text><text x="86.3" y="218" text-anchor="middle">1</text><text x="132.7" y="218" text-anchor="middle">2</text><text x="179.0" y="218" text-anchor="middle">3</text><text x="225.3" y="218" text-anchor="middle">4</text><text x="271.7" y="218" text-anchor="middle">5</text><text x="318.0" y="218" text-anchor="middle">6</text><text x="318" y="234" text-anchor="end">mois</text></svg></div>
+    <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 18px; color: #3F4946; padding: 4px 4px 0"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 3px; border-radius: 2px; background: #048E7A; flex: none"></span>Zoé</span><span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 12px; border-radius: 3px; background: #ACEEDE; flex: none"></span>Zone habituelle, 7 bébés sur 10</span><span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 12px; border-radius: 3px; background: #D9F6EE; flex: none"></span>Zone large, 94 bébés sur 100</span><span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 0; border-top: 2px dashed #697873; flex: none"></span>Milieu de la zone</span></div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #E1EAE6; font-size: 14px; line-height: 20px" role="status">
+      <span style="width: 24px; height: 24px; border-radius: 12px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 14px; height: 14px; stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span>Zoé grandit dans la zone habituelle pour son âge.</span>
+    </div>
+  </section>
+
+  <h2 class="sec">Pesées</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Pesées">
+    <div class="row" style="min-height: 56px; padding: 6px 16px"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">12 déc. 2026</span><span class="d" style="display: block">4 mois</span></span><span style="font-size: 16px; font-weight: 700">6,7 kg</span></div>
+    <div class="row" style="min-height: 56px; padding: 6px 16px"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">12 nov. 2026</span><span class="d" style="display: block">3 mois</span></span><span style="font-size: 16px; font-weight: 700">6,2 kg</span></div>
+    <div class="row" style="min-height: 56px; padding: 6px 16px"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">14 oct. 2026</span><span class="d" style="display: block">2 mois</span></span><span style="font-size: 16px; font-weight: 700">5,5 kg</span></div>
+    <div class="row" style="min-height: 56px; padding: 6px 16px"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">13 sept. 2026</span><span class="d" style="display: block">1 mois</span></span><span style="font-size: 16px; font-weight: 700">4,5 kg</span></div>
+    <div class="row" style="min-height: 56px; padding: 6px 16px"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">26 août 2026</span><span class="d" style="display: block">2 semaines</span></span><span style="font-size: 16px; font-weight: 700">3,7 kg</span></div>
+    <div class="row" style="min-height: 56px; padding: 6px 16px"><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">12 août 2026</span><span class="d" style="display: block">Naissance</span></span><span style="font-size: 16px; font-weight: 700">3,4 kg</span></div>
+  </section>
+  <p class="d" style="margin: 12px 24px 0">Repères : normes de croissance de l'OMS pour les filles de 0 à 2 ans. Tout est calculé sur le téléphone. La courbe ne remplace pas l'avis du médecin.</p>
+  <div style="height: 96px" aria-hidden="true"></div>
+
+  <a href="SaisieMesure.dc.html" aria-label="Ajouter une pesée" style="position: absolute; right: 16px; bottom: 24px; height: 56px; padding: 0 20px 0 16px; border-radius: 16px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 16px rgba(11,107,88,.28)">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1193}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
