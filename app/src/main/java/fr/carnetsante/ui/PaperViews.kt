@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import fr.carnetsante.CarnetViewModel
@@ -247,7 +246,7 @@ private const val OTHER = "Autre…"
         papers.forEach { p ->
             val title = titles[p.id] ?: p.paper
             val tone = paperTint(p).tone()
-            AssistChip(onClick = { onSend(p) }, enabled = enabled, label = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            AssistChip(onClick = { onSend(p) }, enabled = enabled, label = { MiddleText(title, maxLines = 1) },
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Envoyer ${spoken(p, title)}" },
                 leadingIcon = {
                     Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(tone.vivid), contentAlignment = Alignment.Center) {
