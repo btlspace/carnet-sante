@@ -183,7 +183,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * one takes its place and the backup waits for the unlock that follows (which creates the new key). False when nothing changed.
      */
     fun restoreLost(uri: Uri): Boolean {
-        if (ui.value.unlocked || ui.value.busy || !ui.value.keyLost) return false
+        // Not [UiState.keyLost]: after the process was recreated behind the picker it is false again. [VaultKeys.forgetLostKey]
+        // checks the key itself and refuses a key that is not lost.
+        if (ui.value.unlocked || ui.value.busy) return false
         return try {
             keys.forgetLostKey()
             mutableUi.update { it.copy(keyLost = false, message = null) }
