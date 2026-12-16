@@ -1,7 +1,7 @@
 # Transforme chaque écran de la maquette (.dc.html) en page HTML statique, sans le moteur de l'artefact.
 # Usage : python3 scripts/maquette/statique.py <source> <sortie> <police figtree.ttf>
 import json, re, sys, os, html
-src, out, font = sys.argv[1], sys.argv[2], sys.argv[3]
+src, out, font = sys.argv[1], sys.argv[2], os.path.abspath(sys.argv[3])  # chemin absolu : l'URL file:// d'un chemin relatif ne charge pas la police
 os.makedirs(out + '/static', exist_ok=True)
 fontface = "<style>@font-face{font-family:'Figtree';src:url('file://%s') format('truetype');font-weight:300 900}</style>" % font
 for f in sorted(os.listdir(src)):
