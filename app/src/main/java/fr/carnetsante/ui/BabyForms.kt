@@ -157,7 +157,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     var right by rememberDraft { mutableStateOf(start[BabyLog.RIGHT].orEmpty()) }
     var name by rememberDraft { mutableStateOf(start[BabyLog.MILK_NAME] ?: if (prior == null) milkName(content) else "") }
     var nameFilled by rememberDraft { mutableStateOf(prior == null && start[BabyLog.MILK_NAME] == null && name.isNotEmpty()) }
-    val (wasNow, startAt) = remember { startOf(prior, presetStart) }
+    val (wasNow, startAt) = rememberDraft { startOf(prior, presetStart) }
     var now by rememberDraft { mutableStateOf(wasNow) }
     var at by rememberDraft { mutableStateOf(startAt) }
     var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
@@ -269,7 +269,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     var color by rememberDraft { mutableStateOf(start[BabyLog.COLOR]) }
     var consistency by rememberDraft { mutableStateOf(start[BabyLog.CONSISTENCY]) }
     var amount by rememberDraft { mutableStateOf(start[BabyLog.STOOL_AMOUNT]) }
-    val (wasNow, startAt) = remember { startOf(prior, null) }
+    val (wasNow, startAt) = rememberDraft { startOf(prior, null) }
     var now by rememberDraft { mutableStateOf(wasNow) }
     var at by rememberDraft { mutableStateOf(startAt) }
     var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }

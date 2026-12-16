@@ -187,7 +187,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     var value by rememberDraft { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty())) }
     var second by rememberDraft { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty())) }
     // What the form showed first: untouched, the stored values are saved as they were, not converted back from a rounded display.
-    val shownFirst = remember { value to second }
+    // B1: the values first shown, kept with the restored ones (rotation, lock): an edited value restored still counts as edited.
+    val shownFirst = rememberDraft { value to second }
     var details by rememberDraft { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
     var results by rememberDraft { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by rememberDraft { mutableStateOf("") }
@@ -205,7 +206,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     // A measure opened from its own screen needs no category, type, title or practitioner.
     val quick = fixedMeasure != null || (prior != null && numeric)
     // A treatment whose medication is known (edited, or started from the medication's page or a prescription line).
-    val fixedMedication = remember { category == Category.TREATMENT && (prior?.title ?: initialInput?.title).orEmpty().isNotBlank() }
+    val fixedMedication = rememberDraft { category == Category.TREATMENT && (prior?.title ?: initialInput?.title).orEmpty().isNotBlank() }
     // A consultation may have a time, and when it is still to come it is an appointment with its « À préparer » list (rule 22).
     val visit = category == Category.CONSULTATION && !document
     var visitTime by rememberDraft { mutableStateOf(if (visit) startDate?.takeIf { it.trim().length > 10 }?.let { Dates.localDateTime(it)?.toLocalTime()?.withSecond(0)?.withNano(0) } else null) }
@@ -216,7 +217,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     var deadline by rememberDraft { mutableStateOf(if (toBook) details[Appointments.DEADLINE].orEmpty() else "") }
     // The form of an appointment (mockup « Saisie d'un rendez-vous »), chosen when it opens: one to book, or a consultation
     // dated today or later. A past consultation keeps the consultation form.
-    val appointmentForm = remember { visit && (toBook || bookNow || (startDate != null && precision == Precision.DAY && !day.isBefore(LocalDate.now()))) }
+    val appointmentForm = rememberDraft { visit && (toBook || bookNow || (startDate != null && precision == Precision.DAY && !day.isBefore(LocalDate.now()))) }
     // A consultation noted today (one comes out of the practice) stays a consultation: only a later day turns its form into an appointment's.
     val appointment = visit && (toBook || (precision == Precision.DAY && (day.isAfter(LocalDate.now()) || (appointmentForm && !day.isBefore(LocalDate.now())))))
     // The practitioner whose card gave the title (« Repris de la fiche de Dr Martin »), while it is unchanged.

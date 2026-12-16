@@ -216,7 +216,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     if (expected != epoch) return@withLock
                     val known = repo.state.value.profiles.map { it.id }
                     val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn)
+                    // B1: the PDFs of a changed form kept by the lock go back to it.
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs)
                     observe(repo)
                     startShares(repo)
                     withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) dropDemo() }
