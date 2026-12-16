@@ -34,7 +34,9 @@ class DraftsTest {
         unlocked = false
         compose.onNodeWithText("Nom").assertDoesNotExist()
         unlocked = true
-        compose.onNodeWithText("Rex").assertIsDisplayed()
+        // The keyboard opened by the typing may still be closing: the form is laid out again once it is gone.
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("Rex").assertIsDisplayed() }.isSuccess }
+        compose.onNodeWithText("Nom").assert(hasText("Rex"))
         // Still a changed form: leaving it asks first.
         compose.onNodeWithContentDescription("Fermer").performClick()
         compose.onNodeWithText("Abandonner la saisie ?").assertIsDisplayed()
