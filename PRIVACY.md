@@ -25,7 +25,7 @@ Vous pouvez saisir, pour chaque profil (personne de la famille ou animal) :
 - dossier médical : consultations, vaccins, allergies, antécédents, traitements, prescriptions, prises de médicaments, analyses, examens, documents PDF, soignants et établissements ;
 - cartes et papiers : photos ou PDF de la carte Vitale, de la carte mutuelle, d'une attestation ou d'une pièce d'identité ;
 - journal : humeur, notes de sommeil, notes libres ;
-- suivi bébé : repas (tétées, biberons, volumes, heures) et couches (contenu, couleur, quantité, notes).
+- suivi bébé : repas (tétées, biberons, volumes, heures) et couches (contenu, couleur, quantité, notes, photos).
 
 Ces données sont enregistrées dans le stockage privé de l'application, dans un **coffre chiffré** : base SQLCipher et documents chiffrés en AES-256-GCM. La clé est protégée par le Keystore Android et ne s'ouvre qu'après une authentification du téléphone (biométrie forte ou code). Le coffre se reverrouille automatiquement après le délai choisi. Les captures d'écran sont bloquées par défaut et les sauvegardes automatiques d'Android sont désactivées.
 
@@ -51,7 +51,7 @@ Les rappels sont facultatifs. Pour sonner quand le coffre est verrouillé, ils c
 
 ## Chrono d'une tétée
 
-Le suivi bébé est facultatif. Pendant qu'une tétée est chronométrée, pour que les boutons de sa notification marchent coffre verrouillé, l'application garde **hors du coffre**, dans ses préférences privées (exclues des sauvegardes Android) : l'heure de début, les minutes passées à chaque sein, le sein en cours, si le chrono est en pause, l'identifiant opaque du profil (sans nom) et s'il a été lancé dans la démo. Ces données sont effacées dès que le repas est enregistré dans le coffre ou que la tétée est annulée ; celles d'une tétée lancée dans la démo le sont aussi en quittant la démo. Le chrono s'arrête de compter au bout de trois heures. La notification « Tétée en cours » affiche le chrono et le sein, **sans nom**, y compris sur l'écran de verrouillage.
+Le suivi bébé est facultatif. Pendant qu'une tétée est chronométrée, pour que les boutons de sa notification marchent coffre verrouillé, l'application garde **hors du coffre**, dans ses préférences privées (exclues des sauvegardes Android) : l'heure de début, les minutes passées à chaque sein, le sein en cours, si le chrono est en pause, l'heure de fin quand « Terminer » a été touché, l'identifiant opaque du profil (sans nom) et s'il a été lancé dans la démo. Ces données sont effacées dès que le repas est enregistré dans le coffre ou que la tétée est annulée ; celles d'une tétée lancée dans la démo le sont aussi en quittant la démo. Le chrono s'arrête de compter au bout de trois heures. La notification « Tétée en cours » affiche le chrono et le sein, **sans nom**, y compris sur l'écran de verrouillage.
 
 ## Widgets et raccourcis
 
@@ -75,7 +75,7 @@ Ces préférences sont privées à l'application et exclues des sauvegardes Andr
 | Notifications (`POST_NOTIFICATIONS`) | Afficher les rappels (demandée quand un rappel est activé) et le chrono d'une tétée en cours |
 | Alarmes exactes (`SCHEDULE_EXACT_ALARM`) | Sonner à l'heure précise, facultative |
 | Démarrage (`RECEIVE_BOOT_COMPLETED`) | Reprogrammer les rappels après un redémarrage |
-| Appareil photo (`CAMERA`) | Scanner un QR code de santé, ou photographier une carte (carte Vitale, mutuelle…) pour la ranger dans « Cartes et papiers » ; demandée à l'ouverture de l'appareil photo. L'image d'un QR code n'est ni enregistrée ni envoyée ; la photo d'une carte va directement dans le coffre chiffré, jamais dans la galerie. « Choisir une image » et « Choisir des photos » fonctionnent sans elle |
+| Appareil photo (`CAMERA`) | Scanner un QR code de santé, photographier une carte (carte Vitale, mutuelle…) pour la ranger dans « Cartes et papiers », ou une couche dans le suivi bébé ; demandée à l'ouverture de l'appareil photo. L'image d'un QR code n'est ni enregistrée ni envoyée ; la photo d'une carte ou d'une couche va directement dans le coffre chiffré, jamais dans la galerie, et n'est jamais analysée. « Choisir une image » et « Choisir des photos » fonctionnent sans elle |
 
 L'application ne demande **pas** l'accès à Internet, à la localisation, aux contacts ni au micro.
 

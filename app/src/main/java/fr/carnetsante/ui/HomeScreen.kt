@@ -191,11 +191,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             QuickAction.INTAKE -> newIntake = true
             QuickAction.DOCUMENT -> onPick("pdf")
             QuickAction.NURSING -> if (nursing != null) nursingOpen = true
-            QuickAction.NURSING_DONE -> nursing?.let { r ->
-                val now = System.currentTimeMillis()
-                fr.carnetsante.nursing.NursingTimers.pause(context)
-                finishing = Finishing(r.timer.details(now, zone), r.timer.start(zone), r.timer.startedAt)
-            }
+            QuickAction.NURSING_DONE -> if (nursing != null) finishing = finishNursing(context, zone)
             else -> {}
         }
     }
@@ -576,6 +572,18 @@ private fun paleWhen(d: BabyLog.Diaper): String {
 data class Finishing(val details: Map<String, String>, val start: String, val startedAt: Long)
 
 /**
+ * « Terminer »: stops the timer (already stopped when it came from the notification, with its end time) and fills the meal
+ * form from it. The timer stays, stopped, until that meal is saved.
+ */
+private fun finishNursing(context: android.content.Context, zone: ZoneId): Finishing? {
+    val timers = fr.carnetsante.nursing.NursingTimers
+    timers.finish(context)
+    val r = timers.current(context) ?: return null
+    val end = r.endAt(System.currentTimeMillis())
+    return Finishing(r.timer.details(end, zone), r.timer.start(zone), r.timer.startedAt)
+}
+
+/**
  * The actions of a baby's Accueil (rule 40). Tétée starts the timer on the breast to offer and shows its card; Terminer pauses
  * it and opens the meal form filled from it ([onFinish]: the form's fields and the start); the timer is forgotten once that
  * meal is saved. « C'est vu » marks a pale stool seen; « Rendez-vous à prendre » opens a visit to book ([onBook]).
@@ -596,13 +604,7 @@ private fun babyActions(
         onMeals = { onPage(Category.FEEDING) }, onDiapers = { onPage(Category.DIAPER) }, onOpenNursing = onOpenNursing,
         nursing = NursingActions(
             onSwitch = { timers.switch(context) }, onPause = { timers.pause(context) }, onResume = { timers.resume(context) },
-            onFinish = {
-                nursing?.let { r ->
-                    val now = System.currentTimeMillis()
-                    timers.pause(context)
-                    onFinish(Finishing(r.timer.details(now, zone), r.timer.start(zone), r.timer.startedAt))
-                }
-            },
+            onFinish = { if (nursing != null) finishNursing(context, zone)?.let(onFinish) },
             onCancel = { timers.clear(context) },
         ),
         onPaleBook = { onBook() },

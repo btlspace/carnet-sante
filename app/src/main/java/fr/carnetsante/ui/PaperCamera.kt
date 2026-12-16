@@ -124,7 +124,7 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
 }
 
 /** The back camera's preview with [capture] bound to it, both at CameraX's default 4:3; stops with the composable. */
-@Composable private fun CardPreview(capture: ImageCapture, modifier: Modifier) {
+@Composable internal fun CardPreview(capture: ImageCapture, modifier: Modifier) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }

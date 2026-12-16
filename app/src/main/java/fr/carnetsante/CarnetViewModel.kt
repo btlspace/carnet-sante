@@ -27,9 +27,11 @@ data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: Str
  * [links] are records linked to the entry with it (the records an appointment's list brings), those already linked left as they are.
  * [profileId], when given, is the profile a new entry goes in (that of the record it is linked to); see [entryProfile].
  * [pregnancyStep] (pregnancy id, step code) notes the saved entry as the appointment of that step of the follow-up.
+ * [detach]: documents of the edited entry to take off it in the same save (photos removed from a diaper's form).
  */
 data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds: Set<String>? = null, val relatedTo: String? = null, val profileId: String? = null,
-    val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null, val endsNursing: Long? = null)
+    val links: Set<String> = emptySet(), val pregnancyStep: Pair<String, String>? = null, val endsNursing: Long? = null,
+    val detach: Set<String> = emptySet())
 /** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
 fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
@@ -407,6 +409,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 state.entries.any { it.id == id && it.profileId == created.profileId && relatable(it) } }
             val revised = if (added.isEmpty()) created else created.copy(related = created.related + added)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
+            // A photo removed then taken again (same file) was joined again under its old document: it stays.
+            val again = extras.pdfs.mapTo(HashSet()) { Crypto.sha256(it.bytes) }
+            val kept = repo.state.value.entries.find { e -> e.id == revised.id }?.attachmentIds.orEmpty()
+            val gone = extras.detach.filter { id -> id in kept && repo.state.value.documents.none { it.id == id && it.sha256 in again } }
+            if (gone.isNotEmpty()) repo.update { s -> gone.fold(s) { acc, id -> acc.detach(revised.id, id) } }
             // An appointment booked from a step of a pregnancy is noted on that step.
             extras.pregnancyStep?.let { (id, code) ->
                 repo.state.value.entries.find { it.id == id && it.profileId == revised.profileId && it.source == Source.MANUAL && Pregnancy.data(it) != null }?.let { p ->
@@ -465,6 +472,18 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         markChanged()
     }
     /** Starts adding a paper (rule 39): [PaperDraft.camera] opens the card camera, otherwise the screen opens the file picker. */
+    /**
+     * An image picked for a diaper's photos (rule 40), handed to the form that asked for it, which takes it once.
+     * [photoForm] names the open form; it lives only in memory, so after the process is recreated no form owns a result
+     * and it is dropped instead of reaching another entry or profile.
+     */
+    val pickedPhoto = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, Uri>?>(null)
+    var photoForm: String? = null
+    fun receivePhoto(uri: Uri) {
+        val form = photoForm
+        if (!ui.value.unlocked || form == null) { message("Déverrouillez le carnet, puis ajoutez la photo à nouveau."); return }
+        pickedPhoto.value = form to uri
+    }
     fun startPaper(draft: PaperDraft) {
         if (ui.value.demo) { message(DemoLimits.IMPORT); return }
         mutableUi.update { it.copy(paperDraft = draft) }
