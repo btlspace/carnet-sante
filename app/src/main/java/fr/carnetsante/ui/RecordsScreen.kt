@@ -136,7 +136,6 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
-    val animal = ui.snapshot.isAnimal(ui.selectedProfile)
     val tiles: List<RubricTile> = listOf(Category.CONSULTATION, Category.PRESCRIPTION, Category.LAB, Category.EXAM, Category.VACCINE, Category.ALLERGY,
         Category.TREATMENT, Category.CONDITION, Category.FAMILY, Category.DOCUMENT).map { c ->
         RubricTile(c.name, c.label, c.icon, { c.tone() }, counts[c] ?: 0, when {
@@ -145,7 +144,7 @@ private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Un
             else -> null
         }) { onCategory(c) }
     } + RubricTile("dossiers", "Dossiers", Icons.Outlined.Folder, { Tint.BLUE.tone() }, dossiers, null, onDossiers) +
-        RubricTile("directory", if (animal) "Vétérinaires et lieux" else "Soignants et lieux", DirectoryKind.PRACTITIONER.icon, { DirectoryKind.PRACTITIONER.tone() }, directory, null, onDirectory) +
+        RubricTile("directory", "Répertoire", DirectoryKind.PRACTITIONER.icon, { DirectoryKind.PRACTITIONER.tone() }, directory, null, onDirectory) +
         (if (others > 0) listOf(RubricTile(Category.OTHER.name, Category.OTHER.label, Category.OTHER.icon, { Category.OTHER.tone() }, others, null) { onCategory(Category.OTHER) }) else emptyList())
     items(tiles.chunked(3), key = { "r-" + it.first().key }) { line ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -513,12 +512,12 @@ private fun emptyText(category: Category) = when (category) {
     else -> "Rien dans cette rubrique pour l'instant."
 }
 
-/** « Soignants et lieux »: the practitioners or the facilities of the répertoire, shared by the family (or by the animals). */
+/** « Répertoire »: the practitioners, the facilities and the medications, shared by the family (or by the animals). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun DirectoryChooser(animal: Boolean, onDismiss: () -> Unit, onKind: (DirectoryKind) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (animal) "Vétérinaires et lieux" else "Soignants et lieux", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
+            Text("Répertoire", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
             // The medications' directory stays reachable here too: it is its only route from the Carnet.
             CarnetCard {
                 listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION, DirectoryKind.MEDICATION).forEachIndexed { index, kind ->
