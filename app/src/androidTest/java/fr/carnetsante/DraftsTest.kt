@@ -48,10 +48,10 @@ class DraftsTest {
         compose.waitForIdle()
         compose.onNodeWithText("Nom").assert(hasText("Rex"))
         val shown = runCatching { compose.onNodeWithText("Nom").assertIsDisplayed() }
-        if (shown.isFailure) throw AssertionError("Formulaire retrouvé mais pas affiché :\n" + compose.onAllNodes(isRoot()).fetchSemanticsNodes().joinToString("\n") { root ->
-            "racine ${root.boundsInWindow} placée=${root.layoutInfo.isPlaced} :\n" + compose.onAllNodes(hasAnyAncestor(isRoot()) or isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
-                .filter { it.root == root.root }.joinToString("\n") { n -> "  ${n.config} ${n.boundsInWindow} placée=${n.layoutInfo.isPlaced}" }
-        }, shown.exceptionOrNull())
+        if (shown.isFailure) throw AssertionError("Formulaire retrouvé mais pas affiché :\n" +
+            compose.onAllNodes(isRoot()).fetchSemanticsNodes().joinToString("\n") { "racine ${it.boundsInWindow} placée=${it.layoutInfo.isPlaced}" } + "\n" +
+            compose.onAllNodes(hasText("Rex") or hasText("Nom") or hasText("Formulaire"), useUnmergedTree = true).fetchSemanticsNodes()
+                .joinToString("\n") { n -> "  ${n.config} ${n.boundsInWindow} placée=${n.layoutInfo.isPlaced}" }, shown.exceptionOrNull())
         // Still a changed form: leaving it asks first.
         compose.onNodeWithContentDescription("Fermer").performClick()
         compose.onNodeWithText("Abandonner la saisie ?").assertIsDisplayed()
