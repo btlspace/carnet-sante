@@ -94,9 +94,11 @@ import java.time.LocalTime
     val leave: () -> Unit = { if (confirmLabel != null && dirty && confirmLeave) { leaving = true } else onDismiss() }
     // B1: a changed form is not lost under a reminder, a widget or a lock.
     CountChangedForm(confirmLabel != null && dirty && confirmLeave)
+    val registry = androidx.compose.runtime.saveable.LocalSaveableStateRegistry.current
     Dialog(onDismissRequest = { if (dismissible) leave() }, properties = DialogProperties(
         securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit, usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
     )) {
+        KeepDraftsInWindow(registry) {
         KeyboardFirstBack { if (dismissible) leave() }
         if (leaving) AlertDialog(
             onDismissRequest = { leaving = false }, title = { Text("Abandonner la saisie ?") }, text = { Text("Ce que vous avez saisi ne sera pas enregistré.") },
@@ -138,6 +140,7 @@ import java.time.LocalTime
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
             )
+        }
         }
         }
         }

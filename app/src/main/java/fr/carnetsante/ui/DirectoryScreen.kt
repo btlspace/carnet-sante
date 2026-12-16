@@ -146,7 +146,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     // While a save is running the card may have no key yet: the last one shown stays open meanwhile.
     val last = remember { arrayOfNulls<DirectoryCard>(1) }
     openedKey?.let { key -> (cards.find { it.key == key }?.also { last[0] = it } ?: last[0]?.takeIf { ui.busy })?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { if (openKey != null && openedKey == openKey) onBack() else openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) } }
-    if (adding) DirectoryForm(null, kind, ui.selectedProfile, ui.snapshot.directory, animal = animal, onDismiss = { adding = false }) { item, _ -> vm.saveDirectoryItem(item); adding = false; openedKey = item.id }
+    if (adding) DirectoryForm(null, kind, ui.selectedProfile, ui.snapshot.directory, animal = animal, onDismiss = { adding = false }) { item, _ -> if (vm.saveDirectoryItem(item)) { adding = false; openedKey = item.id } }
 }
 
 /**
@@ -329,11 +329,11 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             }
         }
     }
-    if (editing) DirectoryForm(card, card.kind, card.profileId, ui.snapshot.directory, onDismiss = { editing = false }) { saved, former -> vm.saveDirectoryItem(saved, former); editing = false; onKey(saved.id) }
+    if (editing) DirectoryForm(card, card.kind, card.profileId, ui.snapshot.directory, onDismiss = { editing = false }) { saved, former -> if (vm.saveDirectoryItem(saved, former)) { editing = false; onKey(saved.id) } }
     stockDialog?.let { refill ->
         StockDialog(refill, item?.form.orEmpty(), onDismiss = { stockDialog = null }) { quantity ->
             val event = StockEvent(date = fhirDateTime(OffsetDateTime.now(ZoneId.systemDefault())), quantity = quantity, refill = refill)
-            vm.saveDirectoryItem(base.copy(stock = base.stock + event)); stockDialog = null; onKey(base.id)
+            if (vm.saveDirectoryItem(base.copy(stock = base.stock + event))) { stockDialog = null; onKey(base.id) }
         }
     }
     if (merging) MergeDialog(card, ui, onDismiss = { merging = false }) { target ->

@@ -84,6 +84,29 @@ class DraftsTest {
         compose.onNodeWithText("Nom").assertIsDisplayed()
     }
 
+    @Test fun aLockAfterTheScreenLeftKeepsOnlyAChangedForm() {
+        // The screen is torn down in the background while the carnet is open (kept whole), then the carnet locks.
+        val store = DraftStore()
+        var shown by mutableStateOf(true)
+        compose.setContent { CarnetTheme { if (shown) KeepDrafts(store, keepAll = { true }) { Screen() } } }
+        compose.onNodeWithText("Ouvrir").performClick()
+        shown = false
+        compose.waitForIdle()
+        compose.runOnIdle { assertFalse(store.onLock()) }
+        shown = true
+        // Nothing typed: the carnet opens afresh after the unlock (rule 5).
+        compose.onNodeWithText("Nom").assertDoesNotExist()
+        compose.onNodeWithText("Ouvrir").performClick()
+        compose.onNodeWithText("Nom").performTextInput("Rex")
+        compose.runOnIdle { keyboard?.hide(); focus?.clearFocus(force = true) }
+        shown = false
+        compose.waitForIdle()
+        compose.runOnIdle { assertTrue(store.onLock()) }
+        shown = true
+        compose.waitForIdle()
+        compose.onNodeWithText("Nom").assert(hasText("Rex"))
+    }
+
     @Test fun leavingTheFormStopsCountingIt() {
         val store = DraftStore()
         compose.setContent { CarnetTheme { KeepDrafts(store, keepAll = { true }) { Screen() } } }

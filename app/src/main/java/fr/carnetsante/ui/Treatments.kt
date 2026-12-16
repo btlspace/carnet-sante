@@ -104,7 +104,7 @@ internal fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.f
         StockDialog(true, card.item?.form.orEmpty(), onDismiss = { refill = null }) { quantity ->
             val base = card.item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
             val event = StockEvent(date = fhirDateTime(OffsetDateTime.now(ZoneId.systemDefault())), quantity = quantity, refill = true)
-            vm.saveDirectoryItem(base.copy(stock = base.stock + event)); refill = null
+            if (vm.saveDirectoryItem(base.copy(stock = base.stock + event))) refill = null
         }
     }
 }

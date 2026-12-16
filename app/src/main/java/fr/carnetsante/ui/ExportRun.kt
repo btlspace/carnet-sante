@@ -38,15 +38,21 @@ class ExportRun internal constructor(private val vm: CarnetViewModel) {
 
 /** An [ExportRun] for a page shown with [busy]; [onDone] leaves the page once the file is handed to the file picker. */
 @Composable fun rememberExportRun(vm: CarnetViewModel, busy: Boolean, onDone: () -> Unit): ExportRun {
-    val run = remember(vm) { ExportRun(vm) }
+    // Kept like the page's choices (rotation): an export started before still closes the page once its file is handed over.
+    val run = rememberDraft(vm) { ExportRun(vm) }
+    // Read to recompose when they change; the outcome itself reads the view model at once (a collected value may lag).
     val launched by vm.outputsLaunched.collectAsStateWithLifecycle()
     val ready by vm.output.collectAsStateWithLifecycle()
     val done by rememberUpdatedState(onDone)
     val start = run.startedAt ?: return run
-    when (ExportProgress.outcome(start, launched, ready != null, busy)) {
-        ExportOutcome.DONE -> LaunchedEffect(start) { run.startedAt = null; done() }
-        ExportOutcome.FAILED -> LaunchedEffect(start) { run.startedAt = null; run.failed = true }
-        ExportOutcome.RUNNING -> {}
+    fun outcome() = ExportProgress.outcome(start, maxOf(launched, vm.outputsLaunched.value), ready != null || vm.output.value != null, busy || vm.ui.value.busy)
+    if (outcome() != ExportOutcome.RUNNING) LaunchedEffect(start, launched, ready, busy) {
+        // Checked again once composed: the view model is the truth, not the values of this composition.
+        when (outcome()) {
+            ExportOutcome.DONE -> { run.startedAt = null; done() }
+            ExportOutcome.FAILED -> { run.startedAt = null; run.failed = true }
+            ExportOutcome.RUNNING -> {}
+        }
     }
     return run
 }

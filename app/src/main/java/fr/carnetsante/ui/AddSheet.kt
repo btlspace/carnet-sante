@@ -171,7 +171,7 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
         is AddChoice.Record -> VaultEntryForm(null, ui, vm, onClose = onDone, initialCategory = c.category, onAllowNotifications = onAllowNotifications)
         AddChoice.Pregnancy -> VaultPregnancyForm(null, ui.selectedProfile, vm) { onDone() }
         AddChoice.Practitioner -> DirectoryForm(null, DirectoryKind.PRACTITIONER, ui.selectedProfile, ui.snapshot.directory, animal = ui.snapshot.isAnimal(ui.selectedProfile),
-            onDismiss = onDone) { item, _ -> vm.saveDirectoryItem(item); onDone() }
+            onDismiss = onDone) { item, _ -> if (vm.saveDirectoryItem(item)) onDone() }
         AddChoice.Pdf, AddChoice.Qr -> LaunchedEffect(Unit) { onDone() }
     }
 }

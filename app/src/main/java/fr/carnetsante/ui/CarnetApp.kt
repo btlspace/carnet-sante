@@ -228,7 +228,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onSettings = { profileSheet = false; searching = false; profilePage = false; shareStart = false; settingsPage = true },
         shareDetails = { vm.shareDetails(it) }, onShare = { profileSheet = false; searching = false; profilePage = false; shareStart = true; settingsPage = true })
-    if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
+    if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { if (vm.saveProfile(it)) profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
     ui.importFailure?.let { failure -> ImportErrorScreen(failure, vm::dismissImportFailure) { vm.dismissImportFailure(); pick("pdf") } }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
