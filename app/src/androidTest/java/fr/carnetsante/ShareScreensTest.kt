@@ -224,7 +224,9 @@ class ShareScreensTest {
             }
         }
         compose.onNodeWithText("Remplacé par la version de Téléphone de Lou", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Notes · gardée").assertIsDisplayed()
+        // Board PartageConflitsModifie: the field named, its pair Gardée / Remplacée, and the count.
+        compose.onNodeWithText("1 champ diffère").assertIsDisplayed()
+        compose.onNodeWithText("Gardée").assertIsDisplayed()
         compose.onNodeWithText(lost).assertIsDisplayed()
         compose.onNodeWithText("Chaque choix retire la ligne. Rien n'est effacé tant que vous n'avez pas choisi.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Remettre l'autre version").performScrollTo().performClick()
@@ -234,7 +236,43 @@ class ShareScreensTest {
             assertTrue(meta.pending.any { it.row == "ENTRY/${visit.id}" })
         }
         compose.onNodeWithText("Remettre l'autre version").assertDoesNotExist()
-        compose.onNodeWithText("Notes · remplacée").assertDoesNotExist()
+        compose.onNodeWithText("Remplacée").assertDoesNotExist()
+    }
+
+    /** Board PartageConflitsModifie: every field that differs has its pair, and one restore puts them all back. */
+    @Test fun everyDifferingFieldIsListed() {
+        val lost = visit.copy(title = "Pédiatre", notes = "Revoir dans 15 jours si la toux persiste.")
+        val conflict = ShareConflict("ENTRY/${visit.id}", ShareRows.ENTRY_FIELD, json.encodeToJsonElement(Entry.serializer(), lost), stamp(120_000, me), stamp(60_000, lou))
+        compose.setContent {
+            CarnetTheme {
+                ShareConflictsDialog(ShareConflicts.views(vault(), shareMeta(conflict), System.currentTimeMillis(), java.time.ZoneId.systemDefault()), busy = false,
+                    onRestore = {}, onKeep = {}, onDeleteAgain = {}, onOpen = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("2 champs diffèrent").assertIsDisplayed()
+        compose.onNodeWithText("Pédiatre").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Revoir dans 15 jours si la toux persiste.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("« Remettre l'autre version » reprend les deux champs d'un coup.").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Gardée").assertCountEquals(2)
+    }
+
+    /** Board PartageConflitsModifie: an element edited since the conflict says so, and « Comparer les versions » takes the restore's place. */
+    @Test fun anElementEditedSinceOffersToCompare() {
+        val (conflict, _) = notesConflict()
+        val meta = shareMeta(conflict).copy(stamps = mapOf("ENTRY/${visit.id}#${ShareRows.ENTRY_FIELD}" to Stamp(stamp(10_000, me), conflict.keptAt)))
+        var compared: ShareConflict? = null
+        compose.setContent {
+            CarnetTheme {
+                ShareConflictsDialog(ShareConflicts.views(vault(), meta, System.currentTimeMillis(), java.time.ZoneId.systemDefault()), busy = false,
+                    onRestore = {}, onKeep = {}, onDeleteAgain = {}, onOpen = {}, onDismiss = {}, onCompare = { compared = it })
+            }
+        }
+        compose.onNodeWithText("Modifié depuis", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("sur ce téléphone. Remettre l'autre version effacerait ce changement", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Remettre l'autre version").assertDoesNotExist()
+        compose.onNodeWithText("Gardée").assertDoesNotExist()
+        compose.onNodeWithText("Comparer les versions").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(conflict, compared) }
     }
 
     @Test fun keepingTheCurrentVersionDismissesIt() {

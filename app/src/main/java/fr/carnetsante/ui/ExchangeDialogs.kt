@@ -7,11 +7,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.ExportChoice
 import fr.carnetsante.ExportPeriod
+import fr.carnetsante.BackupBlock
 import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.PendingPdf
 import fr.carnetsante.SummaryDoc
@@ -102,7 +104,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
  * one of them at once: "summary", "pdf", "journal", "sleep", "json", "csv", "zip" or "backup"; leaving it then closes the page.
  * [onQr] adds « Résumé en QR code ».
  */
-@Composable fun ExportMenu(ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, initial: String? = null, onQr: (() -> Unit)? = null) {
+@Composable fun ExportMenu(ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, initial: String? = null, onQr: (() -> Unit)? = null, skip: Set<String> = emptySet()) {
     if (refusedInDemo(onDismiss)) return
     var step by rememberDraft { mutableStateOf(initial) }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
@@ -110,6 +112,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     val back: () -> Unit = { if (initial == null) step = null else onDismiss() }
     // B21: an option page stays open while its file is made, and after a failure, with what was chosen and typed.
     val run = rememberExportRun(vm, ui.busy, onDismiss)
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
     // A failure is said on the page it happened on only.
     LaunchedEffect(step) { run.failed = false }
     when (val current = step) {
@@ -141,9 +144,16 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
                 run.start { vm.exportSleepDiary(ui.selectedProfile, from, to) }
             }
         }
-        else -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, back, initialFormat = current, fixedFormat = true, back = initial == null, failed = run.failed) { format, selection, password ->
-            run.start { vm.export(format, selection, password) }
+        else -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, back, initialFormat = current, fixedFormat = true, back = initial == null, failed = run.failed,
+            block = ui.backupBlock.takeIf { blockStillThere(ui.snapshot, it) }, initialSkip = skip, onOpen = { opened = it.id },
+        ) { format, selection, password, without ->
+            run.start { vm.export(format, selection, password, without) }
         }
+    }
+    // The record of the document that stopped the backup (board ReglagesSauvegardeDocument), over the backup page.
+    opened?.let { id ->
+        val entry = ui.snapshot.entries.find { it.id == id }
+        if (entry == null) LaunchedEffect(Unit) { opened = null } else EntryDetails(entry, ui, vm, { opened = null }, { opened = null })
     }
 }
 
@@ -188,7 +198,12 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
 @Composable fun ExportDialog(
     profileId: String, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", dossierId: String? = null,
     fixedFormat: Boolean = false, back: Boolean = false, failed: Boolean = false,
-    onExport: (format: String, selection: Selection, password: CharArray) -> Unit,
+    /** The document that stopped the last backup (review B9, board ReglagesSauvegardeDocument), said after a failed backup. */
+    block: BackupBlock? = null,
+    /** The documents a backup leaves out from the start (« Sauvegarder sans ce document » from Réglages). */
+    initialSkip: Set<String> = emptySet(),
+    onOpen: ((Entry) -> Unit)? = null,
+    onExport: (format: String, selection: Selection, password: CharArray, skip: Set<String>) -> Unit,
 ) {
     if (refusedInDemo(onDismiss)) return
     var format by rememberDraft { mutableStateOf(initialFormat) }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
@@ -196,6 +211,9 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     var unchecked by rememberDraft { mutableStateOf(emptySet<Category>()) }
     var period by rememberDraft { mutableStateOf(ExportPeriod.ALL) }; var from by rememberDraft { mutableStateOf<LocalDate?>(null) }; var to by rememberDraft { mutableStateOf<LocalDate?>(null) }
     val backup = format == "backup"
+    // Documents left out of this backup, chosen at each backup (never kept): each one adds to it.
+    var skip by rememberDraft { mutableStateOf(initialSkip) }
+    val skipped = snapshot.documents.filter { it.id in skip }
     val profileName = snapshot.profiles.find { it.id == profileId }?.name
     val inDossier = dossierId?.let { id -> snapshot.select(Selection(profileId, dossierId = id)).map { it.category }.toSet() }
     val available = ExportChoice.available(snapshot, profileId, format).filter { inDossier == null || it in inDossier }
@@ -210,9 +228,15 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     // B21: the passphrase stays typed until the page closes, after the file is handed over: a failed attempt is tried again as is.
     FullScreenDialog(if (fixedFormat) exportTitles[format] ?: "Exporter" else "Exporter", onDismiss, confirmLabel = if (failed) ExportProgress.RETRY else "Choisir la destination", confirmEnabled = valid, onConfirm = {
         val chosenSelection = if (backup) Selection(profileId) else selection
-        if (valid && chosenSelection != null) onExport(format, chosenSelection, secret.toCharArray())
+        if (valid && chosenSelection != null) onExport(format, chosenSelection, secret.toCharArray(), if (backup) skip else emptySet())
     }, back = back, confirmLeave = false) {
-        if (failed) Notice(ExportProgress.FAILED, error = true)
+        val blocked = block?.takeIf { backup && failed && it.documentId !in skip }
+        if (blocked != null) BackupBlockPanel(blocked, snapshot, busy, onRetry = null, onOpen = onOpen, onWithout = {
+            val without = skip + blocked.documentId
+            skip = without
+            if (valid) onExport(format, Selection(profileId), secret.toCharArray(), without)
+        })
+        else if (failed) Notice(ExportProgress.FAILED, error = true)
         if (fixedFormat) exportFormats.find { it.first == format }?.let { Text(it.third, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp)) }
         else Section("Format") {
             Column(Modifier.padding(vertical = 4.dp)) { exportFormats.forEach { (id, label, detail) -> RadioRow(label, format == id, { format = id }, detail) } }
@@ -236,7 +260,8 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
             }
         }
         Text(
-            if (backup) "Tout le coffre : ${snapshot.profiles.size} profil${if (snapshot.profiles.size > 1) "s" else ""}, documents et liens."
+            if (backup) "Tout le coffre : ${snapshot.profiles.size} profil${if (snapshot.profiles.size > 1) "s" else ""}, documents et liens." +
+                (if (skipped.isEmpty()) "" else " Sauf ${skipped.joinToString(", ") { "« ${it.name} »" }}, illisible${if (skipped.size > 1) "s" else ""} : la sauvegarde dira qu'il manque ${if (skipped.size > 1) "${skipped.size} documents" else "1 document"}.")
             else "${profileName.orEmpty()} · ${selected.size} élément${if (selected.size > 1) "s" else ""} sélectionné${if (selected.size > 1) "s" else ""}",
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 8.dp),
         )

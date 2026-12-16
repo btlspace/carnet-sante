@@ -43,7 +43,9 @@ data class EntryExtras(val pdfs: List<PendingPdf> = emptyList(), val dossierIds:
     val id: String? = null)
 /** The profile an entry is saved in: an edited one stays in its own; a new one goes in [EntryExtras.profileId], else in [selected]. */
 fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String = prior?.profileId ?: extras.profileId ?: selected
-data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0)
+data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0, val skipped: Int = 0)
+/** The document whose unreadable file stopped the last backup (review B9, mockup board ReglagesSauvegardeDocument). */
+data class BackupBlock(val documentId: String, val name: String)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
 /** What Android allows for reminders, read by the view model: the screens never read permissions themselves. */
@@ -63,6 +65,11 @@ data class UiState(
     val lockFailure: String? = null,
     /** The vault key was erased by Android (lock screen removed): the carnet cannot be opened here any more (review B3). */
     val keyLost: Boolean = false,
+    /**
+     * The document that stopped the last backup (board ReglagesSauvegardeDocument), until a backup is made or the vault locks: the
+     * backup page and Réglages name it and offer « Sauvegarder sans ce document ». Never kept outside memory (it names a file).
+     */
+    val backupBlock: BackupBlock? = null,
     /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
     val notice: String? = null,
     /** The open vault is the demo one (mockup rule 29): fictive data, apart from the real carnet. */
@@ -901,11 +908,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /** Closes the PDF viewer, if open, and ends the viewDocument() task waiting on it (never `viewer = null` alone). */
     fun closeViewer() { mutableUi.update { it.copy(viewer = null) }; viewerClosed?.complete(Unit) }
-    fun export(format: String, selection: Selection, password: CharArray = charArrayOf()) {
+    /** [skip]: for a backup, the documents to leave out (« Sauvegarder sans ce document », review B9); they are named in it. */
+    fun export(format: String, selection: Selection, password: CharArray = charArrayOf(), skip: Set<String> = emptySet()) {
         if (ui.value.demo) { password.fill('\u0000'); message(DemoLimits.EXPORT); return }
-        exportVault(format, selection, password)
+        exportVault(format, selection, password, skip)
     }
-    private fun exportVault(format: String, selection: Selection, password: CharArray) = runTask("Préparation de l'export…") { repo ->
+    private fun exportVault(format: String, selection: Selection, password: CharArray, skip: Set<String>) = runTask("Préparation de l'export…") { repo ->
         try {
             val state = repo.state.value
             val csvTables = if (format == "csv") Exports.csv(state, selection) else emptyMap()
@@ -913,7 +921,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             val filename = "carnet-${if (format == "backup") "sauvegarde" else format}-${LocalDate.now()}.$extension"
             val mime = when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" }
             // The backup is written frame by frame straight into the cache file: the vault is never held whole in memory.
-            if (format == "backup") publish(filename, mime, backup = true) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password) } } }
+            // One unreadable document stops it: named on the page and in Réglages, with « Sauvegarder sans ce document » (review B9).
+            if (format == "backup") {
+                try {
+                    val skipped = skip.count { id -> state.documents.any { it.id == id } }
+                    publish(filename, mime, backup = true, skipped = skipped) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password, skip) } } }
+                    mutableUi.update { it.copy(backupBlock = null) }
+                } catch (e: BackupDocumentError) {
+                    mutableUi.update { it.copy(backupBlock = BackupBlock(e.document.id, e.document.name)) }
+                }
+            }
             // Written straight into the cache file one PDF at a time: a carnet rich in PDFs is never held whole in memory (review B11).
             else if (format == "zip") publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.exportZipTo(selection, it) } } }
             else if (format == "json") publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.exportFhirTo(selection, it) } } }
@@ -980,14 +997,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         try { publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.writeBytes(bytes) } } } finally { bytes.fill(0) }
     }
     /** Lets [write] fill a private cache file, hands it to the file picker and deletes it after 10 minutes, or at once on failure. */
-    private suspend fun publish(filename: String, mime: String, backup: Boolean = false, write: suspend (File) -> Unit) {
+    private suspend fun publish(filename: String, mime: String, backup: Boolean = false, skipped: Int = 0, write: suspend (File) -> Unit) {
         val file = File(context.cacheDir, "exports/${newId()}/$filename")
         try {
             withContext(Dispatchers.IO) { file.parentFile!!.mkdirs() }
             // Taken before the vault is read: a change made while the backup is written or saved is not in it and stays counted.
             val changes = if (backup) backups.state.value.changes else 0
             write(file)
-            val output = OutputFile(file, mime, backup, changes)
+            val output = OutputFile(file, mime, backup, changes, skipped)
             pendingOutput = output; mutableOutput.value = output
             ExportFiles.scheduleSweep(context)
         } finally {
@@ -1017,7 +1034,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     written = true
                 }
                 backups.update { BackupPolicy.afterOutput(it, output.backup, saved = uri != null && written, LocalDate.now(), captured = output.changes) }
-                message(if (uri == null) "Export annulé." else "Fichier enregistré.")
+                message(when {
+                    uri == null -> "Export annulé."
+                    // The backup made without unreadable documents says so (board ReglagesSauvegardeDocument).
+                    output.skipped > 0 -> "Sauvegarde enregistrée. Il y manque ${output.skipped} document${if (output.skipped > 1) "s" else ""} illisible${if (output.skipped > 1) "s" else ""}."
+                    else -> "Fichier enregistré."
+                })
             } catch (e: Exception) {
                 // A file left empty or cut short is not a copy of the carnet: removed (review B24).
                 if (uri != null && !written) withContext(NonCancellable + Dispatchers.IO) { deleteDestination(uri) }
@@ -1044,6 +1066,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         var staged: VaultRepository? = null
         var stage: File? = null
         var data: File? = null
+        // The documents the backup was made without (review B9): said once it is restored.
+        var missing = emptyList<MissingDocument>()
         try {
             val source = ui.value.restoreFile ?: return@runTask
             data = source
@@ -1052,7 +1076,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 try {
                     stage = keys.staging(); staged = VaultRepository(context, stage!!, key); staged!!.open()
                     // Read, verified and written one document at a time: a wrong passphrase or an altered file stops before the pointer moves.
-                    staged!!.stageFrom { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onDocument)) } }
+                    staged!!.stageFrom { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onMissing = { m -> missing = m }, onDocument = onDocument)) } }
                     currentCoroutineContext().ensureActive()
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {
@@ -1067,7 +1091,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                             releaseUnusedFolders(staged!!)
                             // The restored file is a backup of exactly this content.
                             backups.update { BackupPolicy.afterOutput(it, backup = true, saved = true, LocalDate.now()) }
-                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = "Sauvegarde restaurée. Réassociez Health Connect avant de synchroniser.") }
+                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = restoredMessage(missing)) }
                         } else staged!!.close()
                     }
                     staged = null; stage = null
@@ -1081,6 +1105,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             // Kept after a failure (another passphrase can be tried); gone once restored, discarded or locked.
             data?.let { file -> if (ui.value.restoreFile != file) withContext(NonCancellable + Dispatchers.IO) { file.delete() } }
         }
+    }
+    /** « Sauvegarde restaurée… », naming the documents the backup was made without (review B9). */
+    private fun restoredMessage(missing: List<MissingDocument>): String {
+        val names = missing.joinToString(", ") { m -> "« ${m.name} »" + if (m.place.isNotEmpty()) " (${m.place})" else "" }
+        val without = when (missing.size) {
+            0 -> ""
+            1 -> " Il y manque un document, illisible quand elle a été faite : $names."
+            else -> " Il y manque ${missing.size} documents, illisibles quand elle a été faite : $names."
+        }
+        return "Sauvegarde restaurée.$without Réassociez Health Connect avant de synchroniser."
     }
     fun healthRequestLaunched() { mutableHealthRequest.value = null }
     /** The permission screen has been answered: exchange right away when the vault is open and linked. */

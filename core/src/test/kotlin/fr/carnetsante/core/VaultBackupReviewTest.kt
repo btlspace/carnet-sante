@@ -59,6 +59,34 @@ class VaultBackupReviewTest {
         assertFailsWith<Exception> { Archives.restore(ByteArrayInputStream(out.toByteArray()), "correct horse battery".toCharArray()) { _, _ -> } }
     }
 
+    // B9 (board ReglagesSauvegardeDocument) — « Sauvegarder sans ce document »: the backup leaves the unreadable PDF out, with the
+    // reference to it, keeps everything else, and its restore says which document is missing.
+    @Test fun backupWithoutTheUnreadableDocumentNamesItAtRestore() {
+        val good = pdf(3_000, 3)
+        val record = Entry(id = "r", profileId = "parent", category = Category.EXAM, title = "Radio du genou", resource = buildJsonObject { put("resourceType", "Observation") },
+            attachmentIds = listOf("good", "bad"), attachmentReferences = mapOf("ref-bad" to "bad", "ref-good" to "good"))
+        val state = Snapshot(profiles = listOf(parent), entries = listOf(record), documents = listOf(document("good", good), document("bad", pdf(3_000, 4), "Compte rendu.pdf"))).validate()
+        val out = ByteArrayOutputStream()
+        Archives.backup(state, { d -> if (d.id == "bad") throw java.io.FileNotFoundException("documents/bad.enc") else good.copyOf() }, "correct horse battery".toCharArray(), out, skip = setOf("bad"))
+        var missing = emptyList<MissingDocument>()
+        val restored = mutableMapOf<String, ByteArray>()
+        val snapshot = Archives.restore(ByteArrayInputStream(out.toByteArray()), "correct horse battery".toCharArray(), onMissing = { missing = it }) { d, b -> restored[d.id] = b.copyOf() }
+        assertEquals(listOf(MissingDocument("Compte rendu.pdf", "« Radio du genou », Alice Martin")), missing)
+        assertEquals(listOf("good"), snapshot.documents.map { it.id })
+        assertEquals(listOf("good"), snapshot.entries.single().attachmentIds)
+        assertEquals(mapOf("ref-good" to "good"), snapshot.entries.single().attachmentReferences)
+        assertContentEquals(good, restored.getValue("good"))
+        // A backup that skips nothing has no trace, and an older reader (plain decode) still reads a manifest with the trace.
+        val plain = ByteArrayOutputStream()
+        Archives.backup(state.copy(documents = state.documents.filter { it.id == "good" }, entries = listOf(record.copy(attachmentIds = listOf("good"), attachmentReferences = emptyMap()))),
+            { good.copyOf() }, "correct horse battery".toCharArray(), plain)
+        var called = false
+        Archives.restore(ByteArrayInputStream(plain.toByteArray()), "correct horse battery".toCharArray(), onMissing = { called = true }) { _, _ -> }
+        assertFalse(called)
+        val withTrace = JsonObject(json.encodeToJsonElement(state).jsonObject + ("missingDocuments" to json.encodeToJsonElement(missing))).toString()
+        assertEquals(state.entries, Archives.decodeSnapshot(withTrace).entries)
+    }
+
     // B11 — the exchange ZIP and the FHIR file are written one PDF at a time, with the same content as before.
     @Test fun exportsAreStreamedOnePdfAtATime() {
         val pdfs = (1..3).associate { "d$it" to pdf(300_000, it) }

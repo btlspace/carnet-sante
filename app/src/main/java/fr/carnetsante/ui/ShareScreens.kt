@@ -57,6 +57,7 @@ import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.DemoLimits
 import fr.carnetsante.NextcloudLogin
 import fr.carnetsante.QrCodes
+import fr.carnetsante.ShareAuthors
 import fr.carnetsante.ShareDetails
 import fr.carnetsante.UiState
 import fr.carnetsante.core.*
@@ -871,10 +872,23 @@ fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String {
     LaunchedEffect(items?.isEmpty()) { if (items?.isEmpty() == true) onDismiss() }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
+    // « Comparer les versions » (board PartageConflitsModifie): the versions of the element edited since, as on its page (board ElementModifs).
+    var comparing by rememberSaveable { mutableStateOf<String?>(null) }
     ShareConflictsDialog(
         items.orEmpty(), ui.busy, onRestore = { vm.restoreConflict(profileId, it) }, onKeep = { vm.dismissConflict(profileId, it) },
         onDeleteAgain = { vm.deleteConflictAgain(profileId, it) }, onOpen = { opened = it }, onDismiss = onDismiss,
+        onCompare = { comparing = it.row },
     )
+    comparing?.let { row ->
+        var versions by remember(row) { mutableStateOf<List<ShareVersion>?>(null) }
+        var authors by remember(row) { mutableStateOf<ShareAuthors?>(null) }
+        LaunchedEffect(row, ui.snapshot) { authors = vm.shareAuthors(profileId); versions = vm.rowHistory(profileId, row) }
+        val shown = versions; val who = authors
+        if (shown != null && who != null) {
+            if (shown.isEmpty()) LaunchedEffect(Unit) { comparing = null }
+            else ElementChanges(shown, who, ui.busy, onRevert = { vm.revertVersion(it); comparing = null }, onDismiss = { comparing = null })
+        }
+    }
     opened?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { opened = null }, { editing = e; opened = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
 }
@@ -887,14 +901,14 @@ fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String {
  */
 @Composable fun ShareConflictsDialog(
     items: List<ShareConflictView>, busy: Boolean, onRestore: (ShareConflict) -> Unit, onKeep: (ShareConflict) -> Unit,
-    onDeleteAgain: (ShareConflict) -> Unit, onOpen: ((String) -> Unit)?, onDismiss: () -> Unit,
+    onDeleteAgain: (ShareConflict) -> Unit, onOpen: ((String) -> Unit)?, onDismiss: () -> Unit, onCompare: (ShareConflict) -> Unit = {},
 ) {
     FullScreenDialog("Modifications en conflit", onDismiss, back = true, confirmLeave = false) {
         Text("Les deux téléphones ont modifié la même chose. La version la plus récente est gardée ; l'autre reste ici pour la reprendre si besoin.",
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items.forEach { v -> ConflictCard(v, busy, onRestore, onKeep, onDeleteAgain, onOpen) }
+            items.forEach { v -> ConflictCard(v, busy, onRestore, onKeep, onDeleteAgain, onOpen, onCompare) }
         }
         Text("Chaque choix retire la ligne. Rien n'est effacé tant que vous n'avez pas choisi.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
@@ -919,7 +933,7 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun ConflictCard(
     v: ShareConflictView, busy: Boolean, onRestore: (ShareConflict) -> Unit, onKeep: (ShareConflict) -> Unit,
-    onDeleteAgain: (ShareConflict) -> Unit, onOpen: ((String) -> Unit)?,
+    onDeleteAgain: (ShareConflict) -> Unit, onOpen: ((String) -> Unit)?, onCompare: (ShareConflict) -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, border = cardBorder(), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -940,11 +954,14 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
             }
             RowDivider()
             Text(v.text, style = MaterialTheme.typography.bodyMedium)
-            v.change?.let { change ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ConflictValue("${change.label} · gardée", change.kept, kept = true)
-                    ConflictValue("${change.label} · remplacée", change.lost, kept = false)
-                }
+            val since = v.changedSince
+            if (since != null) ChangedSinceBox(since)
+            else if (v.changes.isNotEmpty()) {
+                // Board PartageConflitsModifie: every field that differs, a pair Gardée / Remplacée each, counted in the tag.
+                ConflictCountTag(v.changes.size)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { v.changes.forEach { ConflictPair(it) } }
+                if (v.canRestore && v.changes.size > 1) Text("« Remettre l'autre version » reprend ${conflictFieldCount(v.changes.size)} d'un coup.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RowDivider()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -952,11 +969,52 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
                     if (v.canDeleteAgain) ConflictPill("Supprimer à nouveau", Icons.Outlined.DeleteOutline, enabled = !busy) { onDeleteAgain(v.conflict) }
                     ConflictTextAction("Garder l'élément", enabled = !busy) { onKeep(v.conflict) }
                 } else {
-                    if (v.canRestore) ConflictPill("Remettre l'autre version", Icons.AutoMirrored.Outlined.Undo, enabled = !busy) { onRestore(v.conflict) }
+                    if (since != null) ConflictPill("Comparer les versions", null, enabled = true) { onCompare(v.conflict) }
+                    else if (v.canRestore) ConflictPill("Remettre l'autre version", Icons.AutoMirrored.Outlined.Undo, enabled = !busy) { onRestore(v.conflict) }
                     ConflictTextAction("Garder la version actuelle", enabled = !busy) { onKeep(v.conflict) }
                 }
             }
         }
+    }
+}
+
+/** « les deux champs », « les trois champs »… up to ten in words, then in digits (board PartageConflitsModifie). */
+internal fun conflictFieldCount(n: Int): String {
+    val words = listOf("deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix")
+    return "les ${words.getOrNull(n - 2) ?: n.toString()} champs"
+}
+
+/** The tag of a conflict: « 1 champ diffère », « 3 champs diffèrent » (board PartageConflitsModifie). */
+internal fun conflictCountLabel(n: Int): String = if (n > 1) "$n champs diffèrent" else "1 champ diffère"
+
+@Composable private fun ConflictCountTag(n: Int) {
+    Text(conflictCountLabel(n), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp))
+}
+
+/** One field that differs: its name, then the kept value framed and the replaced one on the tinted ground. */
+@Composable private fun ConflictPair(change: ShareConflictView.Change) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(change.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold))
+        ConflictValue("Gardée", change.kept, kept = true)
+        ConflictValue("Remplacée", change.lost, kept = false)
+    }
+}
+
+/**
+ * « Modifié depuis » (board PartageConflitsModifie): the element was edited after the conflict, so the other version can no
+ * longer be put back at once; rust-tinted, the history mark, then when and where.
+ */
+@Composable private fun ChangedSinceBox(since: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(scheme.errorContainer.copy(alpha = 0.55f)).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Outlined.History, null, Modifier.padding(top = 1.dp).size(20.dp), tint = scheme.error)
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Modifié depuis") }
+            append(", $since. Remettre l'autre version effacerait ce changement : elle ne peut plus être remise d'un coup.")
+        }, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, modifier = Modifier.weight(1f))
     }
 }
 
@@ -972,11 +1030,12 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
     }
 }
 
-@Composable private fun ConflictPill(text: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+@Composable private fun ConflictPill(text: String, icon: ImageVector?, enabled: Boolean, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
         contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(text)
+        if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text)
     }
 }
 
