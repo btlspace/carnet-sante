@@ -26,6 +26,12 @@ private const val MAX_ENRICHED = 120
 data class HeartPoint(val start: Instant, val avg: Double, val min: Double, val max: Double)
 
 class HealthSync(private val context: Context) {
+    private companion object { const val LAST_VERSION = "last_client_version" }
+    /**
+     * The last `clientRecordVersion` this phone published ([SyncPolicy.clientVersion]): on this phone only, never synced nor backed
+     * up, and kept across a restore, as Health Connect keeps the records.
+     */
+    private val versions = context.getSharedPreferences("carnet_health", Context.MODE_PRIVATE)
     fun available() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
     private fun client(): HealthConnectClient {
         check(available()) { "Installez ou mettez à jour Health Connect pour activer les échanges." }
@@ -82,6 +88,8 @@ class HealthSync(private val context: Context) {
                     val changes = try { client.getChanges(token!!) } catch (e: IllegalArgumentException) { fullRead = true; recentOnly = true; break } // unreadable record written by another app
                     if (changes.changesTokenExpired) { fullRead = true; break }
                     read += changes.changes.count { it is UpsertionChange && !own(it.record) }
+                    // Marked before they are stored: a mark without its entry is harmless, an entry of this phone without its mark would never be swept.
+                    repo.markHealthImported(config.profileId, changes.changes.mapNotNull { (it as? UpsertionChange)?.record?.takeIf { r -> !own(r) }?.metadata?.id })
                     repo.update { initial ->
                         require(initial.sync.profileId == config.profileId)
                         var next = initial
@@ -130,12 +138,12 @@ class HealthSync(private val context: Context) {
                 val records = result.items.distinctBy { it.metadata.id }
                 read += records.count { !own(it) }
                 val seen = records.map { it.metadata.id }.toSet()
+                repo.markHealthImported(config.profileId, records.filter { !own(it) }.map { it.metadata.id })
+                // Only the entries this phone imported are swept: in a shared profile, the other phone's never were in this Health Connect.
+                val imported = if (result.complete) repo.healthImported(config.profileId) else emptySet()
                 repo.update { initial ->
                     require(initial.sync.profileId == config.profileId)
-                    var next = if (!result.complete) initial else initial.copy(entries = initial.entries.map { e ->
-                        val time = runCatching { Instant.parse(e.date) }.getOrNull()
-                        if (e.profileId == config.profileId && e.source == Source.HEALTH_CONNECT && e.healthType == type && time != null && !time.isBefore(accessibleStart) && time.isBefore(now) && e.sourceKey !in seen) e.copy(active = false) else e
-                    })
+                    var next = if (!result.complete) initial else SyncPolicy.sweep(initial, config.profileId, type, accessibleStart, now, seen, imported)
                     next = upsertAll(next, records, config.profileId)
                     next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly || !result.complete) next.sync.historyStart else accessibleStart.toString()))
                 }
@@ -156,9 +164,12 @@ class HealthSync(private val context: Context) {
             if (!SyncPolicy.canPublish(entry, entry.healthType, config) || entry.version <= entry.publishedVersion) continue
             val type = HealthMapper.types[entry.healthType] ?: continue
             if (HealthPermission.getWritePermission(type) !in granted) continue
-            val record = try { HealthMapper.toRecord(entry) } catch (e: IllegalArgumentException) { writeErrors += "${entry.title} : vérifiez heure, durée et valeurs."; continue }
+            val version = SyncPolicy.clientVersion(entry, System.currentTimeMillis(), versions.getLong(LAST_VERSION, 0L))
+            val record = try { HealthMapper.toRecord(entry, version) } catch (e: IllegalArgumentException) { writeErrors += "${entry.title} : vérifiez heure, durée et valeurs."; continue }
+            // Kept before the insert: a version skipped is harmless, a version emitted twice would be ignored by Health Connect.
+            versions.edit().putLong(LAST_VERSION, version).apply()
             val result = client.insertRecords(listOf(record))
-            repo.update { state -> state.copy(entries = state.entries.map { if (it.id == entry.id) it.copy(publishedId = result.recordIdsList.first(), publishedVersion = entry.version) else it }) }
+            repo.update { state -> state.copy(entries = state.entries.map { if (it.id == entry.id) SyncPolicy.acknowledge(it, entry, result.recordIdsList.first()) else it }) }
         }
         for (pending in repo.state.value.pendingDeletes) {
             val type = HealthMapper.types[pending.type] ?: continue

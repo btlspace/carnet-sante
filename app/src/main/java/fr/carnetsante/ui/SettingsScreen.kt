@@ -25,16 +25,22 @@ import fr.carnetsante.health.HealthChoices
  */
 @Composable fun SettingsScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onPermission: () -> Unit, onHealthSettings: () -> Unit,
-    onPrivacy: () -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onBack: () -> Unit,
+    onPrivacy: () -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onBack: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
+    // Opened from the shared line of the profile menu (board MenuProfilPartage): « Partage du profil » first.
+    openShare: Boolean = false,
 ) {
     var export by remember { mutableStateOf<String?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
+    var share by rememberSaveable { mutableStateOf(openShare) }
+    // A scanned share invitation, from any scanner, is answered on « Partage du profil ».
+    LaunchedEffect(ui.invite != null) { if (ui.invite != null) share = true }
     val lockDelay by vm.lockSettings.delaySeconds.collectAsStateWithLifecycle()
     val screenshots by vm.lockSettings.allowScreenshots.collectAsStateWithLifecycle()
     val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
     val backup by vm.backups.state.collectAsStateWithLifecycle()
     // Kept above the Health Connect page: coming back finds the settings where they were left.
     val scroll = rememberScrollState()
+    if (share) { ShareSettings(ui, vm, onSystemFlow, onBack = { share = false }); return }
     if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
@@ -65,10 +71,18 @@ import fr.carnetsante.health.HealthChoices
                 ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
             }
 
+            // Mockup board ReglagesPartage (rule 42): off by default, one row to the sharing pages.
+            Section("Partage") {
+                val shared = ui.snapshot.profiles.filter { it.id in ui.shares }
+                ListRow("Partage du profil", strong = false, leading = { SettingIcon(Icons.Outlined.Groups) },
+                    supporting = if (shared.isEmpty()) "Désactivé · tenir un profil à deux, sur deux téléphones" else "Activé · ${shared.joinToString(", ") { firstName(it.name) }}",
+                    onClick = { share = true })
+            }
+
             Section("Sécurité") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChoiceField("Verrouillage automatique", lockDelay.toString(), LockPolicy.choices.map { it.first.toString() to it.second }) { vm.lockSettings.setDelay(it.toInt()) }
-                    Text("Délai avant verrouillage quand vous quittez l'application. L'import d'un document, l'enregistrement d'un export et Health Connect laissent toujours au moins 5 minutes. Une saisie en cours est perdue quand le carnet se verrouille : le carnet ne garde rien d'ouvert une fois fermé.",
+                    Text("Délai avant verrouillage quand vous quittez l'application. L'import d'un document, l'enregistrement d'un export, Health Connect, le choix d'un dossier de partage et la connexion à Nextcloud dans le navigateur laissent toujours au moins 5 minutes. Une saisie en cours est perdue quand le carnet se verrouille : le carnet ne garde rien d'ouvert une fois fermé.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // The bar of an opened page has no lock (rule 6): the settings keep their own.
@@ -136,7 +150,7 @@ import fr.carnetsante.health.HealthChoices
                 // The version, as F-Droid and a bug report name it: version name, then build number.
                 ListRow("Version", strong = false, leading = { SettingIcon(Icons.Outlined.Info) }, supporting = "Numéro de build ${BuildConfig.VERSION_CODE}",
                     trailing = { Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleMedium) })
-                Text("Données chiffrées sur ce téléphone, sans compte ni serveur.",
+                Text("Données chiffrées sur ce téléphone, sans compte à créer.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
             Spacer(Modifier.height(16.dp))

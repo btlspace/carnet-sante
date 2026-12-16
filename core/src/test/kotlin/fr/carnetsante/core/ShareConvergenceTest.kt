@@ -64,7 +64,7 @@ class ShareConvergenceTest {
         val pieces = HashSet<String>()
         var joined = false
         fun read(doc: Document): ByteArray = pdf(doc.id)
-        fun start() { meta = engine.start(state, "a", devices[index], clock, ::read); joined = true; world.log += "$name starts" }
+        fun start() { meta = engine.start(state, "a", devices[index], clock, readDocument = ::read); joined = true; world.log += "$name starts" }
         fun join(space: String) { keep(engine.join(state, space, "a", devices[index], clock)); joined = true; world.log += "$name joins" }
         fun push() { if (meta.pending.isNotEmpty()) { meta = engine.push(meta, state, ::read); world.log += "$name pushes" } }
         fun pull() { keep(engine.pull(state, meta, clock) { it in pieces }); world.log += "$name pulls ${meta.applied}" }

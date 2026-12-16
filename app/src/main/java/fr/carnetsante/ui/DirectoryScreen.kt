@@ -345,13 +345,13 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     // A treatment opened from its medication's page shows itself (documents, dossiers, links), not the page again.
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editingEntry = entry; detailId = null }, asRecord = true, onAllowNotifications = onAllowNotifications) } }
     starting?.let { input -> VaultEntryForm(null, ui, vm, onClose = { starting = null }, initialCategory = Category.TREATMENT, onAllowNotifications = onAllowNotifications, initialInput = input, profileId = card.profileId) }
-    taking?.let { t -> IntakeForm(null, HealthData.current(ui.snapshot, t.profileId, Category.TREATMENT), preset = t, onDismiss = { taking = null }) { vm.saveEntry(it, extras = EntryExtras(profileId = t.profileId)); taking = null } }
+    taking?.let { t -> IntakeForm(null, HealthData.current(ui.snapshot, t.profileId, Category.TREATMENT), preset = t, onDismiss = { taking = null }, warning = { vm.intakeWarning(it, null, t.profileId) }) { vm.saveEntry(it, extras = EntryExtras(profileId = t.profileId)); taking = null } }
     stopping?.let { t ->
         Confirm("Arrêter ce traitement ?", "Il passe dans « Avant », arrêté aujourd'hui. Ses rappels s'arrêtent ; ses prises restent dans le carnet.",
             onDismiss = { stopping = null }, confirmLabel = "Arrêter") { vm.saveEntry(MedicationPage.stopInput(t, today), t); stopping = null }
     }
     editingEntry?.let { e ->
-        if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editingEntry = null }) { vm.saveEntry(it, e); editingEntry = null }
+        if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editingEntry = null }, warning = { vm.intakeWarning(it, e.id) }) { vm.saveEntry(it, e); editingEntry = null }
         else VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications)
     }
 }

@@ -113,13 +113,14 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
 
     /**
      * Opens a new space for [profileId] on its first phone: one stamp per current field (no ops: the checkpoint carries the initial
-     * state), this device as creator of every row, every piece uploaded, then the checkpoint written.
+     * state), this device as creator of every row, every piece uploaded, then the checkpoint written. [space] names the space in the
+     * sealed files and must match the folder the transport writes to (in turnkey mode, the one whose public link was created).
      */
-    fun start(state: Snapshot, profileId: String, device: String, clock: ShareClock, readDocument: (Document) -> ByteArray): ShareMeta {
+    fun start(state: Snapshot, profileId: String, device: String, clock: ShareClock, space: String = newId(), readDocument: (Document) -> ByteArray): ShareMeta {
         val rows = ShareRows.of(state, profileId)
         val stamps = LinkedHashMap<String, Stamp>()
         for ((row, fields) in rows) fields.keys.sorted().forEach { stamps["$row#$it"] = Stamp(clock.tick().toString()) }
-        val meta = ShareMeta(newId(), profileId, device, stamps = stamps, creators = rows.keys.associate { it.toString() to device },
+        val meta = ShareMeta(space, profileId, device, stamps = stamps, creators = rows.keys.associate { it.toString() to device },
             clock = clock.latest?.toString().orEmpty())
         checkpoint(state, meta, readDocument)
         return meta

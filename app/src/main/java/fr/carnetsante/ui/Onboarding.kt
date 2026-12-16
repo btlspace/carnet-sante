@@ -102,7 +102,7 @@ import fr.carnetsante.health.HealthChoices
                             OnboardingFeature(Icons.Outlined.Description, "Documents et bilans", "Ordonnances, analyses et comptes rendus, classés par profil.")
                         }
                         PROFILE -> {
-                            OnboardingFeature(Icons.Outlined.EnhancedEncryption, "Chiffré sur ce téléphone", "Sans compte ni serveur.")
+                            OnboardingFeature(Icons.Outlined.EnhancedEncryption, "Chiffré sur ce téléphone", "Sans compte à créer.")
                             OnboardingFeature(Icons.Outlined.Groups, "Toute la famille", "Ajoutez les autres profils quand vous voulez.")
                         }
                         REMINDERS -> {

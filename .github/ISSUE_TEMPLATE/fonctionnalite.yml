@@ -8,7 +8,7 @@ body:
       value: |
         Décrivez d'abord le **besoin**, avant la solution. Vérifiez qu'une issue semblable n'existe pas déjà.
 
-        Carnet Santé reste **local, sans compte, sans serveur et sans accès réseau** : une proposition qui demande Internet, un compte ou un service tiers sera refusée.
+        Carnet Santé reste **local, sans compte, sans serveur du développeur** : le réseau ne sert qu'au partage d'un profil, vers le stockage choisi par l'utilisateur. Une autre proposition qui demande Internet, un compte ou un service tiers sera refusée.
   - type: textarea
     id: besoin
     attributes:

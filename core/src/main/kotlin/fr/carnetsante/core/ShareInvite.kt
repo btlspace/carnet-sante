@@ -2,46 +2,47 @@ package fr.carnetsante.core
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import java.net.URI
 import java.util.Base64
 
-/** What a QR code carries to join a shared profile: where the files are, the space, the shared profile's id, the key (base64url, no padding) and optional credentials. */
+/**
+ * What a QR code carries to join a shared profile: the transport, the space, the shared profile's id, the key (base64url, no
+ * padding), the profile's name and, in turnkey mode (transport "webdav" only), the Nextcloud public [link]. Never the credentials of anyone's account: a
+ * key-only invitation ([link] null) asks the joiner for their own access.
+ */
 @Serializable
 data class ShareInvite(
     /** "webdav", "serveur" or "dossier". */
-    val transport: String, val url: String, val space: String, val profileId: String, val key: String,
-    val user: String = "", val secret: String = "", val profileName: String,
+    val transport: String, val space: String, val profileId: String, val key: String, val profileName: String,
+    val link: ShareLink? = null,
 ) {
-    /** The QR text: `carnetsante-partage:1:` then the base64url JSON. */
+    /** True when the invitation carries the access to the store (turnkey); false when the joiner types their own. */
+    fun hasAccess(): Boolean = link != null
+
+    /** Hides the key and, through [ShareLink.toString], the link password: an invitation never reaches a log or a report in clear. */
+    override fun toString(): String = "ShareInvite(transport=$transport, space=$space, profileId=$profileId, key=***, profileName=$profileName, link=$link)"
+
+    /** The QR text: `carnetsante-partage:2:` then the base64url JSON. */
     fun encode(): String = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(shareJson.encodeToString(this).toByteArray(Charsets.UTF_8))
 
     companion object {
-        private const val PREFIX = "carnetsante-partage:1:"
+        private const val PREFIX = "carnetsante-partage:2:"
+        /** Version 1 carried the owner's credentials; it was never released. */
+        private const val PREFIX_V1 = "carnetsante-partage:1:"
         private val TRANSPORTS = setOf("webdav", "serveur", "dossier")
-        private val IPV4 = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})""")
         private fun notInvite() = IllegalArgumentException("Ce QR code n'est pas une invitation Carnet Santé.")
 
         /** Reads a QR text; throws [IllegalArgumentException] (French message) when it is not a valid, safe invitation. */
         fun decode(text: String): ShareInvite {
+            if (text.startsWith(PREFIX_V1)) throw IllegalArgumentException("Cette invitation vient d'une version précédente de Carnet Santé : demandez-en une nouvelle.")
             if (!text.startsWith(PREFIX)) throw notInvite()
             val invite = try { shareJson.decodeFromString<ShareInvite>(String(Base64.getUrlDecoder().decode(text.removePrefix(PREFIX).trim()), Charsets.UTF_8)) } catch (e: Exception) { throw notInvite() }
             if (invite.space.isBlank() || invite.profileId.isBlank()) throw notInvite()
             val key = try { Base64.getUrlDecoder().decode(invite.key) } catch (e: IllegalArgumentException) { throw notInvite() }
             if (key.size != 32) throw IllegalArgumentException("La clé de l'invitation est invalide.")
             if (invite.transport !in TRANSPORTS) throw IllegalArgumentException("Le type de partage de l'invitation est inconnu.")
-            if (!secureEnough(invite.url)) throw IllegalArgumentException("L'adresse du partage doit commencer par https:// (sauf sur le réseau local).")
+            val link = invite.link
+            if (link != null && (invite.transport != "webdav" || !ShareNextcloud.isPublicRoot(link.url) || link.password.isBlank())) throw IllegalArgumentException("Le lien de l'invitation est invalide.")
             return invite
-        }
-
-        private fun secureEnough(url: String): Boolean {
-            val uri = try { URI(url) } catch (e: Exception) { return false }
-            val host = uri.host?.lowercase() ?: return false
-            return when (uri.scheme?.lowercase()) { "https" -> true; "http" -> isLocalHost(host); else -> false }
-        }
-        private fun isLocalHost(host: String): Boolean {
-            if (host == "localhost" || host.endsWith(".ts.net")) return true
-            val p = IPV4.matchEntire(host)?.groupValues?.drop(1)?.map { it.toInt() } ?: return false
-            return p.all { it <= 255 } && (p[0] == 10 || p[0] == 127 || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168))
         }
     }
 }
