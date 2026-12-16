@@ -10,8 +10,8 @@ import kotlin.math.abs
 object ShareAlerts {
     /**
      * The closest other active intake of the same medication, created by another phone, within [minutes] of [intake]
-     * (ties go to the smaller entry id). The medication is the linked treatment when [intake] has one, else its normalized name
-     * ([Directory.key]) so an as-needed dose picked from a tile is flagged too, with that phone's display name; null when there is none or a date is unreadable.
+     * (ties go to the smaller entry id). The medication is the same linked treatment or the same normalized name ([Directory.key]),
+     * so an as-needed dose picked from a tile and a dose of the treatment flag each other, with that phone's display name; null when there is none or a date is unreadable.
      */
     fun intakeByOtherNear(state: Snapshot, meta: ShareMeta, intake: Entry, minutes: Long = 60): Pair<Entry, String>? {
         if (!taken(intake)) return null
@@ -21,7 +21,7 @@ object ShareAlerts {
         val at = instant(intake.date) ?: return null
         val window = Duration.ofMinutes(minutes).seconds
         val best = state.entries.asSequence()
-            .filter { it.id != intake.id && it.active && it.profileId == intake.profileId && (if (treatment != null) Journal.treatmentId(it) == treatment else Directory.key(it.title) == name) && taken(it) }
+            .filter { it.id != intake.id && it.active && it.profileId == intake.profileId && ((treatment != null && Journal.treatmentId(it) == treatment) || (name.isNotEmpty() && Directory.key(it.title) == name)) && taken(it) }
             .filter { (meta.creators["ENTRY/${it.id}"] ?: meta.device) != meta.device }
             .mapNotNull { e -> instant(e.date)?.let { e to abs(it - at) } }
             .filter { it.second <= window }

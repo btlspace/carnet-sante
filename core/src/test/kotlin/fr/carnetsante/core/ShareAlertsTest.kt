@@ -44,7 +44,7 @@ class ShareAlertsTest {
         assertNull(ShareAlerts.intakeByOtherNear(state(mine, own), meta(byOther(own, "aaaaaaaaaaaaaaaa")), mine))
         assertNull(ShareAlerts.intakeByOtherNear(state(mine, own), meta(), mine)) // absent from creators = this phone
         val otherTreatment = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Autre", "2026-11-01", details = mapOf("status" to "active")))
-        val x = intake("2026-12-01T08:10:00+01:00", otherTreatment.id)
+        val x = intake("2026-12-01T08:10:00+01:00", otherTreatment.id).copy(title = "Autre")
         assertNull(ShareAlerts.intakeByOtherNear(Snapshot(profiles = listOf(Profile("p1", "Sam")), entries = listOf(treatment, otherTreatment, mine, x)).validate(), meta(byOther(x)), mine))
     }
     private fun asNeeded(title: String, date: String) =
@@ -62,6 +62,11 @@ class ShareAlertsTest {
         assertNull(ShareAlerts.intakeByOtherNear(state(mine, own), meta(byOther(own, "aaaaaaaaaaaaaaaa")), mine))
         val late = asNeeded("Doliprane", "2026-12-01T09:30:00+01:00")
         assertNull(ShareAlerts.intakeByOtherNear(state(mine, late), meta(byOther(late)), mine))
+    }
+    @Test fun treatmentIntakeAndAsNeededIntakeOfTheSameMedicationFlagEachOther() {
+        val linked = intake("2026-12-01T08:00:00+01:00"); val loose = asNeeded("Doliprane", "2026-12-01T08:15:00+01:00")
+        assertEquals(loose.id, ShareAlerts.intakeByOtherNear(state(linked, loose), meta(byOther(loose)), linked)?.first?.id)
+        assertEquals(linked.id, ShareAlerts.intakeByOtherNear(state(linked, loose), meta(byOther(linked)), loose)?.first?.id)
     }
     @Test fun noAlertAfterTheWindow() {
         val mine = intake("2026-12-01T08:00:00+01:00"); val late = intake("2026-12-01T09:01:00+01:00")
