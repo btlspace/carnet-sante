@@ -47,6 +47,22 @@ class ShareAlertsTest {
         val x = intake("2026-12-01T08:10:00+01:00", otherTreatment.id)
         assertNull(ShareAlerts.intakeByOtherNear(Snapshot(profiles = listOf(Profile("p1", "Sam")), entries = listOf(treatment, otherTreatment, mine, x)).validate(), meta(byOther(x)), mine))
     }
+    private fun asNeeded(title: String, date: String) =
+        Clinical.create("p1", ClinicalInput(Category.INTAKE, title, date))
+    @Test fun asNeededIntakeWithoutTreatmentIsFlaggedByName() {
+        val mine = asNeeded("Doliprane", "2026-12-01T08:00:00+01:00"); val other = asNeeded(" doliprane ", "2026-12-01T08:20:00+01:00")
+        val hit = ShareAlerts.intakeByOtherNear(state(mine, other), meta(byOther(other)), mine)
+        assertEquals(other.id, hit?.first?.id)
+        assertNotNull(ShareAlerts.intakeWarning(state(mine, other), meta(byOther(other)), mine, java.time.OffsetDateTime.parse("2026-12-01T08:30:00+01:00").toInstant().toEpochMilli(), java.time.ZoneId.of("Europe/Paris")))
+    }
+    @Test fun asNeededIntakeOfAnotherMedicationOrOwnPhoneIsNotFlagged() {
+        val mine = asNeeded("Doliprane", "2026-12-01T08:00:00+01:00")
+        val otherDrug = asNeeded("Ibuprofène", "2026-12-01T08:10:00+01:00"); val own = asNeeded("Doliprane", "2026-12-01T08:10:00+01:00")
+        assertNull(ShareAlerts.intakeByOtherNear(state(mine, otherDrug), meta(byOther(otherDrug)), mine))
+        assertNull(ShareAlerts.intakeByOtherNear(state(mine, own), meta(byOther(own, "aaaaaaaaaaaaaaaa")), mine))
+        val late = asNeeded("Doliprane", "2026-12-01T09:30:00+01:00")
+        assertNull(ShareAlerts.intakeByOtherNear(state(mine, late), meta(byOther(late)), mine))
+    }
     @Test fun noAlertAfterTheWindow() {
         val mine = intake("2026-12-01T08:00:00+01:00"); val late = intake("2026-12-01T09:01:00+01:00")
         assertNull(ShareAlerts.intakeByOtherNear(state(mine, late), meta(byOther(late)), mine))
