@@ -286,6 +286,21 @@ fun openOrSay(context: android.content.Context, uri: androidx.compose.ui.platfor
 
 /* ---- Rule 49, « Passé et à venir »: what is to come never mixes with what has happened. ---- */
 
+/**
+ * Today, as a state that changes at midnight: a screen left open overnight moves yesterday's appointments into the past and
+ * updates « Dans 6 jours » on its own (rule 49).
+ */
+@Composable fun rememberToday(zone: ZoneId = ZoneId.systemDefault()): LocalDate {
+    val today by produceState(LocalDate.now(zone), zone) {
+        while (true) {
+            val next = LocalDate.now(zone).plusDays(1).atStartOfDay(zone)
+            kotlinx.coroutines.delay(java.time.Duration.between(java.time.ZonedDateTime.now(zone), next).toMillis().coerceAtLeast(0L) + 1_000L)
+            value = LocalDate.now(zone)
+        }
+    }
+    return today
+}
+
 /** The outline of a card of what is to come: the consultation's tint, a fifth of the way to its vivid tone (#F0C48E in light). */
 @Composable fun upcomingOutline(): androidx.compose.ui.graphics.Color = Category.CONSULTATION.tone().let { androidx.compose.ui.graphics.lerp(it.container, it.vivid, 0.2f) }
 
@@ -328,9 +343,9 @@ fun openOrSay(context: android.content.Context, uri: androidx.compose.ui.platfor
 @Composable fun UpcomingRow(entry: Entry, today: LocalDate, overline: String? = null, onClick: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val toBook = Appointments.toBook(entry)
-    val tag = Appointments.soonTag(entry, today, zone)
     val who = entry.practitioner.trim().takeIf { it.isNotEmpty() && !it.equals(entry.title.trim(), ignoreCase = true) }
-    val supporting = listOfNotNull(who, if (toBook) "à prendre".takeIf { tag == null } else appointmentDay(entry, zone)).joinToString(" · ")
+    // « à prendre » stays written even with a deadline tag: the dashed tile is silent for TalkBack (rule 44, states in words).
+    val supporting = listOfNotNull(who, if (toBook) "à prendre" else appointmentDay(entry, zone)).joinToString(" · ")
     Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (toBook) ToBookTile(Appointments.overdue(entry, today)) else AppointmentDateTile(entry, zone)

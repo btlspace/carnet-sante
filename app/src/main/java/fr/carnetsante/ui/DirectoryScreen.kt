@@ -386,7 +386,7 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
     var query by remember { mutableStateOf("") }
     var category by remember(initial) { mutableStateOf(initial) }
     val categories = remember(card.entries) { byCategory(card.entries).map { it.first } }
-    val today = LocalDate.now()
+    val today = rememberToday()
     val allGroups = remember(card.entries, category, query, today) { historyGroups(card.entries, category, query, today) }
     val upcoming = allGroups.firstOrNull()?.takeIf { it.first == HealthData.UPCOMING }?.second.orEmpty()
     val groups = if (upcoming.isEmpty()) allGroups else allGroups.drop(1)

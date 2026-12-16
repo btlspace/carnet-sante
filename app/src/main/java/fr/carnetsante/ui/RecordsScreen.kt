@@ -61,8 +61,8 @@ import fr.carnetsante.core.*
             TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
             // The bottom padding leaves the last card clear of the "Ajouter" button.
             val filter = filterName?.let { Category.valueOf(it) }
-            // The day, read again on each composition: an appointment joins the past the day after its date (rule 49).
-            val today = LocalDate.now()
+            // The day, which changes at midnight: an appointment joins the past the day after its date (rule 49).
+            val today = rememberToday()
             val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter, today) { historyOf(ui, filter, today) } else null
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
                 item("title") { TabBand(bleed = 16.dp, top = 4.dp) { ScreenTitle("Carnet de santé") } }
@@ -346,7 +346,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     val practitioners = remember(records) { HealthData.practitioners(records).take(3) }
     val linkCounts = remember(ui.snapshot) { HealthData.linkCounts(ui.snapshot) }
     // Rule 49: the appointments still to come are not consultations yet; the day after their date, they are.
-    val today = LocalDate.now()
+    val today = rememberToday()
     val zone = remember { java.time.ZoneId.systemDefault() }
     val soon = if (category == Category.CONSULTATION) records.count { Appointments.isUpcoming(it, today, zone) } else 0
     val subtitle = if (analytes.isNotEmpty()) "${count(records.size, "bilan", "bilans")} · ${analytes.size} analyse${if (analytes.size > 1) "s" else ""} suivie${if (analytes.size > 1) "s" else ""}"
