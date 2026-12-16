@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -197,30 +199,70 @@ internal fun gapBands(gap: FeedingGap?, zone: ZoneId): List<GridBand> {
                 }
                 headers.forEach { Text(it, style = small, color = scheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.width(44.dp)) }
             }
-            rows.forEach { row ->
-                Row(Modifier.fillMaxWidth().height(26.dp).semantics(mergeDescendants = true) { contentDescription = row.description }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(BabyStatsText.shortDay(row.date), style = small, modifier = Modifier.width(56.dp).clearAndSetSemantics {})
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics {}) {
-                        val w = maxWidth
-                        val rowBands = bands.filter { it.date == row.date }
-                        Canvas(Modifier.fillMaxSize()) {
-                            val h = size.height
-                            rowBands.forEach { b ->
-                                drawRoundRect(scheme.surfaceContainerHigh, Offset(size.width * b.from / 1440f, 2.dp.toPx()), Size(size.width * (b.to - b.from) / 1440f, h - 4.dp.toPx()), CornerRadius(4.dp.toPx()))
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gridWidth = maxWidth - 56.dp - 44.dp * headers.size
+                val labelStyle = small.copy(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                val measurer = rememberTextMeasurer()
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rows.forEach { row ->
+                        val lanes = markLanes(row.marks, gridWidth.value)
+                        val laneCount = (lanes.maxOrNull() ?: 0) + 1
+                        val rowHeight = maxOf(26f, laneCount * LANE_PITCH_DP + 4f).dp
+                        Row(Modifier.fillMaxWidth().height(rowHeight).semantics(mergeDescendants = true) { contentDescription = row.description }, verticalAlignment = Alignment.CenterVertically) {
+                            Text(BabyStatsText.shortDay(row.date), style = small, modifier = Modifier.width(56.dp).clearAndSetSemantics {})
+                            val rowBands = bands.filter { it.date == row.date }
+                            Canvas(Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics {}) {
+                                val h = size.height
+                                rowBands.forEach { b ->
+                                    drawRoundRect(scheme.surfaceContainerHigh, Offset(size.width * b.from / 1440f, 2.dp.toPx()), Size(size.width * (b.to - b.from) / 1440f, h - 4.dp.toPx()), CornerRadius(4.dp.toPx()))
+                                }
+                                listOf(6, 12, 18).forEach { hr -> drawLine(scheme.outlineVariant, Offset(size.width * hr / 24f, 0f), Offset(size.width * hr / 24f, h), 1f) }
+                                // The gap's length, centred in its band like the mockup, only when it fits between the two marks that bound it.
+                                rowBands.firstOrNull { it.label != null }?.let { b ->
+                                    val text = measurer.measure(b.label!!, labelStyle)
+                                    val left = size.width * b.from / 1440f; val right = size.width * b.to / 1440f
+                                    val clearance = (MARK_HALF_WIDTH_DP + 3f).dp.toPx()
+                                    if (text.size.width + 2 * clearance <= right - left) {
+                                        drawText(text, topLeft = Offset((left + right - text.size.width) / 2, (h - text.size.height) / 2))
+                                    }
+                                }
+                                // Marks too close to sit side by side go on stacked lanes, so none hides another.
+                                val pitch = LANE_PITCH_DP.dp.toPx()
+                                row.marks.forEachIndexed { i, m ->
+                                    val y = h / 2 + (lanes[i] - (laneCount - 1) / 2f) * pitch
+                                    drawMark(m.kind, Offset(size.width * m.minute / 1440f, y), ink, scheme.outline)
+                                }
                             }
-                            listOf(6, 12, 18).forEach { hr -> drawLine(scheme.outlineVariant, Offset(size.width * hr / 24f, 0f), Offset(size.width * hr / 24f, h), 1f) }
-                            row.marks.forEach { m -> drawMark(m.kind, Offset(size.width * m.minute / 1440f, h / 2), ink, scheme.outline) }
-                        }
-                        rowBands.firstOrNull { it.label != null }?.let { b ->
-                            Text(b.label!!, style = small.copy(fontSize = 12.sp, lineHeight = 14.sp), fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant,
-                                modifier = Modifier.offset(x = w * (b.from / 1440f) + 4.dp).align(Alignment.CenterStart))
+                            row.totals.forEach { Text(it, style = small, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(44.dp).clearAndSetSemantics {}) }
                         }
                     }
-                    row.totals.forEach { Text(it, style = small, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(44.dp).clearAndSetSemantics {}) }
                 }
             }
         }
     }
+}
+
+/** Distance between two stacked lanes of marks, in dp. */
+private const val LANE_PITCH_DP = 15f
+/** Half the width of the widest mark (a ring: radius 4.5 dp plus its 2 dp stroke), in dp. */
+private const val MARK_HALF_WIDTH_DP = 5.5f
+
+/**
+ * The lane of each of [marks] on a grid row [widthDp] wide: 0 for all of them when they stand apart, and a higher lane for a
+ * mark that would touch one already placed (with 2 dp of air), so that two meals a few minutes apart stay two visible marks.
+ */
+internal fun markLanes(marks: List<DayMark>, widthDp: Float): List<Int> {
+    fun half(kind: String) = if (kind == "breast") 1.5f else MARK_HALF_WIDTH_DP
+    val laneEnds = mutableListOf<Float>()
+    val lanes = IntArray(marks.size)
+    marks.indices.sortedBy { marks[it].minute }.forEach { i ->
+        val x = widthDp * marks[i].minute / 1440f
+        val left = x - half(marks[i].kind); val right = x + half(marks[i].kind)
+        val lane = laneEnds.indexOfFirst { it + 2f <= left }.takeIf { it >= 0 } ?: laneEnds.size.also { laneEnds += 0f }
+        laneEnds[lane] = right
+        lanes[i] = lane
+    }
+    return lanes.toList()
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMark(kind: String, at: Offset, ink: Color, muted: Color) {
