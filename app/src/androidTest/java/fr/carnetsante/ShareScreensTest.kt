@@ -112,9 +112,9 @@ class ShareScreensTest {
 
     @Test fun invitationShowsAQrCode() {
         val text = keyOnly.encode()
-        compose.setContent { CarnetTheme { ShareInviteDialog(Profile(id = "p1", name = "Léo Martin"), "Nextcloud · cloud.exemple.fr", linkInvite = true, qrText = text) {} } }
+        compose.setContent { CarnetTheme { ShareInviteDialog(Profile(id = "p1", name = "Léo Martin"), "Nextcloud · cloud.exemple.fr", linkInvite = false, qrText = text) {} } }
         compose.onNodeWithContentDescription("QR code d'invitation au partage de Léo").assertIsDisplayed()
-        compose.onNodeWithText("Ce QR code contient la clé du partage et l'accès au dossier : montrez-le en personne, ne l'envoyez pas.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ce QR code contient la clé du partage : montrez-le en personne, ne l'envoyez pas.").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun keyOnlyInviteOffersAccessOrFolder() {

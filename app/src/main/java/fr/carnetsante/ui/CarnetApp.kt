@@ -48,7 +48,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(
     vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
-    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: () -> Unit = {},
+    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }

@@ -96,7 +96,7 @@ object ShareLabels {
         if (minutes < 60) return "Synchronisé il y a $minutes min"
         val then = Instant.ofEpochMilli(lastSync).atZone(zone)
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val time = "${then.hour}:${"%02d".format(then.minute)}"
+        val time = "${then.hour}:${"%02d".format(java.util.Locale.ROOT, then.minute)}"
         return when (then.toLocalDate()) {
             today -> "Synchronisé à $time"
             today.minusDays(1) -> "Synchronisé hier à $time"

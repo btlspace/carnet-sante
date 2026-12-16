@@ -25,7 +25,7 @@ import fr.carnetsante.health.HealthChoices
  */
 @Composable fun SettingsScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onPermission: () -> Unit, onHealthSettings: () -> Unit,
-    onPrivacy: () -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onBack: () -> Unit, onSystemFlow: () -> Unit = {},
+    onPrivacy: () -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onBack: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
 ) {
     var export by remember { mutableStateOf<String?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
@@ -80,7 +80,7 @@ import fr.carnetsante.health.HealthChoices
             Section("Sécurité") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChoiceField("Verrouillage automatique", lockDelay.toString(), LockPolicy.choices.map { it.first.toString() to it.second }) { vm.lockSettings.setDelay(it.toInt()) }
-                    Text("Délai avant verrouillage quand vous quittez l'application. L'import d'un document, l'enregistrement d'un export et Health Connect laissent toujours au moins 5 minutes. Une saisie en cours est perdue quand le carnet se verrouille : le carnet ne garde rien d'ouvert une fois fermé.",
+                    Text("Délai avant verrouillage quand vous quittez l'application. L'import d'un document, l'enregistrement d'un export, Health Connect, le choix d'un dossier de partage et la connexion à Nextcloud dans le navigateur laissent toujours au moins 5 minutes. Une saisie en cours est perdue quand le carnet se verrouille : le carnet ne garde rien d'ouvert une fois fermé.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // The bar of an opened page has no lock (rule 6): the settings keep their own.

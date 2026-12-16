@@ -100,7 +100,7 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
  * the join sheet. [onSystemFlow] tells the activity that a system screen (folder picker, browser) is about to cover the app, so
  * the vault is not locked under it. Leaving the Nextcloud pages ends their sign-in.
  */
-@Composable fun ShareSettings(ui: UiState, vm: CarnetViewModel, onSystemFlow: () -> Unit, onBack: () -> Unit) {
+@Composable fun ShareSettings(ui: UiState, vm: CarnetViewModel, onSystemFlow: (Boolean) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var profileId by rememberSaveable { mutableStateOf(ui.selectedProfile.takeIf { id -> ui.snapshot.profiles.any { it.id == id } }.orEmpty()) }
     var active by rememberSaveable { mutableStateOf(profileId in ui.shares) }
@@ -121,8 +121,8 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     }
     val pickFolder: (String) -> Unit = { target ->
         pickFor = target
-        onSystemFlow()
-        runCatching { folderPicker.launch(null) }.onFailure { vm.message("Aucune application de ce téléphone ne permet de choisir un dossier.") }
+        onSystemFlow(true)
+        runCatching { folderPicker.launch(null) }.onFailure { onSystemFlow(false); vm.message("Aucune application de ce téléphone ne permet de choisir un dossier.") }
     }
     LaunchedEffect(picked) { pickedLabel = picked?.let { vm.folderLabel(it) } }
     LaunchedEffect(ui.message) { val m = ui.message; if (m != null && (overlay != ShareOverlay.NONE || ui.invite != null)) pageError = m }
@@ -175,9 +175,9 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
                 folder = picked, folderLabel = pickedLabel, onPickFolder = { pickFolder("storage") },
                 onNextcloudLogin = { pageError = null; vm.nextcloudLogin(it) },
                 onOpenBrowser = { url ->
-                    onSystemFlow()
+                    onSystemFlow(true)
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        .onFailure { vm.message("Aucun navigateur n'est installé sur ce téléphone.") }
+                        .onFailure { onSystemFlow(false); vm.message("Aucun navigateur n'est installé sur ce téléphone.") }
                 },
                 onCancelLogin = vm::cancelNextcloudLogin,
                 onCreateNextcloud = { device -> pageError = null; vm.createShareNextcloud(profileId, device) },
@@ -320,10 +320,17 @@ private fun profileTile(p: Profile, label: String): TileOption =
     // Another tile while the sign-in waits: it ends (no poll goes on behind a form that no longer shows it).
     LaunchedEffect(tile) { if (tile != ShareTiles.NEXTCLOUD && login !is NextcloudLogin.Idle) onCancelLogin() }
     val waitingUrl = (login as? NextcloudLogin.Waiting)?.loginUrl
-    LaunchedEffect(waitingUrl) { if (waitingUrl != null) onOpenBrowser(waitingUrl) }
+    // Once per sign-in: a rotation or any other recreation must not send the user back to the browser.
+    var openedUrl by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(waitingUrl) { if (waitingUrl != null && waitingUrl != openedUrl) { openedUrl = waitingUrl; onOpenBrowser(waitingUrl) } }
     // Signed in: the folder and its protected link are created at once, as the board's « Dossier et lien de partage créés » says.
     val connected = login is NextcloudLogin.Connected
-    LaunchedEffect(connected) { if (connected && !created && tile == ShareTiles.NEXTCLOUD) onCreateNextcloud(name) }
+    // Requested once per sign-in (« Continuer » retries by hand): not again after a recreation, nor while the first call runs.
+    var createRequested by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(connected) {
+        if (!connected) createRequested = false
+        else if (!created && !createRequested && tile == ShareTiles.NEXTCLOUD) { createRequested = true; onCreateNextcloud(name) }
+    }
     LaunchedEffect(created) { if (created && tile != ShareTiles.NEXTCLOUD) onContinue() }
     val webdavOk = !busy && name.isNotEmpty() && webdavReady(url, user, password)
     FullScreenDialog(
@@ -338,10 +345,12 @@ private fun profileTile(p: Profile, label: String): TileOption =
                 ShareTiles.NEXTCLOUD -> NextcloudForm(server, { server = it }, login, created, busy, error, name.isNotEmpty(), onNextcloudLogin, onOpenBrowser, onCancelLogin,
                     onRetry = { onCreateNextcloud(name) }, onContinue = onContinue)
                 ShareTiles.WEBDAV -> {
+                    // A page error belongs under the address only when it is about the address; any other one is a page message.
+                    val aboutAddress = error?.contains("adresse", ignoreCase = true) == true
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ShareTextField("Adresse WebDAV", url, { url = it }, keyboard = KeyboardType.Uri, isError = error != null,
+                        ShareTextField("Adresse WebDAV", url, { url = it }, keyboard = KeyboardType.Uri, isError = aboutAddress,
                             supporting = if (url.isNotBlank() && !url.trim().startsWith("https://")) "L'adresse doit commencer par https://." else null)
-                        error?.let { FieldError(it) }
+                        if (aboutAddress) error?.let { FieldError(it) }
                     }
                     ShareTextField("Identifiant", user, { user = it })
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -349,6 +358,7 @@ private fun profileTile(p: Profile, label: String): TileOption =
                         Text("Un mot de passe d'application de préférence : il ne sert qu'au carnet et se retire à tout moment.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (!aboutAddress) error?.let { Notice(it, error = true) }
                     ShareNotice(Icons.Outlined.Lock, "Avec WebDAV, le QR code ne contient que la clé : chaque personne indique son propre accès au dossier. Vos identifiants restent dans le coffre de ce téléphone.")
                 }
                 else -> {
@@ -593,14 +603,14 @@ private fun profileTile(p: Profile, label: String): TileOption =
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val synced = (status?.lastSync ?: 0L) > 0
-                        // Three states, three marks (rule 44): synced (green disc, check), failed (rust disc, !), not yet (grey disc, clock).
-                        val (disc, mark) = when {
-                            error.isNotEmpty() -> MaterialTheme.colorScheme.error to Icons.Outlined.PriorityHigh
-                            synced -> MaterialTheme.colorScheme.primary to Icons.Outlined.Check
-                            else -> MaterialTheme.colorScheme.outline to Icons.Outlined.Schedule
-                        }
-                        Box(Modifier.size(28.dp).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
-                            Icon(mark, null, Modifier.size(16.dp), tint = Color.White)
+                        // Three states, three marks (rules 42 and 44; rust stays for the double intake): synced (green disc, check),
+                        // failed (amber badge, !), not yet (grey disc, clock).
+                        if (error.isNotEmpty()) IconBadge(Icons.Outlined.PriorityHigh, Tint.AMBER.tone(), 28.dp)
+                        else {
+                            val (disc, mark) = if (synced) MaterialTheme.colorScheme.primary to Icons.Outlined.Check else MaterialTheme.colorScheme.outline to Icons.Outlined.Schedule
+                            Box(Modifier.size(28.dp).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
+                                Icon(mark, null, Modifier.size(16.dp), tint = Color.White)
+                            }
                         }
                         Column(Modifier.weight(1f)) {
                             val label = ShareLabels.synced(status?.lastSync ?: 0L, now, java.time.ZoneId.systemDefault())
@@ -778,10 +788,7 @@ private fun leaveText(first: String, others: List<String>): String {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, border = cardBorder(), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = if (onChange != null) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val tone = Tint.TEAL.tone()
-            Box(Modifier.size(40.dp).clip(CircleShape).background(tone.container), contentAlignment = Alignment.Center) {
-                Icon(FormGlyphs.Folder, null, Modifier.size(22.dp), tint = tone.content)
-            }
+            IconBadge(FormGlyphs.Folder, Tint.TEAL.tone())
             Column(Modifier.weight(1f)) {
                 MiddleText(path, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp), maxLines = 1)
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
