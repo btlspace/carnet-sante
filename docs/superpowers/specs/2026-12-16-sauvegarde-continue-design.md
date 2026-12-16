@@ -20,7 +20,7 @@ Un profil partagé a déjà une copie chiffrée, tenue à jour, sur le stockage 
 
 ## La clé de secours
 
-`ShareRecovery` (core) : la date et les invitations (`ShareInvite`) de chaque profil protégé, en `carnetsante-secours:1:` suivi de JSON en base64url. Comme une invitation, elle ne porte **jamais les identifiants d'un compte** : seulement le lien public et son mot de passe pour un partage Nextcloud clé en main, ou seulement la clé du partage sinon. Le téléphone ne la garde pas. `RecoveryStore` ne retient que la date où elle a été rangée et la liste des profils qu'elle ouvre.
+`ShareRecovery` (core) : la date et les invitations (`ShareInvite`) de chaque profil protégé, en `carnetsante-secours:1:` suivi de JSON en base64url. Comme une invitation, elle ne porte **jamais les identifiants d'un compte** : seulement le lien public et son mot de passe pour un partage Nextcloud clé en main, ou seulement la clé du partage sinon. Le téléphone ne la garde pas. `RecoveryStore` ne retient que la date où elle a été rangée et les espaces de partage qu'elle ouvre : un profil protégé à nouveau (nouvel espace) redemande de la refaire.
 
 Qui détient la clé peut lire ces profils : la page et le PDF le disent.
 

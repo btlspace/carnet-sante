@@ -177,7 +177,7 @@ import fr.carnetsante.health.HealthChoices
     protecting?.let { id -> ui.snapshot.profiles.find { it.id == id } }?.let { profile ->
         ProtectDialog(profile, ui, vm, onOtherStore = { protecting = null; shareStart = profile.id; shareStorage = true; share = true }, onDismiss = { protecting = null })
     }
-    if (recoveryKey) RecoveryKeyDialog(ui, vm, onDone = { recoveryKey = false })
+    if (recoveryKey) RecoveryKeyDialog(ui, vm, onSystemFlow, onDone = { recoveryKey = false })
 }
 
 /** The Health Connect page of Réglages (also opened from the profile page): the linked profile, the types read and written, the sync. */

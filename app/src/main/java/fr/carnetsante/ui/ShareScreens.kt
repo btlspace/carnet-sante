@@ -137,6 +137,8 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     LaunchedEffect(picked) { pickedLabel = picked?.let { vm.folderLabel(it) } }
     LaunchedEffect(ui.message) { val m = ui.message; if (m != null && (overlay != ShareOverlay.NONE || ui.invite != null)) pageError = m }
     LaunchedEffect(overlay, ui.invite == null) { pageError = null }
+    // A recovery key read by the join scanner (rule 51): the scanner closes under « Retrouver mon carnet ».
+    LaunchedEffect(ui.recovery != null) { if (ui.recovery != null && overlay == ShareOverlay.SCAN) overlay = ShareOverlay.NONE }
     // A new scanned invitation replaces the scanner by the join sheet (once: not again when the activity is recreated).
     var inviteSeen by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(ui.invite) {

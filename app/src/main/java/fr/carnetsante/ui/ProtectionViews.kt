@@ -61,10 +61,10 @@ import java.util.Locale
 @Composable fun ProtectionSection(ui: UiState, vm: CarnetViewModel, onOpenShare: (String) -> Unit, onProtect: (Profile) -> Unit, onRecoveryKey: () -> Unit) {
     val profiles = ui.snapshot.profiles
     if (profiles.isEmpty() || ui.demo) return
-    val protectedIds = profiles.map { it.id }.filter { it in ui.shares }.toSet()
-    // How many other phones each share has: « Partagé » with a guest, « Sauvegarde continue » without.
-    var guests by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    LaunchedEffect(protectedIds, ui.busy) { guests = protectedIds.associateWith { vm.shareDetails(it)?.others?.size ?: 0 } }
+    // The shares read from the vault (space and guests), and the statuses of this session: a profile is protected by either.
+    var protection by remember { mutableStateOf<Map<String, fr.carnetsante.Protection>>(emptyMap()) }
+    LaunchedEffect(ui.shares.keys, ui.busy, profiles) { protection = vm.protection() }
+    val protectedIds = profiles.map { it.id }.filter { it in ui.shares || it in protection }.toSet()
     val recovery by vm.recoveryKeys.state.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
     val zone = remember { ZoneId.systemDefault() }
@@ -98,7 +98,7 @@ import java.util.Locale
                     ShareLabels.Fresh.OFFLINE, ShareLabels.Fresh.FAILED -> "à vérifier${if (last > 0) " · copie ${ShareLabels.ago(last, now, zone)}" else ""}"
                     ShareLabels.Fresh.OK -> "copie à jour ${ShareLabels.ago(last, now, zone)}"
                 }
-                val guest = (guests[profile.id] ?: 0) > 0
+                val guest = (protection[profile.id]?.guests ?: 0) > 0
                 ListRow(profile.name, supporting = "${if (guest) "Partagé" else "Sauvegarde continue"} · $state",
                     leading = { SharedMark(shared = guest, size = 40.dp) { ProfileAvatar(profile) } },
                     trailing = { if (fresh == ShareLabels.Fresh.OK || fresh == ShareLabels.Fresh.SYNCING) ProtectedMark()
@@ -113,7 +113,7 @@ import java.util.Locale
         }
         if (protectedIds.isNotEmpty()) {
             RowDivider()
-            val covered = recovery.covers(protectedIds)
+            val covered = recovery.covers(protection.mapValues { it.value.space })
             val made = recovery.madeAt?.let { Instant.ofEpochMilli(it).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)) }
             ListRow("Clé de secours", strong = true,
                 supporting = when {
@@ -135,7 +135,7 @@ import java.util.Locale
     var stores by remember { mutableStateOf<List<ProtectStore>?>(null) }
     LaunchedEffect(Unit) { stores = vm.protectStores() }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(stores) { if (chosen == null) chosen = stores?.firstOrNull()?.profileId ?: "" }
+    LaunchedEffect(stores) { val list = stores; if (chosen == null && list != null) chosen = list.firstOrNull()?.profileId ?: "" }
     // Protected: the dialog has done its job.
     val done = profile.id in ui.shares
     LaunchedEffect(done) { if (done) onDismiss() }
@@ -185,10 +185,11 @@ private fun names(list: List<String>): String = when (list.size) {
  * The recovery key of the carnet (board CleSecours): its QR code, « Enregistrer en PDF », « Imprimer », « Copier le code », and
  * « J'ai rangé ma clé de secours » before « Terminé ». Made when the page opens, kept only while it is open; screenshots blocked.
  */
-@Composable fun RecoveryKeyDialog(ui: UiState, vm: CarnetViewModel, onDone: () -> Unit) {
+@Composable fun RecoveryKeyDialog(ui: UiState, vm: CarnetViewModel, onSystemFlow: (Boolean) -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     var key by remember { mutableStateOf<ShareRecovery?>(null) }
-    LaunchedEffect(Unit) { key = vm.recoveryKey() }
+    var none by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { key = vm.recoveryKey(); none = key == null }
     val k = key
     val names = remember(k, ui.snapshot.profiles) {
         k?.invites?.map { i -> firstName(ui.snapshot.profiles.find { it.id == i.profileId }?.name ?: i.profileName) }.orEmpty()
@@ -197,6 +198,7 @@ private fun names(list: List<String>): String = when (list.size) {
     var stored by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        onSystemFlow(false)
         val current = key
         if (uri != null && current != null) scope.launchCatching(vm) {
             val bytes = withContext(Dispatchers.Default) { RecoveryPaper.pdf(current, names) }
@@ -205,7 +207,11 @@ private fun names(list: List<String>): String = when (list.size) {
         }
     }
     FullScreenDialog("Clé de secours", onDone, secure = true, confirmLeave = false) {
-        if (k == null) { Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@FullScreenDialog }
+        if (k == null) {
+            if (none) Notice("Aucun profil protégé ne peut être lu pour l'instant : rouvrez le carnet, puis réessayez.", error = true)
+            else Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return@FullScreenDialog
+        }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Ouvre ${names(names)} · faite le ${RecoveryPaper.day(k)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(color = Color.White, shape = RoundedCornerShape(20.dp), border = cardBorder()) {
@@ -216,10 +222,12 @@ private fun names(list: List<String>): String = when (list.size) {
             }
         }
         ShareOutlinedButton("Enregistrer en PDF", Icons.Outlined.PictureAsPdf, enabled = !ui.busy) {
-            runCatching { save.launch("cle-de-secours-carnet-sante.pdf") }.onFailure { vm.message("Aucune application de ce téléphone ne permet d'enregistrer un fichier.") }
+            // The file picker leaves the app: the lock waits (as for every system page).
+            onSystemFlow(true)
+            runCatching { save.launch("cle-de-secours-carnet-sante.pdf") }.onFailure { onSystemFlow(false); vm.message("Aucune application de ce téléphone ne permet d'enregistrer un fichier.") }
         }
         ShareOutlinedButton("Imprimer", Icons.Outlined.Print, enabled = !ui.busy) {
-            scope.launchCatching(vm) { RecoveryPaper.print(context, withContext(Dispatchers.Default) { RecoveryPaper.pdf(k, names) }) }
+            scope.launchCatching(vm) { val bytes = withContext(Dispatchers.Default) { RecoveryPaper.pdf(k, names) }; onSystemFlow(true); RecoveryPaper.print(context, bytes) { onSystemFlow(false) } }
         }
         ShareOutlinedButton("Copier le code", Icons.Outlined.ContentCopy, enabled = !ui.busy) { RecoveryPaper.copy(context, k) }
         ShareWarn(Icons.Outlined.Key, "Rangez-la hors de ce téléphone : sur papier ou dans un coffre de mots de passe. Sans elle, les copies sont illisibles, même pour vous. Avec elle, on peut lire ces profils.")

@@ -115,6 +115,8 @@ sealed interface NextcloudLogin {
  * ([CarnetViewModel.shareInviteText]) and stays in the screen that shows it.
  */
 /** A store where a profile can be protected without signing in again (rule 51): reached through the share of [profileId]; [names] are the profiles already there. */
+/** A protected profile (rule 51): the space of its share, and how many other phones it has (none: « Sauvegarde continue »). */
+data class Protection(val space: String, val guests: Int)
 data class ProtectStore(val profileId: String, val names: List<String>, val label: String)
 data class ShareDetails(
     val kind: String, val storage: String, val storageDetail: String, val revokeHint: String?, val folder: String, val folderUri: String,
@@ -1159,6 +1161,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Rule 50: the profile on screen every minute (and at once when it changes), the others every 5 minutes.
         scope.launch { ui.map { it.selectedProfile }.distinctUntilChanged().collect { sync.show(it) } }
         sync.start()
+        scope.launch {
+            val stored = repo.sharedProfiles().mapNotNull { id -> (try { repo.shareView(id)?.share?.status } catch (e: IllegalStateException) { null })?.let { id to it } }.toMap()
+            if (repository === repo) sync.seed(stored)
+        }
     }
     /**
      * Stops the schedule and drops the runner and the Nextcloud sign-in. A sync already inside a blocking call ends on its own (its
@@ -1522,10 +1528,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         require(target.access == ShareAccess.OWNER || target.access == ShareAccess.OWN) { "Ce stockage n'accepte pas d'autre profil." }
         val device = from.meta.devices[from.meta.device].orEmpty().ifBlank { android.os.Build.MODEL.orEmpty().trim().take(60) }
         val space = newId()
-        val next = if (target.access == ShareAccess.OWNER) withContext(Dispatchers.IO) {
-            nextcloud.createLink(ShareNextcloud.LoginResult(target.server, target.user, target.secret), space)
-        } else target
-        val share = withContext(Dispatchers.IO) { runner.create(profileId, next, device, space) }
+        val login = if (target.access == ShareAccess.OWNER) ShareNextcloud.LoginResult(target.server, target.user, target.secret) else null
+        val next = if (login != null) withContext(Dispatchers.IO) { nextcloud.createLink(login, space) } else target
+        var created: ShareState? = null
+        val share = try {
+            withContext(Dispatchers.IO) { runner.create(profileId, next, device, space).also { created = it } }
+        } catch (e: Exception) {
+            // As for a first share: no orphan folder and public link stay on the user's Nextcloud.
+            if (created == null && login != null) withContext(NonCancellable + Dispatchers.IO) { nextcloud.discard(login, next, space) }
+            throw e
+        }
         shareSync?.report(profileId, share.status)
     }
     /**
@@ -1541,7 +1553,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         return if (invites.isEmpty()) null else ShareRecovery(System.currentTimeMillis(), invites)
     }
     /** « J'ai rangé ma clé de secours »: the key [key] is away from the phone. */
-    fun recoverySaved(key: ShareRecovery) = recoveryKeys.saved(key.made, key.profileIds)
+    fun recoverySaved(key: ShareRecovery) = recoveryKeys.saved(key.made, key.invites.mapTo(HashSet()) { "${it.profileId}/${it.space}" })
+    /** The protected profiles this phone can read (rule 51): their share space, and how many other phones the share has. */
+    suspend fun protection(): Map<String, Protection> {
+        if (ui.value.demo) return emptyMap()
+        val repo = repository ?: return emptyMap()
+        return ui.value.snapshot.profiles.mapNotNull { p ->
+            (try { repo.shareView(p.id)?.share } catch (e: IllegalStateException) { null })?.let { s -> p.id to Protection(s.meta.space, s.meta.devices.keys.count { it != s.meta.device }) }
+        }.toMap()
+    }
     /** A recovery key read or pasted: kept for « Retrouver mon carnet », or its French error shown. */
     fun readRecovery(text: String): Boolean {
         if (repository == null) return false
@@ -1561,14 +1581,19 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val key = ui.value.recovery ?: return
         shareTask("Récupération du carnet…") { _, runner ->
             val here = ui.value.snapshot.profiles.mapTo(HashSet()) { it.id }
-            var failed: Exception? = null
+            val failed = ArrayList<Pair<String, Exception>>()
             for (invite in key.invites.filter { it.hasAccess() && it.profileId !in here }) {
                 try {
                     val share = withContext(Dispatchers.IO) { runner.join(invite, deviceName, null) }
                     shareSync?.report(invite.profileId, share.status)
-                } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = e }
+                } catch (e: CancellationException) { throw e } catch (e: Exception) { failed += invite.profileName to e }
             }
-            failed?.let { throw it }
+            // The profiles joined stay: « Récupérer » again tries only the others.
+            when (failed.size) {
+                0 -> {}
+                1 -> throw IllegalArgumentException("${failed[0].first} n'a pas pu être récupéré : ${shareError(failed[0].second)}")
+                else -> throw IllegalArgumentException("${failed.size} profils n'ont pas pu être récupérés (${failed.joinToString(", ") { it.first }}) : ${shareError(failed.last().second)}")
+            }
         }
     }
     /** Joins one profile of the recovery key that needs its access again: the join sheet opens on it. */

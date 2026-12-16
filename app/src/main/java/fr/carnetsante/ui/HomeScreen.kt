@@ -160,7 +160,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val notificationsOn = ui.reminderAccess.notifications
     // Alerts and tiles change with the day; the doses, the moods and the night with the minute.
     val today = now.toLocalDate()
-    val alerts = remember(ui.snapshot, ui.selectedProfile, today, backup, notificationsOn) {
+    val alerts = remember(ui.snapshot, ui.selectedProfile, today, backup, notificationsOn, ui.shares.keys, ui.demo) {
         HomeData.alerts(ui.snapshot, ui.selectedProfile, today, zone, notificationsOn, BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { it.id !in ui.shares } && !ui.demo))
     }
     val tiles = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.tiles(ui.snapshot, ui.selectedProfile, today, zone) }

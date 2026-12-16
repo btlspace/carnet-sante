@@ -41,37 +41,47 @@ object RecoveryPaper {
         val text = key.encode()
         val doc = PdfDocument()
         try {
-            val page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, 1).create())
-            val c = page.canvas
             val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 22f; typeface = Typeface.DEFAULT_BOLD; color = Color.BLACK }
             val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f; color = Color.BLACK }
             val mono = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 7.5f; typeface = Typeface.MONOSPACE; color = Color.BLACK }
+            var number = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, number).create())
             var y = 64f
-            c.drawText("Carnet Santé · clé de secours", 48f, y, title); y += 26f
-            c.drawText("Ouvre ${names.joinToString(", ")} · faite le ${day(key)}", 48f, y, body); y += 18f
+            page.canvas.drawText("Carnet Santé · clé de secours", 48f, y, title); y += 26f
+            page.canvas.drawText("Ouvre ${names.joinToString(", ")} · faite le ${day(key)}", 48f, y, body); y += 18f
             for (line in listOf(
-                "Sur un nouveau téléphone : installez Carnet Santé, choisissez « J'ai déjà un carnet » ou Réglages › Partage du profil",
-                "› Rejoindre, puis visez ce QR code. Rangez cette page hors du téléphone : avec elle, on peut lire ces profils.",
-            )) { c.drawText(line, 48f, y, body); y += 16f }
+                "Sur un nouveau téléphone : installez Carnet Santé et créez votre carnet, puis Réglages › Partage du profil",
+                "› Rejoindre un partage, et visez ce QR code. Rangez cette page hors du téléphone : avec elle, on peut lire ces profils.",
+            )) { page.canvas.drawText(line, 48f, y, body); y += 16f }
             y += 12f
-            val qr = QrCodes.encode(text)
-            val size = 300
-            c.drawBitmap(qr, null, Rect(((W - size) / 2), y.toInt(), ((W + size) / 2), y.toInt() + size), Paint().apply { isFilterBitmap = false })
-            y += size + 28f
-            c.drawText("Le même code, à recopier si le QR code ne se lit pas :", 48f, y, body); y += 14f
-            text.chunked(96).forEach { c.drawText(it, 48f, y, mono); y += 10f }
+            // Past about seven profiles the code no longer fits a QR code: the page then holds the code alone.
+            val qr = runCatching { QrCodes.encode(text) }.getOrNull()
+            if (qr != null) {
+                val size = 300
+                page.canvas.drawBitmap(qr, null, Rect((W - size) / 2, y.toInt(), (W + size) / 2, y.toInt() + size), Paint().apply { isFilterBitmap = false })
+                y += size + 28f
+                page.canvas.drawText("Le même code, à recopier si le QR code ne se lit pas :", 48f, y, body)
+            } else page.canvas.drawText("Trop de profils pour un QR code : recopiez ce code dans « Rejoindre un partage ».", 48f, y, body)
+            y += 14f
+            for (line in text.chunked(96)) {
+                if (y > H - 48) {
+                    doc.finishPage(page); number++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, number).create()); y = 64f
+                }
+                page.canvas.drawText(line, 48f, y, mono); y += 10f
+            }
             doc.finishPage(page)
             return ByteArrayOutputStream().also { doc.writeTo(it) }.toByteArray()
         } finally { doc.close() }
     }
 
     /** Hands [pdf] to the print service of the phone. */
-    fun print(context: Context, pdf: ByteArray) {
+    fun print(context: Context, pdf: ByteArray, done: () -> Unit = {}) {
         val manager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
         manager.print("Clé de secours Carnet Santé", object : PrintDocumentAdapter() {
             override fun onLayout(old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal?, callback: LayoutResultCallback, extras: Bundle?) {
                 if (cancel?.isCanceled == true) { callback.onLayoutCancelled(); return }
-                callback.onLayoutFinished(PrintDocumentInfo.Builder("cle-de-secours.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(1).build(), old != new)
+                callback.onLayoutFinished(PrintDocumentInfo.Builder("cle-de-secours.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), old != new)
             }
             override fun onWrite(pages: Array<out PageRange>, destination: ParcelFileDescriptor, cancel: CancellationSignal?, callback: WriteResultCallback) {
                 try {
@@ -79,6 +89,7 @@ object RecoveryPaper {
                     callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
                 } catch (e: Exception) { callback.onWriteFailed(e.message) }
             }
+            override fun onFinish() = done()
         }, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
     }
 

@@ -77,7 +77,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val current = mutableState.value
         val next = transform(current, profileId?.let { shares[it]?.meta }).validate()
         // A write that changes nothing keeps the current instance: a sync's compare-and-set (same instance) must not fail for it.
-        if (next != current) commit(db, current, next)
+        if (next != current) commit(db, current, next) else lastWriteUnprotected = false
         cleanOrphans()
     } }
     suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
@@ -251,6 +251,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                 mutableState.value = next; shares = recorded + (profileId to share)
                 unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet() + failed
                 changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
+                // Rule 51: what a merge brings into a shared profile is protected by that share.
+                lastWriteUnprotected = baseState !== next && try { next.touchesUnprotected(baseState, (recorded.keys + profileId) - failed) } catch (e: Exception) { true }
             } finally { cleanOrphans() }
             true
         } }
