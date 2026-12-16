@@ -144,7 +144,7 @@
    "x": 0,
    "y": 0,
    "w": 390,
-   "h": 844,
+   "h": 990,
    "title": "Traitements",
    "is_interactive": true,
    "radius": 28,
@@ -242,7 +242,7 @@
    "x": 470,
    "y": 0,
    "w": 390,
-   "h": 1377,
+   "h": 1537,
    "title": "Page d'un médicament",
    "is_interactive": true,
    "radius": 28,
@@ -302,7 +302,7 @@
    "x": 0,
    "y": 0,
    "w": 390,
-   "h": 1062,
+   "h": 1319,
    "title": "Fiche d'un soignant",
    "is_interactive": true,
    "radius": 28,
@@ -320,7 +320,7 @@
   },
   "RendezVous.dc.html": {
    "x": 0,
-   "y": 1541,
+   "y": 1739,
    "w": 390,
    "h": 1190,
    "title": "Rendez-vous à venir",
@@ -330,7 +330,7 @@
   },
   "AgendaRendezVous.dc.html": {
    "x": 2350,
-   "y": 1541,
+   "y": 1739,
    "w": 390,
    "h": 844,
    "title": "Ajouter un rendez-vous à l'agenda",
@@ -340,7 +340,7 @@
   },
   "SaisieRendezVous.dc.html": {
    "x": 940,
-   "y": 1541,
+   "y": 1739,
    "w": 390,
    "h": 897,
    "title": "Saisie d'un rendez-vous",
@@ -430,7 +430,7 @@
   },
   "RendezVousAPrendre.dc.html": {
    "x": 470,
-   "y": 1541,
+   "y": 1739,
    "w": 390,
    "h": 844,
    "title": "Rendez-vous à prendre",
@@ -440,7 +440,7 @@
   },
   "SaisieRendezVousAPrendre.dc.html": {
    "x": 1880,
-   "y": 1541,
+   "y": 1739,
    "w": 390,
    "h": 943,
    "title": "Saisie d'un rendez-vous à prendre",
@@ -866,7 +866,7 @@
   },
   "SaisieRendezVousDetails.dc.html": {
    "x": 1410,
-   "y": 1541,
+   "y": 1739,
    "w": 390,
    "h": 1753,
    "title": "Rendez-vous · plus de détails",
@@ -1482,7 +1482,7 @@
   },
   "t-rendez-vous-1": {
    "x": 0,
-   "y": 1241,
+   "y": 1439,
    "text": "Rendez-vous",
    "kind": "title1",
    "maxW": 2270,
@@ -1652,7 +1652,7 @@
   },
   "n-revue-rendez-vous-1": {
    "x": 2820,
-   "y": 1961,
+   "y": 2159,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -1771,6 +1771,24 @@
    "size": "m",
    "page": "bebe",
    "text": "16 déc. 2026, accord du mainteneur : croissance complète. Le Suivi d'un profil bébé montre Repas, Couches, puis Poids, Taille et Tour de tête ; chaque carte ouvre sa page. La page Croissance a trois onglets sur le même modèle : courbe sur les repères de l'OMS, phrase en mots, liste des mesures, « Ajouter ». Les retours des pages Repas, Couches et Croissance mènent au Suivi du bébé. Les valeurs sont des ordres de grandeur, à remplacer par les tables de l'OMS dans le code."
+  },
+  "n-revue4-medicaments": {
+   "x": 2350,
+   "y": 1930,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "medicaments",
+   "text": "16 déc. 2026, commentaire du mainteneur sur Traitements : « peu imagée, purement textuelle, on ne sait pas ce qui est mis en avant ».\n\nTraitements redessiné. Chaque carte commence par une pastille pleine qui montre la forme (comprimé, gouttes), puis le nom et la posologie. Viennent ensuite, dans cet ordre : la prise du jour avec son moment (soleil ou lune, les pictogrammes du formulaire) et son état (règle 44, avec « Pris » et « Pas pris » quand elle est à confirmer), puis le stock en jauge, rouille avec « Nouvelle boîte » quand il est bas. Durée et voie ne sont plus sur la liste, elles restent sur la page du médicament. Les traitements terminés sont des lignes grises.\n\nLa page d'un médicament avait le même défaut : elle prend le bandeau violet de la règle 19 (nature, nom en 26, forme et prescripteur en pastilles), le moment de prise en pastille, la durée du traitement et le stock en jauges, et les dernières prises avec leur disque d'état (règle 44).\n\nChoix de dessin à confirmer : deux traitements en cours dans l'exemple (comme sur l'Accueil), les boutons « Pris » et « Pas pris » repris sur la liste, la jauge de stock même quand tout va bien."
+  },
+  "n-revue4-soignant": {
+   "x": 2820,
+   "y": 3590,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "rendez-vous",
+   "text": "16 déc. 2026, même commentaire du mainteneur pour la fiche soignant.\n\nLa fiche suit maintenant la règle 19 : bandeau sarcelle avec la pastille, le nom en 26, la spécialité et le lieu en pastilles. Les quatre actions sont des ronds pleins. Ce qui sert le plus vient d'abord : le prochain rendez-vous avec son pavé de date ambre, puis « Dans le carnet » (dernière consultation, dernière ordonnance, dernier examen, avec leur nombre). Les coordonnées passent ensuite, chaque ligne avec son icône et l'adresse avec une vignette de plan dessinée (pas de carte en ligne, l'application reste hors ligne). Les notes ferment la page.\n\nChoix de dessin à confirmer : la teinte sarcelle (celle de la tuile « Soignants et lieux » du Carnet) à la place du bleu, l'ordre des blocs, la vignette de plan."
   }
  },
  "designSystems": []
