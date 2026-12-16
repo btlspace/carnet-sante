@@ -923,6 +923,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             // The backup is written frame by frame straight into the cache file: the vault is never held whole in memory.
             // One unreadable document stops it: named on the page and in Réglages, with « Sauvegarder sans ce document » (review B9).
             if (format == "backup") {
+                // Said again only if this attempt is stopped by a document: another failure is not this one.
+                mutableUi.update { it.copy(backupBlock = null) }
                 try {
                     val skipped = skip.count { id -> state.documents.any { it.id == id } }
                     publish(filename, mime, backup = true, skipped = skipped) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password, skip) } } }
@@ -1091,7 +1093,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                             releaseUnusedFolders(staged!!)
                             // The restored file is a backup of exactly this content.
                             backups.update { BackupPolicy.afterOutput(it, backup = true, saved = true, LocalDate.now()) }
-                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = restoredMessage(missing)) }
+                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = restoredMessage(missing), backupBlock = null) }
                         } else staged!!.close()
                     }
                     staged = null; stage = null

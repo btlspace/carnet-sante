@@ -147,7 +147,10 @@ import fr.carnetsante.core.*
     if (exporting && folder != null) {
         // B21: open until the file is handed over; a failure stays here with « Réessayer ».
         val run = rememberExportRun(vm, ui.busy) { exporting = false }
-        ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id, failed = run.failed) { format, selection, password, _ -> run.start { vm.export(format, selection, password) } }
+        // A backup stopped by an unreadable document says so here too (board ReglagesSauvegardeDocument); its record opens above.
+        ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id, failed = run.failed,
+            block = ui.backupBlock.takeIf { blockStillThere(ui.snapshot, it) }, onOpen = { detail = it.id },
+        ) { format, selection, password, skip -> run.start { vm.export(format, selection, password, skip) } }
     }
 }
 

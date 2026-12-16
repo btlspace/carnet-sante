@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
     // « Sauvegarder sans ce document » (board ReglagesSauvegardeDocument): the backup page opens with that document left out.
     var exportSkip by rememberDraft { mutableStateOf(emptySet<String>()) }
     var blockedRecord by rememberSaveable { mutableStateOf<String?>(null) }
+    var blockedEdit by remember { mutableStateOf<fr.carnetsante.core.Entry?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
     var share by rememberSaveable { mutableStateOf(openShare) }
     // A scanned share invitation, from any scanner, is answered on « Partage du profil ».
@@ -188,8 +189,10 @@ import androidx.compose.ui.semantics.semantics
     blockedRecord?.let { id ->
         val entry = ui.snapshot.entries.find { it.id == id }
         if (entry == null) LaunchedEffect(Unit) { blockedRecord = null }
-        else EntryDetails(entry, ui, vm, { blockedRecord = null }, { blockedRecord = null }, onAllowNotifications = onAllowNotifications)
+        // « Modifier » opens its form, where the file is replaced (« Remplacez le fichier sur sa page »).
+        else EntryDetails(entry, ui, vm, { blockedRecord = null }, { blockedEdit = entry; blockedRecord = null }, onAllowNotifications = onAllowNotifications)
     }
+    blockedEdit?.let { e -> VaultEntryForm(e, ui, vm, onClose = { blockedEdit = null }, onAllowNotifications = onAllowNotifications) }
     protecting?.let { id -> ui.snapshot.profiles.find { it.id == id } }?.let { profile ->
         ProtectDialog(profile, ui, vm, onOtherStore = { protecting = null; shareStart = profile.id; shareStorage = true; share = true }, onDismiss = { protecting = null })
     }

@@ -165,14 +165,19 @@ object Archives {
     /** The key of the manifest that names the documents a backup left out ([MissingDocument]). */
     private const val MISSING_KEY = "missingDocuments"
 
-    /** [snapshot] without the documents of [ids] and every reference to them (attachments of its records). */
+    /**
+     * [snapshot] without the documents of [ids] and every reference to them: the attachments of its records, with the content or
+     * presented form that named them in their resource (a document's only PDF stays named there: it would have no content).
+     */
     fun withoutDocuments(snapshot: Snapshot, ids: Set<String>): Snapshot {
         if (ids.isEmpty() || snapshot.documents.none { it.id in ids }) return snapshot
         return snapshot.copy(
             documents = snapshot.documents.filterNot { it.id in ids },
             entries = snapshot.entries.map { e ->
                 if (e.attachmentIds.none { it in ids }) e
-                else e.copy(attachmentIds = e.attachmentIds.filterNot { it in ids }, attachmentReferences = e.attachmentReferences.filterValues { it !in ids })
+                else runCatching { e.withoutAttachments(ids).copy(version = e.version) }.getOrElse {
+                    e.copy(attachmentIds = e.attachmentIds.filterNot { it in ids }, attachmentReferences = e.attachmentReferences.filterValues { it !in ids })
+                }
             },
         ).validate()
     }
@@ -262,13 +267,13 @@ object Archives {
     /** Message of a backup this version cannot read: a newer version wrote values (a new kind of record…) it does not know (review B23). */
     const val NEWER_VERSION = "Cette sauvegarde contient des données que cette version de Carnet santé ne sait pas lire. Mettez l'application à jour, puis restaurez-la."
     /** The snapshot of a backup; unknown fields are skipped ([json]), an unknown value fails with [NEWER_VERSION] instead of a technical message. */
+    /** Only the trace of a manifest: decoded without building the tree of the whole snapshot (up to 64 Mo, review B11). */
+    @Serializable private class Trace(val missingDocuments: List<MissingDocument> = emptyList())
+
     /** The documents a manifest names as left out (empty when none, or when the list cannot be read: it is only a notice). */
     private fun missingDocuments(text: String): List<MissingDocument> {
         if (!text.contains(MISSING_KEY)) return emptyList()
-        return runCatching {
-            val element = json.parseToJsonElement(text).jsonObject[MISSING_KEY] ?: return emptyList()
-            json.decodeFromJsonElement<List<MissingDocument>>(element)
-        }.getOrDefault(emptyList())
+        return runCatching { json.decodeFromString<Trace>(text).missingDocuments }.getOrDefault(emptyList())
     }
     internal fun decodeSnapshot(text: String): Snapshot =
         try { json.decodeFromString<Snapshot>(text) } catch (e: kotlinx.serialization.SerializationException) { throw IllegalArgumentException(NEWER_VERSION, e) }

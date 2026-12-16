@@ -113,6 +113,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     // B21: an option page stays open while its file is made, and after a failure, with what was chosen and typed.
     val run = rememberExportRun(vm, ui.busy, onDismiss)
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Entry?>(null) }
     // A failure is said on the page it happened on only.
     LaunchedEffect(step) { run.failed = false }
     when (val current = step) {
@@ -153,8 +154,9 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     // The record of the document that stopped the backup (board ReglagesSauvegardeDocument), over the backup page.
     opened?.let { id ->
         val entry = ui.snapshot.entries.find { it.id == id }
-        if (entry == null) LaunchedEffect(Unit) { opened = null } else EntryDetails(entry, ui, vm, { opened = null }, { opened = null })
+        if (entry == null) LaunchedEffect(Unit) { opened = null } else EntryDetails(entry, ui, vm, { opened = null }, { editing = entry; opened = null })
     }
+    editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }) }
 }
 
 /**
