@@ -113,8 +113,9 @@ abstract class VaultDatabase : RoomDatabase() {
     /** The vault, with any row that cannot be read set aside rather than failing the whole read (see [VaultRead], review B23). */
     suspend fun readTolerant(): VaultRead.Result = withTransaction {
         val dao = dao(); val settings = dao.settings()
+        val documents = dao.documents()
         VaultRead.read(VaultRead.Rows(
-            profiles = dao.profiles().map { it.payload }, entries = dao.entries().map { it.payload }, documents = dao.documents().map { it.payload },
+            profiles = dao.profiles().map { it.payload }, entries = dao.entries().map { it.payload }, documents = documents.map { it.payload }, documentIds = documents.map { it.id },
             dossiers = dao.dossiers().map { it.payload }, links = dao.links().map { Link(it.dossierId, it.entryId) }, directory = dao.directory().map { it.payload },
             sync = settings?.sync, deletes = settings?.deletes,
         ))

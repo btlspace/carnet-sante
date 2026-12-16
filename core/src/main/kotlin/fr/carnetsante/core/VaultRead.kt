@@ -20,9 +20,15 @@ object VaultRead {
         val profiles: List<String> = emptyList(), val entries: List<String> = emptyList(), val documents: List<String> = emptyList(),
         val dossiers: List<String> = emptyList(), val links: List<Link> = emptyList(), val directory: List<String> = emptyList(),
         val sync: String? = null, val deletes: String? = null,
+        /** The ids of all the document rows, readable or not (the row's key column). */
+        val documentIds: List<String> = emptyList(),
     )
-    /** The [snapshot] read, the number of rows [setAside] and the ids of the documents [reserved] for the records set aside. */
-    data class Result(val snapshot: Snapshot, val setAside: Int, val reserved: Set<String>)
+    /**
+     * The [snapshot] read, the number of rows [setAside], the ids of the documents [reserved] for the records set aside (even
+     * when a readable record shares them), and the [asideDocuments]: document rows left out of the snapshot, whose encrypted
+     * files must not be taken for orphans.
+     */
+    data class Result(val snapshot: Snapshot, val setAside: Int, val reserved: Set<String>, val asideDocuments: Set<String> = emptySet())
 
     /** What the user is told when [n] rows were set aside at opening. */
     fun asideMessage(n: Int): String =
@@ -57,7 +63,8 @@ object VaultRead {
         val deletes = rows.deletes?.let { s -> try { json.decodeFromString<List<PendingDelete>>(s) } catch (e: IllegalArgumentException) { aside++; null } }.orEmpty()
         val snapshot = Snapshot(profiles = profiles, entries = entries, documents = documents, dossiers = dossiers, links = links, sync = sync, pendingDeletes = deletes, directory = directory)
             .withoutDanglingRelations().let(Prescriptions::wholeTitles).validate()
-        return Result(snapshot, aside, reserved - snapshot.documents.filter { d -> snapshot.entries.any { d.id in it.attachmentIds } }.mapTo(HashSet()) { it.id })
+        val held = snapshot.documents.mapTo(HashSet()) { it.id }
+        return Result(snapshot, aside, reserved, rows.documentIds.filterTo(HashSet()) { it !in held })
     }
 
     /**
