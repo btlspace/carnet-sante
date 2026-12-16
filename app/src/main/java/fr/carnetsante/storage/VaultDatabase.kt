@@ -129,16 +129,28 @@ abstract class VaultDatabase : RoomDatabase() {
                 .setJournalMode(JournalMode.TRUNCATE).build()
         }
     }
-    suspend fun read(): Snapshot = withTransaction {
+    /** Settings parts set aside by [readTolerant]: kept as stored while the state holds their fallback (see [VaultRead.settingsPayload]). */
+    @Volatile private var keptSync: String? = null
+    @Volatile private var keptDeletes: String? = null
+    private fun settingsRow(state: Snapshot): SettingsRow {
+        val row = SettingsRow(
+            sync = VaultRead.settingsPayload(keptSync, state.sync, SyncConfig()) { json.encodeToString(it) },
+            deletes = VaultRead.settingsPayload(keptDeletes, state.pendingDeletes, emptyList()) { json.encodeToString(it) },
+        )
+        if (row.sync != keptSync) keptSync = null
+        if (row.deletes != keptDeletes) keptDeletes = null
+        return row
+    }
+    suspend fun read(): Snapshot = readTolerant().snapshot
+    /** The vault, with any row that cannot be read set aside rather than failing the whole read (see [VaultRead], review B23). */
+    suspend fun readTolerant(): VaultRead.Result = withTransaction {
         val dao = dao(); val settings = dao.settings()
-        Snapshot(profiles = dao.profiles().map { json.decodeFromString<Profile>(it.payload) },
-            entries = dao.entries().map { json.decodeFromString<Entry>(it.payload) },
-            documents = dao.documents().map { json.decodeFromString<Document>(it.payload) },
-            dossiers = dao.dossiers().map { json.decodeFromString<Dossier>(it.payload) },
-            links = dao.links().map { Link(it.dossierId, it.entryId) },
-            sync = settings?.let { json.decodeFromString<SyncConfig>(it.sync) } ?: SyncConfig(),
-            pendingDeletes = settings?.let { json.decodeFromString<List<PendingDelete>>(it.deletes) } ?: emptyList(),
-            directory = dao.directory().map { json.decodeFromString<DirectoryItem>(it.payload) }).withoutDanglingRelations().let(Prescriptions::wholeTitles).validate()
+        val documents = dao.documents()
+        VaultRead.read(VaultRead.Rows(
+            profiles = dao.profiles().map { it.payload }, entries = dao.entries().map { it.payload }, documents = documents.map { it.payload }, documentIds = documents.map { it.id },
+            dossiers = dao.dossiers().map { it.payload }, links = dao.links().map { Link(it.dossierId, it.entryId) }, directory = dao.directory().map { it.payload },
+            sync = settings?.sync, deletes = settings?.deletes,
+        )).also { keptSync = it.keptSync; keptDeletes = it.keptDeletes }
     }
     suspend fun write(state: Snapshot) = withTransaction {
         state.validate(); val dao = dao()
@@ -149,7 +161,7 @@ abstract class VaultDatabase : RoomDatabase() {
         dao.dossiers(state.dossiers.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
         dao.links(state.links.map { LinkRow(it.dossierId, it.entryId) })
         dao.directory(state.directory.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
-        dao.settings(SettingsRow(sync = json.encodeToString(state.sync), deletes = json.encodeToString(state.pendingDeletes)))
+        dao.settings(settingsRow(state))
     }
     /**
      * [write] of a restored [state] into this new vault, and in the same transaction its Health Connect records marked as imported by
@@ -202,7 +214,7 @@ abstract class VaultDatabase : RoomDatabase() {
             if (c.dossiers.upserts.isNotEmpty()) dao.upsertDossiers(c.dossiers.upserts.map { DossierRow(it.id, it.profileId, json.encodeToString(it)) })
             if (c.directory.upserts.isNotEmpty()) dao.upsertDirectory(c.directory.upserts.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
             if (c.addedLinks.isNotEmpty()) dao.addLinks(c.addedLinks.map { LinkRow(it.dossierId, it.entryId) })
-            if (c.settings) dao.settings(SettingsRow(sync = json.encodeToString(next.sync), deletes = json.encodeToString(next.pendingDeletes)))
+            if (c.settings) dao.settings(settingsRow(next))
         }
         shareDeletes.chunked(500).forEach { dao.deleteShares(it); dao.deleteHistory(it) }
         history.chunked(500).forEach { part -> dao.addHistory(part.map { HistoryRow(profileId = it.profileId, row = it.row, at = it.at, payload = json.encodeToString(ShareVersion.serializer(), it)) }) }
