@@ -22,7 +22,7 @@ class HomeContentTest {
         onAnswer = { dose, status -> answered = dose to status; calls += "answer" }, onOpenEntry = { calls += "open:$it" }, onMood = { calls += "mood:$it" },
         onNightNote = { calls += "night" }, onAddIntake = { calls += "intake" }, onAddMeasure = { calls += "measure" }, onAddDocument = { calls += "document" },
         onAddOther = { calls += "other" }, onTile = { calls += "tile:$it" }, onAllTracking = { calls += "tracking" },
-        onMoodDetails = { calls += "details" }, onAddAppointment = { calls += "appointment" },
+        onMoodDetails = { calls += "details" }, onMoodUndo = { calls += "undo" }, onAddAppointment = { calls += "appointment" },
         onStartTreatment = { calls += "treatment" }, onConnectHealth = { calls += "health" },
     )
 
@@ -132,12 +132,15 @@ class HomeContentTest {
         compose.runOnIdle { assertEquals(listOf("mood:4"), calls) }
     }
 
-    @Test fun aNotedMoodConfirmsAndOffersItsDetails() {
+    @Test fun aNotedMoodConfirmsAndOffersUndoAndDetails() {
         show(model().copy(noted = NotedMood(4, "14:32")))
         compose.onNodeWithText("noté à 14:32", substring = true).assertExists()
         compose.onNodeWithContentDescription("Bien").assertIsSelected()
-        compose.onNodeWithText("Ajouter des détails").performClick()
-        compose.runOnIdle { assertEquals(listOf("details"), calls) }
+        compose.onNodeWithText("Détails").performClick()
+        compose.onNodeWithText("Annuler").performClick()
+        // Rule 17: another face, while the confirmation shows, is passed on as a new level (the screen replaces the note).
+        compose.onNodeWithContentDescription("Mal").performClick()
+        compose.runOnIdle { assertEquals(listOf("details", "undo", "mood:2"), calls) }
     }
 
     @Test fun lowStockAlertOpens() {

@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 7790,
+   "h": 8759,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -768,7 +768,7 @@
    "x": 0,
    "y": 2378,
    "w": 390,
-   "h": 1190,
+   "h": 1290,
    "title": "Profil partagé : état et téléphones",
    "is_interactive": true,
    "radius": 28,
@@ -1068,7 +1068,7 @@
    "x": 1410,
    "y": 6589,
    "w": 390,
-   "h": 2058,
+   "h": 2076,
    "title": "Réglages : sauvegarde en échec",
    "is_interactive": true,
    "radius": 28,
@@ -1163,6 +1163,136 @@
    "x": 470,
    "y": 3332,
    "title": "Renommer une carte"
+  },
+  "AccueilPartage.dc.html": {
+   "x": 0,
+   "y": 4088,
+   "w": 390,
+   "h": 844,
+   "title": "Accueil d'un profil partagé : à jour",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "AccueilPartageTirer.dc.html": {
+   "x": 470,
+   "y": 4088,
+   "w": 390,
+   "h": 844,
+   "title": "Tirer vers le bas pour rafraîchir",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "AccueilPartageNouveau.dc.html": {
+   "x": 940,
+   "y": 4088,
+   "w": 390,
+   "h": 940,
+   "title": "Nouveautés reçues de l'autre téléphone",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "AccueilPartageHorsLigne.dc.html": {
+   "x": 1410,
+   "y": 4088,
+   "w": 390,
+   "h": 940,
+   "title": "Hors ligne",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "ReglagesProtection.dc.html": {
+   "x": 0,
+   "y": 5448,
+   "w": 390,
+   "h": 1010,
+   "title": "Réglages : protection du carnet",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "SauvegardeContinue.dc.html": {
+   "x": 470,
+   "y": 5448,
+   "w": 390,
+   "h": 844,
+   "title": "Protéger un profil sans le partager",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "CleSecours.dc.html": {
+   "x": 940,
+   "y": 5448,
+   "w": 390,
+   "h": 844,
+   "title": "Clé de secours",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "ConsultationAuteur.dc.html": {
+   "x": 0,
+   "y": 6878,
+   "w": 390,
+   "h": 1070,
+   "title": "Détail : qui a noté, combien de modifications",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "ElementModifs.dc.html": {
+   "x": 470,
+   "y": 6878,
+   "w": 390,
+   "h": 950,
+   "title": "Modifications d'un élément",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "PartageActivite.dc.html": {
+   "x": 940,
+   "y": 6878,
+   "w": 390,
+   "h": 880,
+   "title": "Activité du profil",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "RetrouverCarnet.dc.html": {
+   "x": 1410,
+   "y": 5448,
+   "w": 390,
+   "h": 844,
+   "title": "Nouveau téléphone : retrouver son carnet",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "VerrouillageCleEffacee.dc.html": {
+   "x": 1880,
+   "y": 6589,
+   "w": 390,
+   "h": 884,
+   "title": "Verrouillage : clé du carnet effacée",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SaisieRepasPlusTot.dc.html": {
+   "x": 0,
+   "y": 2490,
+   "w": 390,
+   "h": 1197,
+   "title": "Saisie d'un repas d'hier (Plus tôt)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
   }
  },
  "order": [
@@ -1276,7 +1406,20 @@
   "MenuProfilPartage.dc.html",
   "SaisiePriseAlerte.dc.html",
   "PapierAjouterDeuxieme.dc.html",
-  "PapierModifier.dc.html"
+  "PapierModifier.dc.html",
+  "AccueilPartage.dc.html",
+  "AccueilPartageTirer.dc.html",
+  "AccueilPartageNouveau.dc.html",
+  "AccueilPartageHorsLigne.dc.html",
+  "ReglagesProtection.dc.html",
+  "SauvegardeContinue.dc.html",
+  "CleSecours.dc.html",
+  "ConsultationAuteur.dc.html",
+  "ElementModifs.dc.html",
+  "PartageActivite.dc.html",
+  "RetrouverCarnet.dc.html",
+  "VerrouillageCleEffacee.dc.html",
+  "SaisieRepasPlusTot.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -1838,6 +1981,83 @@
    "size": "m",
    "page": "bebe",
    "text": "16 déc. 2026, repas rapprochés (capture du mainteneur : deux biberons à quelques minutes se recouvraient sur « heure par heure »). Deux marques trop proches pour se lire côte à côte s'empilent : la première reste sur la ligne du jour, à la hauteur du nom du jour et des totaux ; les suivantes descendent dessous, de 18 px en 18 px, chacune à son heure, reliées par un trait fin gris ; la ligne grandit d'autant et les jours suivants descendent. Repas, dim. 13 : biberon 17:19, tétée 17:24, biberon 17:29, soit trois étages. Couches, jeu. 10 : selles 16:35 puis pipi 16:43, soit deux étages au milieu de la semaine. La durée du plus long intervalle reste au milieu de sa bande et disparaît si elle n'y tient pas ; la bande garde la hauteur de la ligne du jour. Règle 40."
+  },
+  "t-partage-3": {
+   "x": 0,
+   "y": 3788,
+   "text": "Profil partagé : rester à jour",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "partage"
+  },
+  "t-partage-4": {
+   "x": 0,
+   "y": 5148,
+   "text": "La synchro comme sauvegarde",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "partage"
+  },
+  "n-partage-3": {
+   "x": 1880,
+   "y": 4088,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "partage",
+   "text": "16 déc. 2026, demande du mainteneur : sur un profil partagé, tirer vers le bas pour récupérer le contenu, et l'app surveille les mises à jour distantes quand elle est ouverte. Règle 50. Aujourd'hui le code vérifie à l'ouverture du coffre, toutes les 5 minutes et 10 secondes après une saisie, sans rien montrer hors de « Partage du profil ». Proposé : une pastille de fraîcheur sous la date des trois onglets (elle ouvre « Partage du profil ») ; vérification au retour dans l'app, au changement de profil, chaque minute pour le profil affiché, toutes les 5 minutes pour les autres ; jamais en arrière-plan. Une vérification qui ne trouve rien est une seule petite requête (liste du dossier), gratuite pour un dossier du téléphone : batterie et données négligeables. En cas d'échec, les essais s'espacent (1, 2, puis 5 minutes). Tirer vers le bas : indicateur rond du système, sur Accueil, Suivi, Carnet et les listes datées d'un profil partagé. Nouveautés : bandeau teinté qui s'efface après 30 secondes ou au toucher, étiquette « Nouveau » sur l'élément reçu. Hors ligne : ton neutre, rien n'est perdu. Choix de conception à confirmer : la minute, l'étiquette « Nouveau », pas de réglage de fréquence."
+  },
+  "n-partage-4": {
+   "x": 1880,
+   "y": 5448,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "partage",
+   "text": "16 déc. 2026, idée du mainteneur : lier sauvegarde et partage, la synchro servant de sauvegarde. Option retenue par le mainteneur (« Oui », 18:07) : sauvegarde continue par profil. Règle 51. Constat : la clé d'un partage n'existe que dans les téléphones ; téléphone perdu = copie illisible. Et le rappel de sauvegarde ignore qu'un profil partagé a déjà une copie ailleurs. Proposé : « Sauvegarde continue » = un partage sans invité, par profil, sur le stockage déjà choisi (Nextcloud, WebDAV ou dossier). Réglages dit profil par profil s'il est protégé. Une « clé de secours » par carnet (QR à enregistrer en PDF, imprimer ou copier dans un coffre de mots de passe) rouvre tous les profils protégés sur un nouveau téléphone ; elle est à refaire quand on protège un profil de plus. La sauvegarde en fichier devient « Copie complète en fichier » : elle seule contient les réglages, les rappels et les fiches du répertoire qu'aucun profil ne cite. Le rappel de l'Accueil ne compte plus que les profils non protégés. Sur un nouveau téléphone : Bienvenue › « J'ai déjà un carnet » › scanner la clé de secours › « Retrouver mon carnet ». À trancher au code : rejoindre un partage dont le profil est déjà sur le téléphone reste refusé ; l'ancien téléphone reste listé jusqu'à ce qu'on le retire."
+  },
+  "t-partage-5": {
+   "x": 0,
+   "y": 6578,
+   "text": "Qui a fait quoi : auteur et historique",
+   "kind": "title1",
+   "maxW": 1330,
+   "page": "partage"
+  },
+  "n-partage-5": {
+   "x": 1410,
+   "y": 6878,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "partage",
+   "text": "16 déc. 2026, 18:07, demandes du mainteneur. 1) Afficher qui a réalisé l'enregistrement, avec un historique des modifications (« git ? »). Règle 52. Pas de git : le journal d'opérations du partage est déjà un historique signé par téléphone ; il suffit de le garder au lieu de le jeter après fusion. Auteur = nom du téléphone (« Vous » sur le sien). Trois endroits : sous le bandeau d'un élément, la page « Modifications » (versions, valeur d'avant barrée, « Revenir à cette version »), et « Activité du profil » dans « Partage du profil ». Choix de conception à confirmer : historique gardé sans limite de durée pour le texte, pas pour les documents supprimés ; pas de couleur par personne ; l'auteur n'apparaît pas dans les listes, sauf « Nouveau ». 2) Stockage : un dossier chiffré de type archive plutôt que des sous-dossiers, pour ne pas remplir « Récents » de Nextcloud. Aucun écran ne change. Proposé (choix sur la carte du fil) : par profil, un fichier par téléphone (son journal, réécrit à chaque envoi), une archive commune (l'état complet et les documents, refaite de temps en temps), soit 3 fichiers pour deux téléphones au lieu d'un fichier par envoi et par document. Une archive unique pour tout obligerait à tout renvoyer, PDF compris, à chaque saisie, et deux téléphones qui écrivent en même temps s'écraseraient."
+  },
+  "t-bebe-1": {
+   "x": 0,
+   "y": 2190,
+   "text": "Noter un repas ou une couche d'un autre jour",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "bebe"
+  },
+  "n-revue-complete-bebe": {
+   "x": 470,
+   "y": 2490,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "16 déc. 2026, revue complète de l'app (point B18) : « Plus tôt » ne demandait que l'heure, et un repas d'hier matin ne pouvait pas se noter ni se corriger.\n\n« Plus tôt » ouvre maintenant le jour en trois puces (Aujourd'hui, Hier, Autre jour, qui ouvre le calendrier) puis l'heure, et une ligne dit où le repas sera rangé. La tuile reprend le choix (« hier, 8:10 »). La couche et la tétée suivent le même dessin ; modifier une note déjà enregistrée permet aussi de changer son jour.\n\nChoix du designer, à confirmer : trois puces plutôt qu'un calendrier d'emblée, « Hier » étant le cas de loin le plus courant."
+  },
+  "n-revue-complete-accueil": {
+   "x": 2350,
+   "y": 6589,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "accueil",
+   "text": "16 déc. 2026, revue complète de l'app.\n\nB3, verrouillage du téléphone : la clé du carnet dépend du code, du schéma ou de l'empreinte du téléphone. Si on le retire, Android efface la clé et le carnet ne s'ouvre plus. Les Réglages le disent sur la ligne « Verrouillage du téléphone », et l'écran « clé du carnet effacée » mène à la restauration d'une sauvegarde ou à la clé de secours (règle 51).\n\nB17, humeur en un toucher : la confirmation de l'Accueil porte « Annuler » (règle 17), et toucher un autre visage juste après remplace la note. « Ajouter des détails » devient « Détails » pour tenir sur la ligne.\n\nChoix du designer, à confirmer : le mot « Détails », et le texte de la ligne des Réglages."
   }
  },
  "designSystems": []

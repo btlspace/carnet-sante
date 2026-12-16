@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Modifications d'un élément</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#14211D;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:16px;background:#E1EAE6;font-size:14px;line-height:20px;color:#14211D}
+.warn{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:#FCEEE6;font-size:14px;line-height:20px;color:#14211D}
+.prog{height:6px;border-radius:3px;background:#E3EAE7;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:3px;background:#0B6B58}
+.badge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:11px;background:#0B6B58;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center}
+.badge .i{width:12px;height:12px;stroke-width:2.6}
+.err{border-color:#B3400E !important;border-width:2px !important}
+.errm{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:18px;color:#8F320A;font-weight:600}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 950px">
+  <header class="bar"><a class="ib" href="ConsultationAuteur.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1>Modifications</h1></header>
+  <div style="margin: 0 16px 16px; display: flex; align-items: center; gap: 12px; padding: 0 8px"><span style="width: 40px; height: 40px; border-radius: 20px; background: #C57702; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v4"/><path d="M14 13h-4"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Pédiatrie</span><span class="d">Consultation · 12 déc. 2026 · 3 versions</span></span></div>
+  <div style="display: flex; flex-direction: column; gap: 12px">
+  <section class="card" style="margin: 0 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 12px"><span style="width: 40px; height: 40px; border-radius: 20px; background: #0B6B58; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Vous</span><span class="d">Hier à 14:10</span></span><span style="padding: 0 10px; height: 24px; border-radius: 12px; font-size: 13px; line-height: 24px; font-weight: 600; flex: none; background: #D3F2E8; color: #0A4A3D">Version actuelle</span></div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="padding: 10px 12px; border-radius: 12px; border: 1px solid #DCE4E0"><span class="d">Notes</span><span style="display: block; font-size: 15px; line-height: 22px">Contrôle dans un mois. Sirop arrêté.</span></div>
+      <div style="padding: 10px 12px; border-radius: 12px; background: #ECF1EE"><span class="d">Notes, avant</span><span style="display: block; font-size: 15px; line-height: 22px; color: #55635E; text-decoration: line-through">Revoir dans 15 jours si la toux persiste.</span></div>
+    </div>
+  </section>
+  <section class="card" style="margin: 0 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 12px"><span style="width: 40px; height: 40px; border-radius: 20px; background: #E1EAE6; color: #14211D; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Téléphone de Lou</span><span class="d">12 déc. à 14:02</span></span><span style="padding: 0 10px; height: 24px; border-radius: 12px; font-size: 13px; line-height: 24px; font-weight: 600; flex: none; background: #ECF1EE; color: #14211D">Document ajouté</span></div>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid #DCE4E0"><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 22px">Compte rendu de consultation<span class="d">PDF · 2 pages</span></span></div>
+    <div><button class="pill" style="border: 1px solid #7C8984; background: #fff; color: #0A4A3D; padding: 0 16px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>Revenir à cette version</button></div>
+  </section>
+  <section class="card" style="margin: 0 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 12px"><span style="width: 40px; height: 40px; border-radius: 20px; background: #E1EAE6; color: #14211D; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Téléphone de Lou</span><span class="d">12 déc. à 11:40</span></span><span style="padding: 0 10px; height: 24px; border-radius: 12px; font-size: 13px; line-height: 24px; font-weight: 600; flex: none; background: #ECF1EE; color: #14211D">Création</span></div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="padding: 10px 12px; border-radius: 12px; border: 1px solid #DCE4E0"><span class="d">Motif</span><span style="display: block; font-size: 15px; line-height: 22px">Toux depuis une semaine</span></div>
+      <div style="padding: 10px 12px; border-radius: 12px; border: 1px solid #DCE4E0"><span class="d">Notes</span><span style="display: block; font-size: 15px; line-height: 22px">Revoir dans 15 jours si la toux persiste.</span></div>
+    </div>
+    <div><button class="pill" style="border: 1px solid #7C8984; background: #fff; color: #0A4A3D; padding: 0 16px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>Revenir à cette version</button></div>
+  </section>
+  </div>
+  <p class="d" style="margin: 16px 24px 24px">Revenir à une version en crée une nouvelle : rien n'est effacé de l'historique. Le texte de chaque version est gardé ; un document supprimé ne l'est pas.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":950}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
