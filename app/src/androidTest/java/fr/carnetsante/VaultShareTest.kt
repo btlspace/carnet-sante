@@ -287,6 +287,18 @@ class VaultShareTest {
         try { assertEquals(setOf("k1", "k2"), reopened.healthImported("a")) } finally { reopened.close() }
     }
 
+    @Test fun restoredHealthConnectRecordsAreTakenAsImportedHere() = runBlocking {
+        fun hc(id: String, profileId: String, sourceKey: String) = Entry(id = id, profileId = profileId, category = Category.MEASURE, title = "Poids",
+            date = "2026-11-17", source = Source.HEALTH_CONNECT, sourceKey = sourceKey, healthType = "Weight",
+            resource = buildJsonObject { put("resourceType", JsonPrimitive("Observation")); put("status", JsonPrimitive("final")) })
+        val repo = open()
+        try {
+            repo.stageFrom { Snapshot(profiles = profiles, entries = listOf(hc("e1", "a", "k1"), hc("e2", "o", "k2"), hc("e3", "a", "daily:Steps:2026-11-17"))) }
+            assertEquals(setOf("k1"), repo.healthImported("a"))
+            assertEquals(setOf("k2"), repo.healthImported("o"))
+        } finally { repo.close() }
+    }
+
     @Test fun writeInLargeSharedProfile() = runBlocking {
         val repo = open()
         val entries = (1..20_000).map { i ->

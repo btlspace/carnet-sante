@@ -9,11 +9,18 @@ class SyncPolicyTest {
 
     @Test fun clientVersionAlwaysExceedsEarlierPublishes() {
         val now = 1_765_000_000_000L
-        assertEquals(now, SyncPolicy.clientVersion(entry(3), now))
-        assertTrue(SyncPolicy.clientVersion(entry(3), now) > 3)
+        assertEquals(now, SyncPolicy.clientVersion(entry(3), now, 0))
+        assertTrue(SyncPolicy.clientVersion(entry(3), now, 0) > 3)
     }
     @Test fun clientVersionNeverFallsBelowTheEntryVersion() {
-        assertEquals(5_000_000_000_000L, SyncPolicy.clientVersion(entry(5_000_000_000_000L), 1_765_000_000_000L))
+        assertEquals(5_000_000_000_000L, SyncPolicy.clientVersion(entry(5_000_000_000_000L), 1_765_000_000_000L, 0))
+    }
+    @Test fun clientVersionExceedsTheLastPublishWhenTheClockGoesBack() {
+        val published = SyncPolicy.clientVersion(entry(3), 1_765_000_000_000L, 0)
+        // The clock is set back an hour: the next publish still goes above the last one, so Health Connect takes it.
+        val next = SyncPolicy.clientVersion(entry(4), 1_765_000_000_000L - 3_600_000L, published)
+        assertEquals(published + 1, next)
+        assertEquals(next + 1, SyncPolicy.clientVersion(entry(5), next - 1, next))
     }
 
     private fun hc(id: String, key: String, date: String = "2026-11-10T08:00:00Z", profile: String = "a", type: String = "Weight") =
@@ -34,5 +41,15 @@ class SyncPolicyTest {
         assertEquals(listOf("mine-gone"), swept.entries.filter { !it.active }.map { it.id })
         // Without the local mark nothing is deactivated, whatever the read returned.
         assertEquals(state, SyncPolicy.sweep(state, "a", "Weight", from, to, seen = emptySet(), imported = emptySet()))
+    }
+
+    @Test fun ownImportsAreTheHealthConnectRecordsOfUnsharedProfiles() {
+        val manual = Entry(id = "m", profileId = "a", category = Category.MEASURE, title = "Poids", resource = buildJsonObject { put("resourceType", "Observation") })
+        val state = Snapshot(profiles = listOf(Profile("a", "Sam"), Profile("b", "Léa")), entries = listOf(
+            hc("a1", "k1"), hc("a2", "k2"), hc("a-daily", "daily:Steps:2026-11-10"), manual, hc("b1", "k3", profile = "b"),
+        ))
+        assertEquals(listOf("a" to "k1", "a" to "k2", "b" to "k3"), SyncPolicy.ownImports(state, emptySet()))
+        // A shared profile may hold another phone's imports: none is taken as this phone's.
+        assertEquals(listOf("a" to "k1", "a" to "k2"), SyncPolicy.ownImports(state, setOf("b")))
     }
 }

@@ -11,11 +11,14 @@ import kotlin.concurrent.withLock
  * [transportFor] gives for a target and a space, and stores the outcome through [vault] with compare-and-set commits. Every public
  * method is blocking and runs under one lock, so two syncs never overlap; local writes may happen at any time in between and are
  * never lost (a failed compare-and-set is retried). The runner never calls [vault] from inside an [ShareVault.updateShare] lambda.
+ * [changed] is told the profile id each time a join or a pull stores a vault that differs from the one before (not a sync that
+ * brings nothing): received changes count as changes to back up, as local ones do.
  */
 class ShareRunner(
     private val vault: ShareVault,
     private val transportFor: (ShareTarget, String) -> ShareTransport,
     private val now: () -> Long = System::currentTimeMillis,
+    private val changed: (String) -> Unit = {},
 ) {
     companion object {
         private const val ATTEMPTS = 3
@@ -143,7 +146,7 @@ class ShareRunner(
             val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
                 clockAhead = clockAhead(meta))
             val share = ShareState(meta, encodeKey(key), target, status)
-            if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) return share
+            if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) { changed(invite.profileId); return share }
         }
         throw IllegalStateException(CHANGED)
     }
@@ -199,6 +202,7 @@ class ShareRunner(
             val meta = merged.copy(devices = merged.devices + names.filterKeys { it != merged.device })
             val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta), namePublished = published)
             if (!vault.commit(view.state, share.meta, pulled.result.state, pulled.pieces, share.copy(meta = meta, status = status))) return@repeat
+            if (pulled.result.state != view.state) changed(profileId)
             if (meta.pending.size > share.meta.pending.size) push(profileId, engine, view(profileId))
 
             val after = view(profileId)

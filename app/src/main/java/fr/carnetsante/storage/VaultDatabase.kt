@@ -132,6 +132,16 @@ abstract class VaultDatabase : RoomDatabase() {
         dao.settings(SettingsRow(sync = json.encodeToString(state.sync), deletes = json.encodeToString(state.pendingDeletes)))
     }
     /**
+     * [write] of a restored [state] into this new vault, and in the same transaction its Health Connect records marked as imported by
+     * this phone ([SyncPolicy.ownImports]; a restored vault holds no share, so all of them): a backup never carries those marks, and
+     * without them the sweep would never deactivate a restored record deleted from Health Connect since.
+     */
+    suspend fun writeRestored(state: Snapshot) = withTransaction {
+        write(state)
+        val imported = SyncPolicy.ownImports(state, emptySet()).map { (profileId, sourceKey) -> HealthImportedRow(profileId, sourceKey) }
+        if (imported.isNotEmpty()) dao().addHealthImported(imported)
+    }
+    /**
      * The shares of the vault by profile id, each payload read in parts (see [SHARE_PART]). A payload that cannot be decoded (a
      * damaged row, or one written by a newer build in a form this one cannot read) does not fail the others: its profile id is
      * listed in [StoredShares.unreadable].

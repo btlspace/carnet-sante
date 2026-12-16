@@ -26,6 +26,12 @@ private const val MAX_ENRICHED = 120
 data class HeartPoint(val start: Instant, val avg: Double, val min: Double, val max: Double)
 
 class HealthSync(private val context: Context) {
+    private companion object { const val LAST_VERSION = "last_client_version" }
+    /**
+     * The last `clientRecordVersion` this phone published ([SyncPolicy.clientVersion]): on this phone only, never synced nor backed
+     * up, and kept across a restore, as Health Connect keeps the records.
+     */
+    private val versions = context.getSharedPreferences("carnet_health", Context.MODE_PRIVATE)
     fun available() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
     private fun client(): HealthConnectClient {
         check(available()) { "Installez ou mettez à jour Health Connect pour activer les échanges." }
@@ -158,7 +164,10 @@ class HealthSync(private val context: Context) {
             if (!SyncPolicy.canPublish(entry, entry.healthType, config) || entry.version <= entry.publishedVersion) continue
             val type = HealthMapper.types[entry.healthType] ?: continue
             if (HealthPermission.getWritePermission(type) !in granted) continue
-            val record = try { HealthMapper.toRecord(entry, SyncPolicy.clientVersion(entry, System.currentTimeMillis())) } catch (e: IllegalArgumentException) { writeErrors += "${entry.title} : vérifiez heure, durée et valeurs."; continue }
+            val version = SyncPolicy.clientVersion(entry, System.currentTimeMillis(), versions.getLong(LAST_VERSION, 0L))
+            val record = try { HealthMapper.toRecord(entry, version) } catch (e: IllegalArgumentException) { writeErrors += "${entry.title} : vérifiez heure, durée et valeurs."; continue }
+            // Kept before the insert: a version skipped is harmless, a version emitted twice would be ignored by Health Connect.
+            versions.edit().putLong(LAST_VERSION, version).apply()
             val result = client.insertRecords(listOf(record))
             repo.update { state -> state.copy(entries = state.entries.map { if (it.id == entry.id) it.copy(publishedId = result.recordIdsList.first(), publishedVersion = entry.version) else it }) }
         }

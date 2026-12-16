@@ -1007,7 +1007,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private fun startShares(repo: VaultRepository) {
         dropShares()
         if (repo.demo) return
-        val runner = ShareRunner(VaultSharePort(repo), ::transportFor)
+        // Changes received through the share (a join, a pull that changes the vault) count towards the backup reminder, as local ones do.
+        val runner = ShareRunner(VaultSharePort(repo), ::transportFor, changed = { if (repository === repo) markChanged() })
         val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
         val sync = ShareSync(scope, { repo.sharedProfiles() }, { runner.sync(it) }, repo.shareWrites)
         shareRunner = runner; shareSync = sync; shareScope = scope
@@ -1197,7 +1198,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (repo.demo || input.category != Category.INTAKE) return null
         val prior = priorId?.let { id -> ui.value.snapshot.entries.find { it.id == id } }
         val owner = prior?.profileId ?: profileId ?: ui.value.selectedProfile
-        if (owner !in ui.value.shares) return null
+        // The stored share, not the sync statuses: those only fill once a sync has run since the unlock.
         val view = (try { repo.shareView(owner) } catch (e: IllegalStateException) { null }) ?: return null
         return withContext(Dispatchers.Default) {
             val intake = try { if (prior == null) Clinical.create(owner, input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { return@withContext null }

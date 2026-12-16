@@ -56,8 +56,8 @@ class HookTransport : MemoryTransport() {
 class ShareRunnerTest {
     private val store = HookTransport()
     private val targets = ArrayList<Pair<ShareTarget, String>>()
-    private fun runner(vault: ShareVault, now: () -> Long = System::currentTimeMillis) =
-        ShareRunner(vault, { target, space -> targets += target to space; store }, now)
+    private fun runner(vault: ShareVault, now: () -> Long = System::currentTimeMillis, changed: (String) -> Unit = {}) =
+        ShareRunner(vault, { target, space -> targets += target to space; store }, now, changed)
 
     private val own = ShareTarget("webdav", "https://nc.example/remote.php/dav/files/sam/Carnet", "sam", "mot-de-passe")
     private val ownB = ShareTarget("webdav", "https://nc.example/remote.php/dav/files/lea/Carnet", "lea", "autre-mot")
@@ -110,6 +110,23 @@ class ShareRunnerTest {
         assertEquals(ShareRows.of(a.state, "a"), ShareRows.of(b.state, "a"))
         assertTrue(a.shares.getValue("a").meta.pending.isEmpty() && b.shares.getValue("a").meta.pending.isEmpty())
         assertTrue(a.shares.getValue("a").status.lastSync > 0)
+    }
+
+    @Test fun joinAndPullsThatChangeTheVaultAreCounted() {
+        val a = vaultA(); val b = vaultB()
+        val countA = ArrayList<String>(); val countB = ArrayList<String>()
+        val ra = runner(a, changed = { countA += it }); val rb = runner(b, changed = { countB += it })
+        val shareA = ra.create("a", own, "Téléphone de Léa")
+        rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
+        assertEquals(emptyList(), countA)      // creating a share brings nothing
+        assertEquals(listOf("a"), countB)      // joining brings the profile
+        ra.sync("a"); rb.sync("a")
+        assertEquals(emptyList(), countA)      // nothing new on either side
+        assertEquals(listOf("a"), countB)
+        a.add("e1"); ra.sync("a")
+        assertEquals(emptyList(), countA)      // its own write sent: the local write already counted it
+        rb.sync("a")
+        assertEquals(listOf("a", "a"), countB) // the received write
     }
 
     @Test fun writeDuringPushIsNotLost() {

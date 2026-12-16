@@ -133,11 +133,14 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         checkNotNull(database) { "Coffre verrouillé." }
         Archives.backup(mutableState.value, { d -> decryptDocument(d) }, password, out)
     } }
-    /** Fills this new vault from [load], which hands over each verified document as it is read; each one is written, then wiped. */
+    /**
+     * Fills this new vault from [load], which hands over each verified document as it is read; each one is written, then wiped. Its
+     * Health Connect records are taken as imported by this phone ([VaultDatabase.writeRestored]).
+     */
     suspend fun stageFrom(load: (onDocument: (Document, ByteArray) -> Unit) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database)
         val snapshot = load { d, bytes -> try { writeDocument(d.id, bytes) } finally { bytes.fill(0) } }.validate()
-        database!!.write(snapshot); mutableState.value = snapshot
+        database!!.writeRestored(snapshot); mutableState.value = snapshot
     } }
     /**
      * The source keys of the Health Connect records of [profileId] that this phone imported itself ([HealthImportedRow]): local to
