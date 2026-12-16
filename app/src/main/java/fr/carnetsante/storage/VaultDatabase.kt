@@ -109,16 +109,15 @@ abstract class VaultDatabase : RoomDatabase() {
                 .setJournalMode(JournalMode.TRUNCATE).build()
         }
     }
-    suspend fun read(): Snapshot = withTransaction {
+    suspend fun read(): Snapshot = readTolerant().snapshot
+    /** The vault, with any row that cannot be read set aside rather than failing the whole read (see [VaultRead], review B23). */
+    suspend fun readTolerant(): VaultRead.Result = withTransaction {
         val dao = dao(); val settings = dao.settings()
-        Snapshot(profiles = dao.profiles().map { json.decodeFromString<Profile>(it.payload) },
-            entries = dao.entries().map { json.decodeFromString<Entry>(it.payload) },
-            documents = dao.documents().map { json.decodeFromString<Document>(it.payload) },
-            dossiers = dao.dossiers().map { json.decodeFromString<Dossier>(it.payload) },
-            links = dao.links().map { Link(it.dossierId, it.entryId) },
-            sync = settings?.let { json.decodeFromString<SyncConfig>(it.sync) } ?: SyncConfig(),
-            pendingDeletes = settings?.let { json.decodeFromString<List<PendingDelete>>(it.deletes) } ?: emptyList(),
-            directory = dao.directory().map { json.decodeFromString<DirectoryItem>(it.payload) }).withoutDanglingRelations().let(Prescriptions::wholeTitles).validate()
+        VaultRead.read(VaultRead.Rows(
+            profiles = dao.profiles().map { it.payload }, entries = dao.entries().map { it.payload }, documents = dao.documents().map { it.payload },
+            dossiers = dao.dossiers().map { it.payload }, links = dao.links().map { Link(it.dossierId, it.entryId) }, directory = dao.directory().map { it.payload },
+            sync = settings?.sync, deletes = settings?.deletes,
+        ))
     }
     suspend fun write(state: Snapshot) = withTransaction {
         state.validate(); val dao = dao()

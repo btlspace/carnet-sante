@@ -60,6 +60,8 @@ data class UiState(
     val task: String = "",
     /** Why the last unlock failed (board VerrouillageEchec), until the next attempt. */
     val lockFailure: String? = null,
+    /** The vault key was erased by Android (lock screen removed): the carnet cannot be opened here any more (review B3). */
+    val keyLost: Boolean = false,
     /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
     val notice: String? = null,
     /** The open vault is the demo one (mockup rule 29): fictive data, apart from the real carnet. */
@@ -209,7 +211,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     opened = true
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (expected == epoch) message("Impossible d'ouvrir le coffre. ${safeError(e)}") }
+            catch (e: Exception) {
+                if (expected == epoch) {
+                    if (fr.carnetsante.storage.VaultKeyLost.among(e)) mutableUi.update { it.copy(keyLost = true) }
+                    message("Impossible d'ouvrir le coffre. ${safeError(e)}")
+                }
+            }
             finally { if (expected == epoch) mutableUi.update { it.copy(busy = false) } }
             if (opened && expected == epoch) {
                 prompt?.let(::showPrompt)
@@ -219,6 +226,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
                 // After the task above starts: runTask clears the message.
                 if (!merged) message(ANSWERS_FAILED)
+                repository?.setAside?.takeIf { it > 0 }?.let { n -> message(VaultRead.asideMessage(n)) }
             }
         }
         unlocking = operation
@@ -400,7 +408,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val prior = repository; repository = null; master?.fill(0); master = null
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.forEach { it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
-        viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively() } } }
+        viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively(); ExportFiles.sweep(ExportFiles.root(context), System.currentTimeMillis()) } } }
     }
     fun notice(text: String?) { mutableUi.update { it.copy(notice = text) } }
     /**
@@ -420,6 +428,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (expected == epoch) message(safeError(e)) }
+            // A file too large for this phone's memory (an import, an export) is an error, not a crash (review B11).
+            catch (e: OutOfMemoryError) { if (expected == epoch) message(TOO_LARGE) }
             finally {
                 if (expected == epoch) {
                     mutableUi.update { it.copy(busy = false, task = "") }
@@ -610,7 +620,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun removePaper(id: String) = runTask("Suppression…", { "Papier supprimé" }) { repo -> repo.update { it.removePaper(id) }; markChanged() }
     /**
-     * Writes the papers [ids] in clear to the exports cache (emptied when the app starts), each under its file name
+     * Writes the papers [ids] in clear to the exports cache (emptied after [ExportFiles.KEEP_MILLIS]), each under its file name
      * (« Carte Vitale – Camille Martin.pdf », « Carte mutuelle MGEN – Camille Martin.pdf »: never twice the same), for the screen to open the share sheet with them.
      */
     fun sharePapers(ids: List<String>) {
@@ -626,13 +636,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 } finally { bytes.fill(0) }
             }
+            ExportFiles.scheduleSweep(context)
             mutableUi.update { it.copy(paperShare = files) }
         }
     }
     fun paperShareLaunched() = mutableUi.update { it.copy(paperShare = null) }
     /**
-     * « Envoyer » on a document (board Document): its PDF [id] written in clear to the exports cache (emptied when the app
-     * starts) under its own name, for the share sheet, as for the papers.
+     * « Envoyer » on a document (board Document): its PDF [id] written in clear to the exports cache (emptied after
+     * [ExportFiles.KEEP_MILLIS]) under its own name, for the share sheet, as for the papers.
      */
     fun shareDocument(id: String) {
         if (ui.value.demo) { message(DemoLimits.EXPORT); return }
@@ -643,6 +654,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             val file = try {
                 withContext(Dispatchers.IO) { File(context.cacheDir, "exports/${newId()}/$name").also { f -> f.parentFile!!.mkdirs(); f.writeBytes(bytes) } }
             } finally { bytes.fill(0) }
+            ExportFiles.scheduleSweep(context)
             mutableUi.update { it.copy(paperShare = listOf(file)) }
         }
     }
@@ -821,13 +833,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             val mime = when (extension) { "pdf" -> "application/pdf"; "json" -> "application/fhir+json"; "zip" -> "application/zip"; "csv" -> "text/csv"; else -> "application/octet-stream" }
             // The backup is written frame by frame straight into the cache file: the vault is never held whole in memory.
             if (format == "backup") publish(filename, mime, backup = true) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password) } } }
+            // Written straight into the cache file one PDF at a time: a carnet rich in PDFs is never held whole in memory (review B11).
+            else if (format == "zip") publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.exportZipTo(selection, it) } } }
+            else if (format == "json") publish(filename, mime) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.exportFhirTo(selection, it) } } }
             else {
                 val bytes = withContext(Dispatchers.IO) {
                     when (format) {
                         "pdf" -> Documents.blocksPdf(SummaryDoc.blocks(state, selection, LocalDate.now()), context)
-                        // The clear PDFs are wiped once the export bytes are made.
-                        "json" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Fhir.export(state, selection, pdfs).toString().toByteArray() } finally { pdfs.values.forEach { it.fill(0) } } }
-                        "zip" -> repo.documents(state.attachmentIds(selection)).let { pdfs -> try { Exports.zip(state, selection, pdfs) } finally { pdfs.values.forEach { it.fill(0) } } }
                         "csv" -> if (csvTables.size == 1) csvTables.values.single().toByteArray() else zipFiles(csvTables.mapValues { it.value.toByteArray() })
                         else -> error("Format inconnu")
                     }
@@ -896,7 +908,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             write(file)
             val output = OutputFile(file, mime, backup, changes)
             pendingOutput = output; mutableOutput.value = output
-            viewModelScope.launch { delay(10 * 60 * 1000L); withContext(Dispatchers.IO) { file.parentFile?.deleteRecursively() } }
+            ExportFiles.scheduleSweep(context)
         } finally {
             if (pendingOutput?.file != file) withContext(NonCancellable + Dispatchers.IO) { file.parentFile?.deleteRecursively() }
         }
@@ -904,24 +916,40 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun snoozeBackup() { backups.update { BackupPolicy.snoozed(it, LocalDate.now()) } }
     fun outputLaunched() { mutableOutput.value = null }
     fun saveOutput(uri: Uri?) {
-        val output = pendingOutput ?: return; pendingOutput = null
+        val output = pendingOutput; pendingOutput = null
+        // The picker has already created the file: when the export it was for is gone (Android closed the app meanwhile, or it
+        // expired), that empty file is deleted and the user told to start again, instead of nothing (review B24).
+        if (ExportFiles.destination(uri != null, output?.file, System.currentTimeMillis()) == ExportFiles.Destination.LOST) {
+            viewModelScope.launch(NonCancellable) {
+                withContext(Dispatchers.IO) { uri?.let(::deleteDestination); output?.file?.parentFile?.deleteRecursively() }
+                if (output?.backup == true) backups.update(BackupPolicy::failed)
+                message(ExportFiles.LOST_MESSAGE)
+            }
+            return
+        }
+        output ?: return
         viewModelScope.launch {
+            var written = false
             try {
-                var written = false
                 if (uri != null) withContext(Dispatchers.IO) {
-                    require(System.currentTimeMillis() - output.file.lastModified() < 10 * 60 * 1000) { "L'export a expiré. Recommencez depuis le carnet." }
                     context.contentResolver.openOutputStream(uri, "wt")?.use { sink -> output.file.inputStream().use { it.copyTo(sink) } } ?: error("Destination inaccessible.")
                     written = true
                 }
                 backups.update { BackupPolicy.afterOutput(it, output.backup, saved = uri != null && written, LocalDate.now(), captured = output.changes) }
                 message(if (uri == null) "Export annulé." else "Fichier enregistré.")
             } catch (e: Exception) {
+                // A file left empty or cut short is not a copy of the carnet: removed (review B24).
+                if (uri != null && !written) withContext(NonCancellable + Dispatchers.IO) { deleteDestination(uri) }
                 // A backup that could not be written is said in Réglages until one succeeds (board ReglagesSauvegardeErreur).
                 if (output.backup) backups.update(BackupPolicy::failed)
                 message("Enregistrement impossible. Vérifiez la destination.")
             }
             finally { withContext(Dispatchers.IO) { output.file.parentFile?.deleteRecursively() } }
         }
+    }
+    /** Deletes the file the picker created at [uri], when its provider allows it. */
+    private fun deleteDestination(uri: Uri) {
+        runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
     }
     fun restore(password: CharArray) {
         if (ui.value.demo) { password.fill('\u0000'); discardImport(); message(DemoLimits.IMPORT); return }
@@ -1371,13 +1399,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private fun safeError(error: Exception): String = when (error) {
         is ImportConflict -> "Conflit d'import : activez « Remplacer les versions différentes » si vous souhaitez les remplacer."
         is javax.crypto.AEADBadTagException -> "Phrase secrète incorrecte ou sauvegarde altérée."
-        is android.security.keystore.KeyPermanentlyInvalidatedException -> "Clé système invalidée. Conservez vos fichiers et restaurez une sauvegarde sur une installation neuve."
+        is fr.carnetsante.storage.VaultKeyLost -> fr.carnetsante.storage.VaultKeyLost.MESSAGE
+        is android.security.keystore.KeyPermanentlyInvalidatedException -> fr.carnetsante.storage.VaultKeyLost.MESSAGE
         is SecurityException -> "Autorisation manquante ou révoquée. Réautorisez l'accès concerné."
         is IllegalArgumentException -> error.message?.take(240) ?: "Données invalides."
         else -> "L'opération n'a pas pu aboutir. Vérifiez le fichier, l'espace disponible et les autorisations."
     }
     private companion object {
         const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées."
+        const val TOO_LARGE = "Mémoire insuffisante : ce fichier est trop volumineux pour ce téléphone."
         /** The start of every share invitation QR text, whatever its version ([ShareInvite.decode] tells them apart). */
         const val INVITE_PREFIX = "carnetsante-partage:"
         const val NOT_AN_INVITE = "Ce QR code n'est pas une invitation Carnet Santé."

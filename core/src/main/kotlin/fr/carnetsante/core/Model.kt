@@ -7,7 +7,11 @@ import kotlinx.serialization.json.*
 import java.time.*
 import java.util.UUID
 
-val json = Json { ignoreUnknownKeys = false; encodeDefaults = true }
+/**
+ * Fields this version does not know (written by a newer version of the app, in a backup or in the vault) are skipped on reading
+ * rather than failing the whole read (review B23).
+ */
+val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 fun newId(): String = UUID.randomUUID().toString()
 /** FHIR `dateTime` with seconds: [OffsetDateTime.toString] drops zero seconds ("08:00"), which the type does not allow. */
 fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)

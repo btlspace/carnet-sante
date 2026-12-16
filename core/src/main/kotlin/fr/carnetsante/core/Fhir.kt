@@ -196,7 +196,9 @@ object Fhir {
                 if (prior != null && prior.resource != resource && !replaceConflicts) conflicts += title(resource)
                 if (prior == null || (replaceConflicts && prior.resource != resource)) {
                     val attachmentRefs = attachments(resource).mapNotNull { a -> stored(a, profile)?.let { a.text("url") to it } }.toMap()
-                    val attachmentIds = (attachmentRefs.values + carriedFor(item.key, profile).mapNotNull { stored(it, profile) }).distinct()
+                    // A replaced record keeps the PDFs it held (one added by hand after the first import above all): dropped here,
+                    // the document would be left unattached and deleted with the next record removed (review B2).
+                    val attachmentIds = (attachmentRefs.values + carriedFor(item.key, profile).mapNotNull { stored(it, profile) } + prior?.attachmentIds.orEmpty()).distinct()
                     val entry = Entry(id = prior?.id ?: newId(), profileId = profile, category = category(resource), title = title(resource), date = date(resource), notes = resource.array("note").joinToString("\n") { it.jsonObject.text("text") }.ifBlank { Clinical.reportNotes(resource) }.ifBlank { if (category(resource) == Category.LAB) resource.text("conclusion") else "" }, source = Source.FHIR, sourceKey = item.key, sourceLabel = "FHIR R4", resource = resource, attachmentIds = attachmentIds, version = (prior?.version ?: 0) + 1, attachmentReferences = attachmentRefs, related = prior?.related.orEmpty())
                     val titled = if (folds(profile, item.key)) entry.copy(title = Prescriptions.defaultTitle(Prescriptions.lines(entry))) else entry
                     entries.removeAll { it.id == entry.id }; entries += titled
@@ -250,7 +252,10 @@ object Fhir {
         }
         return state.copy(entries = entries, documents = documents, dossiers = dossiers, links = links.distinct()).validate()
     }
-    fun export(state: Snapshot, selection: Selection, pdfs: Map<String, ByteArray> = emptyMap()): JsonObject {
+    fun export(state: Snapshot, selection: Selection, pdfs: Map<String, ByteArray> = emptyMap()): JsonObject =
+        export(state, selection) { id -> Base64.getEncoder().encodeToString(pdfs[id] ?: throw IllegalArgumentException("PDF manquant pour l'export : $id")) }
+    /** [export] with the `data` of each Binary given by [data] (from the document id): [Exports.writeFhir] puts a marker there. */
+    internal fun export(state: Snapshot, selection: Selection, data: (String) -> String): JsonObject {
         state.validate()
         val profile = state.profiles.single { it.id == selection.profileId }
         val (selected, aliases) = closure(state, selection)
@@ -357,8 +362,7 @@ object Fhir {
         }
         usedCards.forEach { item -> Directory.resource(item)?.let { output += it } }
         usedDocuments.forEach { id ->
-            val bytes = pdfs[id] ?: throw IllegalArgumentException("PDF manquant pour l'export : $id")
-            output += buildJsonObject { put("resourceType", "Binary"); put("id", id); put("contentType", "application/pdf"); put("data", Base64.getEncoder().encodeToString(bytes)) }
+            output += buildJsonObject { put("resourceType", "Binary"); put("id", id); put("contentType", "application/pdf"); put("data", data(id)) }
         }
         val selectedIds = selected.map { it.id }.toSet()
         state.dossiers.filter { it.profileId == profile.id && (selection.dossierId == null || selection.dossierId == it.id) }.forEach { folder ->
@@ -566,5 +570,8 @@ object Fhir {
 }
 
 fun checkPdf(bytes: ByteArray) {
-    require(bytes.size in 5..(25 * 1024 * 1024) && bytes.take(5).toByteArray().decodeToString() == "%PDF-") { "Un PDF valide de 25 Mo maximum est attendu." }
+    require(isPdf(bytes)) { "Un PDF valide de 25 Mo maximum est attendu." }
 }
+/** What [checkPdf] accepts: a PDF header, 25 MB at most. */
+fun isPdf(bytes: ByteArray): Boolean =
+    bytes.size in 5..(25 * 1024 * 1024) && bytes[0] == '%'.code.toByte() && bytes[1] == 'P'.code.toByte() && bytes[2] == 'D'.code.toByte() && bytes[3] == 'F'.code.toByte() && bytes[4] == '-'.code.toByte()
