@@ -48,11 +48,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(
-    vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
+    vm: CarnetViewModel, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit = onUnlock, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
     onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
+    if (!ui.unlocked) { LockScreen(ui, onUnlock, onUnlockWithCode); return }
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
     // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
     if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.importFailure == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
@@ -219,7 +219,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
 
-@Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit) {
+@Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
@@ -239,8 +239,14 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 }
             }
             Spacer(Modifier.height(8.dp))
+            // Board VerrouillageEchec (rule 48): what happened, in a rust frame, then « Réessayer » and the phone's code.
+            ui.lockFailure?.let { ErrorPanel(LockFailures.TITLE, it) }
             Button(onClick = onUnlock, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Icon(Icons.Outlined.LockOpen, null); Spacer(Modifier.width(10.dp)); Text("Ouvrir mon carnet", style = MaterialTheme.typography.titleMedium)
+                Icon(Icons.Outlined.LockOpen, null); Spacer(Modifier.width(10.dp))
+                Text(if (ui.lockFailure != null) "Réessayer" else "Ouvrir mon carnet", style = MaterialTheme.typography.titleMedium)
+            }
+            if (ui.lockFailure != null) TextButton(onClick = onUnlockWithCode, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Utiliser le code du téléphone", style = MaterialTheme.typography.titleSmall)
             }
             TaskBanner(ui.busy, ui.task)
             ui.message?.let { Notice(it, error = true) }
