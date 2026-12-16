@@ -102,6 +102,16 @@ class ShareNextcloudTest {
             assertEquals(unreadable, assertFailsWith<IllegalArgumentException> { ShareNextcloud.parseShare(b) }.message)
     }
 
+    @Test fun refusedLinkIdIsReadForItsDeletion() {
+        assertEquals("42", ShareNextcloud.createdShareId(share(200, """{"id":42,"token":"abc","permissions":1}""")))
+        assertEquals("42", ShareNextcloud.createdShareId(share(100, """{"id":"42","token":"abc","permissions":1}""")))
+        assertNull(ShareNextcloud.createdShareId(share(403, """{"id":42}""")))
+        assertNull(ShareNextcloud.createdShareId(share(200, """{"id":"4/2"}""")))
+        assertNull(ShareNextcloud.createdShareId(bytes("<html>")))
+        assertEquals("$server/ocs/v2.php/apps/files_sharing/api/v1/shares/42?format=json", ShareNextcloud.shareUrl(server, "42"))
+        assertFailsWith<IllegalArgumentException> { ShareNextcloud.shareUrl(server, "4/2") }
+    }
+
     @Test fun publicRootRule() {
         assertEquals("$server/public.php/dav/files/aB3/", ShareNextcloud.publicRoot(server, "aB3"))
         assertTrue(ShareNextcloud.isPublicRoot(ShareNextcloud.publicRoot(server, "aB3")))

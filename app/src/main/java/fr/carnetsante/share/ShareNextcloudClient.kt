@@ -3,15 +3,18 @@ package fr.carnetsante.share
 import fr.carnetsante.core.ShareDav
 import fr.carnetsante.core.ShareNextcloud
 import fr.carnetsante.core.ShareTarget
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Credentials
 import okhttp3.FormBody
-import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.net.UnknownServiceException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 
 /**
  * The HTTP calls of turnkey sharing over Nextcloud, over OkHttp: Login Flow v2 (start, poll, wait) and the creation of the share
@@ -23,8 +26,11 @@ import java.net.UnknownServiceException
  */
 class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client()) {
     companion object {
-        /** Nextcloud names the app password after the user agent of the Login Flow. */
-        const val USER_AGENT = "Carnet Santé (Android)"
+        /**
+         * Nextcloud names the app password after the user agent of the Login Flow. ASCII only (no « é »): a strict proxy or server
+         * refuses a header that is not ASCII.
+         */
+        const val USER_AGENT = "Carnet Sante (Android)"
         const val LOGIN_TIMEOUT_MS = ShareNextcloud.LOGIN_TIMEOUT_MS
         const val POLL_INTERVAL_MS = ShareNextcloud.POLL_INTERVAL_MS
         private const val EXPIRED = "La connexion à Nextcloud a expiré : recommencez."
@@ -36,18 +42,42 @@ class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client
     /** An HTTP answer that is an error in itself (not a connection failure): never retried by [awaitLogin]. */
     private class HttpError(message: String) : IOException(message)
 
-    /**
-     * A request with the user agent [USER_AGENT]. Its « é » is not ASCII, which [Request.Builder.header] refuses: it is sent as
-     * UTF-8 bytes, which Nextcloud shows as is in the name of the app password.
-     */
-    private fun request(url: String): Request.Builder =
-        Request.Builder().url(url).headers(Headers.Builder().addUnsafeNonAscii("User-Agent", USER_AGENT).build())
+    /** A request with the user agent [USER_AGENT]. */
+    private fun request(url: String): Request.Builder = Request.Builder().url(url).header("User-Agent", USER_AGENT)
 
     /** Runs [request] and hands its response to [read]; maps the refused cleartext call to a French message. */
     private fun <T> call(request: Request, read: (Response) -> T): T = try {
         client.newCall(request).execute().use(read)
     } catch (e: UnknownServiceException) {
         if (request.url.isHttps) throw e else throw HttpError(CLEARTEXT)
+    }
+
+    /**
+     * [call] that an interrupt of the calling thread ends at once: the call runs on OkHttp's dispatcher while this thread waits, and
+     * an interrupt cancels the call and throws [InterruptedException]. A blocking socket read does not see an interrupt, so without
+     * this « Annuler » or a lock would wait for the poll in flight (up to the read timeout).
+     */
+    private fun <T> interruptibleCall(request: Request, read: (Response) -> T): T {
+        val call = client.newCall(request)
+        val result = CompletableFuture<T>()
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { result.completeExceptionally(e) }
+            override fun onResponse(call: Call, response: Response) {
+                try { result.complete(response.use(read)) } catch (e: Throwable) { result.completeExceptionally(e) }
+            }
+        })
+        return try {
+            result.get()
+        } catch (e: InterruptedException) {
+            call.cancel()
+            throw e
+        } catch (e: ExecutionException) {
+            when (val cause = e.cause) {
+                is UnknownServiceException -> if (request.url.isHttps) throw cause else throw HttpError(CLEARTEXT)
+                is Exception -> throw cause
+                else -> throw IOException(cause)
+            }
+        }
     }
 
     /**
@@ -63,10 +93,13 @@ class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client
         return ShareNextcloud.parseLoginStart(body, server)
     }
 
-    /** Polls Login Flow v2 once: null while the user has not granted access yet (404), the login once granted (200). */
+    /**
+     * Polls Login Flow v2 once: null while the user has not granted access yet (404), the login once granted (200). An interrupt of
+     * the calling thread cancels the poll in flight ([InterruptedException]).
+     */
     fun pollLogin(start: ShareNextcloud.LoginStart, server: String): ShareNextcloud.LoginResult? {
         val post = request(start.endpoint).post(FormBody.Builder().add("token", start.token).build()).build()
-        val body = call(post) { response ->
+        val body = interruptibleCall(post) { response ->
             when (response.code) {
                 200 -> response.body.bytes()
                 404 -> null
@@ -107,7 +140,8 @@ class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client
     /**
      * Creates the folder of [space] in the user's « Carnet santé » folder and a password-protected public link on it (read,
      * update, create, delete), and returns the target of the sharing phone. A link Nextcloud grants with fewer permissions, or an
-     * OCS failure, throws [IOException] with a French message ([ShareNextcloud.parseShare]).
+     * OCS failure, throws [IOException] with a French message ([ShareNextcloud.parseShare]); a link created with fewer permissions
+     * is deleted first (best effort: a failed deletion leaves the French message of the refusal).
      */
     fun createLink(login: ShareNextcloud.LoginResult, space: String): ShareTarget {
         require(space.isNotBlank() && '/' !in space && '?' !in space && '#' !in space && space != "." && space != "..") { BAD_SPACE }
@@ -129,11 +163,27 @@ class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client
         val (code, body) = call(post) { response -> response.code to if (response.code in 300..399) ByteArray(0) else response.body.bytes() }
         if (code == 401) throw HttpError(APP_PASSWORD_REFUSED)
         val share = if (code in 200..299) {
-            ShareNextcloud.parseShare(body)
+            try {
+                ShareNextcloud.parseShare(body)
+            } catch (e: IOException) {
+                ShareNextcloud.createdShareId(body)?.let { id -> deleteLink(login.server, id, auth) }
+                throw e
+            }
         } else {
             try { ShareNextcloud.parseShare(body) } catch (e: IllegalArgumentException) { throw HttpError("Nextcloud a répondu $code.") }
             throw HttpError("Nextcloud a répondu $code.")
         }
         return ShareNextcloud.ownerTarget(login, share, password)
+    }
+
+    /** Deletes the public link [id] (OCS), ignoring any failure: the link was refused and is not used. */
+    private fun deleteLink(server: String, id: String, auth: String) {
+        try {
+            val delete = request(ShareNextcloud.shareUrl(server, id)).header("Authorization", auth)
+                .header("OCS-APIRequest", "true").header("Accept", "application/json").delete().build()
+            call(delete) { it.code }
+        } catch (e: Exception) {
+            // Best effort: the user can still delete the link in Nextcloud.
+        }
     }
 }

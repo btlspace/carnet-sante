@@ -23,6 +23,10 @@ import java.io.OutputStream
  * stores them with the rows in one transaction, so no screen knows about sync.
  */
 class VaultRepository(private val context: Context, val root: File, master: ByteArray, val demo: Boolean = false) {
+    companion object {
+        /** The error of a shared profile whose `share` row cannot be read on this phone. */
+        const val UNREADABLE_SHARE = "Le partage de ce profil est illisible sur ce téléphone : quittez-le, puis rejoignez-le avec une nouvelle invitation."
+    }
     private val dbKey = Crypto.derive(master, "database")
     private val fileKey = Crypto.derive(master, "documents")
     private var database: VaultDatabase? = null
@@ -31,6 +35,11 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     val state = mutableState.asStateFlow()
     /** The shares of the vault by profile id; read and replaced under [mutex] only. */
     private var shares: Map<String, ShareState> = emptyMap()
+    /**
+     * The profiles whose `share` row could not be read at [open]: the vault opens anyway, the other shares sync, and this one shows
+     * [UNREADABLE_SHARE] as its error until it is left ([removeShare]) or shared again. Under [mutex] only.
+     */
+    private var unreadableShares: Set<String> = emptySet()
     private val mutableShareWrites = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     /** The id of each shared profile whose share gained pending ops by a local write (the sync pushes them soon after). */
     val shareWrites: SharedFlow<String> = mutableShareWrites.asSharedFlow()
@@ -38,7 +47,12 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     suspend fun open() = withContext(Dispatchers.IO) { mutex.withLock {
         root.mkdirs(); File(root, "documents").mkdirs()
         val db = VaultDatabase.create(context, File(root, "vault.db").absolutePath, dbKey)
-        try { mutableState.value = db.read(); shares = if (demo) emptyMap() else db.shares(); database = db; cleanOrphans() } catch (e: Exception) { db.close(); throw e }
+        try {
+            mutableState.value = db.read()
+            val stored = if (demo) StoredShares(emptyMap(), emptySet()) else db.shares()
+            shares = stored.readable; unreadableShares = stored.unreadable
+            database = db; cleanOrphans()
+        } catch (e: Exception) { db.close(); throw e }
     } }
     suspend fun update(transform: (Snapshot) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
@@ -120,15 +134,19 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val snapshot = load { d, bytes -> try { writeDocument(d.id, bytes) } finally { bytes.fill(0) } }.validate()
         database!!.write(snapshot); mutableState.value = snapshot
     } }
-    /** The vault and the share of [profileId], or null when that profile is not shared. */
+    /**
+     * The vault and the share of [profileId], or null when that profile is not shared. A share whose row could not be read throws
+     * [IllegalStateException] with [UNREADABLE_SHARE], which the runner stores as that profile's error.
+     */
     suspend fun shareView(profileId: String): ShareView? = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }
+        if (profileId in unreadableShares) throw IllegalStateException(UNREADABLE_SHARE)
         shares[profileId]?.let { ShareView(mutableState.value, it) }
     } }
-    /** The ids of the shared profiles (none in the demo). */
+    /** The ids of the shared profiles, those whose share is unreadable included (none in the demo). */
     suspend fun sharedProfiles(): List<String> = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }
-        shares.keys.toList()
+        shares.keys.toList() + unreadableShares.filter { it !in shares }
     } }
     /** True when this phone holds the encrypted file of a document of hash [sha256]. */
     suspend fun hasPiece(sha256: String): Boolean = withContext(Dispatchers.IO) { mutex.withLock {
@@ -160,8 +178,9 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                 val others = shares - profileId
                 val recorded = if (baseState === next) others else ShareLocal.recordAll(baseState, next, others)
                 val changed = recorded.values.filter { it !== others[it.meta.profileId] }
-                db.write(baseState, next, changed + share, others.keys.filter { it !in recorded })
+                db.write(baseState, next, changed + share, others.keys.filter { it !in recorded } + goneUnreadable(next))
                 mutableState.value = next; shares = recorded + (profileId to share)
+                unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet()
                 changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
             } finally { cleanOrphans() }
             true
@@ -174,15 +193,19 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         require(next.meta.profileId == profileId)
         db.write(mutableState.value, mutableState.value, listOf(next), emptyList()); shares = shares + (profileId to next)
     } }
-    /** Forgets the share of [profileId]: the profile stays and nothing is written to the store. */
+    /** Forgets the share of [profileId], even an unreadable one: the profile stays and nothing is written to the store. */
     suspend fun removeShare(profileId: String) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
-        if (profileId !in shares) return@withLock
-        db.write(mutableState.value, mutableState.value, emptyList(), listOf(profileId)); shares = shares - profileId
+        if (profileId !in shares && profileId !in unreadableShares) return@withLock
+        db.write(mutableState.value, mutableState.value, emptyList(), listOf(profileId))
+        shares = shares - profileId; unreadableShares = unreadableShares - profileId
     } }
     suspend fun close() = withContext(Dispatchers.IO + NonCancellable) { mutex.withLock {
-        database?.close(); database = null; mutableState.value = Snapshot(); shares = emptyMap(); dbKey.fill(0); fileKey.fill(0)
+        database?.close(); database = null; mutableState.value = Snapshot(); shares = emptyMap(); unreadableShares = emptySet(); dbKey.fill(0); fileKey.fill(0)
     } }
+    /** The unreadable shares whose profile is no longer in [next]: their rows go with the profile. The caller holds [mutex]. */
+    private fun goneUnreadable(next: Snapshot): List<String> =
+        if (unreadableShares.isEmpty()) emptyList() else unreadableShares.filter { id -> next.profiles.none { it.id == id } }
     /**
      * Writes [next] over [old] (the current state) and, in the same transaction, the ops it makes in each share (never in the demo);
      * a share whose profile is gone is removed. The caller holds [mutex].
@@ -190,8 +213,9 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     private suspend fun commit(db: VaultDatabase, old: Snapshot, next: Snapshot) {
         val recorded = if (demo || old === next) shares else ShareLocal.recordAll(old, next, shares)
         val changed = recorded.values.filter { it !== shares[it.meta.profileId] }
-        db.write(old, next, changed, shares.keys.filter { it !in recorded })
-        mutableState.value = next; shares = recorded
+        val gone = goneUnreadable(next)
+        db.write(old, next, changed, shares.keys.filter { it !in recorded } + gone)
+        mutableState.value = next; shares = recorded; unreadableShares = unreadableShares - gone.toSet()
         changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
     }
     /**

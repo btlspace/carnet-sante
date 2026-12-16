@@ -59,6 +59,8 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     /** [count] characters of [profileId]'s payload from [start] (1-based). */
     @Query("SELECT substr(payload, :start, :count) FROM share WHERE profileId = :profileId") suspend fun sharePart(profileId: String, start: Int, count: Int): String
 }
+/** The shares read from the `share` table: the [readable] ones by profile id, and the profile ids whose row could not be decoded. */
+data class StoredShares(val readable: Map<String, ShareState>, val unreadable: Set<String>)
 /** A share's id and the length of its payload. */
 data class ShareSize(val profileId: String, val size: Int)
 @Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class, ShareRow::class], version = 3, exportSchema = false)
@@ -110,15 +112,26 @@ abstract class VaultDatabase : RoomDatabase() {
         dao.directory(state.directory.map { DirectoryRow(it.id, it.profileId, json.encodeToString(it)) })
         dao.settings(SettingsRow(sync = json.encodeToString(state.sync), deletes = json.encodeToString(state.pendingDeletes)))
     }
-    /** The shares of the vault by profile id, each payload read in parts (see [SHARE_PART]). */
-    suspend fun shares(): Map<String, ShareState> = withTransaction {
+    /**
+     * The shares of the vault by profile id, each payload read in parts (see [SHARE_PART]). A payload that cannot be decoded (a
+     * damaged row, or one written by a newer build in a form this one cannot read) does not fail the others: its profile id is
+     * listed in [StoredShares.unreadable].
+     */
+    suspend fun shares(): StoredShares = withTransaction {
         val dao = dao()
-        dao.shareSizes().associate { (id, size) ->
+        val readable = LinkedHashMap<String, ShareState>()
+        val unreadable = LinkedHashSet<String>()
+        for ((id, size) in dao.shareSizes()) {
             val payload = StringBuilder(size)
             var start = 1
             while (start <= size) { payload.append(dao.sharePart(id, start, SHARE_PART)); start += SHARE_PART }
-            id to ShareState.decode(payload.toString())
+            try {
+                readable[id] = ShareState.decode(payload.toString()).also { require(it.meta.profileId == id) }
+            } catch (e: IllegalArgumentException) {   // includes SerializationException
+                unreadable += id
+            }
         }
+        StoredShares(readable, unreadable)
     }
     /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. A replaced row gets a new rowid, so it is read back last. */
     suspend fun write(old: Snapshot, next: Snapshot) = write(old, next, emptyList(), emptyList())

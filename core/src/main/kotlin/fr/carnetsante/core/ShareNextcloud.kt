@@ -116,6 +116,23 @@ object ShareNextcloud {
         return LinkShare(id, token, permissions)
     }
 
+    /**
+     * The share id of a link that [parseShare] refused although Nextcloud created it (fewer permissions than [PERMISSIONS]), so
+     * that the app deletes it; null when the answer is not a success or holds no readable id. Never throws.
+     */
+    fun createdShareId(body: ByteArray): String? = try {
+        val ocs = obj(obj(parse(body))["ocs"])
+        val code = int(obj(ocs["meta"])["statuscode"])
+        if (code != 100 && code != 200) null
+        else (obj(ocs["data"])["id"] as? JsonPrimitive)?.content?.takeIf { SHARE_ID.matches(it) }
+    } catch (e: Exception) { null }
+
+    /** The OCS endpoint of the share [id] (DELETE revokes the link; same headers as [sharesUrl]). */
+    fun shareUrl(server: String, id: String): String {
+        require(SHARE_ID.matches(id)) { UNREADABLE }
+        return "$server/ocs/v2.php/apps/files_sharing/api/v1/shares/$id?format=json"
+    }
+
     /** The WebDAV root of the public link [token] (Nextcloud 29 or later). */
     fun publicRoot(server: String, token: String): String = "$server/public.php/dav/files/$token/"
 

@@ -164,6 +164,31 @@ class VaultShareTest {
         } finally { repo.close() }
     }
 
+    @Test fun unreadableShareRowDoesNotBlockTheVault() = runBlocking {
+        val repo = open()
+        repo.update { it.copy(profiles = profiles, entries = listOf(record("a", "Visite"))) }
+        share(repo, "a"); share(repo, "o")
+        repo.close()
+        val db = VaultDatabase.create(context, File(root, "vault.db").absolutePath, Crypto.derive(key, "database"))
+        try { db.dao().upsertShares(listOf(ShareRow("a", "{pas du json"))) } finally { db.close() }
+
+        val reopened = open()
+        try {
+            assertEquals(1, reopened.state.value.entries.size)
+            assertEquals(setOf("a", "o"), reopened.sharedProfiles().toSet())
+            assertNotNull(reopened.shareView("o"))
+            val error = assertThrows(IllegalStateException::class.java) { runBlocking { reopened.shareView("a") } }
+            assertEquals(VaultRepository.UNREADABLE_SHARE, error.message)
+            // A write in the profile still works; leaving removes the unreadable row.
+            reopened.update { it.copy(entries = it.entries + record("a", "Contrôle")) }
+            reopened.removeShare("a")
+            assertNull(reopened.shareView("a"))
+            assertEquals(listOf("o"), reopened.sharedProfiles())
+        } finally { reopened.close() }
+        val again = open()
+        try { assertEquals(listOf("o"), again.sharedProfiles()) } finally { again.close() }
+    }
+
     @Test fun migrationFromVersion2KeepsTheVault() = runBlocking {
         val path = File(root, "vault.db").absolutePath
         System.loadLibrary("sqlcipher")

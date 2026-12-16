@@ -409,4 +409,12 @@ class ShareRunnerTest {
         assertEquals(before, a.shares.getValue("a"))   // target and error unchanged
         assertTrue(empty.files.isEmpty())   // nothing written to the wrong folder
     }
+
+    @Test fun messageOfIsFrenchForTheAppsOwnCalls() {
+        assertEquals("Serveur introuvable. Vérifiez l'adresse et la connexion.", ShareRunner.messageOf(java.net.UnknownHostException("nc.example")))
+        assertEquals("Le stockage ne répond pas.", ShareRunner.messageOf(java.net.SocketTimeoutException("timeout")))
+        assertEquals("La connexion à Nextcloud a expiré : recommencez.", ShareRunner.messageOf(IOException("La connexion à Nextcloud a expiré : recommencez.")))
+        assertEquals("La synchronisation a échoué.", ShareRunner.messageOf(IOException("unexpected end of stream")))
+        assertEquals("La synchronisation a échoué.", ShareRunner.messageOf(RuntimeException("boom")))
+    }
 }

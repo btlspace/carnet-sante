@@ -1,6 +1,7 @@
 package fr.carnetsante
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,11 @@ import fr.carnetsante.health.*
 import fr.carnetsante.reminders.*
 import fr.carnetsante.quick.QuickAction
 import fr.carnetsante.quick.QuickStore
+import fr.carnetsante.share.ShareNextcloudClient
+import fr.carnetsante.share.ShareSafTree
+import fr.carnetsante.share.ShareSync
+import fr.carnetsante.share.ShareWebDav
+import fr.carnetsante.share.VaultSharePort
 import fr.carnetsante.widget.Widgets
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -62,11 +68,27 @@ data class UiState(
     val scanning: Boolean = false,
     /** The « Résumé en QR code » screen is open, for the selected profile. */
     val qrSummary: Boolean = false,
+    /** The status of each shared profile by profile id, as its last sync left it (none in the demo). */
+    val shares: Map<String, ShareStatus> = emptyMap(),
+    /** An invitation to a shared profile read from a scanned QR code, waiting for the user to join ([CarnetViewModel.joinShare]). */
+    val invite: ShareInvite? = null,
+    /** Where the Nextcloud sign-in of turnkey sharing stands. Never the app password: that stays in the view model. */
+    val nextcloudLogin: NextcloudLogin = NextcloudLogin.Idle,
     /** A paper being added (mockup board PapierAjouter, rule 39), waiting for its photos or PDF; [PaperDraft.camera] opens the card camera. */
     val paperDraft: PaperDraft? = null,
     /** Clear PDFs of papers written to the exports cache, for the screen to hand to the share sheet, then [paperShareLaunched]. */
     val paperShare: List<File>? = null,
 )
+/** The Nextcloud sign-in of turnkey sharing (Login Flow v2). */
+sealed interface NextcloudLogin {
+    data object Idle : NextcloudLogin
+    /** The login page [loginUrl] is to be opened in the browser (`Intent.ACTION_VIEW`); the app polls until access is granted. */
+    data class Waiting(val loginUrl: String) : NextcloudLogin
+    /** Access granted: the share can be created ([CarnetViewModel.createShareNextcloud]). */
+    data class Connected(val server: String, val loginName: String) : NextcloudLogin
+    /** The sign-in failed; [message] is French. */
+    data class Failed(val message: String) : NextcloudLogin
+}
 /** What is known of a paper before its file: whose, under which label, valid until when (ISO date or empty). */
 data class PaperDraft(
     val profileId: String, val label: String, val validUntil: String, val camera: Boolean = false,
@@ -112,6 +134,19 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var quick: Pair<QuickAction, String>? = null
     private var pendingOutput: OutputFile? = null
     private var viewerClosed: CompletableDeferred<Unit>? = null
+    /**
+     * Profile sync of the open real vault (never the demo, rule 29): the runner and its schedule, built at unlock and dropped, with
+     * [shareScope], at lock and on a change of vault. Runner calls are blocking and always run on `Dispatchers.IO`.
+     */
+    private var shareRunner: ShareRunner? = null
+    private var shareSync: ShareSync? = null
+    private var shareScope: CoroutineScope? = null
+    /** One HTTP client for every WebDAV and Nextcloud call (redirects never followed). */
+    private val shareHttp by lazy { ShareWebDav.client() }
+    private val nextcloud by lazy { ShareNextcloudClient(shareHttp) }
+    private var nextcloudJob: Job? = null
+    /** The Nextcloud login of turnkey sharing, until its share is created: only here, never in [UiState], a log or a message. */
+    private var nextcloudAccount: ShareNextcloud.LoginResult? = null
 
     fun message(text: String?) { mutableUi.update { it.copy(message = text) } }
     /** An unlock is still opening the vault: [lock] cancels it. */
@@ -144,6 +179,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
                     mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn)
                     observe(repo)
+                    startShares(repo)
                     withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) dropDemo() }
                     opened = true
                 }
@@ -291,6 +327,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             var failed = false
             try {
                 stopSync()
+                stopShares()
                 sessionMutex.withLock {
                     val key = master?.copyOf() ?: error("Coffre verrouillé.")
                     try {
@@ -309,6 +346,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                         val snapshot = repo.state.value
                         mutableUi.update { it.copy(snapshot = snapshot, selectedProfile = snapshot.profiles.firstOrNull()?.id.orEmpty(), demo = demoOn, reminderPrompt = null) }
                         observe(repo)
+                        startShares(repo)
                         if (!merged) message(ANSWERS_FAILED)
                     } finally { key.fill(0) }
                 }
@@ -333,6 +371,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun lock() {
         epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
+        dropShares()
         val prior = repository; repository = null; master?.fill(0); master = null
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.forEach { it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
@@ -647,6 +686,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * shown above it; anything else closes nothing and says why. Nothing is stored before the preview is confirmed.
      */
     fun scannedQr(text: String): Boolean {
+        if (text.startsWith(INVITE_PREFIX)) return scannedInvite(text)
         if (ui.value.busy || ui.value.preview != null || repository == null) return false
         runTask("Lecture du QR code…") {
             try {
@@ -805,8 +845,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         restoreBackup(password)
     }
     private fun restoreBackup(password: CharArray) = runTask("Restauration…") { old ->
-        // The background exchange writes into the vault being replaced: stopped first.
+        // The background exchanges write into the vault being replaced: stopped first.
         stopSync()
+        stopShares()
         val restoreEpoch = epoch
         var staged: VaultRepository? = null
         var stage: File? = null
@@ -826,6 +867,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                         keys.activate(stage!!); collector?.cancel(); old.close()
                         if (restoreEpoch == epoch && ui.value.unlocked) {
                             repository = staged; observe(staged!!)
+                            // A restored vault holds no share (backups never carry them): nothing syncs until a share is joined again.
+                            startShares(staged!!)
                             // The restored file is a backup of exactly this content.
                             backups.update { BackupPolicy.afterOutput(it, backup = true, saved = true, LocalDate.now()) }
                             mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = "Sauvegarde restaurée. Réassociez Health Connect avant de synchroniser.") }
@@ -836,6 +879,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         } finally {
             password.fill('\u0000')
+            // A failed restore keeps the vault it had: its shares sync again.
+            if (repository === old && shareScope == null && restoreEpoch == epoch && ui.value.unlocked) startShares(old)
             staged?.close(); stage?.deleteRecursively()
             // Kept after a failure (another passphrase can be tried); gone once restored, discarded or locked.
             data?.let { file -> if (ui.value.restoreFile != file) withContext(NonCancellable + Dispatchers.IO) { file.delete() } }
@@ -907,6 +952,214 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     catch (e: Exception) { Result.failure(HeartRateUnavailable("La fréquence cardiaque de cette journée n'a pas pu être lue.")) }
     /** A failure of [heartRateDay] whose message can be shown as it is. */
     class HeartRateUnavailable(message: String) : Exception(message)
+    // ---- Profile sync (shared profiles) ----
+
+    /** The store of a share: WebDAV (a typed access or a Nextcloud public link) or a phone folder (Storage Access Framework). */
+    private fun transportFor(target: ShareTarget, space: String): ShareTransport {
+        val resolver = context.contentResolver
+        return when (target.transport) {
+            "webdav" -> ShareWebDav(target, space, shareHttp)
+            ShareFolder.TRANSPORT -> Uri.parse(target.url).let { tree ->
+                ShareFolderTransport(ShareSafTree(resolver, tree), space, hasAccess = { ShareSafTree.hasAccess(resolver, tree) })
+            }
+            else -> throw IllegalArgumentException("Ce type de partage n'est pas encore pris en charge.")
+        }
+    }
+    /**
+     * Builds the runner of [repo] and starts its schedule ([ShareSync]: at once, every 5 minutes, 10 s after a write), every
+     * transport alike. Never for the demo carnet (rule 29): no runner, no request.
+     */
+    private fun startShares(repo: VaultRepository) {
+        dropShares()
+        if (repo.demo) return
+        val runner = ShareRunner(VaultSharePort(repo), ::transportFor)
+        val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
+        val sync = ShareSync(scope, { repo.sharedProfiles() }, { runner.sync(it) }, repo.shareWrites)
+        shareRunner = runner; shareSync = sync; shareScope = scope
+        scope.launch { sync.status.collect { statuses -> if (repository === repo) mutableUi.update { it.copy(shares = statuses) } } }
+        sync.start()
+    }
+    /**
+     * Stops the schedule and drops the runner and the Nextcloud sign-in. A sync already inside a blocking call ends on its own (its
+     * vault calls fail once the vault is closed); none starts afterwards.
+     */
+    private fun dropShares() {
+        shareScope?.cancel(); shareScope = null; shareSync = null; shareRunner = null
+        nextcloudJob?.cancel(); nextcloudJob = null; nextcloudAccount = null
+    }
+    /** [dropShares], and the screens forget the statuses, the scanned invitation and the sign-in. */
+    private fun stopShares() {
+        dropShares()
+        mutableUi.update { it.copy(shares = emptyMap(), invite = null, nextcloudLogin = NextcloudLogin.Idle) }
+    }
+    /** True, with the demo message, when the open carnet is the demo one: it never shares (rule 29). */
+    private fun shareRefused(): Boolean {
+        if (!ui.value.demo && repository?.demo != true) return false
+        message(DemoLimits.SHARE)
+        return true
+    }
+    /** The French message of a share failure. */
+    private fun shareError(e: Exception): String = if (e is SecurityException) ShareFolder.REVOKED else ShareRunner.messageOf(e)
+    /**
+     * Runs [block] as a task ([runTask]) with the runner of the open vault; a failure shows its French message ([shareError]).
+     * Refused in the demo.
+     */
+    private fun shareTask(task: String = "Enregistrement…", block: suspend (VaultRepository, ShareRunner) -> Unit) {
+        if (shareRefused()) return
+        val runner = shareRunner ?: return
+        val expected = epoch
+        runTask(task) { repo ->
+            try { block(repo, runner) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (expected == epoch) message(shareError(e)) }
+        }
+    }
+    /** Takes the lasting read and write permission on the folder [tree] the user just picked. */
+    private suspend fun takeFolder(tree: Uri) {
+        withContext(Dispatchers.IO) {
+            context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+    }
+    /**
+     * Gives back the permission on the folder [url] when no share of [repo] uses it any more. Kept when that cannot be told (an
+     * unreadable share, a closed vault).
+     */
+    private suspend fun releaseFolder(repo: VaultRepository, url: String) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            val inUse = try {
+                repo.sharedProfiles().any { id -> repo.shareView(id)?.share?.target?.let { it.transport == ShareFolder.TRANSPORT && it.url == url } == true }
+            } catch (e: Exception) { true }
+            if (!inUse) {
+                try {
+                    context.contentResolver.releasePersistableUriPermission(Uri.parse(url), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                } catch (e: SecurityException) { /* not held any more */ }
+            }
+        }
+    }
+    /** Shares [profileId] on the WebDAV store of [target] (the access typed by the user, [ShareAccess.OWN]), as [deviceName]. */
+    fun createShare(profileId: String, target: ShareTarget, deviceName: String) = shareTask("Préparation du partage…") { _, runner ->
+        require(target.transport == "webdav" && target.access == ShareAccess.OWN) { "Saisissez l'adresse et les identifiants de votre propre stockage." }
+        val share = withContext(Dispatchers.IO) { runner.create(profileId, target, deviceName) }
+        shareSync?.report(profileId, share.status)
+    }
+    /** Shares [profileId] in the phone folder [treeUri] the user picked (kept in sync by another app), as [deviceName]. */
+    fun createShareFolder(profileId: String, treeUri: Uri, deviceName: String) = shareTask("Préparation du partage…") { repo, runner ->
+        takeFolder(treeUri)
+        val share = try {
+            withContext(Dispatchers.IO) { runner.create(profileId, ShareFolder.target(treeUri.toString()), deviceName) }
+        } catch (e: Exception) { releaseFolder(repo, treeUri.toString()); throw e }
+        shareSync?.report(profileId, share.status)
+    }
+    /**
+     * Joins the shared profile of [invite] as [deviceName], through the invitation's public link or, when given, [own] (the user's
+     * own WebDAV access, or a folder target whose permission is taken first).
+     */
+    fun joinShare(invite: ShareInvite, deviceName: String, own: ShareTarget? = null) = shareTask("Connexion au partage…") { repo, runner ->
+        val folder = own?.takeIf { it.transport == ShareFolder.TRANSPORT }?.url
+        if (folder != null) takeFolder(Uri.parse(folder))
+        val share = try {
+            withContext(Dispatchers.IO) { runner.join(invite, deviceName, own) }
+        } catch (e: Exception) { if (folder != null) releaseFolder(repo, folder); throw e }
+        shareSync?.report(invite.profileId, share.status)
+        mutableUi.update { it.copy(invite = null) }
+    }
+    /** Points the folder share of [profileId] at the folder [treeUri] picked again (« Choisir le dossier »), then syncs it. */
+    fun changeShareFolder(profileId: String, treeUri: Uri) = shareTask { repo, runner ->
+        val old = withContext(Dispatchers.IO) { repo.shareView(profileId) }?.share?.target?.url ?: throw IllegalArgumentException("Ce profil n'est pas partagé.")
+        val url = treeUri.toString()
+        takeFolder(treeUri)
+        try {
+            withContext(Dispatchers.IO) { runner.retarget(profileId, ShareFolder.target(url)) }
+        } catch (e: Exception) { if (url != old) releaseFolder(repo, url); throw e }
+        if (url != old) releaseFolder(repo, old)
+        syncShareNow(profileId)
+    }
+    /** Leaves the share of [profileId]: the profile stays, nothing goes to the store, a folder no other share uses is given back. */
+    fun leaveShare(profileId: String) = shareTask { repo, runner ->
+        // An unreadable share has no target to read: it is left all the same.
+        val target = try { withContext(Dispatchers.IO) { repo.shareView(profileId) }?.share?.target } catch (e: IllegalStateException) { null }
+        withContext(Dispatchers.IO) { runner.leave(profileId) }
+        shareSync?.forget(profileId)
+        if (target?.transport == ShareFolder.TRANSPORT) releaseFolder(repo, target.url)
+    }
+    /** « Synchroniser maintenant »: syncs [profileId] after the sync in progress, if any; [UiState.shares] shows the outcome. */
+    fun syncShareNow(profileId: String) {
+        if (shareRefused()) return
+        val sync = shareSync ?: return
+        shareScope?.launch { sync.syncNow(profileId) }
+    }
+    /** Renames this phone in the share of [profileId] (at most 60 characters); the next sync publishes it. */
+    fun renameShareDevice(profileId: String, name: String) = shareTask { _, runner ->
+        withContext(Dispatchers.IO) { runner.rename(profileId, name) }
+    }
+    /** Puts back the value [conflict] lost, as an ordinary edit (so it is sent to the other phones), and drops the conflict. */
+    fun restoreConflict(profileId: String, conflict: ShareConflict) = shareTask { repo, _ ->
+        repo.update { ShareLocal.restore(it, profileId, conflict) }
+        repo.updateShare(profileId) { it.copy(meta = ShareLocal.dismiss(it.meta, conflict)) }
+        markChanged()
+    }
+    /** Keeps the value that won [conflict] and drops it from the list. */
+    fun dismissConflict(profileId: String, conflict: ShareConflict) = shareTask { repo, _ ->
+        repo.updateShare(profileId) { it.copy(meta = ShareLocal.dismiss(it.meta, conflict)) }
+    }
+    /** A scanned QR code that is a share invitation: kept in [UiState.invite] for the join screen, or its French error shown. */
+    private fun scannedInvite(text: String): Boolean {
+        if (repository == null) return false
+        if (shareRefused()) return true
+        try {
+            val invite = ShareInvite.decode(text)
+            mutableUi.update { it.copy(scanning = false, invite = invite, message = null) }
+        } catch (e: IllegalArgumentException) {
+            message(e.message ?: "Ce QR code n'est pas une invitation Carnet Santé.")
+        }
+        return true
+    }
+    /** Drops the scanned invitation (the join screen was left). */
+    fun dismissInvite() = mutableUi.update { it.copy(invite = null) }
+    /**
+     * Starts the Nextcloud sign-in of turnkey sharing on [server]: [NextcloudLogin.Waiting] with the login page to open, then polls
+     * until access is granted ([NextcloudLogin.Connected]), the 20 minutes pass, or [cancelNextcloudLogin], [lock] or a change of
+     * vault ends it. The login stays in this view model only.
+     */
+    fun nextcloudLogin(server: String) {
+        if (shareRefused() || repository == null) return
+        cancelNextcloudLogin()
+        val expected = epoch
+        nextcloudJob = viewModelScope.launch {
+            try {
+                val base = ShareNextcloud.server(server)
+                val start = withContext(Dispatchers.IO) { nextcloud.startLogin(base) }
+                mutableUi.update { it.copy(nextcloudLogin = NextcloudLogin.Waiting(start.login)) }
+                // Interruptible: « Annuler », a lock or a change of vault cancels the poll in flight.
+                val account = runInterruptible(Dispatchers.IO) { nextcloud.awaitLogin(start, base) }
+                if (expected != epoch) return@launch
+                nextcloudAccount = account
+                mutableUi.update { it.copy(nextcloudLogin = NextcloudLogin.Connected(account.server, account.loginName)) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (expected == epoch) mutableUi.update { it.copy(nextcloudLogin = NextcloudLogin.Failed(shareError(e))) } }
+        }
+    }
+    /** « Annuler », or the sharing pages left: stops the sign-in (no poll afterwards) and forgets the login. */
+    fun cancelNextcloudLogin() {
+        nextcloudJob?.cancel(); nextcloudJob = null; nextcloudAccount = null
+        mutableUi.update { it.copy(nextcloudLogin = NextcloudLogin.Idle) }
+    }
+    /**
+     * Turnkey sharing of [profileId] once signed in: creates the share folder and its password-protected public link on the user's
+     * Nextcloud, then the share, as [deviceName]. The login is then dropped: the app password lives only in the share.
+     */
+    fun createShareNextcloud(profileId: String, deviceName: String) {
+        if (shareRefused()) return
+        val account = nextcloudAccount
+        if (account == null || ui.value.nextcloudLogin !is NextcloudLogin.Connected) { message("Connectez-vous d'abord à Nextcloud."); return }
+        shareTask("Préparation du partage…") { _, runner ->
+            val space = newId()
+            val target = withContext(Dispatchers.IO) { nextcloud.createLink(account, space) }
+            val share = withContext(Dispatchers.IO) { runner.create(profileId, target, deviceName, space) }
+            shareSync?.report(profileId, share.status)
+            if (nextcloudAccount === account) { nextcloudAccount = null; mutableUi.update { it.copy(nextcloudLogin = NextcloudLogin.Idle) } }
+        }
+    }
     /** Cancels the background exchange and waits until it no longer writes. */
     private suspend fun stopSync() { syncJob?.cancelAndJoin(); syncJob = null }
     private fun safeError(error: Exception): String = when (error) {
@@ -917,6 +1170,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         is IllegalArgumentException -> error.message?.take(240) ?: "Données invalides."
         else -> "L'opération n'a pas pu aboutir. Vérifiez le fichier, l'espace disponible et les autorisations."
     }
-    private companion object { const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées." }
+    private companion object {
+        const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées."
+        /** The start of every share invitation QR text, whatever its version ([ShareInvite.decode] tells them apart). */
+        const val INVITE_PREFIX = "carnetsante-partage:"
+    }
     override fun onCleared() { master?.fill(0); super.onCleared() }
 }

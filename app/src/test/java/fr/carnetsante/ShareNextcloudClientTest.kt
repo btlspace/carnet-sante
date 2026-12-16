@@ -12,6 +12,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.net.URLDecoder
+import java.util.concurrent.TimeUnit
 
 class ShareNextcloudClientTest {
     private val server = MockWebServer()
@@ -33,6 +34,8 @@ class ShareNextcloudClientTest {
 
     private fun ocs(code: Int, permissions: Int = 15) =
         """{"ocs":{"meta":{"status":"ok","statuscode":$code,"message":"OK"},"data":{"id":42,"token":"AbCd1234","permissions":$permissions}}}"""
+
+    private fun deleted() = """{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":[]}}"""
 
     private fun form(body: String): Map<String, String> = body.split('&').associate {
         val (k, v) = it.split('=', limit = 2)
@@ -56,7 +59,7 @@ class ShareNextcloudClientTest {
 
         val first = server.takeRequest()
         assertEquals("POST", first.method); assertEquals("/index.php/login/v2", first.url.encodedPath)
-        assertEquals("Carnet Santé (Android)", first.headers["User-Agent"])
+        assertEquals("Carnet Sante (Android)", first.headers["User-Agent"])
         repeat(3) {
             val poll = server.takeRequest()
             assertEquals("POST", poll.method); assertEquals("/index.php/login/v2/poll", poll.url.encodedPath)
@@ -88,6 +91,21 @@ class ShareNextcloudClientTest {
             client.awaitLogin(start, base, sleep = { if (++calls == 3) throw InterruptedException() })
         }
         assertEquals(1 + 3, server.requestCount)
+    }
+
+    @Test fun interruptCancelsAPollInFlight() {
+        server.enqueue(status(200, startJson()))
+        server.enqueue(MockResponse.Builder().code(404).headersDelay(20, TimeUnit.SECONDS).build())
+        val start = client.startLogin(base)
+        val caller = Thread.currentThread()
+        val interrupter = Thread { Thread.sleep(300); caller.interrupt() }.apply { start() }
+        val began = System.nanoTime()
+        try {
+            fails<InterruptedException> { client.awaitLogin(start, base, sleep = {}) }
+        } finally { interrupter.join(); Thread.interrupted() }
+        val elapsed = (System.nanoTime() - began) / 1_000_000
+        assertTrue("Annulé en $elapsed ms", elapsed < 5_000)
+        assertEquals(2, server.requestCount)
     }
 
     @Test fun connectionFailureWhilePollingIsRetried() {
@@ -151,9 +169,23 @@ class ShareNextcloudClientTest {
     }
 
     @Test fun linkWithoutWriteIsRefused() {
-        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1)))
+        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1))); server.enqueue(status(200, deleted()))
         val e = fails<IOException> { client.createLink(login, "esp1") }
         assertTrue(e.message!!.contains("écriture"))
+        // The refused link is deleted: no half-working link stays on the owner's Nextcloud.
+        repeat(3) { server.takeRequest() }
+        val delete = server.takeRequest()
+        assertEquals("DELETE", delete.method)
+        assertEquals("/ocs/v2.php/apps/files_sharing/api/v1/shares/42", delete.url.encodedPath)
+        assertEquals("true", delete.headers["OCS-APIRequest"])
+        assertEquals(Credentials.basic("lea", "app-pw", Charsets.UTF_8), delete.headers["Authorization"])
+    }
+
+    @Test fun failedDeletionOfARefusedLinkKeepsTheRefusal() {
+        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1))); server.enqueue(status(500))
+        assertEquals("Nextcloud n'a pas accordé l'écriture au lien public : l'administrateur limite peut-être les liens publics.",
+            fails<IOException> { client.createLink(login, "esp1") }.message)
+        assertEquals(4, server.requestCount)
     }
 
     @Test fun ocsErrorWithHttpCodeReadsTheBody() {
@@ -180,7 +212,7 @@ class ShareNextcloudClientTest {
             listOf(status(500)),
             listOf(status(201), status(201), status(401)),
             listOf(status(201), status(201), status(403, ocs(403))),
-            listOf(status(201), status(201), status(200, ocs(100, permissions = 1))),
+            listOf(status(201), status(201), status(200, ocs(100, permissions = 1)), status(200, deleted())),
             listOf(status(201), status(201), status(200, "pas du JSON")),
             listOf(status(201), status(201), status(500, "pas du JSON")),
         )

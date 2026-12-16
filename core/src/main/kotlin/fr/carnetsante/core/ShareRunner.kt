@@ -17,30 +17,45 @@ class ShareRunner(
     private val transportFor: (ShareTarget, String) -> ShareTransport,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    private companion object {
-        const val ATTEMPTS = 3
-        const val NAMES = "appareils/"
-        const val CHANGED = "Le carnet a changé pendant la synchronisation, nouvel essai plus tard."
-        const val FAILED = "La synchronisation a échoué."
-        const val NOT_SHARED = "Ce profil n'est pas partagé."
-        const val ALREADY_SHARED = "Ce profil est déjà partagé."
-        const val ALREADY_HERE = "Ce profil est déjà sur ce téléphone."
-        const val NO_PROFILE = "Profil introuvable."
-        const val NO_ACCESS = "Cette invitation ne contient que la clé : choisissez WebDAV ou un dossier du téléphone pour rejoindre."
-        const val NOT_OWN = "Saisissez l'adresse et les identifiants de votre propre stockage."
-        const val UNKNOWN_HOST = "Serveur introuvable. Vérifiez l'adresse et la connexion."
-        const val UNREACHABLE = "Connexion impossible au stockage."
-        const val TIMEOUT = "Le stockage ne répond pas."
-        const val TLS = "Connexion sécurisée impossible avec le stockage."
-        const val NOT_CREATOR = "Ce stockage ne permet pas de créer un partage."
-        const val NOTHING_THERE = "Aucun partage de ce profil dans ce stockage : vérifiez l'adresse ou le dossier ; avec une application de " +
+    companion object {
+        private const val ATTEMPTS = 3
+        private const val NAMES = "appareils/"
+        private const val CHANGED = "Le carnet a changé pendant la synchronisation, nouvel essai plus tard."
+        private const val FAILED = "La synchronisation a échoué."
+        private const val NOT_SHARED = "Ce profil n'est pas partagé."
+        private const val ALREADY_SHARED = "Ce profil est déjà partagé."
+        private const val ALREADY_HERE = "Ce profil est déjà sur ce téléphone."
+        private const val NO_PROFILE = "Profil introuvable."
+        private const val NO_ACCESS = "Cette invitation ne contient que la clé : choisissez WebDAV ou un dossier du téléphone pour rejoindre."
+        private const val NOT_OWN = "Saisissez l'adresse et les identifiants de votre propre stockage."
+        private const val UNKNOWN_HOST = "Serveur introuvable. Vérifiez l'adresse et la connexion."
+        private const val UNREACHABLE = "Connexion impossible au stockage."
+        private const val TIMEOUT = "Le stockage ne répond pas."
+        private const val TLS = "Connexion sécurisée impossible avec le stockage."
+        private const val NOT_CREATOR = "Ce stockage ne permet pas de créer un partage."
+        private const val NOTHING_THERE = "Aucun partage de ce profil dans ce stockage : vérifiez l'adresse ou le dossier ; avec une application de " +
             "synchronisation, attendez qu'elle ait copié les fichiers, puis réessayez."
-        const val OTHER_STORAGE = "Choisissez un stockage du même type que celui du partage."
-        const val CHECKPOINT = "instantane"
-        val DEVICE_ID = Regex("[0-9a-f]{16}")
+        private const val OTHER_STORAGE = "Choisissez un stockage du même type que celui du partage."
+        private const val CHECKPOINT = "instantane"
+        private val DEVICE_ID = Regex("[0-9a-f]{16}")
 
         /** Function words and accents that mark a message written by this app (French); library messages are English. */
-        val FRENCH = Regex("[àâçéèêëîïôùûüœ]|\\b(le|la|les|du|des|ce|cette|votre|pas|est|une|invalide|introuvable|illisible|absente|stockage|partage|carnet|profil|appareil|conflit|horloge|nextcloud|saisissez|vérifiez)\\b", RegexOption.IGNORE_CASE)
+        private val FRENCH = Regex("[àâçéèêëîïôùûüœ]|\\b(le|la|les|du|des|ce|cette|votre|pas|est|une|invalide|introuvable|illisible|absente|stockage|partage|carnet|profil|appareil|conflit|horloge|nextcloud|saisissez|vérifiez)\\b", RegexOption.IGNORE_CASE)
+
+        /**
+         * The French message to show for [e] (also for the app's own calls around the runner: Nextcloud login, folder pick). Network errors are mapped by type, whatever the transport. The messages of the errors raised
+         * by this app (engine, vault, transports) are French and pass through; any other message (a library's, in English) is replaced by
+         * a generic one. "Ours" is told by the text: a French accent or function word (see [FRENCH]), which no library message has.
+         */
+        fun messageOf(e: Exception): String = when (e) {
+            is SerializationException, is NumberFormatException -> FAILED
+            is java.net.UnknownHostException -> UNKNOWN_HOST
+            is java.net.ConnectException, is java.net.NoRouteToHostException -> UNREACHABLE
+            is java.io.InterruptedIOException -> TIMEOUT   // includes SocketTimeoutException
+            is javax.net.ssl.SSLException -> TLS
+            is IOException, is IllegalArgumentException, is IllegalStateException -> e.message?.takeIf { FRENCH.containsMatchIn(it) } ?: FAILED
+            else -> FAILED
+        }
     }
 
     private val lock = ReentrantLock()
@@ -226,19 +241,4 @@ class ShareRunner(
     private fun newDevice(): String = Crypto.randomBytes(8).joinToString("") { "%02x".format(it) }
 
     private fun encodeKey(key: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(key)
-
-    /**
-     * The French message to show for [e]. Network errors are mapped by type, whatever the transport. The messages of the errors raised
-     * by this app (engine, vault, transports) are French and pass through; any other message (a library's, in English) is replaced by
-     * a generic one. "Ours" is told by the text: a French accent or function word (see [FRENCH]), which no library message has.
-     */
-    private fun messageOf(e: Exception): String = when (e) {
-        is SerializationException, is NumberFormatException -> FAILED
-        is java.net.UnknownHostException -> UNKNOWN_HOST
-        is java.net.ConnectException, is java.net.NoRouteToHostException -> UNREACHABLE
-        is java.io.InterruptedIOException -> TIMEOUT   // includes SocketTimeoutException
-        is javax.net.ssl.SSLException -> TLS
-        is IOException, is IllegalArgumentException, is IllegalStateException -> e.message?.takeIf { FRENCH.containsMatchIn(it) } ?: FAILED
-        else -> FAILED
-    }
 }
