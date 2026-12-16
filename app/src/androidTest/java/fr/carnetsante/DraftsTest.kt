@@ -5,6 +5,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import fr.carnetsante.ui.*
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,11 +19,15 @@ import org.junit.Test
 class DraftsTest {
     @get:Rule val compose = createComposeRule()
 
+    private var keyboard: SoftwareKeyboardController? = null
+    private var focus: FocusManager? = null
+
     @Composable private fun Screen() {
         var open by rememberDraft { mutableStateOf(false) }
         Button(onClick = { open = true }) { Text("Ouvrir") }
         if (open) FullScreenDialog("Formulaire", onDismiss = { open = false }, confirmLabel = "Enregistrer") {
             var name by rememberDraft { mutableStateOf("") }
+            keyboard = LocalSoftwareKeyboardController.current; focus = LocalFocusManager.current
             Field("Nom", name, { name = it })
         }
     }
@@ -31,12 +39,19 @@ class DraftsTest {
         compose.onNodeWithText("Ouvrir").performClick()
         compose.onNodeWithText("Nom").performTextInput("Rex")
         compose.runOnIdle { assertTrue(store.changed) }
+        // The carnet locks after a while in the background: the keyboard is gone by then.
+        compose.runOnIdle { keyboard?.hide(); focus?.clearFocus(force = true) }
+        compose.waitForIdle()
         unlocked = false
         compose.onNodeWithText("Nom").assertDoesNotExist()
         unlocked = true
-        // The keyboard opened by the typing may still be closing: the form is laid out again once it is gone.
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("Rex").assertIsDisplayed() }.isSuccess }
+        compose.waitForIdle()
         compose.onNodeWithText("Nom").assert(hasText("Rex"))
+        val shown = runCatching { compose.onNodeWithText("Nom").assertIsDisplayed() }
+        if (shown.isFailure) throw AssertionError("Formulaire retrouvé mais pas affiché :\n" + compose.onAllNodes(isRoot()).fetchSemanticsNodes().joinToString("\n") { root ->
+            "racine ${root.boundsInWindow} placée=${root.layoutInfo.isPlaced} :\n" + compose.onAllNodes(hasAnyAncestor(isRoot()) or isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+                .filter { it.root == root.root }.joinToString("\n") { n -> "  ${n.config} ${n.boundsInWindow} placée=${n.layoutInfo.isPlaced}" }
+        }, shown.exceptionOrNull())
         // Still a changed form: leaving it asks first.
         compose.onNodeWithContentDescription("Fermer").performClick()
         compose.onNodeWithText("Abandonner la saisie ?").assertIsDisplayed()
