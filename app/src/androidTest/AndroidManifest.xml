@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Test APK only: two document providers over a temp directory, for ShareSafTreeTest (one renames, one cannot). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- Test APK only (never in the app): two document providers over a temp directory, for ShareSafTreeTest (one renames, one
+     cannot), and the control provider that grants the app access to their trees, as the system picker would. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application>
         <provider
             android:name="fr.carnetsante.RenamingTempProvider"
@@ -22,5 +24,10 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
+        <provider
+            android:name="fr.carnetsante.SafTestControlProvider"
+            android:authorities="fr.carnetsante.saftest.control"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
     </application>
 </manifest>

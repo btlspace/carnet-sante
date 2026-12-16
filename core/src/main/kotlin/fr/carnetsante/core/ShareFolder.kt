@@ -4,8 +4,11 @@ import java.io.IOException
 
 /**
  * One folder tree the user picked with the Storage Access Framework, which a third-party app (Syncthing, FolderSync, a drive
- * app) keeps in sync between phones. [dir] is a list of single segments from the tree root. Blocking calls; a revoked permission
- * throws [SecurityException]. The app maps it onto `DocumentsContract`; tests use a tree in memory.
+ * app) keeps in sync between phones. [dir] is a list of single segments from the tree root. Blocking calls. A revoked permission,
+ * or the picked folder itself gone (deleted, its provider uninstalled), throws [SecurityException], reported as
+ * [ShareFolder.REVOKED] so the user picks the folder again; a folder the provider is still loading throws [IOException] (never
+ * "absent"). Missing folders are created under their exact name, never under a de-duplicated one. The app maps it onto
+ * `DocumentsContract`; tests use a tree in memory.
  */
 interface ShareFolderTree {
     /** A child of a folder: its display [name], whether it is a [folder], and its last change in ms since the epoch (0 when unknown). */

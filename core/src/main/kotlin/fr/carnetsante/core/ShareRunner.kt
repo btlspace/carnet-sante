@@ -141,11 +141,15 @@ class ShareRunner(
 
     /**
      * Points the share of [profileId] at a new [target] of the same transport ([ShareAccess.OWN]): the folder picked again after a
-     * revoked permission, or new WebDAV access. The meta and the key stay; the last error is cleared.
+     * revoked permission, or new WebDAV access. The meta and the key stay; the last error is cleared. Throws
+     * [IllegalArgumentException] when [target] holds no checkpoint of the space (the parent folder, an empty or a wrong folder: the
+     * phone would otherwise sync with nobody and show no error), and the store's error when it cannot be read (nothing stored then).
      */
     fun retarget(profileId: String, target: ShareTarget) = lock.withLock {
-        val current = view(profileId).share.target
+        val share = view(profileId).share
+        val current = share.target
         require(target.access == ShareAccess.OWN && target.transport == current.transport) { OTHER_STORAGE }
+        require(transportFor(target, share.meta.space).get(CHECKPOINT) != null) { NOTHING_THERE }
         vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "")) }
     }
 

@@ -392,4 +392,21 @@ class ShareRunnerTest {
         assertEquals("", ra.sync("a").error)
         assertEquals(second to before.meta.space, targets.last())
     }
+
+    @Test fun retargetToAFolderWithoutTheShareIsRefused() {
+        val a = vaultA()
+        val first = ShareFolder.target("content://provider/tree/ancien")
+        val parent = ShareFolder.target("content://provider/tree/parent")
+        val empty = HookTransport()
+        val ra = ShareRunner(a, { target, _ -> if (target == parent) empty else store })
+        ra.create("a", first, "Téléphone de Léa")
+        val error = "Carnet Santé n'a plus accès au dossier du partage : choisissez-le de nouveau dans le partage du profil."
+        a.updateShare("a") { it.copy(status = it.status.copy(error = error)) }
+        val before = a.shares.getValue("a")
+        val e = assertFailsWith<IllegalArgumentException> { ra.retarget("a", parent) }
+        assertEquals("Aucun partage de ce profil dans ce stockage : vérifiez l'adresse ou le dossier ; avec une application de synchronisation, " +
+            "attendez qu'elle ait copié les fichiers, puis réessayez.", e.message)
+        assertEquals(before, a.shares.getValue("a"))   // target and error unchanged
+        assertTrue(empty.files.isEmpty())   // nothing written to the wrong folder
+    }
 }
