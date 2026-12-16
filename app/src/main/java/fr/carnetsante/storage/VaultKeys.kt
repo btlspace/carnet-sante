@@ -52,7 +52,12 @@ class VaultKeys(context: Context) {
             cipher.updateAAD("CarnetSante/master/v1".toByteArray()); cipher.doFinal(bytes, 12, bytes.size - 12)
         } else {
             val master = Crypto.randomKey()
-            cipher.init(Cipher.ENCRYPT_MODE, key); cipher.updateAAD("CarnetSante/master/v1".toByteArray())
+            // No vault yet: a dead key left by an interrupted reset is replaced, there is nothing it could still open.
+            try { cipher.init(Cipher.ENCRYPT_MODE, key) } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
+                KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(alias)
+                cipher.init(Cipher.ENCRYPT_MODE, key())
+            }
+            cipher.updateAAD("CarnetSante/master/v1".toByteArray())
             writeAtomic(wrapped, cipher.iv + cipher.doFinal(master)); master
         }
     }
@@ -78,13 +83,18 @@ class VaultKeys(context: Context) {
      */
     fun forgetLostKey() {
         check(lost()) { "La clé du coffre est toujours là." }
-        val aside = lostRoot().apply { deleteRecursively(); mkdirs() }
+        // Each step can be retried: the wrapped key, which makes [lost] true, is the last thing to go.
+        val aside = lostRoot()
+        // A copy of the wrapped key marks the set-aside folder as this reset's: a retry keeps what it already holds.
+        if (!File(aside, "master.key").exists()) { aside.deleteRecursively(); aside.mkdirs(); File(aside, "master.key").writeBytes(wrapped.readFully()) }
         val old = current()
-        check(wrapped.baseFile.renameTo(File(aside, "master.key"))) { "Impossible de mettre l'ancien coffre de côté." }
-        wrapped.delete()
-        old.renameTo(File(aside, old.name))
-        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.let { if (it.containsAlias(alias)) it.deleteEntry(alias) }
+        if (old.listFiles()?.isNotEmpty() == true) {
+            val target = File(aside, old.name).let { if (it.exists()) File(aside, "${old.name}-${newId()}") else it }
+            check(old.renameTo(target)) { "Impossible de mettre l'ancien coffre de côté." }
+        }
         activate(staging())
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.let { if (it.containsAlias(alias)) it.deleteEntry(alias) }
+        wrapped.delete()
     }
     /** After a successful restore: the vault set aside by [forgetLostKey] is no longer kept. */
     fun dropLost() { lostRoot().deleteRecursively() }

@@ -130,6 +130,12 @@ internal object BabyUi {
         val chosen = LocalDateTime.of(date, time)
         onChange(if (chosen.isAfter(LocalDateTime.now())) chosen.minusDays(1) else chosen)
     }
+    // Today keeps today, at the current minute when the hour is still to come; another day keeps the hour.
+    fun pickDay(date: LocalDate) {
+        val time = at.toLocalTime()
+        if (date == today && LocalDateTime.of(today, time).isAfter(LocalDateTime.now())) onChange(LocalDateTime.of(today, LocalTime.now().withSecond(0).withNano(0)))
+        else moveTo(date, time)
+    }
     val chosenChip = when (day) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> "other" }
     Row(Modifier.fillMaxWidth().semantics { contentDescription = "Jour" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("today" to "Aujourd'hui", "yesterday" to "Hier", "other" to "Autre jour").forEach { (code, label) ->
@@ -137,7 +143,7 @@ internal object BabyUi {
             FilterChip(chosen, onClick = {
                 changed()
                 when (code) {
-                    "today" -> moveTo(today, at.toLocalTime().let { t -> if (LocalDateTime.of(today, t).isAfter(LocalDateTime.now())) LocalTime.now().withSecond(0).withNano(0) else t })
+                    "today" -> pickDay(today)
                     "yesterday" -> onChange(LocalDateTime.of(today.minusDays(1), at.toLocalTime()))
                     else -> calendar = true
                 }
@@ -150,11 +156,11 @@ internal object BabyUi {
     Text("$what sera rangé${if (what.startsWith("Cette")) "e" else ""} au ${BabyUi.filedOn(at)}.", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
     if (calendar) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(day), yearRange = (today.year - 5)..today.year, selectableDates = PastDays)
+        val state = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(day), yearRange = minOf(day.year, today.year - 5)..today.year, selectableDates = PastDays)
         DatePickerDialog(
             onDismissRequest = { calendar = false },
             confirmButton = {
-                TextButton(onClick = { state.selectedDateMillis?.let { changed(); moveTo(Dates.fromPickerMillis(it), at.toLocalTime()) }; calendar = false },
+                TextButton(onClick = { state.selectedDateMillis?.let { changed(); pickDay(Dates.fromPickerMillis(it)) }; calendar = false },
                     enabled = state.selectedDateMillis != null) { Text("Valider") }
             },
             dismissButton = { TextButton(onClick = { calendar = false }) { Text("Annuler") } },

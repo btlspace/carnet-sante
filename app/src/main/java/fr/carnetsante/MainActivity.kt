@@ -168,7 +168,7 @@ class MainActivity : FragmentActivity() {
         val type = requestedType
         if (type == "diaperphoto") { vm.receivePhoto(uri); return }
         // The backup chosen on the lost-key screen (B3): a new carnet is prepared, then the usual unlock creates its key and restores.
-        if (type == "lostrestore") { if (vm.restoreLost(uri)) authenticate(); return }
+        if (type == "lostrestore") { vm.restoreLost(uri) { authenticate() }; return }
         if (type == "paperpdf") {
             if (!vm.ui.value.unlocked || vm.ui.value.paperDraft == null) { vm.message("Déverrouillez le carnet, puis ajoutez le papier à nouveau."); return }
             vm.addPaperPdf(uri); return

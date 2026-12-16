@@ -122,9 +122,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
 @Composable fun HomeScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onOpenSeries: (String) -> Unit, onTracking: () -> Unit,
     onConnectHealth: () -> Unit = {}) {
     // A face saves the mood at once (level and date); « Détails » then opens the saved note in its form, « Annuler » removes it.
-    // The mood saved by the last face: its level, its date, and the moods that existed before it, so the new one is told apart
-    // from an earlier note of the same level and minute.
-    var noted by remember { mutableStateOf<Triple<Int, String, Set<String>>?>(null) }
+    // The mood saved by the last face: its level, its date, and the id it was saved under, so it is found again exactly.
+    var noted by remember { mutableStateOf<Triple<Int, String, String>?>(null) }
     var sleepNote by remember { mutableStateOf(false) }
     var newIntake by remember { mutableStateOf(false) }
     var addingMeasure by remember { mutableStateOf(false) }
@@ -165,9 +164,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         HomeData.alerts(ui.snapshot, ui.selectedProfile, today, zone, notificationsOn, BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty() && !ui.demo))
     }
     val tiles = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.tiles(ui.snapshot, ui.selectedProfile, today, zone) }
-    // The note saved by the last face, once the vault has it: the mood of that level that was not there before the tap.
+    // The note saved by the last face, once the vault has it (a replacing face revises it under the same id).
     val saved = remember(ui.snapshot, noted) {
-        noted?.let { (level, _, before) -> ui.snapshot.entries.lastOrNull { it.category == Category.MOOD && Journal.level(it) == level && it.id !in before } }
+        noted?.let { (_, _, id) -> ui.snapshot.entries.find { it.id == id && it.active } }
     }
     // The confirmation shows only once the note is in the vault, so a failed save is never presented as recorded.
     val model = remember(ui.snapshot, ui.selectedProfile, now, backup, alerts, tiles, noted, saved, ui.demo) {
@@ -221,15 +220,18 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },
         onOpenEntry = { detailId = it },
         onMood = { level ->
+            val current = noted
             val replacing = saved
-            if (replacing != null && noted != null) {
-                // Rule 17: another face touched while the confirmation shows replaces that note, at its own time.
-                val (_, date, before) = noted!!
-                if (level != Journal.level(replacing) && vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", replacing.date, value = level.toString()), replacing)) noted = Triple(level, date, before)
+            if (current != null) {
+                // Rule 17: another face touched while the confirmation shows replaces that note, at its own time. Until the vault
+                // has the note, a touch waits: it would otherwise save a second one.
+                val (_, date, id) = current
+                if (replacing != null && level != Journal.level(replacing) &&
+                    vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", replacing.date, value = level.toString()), replacing)) noted = Triple(level, date, id)
             } else {
                 val date = nowDateTime()
-                val before = ui.snapshot.entries.filter { it.category == Category.MOOD }.mapTo(HashSet()) { it.id }
-                if (vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", date, value = level.toString()))) noted = Triple(level, date, before)
+                val id = newId()
+                if (vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", date, value = level.toString()), extras = fr.carnetsante.EntryExtras(id = id))) noted = Triple(level, date, id)
             }
         },
         // « Annuler » takes the note back: it is removed, and the faces are free again.
