@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 7110,
+   "h": 7420,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -665,7 +665,7 @@
    "page": "bebe"
   },
   "TeteeEnCours.dc.html": {
-   "x": 940,
+   "x": 1410,
    "y": 0,
    "w": 390,
    "h": 1098,
@@ -675,7 +675,7 @@
    "page": "bebe"
   },
   "SaisieRepas.dc.html": {
-   "x": 1410,
+   "x": 1880,
    "y": 0,
    "w": 390,
    "h": 1059,
@@ -685,7 +685,7 @@
    "page": "bebe"
   },
   "SaisieCouche.dc.html": {
-   "x": 2350,
+   "x": 2820,
    "y": 0,
    "w": 390,
    "h": 844,
@@ -695,7 +695,7 @@
    "page": "bebe"
   },
   "Repas.dc.html": {
-   "x": 3290,
+   "x": 3760,
    "y": 0,
    "w": 390,
    "h": 1906,
@@ -705,7 +705,7 @@
    "page": "bebe"
   },
   "Couches.dc.html": {
-   "x": 3760,
+   "x": 4230,
    "y": 0,
    "w": 390,
    "h": 1762,
@@ -895,7 +895,7 @@
    "page": "medicaments"
   },
   "SaisieCoucheDetails.dc.html": {
-   "x": 2820,
+   "x": 3290,
    "y": 0,
    "w": 390,
    "h": 1965,
@@ -905,7 +905,7 @@
    "page": "bebe"
   },
   "SaisieTetee.dc.html": {
-   "x": 1880,
+   "x": 2350,
    "y": 0,
    "w": 390,
    "h": 844,
@@ -925,10 +925,10 @@
    "page": "accueil"
   },
   "Croissance.dc.html": {
-   "x": 4230,
+   "x": 4700,
    "y": 0,
    "w": 390,
-   "h": 1198,
+   "h": 1193,
    "title": "Suivi › Croissance (poids)",
    "is_interactive": true,
    "radius": 28,
@@ -983,6 +983,166 @@
    "is_interactive": true,
    "radius": 28,
    "page": "accueil"
+  },
+  "SuiviHumeur.dc.html": {
+   "x": 0,
+   "y": 4631,
+   "w": 390,
+   "h": 1538,
+   "title": "Suivi › Humeur",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SuiviTension.dc.html": {
+   "x": 470,
+   "y": 4631,
+   "w": 390,
+   "h": 1310,
+   "title": "Suivi › Tension",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SuiviPrises.dc.html": {
+   "x": 940,
+   "y": 4631,
+   "w": 390,
+   "h": 1370,
+   "title": "Suivi › Prises",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SuiviPas.dc.html": {
+   "x": 1410,
+   "y": 4631,
+   "w": 390,
+   "h": 1090,
+   "title": "Suivi › Pas",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SuiviSeances.dc.html": {
+   "x": 1880,
+   "y": 4631,
+   "w": 390,
+   "h": 992,
+   "title": "Suivi › Séances",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SaisieMesureErreur.dc.html": {
+   "x": 0,
+   "y": 6589,
+   "w": 390,
+   "h": 844,
+   "title": "Formulaire : champ à corriger",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "ErreurImport.dc.html": {
+   "x": 470,
+   "y": 6589,
+   "w": 390,
+   "h": 844,
+   "title": "Import d'un document : échec",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "VerrouillageEchec.dc.html": {
+   "x": 940,
+   "y": 6589,
+   "w": 390,
+   "h": 844,
+   "title": "Verrouillage : ouverture refusée",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "ReglagesSauvegardeErreur.dc.html": {
+   "x": 1410,
+   "y": 6589,
+   "w": 390,
+   "h": 2058,
+   "title": "Réglages : sauvegarde en échec",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "Vaccin.dc.html": {
+   "x": 0,
+   "y": 7006,
+   "w": 390,
+   "h": 1068,
+   "title": "Détail d'un vaccin",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "Document.dc.html": {
+   "x": 470,
+   "y": 7006,
+   "w": 390,
+   "h": 1011,
+   "title": "Détail d'un document",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "Dossier.dc.html": {
+   "x": 940,
+   "y": 7006,
+   "w": 390,
+   "h": 1121,
+   "title": "Page d'un dossier",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "Antecedent.dc.html": {
+   "x": 1410,
+   "y": 7006,
+   "w": 390,
+   "h": 997,
+   "title": "Détail d'un antécédent",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "SuiviBebe.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 854,
+   "title": "Suivi, profil bébé",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "CroissanceTaille.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 390,
+   "h": 1137,
+   "title": "Suivi › Croissance (taille)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "CroissanceTete.dc.html": {
+   "x": 5640,
+   "y": 0,
+   "w": 390,
+   "h": 1137,
+   "title": "Suivi › Croissance (tour de tête)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
   }
  },
  "order": [
@@ -998,6 +1158,15 @@
   "SuiviVide.dc.html",
   "CarnetVide.dc.html",
   "SaisieMesure.dc.html",
+  "SuiviHumeur.dc.html",
+  "SuiviTension.dc.html",
+  "SuiviPrises.dc.html",
+  "SuiviPas.dc.html",
+  "SuiviSeances.dc.html",
+  "SaisieMesureErreur.dc.html",
+  "ErreurImport.dc.html",
+  "VerrouillageEchec.dc.html",
+  "ReglagesSauvegardeErreur.dc.html",
   "MenuProfil.dc.html",
   "Profil.dc.html",
   "Profils.dc.html",
@@ -1022,6 +1191,10 @@
   "SaisieAllergie.dc.html",
   "SaisieAllergieDetails.dc.html",
   "SaisieAntecedentFamilial.dc.html",
+  "Vaccin.dc.html",
+  "Document.dc.html",
+  "Dossier.dc.html",
+  "Antecedent.dc.html",
   "Traitements.dc.html",
   "Medicament.dc.html",
   "SaisieTraitement.dc.html",
@@ -1057,6 +1230,7 @@
   "PapierEnvoyer.dc.html",
   "AccueilBebe.dc.html",
   "AccueilBebeSombre.dc.html",
+  "SuiviBebe.dc.html",
   "TeteeEnCours.dc.html",
   "SaisieRepas.dc.html",
   "SaisieTetee.dc.html",
@@ -1065,6 +1239,8 @@
   "Repas.dc.html",
   "Couches.dc.html",
   "Croissance.dc.html",
+  "CroissanceTaille.dc.html",
+  "CroissanceTete.dc.html",
   "ReglagesPartage.dc.html",
   "Partage.dc.html",
   "PartageStockage.dc.html",
@@ -1372,13 +1548,13 @@
   "t-bebe-0": {
    "x": 0,
    "y": -300,
-   "text": "Suivi bébé : repas et couches",
+   "text": "Suivi bébé : repas, couches et croissance",
    "kind": "title1",
    "maxW": 3200,
    "page": "bebe"
   },
   "n-bebe": {
-   "x": 4700,
+   "x": 6110,
    "y": 0,
    "w": 420,
    "fill": "teal",
@@ -1484,7 +1660,7 @@
    "text": "16 déc. 2026, notes de conception sorties des écrans (règle 45). Fiche soignant. Les actions rapides n'apparaissent que pour ce qui est renseigné : téléphone, e-mail, adresse, lien. Le quatrième bouton porte le nom du site reconnu (Doctolib, Maiia, Keldoc…) ou « Site ». Toucher une coordonnée l'ouvre aussi. Le partage (barre) et « Ajouter aux contacts du téléphone » produisent la même carte de visite vCard : nom, spécialité, établissement, téléphone, e-mail, adresse et lien, jamais les éléments du carnet. Même page pour un établissement. Fiche soignant. « Dans le carnet » : un encart par catégorie, la plus récente en tête, avec le nombre d'éléments et le dernier. Toucher un encart ouvre l'historique du soignant (titre « Avec Dr Claire Martin ») avec la puce de cette catégorie cochée ; la décocher montre toutes les catégories. « Tout l'historique » ouvre le même écran sans puce cochée : recherche, une puce par catégorie, regroupement par année comme la liste d'une rubrique. Rendez-vous à prendre. « Doctolib » et « Appeler » viennent de la fiche de Dr Lenoir. « Ajouter à l'agenda » apparaît une fois la date indiquée."
   },
   "n-revue-bebe-1": {
-   "x": 4700,
+   "x": 6110,
    "y": 2216,
    "w": 420,
    "fill": "teal",
@@ -1537,13 +1713,64 @@
    "text": "16 déc. 2026, accord du mainteneur : les profils animaux ont une icône au trait dans une pastille ambre, plus d'émoji (règle 9). Huit choix : chien, chat, lapin, rongeur, oiseau, poisson, tortue, autre (patte). À prévoir dans le code : les profils déjà créés avec un émoji gardent leur espèce ; cheval, reptile et animaux de ferme passent sur « autre » tant qu'ils n'ont pas leur dessin."
   },
   "n-revue2-bebe": {
-   "x": 4700,
+   "x": 6110,
    "y": 2601,
    "w": 420,
    "fill": "teal",
    "size": "m",
    "page": "bebe",
    "text": "16 déc. 2026, revue (R5) : courbes de croissance. Depuis le Suivi du bébé, « Croissance » montre le poids, la taille ou le tour de tête sur les repères de l'OMS (zone habituelle du 15e au 85e centile, zone large du 3e au 97e), calculés sur le téléphone. La phrase sous la courbe dit où se situe le bébé, sans chiffre de centile (règle 40). « Ajouter » ouvre la saisie d'une mesure. Choix du designer, à confirmer par le mainteneur : le vocabulaire « 7 bébés sur 10 », la liste des pesées sous la courbe. Les valeurs de la planche sont des ordres de grandeur, à remplacer par les tables de l'OMS dans le code."
+  },
+  "t-accueil-2": {
+   "x": 0,
+   "y": 4331,
+   "text": "Pages de détail du Suivi",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "accueil"
+  },
+  "t-accueil-3": {
+   "x": 0,
+   "y": 6289,
+   "text": "États d'erreur",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "accueil"
+  },
+  "t-carnet-4": {
+   "x": 0,
+   "y": 6706,
+   "text": "Fiches : vaccin, document, dossier, antécédent",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "carnet"
+  },
+  "n-revue3": {
+   "x": 3290,
+   "y": 4697,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "accueil",
+   "text": "16 déc. 2026, accord du mainteneur : les écrans qui manquaient à la revue. Rangée « Pages de détail du Suivi » : humeur, tension, prises, pas et séances, ouvertes depuis les cartes du Suivi, sur un même squelette (règle 47). Pouls, poids et glycémie suivent le modèle de la tension. Rangée « États d'erreur » : un champ à corriger dans un formulaire, un import qui échoue, une ouverture du carnet refusée, une sauvegarde en échec dans les Réglages (règle 48). Choix du designer, à confirmer par le mainteneur : le repère d'automesure 135 / 85 de la Haute Autorité de santé sur la tension, la répartition et les ressentis sur la page Humeur, la grille des prises par médicament, pas de bouton « Ajouter » sur les pas. Les chiffres sont ceux du profil d'exemple, au 2 décembre."
+  },
+  "n-revue3-carnet": {
+   "x": 2820,
+   "y": 4390,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "carnet",
+   "text": "16 déc. 2026, accord du mainteneur : fiches qui manquaient à la revue. Vaccin, document, dossier et antécédent reprennent le modèle des pages de détail (règle 22) : bandeau à la teinte de la rubrique, informations, notes, un seul bloc « Liens et documents », dossiers. La page d'un dossier liste ses éléments par année et propose de l'exporter. Dans le prototype, les tuiles Vaccins, Antécédents, Documents et Dossiers du Carnet ouvrent directement ces fiches ; dans l'app, elles ouvrent d'abord la liste de la rubrique (planche « Liste d'une rubrique »). La tuile Documents du Carnet passe de 0 à 2, pour rester cohérente avec le compte rendu et l'arrêt de travail du profil d'exemple. Choix du designer, à confirmer par le mainteneur : « Exporter ce dossier », l'aperçu du fichier avec « Ouvrir » et « Envoyer », l'étiquette « Actuel » sur l'antécédent."
+  },
+  "n-revue3-bebe": {
+   "x": 6110,
+   "y": 3430,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "16 déc. 2026, accord du mainteneur : croissance complète. Le Suivi d'un profil bébé montre Repas, Couches, puis Poids, Taille et Tour de tête ; chaque carte ouvre sa page. La page Croissance a trois onglets sur le même modèle : courbe sur les repères de l'OMS, phrase en mots, liste des mesures, « Ajouter ». Les retours des pages Repas, Couches et Croissance mènent au Suivi du bébé. Les valeurs sont des ordres de grandeur, à remplacer par les tables de l'OMS dans le code."
   }
  },
  "designSystems": []
