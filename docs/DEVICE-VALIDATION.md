@@ -305,3 +305,10 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Rendez-vous : Pris / À prendre et Lieu en tuiles ; consultation passée : Lieu en tuiles aussi.
 - [ ] Fiche : Soignant / Établissement ; Grossesse : Je connais et Nombre de bébés ; Ma nuit : cinq visages violets lisibles sans texte coupé ; Ajouter un papier (personne et animal) ; Nouveau profil : Personne / Animal.
 - [ ] Thème sombre, grande police (1,5) et TalkBack : chaque tuile est lue comme un bouton radio avec son libellé et son état.
+
+## Suivi bébé : photos des couches (16 décembre, règle 40)
+- [ ] Couche, section « Photos et note » : « Photo » propose « Prendre une photo » (appareil de l'app, l'autorisation demandée la première fois) et « Choisir une image » ; la vignette apparaît, la croix la retire ; plus de tuile « Photo » à 3 photos.
+- [ ] Après enregistrement : aucune photo dans la galerie ni dans « Récents » ; la fiche de la couche liste les photos (PDF « Couche du … ») et les ouvre dans le lecteur sécurisé.
+- [ ] Modifier la couche : les photos déjà gardées s'affichent en vignettes grises, un toucher en ouvre une, la croix la retire à l'enregistrement (rien n'est retiré si on ferme sans enregistrer).
+- [ ] Liste Couches : un bouton image en fin de ligne ouvre la première photo.
+- [ ] Appareil photo refusé : le message invite à l'autoriser ou à choisir une image ; « Choisir une image » marche sans l'autorisation.

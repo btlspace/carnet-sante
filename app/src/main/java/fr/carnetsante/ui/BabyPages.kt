@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -159,7 +161,7 @@ internal object BabyPagesData {
                     }
                     day.entries.forEach { e ->
                         RowDivider()
-                        BabyEntryRow(e, zone) { detailId = e.id }
+                        BabyEntryRow(e, zone, onPhoto = e.attachmentIds.firstOrNull()?.let { id -> { vm.viewDocument(id, e.profileId) } }) { detailId = e.id }
                     }
                 }
             }
@@ -172,8 +174,11 @@ internal object BabyPagesData {
     editing?.let { e -> VaultBabyForm(e, e.category, e.profileId, ui, vm, onClose = { editing = null }) }
 }
 
-/** A row of a baby list: the time, the badge, what it was and its details (a colour dot before a stool's colour). */
-@Composable private fun BabyEntryRow(entry: Entry, zone: ZoneId, onClick: () -> Unit) {
+/**
+ * A row of a baby list: the time, the badge, what it was and its details (a colour dot before a stool's colour); a diaper with
+ * photos has a picture button at the end that opens the first one ([onPhoto]).
+ */
+@Composable private fun BabyEntryRow(entry: Entry, zone: ZoneId, onPhoto: (() -> Unit)? = null, onClick: () -> Unit) {
     val feeding = BabyLog.feeding(entry)
     val diaper = BabyLog.diaper(entry)
     val at = (feeding?.start ?: diaper?.at)?.atZoneSameInstant(zone)?.toLocalTime()
@@ -196,6 +201,12 @@ internal object BabyPagesData {
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+        }
+        onPhoto?.let { open ->
+            val n = entry.attachmentIds.size
+            FilledTonalIconButton(onClick = open, shape = RoundedCornerShape(10.dp), modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.Image, if (n > 1) "Voir la première des $n photos" else "Voir la photo")
             }
         }
     }

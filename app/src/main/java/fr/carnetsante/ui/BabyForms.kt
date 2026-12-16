@@ -259,7 +259,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
  * optional: the amount of pee, the stool's colour in words, its consistency and amount, a note. The three pale colours of the
  * carnet's card show its sentence: saving one raises « À surveiller » on Accueil until « C'est vu ».
  */
-@Composable fun DiaperForm(prior: Entry?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
+@Composable fun DiaperForm(prior: Entry?, onDismiss: () -> Unit, existing: List<Document> = emptyList(), profileId: String = prior?.profileId.orEmpty(),
+    onView: (Document) -> Unit = {}, picked: android.net.Uri? = null, onPickedTaken: () -> Unit = {}, onSave: (ClinicalInput, List<NewPhoto>, Set<String>) -> Unit) {
     val start = remember { prior?.let(BabyLog::details).orEmpty() }
     var content by remember { mutableStateOf(start[BabyLog.CONTENT]) }
     var pee by remember { mutableStateOf(start[BabyLog.PEE]) }
@@ -271,6 +272,9 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     var at by remember { mutableStateOf(startAt) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var error by remember { mutableStateOf("") }
+    var added by remember { mutableStateOf(listOf<NewPhoto>()) }
+    var removed by remember { mutableStateOf(setOf<String>()) }
+    var photoWorking by remember { mutableStateOf(false) }
     val hasPee = content == "pee" || content == "both"
     val hasStool = content == "stool" || content == "both"
 
@@ -284,10 +288,10 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
             start[BabyLog.SEEN]?.let { put(BabyLog.SEEN, it) }
         }
         val input = ClinicalInput(Category.DIAPER, "", dateValue(), notes = note.trim(), practitioner = prior?.practitioner.orEmpty(), details = details)
-        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
+        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input, added, removed) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
     }
 
-    FullScreenDialog(if (prior == null) "Nouvelle couche" else "Modifier la couche", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+    FullScreenDialog(if (prior == null) "Nouvelle couche" else "Modifier la couche", onDismiss, confirmLabel = "Enregistrer", confirmEnabled = !photoWorking, onConfirm = ::save) {
         if (error.isNotEmpty()) Notice(error, error = true)
         FormLabel("Contenu")
         ChoiceTiles(BabyUi.diaperContents, content, { content = it; error = "" })
@@ -309,6 +313,11 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
             FormLabel("Quantité", optional = true)
             ChoiceTiles(BabyUi.stoolAmounts, amount, { amount = it }, columns = 3, allowClear = true)
         }
+        FormPart("Photos et note")
+        val photoTitle = { "Couche du ${Dates.display(dateValue(), short = true)}" }
+        PhotosField(existing.filterNot { it.id in removed }, added, title = photoTitle, fileName = { photoTitle().replace(':', 'h').replace(" · ", " ") + ".pdf" }, profileId = profileId,
+            onAdd = { added = added + it }, onRemoveExisting = { removed = removed + it.id }, onRemoveAdded = { p -> added = added.filterNot { it === p }; p.pdf.bytes.fill(0) },
+            onView = onView, onError = { error = it }, picked = picked, onPickedTaken = onPickedTaken, onWorking = { photoWorking = it })
         Field("Note (facultatif)", note, { note = it; error = "" }, 3)
     }
 }
@@ -361,5 +370,19 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         recent = { kind, milk -> BabyLog.recentVolumes(ui.snapshot, owner, kind, milk) },
         milkName = { milk -> BabyLog.lastMilkName(ui.snapshot, owner, milk) }, preset = preset, presetStart = presetStart, initialType = initialType) {
         if (vm.saveEntry(it, prior, extras)) onClose()
-    } else DiaperForm(prior, onClose) { if (vm.saveEntry(it, prior, extras)) onClose() }
+    } else {
+        val existing = prior?.attachmentIds.orEmpty().mapNotNull { id -> ui.snapshot.documents.find { it.id == id } }
+        // The form owns the images picked while it is open: one picked for a form closed meanwhile, or before the
+        // process was recreated, never reaches another one.
+        val token = androidx.compose.runtime.saveable.rememberSaveable { java.util.UUID.randomUUID().toString() }
+        val pending by vm.pickedPhoto.collectAsState()
+        val picked = pending?.takeIf { it.first == token }?.second
+        DisposableEffect(token) {
+            vm.photoForm = token
+            onDispose { if (vm.photoForm == token) vm.photoForm = null; if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }
+        }
+        DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }) { input, added, removed ->
+            if (vm.saveEntry(input, prior, extras.copy(pdfs = added.map { it.pdf }, detach = removed))) onClose()
+        }
+    }
 }
