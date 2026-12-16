@@ -76,6 +76,8 @@ private fun when_(entry: Entry, today: LocalDate, zone: ZoneId): String {
     val title = HealthData.label(type)
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty()
     val listState = rememberLazyListState()
+    // « Voir les N autres » (B20): open until the measure, the period or the readings change.
+    var allRows by remember(type, span, offset, entries.size) { mutableStateOf(false) }
     if (heartDay != null) { HeartDayScreen(heartDay, entries.find { it.sourceKey == "daily:HeartRate:$heartDay" }, ui, vm) { openedHeart = null }; return }
     val steps = type == "Steps"
     val exercise = type == "ExerciseSession"
@@ -100,32 +102,30 @@ private fun when_(entry: Entry, today: LocalDate, zone: ZoneId): String {
                 }
                 if (type == "BloodPressure" && inWindow.isNotEmpty()) item("stats") { PressureStats(inWindow, zone) }
                 item("list-label") { SectionLabel(when { steps -> "Par jour"; exercise -> "Séances"; else -> "Mesures" }) }
-                item("list") {
-                    if (steps) {
-                        val days = HealthData.chartPoints(entries.filter { HealthData.day(it, zone)?.isAfter(window.to) == false }, zone, sum = true).reversed()
-                        if (days.isEmpty()) EmptyLine("Aucun pas sur cette période.")
-                        // A day entered by hand or imported from a file opens its reading, to correct or delete it (Health Connect's are read only).
-                        else DatedListCard(days, 5, { "Voir les jours précédents" }) { (day, v) ->
-                            val editable = day in editableDays
-                            DatedRow(if (day == today) "Aujourd'hui" else if (day == today.minusDays(1)) "Hier · ${Dates.display(day.toString(), short = true).substringBefore(" ·")}" else Dates.display(day.toString(), short = true).substringBefore(" ·").replaceFirstChar { it.uppercase() },
-                                "", HealthData.display(type, v.first(), bare = true), onClick = if (editable) { { detailId = HealthData.dayEntries(entries.filter { it.source != Source.HEALTH_CONNECT }, day, zone).firstOrNull()?.id } } else null)
-                        }
-                    } else {
-                        val rows = entries.filter { HealthData.day(it, zone)?.isAfter(window.to) == false }
-                        if (rows.isEmpty()) EmptyLine(if (exercise) "Aucune séance pour l'instant." else "Aucune mesure pour l'instant.")
-                        else DatedListCard(rows, if (exercise) 4 else 4, { n -> if (exercise) "Voir les $n autres séances" else "Voir les $n autres mesures" }) { e ->
-                            val summaryDay = if (type == "HeartRate" && e.sourceKey.startsWith("daily:HeartRate:")) runCatching { LocalDate.parse(e.sourceKey.removePrefix("daily:HeartRate:")) }.getOrNull() else null
-                            if (exercise) ListRow(HealthData.exerciseName(e), supporting = listOf(Dates.display(e.date, short = true).substringBefore(" ·"), HealthData.summary(e)).filter { it.isNotBlank() }.joinToString(" · "),
-                                onClick = { detailId = e.id }, leading = { val d = Exercise.details(e); IconBadge(exerciseIcon(d.type), tone.copy(vivid = tone.container, onVivid = tone.content), 36.dp) })
-                            else {
-                                val origin = e.sourceLabel.ifBlank { e.source.label }
-                                val high = type == "BloodPressure" && PressureReference.above(HealthData.values(e))
-                                DatedRow(summaryDay?.let { relativeDay(it, today) } ?: when_(e, today, zone),
-                                    listOf(if (e.source == Source.MANUAL) "saisie" else "par $origin", e.notes).filter { it.isNotBlank() }.joinToString(" · "),
-                                    if (type == "BloodPressure") HealthData.values(e).joinToString(" / ") { HealthData.display(type, it, bare = true, decimals = 0) } else HealthData.summary(e).removeSuffix(" $unit"),
-                                    onClick = { if (summaryDay != null) openedHeart = summaryDay.toString() else detailId = e.id },
-                                    tag = if (high) { { StatusTag("Élevée", TagTone.ALERT, Icons.Outlined.ArrowUpward) } } else null)
-                            }
+                if (steps) {
+                    val days = HealthData.chartPoints(entries.filter { HealthData.day(it, zone)?.isAfter(window.to) == false }, zone, sum = true).reversed()
+                    if (days.isEmpty()) item("list") { EmptyLine("Aucun pas sur cette période.") }
+                    // A day entered by hand or imported from a file opens its reading, to correct or delete it (Health Connect's are read only).
+                    else datedListCard("list", days, 5, allRows, { allRows = true }, { "Voir les jours précédents" }) { (day, v) ->
+                        val editable = day in editableDays
+                        DatedRow(if (day == today) "Aujourd'hui" else if (day == today.minusDays(1)) "Hier · ${Dates.display(day.toString(), short = true).substringBefore(" ·")}" else Dates.display(day.toString(), short = true).substringBefore(" ·").replaceFirstChar { it.uppercase() },
+                            "", HealthData.display(type, v.first(), bare = true), onClick = if (editable) { { detailId = HealthData.dayEntries(entries.filter { it.source != Source.HEALTH_CONNECT }, day, zone).firstOrNull()?.id } } else null)
+                    }
+                } else {
+                    val rows = entries.filter { HealthData.day(it, zone)?.isAfter(window.to) == false }
+                    if (rows.isEmpty()) item("list") { EmptyLine(if (exercise) "Aucune séance pour l'instant." else "Aucune mesure pour l'instant.") }
+                    else datedListCard("list", rows, 4, allRows, { allRows = true }, { n -> if (exercise) "Voir les $n autres séances" else "Voir les $n autres mesures" }) { e ->
+                        val summaryDay = if (type == "HeartRate" && e.sourceKey.startsWith("daily:HeartRate:")) runCatching { LocalDate.parse(e.sourceKey.removePrefix("daily:HeartRate:")) }.getOrNull() else null
+                        if (exercise) ListRow(HealthData.exerciseName(e), supporting = listOf(Dates.display(e.date, short = true).substringBefore(" ·"), HealthData.summary(e)).filter { it.isNotBlank() }.joinToString(" · "),
+                            onClick = { detailId = e.id }, leading = { val d = Exercise.details(e); IconBadge(exerciseIcon(d.type), tone.copy(vivid = tone.container, onVivid = tone.content), 36.dp) })
+                        else {
+                            val origin = e.sourceLabel.ifBlank { e.source.label }
+                            val high = type == "BloodPressure" && PressureReference.above(HealthData.values(e))
+                            DatedRow(summaryDay?.let { relativeDay(it, today) } ?: when_(e, today, zone),
+                                listOf(if (e.source == Source.MANUAL) "saisie" else "par $origin", e.notes).filter { it.isNotBlank() }.joinToString(" · "),
+                                if (type == "BloodPressure") HealthData.values(e).joinToString(" / ") { HealthData.display(type, it, bare = true, decimals = 0) } else HealthData.summary(e).removeSuffix(" $unit"),
+                                onClick = { if (summaryDay != null) openedHeart = summaryDay.toString() else detailId = e.id },
+                                tag = if (high) { { StatusTag("Élevée", TagTone.ALERT, Icons.Outlined.ArrowUpward) } } else null)
                         }
                     }
                 }
