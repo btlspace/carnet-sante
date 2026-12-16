@@ -126,13 +126,13 @@ private fun MoodContent(model: MoodModel) {
 
 @Composable
 private fun Face(level: Int, onClick: androidx.glance.action.Action?, selected: Boolean = false) {
-    val (container, content) = moodTone(level)
+    val (container, content, vivid) = moodTone(level)
     var modifier = GlanceModifier.size(if (selected) 48.dp else 52.dp).cornerRadius(26.dp)
-        .background(if (selected) content else container).semantics { contentDescription = LABELS[level - 1] }
+        .background(if (selected) vivid else container).semantics { contentDescription = LABELS[level - 1] }
     if (onClick != null) modifier = modifier.clickable(onClick)
     Box(modifier, contentAlignment = Alignment.Center) {
         Image(ImageProvider(FACES[level - 1]), contentDescription = null, modifier = GlanceModifier.size(30.dp),
-            colorFilter = ColorFilter.tint(if (selected) GlanceTheme.colors.surface else content))
+            colorFilter = ColorFilter.tint(if (selected) OnDisc else content))
     }
 }
 

@@ -127,8 +127,7 @@ private fun Message(title: String, detail: String?, done: Boolean = false) {
             Text(title, style = bodyStyle(), maxLines = 2)
             if (detail != null) Text(detail, style = detailStyle(), maxLines = 2)
         }
-        if (done) Image(ImageProvider(R.drawable.ic_w_check_circle), contentDescription = null, modifier = GlanceModifier.size(24.dp),
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
+        if (done) ResultDisc(taken = true, size = 24.dp)
     }
 }
 
@@ -143,8 +142,7 @@ private fun DoseRow(dose: WidgetDose) {
     val time = dose.at.format(TIME)
     val title = dose.label.ifEmpty { "Prise de $time" }
     val state = when (dose.state) {
-        DoseState.TAKEN, DoseState.ANSWERED -> "Notée"
-        DoseState.SKIPPED -> "Pas prise"
+        DoseState.TAKEN, DoseState.ANSWERED, DoseState.SKIPPED -> "Notée"
         DoseState.DUE -> "À prendre"
         DoseState.UPCOMING -> "À venir"
     }
@@ -156,12 +154,17 @@ private fun DoseRow(dose: WidgetDose) {
         }
         when (dose.state) {
             DoseState.DUE -> TakeButton(dose, title)
-            DoseState.TAKEN, DoseState.ANSWERED -> Row(GlanceModifier.height(48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(R.drawable.ic_w_check), contentDescription = null, modifier = GlanceModifier.size(18.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
+            // Rule 44: a result is a disc and a word in ink, feminine as the dose (« Prise », « Non prise »), never the look of the « Pris » button.
+            DoseState.TAKEN, DoseState.SKIPPED -> Row(GlanceModifier.height(48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                ResultDisc(taken = dose.state == DoseState.TAKEN)
                 Spacer(GlanceModifier.width(6.dp))
-                Text(if (dose.state == DoseState.TAKEN) "Pris" else "Noté", style = actionStyle())
+                Text(if (dose.state == DoseState.TAKEN) "Prise" else "Non prise", style = resultStyle())
             }
-            else -> {}
+            // Answered in the app, which the widget does not open (rule 27): it knows there is an answer, not which one.
+            DoseState.ANSWERED -> Box(GlanceModifier.height(48.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Image(ImageProvider(R.drawable.ic_w_check_circle), contentDescription = null, modifier = GlanceModifier.size(22.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant))
+            }
+            DoseState.UPCOMING -> {}
         }
     }
 }

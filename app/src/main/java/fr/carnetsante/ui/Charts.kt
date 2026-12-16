@@ -10,10 +10,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -97,7 +99,7 @@ import kotlin.math.roundToInt
     }
 }
 
-/** Small trend line for overview cards. */
+/** Small trend line for overview cards (rule 43): a round stroke in the vivid tone of its measure, over an area of the same colour that fades to nothing. */
 @Composable fun Sparkline(points: List<Pair<LocalDate, List<Double>>>, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
     if (points.size < 2) return
     val values = points.map { it.second.first() }
@@ -109,7 +111,9 @@ import kotlin.math.roundToInt
             val x = i * step; val y = size.height - ((v - min) / span * size.height).toFloat()
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+        val area = Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+        drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0f))))
+        drawPath(path, color, style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
@@ -186,7 +190,7 @@ private fun hypnogramRow(level: SleepLevel): Int? = when (level) { SleepLevel.AW
  */
 @Composable fun TimeChart(points: List<HeartPoint>, from: Instant, to: Instant, zone: ZoneId, modifier: Modifier = Modifier) {
     if (points.isEmpty() || !from.isBefore(to)) return
-    val color = measureTone("HeartRate").content
+    val color = measureTone("HeartRate").line
     val grid = MaterialTheme.colorScheme.outlineVariant
     val height = 180.dp
     val sorted = points.sortedBy { it.start }

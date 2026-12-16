@@ -8,7 +8,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -27,12 +33,21 @@ import fr.carnetsante.core.Entry
 @Composable fun RecordHero(
     entry: Entry, title: String, practitioner: String, onPractitioner: (() -> Unit)?, pdfs: Int, links: Int, results: Int, abnormal: Int,
     kind: String = entry.category.addLabel, action: (@Composable () -> Unit)? = null, dateText: String = Dates.display(entry.date, short = true),
+    dashed: Boolean = false,
 ) {
     val tone = entry.category.tone()
-    Surface(color = tone.container.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    // Rule 44: what is still to do (an appointment to book) wears a paler band with a dashed outline and an empty badge, never the full band of what is done.
+    val ground = if (dashed) tone.container.copy(alpha = 0.35f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLowest) else tone.bandGround()
+    val outline = tone.line
+    Surface(color = ground, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().then(if (dashed) Modifier.drawWithContent {
+        drawContent()
+        val stroke = 2.dp.toPx(); val radius = 24.dp.toPx() - stroke / 2
+        drawRoundRect(outline, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), cornerRadius = CornerRadius(radius),
+            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
+    } else Modifier)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CategoryBadge(entry.category, 40.dp)
+                if (dashed) DashedBadge(entry.category.icon, outline) else CategoryBadge(entry.category, 40.dp)
                 Text(kind, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tone.content)
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })

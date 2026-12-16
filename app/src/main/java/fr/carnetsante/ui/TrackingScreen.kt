@@ -94,7 +94,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
           TabBarActions { IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
           // The bottom padding leaves the last card clear of the « Ajouter » button.
           LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item("title") { ScreenTitle("Suivi", "Ce qui évolue dans le temps") }
+            item("title") { TabBand(bleed = 20.dp, top = 8.dp) { ScreenTitle("Suivi", "Ce qui évolue dans le temps") } }
             item("daily") { SectionLabel("Au quotidien") }
             if (showMood) item("mood") { MoodTrendCard(moods, today, zone) { opened = "mood" } }
             if (showSleep) item("sleep") { SleepTrendCard(night, sleepPoints) { opened = "sleep" } }
@@ -204,7 +204,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val apart = if (week.planned > 0 && week.extra > 0) "et ${week.extra} hors programme" else null
     val tone = Category.INTAKE.tone()
     TrendCard("Prises", value ?: "Aucune prise", "7 jours", Category.INTAKE.icon, tone, emptyList(), empty = value == null, onClick = onClick, under = apart,
-        chart = if (week.planned > 0) ({ DoseBars(week.days, tone.content, Modifier.width(76.dp).height(28.dp)) }) else null)
+        chart = if (week.planned > 0) ({ DoseBars(week.days, tone.line, Modifier.width(76.dp).height(28.dp)) }) else null)
 }
 
 /** One bar per day: its height says how many planned doses were taken; a day with none planned, or none taken, leaves a low mark. */

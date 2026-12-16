@@ -86,7 +86,7 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
                 else Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 under?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (chart != null) chart() else if (points.size > 1) Sparkline(points, Modifier.width(76.dp).height(28.dp), color = tone.content)
+            if (chart != null) chart() else if (points.size > 1) Sparkline(points, Modifier.width(76.dp).height(28.dp), color = tone.line)
             Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

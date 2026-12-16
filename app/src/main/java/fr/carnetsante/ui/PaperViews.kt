@@ -39,6 +39,15 @@ private fun paperIcon(paper: Document): ImageVector = when (Vocabulary.key(paper
     else -> Icons.Outlined.Description
 }
 
+/** The tint of a paper's badge by its type (rule 43), so that the eye finds the card to send: green for the Carte Vitale, blue for the mutuelle and the insurance, violet for an attestation, amber for an identity paper, grey otherwise. */
+private fun paperTint(paper: Document): Tint = when (Vocabulary.key(paper.paper)) {
+    Vocabulary.key("Carte Vitale") -> Tint.GREEN
+    Vocabulary.key("Carte mutuelle"), Vocabulary.key("Assurance") -> Tint.BLUE
+    Vocabulary.key("Attestation de droits") -> Tint.VIOLET
+    Vocabulary.key("Pièce d’identité"), Vocabulary.key("Passeport"), Vocabulary.key("Carte d’identification") -> Tint.AMBER
+    else -> Tint.GREY
+}
+
 /** « Valable jusqu’au 31 déc. 2026 · 280 ko » (« Validité dépassée · 31 déc. 2026 » once passed), else « Ajouté le 3 déc. 2026 · 312 ko ». */
 private fun paperFacts(paper: Document, today: LocalDate): Pair<String, Boolean> {
     val expired = Papers.expired(paper, today)
@@ -68,7 +77,7 @@ private fun paperFacts(paper: Document, today: LocalDate): Pair<String, Boolean>
                         .heightIn(min = 64.dp).padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    IconBadge(paperIcon(paper), Category.MEASURE.tone())
+                    IconBadge(paperIcon(paper), paperTint(paper).tone())
                     Column(Modifier.weight(1f)) {
                         MiddleText(paper.paper, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                         Text(facts, style = MaterialTheme.typography.bodySmall, color = if (expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

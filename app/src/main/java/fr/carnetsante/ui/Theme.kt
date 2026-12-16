@@ -12,8 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,18 +29,19 @@ import androidx.core.view.WindowCompat
 import fr.carnetsante.core.Category
 
 // Every surface token is set explicitly: the Material defaults are lavender and clash with the green brand.
-// Light scheme of the design system: a calm grey-green ground, white cards, pine green for actions and one rust
-// accent ("error" slots) reserved for what needs attention: out-of-range results and severe allergies.
+// Light scheme of the design system (rule 43): a grey-green ground deep enough for the white cards to stand out,
+// pine green for actions and one rust accent ("error" slots) reserved for what needs attention: out-of-range
+// results and severe allergies.
 internal val CarnetLight = lightColorScheme(
-    primary = Color(0xFF0B6B58), onPrimary = Color.White, primaryContainer = Color(0xFFD6EEE7), onPrimaryContainer = Color(0xFF0A4A3D),
-    secondary = Color(0xFF55635E), onSecondary = Color.White, secondaryContainer = Color(0xFFD6EEE7), onSecondaryContainer = Color(0xFF0A4A3D),
-    tertiary = Color(0xFF436278), onTertiary = Color.White, tertiaryContainer = Color(0xFFD6E7FA), onTertiaryContainer = Color(0xFF1D4A73),
-    error = Color(0xFFB3400E), onError = Color.White, errorContainer = Color(0xFFFCEBE1), onErrorContainer = Color(0xFF8F320A),
-    background = Color(0xFFF4F7F5), onBackground = Color(0xFF14211D), surface = Color(0xFFF4F7F5), onSurface = Color(0xFF14211D),
-    surfaceVariant = Color(0xFFEAF1EE), onSurfaceVariant = Color(0xFF55635E), outline = Color(0xFF7C8984), outlineVariant = Color(0xFFDCE4E0),
-    surfaceDim = Color(0xFFD9E0DC), surfaceBright = Color(0xFFF4F7F5), surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEAF1EE),
-    surfaceContainerHighest = Color(0xFFE3EAE7), inverseSurface = Color(0xFF29322F), inverseOnSurface = Color(0xFFEDF2EF),
+    primary = Color(0xFF0B6B58), onPrimary = Color.White, primaryContainer = Color(0xFFB9ECDD), onPrimaryContainer = Color(0xFF0A4A3D),
+    secondary = Color(0xFF55635E), onSecondary = Color.White, secondaryContainer = Color(0xFFB9ECDD), onSecondaryContainer = Color(0xFF0A4A3D),
+    tertiary = Color(0xFF436278), onTertiary = Color.White, tertiaryContainer = Color(0xFFC9E0FE), onTertiaryContainer = Color(0xFF004B96),
+    error = Color(0xFFB3400E), onError = Color.White, errorContainer = Color(0xFFFFDCCD), onErrorContainer = Color(0xFF8F320A),
+    background = Color(0xFFECF1EE), onBackground = Color(0xFF14211D), surface = Color(0xFFECF1EE), onSurface = Color(0xFF14211D),
+    surfaceVariant = Color(0xFFE1EAE6), onSurfaceVariant = Color(0xFF55635E), outline = Color(0xFF7C8984), outlineVariant = Color(0xFFDCE4E0),
+    surfaceDim = Color(0xFFD9E0DC), surfaceBright = Color(0xFFECF1EE), surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFE1EAE6),
+    surfaceContainerHighest = Color(0xFFD9E3DE), inverseSurface = Color(0xFF29322F), inverseOnSurface = Color(0xFFEDF2EF),
     inversePrimary = Color(0xFF8CD5C0), surfaceTint = Color(0xFF0B6B58), scrim = Color.Black,
 )
 internal val CarnetDark = darkColorScheme(
@@ -74,33 +78,73 @@ enum class ThemeMode(val label: String) { SYSTEM("Système"), LIGHT("Clair"), DA
 /** Whether the dark palette is shown: the chosen [ThemeMode], or the phone's when it is [ThemeMode.SYSTEM]. */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
-/** [mode] wins over the phone's setting; the status and navigation bar icons follow the palette shown. */
+/** True while the green band of a tab sits under the status bar (rule 43): its icons are then light in both themes. Set by the shell alone. */
+internal val bandUnderStatusBar = mutableStateOf(false)
+
+/** [mode] wins over the phone's setting; the status and navigation bar icons follow the palette shown, and the status bar's the band of a tab. */
 @Composable fun CarnetTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     val view = LocalView.current
+    val band = bandUnderStatusBar.value
     if (!view.isInEditMode) SideEffect {
         // The navigation bar too: with three buttons, the phone's veil behind them is light or dark after this flag, not after the phone's theme.
-        (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } }
+        (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).apply { isAppearanceLightStatusBars = !dark && !band; isAppearanceLightNavigationBars = !dark } }
     }
     CompositionLocalProvider(LocalDarkTheme provides dark) {
         MaterialTheme(colorScheme = if (dark) CarnetDark else CarnetLight, shapes = CarnetShapes, typography = CarnetType, content = content)
     }
 }
 
+/**
+ * Rule 44: a result never looks like the action that leads to it, nor like another result. Done (a dose taken, a step
+ * of a follow-up) is a full green disc with a check; not done (a dose skipped) a full grey disc with a cross; an alert
+ * a full rust disc. White glyphs, the same values in both themes (4:1, 4.6:1 and 4.2:1 with white).
+ */
+val DoneGreen = Color(0xFF2E9226)
+val SkippedGrey = Color(0xFF697873)
+val AlertRust = Color(0xFFD45003)
+
+/** Ground of a detail band in the tone of its category (rule 43): the full tint in the light theme, half of it over the ground in the dark one. */
+@Composable @ReadOnlyComposable fun Tone.bandGround(): Color = if (LocalDarkTheme.current) container.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background) else container
+
+/** Colours of an alert badge: the rust tint and text of the theme, a full rust disc under a white glyph. */
+@Composable @ReadOnlyComposable fun alertTone(): Tone = MaterialTheme.colorScheme.let { Tone(it.errorContainer, it.onErrorContainer, AlertRust, Color.White, it.error) }
+
+/** Ground of the band that carries the bar and the title of the three tabs (rule 43): pine green, deeper in the dark theme. Text on it is white, secondary text [tabBandMuted]. */
+@Composable @ReadOnlyComposable fun tabBandColor(): Color = if (LocalDarkTheme.current) Color(0xFF0B4F42) else Color(0xFF0B6B58)
+@Composable @ReadOnlyComposable fun tabBandMuted(): Color = if (LocalDarkTheme.current) Color(0xFFA8E6D5) else Color(0xFFBFE9DD)
+
+/** Ground of a card that shows something running (a feed being timed, rule 43): a pale green framed in the green of actions, so it never reads as a second band under the tab's. */
+@Composable @ReadOnlyComposable fun activeCardColor(): Color = if (LocalDarkTheme.current) MaterialTheme.colorScheme.primaryContainer else Color(0xFFD3F2E8)
+
+/** True inside the band of a tab: text is white there, and secondary text takes [tabBandMuted] (see [mutedInk]). */
+val LocalOnBand = compositionLocalOf { false }
+
+/** The ink of secondary text: the theme's, or the band's inside the band of a tab. */
+@Composable @ReadOnlyComposable fun mutedInk(): Color = if (LocalOnBand.current) tabBandMuted() else MaterialTheme.colorScheme.onSurfaceVariant
+
 /** Colour of the "within the lab's range" zone on range bars and charts (3:1 against its track in both themes). */
 @Composable @ReadOnlyComposable fun rangeBandColor(): Color = if (LocalDarkTheme.current) Color(0xFF5FB8A2) else Color(0xFF2E8B76)
 
-/** A colour pair for category badges, readable in both themes (contrast ≥ 4.5:1 for the icon on its container). */
-data class Tone(val container: Color, val content: Color)
+/**
+ * Colours of a category (rule 43), three tones. [container] and [content] are the tinted pair of tags, dates and
+ * detail bands: text in [content] on [container] reaches 6:1. [vivid] is the ground of a badge, under a glyph in
+ * [onVivid] (3.4:1 at least, never running text), the same in both themes. [line] is the stroke of a curve, 3:1 at
+ * least against the card. A pair built without the last three shows its badge inverted, at the pair's own contrast.
+ */
+data class Tone(val container: Color, val content: Color, val vivid: Color = content, val onVivid: Color = container, val line: Color = vivid)
 
-private enum class Hue(val light: Tone, val dark: Tone) {
-    TEAL(Tone(Color(0xFFCDEFE6), Color(0xFF0B5147)), Tone(Color(0xFF1E4A42), Color(0xFFA8F2DC))),
-    BLUE(Tone(Color(0xFFD6E7FA), Color(0xFF1D4A73)), Tone(Color(0xFF1F3A55), Color(0xFFC8E2FF))),
-    VIOLET(Tone(Color(0xFFE6DEF8), Color(0xFF4A3B7A)), Tone(Color(0xFF3A3156), Color(0xFFE2D8FF))),
-    RED(Tone(Color(0xFFFBDAD6), Color(0xFF8C1D18)), Tone(Color(0xFF5C2420), Color(0xFFFFDAD5))),
-    GREEN(Tone(Color(0xFFDCEDC8), Color(0xFF2E5212)), Tone(Color(0xFF2F4421), Color(0xFFCDEBB2))),
-    AMBER(Tone(Color(0xFFF8E3BF), Color(0xFF6B4500)), Tone(Color(0xFF4F3A12), Color(0xFFFFDDA6))),
-    GREY(Tone(Color(0xFFE2E6E4), Color(0xFF3F4946)), Tone(Color(0xFF2F3533), Color(0xFFDAE5E0))),
+private enum class Hue(vivid: Long, tint: Long, deep: Long, darkTint: Long, darkText: Long, darkLine: Long) {
+    TEAL(0xFF048E7A, 0xFFACEEDE, 0xFF045A4D, 0xFF1E4A42, 0xFFA8F2DC, 0xFF2FC4A8),
+    BLUE(0xFF127EEE, 0xFFC9E0FE, 0xFF004B96, 0xFF1F3A55, 0xFFC8E2FF, 0xFF5AA5FF),
+    VIOLET(0xFF8663E6, 0xFFDED8FF, 0xFF52339B, 0xFF3A3156, 0xFFE2D8FF, 0xFFA78BFF),
+    RED(0xFFDF3068, 0xFFFED0D7, 0xFF91003B, 0xFF5C2420, 0xFFFFDAD5, 0xFFF0567F),
+    GREEN(0xFF2E9226, 0xFFBBEDC1, 0xFF035E23, 0xFF2F4421, 0xFFCDEBB2, 0xFF4CB944),
+    AMBER(0xFFC57702, 0xFFFED6A9, 0xFF6F4100, 0xFF4F3A12, 0xFFFFDDA6, 0xFFF0A63A),
+    GREY(0xFF697873, 0xFFDCE3E0, 0xFF3F4946, 0xFF2F3533, 0xFFDAE5E0, 0xFF9AA8A3);
+
+    val light = Tone(Color(tint), Color(deep), Color(vivid), Color.White, Color(vivid))
+    val dark = Tone(Color(darkTint), Color(darkText), Color(vivid), Color.White, Color(darkLine))
 }
 
 private fun Category.hue(): Hue = when (this) {
@@ -123,9 +167,9 @@ enum class Tint { TEAL, BLUE, VIOLET, ROSE, GREEN, AMBER, GREY }
     return if (LocalDarkTheme.current) hue.dark else hue.light
 }
 
-/** Badge colours of a category. Intakes wear those of the treatment row of « L'essentiel » (neutral container, primary icon): never the violet of sleep. */
+/** Colours of a category. Intakes wear the pine green of actions (neutral container, primary text, full green badge): never the violet of sleep. */
 @Composable @ReadOnlyComposable fun Category.tone(): Tone = when {
-    this == Category.INTAKE -> MaterialTheme.colorScheme.let { Tone(it.surfaceContainerHigh, it.primary) }
+    this == Category.INTAKE -> MaterialTheme.colorScheme.let { Tone(it.surfaceContainerHigh, it.primary, if (LocalDarkTheme.current) Color(0xFF12806A) else it.primary, Color.White, it.primary) }
     LocalDarkTheme.current -> hue().dark
     else -> hue().light
 }
@@ -221,22 +265,24 @@ fun measureIcon(type: String): ImageVector = when (type) {
 }
 
 /**
- * Colour of a mood face, from red (1) to teal (5): a pale ground with the icon in the hue. A chosen face is filled
- * with [Tone.content] and draws its icon in [moodChosenIcon]. Neutral amber for an unknown level.
+ * Colours of a mood face, from red (1) to teal (5): a tinted ground with the face in the deep tone. A chosen face is
+ * filled with [Tone.vivid] and drawn in white, in both themes. Neutral amber for an unknown level.
  */
 @Composable @ReadOnlyComposable fun moodTone(level: Int): Tone {
     val dark = LocalDarkTheme.current
+    fun tone(tint: Long, deep: Long, darkTint: Long, darkText: Long, vivid: Long) =
+        if (dark) Tone(Color(darkTint), Color(darkText), Color(vivid), Color.White, Color(darkText)) else Tone(Color(tint), Color(deep), Color(vivid), Color.White, Color(vivid))
     return when (level) {
-        1 -> if (dark) Tone(Color(0xFF4A1512), Color(0xFFFFB4AB)) else Tone(Color(0xFFFDECEA), Color(0xFF8C1D18))
-        2 -> if (dark) Tone(Color(0xFF4A2410), Color(0xFFFFB68F)) else Tone(Color(0xFFFEF3EC), Color(0xFFB3400E))
-        4 -> if (dark) Tone(Color(0xFF1F3510), Color(0xFFB5D99A)) else Tone(Color(0xFFEEF6E4), Color(0xFF2E5212))
-        5 -> if (dark) Tone(Color(0xFF0A3A32), Color(0xFF8FD9C8)) else Tone(Color(0xFFE6F7F2), Color(0xFF0B5147))
-        else -> if (dark) Tone(Color(0xFF3F2E00), Color(0xFFF2C14E)) else Tone(Color(0xFFFCF1DF), Color(0xFF6B4500))
+        1 -> tone(0xFFFFD9D6, 0xFFA3151B, 0xFF5A1A1C, 0xFFFF8A8C, 0xFFDE3B40)
+        2 -> tone(0xFFFFDCCD, 0xFF8F320A, 0xFF5A2A10, 0xFFFF9A5C, 0xFFD45003)
+        4 -> tone(0xFFBBEDC1, 0xFF035E23, 0xFF163F14, 0xFF7FD676, 0xFF2E9226)
+        5 -> tone(0xFFACEEDE, 0xFF045A4D, 0xFF0A4239, 0xFF5FD6BE, 0xFF048E7A)
+        else -> tone(0xFFFED6A9, 0xFF6F4100, 0xFF4D3605, 0xFFF2B13E, 0xFFC57702)
     }
 }
 
-/** Icon colour on a chosen mood face: white on the full hue, the dark ground on the light hue of the dark theme. */
-@Composable @ReadOnlyComposable fun moodChosenIcon(level: Int): Color = if (LocalDarkTheme.current) moodTone(level).container else Color.White
+/** Icon colour on a chosen mood face: white on the vivid tone, in both themes. */
+@Composable @ReadOnlyComposable fun moodChosenIcon(level: Int): Color = moodTone(level).onVivid
 
 /** Face of a mood level, from 1 (very sad) to 5 (joyful); neutral for an unknown level. */
 fun moodIcon(level: Int): ImageVector = when (level) {

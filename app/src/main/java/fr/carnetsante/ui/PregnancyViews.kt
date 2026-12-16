@@ -21,7 +21,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -93,18 +94,25 @@ object PregnancyUi {
     }
 }
 
-/** The three-part bar of the trimesters (mockup « Suivi de grossesse »): each part filled as far as the pregnancy has gone. Decorative: the text beside it says the same. */
-@Composable fun TrimesterBar(progress: List<Float>, modifier: Modifier = Modifier, labels: Boolean = true) {
+/**
+ * The three-part bar of the trimesters (mockup « Suivi de grossesse »): each part filled as far as the pregnancy has gone.
+ * Decorative: the text beside it says the same. [onBand] when it sits on the amber band of the pregnancy's page: in the
+ * light theme its track is then a deeper amber than the band, and the trimester not reached a muted brown (5:1).
+ */
+@Composable fun TrimesterBar(progress: List<Float>, modifier: Modifier = Modifier, labels: Boolean = true, onBand: Boolean = false) {
     val tone = Category.CONDITION.tone()
+    val light = onBand && !LocalDarkTheme.current
+    val track = if (light) lerp(tone.container, tone.vivid, 0.3f) else tone.container
+    val ahead = if (light) Color(0xFF6B5630) else MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("1er trimestre", "2e trimestre", "3e trimestre").forEachIndexed { index, label ->
             val part = progress.getOrElse(index) { 0f }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(tone.container)) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(track)) {
                     if (part > 0f) Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(CircleShape).background(tone.content))
                 }
                 if (labels) Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    color = if (part > 0f) tone.content else MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = if (part > 0f) tone.content else ahead)
             }
         }
     }
@@ -142,12 +150,13 @@ object PregnancyUi {
     val amber = Category.CONSULTATION.tone()
     val size = Modifier.size(36.dp).clearAndSetSemantics { }
     when (state) {
-        StepState.DONE -> Box(size.background(scheme.primaryContainer, CircleShape), Alignment.Center) { Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = scheme.onPrimaryContainer) }
-        StepState.BOOKED -> Box(size.background(amber.container, CircleShape), Alignment.Center) { Icon(Icons.Outlined.EventAvailable, null, Modifier.size(20.dp), tint = amber.content) }
+        // Rule 44: done is the green disc with a check, a booked appointment the full amber disc, one to book the dashed amber outline.
+        StepState.DONE -> Box(size.background(DoneGreen, CircleShape), Alignment.Center) { Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = Color.White) }
+        StepState.BOOKED -> Box(size.background(amber.vivid, CircleShape), Alignment.Center) { Icon(Icons.Outlined.EventAvailable, null, Modifier.size(20.dp), tint = amber.onVivid) }
         StepState.TO_BOOK -> Box(size.drawBehind {
-            val stroke = 1.5.dp.toPx()
-            drawCircle(amber.content, radius = (this.size.minDimension - stroke) / 2, style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
-        }, Alignment.Center) { Icon(Icons.Outlined.Call, null, Modifier.size(18.dp), tint = amber.content) }
+            val stroke = 2.dp.toPx()
+            drawCircle(amber.line, radius = (this.size.minDimension - stroke) / 2, style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+        }, Alignment.Center) { Icon(Icons.Outlined.Call, null, Modifier.size(18.dp), tint = amber.line) }
         StepState.CURRENT -> Box(size.border(2.dp, scheme.primary, CircleShape), Alignment.Center) { Box(Modifier.size(8.dp).background(scheme.primary, CircleShape)) }
         StepState.UPCOMING -> Box(size.border(2.dp, scheme.outlineVariant, CircleShape), Alignment.Center) { Box(Modifier.size(6.dp).background(scheme.onSurfaceVariant, CircleShape)) }
         StepState.UNRECORDED -> Box(size.border(2.dp, scheme.outlineVariant, CircleShape))
@@ -201,7 +210,7 @@ object PregnancyUi {
         error?.let { Notice(it, error = true) }
         if (start != null && (start == known?.start || Pregnancy.startError(start, today) == null)) {
             val tone = Category.CONDITION.tone()
-            Surface(color = tone.container.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = tone.bandGround(), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     if (basis != PregnancyBasis.CONCEPTION) { FactRow("Début de grossesse", Dates.display(start.toString(), short = true)); RowDivider() }
                     if (basis != PregnancyBasis.DUE) { FactRow("Terme prévu", Dates.display(Pregnancy.due(start).toString(), short = true)); RowDivider() }
@@ -261,7 +270,7 @@ object PregnancyUi {
         IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
     }) {
         val tone = Category.CONDITION.tone()
-        Surface(color = tone.container.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.background), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = tone.bandGround(), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     IconBadge(Icons.Outlined.FavoriteBorder, tone, 40.dp)
@@ -270,7 +279,7 @@ object PregnancyUi {
                 if (ongoing) {
                     Text(Pregnancy.weeksText(data.start, today), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
                     Text("${Pregnancy.monthText(data.start, today)} · ${Pregnancy.trimesterText(data.start, today)}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    TrimesterBar(Pregnancy.progress(data.start, today), Modifier.padding(top = 16.dp))
+                    TrimesterBar(Pregnancy.progress(data.start, today), Modifier.padding(top = 16.dp), onBand = true)
                     HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 14.dp), color = tone.content.copy(alpha = 0.2f))
                     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {

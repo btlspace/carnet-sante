@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -127,9 +128,11 @@ internal fun previousLine(f: BabyLog.Feeding): String = when {
     val scheme = MaterialTheme.colorScheme
     val active = if (timer.side == "left") "Gauche ${BabyUi.clock(timer.left(now))}" else "Droit ${BabyUi.clock(timer.right(now))}"
     val other = if (timer.side == "left") "droit ${BabyUi.clock(timer.right(now))}" else "gauche ${BabyUi.clock(timer.left(now))}"
-    Surface(color = scheme.primary, contentColor = scheme.onPrimary, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+    // A pale green card framed in the green of actions (rule 43): under the band of the tab, a full green card would read as a second band.
+    val ink = if (LocalDarkTheme.current) scheme.onPrimaryContainer else scheme.onSurface
+    Surface(color = activeCardColor(), contentColor = ink, shape = RoundedCornerShape(24.dp), border = BorderStroke(2.dp, scheme.primary), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(bottom = 16.dp)) {
-            Surface(onClick = onOpen, color = scheme.primary, contentColor = scheme.onPrimary, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            Surface(onClick = onOpen, color = Color.Transparent, contentColor = ink, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                 modifier = Modifier.semantics { contentDescription = "Tétée en cours, ouvrir le chrono" }) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -141,15 +144,15 @@ internal fun previousLine(f: BabyLog.Feeding): String = when {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val outline = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onPrimary)
-                val border = BorderStroke(1.dp, scheme.onPrimary.copy(alpha = 0.6f))
+                val outline = ButtonDefaults.outlinedButtonColors(contentColor = if (LocalDarkTheme.current) scheme.primary else scheme.onPrimaryContainer)
+                val border = BorderStroke(1.dp, scheme.primary)
                 OutlinedButton(onClick = actions.onSwitch, colors = outline, border = border, modifier = Modifier.weight(1.4f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                     Text(if (timer.side == "left") "Passer à droite" else "Passer à gauche", maxLines = 1)
                 }
                 OutlinedButton(onClick = if (timer.paused) actions.onResume else actions.onPause, colors = outline, border = border, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp)) { Text(if (timer.paused) "Reprendre" else "Pause", maxLines = 1) }
-                Button(onClick = actions.onFinish, colors = ButtonDefaults.buttonColors(containerColor = scheme.onPrimary, contentColor = scheme.primary),
+                Button(onClick = actions.onFinish,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Terminer", maxLines = 1) }
             }
         }
