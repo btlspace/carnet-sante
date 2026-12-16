@@ -8,7 +8,7 @@ En participant, vous acceptez le [code de conduite](CODE_OF_CONDUCT.md).
 
 Toute contribution doit les respecter. Une PR qui s'en écarte sera refusée, même bien écrite.
 
-1. **Local d'abord** : pas d'accès réseau (`INTERNET`), pas de compte, pas de serveur, pas de service tiers.
+1. **Local d'abord** : pas de compte, pas de serveur du développeur, pas de service tiers. La permission `INTERNET` ne sert qu'au partage d'un profil, désactivé par défaut, qui joint seulement le stockage choisi par l'utilisateur (données chiffrées de bout en bout). Aucune autre fonction n'utilise le réseau.
 2. **Pas de traceur** : ni publicité, ni mesure d'audience, ni rapport de plantage, ni Google Play Services, ni Firebase.
 3. **Données chiffrées** : toute donnée de santé reste dans le coffre. Une donnée gardée hors du coffre (comme pour les rappels) doit être justifiée et décrite dans [PRIVACY.md](PRIVACY.md) et l'écran Confidentialité.
 4. **Dépendances libres et rares** : chaque dépendance doit être sous licence libre, disponible sur Maven Central ou Google Maven, et discutée dans une issue avant la PR.
