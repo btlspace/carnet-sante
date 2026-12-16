@@ -171,3 +171,44 @@ private fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.fo
         }
     }
 }
+
+/**
+ * The head of a card's page (mockup boards FicheSoignant and Medicament): a band in the tinted tone with the solid pastille and
+ * the kind, « En cours » with its triangle when [current], the name in large, then its facts as white pills.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun DetailBand(icon: ImageVector, tone: Tone, kind: String, name: String, chips: List<Pair<ImageVector, String>>, current: Boolean = false) {
+    Surface(color = tone.container, contentColor = tone.content, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconBadge(icon, tone, 36.dp)
+                Text(kind, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (current) StatusTag("En cours", TagTone.ACTIVE, Icons.Outlined.PlayArrow)
+            }
+            Text(name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                chips.forEach { (look, text) ->
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(20.dp)) {
+                        Row(Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(look, null, Modifier.size(18.dp))
+                            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The stock of a medication's page as a gauge: the days left over a month, rust when low. */
+@Composable fun StockGauge(stock: StockStatus) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = if (stock.low) alertTone().vivid else scheme.primary
+    val fraction = (stock.daysLeft?.let { it / 30.0 } ?: if (stock.remaining > 0) 0.5 else 0.0).coerceIn(0.0, 1.0)
+    val track = scheme.surfaceContainerHighest
+    Canvas(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(8.dp)) {
+        drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
+        val w = (size.width * fraction).toFloat()
+        if (w > 0) drawRoundRect(fill, size = Size(w.coerceAtLeast(size.height), size.height), cornerRadius = CornerRadius(size.height / 2))
+    }
+}
