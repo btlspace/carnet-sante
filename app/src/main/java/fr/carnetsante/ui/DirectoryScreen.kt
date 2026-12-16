@@ -520,7 +520,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
 }
 
 /** A count of what is left ([refill] false) or a new box ([refill] true). */
-@Composable private fun StockDialog(refill: Boolean, form: String, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
+@Composable internal fun StockDialog(refill: Boolean, form: String, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
     var text by remember { mutableStateOf("") }
     val value = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 && it <= 100000 }
     val unit = Directory.forms.find { it.code == form }?.label?.lowercase() ?: "unités"
