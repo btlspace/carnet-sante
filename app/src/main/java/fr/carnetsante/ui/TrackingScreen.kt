@@ -87,13 +87,20 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     val page = opened
     val other = page?.takeIf { it.startsWith("other:") }?.let { others[it.removePrefix("other:")] }
     when {
-        page == "mood" -> MoodHistory(moods, onBack = { opened = null }) { detailId = it }
+        // Rule 47: the detail pages of mood, intakes and measures (mockup boards Suivi*).
+        page == "mood" -> MoodDetailScreen(ui, moods, onBack = { opened = null },
+            onMood = { level -> vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", nowDateTime(), value = level.toString())) },
+            onDetails = { editing = it }) { detailId = it }
         page == "sleep" -> SleepHistoryScreen(ui, vm, onBack = { opened = null }, onDurations = { opened = "sleep-series" })
-        page == "intake" -> IntakeHistoryScreen(ui, onBack = { opened = null }, onAdd = { newIntake = true }) { detailId = it }
+        page == "intake" -> IntakeDetailScreen(ui, now, onBack = { opened = null }, onAdd = { newIntake = true }) { detailId = it }
         page == "sleep-series" -> SeriesScreen(HealthData.label("SleepSession"), measures.firstOrNull { it.type == "SleepSession" }?.unit.orEmpty(),
             HealthData.series(ui.snapshot, ui.selectedProfile, "SleepSession"), ui, vm, onBack = { opened = "sleep" },
             icon = measureIcon("SleepSession"), tone = measureTone("SleepSession"), measureType = "SleepSession")
         other != null -> SeriesScreen(other.first().title, Clinical.unit(other.first()), other, ui, vm, onBack = { opened = null }, icon = Icons.Outlined.Straighten, tone = Category.MEASURE.tone())
+        page != null && page in detailTypes -> {
+            val list = vitals[page] ?: activity[page] ?: body[page] ?: HealthData.series(ui.snapshot, ui.selectedProfile, page)
+            MeasureDetailScreen(page, list, ui, vm, onBack = { opened = null }, onAllowNotifications = onAllowNotifications)
+        }
         page != null && !page.startsWith("other:") -> {
             val list = vitals[page] ?: activity[page] ?: HealthData.series(ui.snapshot, ui.selectedProfile, page)
             SeriesScreen(HealthData.label(page), measures.firstOrNull { it.type == page }?.unit.orEmpty(), list, ui, vm, onBack = { opened = null },
