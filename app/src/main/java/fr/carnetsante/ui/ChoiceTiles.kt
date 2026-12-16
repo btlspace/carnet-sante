@@ -25,11 +25,13 @@ import androidx.compose.ui.unit.sp
 /**
  * One option of a choice made of tiles: its [label], an optional second line ([supporting], « 14:35 »), its illustration
  * [icon] on a disc of [tint] (or two icons on a half-and-half disc: [secondIcon], [secondTint]). A [warning] option (« Élevée »
- * gravity of an allergy, rule 41) is framed in rust instead of green once chosen.
+ * gravity of an allergy, rule 41) is framed in rust instead of green once chosen. [avatar], when given, is drawn in place of the
+ * disc (a profile's initials, mockup board Partage).
  */
 data class TileOption(
     val code: String, val label: String, val icon: ImageVector, val tint: Tint, val supporting: String? = null,
     val secondIcon: ImageVector? = null, val secondTint: Tint? = null, val warning: Boolean = false,
+    val avatar: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -98,6 +100,8 @@ data class TileOption(
 
 /** The 40 dp disc of a tile: its icon on its tint, or two icons on two halves. */
 @Composable private fun TileDisc(option: TileOption) {
+    val avatar = option.avatar
+    if (avatar != null) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { avatar() }; return }
     val tone = option.tint.tone()
     val second = option.secondIcon
     if (second == null) {

@@ -91,6 +91,18 @@ sealed interface NextcloudLogin {
     /** The sign-in failed; [message] is French. */
     data class Failed(val message: String) : NextcloudLogin
 }
+/**
+ * What the sharing pages show of a share beside its [ShareStatus] (mockup boards PartageActif and PartageInvitation): its storage
+ * ([ShareLabels]), the folder picked on this phone ([folder], with its volume; [folderUri] for a new pick), this phone's name and
+ * the names the other phones published. Never the space key nor any credential: the invitation text has its own call
+ * ([CarnetViewModel.shareInviteText]) and stays in the screen that shows it.
+ */
+data class ShareDetails(
+    val kind: String, val storage: String, val storageDetail: String, val revokeHint: String?, val folder: String, val folderUri: String,
+    val deviceName: String, val others: List<String>,
+    /** The invitation carries the access to the store (turnkey Nextcloud); false when the other person brings their own. */
+    val linkInvite: Boolean,
+)
 /** What is known of a paper before its file: whose, under which label, valid until when (ISO date or empty). */
 data class PaperDraft(
     val profileId: String, val label: String, val validUntil: String, val camera: Boolean = false,
@@ -1034,7 +1046,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      */
     private fun shareTask(task: String = "Enregistrement…", block: suspend (VaultRepository, ShareRunner) -> Unit) {
         if (shareRefused()) return
-        val runner = shareRunner ?: return
+        // Said rather than ignored: a tap that does nothing reads as a broken button.
+        val runner = shareRunner
+        if (runner == null || repository == null) { message(SHARE_UNAVAILABLE); return }
+        if (ui.value.busy) { message(SHARE_BUSY); return }
         val expected = epoch
         runTask(task) { repo ->
             try { block(repo, runner) }
@@ -1131,8 +1146,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** « Synchroniser maintenant »: syncs [profileId] after the sync in progress, if any; [UiState.shares] shows the outcome. */
     fun syncShareNow(profileId: String) {
         if (shareRefused()) return
-        val sync = shareSync ?: return
-        shareScope?.launch { sync.syncNow(profileId) }
+        val sync = shareSync
+        val scope = shareScope
+        if (sync == null || scope == null) { message(SHARE_UNAVAILABLE); return }
+        scope.launch { sync.syncNow(profileId) }
     }
     /** Renames this phone in the share of [profileId] (at most 60 characters); the next sync publishes it. */
     fun renameShareDevice(profileId: String, name: String) = shareTask { _, runner ->
@@ -1160,6 +1177,56 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
         return true
     }
+    /**
+     * A code read by the scanner of « Rejoindre un partage »: an invitation goes to [UiState.invite]; anything else (a health card
+     * included) leaves the scanner open with the reason, and is never imported from there.
+     */
+    fun scannedShareQr(text: String): Boolean {
+        if (!text.startsWith(INVITE_PREFIX)) { message(NOT_AN_INVITE); return true }
+        return scannedInvite(text)
+    }
+    /**
+     * What the sharing pages show of the share of [profileId] (storage, folder, phone names), or null when it is not shared, its
+     * share cannot be read, or the vault is closed. Reads the vault off the main thread.
+     */
+    suspend fun shareDetails(profileId: String): ShareDetails? {
+        val repo = repository ?: return null
+        val share = (try { repo.shareView(profileId)?.share } catch (e: IllegalStateException) { null }) ?: return null
+        val target = share.target
+        val folder = target.transport == ShareFolder.TRANSPORT
+        val path = if (folder) folderLabel(Uri.parse(target.url)) else ShareLabels.folderName(target.url)
+        val short = if (folder) ShareLabels.treePath(target.url, volume = false) ?: path else ""
+        val meta = share.meta
+        return ShareDetails(
+            kind = ShareLabels.kind(target), storage = ShareLabels.storage(target, short), storageDetail = ShareLabels.storageDetail(target),
+            revokeHint = ShareLabels.revokeHint(target), folder = path, folderUri = if (folder) target.url else "",
+            deviceName = meta.devices[meta.device].orEmpty(), others = meta.devices.filterKeys { it != meta.device }.values.filter { it.isNotBlank() }.sorted(),
+            linkInvite = target.publicLink() != null,
+        )
+    }
+    /**
+     * The QR text that invites another phone into the share of [profileId] (mockup board PartageInvitation), or null when it is not
+     * shared. It holds the space key: the screen draws it and keeps it nowhere else (never in [UiState], a file or a message).
+     */
+    suspend fun shareInviteText(profileId: String): String? {
+        if (ui.value.demo) return null
+        val repo = repository ?: return null
+        val name = ui.value.snapshot.profiles.find { it.id == profileId }?.name ?: return null
+        val share = (try { repo.shareView(profileId)?.share } catch (e: IllegalStateException) { null }) ?: return null
+        return withContext(Dispatchers.Default) { share.invite(name).encode() }
+    }
+    /**
+     * The readable name of a folder picked with the Storage Access Framework: its path in the phone's storage (« Stockage
+     * interne/Syncthing/Carnet »), else the name its provider gives, else « Dossier choisi ».
+     */
+    suspend fun folderLabel(tree: Uri): String = ShareLabels.treePath(tree.toString()) ?: withContext(Dispatchers.IO) {
+        runCatching {
+            val doc = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+            context.contentResolver.query(doc, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
+    }?.takeIf { it.isNotBlank() } ?: "Dossier choisi"
     /** Drops the scanned invitation (the join screen was left). */
     fun dismissInvite() = mutableUi.update { it.copy(invite = null) }
     /**
@@ -1168,7 +1235,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * vault ends it. The login stays in this view model only.
      */
     fun nextcloudLogin(server: String) {
-        if (shareRefused() || repository == null) return
+        if (shareRefused()) return
+        if (repository == null) { message(SHARE_UNAVAILABLE); return }
         cancelNextcloudLogin()
         val expected = epoch
         nextcloudJob = viewModelScope.launch {
@@ -1220,6 +1288,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées."
         /** The start of every share invitation QR text, whatever its version ([ShareInvite.decode] tells them apart). */
         const val INVITE_PREFIX = "carnetsante-partage:"
+        const val NOT_AN_INVITE = "Ce QR code n'est pas une invitation Carnet Santé."
+        /** A sharing action while the vault is closing or not open yet. */
+        const val SHARE_UNAVAILABLE = "Le partage n'est pas disponible pour le moment : rouvrez le carnet, puis réessayez."
+        /** A sharing action while another task runs (an export, a save). */
+        const val SHARE_BUSY = "Une opération est en cours : réessayez quand elle sera terminée."
     }
     override fun onCleared() { master?.fill(0); super.onCleared() }
 }

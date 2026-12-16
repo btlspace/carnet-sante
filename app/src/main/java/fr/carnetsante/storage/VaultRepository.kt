@@ -25,7 +25,7 @@ import java.io.OutputStream
 class VaultRepository(private val context: Context, val root: File, master: ByteArray, val demo: Boolean = false) {
     companion object {
         /** The error of a shared profile whose `share` row cannot be read on this phone. */
-        const val UNREADABLE_SHARE = "Le partage de ce profil est illisible sur ce téléphone : quittez-le, puis rejoignez-le avec une nouvelle invitation."
+        const val UNREADABLE_SHARE = "Le partage de ce profil est illisible sur ce téléphone : quittez-le, supprimez la copie du profil sur ce téléphone, puis rejoignez le partage avec une nouvelle invitation."
     }
     private val dbKey = Crypto.derive(master, "database")
     private val fileKey = Crypto.derive(master, "documents")

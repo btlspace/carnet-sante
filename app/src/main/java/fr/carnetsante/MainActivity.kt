@@ -121,6 +121,9 @@ class MainActivity : FragmentActivity() {
                     systemFlow = true
                     runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
                         .onFailure { systemFlow = false; vm.message("Autorisez « Alarmes et rappels » pour Carnet Santé dans les réglages Android.") }
+                }, onSystemFlow = {
+                    // The folder picker of a share, or the browser of the Nextcloud sign-in, is about to cover the app.
+                    systemFlow = true
                 })
             }
         }

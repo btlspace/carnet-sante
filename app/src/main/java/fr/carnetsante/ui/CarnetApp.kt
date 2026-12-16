@@ -48,7 +48,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(
     vm: CarnetViewModel, onUnlock: () -> Unit, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
-    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit,
+    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
@@ -110,6 +110,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             if (person.isEmpty()) vm.consumeQuick() else if (person != ui.selectedProfile) vm.selectProfile(person)
         }
     }
+    // A share invitation read by the scanner of « Ajouter au carnet » is answered on Réglages › Partage du profil.
+    LaunchedEffect(ui.invite != null) { if (ui.invite != null) { profilePage = false; searching = false; settingsPage = true } }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -159,7 +161,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         }
         val adultSince = remember(ui.snapshot.profiles, ui.selectedProfile) { adultSince(ui.snapshot, ui.selectedProfile) }
         CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince) { Box(Modifier.padding(padding).fillMaxSize()) {
-            if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false })
+            if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false }, onSystemFlow = onSystemFlow)
             else if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
             } else if (profile == null) {
@@ -192,7 +194,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
-    if (ui.scanning) QrScannerDialog(ui, vm) { pick("qrimage") }
+    if (ui.scanning) QrScannerDialog(ui, vm, onPickImage = { pick("qrimage") })
     if (ui.qrSummary) QrSummaryDialog(ui, vm)
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir, qr = ui.previewQr) }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
@@ -217,7 +219,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder()) {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     LockFeature(Icons.Outlined.EnhancedEncryption, "Données chiffrées", "Rien ne quitte le téléphone sans votre accord.")
-                    LockFeature(Icons.Outlined.CloudOff, "Sans compte ni serveur", "Fonctionne entièrement hors ligne.")
+                    LockFeature(Icons.Outlined.CloudOff, "Sans compte à créer", "Hors ligne, sauf le partage d'un profil si vous l'activez.")
                     LockFeature(Icons.Outlined.Fingerprint, "Votre empreinte ou votre code", "Le déverrouillage Android ouvre tous les profils.")
                 }
             }

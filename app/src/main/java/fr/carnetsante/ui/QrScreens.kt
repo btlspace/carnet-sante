@@ -137,10 +137,15 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
 
 /**
  * « Scanner un QR code » (mockup board QrScanner): the camera, once allowed, reads QR codes with ZXing; « Choisir une
- * image » reads one in a picture ([onPickImage]). A code read as anything but health data leaves the scanner open with
- * the reason; the same code is not read again until another one is seen.
+ * image » reads one in a picture ([onPickImage], hidden when null). A code read as anything but health data leaves the scanner
+ * open with the reason; the same code is not read again until another one is seen. « Rejoindre un partage » (mockup board
+ * PartageRejoindre) reuses it with its own [title], [hint], [onScanned] (invitations only) and [onClose].
  */
-@Composable fun QrScannerDialog(ui: UiState, vm: CarnetViewModel, onPickImage: () -> Unit) {
+@Composable fun QrScannerDialog(
+    ui: UiState, vm: CarnetViewModel, onPickImage: (() -> Unit)?, title: String = "Scanner un QR code",
+    hint: String = "Certificat SMART Health Card ou QR code exporté par Carnet santé",
+    onScanned: (String) -> Boolean = vm::scannedQr, onClose: () -> Unit = vm::closeScanner,
+) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var refused by remember { mutableStateOf(false) }
@@ -149,14 +154,14 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
     var torch by remember { mutableStateOf(false) }
     var last by remember { mutableStateOf("") }
     // A code is remembered only once the view model has taken it: one seen while busy is tried again on the next frame.
-    val onText: (String) -> Unit = { text -> if (text != last && vm.scannedQr(text)) last = text }
-    Dialog(onDismissRequest = vm::closeScanner, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val onText: (String) -> Unit = { text -> if (text != last && onScanned(text)) last = text }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color(0xFF0F1A17))) {
             if (allowed) CameraPreview(torch, onText, Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = vm::closeScanner) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour", tint = Color.White) }
-                    Text("Scanner un QR code", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour", tint = Color.White) }
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f))
                     if (allowed) IconButton(onClick = { torch = !torch }) { Icon(if (torch) Icons.Outlined.FlashlightOff else Icons.Outlined.FlashlightOn, if (torch) "Éteindre la lampe" else "Allumer la lampe", tint = Color.White) }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -168,7 +173,7 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
                         else -> "Placez le QR code dans le cadre"
                     }
                     Text(help, style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center)
-                    Text("Certificat SMART Health Card ou QR code exporté par Carnet santé", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D4CF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                    Text(hint, style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D4CF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     ui.message?.let { m ->
                         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(top = 16.dp)) {
                             Text(m, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
@@ -176,7 +181,7 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = onPickImage, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                    if (onPickImage != null) OutlinedButton(onClick = onPickImage, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
                         Icon(Icons.Outlined.Image, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Choisir une image")
                     }
                     Text("Lu sur le téléphone, sans connexion. Rien n'est enregistré avant votre accord.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D4CF), textAlign = TextAlign.Center)

@@ -239,6 +239,19 @@ object FormGlyphs {
     val Drop: ImageVector by lazy { glyph("Drop") {
         path("M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z", fill = false, stroke = true)
     } }
+    // The three storages of a shared profile (mockup boards PartageStockage and PartageRejoindreAvance): Nextcloud, WebDAV, phone folder.
+    val Cloud: ImageVector by lazy { glyph("Cloud") {
+        path("M17.5 19H9a7 7 0 1 1 6.710-9h1.790a4.500 4.500 0 1 1 0 9Z", fill = false, stroke = true)
+    } }
+    val Server: ImageVector by lazy { glyph("Server") {
+        path("M5 3h14a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2z", fill = false, stroke = true)
+        path("M5 14h14a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2z", fill = false, stroke = true)
+        path("M7 6.500h.01", fill = false, stroke = true)
+        path("M7 17.500h.01", fill = false, stroke = true)
+    } }
+    val Folder: ImageVector by lazy { glyph("Folder") {
+        path("M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.900L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z", fill = false, stroke = true)
+    } }
 }
 
 private class FormGlyphScope(val builder: ImageVector.Builder) {
