@@ -21,8 +21,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import fr.carnetsante.*
@@ -42,8 +43,7 @@ import fr.carnetsante.core.*
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
-    var newAppointment by remember { mutableStateOf(false) }
-    var newPregnancy by remember { mutableStateOf(false) }
+    var choosingDirectory by remember { mutableStateOf(false) }
     var exportFormat by remember { mutableStateOf<String?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -63,7 +63,7 @@ import fr.carnetsante.core.*
             val filter = filterName?.let { Category.valueOf(it) }
             val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter) { historyOf(ui, filter) } else null
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
-                item("title") { ScreenTitle("Carnet de santé") }
+                item("title") { TabBand(bleed = 16.dp, top = 4.dp) { ScreenTitle("Carnet de santé") } }
                 item("view") {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         SegmentedButton(selected = !history, onClick = { history = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Résumé") }
@@ -71,19 +71,16 @@ import fr.carnetsante.core.*
                     }
                 }
                 if (timeline != null) historyItems(timeline, { filterName = it?.name }) { detailId = it }
-                else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { directoryName = it.name }) { detailId = it }
+                else summaryItems(ui, { categoryName = it.name }, { dossiers = true }, { choosingDirectory = true }) { vm.openQrSummary() }
             }
             // Above the title and the Résumé / Historique switch (2 items); the track stops above the « Ajouter » button.
             if (timeline != null) DateScrubber(listState, remember(timeline) { timeline.marks(lead = 2) }, Modifier.padding(bottom = 88.dp))
             HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
-    if (adding) AddRecordSheet(onDismiss = { adding = false }, onPdf = { adding = false; onPick("pdf") }, onCategory = { adding = false; newEntry = it },
-        onAppointment = { adding = false; newAppointment = true }, onScan = { adding = false; vm.openScanner() },
-        onPregnancy = if (pregnancyOffered(ui)) { { adding = false; newPregnancy = true } } else null)
-    if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
-    if (newAppointment) VaultEntryForm(null, ui, vm, onClose = { newAppointment = false }, initialCategory = Category.CONSULTATION,
-        initialInput = ClinicalInput(Category.CONSULTATION, "", LocalDate.now().plusDays(1).toString()), onAllowNotifications = onAllowNotifications)
+    // Rule 14: the same « Ajouter » sheet as on Accueil and Suivi.
+    if (adding) AddFlow(ui, vm, onPick, onAllowNotifications) { adding = false }
+    if (choosingDirectory) DirectoryChooser(ui.snapshot.isAnimal(ui.selectedProfile), onDismiss = { choosingDirectory = false }) { choosingDirectory = false; directoryName = it.name }
     newEntry?.let { c -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications) }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
     editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
@@ -105,85 +102,97 @@ internal fun boosterText(due: VaccineDue, today: LocalDate): String {
     }
 }
 
-private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: (DirectoryKind) -> Unit, onOpen: (String) -> Unit) {
+/**
+ * « Résumé » (mockup boards Carnet and CarnetVide): « L'essentiel » on three lines (label left, value right) with « Montrer à
+ * un soignant », then the twelve rubriques as tiles, three per row, each with its count and what needs attention (« 2 hors
+ * normes », « Stock bas »). An empty carnet keeps its tiles without counts, under one sentence (rule 46).
+ */
+private fun LazyListScope.summaryItems(ui: UiState, onCategory: (Category) -> Unit, onDossiers: () -> Unit, onDirectory: () -> Unit, onShow: () -> Unit) {
     item("essentials") {
         CarnetCard {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("L'ESSENTIEL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                Text("À montrer à un soignant", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("L'essentiel", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = onShow) { Text("Montrer à un soignant"); Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp)) }
             }
-            HealthData.essentialCategories.forEachIndexed { index, c ->
-                if (index > 0) RowDivider()
+            HealthData.essentialCategories.forEach { c ->
+                RowDivider()
                 EssentialRow(c, HealthData.current(ui.snapshot, ui.selectedProfile, c)) { onCategory(c) }
             }
         }
     }
-    HealthData.latestAbnormalReport(ui.snapshot, ui.selectedProfile)?.let { (report, abnormal) ->
-        item("alert") {
-            CarnetCard(onClick = { onOpen(report.id) }, color = MaterialTheme.colorScheme.errorContainer, border = false) {
-                ListRow(
-                    if (abnormal > 1) "$abnormal résultats hors normes" else "1 résultat hors normes", supporting = "${report.title} · ${day(report)}", chevron = true,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    leading = {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.error)
-                        }
-                    },
-                )
-            }
+    val today = LocalDate.now()
+    val counts = HealthData.browseCategories.associateWith { HealthData.records(ui.snapshot, ui.selectedProfile, it).size } +
+        listOf(Category.TREATMENT, Category.ALLERGY, Category.CONDITION).associateWith { HealthData.records(ui.snapshot, ui.selectedProfile, it).size }
+    val dossiers = ui.snapshot.dossiers.count { it.profileId == ui.selectedProfile }
+    val directory = Directory.cards(ui.snapshot, DirectoryKind.PRACTITIONER, ui.selectedProfile).size + Directory.cards(ui.snapshot, DirectoryKind.ORGANIZATION, ui.selectedProfile).size
+    val empty = counts.values.all { it == 0 } && dossiers == 0 && directory == 0
+    val abnormal = HealthData.latestAbnormalReport(ui.snapshot, ui.selectedProfile)?.second ?: 0
+    val lowStock = Directory.cards(ui.snapshot, DirectoryKind.MEDICATION, ui.selectedProfile).count { Directory.stock(it, today)?.low == true }
+    val others = HealthData.records(ui.snapshot, ui.selectedProfile, Category.OTHER).size
+    item("categories") {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionLabel("Rubriques")
+            if (empty) Text("Tout est vide pour l'instant. Touchez une rubrique pour y ajouter un premier élément, ou « Ajouter ».",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
-    item("categories") { SectionLabel("Rubriques") }
-    val others = HealthData.records(ui.snapshot, ui.selectedProfile, Category.OTHER).isNotEmpty()
-    items((HealthData.browseCategories + if (others) listOf(Category.OTHER) else emptyList()).chunked(2), key = { it.first().name }) { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            pair.forEach { c -> CategoryTile(c, HealthData.records(ui.snapshot, ui.selectedProfile, c), Modifier.weight(1f)) { onCategory(c) } }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
+    val animal = ui.snapshot.isAnimal(ui.selectedProfile)
+    val tiles: List<RubricTile> = listOf(Category.CONSULTATION, Category.PRESCRIPTION, Category.LAB, Category.EXAM, Category.VACCINE, Category.ALLERGY,
+        Category.TREATMENT, Category.CONDITION, Category.FAMILY, Category.DOCUMENT).map { c ->
+        RubricTile(c.name, c.label, c.icon, { c.tone() }, counts[c] ?: 0, when {
+            c == Category.LAB && abnormal > 0 -> "$abnormal hors norme${if (abnormal > 1) "s" else ""}"
+            c == Category.TREATMENT && lowStock > 0 -> if (lowStock > 1) "$lowStock stocks bas" else "Stock bas"
+            else -> null
+        }) { onCategory(c) }
+    } + RubricTile("dossiers", "Dossiers", Icons.Outlined.Folder, { Tint.BLUE.tone() }, dossiers, null, onDossiers) +
+        RubricTile("directory", if (animal) "Vétérinaires et lieux" else "Soignants et lieux", DirectoryKind.PRACTITIONER.icon, { DirectoryKind.PRACTITIONER.tone() }, directory, null, onDirectory) +
+        (if (others > 0) listOf(RubricTile(Category.OTHER.name, Category.OTHER.label, Category.OTHER.icon, { Category.OTHER.tone() }, others, null) { onCategory(Category.OTHER) }) else emptyList())
+    items(tiles.chunked(3), key = { "r-" + it.first().key }) { line ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            line.forEach { tile -> RubricTileCard(tile, showCount = !empty, Modifier.weight(1f).fillMaxHeight()) }
+            repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    item("dossiers-label") { SectionLabel("Dossiers de suivi") }
-    item("dossiers") {
-        val scheme = MaterialTheme.colorScheme
-        CarnetCard { ListRow("Dossiers de suivi", supporting = count(ui.snapshot.dossiers.count { it.profileId == ui.selectedProfile }, "dossier", "dossiers"), onClick = onDossiers, leading = { IconBadge(Icons.Outlined.FolderOpen, Tone(scheme.tertiaryContainer, scheme.onTertiaryContainer)) }) }
-    }
-    item("directory-label") { SectionLabel("Répertoire") }
-    item("directory") { DirectoryEntryCard(ui, onDirectory) }
 }
 
-/** One line of "L'essentiel": what is current in a category, or that nothing is recorded. Always opens the category. */
+/** One rubrique of the Résumé: its words, its badge, its count and what needs attention, and where it leads. */
+private class RubricTile(val key: String, val label: String, val icon: ImageVector, val tone: @Composable () -> Tone, val count: Int, val flag: String?, val onClick: () -> Unit)
+
+/** A rubrique tile: badge top left (tinted while empty, rule 46), count top right, the label, then an alert tag. */
+@Composable private fun RubricTileCard(tile: RubricTile, showCount: Boolean, modifier: Modifier) {
+    val empty = tile.count == 0
+    val tone = tile.tone()
+    CarnetCard(modifier, onClick = tile.onClick) {
+        Column(Modifier.fillMaxSize().heightIn(min = 100.dp).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                IconBadge(tile.icon, if (empty && showCount) tone.copy(vivid = tone.container, onVivid = tone.content) else tone)
+                Spacer(Modifier.weight(1f))
+                if (showCount && !empty) Text(tile.count.toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            MiddleText(tile.label, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            tile.flag?.let { StatusTag(it, TagTone.ALERT) }
+        }
+    }
+}
+
+/** One line of « L'essentiel » (mockup board Carnet): the rubrique on the left, what is current on the right, or that nothing is recorded, in words (rule 46). */
 @Composable private fun EssentialRow(category: Category, current: List<Entry>, onClick: () -> Unit) {
-    val severe = category == Category.ALLERGY && current.any { Clinical.details(it)["criticality"] == "high" }
-    val scheme = MaterialTheme.colorScheme
-    val tone = if (severe) Tone(scheme.errorContainer, scheme.error) else Tone(scheme.surfaceContainerHigh, scheme.primary)
-    val (heading, none) = when (category) {
-        Category.ALLERGY -> (if (current.size > 1) "Allergies" else "Allergie") to "Aucune allergie enregistrée"
-        Category.TREATMENT -> (if (current.size > 1) "Traitements en cours" else "Traitement en cours") to "Aucun traitement en cours"
-        else -> (if (current.size > 1) "Antécédents actuels" else "Antécédent actuel") to "Aucun antécédent actuel"
+    val severe = current.filter { category == Category.ALLERGY && Clinical.details(it)["criticality"] == "high" }
+    val none = when (category) {
+        Category.ALLERGY -> "Aucune allergie enregistrée"
+        Category.TREATMENT -> "Aucun traitement en cours"
+        else -> "Aucun antécédent actuel"
     }
-    // Under « gravité élevée » only the severe allergies are named; the others are counted.
-    val named = if (severe) current.filter { Clinical.details(it)["criticality"] == "high" } else current
-    val others = current.size - named.size
-    val detail = when {
-        severe -> "gravité élevée" + if (others > 0) " · $others autre${if (others > 1) "s" else ""}" else ""
-        category == Category.TREATMENT && current.size == 1 -> Clinical.details(current.single()).let { d -> listOfNotNull(d["dose"], d["frequency"]).filter { it.isNotBlank() }.joinToString(" · ") }
-        else -> ""
-    }
-    if (current.isEmpty()) ListRow(none, overline = category.label, onClick = onClick, strong = false, leading = { IconBadge(category.icon, tone) })
-    else ListRow(
-        named.take(3).joinToString(", ") { it.title } + if (named.size > 3) "…" else "", onClick = onClick,
-        overline = listOf(heading, detail).filter { it.isNotBlank() }.joinToString(" · "), leading = { IconBadge(category.icon, tone) },
-    )
-}
-
-@Composable private fun CategoryTile(category: Category, records: List<Entry>, modifier: Modifier, onClick: () -> Unit) {
-    val empty = records.isEmpty()
-    CarnetCard(modifier, onClick = onClick, color = if (empty) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(category.icon, null, tint = if (empty) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
-                MiddleText(category.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                MiddleText(if (empty) "Aucun élément" else "${records.size} · ${day(records.first())}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
+    val label = when (category) { Category.ALLERGY -> "Allergies"; Category.TREATMENT -> "Traitements"; else -> "Antécédents" }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(92.dp))
+        if (current.isEmpty()) Text(none, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(current.take(3).joinToString(", ") { it.title } + if (current.size > 3) "…" else "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f, fill = false))
+            // Rule 1: a severe allergy says so in rust.
+            if (severe.isNotEmpty()) StatusTag("Gravité élevée", TagTone.ALERT)
         }
     }
 }
@@ -493,70 +502,19 @@ private fun emptyText(category: Category) = when (category) {
     else -> "Rien dans cette rubrique pour l'instant."
 }
 
-/** What can be added to the record: a PDF, then each category. Without [showPdf], for Accueil, neither the PDF card nor the sentence about measures. */
+/** « Soignants et lieux »: the practitioners or the facilities of the répertoire, shared by the family (or by the animals). */
 @OptIn(ExperimentalMaterial3Api::class)
-/**
- * « Ajouter au carnet »: a PDF, a QR code to scan ([onScan]), an upcoming appointment ([onAppointment], a consultation dated
- * ahead), a pregnancy to follow ([onPregnancy], given only for a profile that can have one and has none going on), or a record of a category.
- */
-@Composable internal fun AddRecordSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onCategory: (Category) -> Unit, showPdf: Boolean = true, onAppointment: (() -> Unit)? = null,
-    onScan: (() -> Unit)? = null, onPregnancy: (() -> Unit)? = null) {
-    // Opened whole and scrollable: half open, its last rows sat under the system's navigation bar and could not be reached.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Ajouter au carnet", style = MaterialTheme.typography.titleLarge)
-            // With the scanner (mockup board AjouterQr), the PDF and the QR code side by side, each icon above its words.
-            if (showPdf && onScan != null) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(Triple(Icons.Outlined.UploadFile, "Importer un PDF", "Compte rendu, ordonnance, résultats") to onPdf,
-                    Triple(Icons.Outlined.QrCodeScanner, "Scanner un QR code", "Certificat de vaccination, résumé de santé") to onScan).forEach { (texts, action) ->
-                    CarnetCard(Modifier.weight(1f).fillMaxHeight(), onClick = action, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(texts.first, null, Modifier.size(32.dp))
-                            Text(texts.second, style = MaterialTheme.typography.titleMedium)
-                            Text(texts.third, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            } else if (showPdf) CarnetCard(onClick = onPdf, color = MaterialTheme.colorScheme.primaryContainer, border = false) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(Icons.Outlined.UploadFile, null, Modifier.size(32.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Importer un PDF", style = MaterialTheme.typography.titleMedium)
-                        Text("Compte rendu, ordonnance, résultats d'analyses…", style = MaterialTheme.typography.bodySmall)
-                    }
+@Composable private fun DirectoryChooser(animal: Boolean, onDismiss: () -> Unit, onKind: (DirectoryKind) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (animal) "Vétérinaires et lieux" else "Soignants et lieux", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
+            // The medications' directory stays reachable here too: it is its only route from the Carnet.
+            CarnetCard {
+                listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION, DirectoryKind.MEDICATION).forEachIndexed { index, kind ->
+                    if (index > 0) RowDivider()
+                    ListRow(kind.plural(animal), chevron = true, onClick = { onKind(kind) }, leading = { IconBadge(kind.icon, kind.tone()) })
                 }
             }
-            if (onAppointment != null) CarnetCard(onClick = onAppointment) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconBadge(Icons.Outlined.EventAvailable, Category.CONSULTATION.tone(), 36.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("Rendez-vous à venir", style = MaterialTheme.typography.bodyLarge)
-                        Text("Pour le préparer et l'ajouter à l'agenda", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (onPregnancy != null) CarnetCard(onClick = onPregnancy) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconBadge(Icons.Outlined.FavoriteBorder, Category.CONDITION.tone(), 36.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("Grossesse", style = MaterialTheme.typography.bodyLarge)
-                        Text("Pour suivre le terme et les étapes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            HealthData.addableCategories.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { c ->
-                        CarnetCard(Modifier.weight(1f), onClick = { onCategory(c) }) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                CategoryBadge(c, 36.dp); Text(c.addLabel, style = MaterialTheme.typography.bodyLarge)
-                            }
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-            if (showPdf) Text("Les mesures (tension, glycémie…) se saisissent dans l'onglet Suivi, le poids et la taille dans votre profil (touchez votre nom en haut de l'écran, puis Voir le profil).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

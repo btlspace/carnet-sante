@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -28,8 +29,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
@@ -105,13 +110,18 @@ import java.time.LocalTime
                             if (back) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") else Icon(Icons.Outlined.Close, "Fermer")
                         }
                     },
-                    actions = {
-                        actions()
-                        if (confirmLabel != null) Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled, modifier = Modifier.padding(start = 4.dp, end = 12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
-                            Text(confirmLabel)
-                        }
-                    },
+                    actions = { actions() },
                 )
+            },
+            // Rule 10: « Enregistrer » at the bottom, the full width, always visible above the keyboard; nothing right of the title.
+            bottomBar = {
+                if (confirmLabel != null) Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 3.dp) {
+                    Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).imePadding()
+                            .fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp)) {
+                        Text(confirmLabel, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -420,8 +430,8 @@ fun initials(name: String): String =
         else Text(initials(name), color = content, style = if (size >= 56.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     }
 }
-/** The avatar of [profile]: its icon, or its initials. */
-@Composable fun ProfileAvatar(profile: Profile, size: Dp = 40.dp) = ProfileAvatar(profile.name, size, icon = profile.icon)
+/** The avatar of [profile]: an animal's line icon, or the initials (rule 9). */
+@Composable fun ProfileAvatar(profile: Profile, size: Dp = 40.dp) = ProfileBadge(profile, size)
 
 /** Titled group of settings or details. */
 @Composable fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -517,11 +527,29 @@ fun initials(name: String): String =
     }
 }
 
+/**
+ * The lower part of the green band of a tab (rule 43): the first item of the tab's list, under the bar of the same
+ * green, so the two read as one band with a round bottom that scrolls away with the title. It spreads over the list's
+ * side padding ([bleed]) and its top padding ([top]). Text in it is white, secondary text [tabBandMuted].
+ */
+@Composable fun TabBand(bleed: Dp, top: Dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.layout { measurable, constraints ->
+            val side = bleed.roundToPx(); val up = top.roundToPx()
+            val width = constraints.maxWidth + side * 2
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(constraints.maxWidth, (placeable.height - up).coerceAtLeast(0)) { placeable.place(-side, -up) }
+        }.background(tabBandColor(), RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).padding(start = bleed + 4.dp, end = bleed, top = top + 4.dp, bottom = 20.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides Color.White, LocalOnBand provides true) { content() }
+    }
+}
+
 @Composable fun ScreenTitle(title: String, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = mutedInk()) }
         }
         actions()
     }
@@ -534,9 +562,23 @@ fun initials(name: String): String =
     }
 }
 
+/** The badge of a category, of a measure or of an action (rule 43): a full disc in the vivid tone under a light glyph, never running text. */
 @Composable fun IconBadge(icon: ImageVector, tone: Tone, size: Dp = 40.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(tone.container), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(size * 0.55f), tint = tone.content)
+    Box(Modifier.size(size).clip(CircleShape).background(tone.vivid), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(size * 0.55f), tint = tone.onVivid)
+    }
+}
+
+/**
+ * The badge of what is still to do (rule 44, an appointment to book): an empty disc with a dashed outline and its glyph
+ * in [color], never the full disc of what is done.
+ */
+@Composable fun DashedBadge(icon: ImageVector, color: Color, size: Dp = 40.dp) {
+    Box(Modifier.size(size).background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape).drawBehind {
+        val stroke = 2.dp.toPx()
+        drawCircle(color, radius = (this.size.minDimension - stroke) / 2, style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+    }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(size * 0.5f), tint = color)
     }
 }
 

@@ -74,10 +74,11 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
  * of [points] when there are two of them.
  */
 @Composable internal fun TrendCard(title: String, value: String, supporting: String?, icon: ImageVector, tone: Tone, points: List<Pair<LocalDate, List<Double>>>,
-                                   empty: Boolean = false, under: String? = null, chart: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+                                   empty: Boolean = false, under: String? = null, chart: (@Composable () -> Unit)? = null, onNote: (() -> Unit)? = null, onClick: () -> Unit) {
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            IconBadge(icon, tone)
+            // Rule 46: a tinted badge for a card still empty, a full one for a card that has data.
+            IconBadge(icon, if (empty) tone.copy(vivid = tone.container, onVivid = tone.content) else tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // Mockup « Suivi »: the label and its period on one line (« Tension · hier »), the value under it.
                 MiddleText(listOfNotNull(title, supporting?.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -86,8 +87,10 @@ private fun latest(type: String?, list: List<Entry>, points: List<Pair<LocalDate
                 else Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 under?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (chart != null) chart() else if (points.size > 1) Sparkline(points, Modifier.width(76.dp).height(28.dp), color = tone.content)
-            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (chart != null) chart() else if (points.size > 1) Sparkline(points, Modifier.width(76.dp).height(28.dp), color = tone.line)
+            // An empty daily card says what to do (mockup board SuiviVide): « Noter » instead of the chevron.
+            if (empty && onNote != null) OutlinedButton(onClick = onNote, modifier = Modifier.heightIn(min = 40.dp), contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Noter") }
+            else Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

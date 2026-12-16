@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,11 +53,11 @@ import fr.carnetsante.core.Vocabulary
     else Surface(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = color, border = stroke) { Column(content = content) }
 }
 
-/** Heading above a group: sentence case, 15 / 700, secondary ink, never spaced capitals (mockup « Système », rule 23). */
-@Composable fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+/** Heading above a group: sentence case, 15 / 700, never spaced capitals (mockup « Système », rule 23); in ink on the light ground so the page reads in sections (rule 43), in secondary ink in the dark theme. */
+@Composable fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     Text(
         text, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
+        color = color.takeOrElse { if (LocalDarkTheme.current) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface }, modifier = modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
     )
 }
 
@@ -104,7 +105,8 @@ import fr.carnetsante.core.Vocabulary
         color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
 }
 
-enum class TagTone { CRITICAL, ALERT, ACTIVE, NEUTRAL }
+/** [DONE] and [SKIPPED] are the two results of an action (rule 44): green and grey, each with its own icon. */
+enum class TagTone { CRITICAL, ALERT, ACTIVE, NEUTRAL, DONE, SKIPPED }
 
 /** Status pill: a word, and an icon when the status matters, so the meaning never rests on colour alone. [description], when given, is read instead of the short visible word. */
 @Composable fun StatusTag(text: String, tone: TagTone = TagTone.NEUTRAL, icon: ImageVector? = null, modifier: Modifier = Modifier, description: String? = null) {
@@ -114,6 +116,8 @@ enum class TagTone { CRITICAL, ALERT, ACTIVE, NEUTRAL }
         TagTone.ALERT -> scheme.errorContainer to scheme.onErrorContainer
         TagTone.ACTIVE -> scheme.secondaryContainer to scheme.onSecondaryContainer
         TagTone.NEUTRAL -> scheme.surfaceContainerHigh to scheme.onSurface
+        TagTone.DONE -> Tint.GREEN.tone().let { it.container to it.content }
+        TagTone.SKIPPED -> Tint.GREY.tone().let { it.container to it.content }
     }
     Surface(color = container, contentColor = content, shape = CircleShape, modifier = if (description != null) modifier.clearAndSetSemantics { contentDescription = description } else modifier) {
         Row(Modifier.padding(start = if (icon != null) 6.dp else 10.dp, end = 10.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

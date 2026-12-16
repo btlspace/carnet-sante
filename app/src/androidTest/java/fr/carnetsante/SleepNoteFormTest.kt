@@ -15,6 +15,7 @@ class SleepNoteFormTest {
         var saved: ClinicalInput? = null
         compose.setContent { CarnetTheme { SleepNoteForm(null, LocalDate.parse("2026-12-01"), null, noteFor = { null }, onDismiss = {}, onSave = { saved = it }) } }
         compose.onNodeWithText("Bonne").performScrollTo().performClick()
+        compose.onNodeWithText("Plus de détails").performScrollTo().performClick()
         compose.onNodeWithText("Notes").performScrollTo().performTextInput("Endormi vite")
         compose.onNodeWithText("Enregistrer").performClick()
         compose.runOnIdle {

@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -54,7 +55,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
     // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
-    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
+    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.importFailure == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
     val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage", "paperpdf", "paperphotos")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
     var quittingDemo by remember { mutableStateOf(false) }
@@ -121,12 +122,15 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         snackbar.showSnackbar(Confirmation(notice))
         vm.notice(null)
     }
+    // The home of a tab wears the green band (rule 43): the bar and what sits under it, down to the title in the tab's list.
+    val band = profile != null && !page && !searching && bar.page == null
+    DisposableEffect(band) { bandUnderStatusBar.value = band; onDispose { bandUnderStatusBar.value = false } }
     // The one top bar: the tab's home, or the last page opened (SubHeader registers it through LocalShellBar).
     CompositionLocalProvider(LocalShellBar provides bar, LocalPicker provides pick, LocalDemoRefusal provides if (ui.demo) vm::message else null) { Scaffold(
         topBar = {
-            Column {
+            Column(if (band) Modifier.background(tabBandColor()) else Modifier) { CompositionLocalProvider(LocalOnBand provides band) {
                 ShellTopBar(
-                    bar,
+                    bar, band,
                     home = {
                         if (profile != null) ProfileSwitcher(profile) { profileSheet = true }
                         else Text("Carnet Santé", fontWeight = FontWeight.SemiBold)
@@ -140,12 +144,16 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 if (ui.demo) DemoBanner(ui.busy) { quittingDemo = true }
                 TaskBanner(ui.busy, ui.task)
                 if (ui.syncing) SyncBanner(ui.syncStep)
-            }
+            } }
         },
         bottomBar = {
             if (!page) NavigationBar {
                 tabs.forEachIndexed { index, item ->
-                    NavigationBarItem(selected = ShellTabs.valid(tab) == index, onClick = { tab = index; searching = false }, icon = { Icon(item.icon, null) }, label = { Text(item.title) })
+                    val on = ShellTabs.valid(tab) == index
+                    // Rule 43: the tab shown wears a full green pill under a light icon, and its name in bold.
+                    NavigationBarItem(selected = on, onClick = { tab = index; searching = false }, icon = { Icon(item.icon, null) },
+                        label = { Text(item.title, fontWeight = if (on) FontWeight.Bold else null) },
+                        colors = MaterialTheme.colorScheme.let { NavigationBarItemDefaults.colors(indicatorColor = it.primary, selectedIconColor = it.onPrimary, selectedTextColor = it.onPrimaryContainer) })
                 }
             }
         },
@@ -176,8 +184,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
                 else tabStates.SaveableStateProvider(tabKey) { Entering(Modifier.fillMaxSize()) {
                     when (ShellTabs.valid(tab)) {
-                        ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING })
-                        ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null })
+                        // Health Connect is set in Réglages (mockup): « Relier Health Connect » of an empty tab opens them.
+                        ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING },
+                            onConnectHealth = { settingsPage = true })
+                        ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null },
+                            onPick = pick, onConnectHealth = { settingsPage = true })
                         else -> RecordsScreen(ui, vm, pick, onAllowNotifications)
                     }
                 } }
@@ -191,6 +202,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         onSettings = { profileSheet = false; searching = false; profilePage = false; settingsPage = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
+    ui.importFailure?.let { failure -> ImportErrorScreen(failure, vm::dismissImportFailure) { vm.dismissImportFailure(); pick("pdf") } }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     if (ui.scanning) QrScannerDialog(ui, vm) { pick("qrimage") }
     if (ui.qrSummary) QrSummaryDialog(ui, vm)
@@ -249,7 +261,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) {
             MiddleText(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = mutedInk())
         }
         Icon(Icons.Outlined.ExpandMore, null)
     }
@@ -398,6 +410,7 @@ private const val RECENT_INTAKES = 5
         if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner.takeUnless { prescribed.isNotEmpty() }.orEmpty(),
             onPractitioner = practitionerCard?.takeUnless { prescribed.isNotEmpty() }?.let { c -> { opened = c } },
             pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0,
+            dashed = toBook,
             kind = if (toBook) Appointments.deadlineText(Appointments.deadline(entry), today)
                 else if (upcoming) "Rendez-vous · ${Appointments.inDays(Appointments.daysUntil(entry, today, zone))}" else entry.category.addLabel,
             dateText = if (toBook || entry.category == Category.FAMILY) "Noté le ${Dates.display(entry.date, short = true)}" else Dates.display(entry.date, short = true),
@@ -604,9 +617,9 @@ private const val RECENT_INTAKES = 5
 @Composable fun SyncBanner(step: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = if (LocalOnBand.current) Color.White else ProgressIndicatorDefaults.circularColor)
         MiddleText(if (step.isEmpty()) "Synchronisation Health Connect…" else "Synchronisation Health Connect · $step",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            style = MaterialTheme.typography.bodySmall, color = mutedInk(), maxLines = 1)
     }
 }
 
@@ -635,12 +648,15 @@ private class Confirmation(override val message: String) : SnackbarVisuals {
 @Composable fun TaskBanner(busy: Boolean, task: String) {
     val named by produceState(false, busy) { value = false; if (busy) { kotlinx.coroutines.delay(400); value = true } }
     Column {
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+        // On the band of a tab, the progress is white on a veil of white.
+        if (!busy) Spacer(Modifier.height(4.dp))
+        else if (LocalOnBand.current) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f))
+        else LinearProgressIndicator(Modifier.fillMaxWidth())
         AnimatedVisibility(busy && named, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                MiddleText(task.ifEmpty { "Un instant…" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = if (LocalOnBand.current) Color.White else ProgressIndicatorDefaults.circularColor)
+                MiddleText(task.ifEmpty { "Un instant…" }, style = MaterialTheme.typography.bodySmall, color = mutedInk(), maxLines = 1)
             }
         }
     }

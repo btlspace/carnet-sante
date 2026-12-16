@@ -54,8 +54,8 @@ object FormTiles {
 
     /** « Pris » (date known) or « À prendre » (date to fix) of an appointment form. */
     val booking = listOf(
-        TileOption("booked", "Pris", FormGlyphs.CalendarCheck, Tint.TEAL, "date connue"),
-        TileOption("toBook", "À prendre", FormGlyphs.Phone, Tint.AMBER, "date à fixer"),
+        TileOption("booked", "Pris", FormGlyphs.CalendarCheck, Tint.AMBER, "date connue"),
+        TileOption("toBook", "À prendre", FormGlyphs.Phone, Tint.AMBER, "date à fixer", dashed = true),
     )
 
     val practitionerKinds = listOf(TileOption("practitioner", "Soignant", FormGlyphs.Stethoscope, Tint.TEAL), TileOption("organization", "Établissement", FormGlyphs.Building, Tint.BLUE))
@@ -70,9 +70,10 @@ object FormTiles {
     }
     val babies = listOf(TileOption("1", "1", FormGlyphs.Baby1, Tint.TEAL), TileOption("2", "2", FormGlyphs.Baby2, Tint.TEAL), TileOption("3", "3 ou plus", FormGlyphs.Baby3, Tint.TEAL))
 
-    /** The five faces of the quality of a night, all in the violet of sleep. */
+    /** The five faces of the quality of a night: the mood scale, from red to teal (rule 43, R31), not the violet of sleep. */
     fun sleepQualities(options: List<Option>) = options.mapIndexed { i, o ->
-        TileOption(o.code, o.label, listOf(FormGlyphs.Face1, FormGlyphs.Face2, FormGlyphs.Face3, FormGlyphs.Face4, FormGlyphs.Face5)[i.coerceIn(0, 4)], Tint.VIOLET)
+        TileOption(o.code, o.label, listOf(FormGlyphs.Face1, FormGlyphs.Face2, FormGlyphs.Face3, FormGlyphs.Face4, FormGlyphs.Face5)[i.coerceIn(0, 4)], Tint.VIOLET,
+            scale = i.coerceIn(0, 4) + 1)
     }
 
     /** « Maintenant » (with the time [now]) or « Plus tôt » of an intake. */

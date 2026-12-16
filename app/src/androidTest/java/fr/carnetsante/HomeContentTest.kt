@@ -23,6 +23,7 @@ class HomeContentTest {
         onNightNote = { calls += "night" }, onAddIntake = { calls += "intake" }, onAddMeasure = { calls += "measure" }, onAddDocument = { calls += "document" },
         onAddOther = { calls += "other" }, onTile = { calls += "tile:$it" }, onAllTracking = { calls += "tracking" },
         onMoodDetails = { calls += "details" }, onAddAppointment = { calls += "appointment" },
+        onStartTreatment = { calls += "treatment" }, onConnectHealth = { calls += "health" },
     )
 
     private fun model(alerts: List<HomeAlert> = emptyList(), doses: List<Dose> = emptyList(), tiles: List<HomeTile> = emptyList(), now: ZonedDateTime = ZonedDateTime.now(),
@@ -63,12 +64,11 @@ class HomeContentTest {
         compose.runOnIdle { assertEquals(listOf("open:g"), calls) }
     }
 
-    /** Without appointment, « À venir » is only its « + Rendez-vous », which opens the form. */
-    @Test fun noAppointmentOnlyTheAction() {
+    /** Without appointment, « À venir » is absent (rules 22 and 46): an appointment is added by « Ajouter ». */
+    @Test fun noAppointmentHidesTheSection() {
         show(model())
-        compose.onNodeWithText("À venir", ignoreCase = true).assertExists()
-        compose.onNodeWithText("Rendez-vous").performClick()
-        compose.runOnIdle { assertEquals(listOf("appointment"), calls) }
+        compose.onNodeWithText("À venir", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Rendez-vous").assertDoesNotExist()
     }
 
     /** An appointment to book reads its deadline, late once passed. */
@@ -82,19 +82,37 @@ class HomeContentTest {
         compose.runOnIdle { assertEquals(listOf("open:b"), calls) }
     }
 
-    @Test fun emptyProfileShowsOnlyGreetingTodayAndAdd() {
+    @Test fun quietProfileShowsOnlyGreetingAndToday() {
         show(model())
         compose.onNodeWithText("Bonjour Sam").assertExists()
         compose.onNodeWithText("Comment allez-vous aujourd'hui ?").assertExists()
-        compose.onNodeWithText("Prise").assertExists()
+        compose.onNodeWithText("Noter une prise").assertExists()
+        compose.onNodeWithText("Un médicament pris aujourd'hui").assertExists()
         compose.onNodeWithText("À surveiller", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithText("En un coup d'œil", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Pour commencer", ignoreCase = true).assertDoesNotExist()
+    }
+
+    /** Rule 46 (mockup board AccueilVide): an empty carnet offers three first steps. */
+    @Test fun emptyCarnetOffersFirstSteps() {
+        show(model().copy(empty = true))
+        compose.onNodeWithText("Pour commencer", ignoreCase = true).performScrollTo().assertExists()
+        compose.onNodeWithText("Ajouter un traitement").performScrollTo().performClick()
+        compose.onNodeWithText("Importer un document").performScrollTo().performClick()
+        compose.onNodeWithText("Relier Health Connect").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("treatment", "document", "health"), calls) }
+    }
+
+    /** An animal's empty carnet has no Health Connect step. */
+    @Test fun emptyAnimalCarnetHasNoHealthConnect() {
+        show(model(showMood = false, showNight = false).copy(empty = true, animal = true))
+        compose.onNodeWithText("Ajouter un traitement").performScrollTo().assertExists()
+        compose.onNodeWithText("Relier Health Connect").assertDoesNotExist()
     }
 
     /** Rule 35: one row « Noter une prise » names the usual medications and opens the intake form. */
     @Test fun noteAnIntakeRowNamesTheUsualMedications() {
         show(model().copy(quickIntakes = listOf("Doliprane 1000 mg", "Spasfon")))
-        compose.onNodeWithText("Doliprane 1000 mg, Spasfon").assertExists()
+        compose.onNodeWithText("Doliprane 1000 mg, Spasfon ou un autre").assertExists()
         compose.onNodeWithText("Noter une prise").performClick()
         compose.runOnIdle { assertEquals(listOf("intake"), calls) }
     }
@@ -151,10 +169,11 @@ class HomeContentTest {
         compose.onNodeWithText("Voir les", substring = true).assertDoesNotExist()
     }
 
-    @Test fun hiddenMoodAndNightWithoutDosesHidesToday() {
+    /** Without mood nor night (an animal), « Aujourd'hui » keeps « Noter une prise ». */
+    @Test fun hiddenMoodAndNightKeepsNoteAnIntake() {
         show(model(showMood = false, showNight = false))
-        compose.onNodeWithText("Aujourd'hui", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithText("Prise").assertExists()
+        compose.onNodeWithText("Comment allez-vous aujourd'hui ?").assertDoesNotExist()
+        compose.onNodeWithText("Noter une prise").assertExists()
     }
 
     @Test fun nightRowWithoutNoteAsksForOne() {
@@ -163,18 +182,12 @@ class HomeContentTest {
         compose.runOnIdle { assertEquals(listOf("night"), calls) }
     }
 
-    @Test fun addButtonsCallBack() {
-        show(model(showMood = false, showNight = false))
-        listOf("Prise", "Mesure", "Document", "Autre").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
-        compose.runOnIdle { assertEquals(listOf("intake", "measure", "document", "other"), calls) }
-    }
-
-    @Test fun tileOpensItsSeries() {
-        val today = LocalDate.now()
-        val tile = HomeTile("BloodPressure", "125/80 mmHg", "Aujourd'hui", listOf(today.minusDays(1) to listOf(124.0, 79.0), today to listOf(125.0, 80.0)))
-        show(model(tiles = listOf(tile), showMood = false, showNight = false))
-        compose.onNodeWithContentDescription("${HealthData.label("BloodPressure")}, 125/80 mmHg, Aujourd'hui").performClick()
-        compose.onNodeWithText("Tout le suivi").performClick()
-        compose.runOnIdle { assertEquals(listOf("tile:BloodPressure", "tracking"), calls) }
+    /** The band says how many points need attention (mockup board Accueil); the backup advice is a neutral card apart, not one of them. */
+    @Test fun alertPillCountsHealthPointsOnly() {
+        show(model(alerts = listOf(lowStock("Lévothyrox"), HomeAlert.Backup(BackupAdvice.SUGGEST)), showMood = false, showNight = false))
+        compose.onNodeWithText("1 point à surveiller").assertExists()
+        compose.onNodeWithText("Sauvegarder").performScrollTo().performClick()
+        compose.onNodeWithText("Plus tard").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("alert", "later"), calls) }
     }
 }

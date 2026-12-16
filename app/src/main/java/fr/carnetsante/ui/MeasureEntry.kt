@@ -51,7 +51,7 @@ object MeasureEntry {
         val v = number(a) ?: return "Valeur numérique attendue (par exemple ${example(type)})."
         val low = lowest[type]
         if (type == "BloodPressure") {
-            val d = number(b) ?: return "Indiquez les deux valeurs de la tension, par exemple 125 et 80."
+            val d = number(b) ?: return if (b.isBlank()) "Il manque le second chiffre, par exemple 80." else "Le second chiffre doit être un nombre, par exemple 80."
             if (v < low!! || v > m.max || d < LOWEST_DIASTOLIC || d > m.max) return "Tension attendue en ${MeasureUnits.pressure.label}, par exemple ${MeasureUnits.pressure.example}."
             if (d >= v) return "La systolique (le premier chiffre) doit être plus grande que la diastolique."
             return null
@@ -60,6 +60,20 @@ object MeasureEntry {
         if (type == "Weight" && adult && v < ADULT_WEIGHT) return "Poids d'un adulte : au moins ${HealthData.number(ADULT_WEIGHT)} kg. Vérifiez la valeur saisie."
         if (low != null && (v < low || v > m.max)) return "${m.label} : valeur attendue entre ${HealthData.number(MeasureUnits.shown(type, low))} et ${HealthData.number(MeasureUnits.shown(type, m.max))} ${MeasureUnits.unit(type, m.unit)}."
         return null
+    }
+
+    /**
+     * Which of the two blood pressure fields an error of [check] concerns (rule 48: the error sits under its field and
+     * that field is outlined): the first one when it is empty or not a number, else the second one when it is, else both.
+     */
+    fun wrongFields(type: String, value: String, second: String): Pair<Boolean, Boolean> {
+        if (type != "BloodPressure") return true to false
+        val (a, b) = normalized(type, value, second)
+        return when {
+            number(a) == null -> true to false
+            number(b) == null -> false to true
+            else -> true to true
+        }
     }
 
     /** A hint under the value field of the types whose unit is often mistaken. */
