@@ -48,7 +48,7 @@ object ShareHistory {
         val latest = LinkedHashMap<String, String>()
         for ((key, stamp) in after.stamps) {
             if (before.stamps[key]?.at == stamp.at) continue
-            val row = key.substringBefore('#')
+            val row = key.substringBeforeLast('#')
             if (row.startsWith("${RowKind.LINK.name}/")) continue
             if ((latest[row] ?: "") < stamp.at) latest[row] = stamp.at
         }
@@ -82,7 +82,10 @@ object ShareHistory {
     fun revert(state: Snapshot, version: ShareVersion): Snapshot {
         require(version.kind != ChangeKind.DELETE && version.fields.isNotEmpty()) { "Cette version ne peut pas être rétablie." }
         val key = RowKey.parse(version.row)
-        val current = ShareRows.of(state, version.profileId)
+        val current = ShareRows.of(state, version.profileId).let { rows ->
+            // A card no record cites any more is still there, outside the rows of the profile.
+            if (key in rows) rows else ShareRows.card(state, version.profileId, key)?.let { rows + (key to it) } ?: rows
+        }
         // A deleted element does not come back from here: a document's file is gone with it, a record's PDFs may be too.
         require(key in current) { "Cet élément a été supprimé : sa version ne peut pas être rétablie." }
         var fields = version.fields
@@ -97,7 +100,8 @@ object ShareHistory {
         val docs = merged.documents.mapTo(HashSet()) { it.id }
         return merged.copy(entries = merged.entries.map { e ->
             if (e.id != key.id || e.attachmentIds.all { it in docs }) e
-            else e.withoutAttachments(e.attachmentIds.filterNot { it in docs }.toSet())
+            else try { e.withoutAttachments(e.attachmentIds.filterNot { it in docs }.toSet()) }
+            catch (x: IllegalArgumentException) { throw IllegalArgumentException("Les PDF de cette version ont été supprimés : elle ne peut pas être rétablie.") }
         }).validate()
     }
 
@@ -220,6 +224,9 @@ object ShareHistory {
     fun who(device: String, own: String, names: Map<String, String>): String =
         if (device == own) "Vous" else names[device]?.takeIf { it.isNotBlank() } ?: "Un autre téléphone"
 
+    /** [who] after « Noté par »: « vous » in lower case. */
+    private fun by(device: String, own: String, names: Map<String, String>): String = if (device == own) "vous" else who(device, own, names)
+
     /** « 8:04 » (rule 45). */
     fun clock(at: Long, zone: ZoneId): String = Instant.ofEpochMilli(at).atZone(zone).let { "${it.hour}:${"%02d".format(java.util.Locale.ROOT, it.minute)}" }
 
@@ -248,8 +255,8 @@ object ShareHistory {
         val edits = sorted.count { it.kind == ChangeKind.EDIT && (created == null || it.at >= created.at) }
         val since = when (edits) { 0 -> ""; 1 -> "modifié 1 fois depuis"; else -> "modifié $edits fois depuis" }
         return when {
-            created != null -> "Noté par ${who(created.device, own, names)}" to listOf(moment(created.at, now, zone), since).filter { it.isNotEmpty() }.joinToString(" · ")
-            creator != null -> "Noté par ${who(creator, own, names)}" to (if (edits > 0) "Modifié $edits fois" else "")
+            created != null -> "Noté par ${by(created.device, own, names)}" to listOf(moment(created.at, now, zone), since).filter { it.isNotEmpty() }.joinToString(" · ")
+            creator != null -> "Noté par ${by(creator, own, names)}" to (if (edits > 0) "Modifié $edits fois" else "")
             else -> null
         }
     }

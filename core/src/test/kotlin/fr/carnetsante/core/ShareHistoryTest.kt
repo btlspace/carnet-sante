@@ -119,7 +119,7 @@ class ShareHistoryTest {
         )
         val names = mapOf(lou to "Téléphone de Lou")
         assertEquals("Noté par Téléphone de Lou" to "12 déc. à 11:40 · modifié 2 fois depuis", ShareHistory.author(versions, null, me, names, now, zone))
-        assertEquals("Noté par Vous" to "", ShareHistory.author(emptyList(), me, me, names, now, zone))
+        assertEquals("Noté par vous" to "", ShareHistory.author(emptyList(), me, me, names, now, zone))
         assertNull(ShareHistory.author(emptyList(), null, me, names, now, zone))
         assertEquals("Hier à 18:00", ShareHistory.moment(now - 86_400_000, now, zone))
         assertEquals("Aujourd'hui", ShareHistory.dayHeading(now, now, zone))

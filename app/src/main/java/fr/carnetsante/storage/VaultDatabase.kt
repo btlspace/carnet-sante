@@ -73,10 +73,10 @@ data class HistoryRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val pro
     @Query("SELECT substr(payload, :start, :count) FROM share WHERE profileId = :profileId") suspend fun sharePart(profileId: String, start: Int, count: Int): String
     @Insert suspend fun addHistory(rows: List<HistoryRow>)
     @Query("DELETE FROM history WHERE profileId IN (:ids)") suspend fun deleteHistory(ids: List<String>)
-    /** The latest [limit] versions of [profileId], newest first. */
-    @Query("SELECT * FROM history WHERE profileId = :profileId ORDER BY at DESC, id DESC LIMIT :limit") suspend fun history(profileId: String, limit: Int): List<HistoryRow>
-    /** Every version of the row [row] of [profileId], newest first. */
-    @Query("SELECT * FROM history WHERE profileId = :profileId AND row = :row ORDER BY at DESC, id DESC") suspend fun rowHistory(profileId: String, row: String): List<HistoryRow>
+    /** The latest [limit] versions of [profileId], the last recorded first (a merge can bring an older change after a newer one). */
+    @Query("SELECT * FROM history WHERE profileId = :profileId ORDER BY id DESC LIMIT :limit") suspend fun history(profileId: String, limit: Int): List<HistoryRow>
+    /** Every version of the row [row] of [profileId], the last recorded first (a merge can bring an older change after a newer one). */
+    @Query("SELECT * FROM history WHERE profileId = :profileId AND row = :row ORDER BY id DESC") suspend fun rowHistory(profileId: String, row: String): List<HistoryRow>
 }
 /** The shares read from the `share` table: the [readable] ones by profile id, and the profile ids whose row could not be decoded. */
 data class StoredShares(val readable: Map<String, ShareState>, val unreadable: Set<String>)

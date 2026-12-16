@@ -7,7 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
@@ -156,32 +156,47 @@ private fun versionTag(version: ShareVersion, latest: Boolean): String = when {
     }
     LaunchedEffect(opened, ui.snapshot) { rowVersions = opened?.let { vm.rowHistory(profileId, it) }.orEmpty() }
     val zone = remember { ZoneId.systemDefault() }
-    val now = System.currentTimeMillis()
+    val now = remember(versions) { System.currentTimeMillis() }
     val who = authors
+    // Up to 1 000 lines: grouped once per list and filter, drawn lazily.
+    val days = remember(versions, filter, now) {
+        versions.orEmpty().filter { filter == null || it.device == filter }.groupBy { ShareHistory.dayHeading(it.at, now, zone) }.toList()
+    }
     Column(Modifier.fillMaxSize()) {
         SubHeader("Activité du profil", onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (who != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val chips = listOf<Pair<String?, String>>(null to "Tout") + who.names.filterKeys { it != who.own }.map { (id, name) -> id to name.ifBlank { "Un autre téléphone" } } + (who.own to "Ce téléphone")
-                chips.forEach { (id, label) -> FilterChip(selected = filter == id, onClick = { filter = id }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (who != null) item(key = "filters") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val chips = listOf<Pair<String?, String>>(null to "Tout") + who.names.filterKeys { it != who.own }.map { (id, name) -> id to name.ifBlank { "Un autre téléphone" } } + (who.own to "Ce téléphone")
+                    chips.forEach { (id, label) -> FilterChip(selected = filter == id, onClick = { filter = id }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+                }
             }
-            val shown = versions.orEmpty().filter { filter == null || it.device == filter }
-            if (versions != null && shown.isEmpty()) Text("Aucune modification enregistrée pour l'instant. L'activité commence avec les changements faits depuis cette version de l'app.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
-            if (who != null) shown.groupBy { ShareHistory.dayHeading(it.at, now, zone) }.forEach { (day, list) ->
-                Section(day) {
-                    list.forEachIndexed { i, v ->
-                        if (i > 0) RowDivider()
-                        ListRow(ShareHistory.element(v), supporting = "${ShareHistory.who(v.device, who.own, who.names)} · ${ShareHistory.verb(v)} à ${ShareHistory.clock(v.at, zone)}",
-                            leading = { PhoneDisc(own = v.device == who.own) }, onClick = { opened = v.row })
+            if (versions != null && days.isEmpty()) item(key = "empty") {
+                Text("Aucune modification enregistrée pour l'instant. L'activité commence avec les changements faits depuis cette version de l'app.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
+            }
+            // A day is one card, as on the board, cut into slices of 30 lines so a day of a big import still draws lazily.
+            if (who != null) days.forEach { (day, list) ->
+                list.chunked(30).forEachIndexed { slice, part ->
+                    item(key = "day:$day:$slice") {
+                        val rows: @Composable ColumnScope.() -> Unit = {
+                            part.forEachIndexed { i, v ->
+                                if (i > 0) RowDivider()
+                                ListRow(ShareHistory.element(v), supporting = "${ShareHistory.who(v.device, who.own, who.names)} · ${ShareHistory.verb(v)} à ${ShareHistory.clock(v.at, zone)}",
+                                    leading = { PhoneDisc(own = v.device == who.own) }, onClick = { rowVersions = emptyList(); opened = v.row })
+                            }
+                        }
+                        if (slice == 0) Section(day, content = rows) else CarnetCard(content = rows)
                     }
                 }
             }
-            Text("Chaque ligne ouvre les versions de l'élément. L'activité est gardée sur chaque téléphone du partage.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-            Spacer(Modifier.height(16.dp))
+            item(key = "footnote") {
+                Text("Chaque ligne ouvre les versions de l'élément. L'activité est gardée sur chaque téléphone du partage.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp))
+            }
         }
     }
-    if (opened != null && who != null && rowVersions.isNotEmpty())
+    // Only the versions of the element tapped (never those of the previous one while they load).
+    if (opened != null && who != null && rowVersions.firstOrNull()?.row == opened)
         ElementChanges(rowVersions, who, ui.busy, onRevert = { vm.revertVersion(it); opened = null }, onDismiss = { opened = null })
 }
