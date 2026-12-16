@@ -237,8 +237,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
     // Rule 14: the one « Ajouter » floats bottom right, as on Suivi and Carnet; it steps aside while the page is read downwards.
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    Box(Modifier.fillMaxSize()) {
-        HomeContent(model.copy(nursing = nursing), ui.busy, actions, listState)
+    ShareRefresh(ui, vm, Modifier.fillMaxSize()) {
+        HomeContent(model.copy(nursing = nursing), ui.busy, actions, listState, chip = { ShareFreshChip(ui) },
+            banner = if (shareBannerShown(ui)) ({ ShareBanners(ui, vm) }) else null)
         HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
     }
     if (adding) AddFlow(ui, vm, onPick, onAllowNotifications) { adding = false }
@@ -302,7 +303,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
  * when there are alerts), « Aujourd'hui », « À surveiller », « Grossesse », « À venir », « Pour commencer » for an empty carnet,
  * then the backup advice. A section with nothing to show is absent (rule 46); additions go through « Ajouter » (rule 14).
  */
-@Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions, listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()) {
+@Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions, listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    chip: @Composable () -> Unit = {}, banner: (@Composable () -> Unit)? = null) {
     // The backup advice is not a health point: a neutral card at the end, out of « À surveiller » (rule 1 keeps rust for health).
     val backupAlert = model.alerts.filterIsInstance<HomeAlert.Backup>().firstOrNull()
     val alerts = model.alerts.filterNot { it is HomeAlert.Backup }
@@ -313,10 +315,14 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         item("greeting") {
             TabBand(bleed = 20.dp, top = 8.dp) {
                 HomeGreeting(model.greeting, model.date)
+                // Rule 50: the freshness of a shared profile, under the date.
+                chip()
                 // « 3 points à surveiller » on the band: one tap reaches the section, below « Aujourd'hui ».
-                if (alerts.isNotEmpty()) AlertPill(alerts.size) { scope.launch { listState.animateScrollToItem(alertsIndex(model)) } }
+                if (alerts.isNotEmpty()) AlertPill(alerts.size) { scope.launch { listState.animateScrollToItem(alertsIndex(model) + if (banner != null) 1 else 0) } }
             }
         }
+        // Rule 50: what another phone sent, or the store out of reach (nothing for a profile not shared).
+        banner?.let { b -> item("share") { Box(Modifier.animateItem()) { b() } } }
         model.nursing?.let { n -> item("nursing") { Box(Modifier.animateItem()) { NursingCard(n, actions.baby.nursing, actions.baby.onOpenNursing) } } }
         item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
         if (alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(alerts, model.backup, model.now.toLocalDate(), actions) } }

@@ -35,12 +35,17 @@ import fr.carnetsante.core.*
  * as one timeline: vaccines, consultations, reports and documents, most recent first. [onAllowNotifications] asks Android
  * when a treatment's reminder is switched on while notifications are off.
  */
-@Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit = {}) {
+@Composable fun RecordsScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit = {},
+    showHistory: Boolean = false, onHistoryShown: () -> Unit = {}) {
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var directoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
     var dossiers by rememberSaveable { mutableStateOf(false) }
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
+    // « Voir » of the banner « nouveautés reçues » (rule 50): the whole Historique, from the top.
+    LaunchedEffect(showHistory) {
+        if (showHistory) { categoryName = null; directoryName = null; dossiers = false; filterName = null; history = true; onHistoryShown() }
+    }
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
     var choosingDirectory by remember { mutableStateOf(false) }
@@ -56,7 +61,7 @@ import fr.carnetsante.core.*
         dossiers -> DossiersScreen(ui, vm, onAllowNotifications, onBack = { dossiers = false })
         directory != null -> DirectoryListScreen(ui, vm, directory, onBack = { directoryName = null }, onAllowNotifications)
         category != null -> CategoryScreen(ui, vm, category, onAllowNotifications, onBack = { categoryName = null }, onAdd = { if (category == Category.DOCUMENT) onPick("pdf") else newEntry = category })
-        else -> Box(Modifier.fillMaxSize()) {
+        else -> ShareRefresh(ui, vm, Modifier.fillMaxSize()) {
             // The export sits in the shell's bar: no row of icons under it.
             TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
             // The bottom padding leaves the last card clear of the "Ajouter" button.
@@ -65,7 +70,7 @@ import fr.carnetsante.core.*
             val today = rememberToday()
             val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter, today) { historyOf(ui, filter, today) } else null
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
-                item("title") { TabBand(bleed = 16.dp, top = 4.dp) { ScreenTitle("Carnet de santé") } }
+                item("title") { TabBand(bleed = 16.dp, top = 4.dp) { ScreenTitle("Carnet de santé"); ShareFreshChip(ui) } }
                 item("view") {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         SegmentedButton(selected = !history, onClick = { history = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Résumé") }
@@ -292,6 +297,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
             val detail = listOf(if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), entry.practitioner, if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "").filter { it.isNotBlank() }.joinToString(" · ")
             if (detail.isNotEmpty()) MiddleText(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             if (abnormal > 0) StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward, Modifier.padding(top = 4.dp))
+            freshTag(entry.id)?.invoke()
         }
         val value = HealthData.summary(entry)
         if (value.isNotBlank()) MiddleText(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, modifier = Modifier.widthIn(max = 104.dp))
@@ -309,6 +315,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
             val detail = listOf(if (abnormal > 0) "$abnormal hors normes" else if (entry.category == Category.LAB) "" else HealthData.subtitle(entry), if (entry.attachmentIds.isNotEmpty()) "PDF joint" else "")
                 .filter { it.isNotBlank() }.joinToString(" · ")
             if (detail.isNotEmpty()) MiddleText(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            freshTag(entry.id)?.invoke()
         }
     }
 }
@@ -384,7 +391,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
                 Button(onClick = onAdd, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (category == Category.DOCUMENT) "Importer un PDF" else "Ajouter") }
             }
         // No spacing between items: the rows of a group touch to form one card; each other item keeps its gap of 10 above it.
-        } else Box(Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+        } else ShareRefresh(ui, vm, Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             if (analytes.isNotEmpty()) item("mode") {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     SegmentedButton(selected = !byReport, onClick = { byReport = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Par analyse") }
@@ -475,6 +482,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
                 if (entry.attachmentIds.isNotEmpty()) MiniPill(Icons.Outlined.AttachFile, "PDF")
                 if (links > 0) MiniPill(Icons.Outlined.Link, if (links > 1) "$links liés" else "1 lié")
             }
+            freshTag(entry.id)?.invoke()
         }
         when {
             abnormal > 0 -> StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward)

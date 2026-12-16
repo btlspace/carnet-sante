@@ -14,6 +14,7 @@ import fr.carnetsante.quick.QuickStore
 import fr.carnetsante.share.ShareNextcloudClient
 import fr.carnetsante.share.ShareSafTree
 import fr.carnetsante.share.ShareSync
+import fr.carnetsante.core.ShareNews
 import fr.carnetsante.share.ShareWebDav
 import fr.carnetsante.share.VaultSharePort
 import fr.carnetsante.widget.Widgets
@@ -76,6 +77,12 @@ data class UiState(
     val qrSummary: Boolean = false,
     /** The status of each shared profile by profile id, as its last sync left it (none in the demo). */
     val shares: Map<String, ShareStatus> = emptyMap(),
+    /** The shared profile being synced now (rule 50: « Synchronisation… », the pull-to-refresh spinner), or null. */
+    val shareSyncing: String? = null,
+    /** What the other phones sent, by profile, not yet announced or dismissed: the banner « 2 nouveautés reçues » (rule 50). */
+    val shareNews: Map<String, ShareNews> = emptyMap(),
+    /** What the other phones sent, by profile, until it has been seen: the « Nouveau » tag of the entries (rule 50). */
+    val shareFresh: Map<String, ShareNews> = emptyMap(),
     /** An invitation to a shared profile read from a scanned QR code, waiting for the user to join ([CarnetViewModel.joinShare]). */
     val invite: ShareInvite? = null,
     /** Where the Nextcloud sign-in of turnkey sharing stands. Never the app password: that stays in the view model. */
@@ -275,7 +282,26 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** Called when the activity comes back: permissions may have changed, and answers may have been given meanwhile. */
     fun resumed() {
         mutableUi.update { it.copy(reminderAccess = reminderAccess()) }
+        shareSync?.resume()
         mergeWaiting()
+    }
+    /**
+     * The app went to the background: no scheduled sync until [resumed] (rule 50: never in the background), and what was received
+     * for the profile on screen counts as seen (its « Nouveau » tags go).
+     */
+    fun stopped() {
+        shareSync?.pause()
+        val shown = ui.value.selectedProfile
+        mutableUi.update { it.copy(shareFresh = it.shareFresh - shown) }
+    }
+    /** The banner « nouveautés reçues » of [profileId] was touched or has faded (rule 50); the « Nouveau » tags stay. */
+    fun dismissShareNews(profileId: String) { mutableUi.update { it.copy(shareNews = it.shareNews - profileId) } }
+    /** Pull to refresh and « Réessayer » (rule 50): syncs the profile on screen now; the job ends with the sync. */
+    fun refreshShare(): Job? = syncShareNow(ui.value.selectedProfile)
+    /** [news] arrived for [profileId] through its share: announced by the banner, tagged « Nouveau » until seen. */
+    private fun shareReceived(profileId: String, news: ShareNews) = mutableUi.update {
+        it.copy(shareNews = it.shareNews + (profileId to ((it.shareNews[profileId] ?: ShareNews()) + news)),
+            shareFresh = it.shareFresh + (profileId to ((it.shareFresh[profileId] ?: ShareNews()) + news)))
     }
     /**
      * Merges the answers and moods waiting outside the vault; while another operation runs, once it has ended ([runTask]).
@@ -429,7 +455,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-    fun selectProfile(id: String) { require(ui.value.snapshot.profiles.any { it.id == id }); mutableUi.update { it.copy(selectedProfile = id) }; closeViewer()
+    fun selectProfile(id: String) {
+        require(ui.value.snapshot.profiles.any { it.id == id })
+        // Leaving a profile: what it received has been seen (rule 50).
+        val left = ui.value.selectedProfile
+        mutableUi.update { it.copy(selectedProfile = id, shareFresh = if (left != id) it.shareFresh - left else it.shareFresh) }
+        closeViewer()
         lastProfile.edit().putString(lastProfileKey(ui.value.demo), id).apply()
     }
     fun saveProfile(profile: Profile) = runTask(done = { "Profil enregistré" }) { repo ->
@@ -1058,11 +1089,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         dropShares()
         if (repo.demo) return
         // Changes received through the share (a join, a pull that changes the vault) count towards the backup reminder, as local ones do.
-        val runner = ShareRunner(VaultSharePort(repo), ::transportFor, changed = { if (repository === repo) markChanged() })
+        val runner = ShareRunner(VaultSharePort(repo), ::transportFor, changed = { if (repository === repo) markChanged() },
+            received = { id, news -> if (repository === repo) shareReceived(id, news) })
         val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
         val sync = ShareSync(scope, { repo.sharedProfiles() }, { runner.sync(it) }, repo.shareWrites)
         shareRunner = runner; shareSync = sync; shareScope = scope
         scope.launch { sync.status.collect { statuses -> if (repository === repo) mutableUi.update { it.copy(shares = statuses) } } }
+        scope.launch { sync.running.collect { id -> if (repository === repo) mutableUi.update { it.copy(shareSyncing = id) } } }
+        // Rule 50: the profile on screen every minute (and at once when it changes), the others every 5 minutes.
+        scope.launch { ui.map { it.selectedProfile }.distinctUntilChanged().collect { sync.show(it) } }
         sync.start()
     }
     /**
@@ -1083,7 +1118,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val job = shareScope?.coroutineContext?.get(Job)
         dropShares()
         job?.join()
-        mutableUi.update { it.copy(shares = emptyMap(), invite = null, nextcloudLogin = NextcloudLogin.Idle) }
+        mutableUi.update { it.copy(shares = emptyMap(), shareSyncing = null, shareNews = emptyMap(), shareFresh = emptyMap(), invite = null, nextcloudLogin = NextcloudLogin.Idle) }
     }
     /** True, with the demo message, when the open carnet is the demo one: it never shares (rule 29). */
     private fun shareRefused(): Boolean {
@@ -1197,12 +1232,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         else if (target.transport == ShareFolder.TRANSPORT) releaseFolder(repo, target.url)
     }
     /** « Synchroniser maintenant »: syncs [profileId] after the sync in progress, if any; [UiState.shares] shows the outcome. */
-    fun syncShareNow(profileId: String) {
-        if (shareRefused()) return
+    fun syncShareNow(profileId: String): Job? {
+        if (shareRefused()) return null
         val sync = shareSync
         val scope = shareScope
-        if (sync == null || scope == null) { message(SHARE_UNAVAILABLE); return }
-        scope.launch { sync.syncNow(profileId) }
+        if (sync == null || scope == null) { message(SHARE_UNAVAILABLE); return null }
+        return scope.launch { sync.syncNow(profileId) }
     }
     /** Renames this phone in the share of [profileId] (at most 60 characters); the next sync publishes it. */
     fun renameShareDevice(profileId: String, name: String) = shareTask { _, runner ->

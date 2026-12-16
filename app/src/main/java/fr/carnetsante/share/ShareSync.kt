@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,20 +16,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * When the shared profiles sync, inside the unlocked session only (no WorkManager: the vault key needs the user, and the vault
- * locks long before WorkManager's shortest period): every shared profile at [start] then every [period], a profile [debounce]
- * after the last local write that gave it ops ([writes], profile ids), and one profile on demand ([syncNow], « Synchroniser
- * maintenant »). Everything runs in [scope]: cancelling it (lock, change of vault) stops every schedule.
+ * When the shared profiles sync (rule 50), inside the unlocked session only (no WorkManager: the vault key needs the user, and the
+ * vault locks long before WorkManager's shortest period), and only while the app is in front ([pause] / [resume]):
+ * - every shared profile at [start];
+ * - the profile on screen ([show]) every [shownPeriod], the others every [period];
+ * - the profile on screen at once when it changes, and when the app comes back to the front;
+ * - a profile [debounce] after the last local write that gave it ops ([writes], profile ids), even just after [pause]: it sends
+ *   the user's own entry;
+ * - one profile on demand ([syncNow]: « Synchroniser maintenant », pull to refresh, « Réessayer »).
+ * After a failure a profile is checked again after [backoff] (1, 2, then 5 minutes), never sooner than its usual period.
+ * Everything runs in [scope]: cancelling it (lock, change of vault) stops every schedule.
  *
  * [run] is the blocking sync of one profile ([fr.carnetsante.core.ShareRunner.sync], which never throws), called on [io]
  * (`Dispatchers.IO`; a test passes its own dispatcher). Runs never overlap: they wait for each other here, and the runner holds its
- * own lock. [status] holds the last status of each shared profile.
+ * own lock. [status] holds the last status of each shared profile, [running] the profile being synced. [now] is a monotonic clock
+ * in milliseconds (a test passes its virtual time).
  */
 class ShareSync(
     private val scope: CoroutineScope,
@@ -38,6 +48,9 @@ class ShareSync(
     private val period: Duration = 5.minutes,
     private val debounce: Duration = 10.seconds,
     private val io: CoroutineContext = Dispatchers.IO,
+    private val shownPeriod: Duration = 1.minutes,
+    private val backoff: List<Duration> = listOf(1.minutes, 2.minutes, 5.minutes),
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private companion object {
         const val FAILED = "La synchronisation a échoué."
@@ -46,14 +59,31 @@ class ShareSync(
     private val mutableStatus = MutableStateFlow<Map<String, ShareStatus>>(emptyMap())
     /** The last status of each shared profile, by profile id. */
     val status: StateFlow<Map<String, ShareStatus>> = mutableStatus.asStateFlow()
-    private val running = Mutex()
+    private val mutableRunning = MutableStateFlow<String?>(null)
+    /** The profile being synced now, or null. */
+    val running: StateFlow<String?> = mutableRunning.asStateFlow()
+    private val lock = Mutex()
 
-    /** Starts the schedules: every shared profile now, then every [period]; a written profile [debounce] after its last write. */
+    /** When each profile was last synced (by [now]), and how many syncs in a row failed. */
+    private val last = ConcurrentHashMap<String, Long>()
+    private val failures = ConcurrentHashMap<String, Int>()
+    @Volatile private var shown: String? = null
+    @Volatile private var paused = false
+    /** Wakes the schedule up early: a profile shown, the app back in front. */
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    /** Starts the schedules: every shared profile now, then as described above; a written profile [debounce] after its last write. */
     fun start() {
         scope.launch {
             while (true) {
-                syncAll()
-                delay(period)
+                val ids = if (paused) emptyList() else syncDue()
+                val next = ids.minOfOrNull { due(it) }
+                val wait = when {
+                    paused || next == null -> Long.MAX_VALUE
+                    next == Long.MIN_VALUE -> 1L
+                    else -> (next - now()).coerceAtLeast(1)
+                }
+                withTimeoutOrNull(wait) { wake.receive() }
             }
         }
         scope.launch {
@@ -69,33 +99,81 @@ class ShareSync(
         }
     }
 
+    /** The profile on screen is now [profileId] (null: none, or not a shared one): checked at once when it changed. */
+    fun show(profileId: String?) {
+        if (profileId == shown) return
+        shown = profileId
+        if (profileId != null) last.remove(profileId)
+        wake.trySend(Unit)
+    }
+
+    /** The app went to the background: no scheduled check until [resume]. */
+    fun pause() { paused = true }
+
+    /** The app is in front again: the profile on screen is checked at once, the others when due. */
+    fun resume() {
+        paused = false
+        shown?.let { last.remove(it) }
+        wake.trySend(Unit)
+    }
+
     /** Syncs [profileId] now, after the run in progress if any, and returns its status. */
     suspend fun syncNow(profileId: String): ShareStatus = syncOne(profileId)
 
-    /** Records [status] for [profileId] (the share just created or joined), until its next sync. */
-    fun report(profileId: String, status: ShareStatus) = mutableStatus.update { it + (profileId to status) }
-
-    /** Forgets the status of [profileId] (its share was left). */
-    fun forget(profileId: String) = mutableStatus.update { it - profileId }
-
-    /** Syncs every shared profile in turn; the statuses of profiles no longer shared are dropped. */
-    private suspend fun syncAll() {
-        val ids = try { profiles() } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
-        mutableStatus.update { current -> current.filterKeys { it in ids } }
-        for (id in ids) syncOne(id)
+    /** Records [status] for [profileId] (the share just created or joined), until its next sync; the schedule takes it in. */
+    fun report(profileId: String, status: ShareStatus) {
+        mutableStatus.update { it + (profileId to status) }
+        last[profileId] = now()
+        wake.trySend(Unit)
     }
 
-    private suspend fun syncOne(profileId: String): ShareStatus = running.withLock {
+    /** Forgets the status of [profileId] (its share was left). */
+    fun forget(profileId: String) {
+        mutableStatus.update { it - profileId }
+        last.remove(profileId); failures.remove(profileId)
+    }
+
+    /** When [profileId] is next due, by [now]: its period (or its backoff after failures) after its last sync; at once if never synced. */
+    private fun due(profileId: String): Long {
+        val at = last[profileId] ?: return Long.MIN_VALUE
+        val base = if (profileId == shown) shownPeriod else period
+        val failed = failures[profileId] ?: 0
+        val wait = if (failed > 0) maxOf(base, backoff[minOf(failed, backoff.size) - 1]) else base
+        return at + wait.inWholeMilliseconds
+    }
+
+    /** Syncs every shared profile that is due, the one on screen first; returns the shared profiles (empty when they cannot be read). */
+    private suspend fun syncDue(): List<String> {
+        val ids = try { profiles() } catch (e: CancellationException) { throw e } catch (e: Exception) { return emptyList() }
+        mutableStatus.update { current -> current.filterKeys { it in ids } }
+        last.keys.retainAll(ids.toSet()); failures.keys.retainAll(ids.toSet())
+        for (id in ids.sortedBy { it != shown }) {
+            if (paused) break
+            if (due(id) <= now()) syncOne(id)
+        }
+        return ids
+    }
+
+    private suspend fun syncOne(profileId: String): ShareStatus = lock.withLock {
+        mutableRunning.value = profileId
         val result = try {
             withContext(io) { run(profileId) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             ShareStatus(error = FAILED)
+        } finally {
+            mutableRunning.value = null
         }
         // A run scheduled before the share was left (a debounced write, or one waiting for the lock) must not bring its status back.
         val shared = try { profileId in profiles() } catch (e: CancellationException) { throw e } catch (e: Exception) { true }
+        if (shared) {
+            last[profileId] = now()
+            if (result.error.isEmpty()) failures.remove(profileId) else failures.merge(profileId, 1, Int::plus)
+        }
         mutableStatus.update { if (shared) it + (profileId to result) else it - profileId }
+        // The schedule may be waiting with no shared profile, or for a time this run moved: it looks again.
+        wake.trySend(Unit)
         result
     }
 }

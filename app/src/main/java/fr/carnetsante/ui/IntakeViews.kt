@@ -96,7 +96,7 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     val name = dose.treatment.title
     Column {
         ListRow(name, supporting = listOfNotNull("$time · ${doseWords(dose, state)}", Clinical.details(dose.treatment)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
-            onClick = dose.intake?.let { { onOpen(it) } }, leading = { DoseBadge(state) })
+            onClick = dose.intake?.let { { onOpen(it) } }, leading = { DoseBadge(state) }, below = freshTag(dose.intake?.id))
         if (dose.intake == null && now.plusHours(1).toInstant() >= dose.scheduled.toInstant())
             Row(Modifier.fillMaxWidth().padding(start = 68.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onAnswer("completed") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme pris" }) {
@@ -114,7 +114,8 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     val status = Journal.details(intake)["intakeStatus"]
     val words = when (status) { "completed" -> "prise"; "not-done" -> "non prise"; else -> "statut inconnu" }
     ListRow(intake.title, supporting = listOfNotNull("${timeOf(intake.date)} · $words", Journal.details(intake)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
-        onClick = onClick, leading = { DoseBadge(when (status) { "completed" -> DoseState.TAKEN; "not-done" -> DoseState.SKIPPED; else -> DoseState.UNKNOWN }) })
+        onClick = onClick, leading = { DoseBadge(when (status) { "completed" -> DoseState.TAKEN; "not-done" -> DoseState.SKIPPED; else -> DoseState.UNKNOWN }) },
+        below = freshTag(intake.id))
 }
 
 /**

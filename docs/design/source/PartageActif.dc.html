@@ -42,20 +42,21 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .errm{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:18px;color:#8F320A;font-weight:600}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 1190px">
+<div class="s" style="width: 390px; height: 1290px">
   <header class="bar"><a class="ib" href="Reglages.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1>Partage du profil</h1></header>
   <section style="margin: 4px 16px 0; padding: 16px; border-radius: 20px; background: #E1EAE6; display: flex; flex-direction: column; gap: 14px" aria-label="État du partage">
     <div style="display: flex; align-items: center; gap: 14px">
       <span style="position: relative; flex: none"><span class="av" style="width: 48px; height: 48px; border-radius: 24px; font-size: 16px">LM</span><span class="badge"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span></span>
       <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 20px; line-height: 26px; font-weight: 700">Léo Martin</span><span class="d" style="font-size: 14px; line-height: 20px">Partagé · chiffré de bout en bout</span></span>
     </div>
-    <div style="display: flex; align-items: center; gap: 12px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 16px; height: 16px; stroke-width: 2.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="font-size: 15px; line-height: 20px">Synchronisé il y a 2 min</span><sc-if value="{{ isNc }}" hint-placeholder-val="{{ false }}"><span class="d">Nextcloud · cloud.exemple.fr</span></sc-if><sc-if value="{{ isWd }}" hint-placeholder-val="{{ false }}"><span class="d">WebDAV · nas-maison.exemple.fr</span></sc-if><sc-if value="{{ isDo }}" hint-placeholder-val="{{ true }}"><span class="d" style="white-space: nowrap; overflow: hidden" aria-label="Dossier du téléphone · Syncthing/Famille Martin/Carnet">Dossier du téléphone · Syncthing/…/Carnet</span></sc-if></span></div>
+    <div style="display: flex; align-items: center; gap: 12px"><span style="width: 28px; height: 28px; border-radius: 14px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 16px; height: 16px; stroke-width: 2.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="font-size: 15px; line-height: 20px">À jour · vérifié il y a 1 min</span><sc-if value="{{ isNc }}" hint-placeholder-val="{{ false }}"><span class="d">Nextcloud · cloud.exemple.fr</span></sc-if><sc-if value="{{ isWd }}" hint-placeholder-val="{{ false }}"><span class="d">WebDAV · nas-maison.exemple.fr</span></sc-if><sc-if value="{{ isDo }}" hint-placeholder-val="{{ true }}"><span class="d" style="white-space: nowrap; overflow: hidden" aria-label="Dossier du téléphone · Syncthing/Famille Martin/Carnet">Dossier du téléphone · Syncthing/…/Carnet</span></sc-if></span></div>
     <sc-if value="{{ isDo }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: flex-start; gap: 12px; margin-top: -6px"><span style="width: 28px; display: flex; justify-content: center; flex: none; color: #55635E"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><span class="d" style="flex: 1; min-width: 0">La synchro dépend de l'app qui copie ce dossier.</span></div></sc-if>
     <div role="status" aria-label="Synchronisation en cours" style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #fff">
       <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px"><span>Téléchargement des pièces jointes</span><b>12/40</b></span>
       <span class="prog"><i style="width: 30%"></i></span>
     </div>
     <button class="pill" style="align-self: flex-start; border: 1px solid #7C8984; background: #fff; color: #0A4A3D"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Synchroniser maintenant</button>
+    <span class="d" style="margin-top: -4px">Vérifié toute seule chaque minute tant que l'app est ouverte, et dès que vous y revenez. Rien en arrière-plan.</span>
   </section>
 
   <h2 class="sec">À vérifier</h2>
@@ -68,6 +69,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   <section class="card" aria-label="Téléphones du partage">
     <div class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg><span style="flex: 1; min-width: 0"><span class="t">Téléphone de Camille</span><span class="d">Ce téléphone</span></span></div>
     <div class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg><span style="flex: 1; min-width: 0"><span class="t">Téléphone de Lou</span><span class="d">Dernier envoi il y a 20 min</span></span></div>
+    <a href="PartageActivite.dc.html" class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span style="flex: 1; min-width: 0"><span class="t">Activité du profil</span><span class="d">Qui a ajouté ou modifié quoi</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
     <a href="PartageInvitation.dc.html" class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M21 14v.01"/><path d="M14 21h.01"/><path d="M17.5 17.5H21V21h-3.5z"/></svg><span style="flex: 1; min-width: 0"><span class="t">Afficher le QR d'invitation</span><span class="d">Pour ajouter un téléphone, en personne</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
   </section>
 
@@ -99,7 +101,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"stockage":{"editor":"enum","options":["Nextcloud","WebDAV","Dossier du téléphone"],"default":"Dossier du téléphone"},"$preview":{"width":390,"height":1190}}'>
+<script type="text/x-dc" data-dc-script data-props='{"stockage":{"editor":"enum","options":["Nextcloud","WebDAV","Dossier du téléphone"],"default":"Dossier du téléphone"},"$preview":{"width":390,"height":1290}}'>
 class Component extends DCLogic {
 renderVals() {
 const m = this.props.stockage ?? 'Dossier du téléphone';
