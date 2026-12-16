@@ -43,11 +43,12 @@ import fr.carnetsante.health.HealthChoices
     val back = OnboardingFlow.previous(steps, step, hasProfile)
     BackHandler(enabled = back != null) { back?.let { vm.message(null); stepName = it.name } }
     // Rule 53: a profile joined from « Votre carnet » opens « … est sur ce téléphone » (board PremierRejoint) rather than the next
-    // step; profiles brought back by a recovery key wait until « Retrouver mon carnet » is closed.
+    // step; profiles brought back by a recovery key wait until « Retrouver mon carnet » is closed. [joined] is set when « Rejoindre »
+    // is tapped, before the profile lands, so the automatic advance below never runs ahead of it; cancelling the sheet clears it.
     var joined by rememberSaveable { mutableStateOf("") }
     val joinedProfile = ui.snapshot.profiles.find { it.id == joined }
-    LaunchedEffect(hasProfile, joinedProfile != null, ui.recovery == null) {
-        if (step == PROFILE && hasProfile && joinedProfile == null && ui.recovery == null) advance(clear = false)
+    LaunchedEffect(hasProfile, joined.isEmpty(), ui.recovery == null) {
+        if (step == PROFILE && hasProfile && joined.isEmpty() && ui.recovery == null) advance(clear = false)
     }
     val access = ui.reminderAccess
     // Replaying the tour must not move an existing Health Connect link to the profile on screen.
@@ -58,7 +59,7 @@ import fr.carnetsante.health.HealthChoices
             // Reminders and Health Connect follow only when one's own profile is here too (rule 53).
             onOpen = { vm.selectProfile(joinedProfile.id); vm.message(null); if (ui.snapshot.profiles.size > 1) joined = "" else vm.onboarding.finish() },
             onCreateOwn = { profileForm = true })
-        if (profileForm) ProfileForm(null, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
+        if (profileForm) ProfileForm(null, { profileForm = false }) { if (vm.saveProfile(it)) profileForm = false }
         return
     }
     if (step == PROFILE) FirstLaunchScreen(ui, vm, index = steps.indexOf(step), count = steps.size, onSystemFlow = onSystemFlow,

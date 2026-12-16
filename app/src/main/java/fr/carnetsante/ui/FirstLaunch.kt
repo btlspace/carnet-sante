@@ -120,17 +120,16 @@ import fr.carnetsante.core.Profile
 
 /**
  * The join sheet of an invitation read on « Votre carnet » (board PartageRejoindre), with the folder picker of a key-only one.
- * [onJoined] gets the profile once it is on this phone (not for a profile of a recovery key: « Retrouver mon carnet » lists it).
+ * [onJoined] gets the profile id as soon as « Rejoindre » is tapped, so the tour waits for it rather than moving on when it lands
+ * (not for a profile of a recovery key: « Retrouver mon carnet » lists it), and an empty id when the sheet is cancelled.
  */
 @Composable private fun FirstJoinHost(ui: UiState, vm: CarnetViewModel, onSystemFlow: (Boolean) -> Unit, onJoined: (String) -> Unit) {
     val invite = ui.invite
     var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pickedLabel by remember { mutableStateOf<String?>(null) }
-    var joining by rememberSaveable { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> onSystemFlow(false); if (uri != null) picked = uri }
     LaunchedEffect(picked) { pickedLabel = picked?.let { vm.folderLabel(it) } }
-    val here = joining.isNotEmpty() && ui.snapshot.profiles.any { it.id == joining }
-    LaunchedEffect(here) { if (here) { val id = joining; joining = ""; picked = null; onJoined(id) } }
+    LaunchedEffect(invite == null) { if (invite == null) picked = null }
     if (invite == null) return
     val defaultDevice = remember { android.os.Build.MODEL.orEmpty().trim().take(DEVICE_NAME_MAX) }
     ShareJoinDialog(
@@ -139,8 +138,8 @@ import fr.carnetsante.core.Profile
             onSystemFlow(true)
             runCatching { picker.launch(null) }.onFailure { onSystemFlow(false); vm.message("Aucune application de ce téléphone ne permet de choisir un dossier.") }
         },
-        onJoin = { device, own -> vm.message(null); if (ui.recovery == null) joining = invite.profileId; vm.joinShare(invite, device, own) },
-        onCancel = { picked = null; vm.dismissInvite() },
+        onJoin = { device, own -> vm.message(null); if (ui.recovery == null) onJoined(invite.profileId); vm.joinShare(invite, device, own) },
+        onCancel = { picked = null; onJoined(""); vm.dismissInvite() },
     )
 }
 
