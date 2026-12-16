@@ -143,6 +143,12 @@ class VaultShareTest {
             assertTrue(repo.commitShare(base, shared.meta, base.copy(documents = base.documents + doc), emptyMap(), shared))
             assertArrayEquals(pdf, repo.readDocument(doc))
             assertEquals(emptyList<String>(), File(root, "partage-pieces").list().orEmpty().toList())
+            // A document already here whose file went missing is repaired by a piece set aside.
+            assertTrue(File(root, "documents/${doc.id}.enc").delete())
+            repo.stagePiece(doc.sha256, pdf)
+            val now = repo.state.value
+            assertTrue(repo.commitShare(now, repo.shareView("a")!!.share.meta, now, emptyMap(), repo.shareView("a")!!.share))
+            assertArrayEquals(pdf, repo.readDocument(doc))
         } finally { repo.close() }
     }
 

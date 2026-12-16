@@ -263,17 +263,19 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     }
     /**
      * Writes the file of each document of [next] that needs one: its piece in [pieces] (by document id, or by hash), else, for a
-     * document new since [old], the bytes of a document of the same hash already here, else the piece a sync set aside
-     * ([stagePiece]). The caller holds [mutex] and cleans orphans.
+     * document without its file, the bytes of a document of the same hash already here, else the piece a sync set aside
+     * ([stagePiece]); a document of [old] without any is left as it is. The caller holds [mutex] and cleans orphans.
      */
     private fun writePieces(old: Snapshot, next: Snapshot, pieces: Map<String, ByteArray>) {
         val known = old.documents.mapTo(HashSet()) { it.id }
         val written = ArrayList<Document>()
         for (doc in next.documents) {
             val given = pieces[doc.id] ?: pieces[doc.sha256]
-            if (given == null && (doc.id in known || documentFile(doc.id).exists())) continue
+            if (given == null && documentFile(doc.id).exists()) continue
             val twin = if (given == null) (old.documents + written).firstOrNull { it.sha256 == doc.sha256 && it.size == doc.size && documentFile(it.id).exists() } else null
-            val bytes = given ?: twin?.let(::decryptDocument) ?: readStaged(doc.sha256) ?: throw IllegalStateException("Pièce jointe absente du stockage.")
+            // A document already here whose file is missing takes its piece too (a sync downloaded it to repair it); without one it stays as it was.
+            val bytes = given ?: twin?.let(::decryptDocument) ?: readStaged(doc.sha256)
+                ?: if (doc.id in known) continue else throw IllegalStateException("Pièce jointe absente du stockage.")
             try {
                 if (Crypto.sha256(bytes) != doc.sha256 || bytes.size.toLong() != doc.size) throw IllegalArgumentException("Pièce jointe corrompue.")
                 writeDocument(doc.id, bytes); written += doc

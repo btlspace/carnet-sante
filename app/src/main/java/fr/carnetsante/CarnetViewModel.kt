@@ -1366,11 +1366,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         shareTask("Préparation du partage…") { _, runner ->
             val space = newId()
             val target = withContext(Dispatchers.IO) { nextcloud.createLink(account, space) }
+            var created: ShareState? = null
             val share = try {
-                withContext(Dispatchers.IO) { runner.create(profileId, target, deviceName, space) }
+                withContext(Dispatchers.IO) { runner.create(profileId, target, deviceName, space).also { created = it } }
             } catch (e: Exception) {
-                // No share uses the new folder and link: removed, so no orphan public link stays on the user's Nextcloud.
-                withContext(NonCancellable + Dispatchers.IO) { nextcloud.discard(account, target, space) }
+                // No share uses the new folder and link: removed, so no orphan public link stays on the user's Nextcloud. Never once
+                // the share is stored (a lock cancelling the task after the commit): it uses them.
+                if (created == null) withContext(NonCancellable + Dispatchers.IO) { nextcloud.discard(account, target, space) }
                 throw e
             }
             shareSync?.report(profileId, share.status)
