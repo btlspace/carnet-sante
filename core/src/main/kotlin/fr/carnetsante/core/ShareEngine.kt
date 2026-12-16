@@ -22,13 +22,14 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
     private companion object {
         const val CHECKPOINT = "instantane"
         const val PACKETS = "paquets/"
+        const val PIECES = "pieces/"
         const val PIECE_MISSING = "Pièce jointe absente du stockage."
         const val PACKET_REFUSED = "Paquet de synchronisation illisible."
         val DEVICE_FOLDER = Regex("""paquets/([0-9a-f]{16})/""")
     }
 
     private fun packetPath(device: String, number: Long) = PACKETS + device + "/" + number.toString().padStart(12, '0')
-    private fun piecePath(sha256: String) = "pieces/$sha256"
+    private fun piecePath(sha256: String) = PIECES + sha256
 
     /** Hashes of the pieces uploaded, downloaded or found sound on the store: checked once per share, not at every push or checkpoint. */
     private val sound = HashSet(checked)
@@ -157,9 +158,13 @@ class ShareEngine(private val transport: ShareTransport, private val key: ByteAr
     /**
      * Overwrites `instantane` with the shared profile's rows (and the cards the share knows out of the scope, see
      * [ShareRows.knownCards]) and [meta]'s merge state, after uploading every piece of the profile the store lacks or holds
-     * broken (a phone may join before the next push); this device's own sent packets count as applied.
+     * broken (a phone may join before the next push); this device's own sent packets count as applied. The pieces already known
+     * whole ([checked]) are not downloaded again, but the store is listed once and those it no longer holds are uploaded again.
      */
     fun checkpoint(state: Snapshot, meta: ShareMeta, readDocument: (Document) -> ByteArray) {
+        // One listing: a piece known whole but gone from the store (a cleaned folder, a sync app that lost it) is uploaded again.
+        val stored = transport.list(PIECES).mapTo(HashSet()) { it.removePrefix(PIECES) }
+        sound.retainAll(stored)
         state.documents.filter { it.profileId == meta.profileId }.distinctBy { it.sha256 }.forEach { upload(meta.space, it, readDocument) }
         val applied = if (meta.nextPacket > 1) meta.applied + (meta.device to meta.nextPacket - 1) else meta.applied
         val scope = ShareRows.of(state, meta.profileId)

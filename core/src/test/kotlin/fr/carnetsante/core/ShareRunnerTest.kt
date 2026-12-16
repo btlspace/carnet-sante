@@ -460,6 +460,12 @@ class ShareRunnerTest {
         assertEquals("", status.error)
         assertTrue(status.lastCheckpoint > eightDays)
         assertEquals(emptyList(), store.reads.filter { it.startsWith("pieces/") })
+        // A known piece gone from the store is uploaded again at the next checkpoint.
+        store.files.remove("pieces/${d1.sha256}")
+        a.updateShare("a") { it.copy(status = it.status.copy(lastCheckpoint = eightDays)) }
+        a.add("e2")
+        assertEquals("", runner(a).sync("a").error)
+        assertTrue("pieces/${d1.sha256}" in store.files)
         // A removed PDF leaves the list.
         a.write { it.copy(entries = it.entries.map { e -> e.copy(attachmentIds = emptyList()) }, documents = emptyList()) }
         assertEquals(emptySet(), runner(a).sync("a").checkedPieces)

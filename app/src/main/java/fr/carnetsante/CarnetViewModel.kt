@@ -1276,8 +1276,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * with its message, when the element was edited since ([ShareLocal.changedSince]): those edits would be lost.
      */
     fun restoreConflict(profileId: String, conflict: ShareConflict) = shareTask { repo, _ ->
-        val meta = withContext(Dispatchers.IO) { repo.shareView(profileId) }?.share?.meta
-        repo.update { ShareLocal.restore(it, profileId, conflict, meta) }
+        repo.update(profileId) { state, meta -> ShareLocal.restore(state, profileId, conflict, meta) }
         repo.updateShare(profileId) { it.copy(meta = ShareLocal.dismiss(it.meta, conflict)) }
         markChanged()
     }

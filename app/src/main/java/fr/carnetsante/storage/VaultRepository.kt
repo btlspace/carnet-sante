@@ -67,10 +67,15 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             database = db; cleanOrphans()
         } catch (e: Exception) { db.close(); throw e }
     } }
-    suspend fun update(transform: (Snapshot) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
+    suspend fun update(transform: (Snapshot) -> Snapshot) = update(null) { state, _ -> transform(state) }
+    /**
+     * [update] whose [transform] also gets the share meta of [profileId] read under the same lock (null when it is not shared): a
+     * sync cannot commit between the two reads (« Remettre l'autre version » checks the meta against the state it changes).
+     */
+    suspend fun update(profileId: String?, transform: (Snapshot, ShareMeta?) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
         val current = mutableState.value
-        val next = transform(current).validate()
+        val next = transform(current, profileId?.let { shares[it]?.meta }).validate()
         // A write that changes nothing keeps the current instance: a sync's compare-and-set (same instance) must not fail for it.
         if (next != current) commit(db, current, next)
         cleanOrphans()
