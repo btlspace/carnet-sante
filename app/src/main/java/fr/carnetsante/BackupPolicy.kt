@@ -3,7 +3,8 @@ package fr.carnetsante
 import java.time.LocalDate
 
 /** Days are epoch days of the local date. Nothing here comes from the vault. */
-data class BackupState(val lastDay: Long? = null, val changes: Int = 0, val snoozedUntilDay: Long? = null)
+/** [failed]: the last backup could not be written (cleared by the next one that is). */
+data class BackupState(val lastDay: Long? = null, val changes: Int = 0, val snoozedUntilDay: Long? = null, val failed: Boolean = false)
 enum class BackupAdvice { NONE, SUGGEST, URGE }
 
 /** When to remind the user to back up, and what to tell them. Pure: the clock is passed in. */
@@ -25,6 +26,12 @@ object BackupPolicy {
      */
     fun afterOutput(state: BackupState, backup: Boolean, saved: Boolean, today: LocalDate, captured: Int = state.changes): BackupState =
         if (backup && saved) BackupState(lastDay = today.toEpochDay(), changes = (state.changes - captured).coerceAtLeast(0), snoozedUntilDay = null) else state
+
+    fun failed(state: BackupState): BackupState = state.copy(failed = true)
+
+    /** Under a failed backup: « Dernière sauvegarde réussie il y a 32 jours », or that none ever succeeded. */
+    fun lastSuccessLabel(state: BackupState, today: LocalDate): String =
+        if (state.lastDay == null) "Aucune sauvegarde réussie pour l'instant" else lastLabel(state, today).replace("Dernière sauvegarde", "Dernière sauvegarde réussie")
 
     fun lastLabel(state: BackupState, today: LocalDate): String {
         val last = state.lastDay ?: return "Aucune sauvegarde"

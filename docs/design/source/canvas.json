@@ -698,7 +698,7 @@
    "x": 3760,
    "y": 0,
    "w": 390,
-   "h": 1906,
+   "h": 2070,
    "title": "Suivi › Repas (semaine)",
    "is_interactive": true,
    "radius": 28,
@@ -708,7 +708,7 @@
    "x": 4230,
    "y": 0,
    "w": 390,
-   "h": 1762,
+   "h": 1780,
    "title": "Suivi › Couches (semaine)",
    "is_interactive": true,
    "radius": 28,
@@ -1829,6 +1829,15 @@
    "size": "m",
    "page": "carnet",
    "text": "16 déc. 2026, remarque du mainteneur : dans l'historique et dans la liste des consultations, un rendez-vous à venir (21 déc.) ressemblait à une consultation passée.\n\nRègle 49 : les rendez-vous à venir sont rangés en tête, dans un groupe « À venir » au bandeau ambre, le plus proche d'abord ; les années ne comptent que le passé. Pavé de date de l'Accueil (jour de la semaine), heure, étiquette « Dans 6 jours », mot « Rendez-vous ». Historique : pastille teintée à l'agenda et fil en tirets pour l'avenir, pastille pleine au stéthoscope et fil continu pour le passé ; un rendez-vous à prendre reste en pointillé. Le lendemain de sa date, le rendez-vous rejoint les consultations.\n\nPlanches touchées : Historique, Liste d'une rubrique, Système (règle 49). À porter dans le code ensuite."
+  },
+  "n-repas-proches": {
+   "x": 6110,
+   "y": 4050,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "16 déc. 2026, repas rapprochés (capture du mainteneur : deux biberons à quelques minutes se recouvraient sur « heure par heure »). Deux marques trop proches pour se lire côte à côte s'empilent : la première reste sur la ligne du jour, à la hauteur du nom du jour et des totaux ; les suivantes descendent dessous, de 18 px en 18 px, chacune à son heure, reliées par un trait fin gris ; la ligne grandit d'autant et les jours suivants descendent. Repas, dim. 13 : biberon 17:19, tétée 17:24, biberon 17:29, soit trois étages. Couches, jeu. 10 : selles 16:35 puis pipi 16:43, soit deux étages au milieu de la semaine. La durée du plus long intervalle reste au milieu de sa bande et disparaît si elle n'y tient pas ; la bande garde la hauteur de la ligne du jour. Règle 40."
   }
  },
  "designSystems": []
