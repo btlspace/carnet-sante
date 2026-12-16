@@ -441,9 +441,12 @@ private const val RECENT_INTAKES = 5
             onPractitioner = practitionerCard?.takeUnless { prescribed.isNotEmpty() }?.let { c -> { opened = c } },
             pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0,
             dashed = toBook,
+            tag = if (entry.category == Category.CONDITION && Clinical.details(entry)["clinicalStatus"] == "active") "Actuel" else null,
             kind = if (toBook) Appointments.deadlineText(Appointments.deadline(entry), today)
                 else if (upcoming) "Rendez-vous · ${Appointments.inDays(Appointments.daysUntil(entry, today, zone))}" else entry.category.addLabel,
-            dateText = if (toBook || entry.category == Category.FAMILY) "Noté le ${Dates.display(entry.date, short = true)}" else Dates.display(entry.date, short = true),
+            dateText = if (toBook || entry.category == Category.FAMILY) "Noté le ${Dates.display(entry.date, short = true)}"
+                else if (entry.category == Category.CONDITION) monthYear(entry.date)?.let { "Depuis $it" } ?: Dates.display(entry.date, short = true)
+                else Dates.display(entry.date, short = true),
             action = if (toBook) { { ToBookActions(practitionerCard?.item?.website.orEmpty(), practitionerCard?.item?.phone.orEmpty(),
                 enabled = !ui.busy && entry.source == Source.MANUAL) { booking = true } } }
                 else if (upcoming) { { CalendarButton(enabled = true) { calendar = true } } } else null)
@@ -529,11 +532,17 @@ private const val RECENT_INTAKES = 5
             addable = linkable)
         // Every record can receive PDFs after the fact; each one opens in the secure viewer, and is removed after a confirmation.
         if (HealthData.isRecord(entry) || entry.attachmentIds.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("Documents")
             val files = entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
             // An imported document is its PDF: its only one is not removed, the document itself is deleted instead.
             val removable = !(entry.resource.text("resourceType") == "DocumentReference" && entry.attachmentIds.size <= 1)
-            AttachmentSection(files, onAdd = { pick("attach:${entry.id}") }, onRemove = { removing = entry.attachmentIds[it] }, enabled = !ui.busy,
+            // Board Document: a document is its file, shown first as a page with « Ouvrir » and « Envoyer ».
+            val asFile = entry.category == Category.DOCUMENT && files.isNotEmpty()
+            SectionLabel(if (asFile) "Fichier" else "Documents")
+            if (asFile) files.forEachIndexed { i, (name, size) ->
+                DocumentFileCard(name, size, enabled = !ui.busy, onOpen = { vm.viewDocument(entry.attachmentIds[i], entry.profileId) },
+                    onSend = { vm.shareDocument(entry.attachmentIds[i]) }, onRemove = if (removable) { { removing = entry.attachmentIds[i] } } else null)
+            }
+            AttachmentSection(if (asFile) emptyList() else files, onAdd = { pick("attach:${entry.id}") }, onRemove = { removing = entry.attachmentIds[it] }, enabled = !ui.busy,
                 removable = removable, onOpen = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) })
         }
         // A record goes in any dossier of its profile, or in a new one; anything else can only leave those it is in.

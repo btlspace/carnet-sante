@@ -46,7 +46,7 @@ internal fun finished(treatment: Entry): Boolean = Clinical.details(treatment)["
 }
 
 /** « nov. 2024 », the month a treatment started. */
-private fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.FRENCH))
+internal fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.FRENCH))
 
 /**
  * The Traitements list (mockup board Traitements, after the maintainer's comment: « peu imagé, on ne sait pas ce qui est mis

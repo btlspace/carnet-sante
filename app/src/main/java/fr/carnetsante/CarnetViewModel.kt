@@ -625,6 +625,22 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun paperShareLaunched() = mutableUi.update { it.copy(paperShare = null) }
+    /**
+     * « Envoyer » on a document (board Document): its PDF [id] written in clear to the exports cache (emptied when the app
+     * starts) under its own name, for the share sheet, as for the papers.
+     */
+    fun shareDocument(id: String) {
+        if (ui.value.demo) { message(DemoLimits.EXPORT); return }
+        runTask("Préparation de l'envoi…") { repo ->
+            val d = repo.state.value.documents.find { it.id == id } ?: error("Ce document n'est plus dans le carnet.")
+            val bytes = repo.readDocument(d.id, d.profileId)
+            val name = d.name.replace(Regex("[/\\\\:*?\"<>|]"), " ").trim().ifBlank { "Document" }.let { if (it.endsWith(".pdf", ignoreCase = true)) it else "$it.pdf" }
+            val file = try {
+                withContext(Dispatchers.IO) { File(context.cacheDir, "exports/${newId()}/$name").also { f -> f.parentFile!!.mkdirs(); f.writeBytes(bytes) } }
+            } finally { bytes.fill(0) }
+            mutableUi.update { it.copy(paperShare = listOf(file)) }
+        }
+    }
     /** Removes a PDF from an entry; its encrypted file is deleted when no other entry uses it. */
     fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; markChanged() }
     fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; markChanged() }
