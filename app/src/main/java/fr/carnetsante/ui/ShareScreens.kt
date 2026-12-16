@@ -919,8 +919,7 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
             }
             RowDivider()
             Text(v.text, style = MaterialTheme.typography.bodyMedium)
-            // Every field that differs, not only the first: « Remettre l'autre version » puts them all back.
-            v.changes.forEach { change ->
+            v.change?.let { change ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ConflictValue("${change.label} · gardée", change.kept, kept = true)
                     ConflictValue("${change.label} · remplacée", change.lost, kept = false)

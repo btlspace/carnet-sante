@@ -32,7 +32,7 @@ class ShareConflictsTest {
         assertTrue(v.canRestore); assertFalse(v.canDeleteAgain)
     }
 
-    // B12: every field that differs is shown, and a conflict edited since cannot be restored over that edit.
+    // B12: every field that differs is listed, and a conflict edited since cannot be restored over that edit.
     @Test fun allChangedFieldsAreShownAndALaterEditBlocksTheRestore() {
         val lost = visit.copy(title = "Pédiatre", notes = "Revoir dans 15 jours si la toux persiste.")
         val keptAt = stamp(millis(14, 2), lou)
@@ -44,9 +44,6 @@ class ShareConflictsTest {
         assertEquals("Remplacé par la version de Téléphone de Lou, 14:02", fresh.text)
 
         val edited = meta(c, stamps = mapOf("ENTRY/${visit.id}#entry" to Stamp(stamp(millis(14, 30), me), keptAt)))
-        val stale = ShareConflicts.views(state, edited, now, zone).single()
-        assertFalse(stale.canRestore)
-        assertEquals("Remplacé par la version de Téléphone de Lou, 14:02. ${ShareConflicts.STALE}", stale.text)
         assertTrue(ShareLocal.changedSince(edited, c))
         val e = assertFailsWith<IllegalArgumentException> { ShareLocal.restore(state, "p1", c, edited) }
         assertTrue(e.message!!.contains("modifié depuis"))

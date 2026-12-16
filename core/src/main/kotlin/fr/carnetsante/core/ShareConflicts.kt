@@ -25,11 +25,17 @@ data class ShareConflictView(
     val title: String,
     /** « Remplacé par la version de Téléphone de Lou, 14:02 », or for a restored element what happened to it. */
     val text: String,
-    /** The readable fields that differ between the kept and the replaced versions, in the order of the record's page. */
+    /**
+     * The readable fields that differ between the kept and the replaced versions, in the order of the record's page. The screen
+     * shows only the first ([change]) until the mockup shows several.
+     */
     val changes: List<Change>,
     /** The sentence of the banner on the record's page. */
     val banner: String,
-    /** « Remettre l'autre version » can be done: a field conflict whose row is still here and not edited since ([ShareLocal.changedSince]). */
+    /**
+     * « Remettre l'autre version » can be offered: a field conflict whose row is still here. [ShareLocal.restore] still refuses it,
+     * with its message, when the element was edited since ([ShareLocal.changedSince]); showing that state waits for the mockup.
+     */
     val canRestore: Boolean,
     /** « Supprimer à nouveau » can be done from here ([ShareConflicts.deleteAgain]). */
     val canDeleteAgain: Boolean,
@@ -43,8 +49,6 @@ data class ShareConflictView(
 
 /** The French wording of the conflicts of a shared profile, and « Supprimer à nouveau » for an element a conflict restored. */
 object ShareConflicts {
-    /** Said after « Remplacé par… » when the element was edited after the conflict: the other version cannot be put back whole. */
-    const val STALE = "Modifié depuis : remettre l'autre version effacerait ces modifications."
 
     /** A noun with its article and whether it is feminine, for « le traitement est restauré », « Modifiée aussi sur… ». */
     private data class Noun(val text: String, val feminine: Boolean)
@@ -129,7 +133,6 @@ object ShareConflicts {
             else -> listOfNotNull(fieldChange(c, fields))
         }
         val change = changes.firstOrNull()
-        val stale = !c.restored && ShareLocal.changedSince(meta, c)
         val e = if (noun.feminine) "e" else ""
         val (text, banner) = if (c.restored) {
             val deleted = Stamp(c.lostAt)
@@ -146,11 +149,11 @@ object ShareConflicts {
             val field = change?.let { " " + ofField(it.label) }.orEmpty()
             val (otherAt, sentence) = if (keptMine) c.lostAt to "La version$field de ce téléphone est gardée." else c.keptAt to "Sa version$field est gardée."
             val where = if (deviceOf(otherAt) == meta.device) "sur ce téléphone" else "sur ${who(meta, otherAt)}"
-            (if (stale) "$replaced. $STALE" else replaced) to "Modifié$e aussi $where${moment(otherAt, now, zone)?.let { ", $it" }.orEmpty()}. $sentence"
+            replaced to "Modifié$e aussi $where${moment(otherAt, now, zone)?.let { ", $it" }.orEmpty()}. $sentence"
         }
         return ShareConflictView(
             conflict = c, category = entry?.category, date = entry?.date.orEmpty(), entryId = current?.id, kind = if (entry != null) "" else key?.let { kindLabel(it.kind) }.orEmpty(),
-            title = title, text = text, changes = changes, banner = banner, canRestore = !c.restored && present && !stale,
+            title = title, text = text, changes = changes, banner = banner, canRestore = !c.restored && present,
             canDeleteAgain = c.restored && key != null && present && deletable(state, meta.profileId, key),
         )
     }
