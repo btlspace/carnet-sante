@@ -314,13 +314,16 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
 }
 
 @Composable private fun CategoryScreen(ui: UiState, vm: CarnetViewModel, category: Category, onAllowNotifications: () -> Unit, onBack: () -> Unit, onAdd: () -> Unit) {
-    val records = HealthData.records(ui.snapshot, ui.selectedProfile, category)
+    // B20: worked out again only when the carnet changes, not at each recomposition.
+    val records = remember(ui.snapshot, ui.selectedProfile, category) { HealthData.records(ui.snapshot, ui.selectedProfile, category) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var analyte by rememberSaveable { mutableStateOf<String?>(null) }
     var byReport by rememberSaveable { mutableStateOf(false) }
     // Results referenced by an imported report are not listed on their own, but they still count for each analyte.
-    val analytes = if (category == Category.LAB) HealthData.labSeries(ui.snapshot.entries.filter { it.profileId == ui.selectedProfile && it.active && it.category == Category.LAB }) else emptyMap()
+    val analytes = remember(ui.snapshot.entries, ui.selectedProfile, category) {
+        if (category == Category.LAB) HealthData.labSeries(ui.snapshot.entries.filter { it.profileId == ui.selectedProfile && it.active && it.category == Category.LAB }) else emptyMap()
+    }
     val series = analyte?.let { analytes[it] }
     BackHandler(enabled = series != null) { analyte = null }
     if (series != null) {

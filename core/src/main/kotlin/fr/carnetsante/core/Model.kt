@@ -116,6 +116,21 @@ fun Snapshot.select(s: Selection): List<Entry> {
             (words.isEmpty() || Vocabulary.key(Clinical.searchText(e)).let { text -> words.all { it in text } })
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 }
+/**
+ * The active entries of [profileId] kept by [keep], newest first as [select] sorts them, with their search text normalised
+ * once: typing a letter then only compares words (B20), instead of rebuilding and normalising every entry's text.
+ * [find] gives the same entries as [select] with that profile, category and query.
+ */
+class SearchIndex(snapshot: Snapshot, profileId: String, keep: (Entry) -> Boolean = { true }) {
+    private val rows: List<Pair<Entry, String>> = snapshot.entries.filter { it.profileId == profileId && it.active && keep(it) }
+        .sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+        .map { it to Vocabulary.key(Clinical.searchText(it)) }
+
+    fun find(category: Category?, query: String): List<Entry> {
+        val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
+        return rows.filter { (e, text) -> (category == null || e.category == category) && words.all { it in text } }.map { it.first }
+    }
+}
 /** The PDFs of the records exported for [selection]: the same records as [Fhir.export] writes. */
 fun Snapshot.attachmentIds(selection: Selection): Set<String> = Fhir.closure(this, selection).first.flatMap { it.attachmentIds }.toSet()
 fun Snapshot.link(dossierId: String, entryId: String): Snapshot = copy(links = (links + Link(dossierId, entryId)).distinct()).validate()
