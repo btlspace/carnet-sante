@@ -4,6 +4,7 @@ import fr.carnetsante.core.*
 import fr.carnetsante.ui.BabyPagesData
 import fr.carnetsante.ui.BabyStatsText
 import fr.carnetsante.ui.gapBands
+import fr.carnetsante.ui.markLanes
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -24,6 +25,14 @@ class BabyStatsTest {
         assertEquals("Du lun. 30 nov. au dim. 6 déc.", BabyStatsText.periodTitle(StatsPeriod.WEEK, LocalDate.parse("2026-12-02")))
         assertEquals("Décembre 2026", BabyStatsText.periodTitle(StatsPeriod.MONTH, today))
         assertEquals("1 selle, 1 couleur notée", BabyStatsText.colorsLine(1, 1))
+    }
+
+    @Test fun marksTooCloseGoOnStackedLanes() {
+        // A grid row 250 dp wide: one hour is about 10 dp, so two bottles 10 minutes apart would overlap.
+        val marks = listOf(DayMark(20, "bottle"), DayMark(7 * 60 + 28, "bottle"), DayMark(7 * 60 + 38, "bottle"), DayMark(10 * 60, "bottle"), DayMark(7 * 60 + 33, "breast"))
+        assertEquals(listOf(0, 0, 2, 0, 1), markLanes(marks, 250f))
+        assertEquals(listOf(0, 0), markLanes(listOf(DayMark(0, "bottle"), DayMark(3 * 60, "bottle")), 250f))
+        assertEquals(emptyList<Int>(), markLanes(emptyList(), 250f))
     }
 
     @Test fun aGapOverMidnightIsCutIntoTwoBands() {

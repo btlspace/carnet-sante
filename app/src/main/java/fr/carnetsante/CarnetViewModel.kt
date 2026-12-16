@@ -56,6 +56,8 @@ data class UiState(
     val formPdfs: List<PendingPdf> = emptyList(),
     /** What the running task does, named under the bar while [busy] (« Enregistrement… », « Préparation de l'export… »). */
     val task: String = "",
+    /** Why the last unlock failed (board VerrouillageEchec), until the next attempt. */
+    val lockFailure: String? = null,
     /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
     val notice: String? = null,
     /** The open vault is the demo one (mockup rule 29): fictive data, apart from the real carnet. */
@@ -167,12 +169,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var nextcloudAccount: ShareNextcloud.LoginResult? = null
 
     fun message(text: String?) { mutableUi.update { it.copy(message = text) } }
+    /** Android did not open the carnet: [text] says why on the lock screen, null clears it (a new attempt). */
+    fun lockFailed(text: String?) { mutableUi.update { it.copy(lockFailure = text, message = if (text != null) null else it.message) } }
     /** An unlock is still opening the vault: [lock] cancels it. */
     val opening: Boolean get() = unlocking?.isActive == true
     fun unlock() {
         if (ui.value.unlocked || ui.value.busy) return
         val expected = epoch
-        mutableUi.update { it.copy(busy = true, task = "Ouverture du carnet…") }
+        mutableUi.update { it.copy(busy = true, task = "Ouverture du carnet…", lockFailure = null) }
         operation = viewModelScope.launch {
             var opened = false
             var merged = true
@@ -888,7 +892,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 backups.update { BackupPolicy.afterOutput(it, output.backup, saved = uri != null && written, LocalDate.now(), captured = output.changes) }
                 message(if (uri == null) "Export annulé." else "Fichier enregistré.")
-            } catch (e: Exception) { message("Enregistrement impossible. Vérifiez la destination.") }
+            } catch (e: Exception) {
+                // A backup that could not be written is said in Réglages until one succeeds (board ReglagesSauvegardeErreur).
+                if (output.backup) backups.update(BackupPolicy::failed)
+                message("Enregistrement impossible. Vérifiez la destination.")
+            }
             finally { withContext(Dispatchers.IO) { output.file.parentFile?.deleteRecursively() } }
         }
     }

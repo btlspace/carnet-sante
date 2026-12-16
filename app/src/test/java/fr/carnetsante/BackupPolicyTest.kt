@@ -47,4 +47,14 @@ class BackupPolicyTest {
         assertEquals("1 modification depuis.", text(BackupState(d(31), 1), BackupAdvice.URGE)); assertEquals("3 modifications depuis.", text(BackupState(d(31), 3), BackupAdvice.URGE))
         assertEquals("20 modifications ne sont protégées par aucune sauvegarde.", text(BackupState(changes = 20), BackupAdvice.URGE))
     }
+
+    @Test fun aFailedBackupStaysSaidUntilOneSucceeds() {
+        val failed = BackupPolicy.failed(BackupState(d(32), changes = 4))
+        assertEquals(true, failed.failed)
+        assertEquals("Dernière sauvegarde réussie il y a 32 jours", BackupPolicy.lastSuccessLabel(failed, today))
+        assertEquals(true, snoozed(failed, today).failed)
+        assertEquals(true, afterOutput(failed, backup = true, saved = false, today).failed)
+        assertEquals(false, afterOutput(failed, backup = true, saved = true, today).failed)
+        assertEquals("Aucune sauvegarde réussie pour l'instant", BackupPolicy.lastSuccessLabel(BackupPolicy.failed(BackupState()), today))
+    }
 }
