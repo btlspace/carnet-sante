@@ -430,8 +430,8 @@ fun initials(name: String): String =
         else Text(initials(name), color = content, style = if (size >= 56.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     }
 }
-/** The avatar of [profile]: its icon, or its initials. */
-@Composable fun ProfileAvatar(profile: Profile, size: Dp = 40.dp) = ProfileAvatar(profile.name, size, icon = profile.icon)
+/** The avatar of [profile]: an animal's line icon, or the initials (rule 9). */
+@Composable fun ProfileAvatar(profile: Profile, size: Dp = 40.dp) = ProfileBadge(profile, size)
 
 /** Titled group of settings or details. */
 @Composable fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

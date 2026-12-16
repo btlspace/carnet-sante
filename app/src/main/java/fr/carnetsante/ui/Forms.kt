@@ -25,9 +25,6 @@ import java.util.Locale
 
 private val sexes = listOf("unknown" to "Non renseigné", "female" to "Féminin", "male" to "Masculin", "other" to "Autre")
 private val animalSexes = listOf("unknown" to "Non renseigné", "female" to "Femelle", "male" to "Mâle")
-/** Icons offered for a profile, the first ones fitting its kind; "" keeps the initials. */
-private val humanIcons = listOf("👩", "👨", "🧑", "👧", "👦", "👶", "👵", "👴", "🙂", "❤️", "⭐", "🌸")
-private val animalIcons = listOf("🐶", "🐱", "🐰", "🐹", "🐭", "🐴", "🐦", "🦜", "🐠", "🐢", "🦎", "🐷", "🐑", "🐐", "🐔", "🐾")
 private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster", "Furet", "Cheval", "Oiseau", "Poisson", "Reptile", "Rongeur")
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -38,7 +35,9 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
     val partialBirth = prior?.birthDate?.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
     var gender by remember { mutableStateOf(prior?.gender ?: "unknown") }
     var kind by remember { mutableStateOf(prior?.kind ?: ProfileKind.HUMAN) }
-    var icon by remember { mutableStateOf(prior?.icon.orEmpty()) }
+    // Rule 9: an animal shows a line icon (an emoji of an older version is read as its icon), a person its initials.
+    var icon by remember { mutableStateOf(prior?.takeIf { it.kind == ProfileKind.ANIMAL }?.let { AnimalIcon.stored(it.icon)?.code }.orEmpty()) }
+    var iconTouched by remember { mutableStateOf(prior != null) }
     var kindOf by remember { mutableStateOf(prior?.species.orEmpty()) }
     // The social security number, typed as on the carte Vitale (spaces allowed); only a person has one.
     var nir by remember { mutableStateOf(prior?.nir?.let(Nir::format).orEmpty()) }
@@ -48,14 +47,15 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
         if (name.isBlank()) { error = if (animal) "Indiquez son nom." else "Indiquez un nom ou un prénom."; return }
         if (!animal) Nir.problem(nir)?.let { error = it; return }
         val sex = if (animal && gender == "other") "unknown" else gender
-        onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), sex, kind, icon, if (animal) kindOf.trim() else "",
+        onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), sex, kind, if (animal) icon else "", if (animal) kindOf.trim() else "",
             nir = if (animal) "" else Nir.normalize(nir)))
     }
     FullScreenDialog(if (prior == null) "Nouveau profil" else "Modifier le profil", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
         // On top, as in every form.
         if (error.isNotEmpty()) Notice(error, error = true)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            ProfileAvatar(name.ifBlank { "?" }, 64.dp, icon = icon)
+            val chosen = AnimalIcon.stored(icon)?.takeIf { animal }
+            if (chosen != null) AnimalAvatar(chosen, 64.dp) else ProfileAvatar(name.ifBlank { "?" }, 64.dp)
             Column {
                 Text(name.ifBlank { if (animal) "Nouvel animal" else "Nouveau membre" }, style = MaterialTheme.typography.titleLarge)
                 Text(birth?.let { "${Dates.age(it.toString())} · naissance le ${Dates.display(it.toString())}" } ?: "Date de naissance facultative",
@@ -65,20 +65,20 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
         // Rule 41 (mockup board Profils): Personne or Animal as two illustrated tiles.
         ChoiceTiles(FormTiles.profileKinds, if (animal) "animal" else "human", { code ->
             val k = if (code == "animal") ProfileKind.ANIMAL else ProfileKind.HUMAN
-            // The suggested icons follow the kind: an icon of the other list is dropped, a chosen one of the same list kept.
-            if (k != kind && icon in (if (k == ProfileKind.ANIMAL) humanIcons else animalIcons)) icon = ""
+            // An animal is offered the icon of its species until one is chosen; a person keeps its initials.
+            if (k == ProfileKind.ANIMAL && !iconTouched && icon.isEmpty()) icon = AnimalIcon.ofSpecies(kindOf).code
             kind = k
         })
         if (animal) Text("Un animal a ses propres médicaments et ses propres soignants (vétérinaires, cliniques), séparés de ceux des personnes.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Field(if (animal) "Nom" else "Nom ou prénom", name, { name = it; error = "" })
-        if (animal) SuggestField("Espèce (facultatif)", kindOf, { kindOf = it.take(80) }, species)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (animal) SuggestField("Espèce (facultatif)", kindOf, { kindOf = it.take(80); if (!iconTouched) icon = AnimalIcon.ofSpecies(kindOf).code }, species)
+        // Rule 9 (board Profils): the initials or one of eight line icons, for an animal only.
+        if (animal) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Icône", style = MaterialTheme.typography.labelLarge)
-            val offered = (if (animal) animalIcons else humanIcons).let { if (icon.isNotEmpty() && icon !in it) listOf(icon) + it else it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconChoice(icon.isEmpty(), "Initiales", { icon = "" }) { Text(initials(name.ifBlank { "?" }), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
-                offered.forEach { e -> IconChoice(icon == e, e, { icon = e }) { Text(e, fontSize = 24.sp) } }
+                IconChoice(icon.isEmpty(), "Initiales", { icon = ""; iconTouched = true }) { Text(initials(name.ifBlank { "?" }), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                AnimalIcon.entries.forEach { a -> IconChoice(icon == a.code, a.label, { icon = a.code; iconTouched = true }) { Icon(animalGlyph(a), null, Modifier.size(26.dp)) } }
             }
         }
         DateField("Date de naissance", birth, { birth = it }, allowClear = true,
