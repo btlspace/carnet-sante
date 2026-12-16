@@ -7,7 +7,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -112,8 +111,9 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     val back: () -> Unit = { if (initial == null) step = null else onDismiss() }
     // B21: an option page stays open while its file is made, and after a failure, with what was chosen and typed.
     val run = rememberExportRun(vm, ui.busy, onDismiss)
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    // The record of a blocked document and its form survive rotation and lock like any form (AGENTS.md, rememberDraft).
+    var opened by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     // A failure is said on the page it happened on only.
     LaunchedEffect(step) { run.failed = false }
     when (val current = step) {

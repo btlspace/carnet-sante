@@ -88,7 +88,14 @@ private fun versionTag(version: ShareVersion, latest: Boolean): String = when {
  * « Modifications » of one element (board ElementModifs): its versions, the latest first, each with its author, its time, what
  * changed (the value before struck through) and « Revenir à cette version » on the older ones, which makes a new version.
  */
-@Composable fun ElementChanges(versions: List<ShareVersion>, authors: ShareAuthors, busy: Boolean, onRevert: (ShareVersion) -> Unit, onDismiss: () -> Unit) {
+/** The version a share conflict replaced (board PartageConflitsModifie, « Comparer les versions »): where and when, and its values. */
+data class ReplacedVersion(val from: String, val changes: List<fr.carnetsante.core.ShareConflictView.Change>)
+
+@Composable fun ElementChanges(
+    versions: List<ShareVersion>, authors: ShareAuthors, busy: Boolean, onRevert: (ShareVersion) -> Unit, onDismiss: () -> Unit,
+    /** Opened from a conflict: the version it replaced, shown first (it may never have been in the carnet). */
+    replaced: ReplacedVersion? = null,
+) {
     val zone = remember { ZoneId.systemDefault() }
     val now = System.currentTimeMillis()
     val scheme = MaterialTheme.colorScheme
@@ -98,6 +105,23 @@ private fun versionTag(version: ShareVersion, latest: Boolean): String = when {
             Column(Modifier.padding(horizontal = 4.dp)) {
                 Text(ShareHistory.element(latest), style = MaterialTheme.typography.titleLarge)
                 Text("${versions.size} version${if (versions.size > 1) "s" else ""}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
+        }
+        replaced?.let { r ->
+            CarnetCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column {
+                        Text("Version remplacée par le conflit", style = MaterialTheme.typography.titleMedium)
+                        if (r.from.isNotEmpty()) Text(r.from.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                    r.changes.forEach { change ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(scheme.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text(change.label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            Text(change.lost.ifBlank { "Vide" }, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+                        }
+                    }
+                    Text("Elle se reprend à la main si besoin, en modifiant l'élément.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
             }
         }
         versions.forEachIndexed { index, version ->

@@ -871,22 +871,25 @@ fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String {
     LaunchedEffect(profileId, ui.shares[profileId], ui.busy, ui.snapshot) { if (!ui.busy) items = vm.shareConflicts(profileId) }
     LaunchedEffect(items?.isEmpty()) { if (items?.isEmpty() == true) onDismiss() }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
-    // « Comparer les versions » (board PartageConflitsModifie): the versions of the element edited since, as on its page (board ElementModifs).
-    var comparing by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
+    // « Comparer les versions » (board PartageConflitsModifie): the versions of the element edited since, as on its page (board
+    // ElementModifs), with the version the conflict replaced, which never was in the carnet when this phone's won.
+    var comparing by rememberDraft { mutableStateOf<ShareConflictView?>(null) }
     ShareConflictsDialog(
         items.orEmpty(), ui.busy, onRestore = { vm.restoreConflict(profileId, it) }, onKeep = { vm.dismissConflict(profileId, it) },
         onDeleteAgain = { vm.deleteConflictAgain(profileId, it) }, onOpen = { opened = it }, onDismiss = onDismiss,
-        onCompare = { comparing = it.row },
+        onCompare = { c -> comparing = items?.find { it.conflict == c } },
     )
-    comparing?.let { row ->
+    comparing?.let { compared ->
+        val row = compared.conflict.row
         var versions by remember(row) { mutableStateOf<List<ShareVersion>?>(null) }
         var authors by remember(row) { mutableStateOf<ShareAuthors?>(null) }
         LaunchedEffect(row, ui.snapshot) { authors = vm.shareAuthors(profileId); versions = vm.rowHistory(profileId, row) }
         val shown = versions; val who = authors
         if (shown != null && who != null) {
             if (shown.isEmpty()) LaunchedEffect(Unit) { comparing = null }
-            else ElementChanges(shown, who, ui.busy, onRevert = { vm.revertVersion(it); comparing = null }, onDismiss = { comparing = null })
+            else ElementChanges(shown, who, ui.busy, onRevert = { vm.revertVersion(it); comparing = null }, onDismiss = { comparing = null },
+                replaced = compared.changes.takeIf { it.isNotEmpty() }?.let { ReplacedVersion(compared.lostFrom, it) })
         }
     }
     opened?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { opened = null }, { editing = e; opened = null }, onAllowNotifications = onAllowNotifications) } }

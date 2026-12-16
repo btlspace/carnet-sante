@@ -34,8 +34,8 @@ import androidx.compose.ui.semantics.semantics
     var export by rememberDraft { mutableStateOf<String?>(null) }
     // « Sauvegarder sans ce document » (board ReglagesSauvegardeDocument): the backup page opens with that document left out.
     var exportSkip by rememberDraft { mutableStateOf(emptySet<String>()) }
-    var blockedRecord by rememberSaveable { mutableStateOf<String?>(null) }
-    var blockedEdit by remember { mutableStateOf<fr.carnetsante.core.Entry?>(null) }
+    var blockedRecord by rememberDraft { mutableStateOf<String?>(null) }
+    var blockedEdit by rememberDraft { mutableStateOf<fr.carnetsante.core.Entry?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
     var share by rememberSaveable { mutableStateOf(openShare) }
     // A scanned share invitation, from any scanner, is answered on « Partage du profil ».

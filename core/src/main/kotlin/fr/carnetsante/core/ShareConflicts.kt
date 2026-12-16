@@ -44,6 +44,8 @@ data class ShareConflictView(
     val changedSince: String? = null,
     /** « Supprimer à nouveau » can be done from here ([ShareConflicts.deleteAgain]). */
     val canDeleteAgain: Boolean,
+    /** Where and when the replaced version was made, « sur Téléphone de Lou, 14:02 » (« Comparer les versions »); empty for a restored element. */
+    val lostFrom: String = "",
 ) {
     /** The first of [changes], if any (it names the field in [banner]). */
     val change: Change? get() = changes.firstOrNull()
@@ -162,6 +164,7 @@ object ShareConflicts {
         return ShareConflictView(
             conflict = c, category = entry?.category, date = entry?.date.orEmpty(), entryId = current?.id, kind = if (entry != null) "" else key?.let { kindLabel(it.kind) }.orEmpty(),
             title = title, text = text, changes = changes, banner = banner, canRestore = !c.restored && present && changedSince == null, changedSince = changedSince,
+            lostFrom = if (c.restored) "" else listOfNotNull(on(meta, c.lostAt), moment(c.lostAt, now, zone)).joinToString(", "),
             canDeleteAgain = c.restored && key != null && present && deletable(state, meta.profileId, key),
         )
     }
