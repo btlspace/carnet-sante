@@ -94,6 +94,26 @@ object ShareRows {
     }
 
     /**
+     * The rows [keys] of [profileId] as [of] writes them, read one by one (no walk of the whole profile): the ones not in [snapshot]
+     * are left out, and so are links. A card is read whatever its scope (the history of a change keeps it).
+     */
+    fun some(snapshot: Snapshot, profileId: String, keys: Collection<RowKey>): Map<RowKey, Fields> {
+        val out = LinkedHashMap<RowKey, Fields>()
+        for (key in keys) {
+            val fields = when (key.kind) {
+                RowKind.PROFILE -> snapshot.profiles.firstOrNull { it.id == key.id && it.id == profileId }?.let { fieldsOf(it) }
+                RowKind.ENTRY -> snapshot.entries.firstOrNull { it.id == key.id && it.profileId == profileId }?.let { e -> mapOf(ENTRY_FIELD to JsonObject(fieldsOf(e) - LOCAL_ENTRY_FIELDS)) }
+                RowKind.DOCUMENT -> snapshot.documents.firstOrNull { it.id == key.id && it.profileId == profileId }?.let { fieldsOf(it) }
+                RowKind.DOSSIER -> snapshot.dossiers.firstOrNull { it.id == key.id && it.profileId == profileId }?.let { fieldsOf(it) }
+                RowKind.DIRECTORY -> snapshot.directory.firstOrNull { it.id == key.id && (it.profileId.isEmpty() || it.profileId == profileId) }?.let { directoryFields(it) }
+                RowKind.LINK -> null
+            }
+            if (fields != null) out[key] = fields
+        }
+        return out
+    }
+
+    /**
      * Replaces the part of [snapshot] that [of] covers for [profileId] by [rows]: rows of it missing from [rows] are removed (a
      * shared card stays while another profile's records still name it), the others are upserted, new ones appended; the fields
      * [of] leaves out are kept from the row of the same id. The shared profile row missing from [rows] leaves the profiles as

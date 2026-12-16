@@ -23,6 +23,12 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
 @Entity(tableName = "health_imported", primaryKeys = ["profileId", "sourceKey"]) data class HealthImportedRow(val profileId: String, val sourceKey: String)
 /** The local state of one shared profile ([ShareState] as JSON, transport config included): never in backups or exports. */
 @Entity(tableName = "share") data class ShareRow(@PrimaryKey val profileId: String, val payload: String /* ShareState JSON */)
+/**
+ * One version of a row of a shared profile (rule 52: who changed what, and when), [ShareVersion] as JSON: local only, never in a
+ * share, a backup or an export; gone with the share.
+ */
+@Entity(tableName = "history", indices = [Index(value = ["profileId", "at"]), Index(value = ["profileId", "row"])])
+data class HistoryRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val profileId: String, val row: String, val at: Long, val payload: String)
 
 @Dao interface VaultDao {
     @Query("SELECT * FROM profiles") suspend fun profiles(): List<ProfileRow>
@@ -65,12 +71,18 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("SELECT profileId, length(payload) AS size FROM share") suspend fun shareSizes(): List<ShareSize>
     /** [count] characters of [profileId]'s payload from [start] (1-based). */
     @Query("SELECT substr(payload, :start, :count) FROM share WHERE profileId = :profileId") suspend fun sharePart(profileId: String, start: Int, count: Int): String
+    @Insert suspend fun addHistory(rows: List<HistoryRow>)
+    @Query("DELETE FROM history WHERE profileId IN (:ids)") suspend fun deleteHistory(ids: List<String>)
+    /** The latest [limit] versions of [profileId], newest first. */
+    @Query("SELECT * FROM history WHERE profileId = :profileId ORDER BY at DESC, id DESC LIMIT :limit") suspend fun history(profileId: String, limit: Int): List<HistoryRow>
+    /** Every version of the row [row] of [profileId], newest first. */
+    @Query("SELECT * FROM history WHERE profileId = :profileId AND row = :row ORDER BY at DESC, id DESC") suspend fun rowHistory(profileId: String, row: String): List<HistoryRow>
 }
 /** The shares read from the `share` table: the [readable] ones by profile id, and the profile ids whose row could not be decoded. */
 data class StoredShares(val readable: Map<String, ShareState>, val unreadable: Set<String>)
 /** A share's id and the length of its payload. */
 data class ShareSize(val profileId: String, val size: Int)
-@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class, ShareRow::class, HealthImportedRow::class], version = 4, exportSchema = false)
+@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class, ShareRow::class, HealthImportedRow::class, HistoryRow::class], version = 5, exportSchema = false)
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun dao(): VaultDao
     companion object {
@@ -99,13 +111,21 @@ abstract class VaultDatabase : RoomDatabase() {
                     "WHERE `sourceKey` != '' AND `sourceKey` NOT LIKE 'daily:%' AND `profileId` NOT IN (SELECT `profileId` FROM `share`)")
             }
         }
+        /** Version 5: the history of the shared profiles ([HistoryRow], rule 52), empty: it starts with the next change. */
+        val ADD_HISTORY = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `history` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileId` TEXT NOT NULL, `row` TEXT NOT NULL, `at` INTEGER NOT NULL, `payload` TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_history_profileId_at` ON `history` (`profileId`, `at`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_history_profileId_row` ON `history` (`profileId`, `row`)")
+            }
+        }
         /** Characters of a share payload read at a time: a shared profile of 20 000 records weighs a few MB, more than a cursor window holds. */
         private const val SHARE_PART = 256 * 1024
         fun create(context: Context, path: String, key: ByteArray): VaultDatabase {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, VaultDatabase::class.java, path)
                 .openHelperFactory(SupportOpenHelperFactory(key.copyOf()))
-                .addMigrations(ADD_DIRECTORY, ADD_SHARE, ADD_HEALTH_IMPORTED)
+                .addMigrations(ADD_DIRECTORY, ADD_SHARE, ADD_HEALTH_IMPORTED, ADD_HISTORY)
                 .setJournalMode(JournalMode.TRUNCATE).build()
         }
     }
@@ -164,8 +184,11 @@ abstract class VaultDatabase : RoomDatabase() {
     }
     /** Writes only the rows that differ between the stored [old] and [next]; the caller has validated [next]. A replaced row gets a new rowid, so it is read back last. */
     suspend fun write(old: Snapshot, next: Snapshot) = write(old, next, emptyList(), emptyList())
-    /** [write] of the rows, and in the same transaction the shares of [shareUpserts] stored and those of the profiles [shareDeletes] removed. */
-    suspend fun write(old: Snapshot, next: Snapshot, shareUpserts: List<ShareState>, shareDeletes: List<String>) = withTransaction {
+    /**
+     * [write] of the rows, and in the same transaction the shares of [shareUpserts] stored and those of the profiles [shareDeletes]
+     * removed (with their history), and the versions of [history] added.
+     */
+    suspend fun write(old: Snapshot, next: Snapshot, shareUpserts: List<ShareState>, shareDeletes: List<String>, history: List<ShareVersion> = emptyList()) = withTransaction {
         val dao = dao()
         val c = if (old === next) null else next.changesFrom(old)
         if (c != null && !c.isEmpty) {
@@ -181,7 +204,8 @@ abstract class VaultDatabase : RoomDatabase() {
             if (c.addedLinks.isNotEmpty()) dao.addLinks(c.addedLinks.map { LinkRow(it.dossierId, it.entryId) })
             if (c.settings) dao.settings(SettingsRow(sync = json.encodeToString(next.sync), deletes = json.encodeToString(next.pendingDeletes)))
         }
-        shareDeletes.chunked(500).forEach { dao.deleteShares(it) }
+        shareDeletes.chunked(500).forEach { dao.deleteShares(it); dao.deleteHistory(it) }
+        history.chunked(500).forEach { part -> dao.addHistory(part.map { HistoryRow(profileId = it.profileId, row = it.row, at = it.at, payload = json.encodeToString(ShareVersion.serializer(), it)) }) }
         if (shareUpserts.isNotEmpty()) dao.upsertShares(shareUpserts.map { ShareRow(it.meta.profileId, it.encode()) })
     }
 }

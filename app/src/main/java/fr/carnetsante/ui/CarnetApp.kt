@@ -467,6 +467,8 @@ private const val RECENT_INTAKES = 5
                 Text(listOf(Dates.display(entry.date), entry.practitioner).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        // Rule 52 (board ConsultationAuteur): who noted it, and how often it changed since; a tap opens its « Modifications ».
+        EntryAuthorRow(entry, ui, vm)
         val value = if (intake) Vocabulary.intakeStatuses.find { it.code == Clinical.details(entry)["intakeStatus"] }?.label ?: "Statut inconnu" else HealthData.summary(entry)
         if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
