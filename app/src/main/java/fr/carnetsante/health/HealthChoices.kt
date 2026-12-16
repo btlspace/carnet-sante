@@ -4,8 +4,8 @@ import fr.carnetsante.core.*
 
 /** Pure helpers behind the "select everything" gestures of the Health Connect settings and of the first-launch tour. */
 object HealthChoices {
-    /** Every Health Connect type the app exchanges: the types of [measures]. */
-    val allTypes: Set<String> = measures.map { it.type }.toSet()
+    /** Every Health Connect type the app exchanges: the types of [measures] that Health Connect knows. */
+    val allTypes: Set<String> = measures.filter { it.healthConnect }.map { it.type }.toSet()
     /** [prior] linked to [profileId], reading and writing every type, with extended history when [history]. Other fields of [prior] are kept. */
     fun everything(prior: SyncConfig, profileId: String, history: Boolean): SyncConfig =
         prior.copy(profileId = profileId, readTypes = allTypes, writeTypes = allTypes, readHistory = history)
@@ -22,7 +22,7 @@ object HealthChoices {
     fun countLines(snapshot: Snapshot): List<String> {
         val sync = snapshot.sync
         val own = snapshot.entries.filter { it.active && it.profileId == sync.profileId }
-        return measures.flatMap { m ->
+        return measures.filter { it.healthConnect }.flatMap { m ->
             val n = sync.lastCounts[m.type] ?: return@flatMap emptyList()
             val ofType = own.filter { Readings.measureType(it) == m.type }
             val daily = m.type in DailySummary.types

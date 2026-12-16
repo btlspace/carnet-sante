@@ -193,7 +193,7 @@ import fr.carnetsante.health.HealthChoices
                                 Checkbox(HealthChoices.allSelected(config, read = false), { config = HealthChoices.setAll(config, read = false, checked = it) })
                             }
                         }
-                        measures.forEach { m ->
+                        measures.filter { it.healthConnect }.forEach { m ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(m.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                 Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {

@@ -20,7 +20,7 @@ import java.time.temporal.ChronoUnit
  */
 object HealthData {
     val vitalTypes = listOf("BloodPressure", "HeartRate", "BloodGlucose", "OxygenSaturation", "BodyTemperature")
-    val bodyTypes = listOf("Weight", "Height")
+    val bodyTypes = listOf("Weight", "Height", "HeadCircumference")
     val activityTypes = listOf("Steps", "SleepSession", "ExerciseSession")
 
     /**
@@ -663,7 +663,7 @@ object HealthData {
         return when (type) {
             null -> value
             "Weight" -> kilograms(value, unit)
-            "Height" -> centimetres(value, unit)
+            "Height", "HeadCircumference" -> centimetres(value, unit)
             "BodyTemperature" -> when (u) { "°c", "cel", "c", "degc" -> value; "°f", "[degf]", "f", "degf" -> (value - 32) * 5 / 9; else -> null }
             // Glucose only: mmol/L converts with its molar mass (180,16 g/mol).
             "BloodGlucose" -> when (u) { "mg/dl" -> value; "g/l" -> value * 100; "mmol/l" -> value * 18.016; else -> null }

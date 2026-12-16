@@ -6,6 +6,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HealthChoicesTest {
+    @Test fun headCircumferenceStaysInTheCarnet() {
+        assertTrue(measures.any { it.type == "HeadCircumference" })
+        assertTrue("HeadCircumference" !in HealthChoices.allTypes)
+    }
     @Test fun allTypesAreTheTenMeasures() { assertEquals(10, HealthChoices.allTypes.size); assertTrue("SleepSession" in HealthChoices.allTypes) }
     @Test fun everythingReadsAndWritesEveryType() {
         val c = HealthChoices.everything(SyncConfig(), "p1", history = true)
