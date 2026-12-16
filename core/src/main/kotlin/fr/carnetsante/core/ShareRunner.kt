@@ -26,10 +26,17 @@ class ShareRunner(
         const val ALREADY_SHARED = "Ce profil est déjà partagé."
         const val ALREADY_HERE = "Ce profil est déjà sur ce téléphone."
         const val NO_PROFILE = "Profil introuvable."
-        const val NO_ACCESS = "Cette invitation ne contient pas d'accès au stockage : saisissez le vôtre (Configuration avancée)."
+        const val NO_ACCESS = "Cette invitation ne contient que la clé : choisissez WebDAV ou un dossier du téléphone pour rejoindre."
         const val NOT_OWN = "Saisissez l'adresse et les identifiants de votre propre stockage."
+        const val UNKNOWN_HOST = "Serveur introuvable. Vérifiez l'adresse et la connexion."
+        const val UNREACHABLE = "Connexion impossible au stockage."
+        const val TIMEOUT = "Le stockage ne répond pas."
+        const val TLS = "Connexion sécurisée impossible avec le stockage."
         const val NOT_CREATOR = "Ce stockage ne permet pas de créer un partage."
         val DEVICE_ID = Regex("[0-9a-f]{16}")
+
+        /** Function words and accents that mark a message written by this app (French); library messages are English. */
+        val FRENCH = Regex("[àâçéèêëîïôùûüœ]|\\b(le|la|les|du|des|ce|cette|votre|pas|est|une|invalide|introuvable|illisible|absente|stockage|partage|carnet|profil|appareil|conflit|horloge|nextcloud|saisissez|vérifiez)\\b", RegexOption.IGNORE_CASE)
     }
 
     private val lock = ReentrantLock()
@@ -40,8 +47,10 @@ class ShareRunner(
     /**
      * One sync of [profileId]: sends its pending ops, reads the other phones' names and publishes this one's once, pulls and
      * commits the merge (retried up to 3 times when a local write changed the vault meanwhile), sends again the ops the merge added,
-     * rewrites the checkpoint when due. Never throws: a failure stores its French message in `status.error` and leaves the vault
-     * and the meta as they were (pushed packets stay counted); a success clears it and sets `lastSync`. Returns the stored status.
+     * rewrites the checkpoint when due. Never throws: a failure stores its French message in `status.error`; a success clears it and
+     * sets `lastSync`. A failure before the commit (the first push excepted: pushed packets stay counted) leaves the vault and the
+     * meta as they were; a failure after the commit (the second push or the checkpoint) leaves the vault updated with the merge, and
+     * only the error is stored, `lastSync` unchanged. Returns the stored status.
      */
     fun sync(profileId: String): ShareStatus = lock.withLock {
         try {
@@ -83,7 +92,7 @@ class ShareRunner(
     }
 
     /**
-     * Joins the share of [invite] as a new device named [deviceName], reaching the store through [own] (« Configuration avancée »,
+     * Joins the share of [invite] as a new device named [deviceName], reaching the store through [own] (WebDAV or a phone folder,
      * an [ShareAccess.OWN] target) or else the invitation's public link. Brings the profile and its PDFs, publishes the name, then
      * stores the share. Throws [IllegalArgumentException] when the profile is already on this phone or no access is given, and the
      * store's error otherwise (nothing stored then).
@@ -197,10 +206,18 @@ class ShareRunner(
 
     private fun encodeKey(key: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(key)
 
-    /** The French message to show for [e]: the message of the errors the engine, the vault and the transport raise, else a generic one. */
+    /**
+     * The French message to show for [e]. Network errors are mapped by type, whatever the transport. The messages of the errors raised
+     * by this app (engine, vault, transports) are French and pass through; any other message (a library's, in English) is replaced by
+     * a generic one. "Ours" is told by the text: a French accent or function word (see [FRENCH]), which no library message has.
+     */
     private fun messageOf(e: Exception): String = when (e) {
         is SerializationException, is NumberFormatException -> FAILED
-        is IOException, is IllegalArgumentException, is IllegalStateException -> e.message?.takeIf { it.isNotBlank() } ?: FAILED
+        is java.net.UnknownHostException -> UNKNOWN_HOST
+        is java.net.ConnectException, is java.net.NoRouteToHostException -> UNREACHABLE
+        is java.io.InterruptedIOException -> TIMEOUT   // includes SocketTimeoutException
+        is javax.net.ssl.SSLException -> TLS
+        is IOException, is IllegalArgumentException, is IllegalStateException -> e.message?.takeIf { FRENCH.containsMatchIn(it) } ?: FAILED
         else -> FAILED
     }
 }

@@ -178,6 +178,37 @@ class ShareRunnerTest {
         assertTrue(a.state.entries.any { it.id == "e1" })
     }
 
+    @Test fun networkErrorsAreReportedInFrench() {
+        val (a, b, runners) = pair()
+        val (ra, rb) = runners
+        ra.sync("a")
+        b.add("e1"); rb.sync("a")
+        val cases = mapOf<Exception, String>(
+            java.net.UnknownHostException("Unable to resolve host \"nc.example\"") to "Serveur introuvable. Vérifiez l'adresse et la connexion.",
+            java.net.ConnectException("Failed to connect to nc.example") to "Connexion impossible au stockage.",
+            java.net.NoRouteToHostException("No route") to "Connexion impossible au stockage.",
+            java.net.SocketTimeoutException("timeout") to "Le stockage ne répond pas.",
+            java.io.InterruptedIOException("timeout") to "Le stockage ne répond pas.",
+            javax.net.ssl.SSLHandshakeException("Chain validation failed") to "Connexion sécurisée impossible avec le stockage.",
+            IOException("unexpected end of stream") to "La synchronisation a échoué.",
+            IllegalStateException("List contains more than one matching element.") to "La synchronisation a échoué.",
+            IllegalArgumentException("Illegal base64 character 3f") to "La synchronisation a échoué.",
+        )
+        for ((thrown, french) in cases) {
+            store.failGet = { path -> if (path.startsWith("paquets/")) thrown else null }
+            assertEquals(french, ra.sync("a").error, thrown.toString())
+            assertEquals(french, a.shares.getValue("a").status.error)
+        }
+        store.failGet = { path -> if (path.startsWith("paquets/")) IllegalStateException("Le dossier du partage est introuvable.") else null }
+        assertEquals("Le dossier du partage est introuvable.", ra.sync("a").error)
+        for (own in listOf("Partage illisible.", "Réponse du stockage illisible.", "Horloge invalide.", "Profil introuvable.", "Nextcloud a répondu 500.")) {
+            store.failGet = { path -> if (path.startsWith("paquets/")) IOException(own) else null }
+            assertEquals(own, ra.sync("a").error)
+        }
+        store.failGet = null
+        assertEquals("", ra.sync("a").error)
+    }
+
     @Test fun unreadableShareIsReportedAndTheOthersStillSync() {
         val a = vaultA().also { it.write { s -> s.copy(profiles = s.profiles + Profile("o", "Autre")) } }
         val ra = runner(a)
@@ -273,7 +304,7 @@ class ShareRunnerTest {
         val state = b.state
         val rb = runner(b)
         val e = assertFailsWith<IllegalArgumentException> { rb.join(invite, "Téléphone de Sam") }
-        assertEquals("Cette invitation ne contient pas d'accès au stockage : saisissez le vôtre (Configuration avancée).", e.message)
+        assertEquals("Cette invitation ne contient que la clé : choisissez WebDAV ou un dossier du téléphone pour rejoindre.", e.message)
         assertTrue(b.shares.isEmpty()); assertSame(state, b.state)
         assertFailsWith<IllegalArgumentException> { rb.join(invite, "Téléphone de Sam", ShareNextcloud.linkTarget("webdav", owner.link!!)) }
         assertTrue(b.shares.isEmpty())
