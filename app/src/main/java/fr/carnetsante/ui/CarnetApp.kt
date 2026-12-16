@@ -117,6 +117,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     }
     // A share invitation read by the scanner of « Ajouter au carnet » is answered on Réglages › Partage du profil.
     LaunchedEffect(ui.invite != null) { if (ui.invite != null) { profilePage = false; searching = false; settingsPage = true } }
+    // A recovery key read by the scanner (rule 51) is answered on Réglages: « Retrouver mon carnet ».
+    LaunchedEffect(ui.recovery != null) { if (ui.recovery != null) { profilePage = false; searching = false; settingsPage = true } }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
         snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
