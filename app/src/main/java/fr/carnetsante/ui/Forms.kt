@@ -29,19 +29,19 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun ProfileForm(prior: Profile?, onDismiss: () -> Unit, onSave: (Profile) -> Unit) {
-    var name by remember { mutableStateOf(prior?.name.orEmpty()) }
+    var name by rememberDraft { mutableStateOf(prior?.name.orEmpty()) }
     // Birth dates may be partial in imported FHIR files; only a full date can be shown in the calendar.
-    var birth by remember { mutableStateOf(prior?.birthDate?.let(Dates::parseDay)) }
+    var birth by rememberDraft { mutableStateOf(prior?.birthDate?.let(Dates::parseDay)) }
     val partialBirth = prior?.birthDate?.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
-    var gender by remember { mutableStateOf(prior?.gender ?: "unknown") }
-    var kind by remember { mutableStateOf(prior?.kind ?: ProfileKind.HUMAN) }
+    var gender by rememberDraft { mutableStateOf(prior?.gender ?: "unknown") }
+    var kind by rememberDraft { mutableStateOf(prior?.kind ?: ProfileKind.HUMAN) }
     // Rule 9: an animal shows a line icon (an emoji of an older version is read as its icon), a person its initials.
-    var icon by remember { mutableStateOf(prior?.takeIf { it.kind == ProfileKind.ANIMAL }?.let { AnimalIcon.stored(it.icon)?.code }.orEmpty()) }
-    var iconTouched by remember { mutableStateOf(prior != null) }
-    var kindOf by remember { mutableStateOf(prior?.species.orEmpty()) }
+    var icon by rememberDraft { mutableStateOf(prior?.takeIf { it.kind == ProfileKind.ANIMAL }?.let { AnimalIcon.stored(it.icon)?.code }.orEmpty()) }
+    var iconTouched by rememberDraft { mutableStateOf(prior != null) }
+    var kindOf by rememberDraft { mutableStateOf(prior?.species.orEmpty()) }
     // The social security number, typed as on the carte Vitale (spaces allowed); only a person has one.
-    var nir by remember { mutableStateOf(prior?.nir?.let(Nir::format).orEmpty()) }
-    var error by remember { mutableStateOf("") }
+    var nir by rememberDraft { mutableStateOf(prior?.nir?.let(Nir::format).orEmpty()) }
+    var error by rememberDraft { mutableStateOf("") }
     val animal = kind == ProfileKind.ANIMAL
     fun save() {
         if (name.isBlank()) { error = if (animal) "Indiquez son nom." else "Indiquez un nom ou un prénom."; return }
@@ -164,36 +164,37 @@ private fun practitionerLabel(c: Category) = when (c) {
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
     // A prescription's lines; an older one reads back as lines too (its posology becomes the first dose).
-    var lines by remember { mutableStateOf(if (category != Category.PRESCRIPTION) emptyList() else prior?.let(Prescriptions::lines)?.ifEmpty { null } ?: listOf(PrescriptionLine(""))) }
+    var lines by rememberDraft { mutableStateOf(if (category != Category.PRESCRIPTION) emptyList() else prior?.let(Prescriptions::lines)?.ifEmpty { null } ?: listOf(PrescriptionLine(""))) }
     // A generated prescription title (« Ordonnance · A, B ») is left blank, so that it follows the lines again.
-    var title by remember { mutableStateOf(prior?.title?.takeUnless { category == Category.PRESCRIPTION && Prescriptions.isDefaultTitle(it, lines) } ?: initialInput?.title ?: initialTitle) }
+    var title by rememberDraft { mutableStateOf(prior?.title?.takeUnless { category == Category.PRESCRIPTION && Prescriptions.isDefaultTitle(it, lines) } ?: initialInput?.title ?: initialTitle) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
     // « C'est pris : indiquer la date » opens an appointment to book on tomorrow, to be changed to its real day.
-    var day by remember { mutableStateOf(if (bookNow) LocalDate.now().plusDays(1) else priorLocal?.toLocalDate() ?: initialInput?.date?.let(Dates::parseDay) ?: LocalDate.now()) }
-    var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
+    var day by rememberDraft { mutableStateOf(if (bookNow) LocalDate.now().plusDays(1) else priorLocal?.toLocalDate() ?: initialInput?.date?.let(Dates::parseDay) ?: LocalDate.now()) }
+    var time by rememberDraft { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
     // A measure keeps its stored date (even partial, from earlier versions) until its date or time field is changed.
-    var dateTouched by remember { mutableStateOf(false) }
+    var dateTouched by rememberDraft { mutableStateOf(false) }
     // The stored date, or the one given to prefill a new record (a treatment created from a prescription dated « 2026-11 »).
     val startDate = prior?.date ?: initialInput?.date
-    var precision by remember { mutableStateOf(when (startDate?.trim()?.length) { 4 -> Precision.YEAR; 7 -> Precision.MONTH; else -> Precision.DAY }) }
+    var precision by rememberDraft { mutableStateOf(when (startDate?.trim()?.length) { 4 -> Precision.YEAR; 7 -> Precision.MONTH; else -> Precision.DAY }) }
     // Switching an exact old date to « Mois » or « Année » keeps its month and year, not today's.
     val priorMonth = remember(prior) { Dates.monthYear(startDate, LocalDate.now()) }
-    var year by remember { mutableStateOf(priorMonth.year.toString()) }
-    var month by remember { mutableStateOf(priorMonth.monthValue.toString()) }
-    var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var professional by remember { mutableStateOf(prior?.practitioner ?: initialInput?.practitioner ?: initialPractitioner) }
-    var measure by remember { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
+    var year by rememberDraft { mutableStateOf(priorMonth.year.toString()) }
+    var month by rememberDraft { mutableStateOf(priorMonth.monthValue.toString()) }
+    var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    var professional by rememberDraft { mutableStateOf(prior?.practitioner ?: initialInput?.practitioner ?: initialPractitioner) }
+    var measure by rememberDraft { mutableStateOf(prior?.healthType?.ifBlank { null } ?: fixedMeasure ?: if (initialCategory == Category.ACTIVITY) "Steps" else "Weight") }
     // A glucose or a blood pressure is typed in the unit chosen in Réglages: what is stored (mg/dL, mmHg) is shown in it.
-    var value by remember { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty())) }
-    var second by remember { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty())) }
+    var value by rememberDraft { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.value(it)?.toString() ?: Clinical.componentQuantities(it).firstOrNull()?.text("value") }.orEmpty())) }
+    var second by rememberDraft { mutableStateOf(MeasureEntry.typed(measure, prior?.let { Clinical.componentQuantities(it).getOrNull(1)?.text("value") }.orEmpty())) }
     // What the form showed first: untouched, the stored values are saved as they were, not converted back from a rounded display.
-    val shownFirst = remember { value to second }
-    var details by remember { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
-    var results by remember { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
-    var error by remember { mutableStateOf("") }
-    var valueError by remember { mutableStateOf("") }
+    // B1: the values first shown, kept with the restored ones (rotation, lock): an edited value restored still counts as edited.
+    val shownFirst = rememberDraft { value to second }
+    var details by rememberDraft { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
+    var results by rememberDraft { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
+    var error by rememberDraft { mutableStateOf("") }
+    var valueError by rememberDraft { mutableStateOf("") }
     // A blood test or a consultation has a known day: the month/year choice stays one tap away instead of on top.
-    var partialDate by remember { mutableStateOf(precision != Precision.DAY || category in roughlyDated) }
+    var partialDate by rememberDraft { mutableStateOf(precision != Precision.DAY || category in roughlyDated) }
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
     // A prescription is written line by line; one imported as a PDF keeps title, date and notes.
     val prescription = category == Category.PRESCRIPTION && !document
@@ -205,24 +206,24 @@ private fun practitionerLabel(c: Category) = when (c) {
     // A measure opened from its own screen needs no category, type, title or practitioner.
     val quick = fixedMeasure != null || (prior != null && numeric)
     // A treatment whose medication is known (edited, or started from the medication's page or a prescription line).
-    val fixedMedication = remember { category == Category.TREATMENT && (prior?.title ?: initialInput?.title).orEmpty().isNotBlank() }
+    val fixedMedication = rememberDraft { category == Category.TREATMENT && (prior?.title ?: initialInput?.title).orEmpty().isNotBlank() }
     // A consultation may have a time, and when it is still to come it is an appointment with its « À préparer » list (rule 22).
     val visit = category == Category.CONSULTATION && !document
-    var visitTime by remember { mutableStateOf(if (visit) startDate?.takeIf { it.trim().length > 10 }?.let { Dates.localDateTime(it)?.toLocalTime()?.withSecond(0)?.withNano(0) } else null) }
-    var prep by remember { mutableStateOf(Appointments.decode(details[Appointments.KEY].orEmpty())) }
-    var prepDraft by remember { mutableStateOf("") }
+    var visitTime by rememberDraft { mutableStateOf(if (visit) startDate?.takeIf { it.trim().length > 10 }?.let { Dates.localDateTime(it)?.toLocalTime()?.withSecond(0)?.withNano(0) } else null) }
+    var prep by rememberDraft { mutableStateOf(Appointments.decode(details[Appointments.KEY].orEmpty())) }
+    var prepDraft by rememberDraft { mutableStateOf("") }
     // « Pris » or « À prendre » (rule 22): an appointment to book has only an optional deadline, a day or a month.
-    var toBook by remember { mutableStateOf(visit && !bookNow && details[Appointments.BOOKING] == Appointments.TO_BOOK) }
-    var deadline by remember { mutableStateOf(if (toBook) details[Appointments.DEADLINE].orEmpty() else "") }
+    var toBook by rememberDraft { mutableStateOf(visit && !bookNow && details[Appointments.BOOKING] == Appointments.TO_BOOK) }
+    var deadline by rememberDraft { mutableStateOf(if (toBook) details[Appointments.DEADLINE].orEmpty() else "") }
     // The form of an appointment (mockup « Saisie d'un rendez-vous »), chosen when it opens: one to book, or a consultation
     // dated today or later. A past consultation keeps the consultation form.
-    val appointmentForm = remember { visit && (toBook || bookNow || (startDate != null && precision == Precision.DAY && !day.isBefore(LocalDate.now()))) }
+    val appointmentForm = rememberDraft { visit && (toBook || bookNow || (startDate != null && precision == Precision.DAY && !day.isBefore(LocalDate.now()))) }
     // A consultation noted today (one comes out of the practice) stays a consultation: only a later day turns its form into an appointment's.
     val appointment = visit && (toBook || (precision == Precision.DAY && (day.isAfter(LocalDate.now()) || (appointmentForm && !day.isBefore(LocalDate.now())))))
     // The practitioner whose card gave the title (« Repris de la fiche de Dr Martin »), while it is unchanged.
-    var titleFrom by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var pendingLinks by remember { mutableStateOf(emptySet<String>()) }
-    var bringing by remember { mutableStateOf(false) }; var linking by remember { mutableStateOf(false) }
+    var titleFrom by rememberDraft { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingLinks by rememberDraft { mutableStateOf(emptySet<String>()) }
+    var bringing by rememberDraft { mutableStateOf(false) }; var linking by rememberDraft { mutableStateOf(false) }
 
     // A family history is not dated: it keeps the day it was noted.
     val undated = category == Category.FAMILY
@@ -486,7 +487,7 @@ private fun practitionerLabel(c: Category) = when (c) {
  */
 @Composable private fun DeadlineField(deadline: String, onChange: (String) -> Unit) {
     val hint = "Un jour, ou seulement le mois. Passé ce délai, le rendez-vous est signalé en retard."
-    var monthly by remember { mutableStateOf(deadline.length == 7) }
+    var monthly by rememberDraft { mutableStateOf(deadline.length == 7) }
     Column {
         if (!monthly) {
             DateField("À prendre avant (facultatif)", Dates.parseDay(deadline), { onChange(it?.toString().orEmpty()) }, allowClear = true, pastOnly = false,
@@ -526,7 +527,7 @@ private fun practitionerLabel(c: Category) = when (c) {
 }
 
 @Composable fun DossierForm(prior: Dossier?, profileId: String, onDismiss: () -> Unit, onSave: (Dossier) -> Unit) {
-    var title by remember { mutableStateOf(prior?.title.orEmpty()) }; var notes by remember { mutableStateOf(prior?.notes.orEmpty()) }
+    var title by rememberDraft { mutableStateOf(prior?.title.orEmpty()) }; var notes by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (prior == null) "Nouveau dossier de suivi" else "Modifier le dossier") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field("Titre", title, { title = it }, supporting = "Par exemple : Genou droit, Bilan annuel")

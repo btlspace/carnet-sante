@@ -54,7 +54,7 @@ import fr.carnetsante.health.HealthChoices
         onTryDemo = vm::startDemo,
         onAllowAllHealth = { if (healthProfile.isEmpty()) vm.message("Health Connect s'associe au carnet d'une personne : créez d'abord le vôtre.") else { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) } },
     )
-    if (profileForm) ProfileForm(null, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
+    if (profileForm) ProfileForm(null, { profileForm = false }) { if (vm.saveProfile(it)) profileForm = false }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
 }
 

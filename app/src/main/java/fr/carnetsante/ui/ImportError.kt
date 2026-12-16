@@ -70,7 +70,7 @@ object ImportErrors {
  * nothing was changed, the ways out, the technical words folded, then « Choisir un autre fichier ».
  */
 @Composable fun ImportErrorScreen(failure: ImportFailure, onDismiss: () -> Unit, onChooseAgain: () -> Unit) {
-    var details by remember(failure) { mutableStateOf(false) }
+    var details by rememberDraft(failure) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val alert = alertTone()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

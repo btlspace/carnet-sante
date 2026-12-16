@@ -16,17 +16,18 @@ import java.time.LocalDate
  */
 @Composable fun JournalExportDialog(
     profileId: String, profileName: String, available: Set<Category>, busy: Boolean, onDismiss: () -> Unit, onExport: (JournalExportRequest, String) -> Unit,
-    initialFrom: LocalDate = LocalDate.now().minusDays(29), initialTo: LocalDate = LocalDate.now(), back: Boolean = false,
+    initialFrom: LocalDate = LocalDate.now().minusDays(29), initialTo: LocalDate = LocalDate.now(), back: Boolean = false, failed: Boolean = false,
 ) {
     if (refusedInDemo(onDismiss)) return
-    var kinds by remember { mutableStateOf(available) }
-    var granularity by remember { mutableStateOf(Granularity.WEEK) }
-    var from by remember { mutableStateOf(initialFrom) }; var to by remember { mutableStateOf(initialTo) }
-    var format by remember { mutableStateOf("pdf") }
+    var kinds by rememberDraft { mutableStateOf(available) }
+    var granularity by rememberDraft { mutableStateOf(Granularity.WEEK) }
+    var from by rememberDraft { mutableStateOf(initialFrom) }; var to by rememberDraft { mutableStateOf(initialTo) }
+    var format by rememberDraft { mutableStateOf("pdf") }
     val ordered = !from.isAfter(to)
     val valid = !busy && kinds.isNotEmpty() && ordered
-    FullScreenDialog("Humeur, sommeil et prises", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valid,
+    FullScreenDialog("Humeur, sommeil et prises", onDismiss, confirmLabel = if (failed) ExportProgress.RETRY else "Choisir la destination", confirmEnabled = valid,
         onConfirm = { if (valid) onExport(JournalExportRequest(profileId, kinds, granularity, from, to), format) }, back = back, confirmLeave = false) {
+        if (failed) Notice(ExportProgress.FAILED, error = true)
         Text(profileName, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
         Section("Contenu") {
             Column(Modifier.padding(vertical = 4.dp)) {

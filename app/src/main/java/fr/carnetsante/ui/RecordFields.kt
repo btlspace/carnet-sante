@@ -81,7 +81,7 @@ import fr.carnetsante.core.*
  */
 @Composable private fun FrequencyField(label: String, value: String, suggestions: List<String>, onChange: (String) -> Unit) {
     val usual = FormTiles.frequencies.map { it.code }.filter { it != FormTiles.OTHER }
-    var other by remember { mutableStateOf(value.isNotBlank() && usual.none { Vocabulary.key(it) == Vocabulary.key(value) }) }
+    var other by rememberDraft { mutableStateOf(value.isNotBlank() && usual.none { Vocabulary.key(it) == Vocabulary.key(value) }) }
     val selected = if (other) FormTiles.OTHER else usual.find { Vocabulary.key(it) == Vocabulary.key(value) }
     TileField(label, FormTiles.frequencies, selected, { code ->
         when (code) {
@@ -139,7 +139,7 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
     val requesters = remember { mutableMapOf<Int, ResultFocus>() }
     fun focusOf(id: Int) = requesters.getOrPut(id) { ResultFocus() }
     // Rows whose name field is open although they have a name: being renamed, or being typed (the field stays while it has the focus).
-    var naming by remember { mutableStateOf(emptySet<Int>()) }
+    var naming by rememberDraft { mutableStateOf(emptySet<Int>()) }
     // A row just added (or being renamed) whose name field takes the cursor once it is composed.
     var nameToFocus by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(nameToFocus) {
@@ -208,7 +208,7 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
 }
 
 @Composable private fun PanelMenu(onPick: (Panel) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberDraft { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Bilan type") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -314,7 +314,7 @@ private val kindChoices = listOf(ResultKind.NUMBER to "Nombre", ResultKind.QUALI
 
 /** ⋮ of a result: rename, comparator of a number, kind of value, interpretation of a non-number, removal. */
 @Composable private fun ResultMenu(r: ResultInput, title: String, onRename: () -> Unit, onChange: (ResultInput) -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberDraft { mutableStateOf(false) }
     val checked: @Composable () -> Unit = { Icon(Icons.Outlined.Check, "Choisi") }
     Box(modifier) {
         IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, "Options : $title") }
@@ -394,8 +394,8 @@ private val kindChoices = listOf(ResultKind.NUMBER to "Nombre", ResultKind.QUALI
 /** One analyte followed across every lab report: last value against its range, chart with the range, history. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun AnalyteScreen(title: String, points: List<HealthData.LabPoint>, ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     val last = points.first()
     // Only the latest result's unit is charted: values are never converted.
     val plot = remember(points) { HealthData.labPlot(points) }
@@ -463,7 +463,7 @@ private val kindChoices = listOf(ResultKind.NUMBER to "Nombre", ResultKind.QUALI
  */
 @Composable fun NamesField(label: String, value: String, onChange: (String) -> Unit, suggestions: List<String>, supporting: String? = null) {
     // Kept here so that an empty field stays while it is being filled.
-    var names by remember { mutableStateOf(value.lines().filter { it.isNotBlank() }) }
+    var names by rememberDraft { mutableStateOf(value.lines().filter { it.isNotBlank() }) }
     fun update(next: List<String>) { names = next; onChange(next.joinToString("\n")) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)

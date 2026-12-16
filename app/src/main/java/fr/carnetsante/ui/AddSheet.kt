@@ -137,8 +137,8 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
 @Composable fun AddFlow(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onDone: () -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
     val today = LocalDate.now()
-    var choice by remember { mutableStateOf<AddChoice?>(null) }
-    var measureType by remember { mutableStateOf<String?>(null) }
+    var choice by rememberDraft { mutableStateOf<AddChoice?>(null) }
+    var measureType by rememberDraft { mutableStateOf<String?>(null) }
     val baby = remember(ui.snapshot, ui.selectedProfile) { BabyHomeData.of(ui.snapshot, ui.selectedProfile, today, zone) != null }
     val daily = HomeData.daily(ui.snapshot, ui.selectedProfile) && !baby
     val treatments = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
@@ -150,20 +150,20 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
                 else -> choice = picked
             }
         }
-        AddChoice.Intake -> IntakeForm(null, treatments, null, onDismiss = onDone) { vm.saveEntry(it); onDone() }
-        AddChoice.Mood -> MoodForm(null, null, onDismiss = onDone) { vm.saveEntry(it); onDone() }
+        AddChoice.Intake -> IntakeForm(null, treatments, null, onDismiss = onDone) { if (vm.saveEntry(it)) onDone() }
+        AddChoice.Mood -> MoodForm(null, null, onDismiss = onDone) { if (vm.saveEntry(it)) onDone() }
         AddChoice.Night -> {
             val night = remember(ui.snapshot, ui.selectedProfile) { Sleep.night(ui.snapshot, ui.selectedProfile, today, zone) }
             val prior = night?.note
             SleepNoteForm(prior, today, night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = onDone) {
-                if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); onDone()
+                if (vm.saveEntry(it, prior)) onDone()
             }
         }
         AddChoice.Measure -> {
             val type = measureType
             if (type == null) AddMeasureSheet(onDismiss = onDone) { measureType = it }
             else EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = onDone, fixedMeasure = type,
-                notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); onDone() }
+                notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { if (vm.saveEntry(it)) onDone() }
         }
         is AddChoice.Baby -> VaultBabyForm(null, c.category, ui.selectedProfile, ui, vm, onClose = onDone)
         AddChoice.Appointment -> VaultEntryForm(null, ui, vm, onClose = onDone, initialCategory = Category.CONSULTATION,
@@ -171,7 +171,7 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
         is AddChoice.Record -> VaultEntryForm(null, ui, vm, onClose = onDone, initialCategory = c.category, onAllowNotifications = onAllowNotifications)
         AddChoice.Pregnancy -> VaultPregnancyForm(null, ui.selectedProfile, vm) { onDone() }
         AddChoice.Practitioner -> DirectoryForm(null, DirectoryKind.PRACTITIONER, ui.selectedProfile, ui.snapshot.directory, animal = ui.snapshot.isAnimal(ui.selectedProfile),
-            onDismiss = onDone) { item, _ -> vm.saveDirectoryItem(item); onDone() }
+            onDismiss = onDone) { item, _ -> if (vm.saveDirectoryItem(item)) onDone() }
         AddChoice.Pdf, AddChoice.Qr -> LaunchedEffect(Unit) { onDone() }
     }
 }

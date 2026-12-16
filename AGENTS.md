@@ -46,6 +46,12 @@ La maquette « Maquette Carnet santé » est la référence du design de l'appli
 - Une PR ne produit ni ne publie d'APK (ni artefact, ni release) : les APK sortent seulement des commits sur `main`.
 - Renommer `.github/workflows/android.yml` remet `run_number` à zéro et casse la croissance du `versionCode` : ne pas le faire. Le numéro de build est `run_number + BUILD_OFFSET` (décalage dû à la recréation du dépôt) : ne jamais baisser `BUILD_OFFSET`.
 
+## Formulaires : ne rien perdre de la saisie
+
+- L'état d'un formulaire et le choix du formulaire ouvert s'écrivent `var x by rememberDraft { mutableStateOf(…) }` (`ui/Drafts.kt`), pas `remember` : la saisie survit ainsi à la rotation, au changement de thème et au verrouillage du coffre. Garder `remember` pour ce qui ne doit pas revenir après un verrouillage (phrase secrète, numéro affiché, opération en cours).
+- Un formulaire se ferme seulement si l'enregistrement est accepté : `if (vm.saveEntry(…)) fermer`. Un test (`QuickFormsCloseOnSaveTest`) le vérifie.
+- Une page d'export reste ouverte jusqu'à ce que le fichier soit remis au sélecteur (`rememberExportRun`) ; un échec y reste, avec « Réessayer » (règle 48).
+
 ## Vérifier un changement
 
 Les commandes de build et de test sont dans le [README](README.md#compiler-et-tester). Si l'environnement de l'agent ne peut pas joindre Google Maven, pousser la branche et lire les vérifications GitHub Actions de la PR.

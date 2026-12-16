@@ -62,7 +62,7 @@ internal fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.f
     val all = remember(ui.snapshot, ui.selectedProfile) { HealthData.records(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     val (done, current) = all.partition(::finished)
     val doses = remember(ui.snapshot, ui.selectedProfile, today) { Reminders.dueOn(ui.snapshot, ui.selectedProfile, today, zone) }
-    var refill by remember { mutableStateOf<DirectoryCard?>(null) }
+    var refill by rememberDraft { mutableStateOf<DirectoryCard?>(null) }
     val listState = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -104,7 +104,7 @@ internal fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.f
         StockDialog(true, card.item?.form.orEmpty(), onDismiss = { refill = null }) { quantity ->
             val base = card.item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
             val event = StockEvent(date = fhirDateTime(OffsetDateTime.now(ZoneId.systemDefault())), quantity = quantity, refill = true)
-            vm.saveDirectoryItem(base.copy(stock = base.stock + event)); refill = null
+            if (vm.saveDirectoryItem(base.copy(stock = base.stock + event))) refill = null
         }
     }
 }

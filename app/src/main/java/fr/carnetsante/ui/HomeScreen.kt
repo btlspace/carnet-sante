@@ -124,23 +124,23 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     // A face saves the mood at once (level and date); « Détails » then opens the saved note in its form, « Annuler » removes it.
     // The mood saved by the last face: its level, its date, and the id it was saved under, so it is found again exactly.
     var noted by remember { mutableStateOf<Triple<Int, String, String>?>(null) }
-    var sleepNote by remember { mutableStateOf(false) }
-    var newIntake by remember { mutableStateOf(false) }
-    var addingMeasure by remember { mutableStateOf(false) }
-    var newType by remember { mutableStateOf<String?>(null) }
-    var adding by remember { mutableStateOf(false) }
-    var newAppointment by remember { mutableStateOf(false) }
-    var newEntry by remember { mutableStateOf<Category?>(null) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
-    var newMood by remember { mutableStateOf(false) }
-    var openedKey by remember { mutableStateOf<String?>(null) }
+    var sleepNote by rememberDraft { mutableStateOf(false) }
+    var newIntake by rememberDraft { mutableStateOf(false) }
+    var addingMeasure by rememberDraft { mutableStateOf(false) }
+    var newType by rememberDraft { mutableStateOf<String?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var newAppointment by rememberDraft { mutableStateOf(false) }
+    var newEntry by rememberDraft { mutableStateOf<Category?>(null) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
+    var newMood by rememberDraft { mutableStateOf(false) }
+    var openedKey by rememberDraft { mutableStateOf<String?>(null) }
     // Baby tracking (rule 40): a meal or diaper form (with the bottle type, or filled from the timer), the timer, a list page, a visit to book.
-    var babyForm by remember { mutableStateOf<Pair<Category, String?>?>(null) }
-    var finishing by remember { mutableStateOf<Finishing?>(null) }
-    var nursingOpen by remember { mutableStateOf(false) }
-    var babyPage by remember { mutableStateOf<Category?>(null) }
-    var paleBooking by remember { mutableStateOf(false) }
+    var babyForm by rememberDraft { mutableStateOf<Pair<Category, String?>?>(null) }
+    var finishing by rememberDraft { mutableStateOf<Finishing?>(null) }
+    var nursingOpen by rememberDraft { mutableStateOf(false) }
+    var babyPage by rememberDraft { mutableStateOf<Category?>(null) }
+    var paleBooking by rememberDraft { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val running by remember(context) { fr.carnetsante.nursing.NursingTimers.state(context) }.collectAsStateWithLifecycle()
     // The timer belongs to one profile of one carnet: another profile, or the demo, shows nothing of it.
@@ -152,7 +152,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             fr.carnetsante.nursing.NursingTimers.clear(context, startedAt = r.timer.startedAt)
     }
     // The export of the bar opens on the PDF; the backup alert on the encrypted backup.
-    var exportFormat by remember { mutableStateOf<String?>(null) }
+    var exportFormat by rememberDraft { mutableStateOf<String?>(null) }
     val zone = ZoneId.systemDefault()
     // Ticks on each minute: « À venir » turns into « À confirmer » on time, and the page moves to the new day after midnight.
     val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
@@ -257,13 +257,13 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
 
     // Opened only by « Noter ma nuit », when last night has no note yet.
     if (sleepNote) SleepNoteForm(null, model.wakeDate, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
-        vm.saveEntry(it); sleepNote = false
+        if (vm.saveEntry(it)) sleepNote = false
     }
-    if (newMood) MoodForm(null, null, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
-    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }, warning = { vm.intakeWarning(it, null) }) { vm.saveEntry(it); newIntake = false }
+    if (newMood) MoodForm(null, null, onDismiss = { newMood = false }) { if (vm.saveEntry(it)) newMood = false }
+    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }, warning = { vm.intakeWarning(it, null) }) { if (vm.saveEntry(it)) newIntake = false }
     if (addingMeasure) AddMeasureSheet(onDismiss = { addingMeasure = false }) { addingMeasure = false; newType = it }
     newType?.let { type ->
-        EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
+        EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { if (vm.saveEntry(it)) newType = null }
     }
     babyForm?.let { (category, type) -> VaultBabyForm(null, category, ui.selectedProfile, ui, vm, onClose = { babyForm = null }, initialType = type) }
     finishing?.let { f ->
@@ -291,10 +291,10 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             Category.SLEEP -> {
                 val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(model.wakeDate)
                 SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
-                    onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+                    onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null }
             }
-            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }, warning = { vm.intakeWarning(it, e.id) }) { vm.saveEntry(it, e); editing = null }
-            Category.MOOD -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }, warning = { vm.intakeWarning(it, e.id) }) { if (vm.saveEntry(it, e)) editing = null }
+            Category.MOOD -> MoodForm(e, null, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null }
             // A report or a vaccine opened from « À surveiller ».
             else -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications)
         }

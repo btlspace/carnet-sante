@@ -74,9 +74,9 @@ private fun spoken(paper: Document, title: String): String = Papers.kindLine(pap
     val papers = remember(ui.snapshot, profile.id) { Papers.list(ui.snapshot, profile.id) }
     val titles = remember(papers) { Papers.titles(papers) }
     val today = remember { LocalDate.now() }
-    var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Document?>(null) }
-    var removing by remember { mutableStateOf<Document?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var editing by rememberDraft { mutableStateOf<Document?>(null) }
+    var removing by rememberDraft { mutableStateOf<Document?>(null) }
     var sending by remember { mutableStateOf(false) }
     val pick = LocalPicker.current
     SectionLabel("Cartes et papiers", Modifier.padding(top = 14.dp))
@@ -157,10 +157,10 @@ enum class PaperSource { CAMERA, PHOTOS, PDF }
             else -> Papers.split(prior.paper, profile.animal)
         }
     }
-    var kind by remember { mutableStateOf(if (prior == null) kinds.first() else kinds.find { Vocabulary.key(it) == Vocabulary.key(initial) } ?: OTHER) }
-    var other by remember { mutableStateOf(if (kind == OTHER) initial else "") }
-    var name by remember { mutableStateOf(initialName) }
-    var validUntil by remember { mutableStateOf(prior?.validUntil?.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)) }
+    var kind by rememberDraft { mutableStateOf(if (prior == null) kinds.first() else kinds.find { Vocabulary.key(it) == Vocabulary.key(initial) } ?: OTHER) }
+    var other by rememberDraft { mutableStateOf(if (kind == OTHER) initial else "") }
+    var name by rememberDraft { mutableStateOf(initialName) }
+    var validUntil by rememberDraft { mutableStateOf(prior?.validUntil?.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)) }
     val label = (if (kind == OTHER) other else kind).trim()
     val ready = label.isNotEmpty() && label.length <= Papers.MAX_LABEL
     val card = Vocabulary.key(label).startsWith("carte") || label.isEmpty()
@@ -209,7 +209,7 @@ private const val OTHER = "Autre…"
     val today = remember { LocalDate.now() }
     val titles = remember(papers) { Papers.titles(papers) }
     val files = remember(papers, profile) { Papers.fileNames(papers, profile) }
-    var chosen by remember { mutableStateOf(papers.filterNot { Papers.expired(it, today) }.map { it.id }.toSet()) }
+    var chosen by rememberDraft { mutableStateOf(papers.filterNot { Papers.expired(it, today) }.map { it.id }.toSet()) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

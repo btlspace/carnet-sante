@@ -52,4 +52,19 @@ class HealthChoicesTest {
         assertEquals(listOf("Calories et distance : 4 séances mesurées"),
             HealthChoices.countLines(Snapshot(sync = SyncConfig(profileId = "p1", lastCounts = mapOf("ExerciseSession" to 0, "SessionMetrics" to 4)))).drop(1))
     }
+
+    // B19: the end of a sync changes tokens, last date and counts, not the choices: the page keeps what is being ticked.
+    @Test fun aSyncDoesNotChangeTheChoices() {
+        val before = SyncConfig(profileId = "p1", readTypes = setOf("Weight"), writeTypes = setOf("Steps"), readHistory = true)
+        val after = before.copy(tokens = mapOf("Weight" to "t2"), lastSync = "2026-12-16T10:00:00Z", lastCounts = mapOf("Weight" to 3), aggregates = mapOf("a" to 2.0))
+        assertEquals(HealthChoices.choices(before), HealthChoices.choices(after))
+        assertNotEquals(HealthChoices.choices(before), HealthChoices.choices(before.copy(readTypes = setOf("Steps"))))
+    }
+    @Test fun savingTheChoicesKeepsWhatASyncWrote() {
+        val opened = SyncConfig(profileId = "p1", readTypes = setOf("Weight"), tokens = mapOf("Weight" to "t1"), lastSync = "2026-12-16T09:00:00Z")
+        val current = opened.copy(tokens = mapOf("Weight" to "t2"), lastSync = "2026-12-16T10:00:00Z", lastCounts = mapOf("Weight" to 3))
+        val saved = HealthChoices.applied(current, opened.copy(writeTypes = setOf("Weight")))
+        assertEquals(setOf("Weight"), saved.writeTypes); assertEquals(mapOf("Weight" to "t2"), saved.tokens)
+        assertEquals("2026-12-16T10:00:00Z", saved.lastSync); assertEquals(mapOf("Weight" to 3), saved.lastCounts)
+    }
 }

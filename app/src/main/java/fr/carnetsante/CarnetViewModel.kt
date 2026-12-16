@@ -150,6 +150,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val ui = mutableUi.asStateFlow()
     private val mutableOutput = MutableStateFlow<OutputFile?>(null)
     val output = mutableOutput.asStateFlow()
+    private val mutableOutputsLaunched = MutableStateFlow(0)
+    /** Files handed to the file picker so far: an export page closes once its file is (B21). */
+    val outputsLaunched = mutableOutputsLaunched.asStateFlow()
+    /** What the open forms hold, kept across a rebuilt screen and a lock (B1). In memory only. */
+    val drafts = fr.carnetsante.ui.DraftStore()
     private val mutableHealthRequest = MutableStateFlow<Set<String>?>(null)
     /** Health Connect permissions to ask for, collected by the activity. */
     val healthRequest = mutableHealthRequest.asStateFlow()
@@ -235,7 +240,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     if (expected != epoch) return@withLock
                     val known = repo.state.value.profiles.map { it.id }
                     val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn)
+                    // B1: the PDFs of a changed form kept by the lock go back to it.
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs)
                     observe(repo)
                     startShares(repo)
                     withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) dropDemo() }
@@ -456,11 +462,17 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         dropShares()
         val prior = repository; repository = null; master?.fill(0); master = null
-        ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.forEach { it.bytes.fill(0) }
-        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
+        // B1: a changed form is found again after unlocking, with the PDFs joined to it; otherwise they are wiped.
+        val keptPdfs = if (drafts.onLock()) ui.value.formPdfs else emptyList()
+        ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.filterNot { p -> keptPdfs.any { it === p } }.forEach { it.bytes.fill(0) }
+        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = keptPdfs)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively(); ExportFiles.sweep(ExportFiles.root(context), System.currentTimeMillis()) } } }
     }
     fun notice(text: String?) { mutableUi.update { it.copy(notice = text) } }
+    /** [runTask], then true: for a save whose caller closes its form once the save has started. */
+    private fun launchedTask(task: String = "Enregistrement…", done: (() -> String?)? = null, block: suspend (VaultRepository) -> Unit): Boolean {
+        runTask(task, done, block); return true
+    }
     /**
      * Runs [block] on the vault, one task at a time. [task] names it under the bar while it runs; [done], computed once it
      * has succeeded, is the confirmation shown after it (none when null).
@@ -497,7 +509,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         closeViewer()
         lastProfile.edit().putString(lastProfileKey(ui.value.demo), id).apply()
     }
-    fun saveProfile(profile: Profile) = runTask(done = { "Profil enregistré" }) { repo ->
+    /** B6: a form's save refused while another operation runs says so and returns true; the form then stays open. */
+    private fun refusedWhileBusy(): Boolean {
+        if (!ui.value.busy) return false
+        message("Une opération est en cours. Réessayez dans un instant."); return true
+    }
+    /** Saves [profile]; false, with a message, when another operation is still running (the form stays open). */
+    fun saveProfile(profile: Profile): Boolean = !refusedWhileBusy() && launchedTask(done = { "Profil enregistré" }) { repo ->
         require(profile.name.isNotBlank()) { "Indiquez un nom." }
         require(profile.birthDate.isEmpty() || (validDate(profile.birthDate) && profile.birthDate.length <= 10)) { "Date de naissance invalide." }
         repo.update { it.putProfile(profile) }
@@ -717,10 +735,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; markChanged() }
     fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; markChanged() }
     /** Stores the details of a directory card; [formerName] is the name it had, kept as an alias when it changes. */
-    fun saveDirectoryItem(item: DirectoryItem, formerName: String = "") = runTask(done = { "Fiche enregistrée" }) { it.update { s -> Directory.save(s, item, formerName) }; markChanged() }
+    fun saveDirectoryItem(item: DirectoryItem, formerName: String = ""): Boolean = !refusedWhileBusy() && launchedTask(done = { "Fiche enregistrée" }) { it.update { s -> Directory.save(s, item, formerName) }; markChanged() }
     fun deleteDirectoryItem(id: String) = runTask("Suppression…", { "Fiche supprimée" }) { it.update { s -> Directory.delete(s, id) }; markChanged() }
     fun mergeDirectory(from: DirectoryCard, into: DirectoryItem) = runTask(done = { "Fiches fusionnées" }) { it.update { s -> Directory.merge(s, from, into) }; markChanged() }
-    fun saveDossier(folder: Dossier) = runTask(done = { "Dossier enregistré" }) { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; markChanged() }
+    fun saveDossier(folder: Dossier): Boolean = !refusedWhileBusy() && launchedTask(done = { "Dossier enregistré" }) { repo -> require(folder.title.isNotBlank()); repo.update { it.copy(dossiers = it.dossiers.filterNot { d -> d.id == folder.id } + folder) }; markChanged() }
     fun deleteDossier(id: String) = runTask("Suppression…", { "Dossier supprimé" }) { it.update { s -> s.copy(dossiers = s.dossiers.filterNot { d -> d.id == id }, links = s.links.filterNot { l -> l.dossierId == id }).validate() }; markChanged() }
     /**
      * Creates the dossier [title] of [profileId] and returns its id, so that the form that asked can select it at once; with
@@ -969,7 +987,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun snoozeBackup() { backups.update { BackupPolicy.snoozed(it, LocalDate.now()) } }
-    fun outputLaunched() { mutableOutput.value = null }
+    fun outputLaunched() { mutableOutput.value = null; mutableOutputsLaunched.update { it + 1 } }
     fun saveOutput(uri: Uri?) {
         val output = pendingOutput; pendingOutput = null
         // The picker has already created the file: when the export it was for is gone (Android closed the app meanwhile, or it
@@ -1073,8 +1091,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         stopSync()
         var saved = config
         repo.update { old ->
-            val changed = old.sync.profileId != config.profileId || old.sync.readTypes != config.readTypes || old.sync.readHistory != config.readHistory
-            saved = if (changed) config.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "", lastCounts = emptyMap()) else config
+            // B19: only the choices of the page are taken; what a sync wrote since it was opened stays.
+            val chosen = HealthChoices.applied(old.sync, config)
+            val changed = old.sync.profileId != chosen.profileId || old.sync.readTypes != chosen.readTypes || old.sync.readHistory != chosen.readHistory
+            saved = if (changed) chosen.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "", lastCounts = emptyMap()) else chosen
             old.copy(sync = saved, pendingDeletes = old.pendingDeletes.filter { it.profileId == config.profileId })
         }
         if (!askPermission || config.profileId.isEmpty()) message("Réglages enregistrés. Autorisez les échanges dans Health Connect.")

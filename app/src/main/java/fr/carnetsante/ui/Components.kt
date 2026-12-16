@@ -85,16 +85,20 @@ import java.time.LocalTime
     secure: Boolean = false, content: @Composable ColumnScope.() -> Unit,
 ) {
     // A form (it has a confirm button) whose fields were changed asks before it is left: nothing typed is lost by a stray back.
-    var dirty by remember { mutableStateOf(false) }
+    var dirty by rememberDraft { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var confirmTick by remember { mutableIntStateOf(0) }
     // Always the latest [onConfirm]: a reference to a form's local function (« ::save ») is equal to the one of the composition
     // before, so a lambda remembered on it would keep calling the old one, with the values the form had then.
     val confirm = remember { arrayOf(onConfirm) }.also { it[0] = onConfirm }
     val leave: () -> Unit = { if (confirmLabel != null && dirty && confirmLeave) { leaving = true } else onDismiss() }
+    // B1: a changed form is not lost under a reminder, a widget or a lock.
+    CountChangedForm(confirmLabel != null && dirty && confirmLeave)
+    val registry = androidx.compose.runtime.saveable.LocalSaveableStateRegistry.current
     Dialog(onDismissRequest = { if (dismissible) leave() }, properties = DialogProperties(
         securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit, usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
     )) {
+        KeepDraftsInWindow(registry) {
         KeyboardFirstBack { if (dismissible) leave() }
         if (leaving) AlertDialog(
             onDismissRequest = { leaving = false }, title = { Text("Abandonner la saisie ?") }, text = { Text("Ce que vous avez saisi ne sera pas enregistré.") },
@@ -136,6 +140,7 @@ import java.time.LocalTime
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
             )
+        }
         }
         }
         }
@@ -199,7 +204,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
     val level = value.toIntOrNull()?.coerceIn(0, 10)
     val colors = MaterialTheme.colorScheme
     // A tap calls onValueChange then onValueChangeFinished in the same event, before [level] is recomposed: the flag says a value was given.
-    var touched by remember { mutableStateOf(false) }
+    var touched by rememberDraft { mutableStateOf(false) }
     val changed = LocalFormChanged.current
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -321,7 +326,7 @@ private object PastOrToday : SelectableDates {
     label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, modifier: Modifier = Modifier,
     allowClear: Boolean = false, pastOnly: Boolean = true, supporting: String? = null, placeholder: String = "Choisir une date", short: Boolean = false,
 ) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberDraft { mutableStateOf(false) }
     val changed = LocalFormChanged.current
     PickerField(
         label, value?.let { Dates.display(it.toString(), short) }.orEmpty(), placeholder, Icons.Outlined.CalendarMonth, { open = true }, modifier,
@@ -347,7 +352,7 @@ private object PastOrToday : SelectableDates {
 }
 
 @Composable fun TimeField(label: String, value: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberDraft { mutableStateOf(false) }
     val changed = LocalFormChanged.current
     PickerField(label, Dates.time(value), "--:--", Icons.Outlined.Schedule, { open = true }, modifier)
     if (open) TimePickerDialog(label, value, { open = false }) { changed(); onChange(it); open = false }
@@ -371,7 +376,7 @@ private object PastOrToday : SelectableDates {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun TimesField(label: String, value: String, onChange: (String) -> Unit, supporting: String? = null) {
     val times = value.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberDraft { mutableStateOf(false) }
     val changed = LocalFormChanged.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)

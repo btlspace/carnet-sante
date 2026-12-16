@@ -97,9 +97,9 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
  * the stock alert of the home page does: closing it then goes back where the alert was.
  */
 @Composable fun DirectoryListScreen(ui: UiState, vm: CarnetViewModel, kind: DirectoryKind, onBack: () -> Unit, onAllowNotifications: () -> Unit, openKey: String? = null) {
-    var query by remember { mutableStateOf("") }
-    var openedKey by remember(openKey) { mutableStateOf(openKey) }
-    var adding by remember { mutableStateOf(false) }
+    var query by rememberDraft { mutableStateOf("") }
+    var openedKey by rememberDraft(openKey) { mutableStateOf(openKey) }
+    var adding by rememberDraft { mutableStateOf(false) }
     val today = LocalDate.now()
     val cards = remember(ui.snapshot, ui.selectedProfile, kind) { Directory.cards(ui.snapshot, kind, ui.selectedProfile) }
     val shown = cards.filter { query.isBlank() || Vocabulary.key(it.name + " " + it.item?.aliases.orEmpty().joinToString(" ") + " " + it.item?.specialty.orEmpty()).contains(Vocabulary.key(query)) }
@@ -146,7 +146,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     // While a save is running the card may have no key yet: the last one shown stays open meanwhile.
     val last = remember { arrayOfNulls<DirectoryCard>(1) }
     openedKey?.let { key -> (cards.find { it.key == key }?.also { last[0] = it } ?: last[0]?.takeIf { ui.busy })?.let { card -> DirectoryDetails(card, ui, vm, onDismiss = { if (openKey != null && openedKey == openKey) onBack() else openedKey = null }, onAllowNotifications, onKey = { openedKey = it }) } }
-    if (adding) DirectoryForm(null, kind, ui.selectedProfile, ui.snapshot.directory, animal = animal, onDismiss = { adding = false }) { item, _ -> vm.saveDirectoryItem(item); adding = false; openedKey = item.id }
+    if (adding) DirectoryForm(null, kind, ui.selectedProfile, ui.snapshot.directory, animal = animal, onDismiss = { adding = false }) { item, _ -> if (vm.saveDirectoryItem(item)) { adding = false; openedKey = item.id } }
 }
 
 /**
@@ -154,7 +154,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
  * change: a rename or a merge gives it another key, and a medication named only on prescriptions has a page of its own.
  */
 @Composable fun OpenedCard(first: DirectoryCard, profileId: String, ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, onAllowNotifications: () -> Unit = {}) {
-    var key by remember(first.key) { mutableStateOf(first.key) }
+    var key by rememberDraft(first.key) { mutableStateOf(first.key) }
     val kinds = if (first.kind == DirectoryKind.MEDICATION) listOf(DirectoryKind.MEDICATION) else listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION)
     val found = remember(ui.snapshot, key) {
         kinds.flatMap { Directory.cards(ui.snapshot, it, profileId) }.find { it.key == key }
@@ -173,19 +173,19 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     val item = card.item
     val uri = LocalUriHandler.current
     val context = LocalContext.current
-    var editing by remember { mutableStateOf(false) }
-    var stockDialog by remember { mutableStateOf<Boolean?>(null) } // true: new box, false: count
+    var editing by rememberDraft { mutableStateOf(false) }
+    var stockDialog by rememberDraft { mutableStateOf<Boolean?>(null) } // true: new box, false: count
     var merging by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editingEntry by remember { mutableStateOf<Entry?>(null) }
+    var deleting by rememberDraft { mutableStateOf(false) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editingEntry by rememberDraft { mutableStateOf<Entry?>(null) }
     // A medication's page: its treatment started, stopped or taken from here.
-    var starting by remember { mutableStateOf<ClinicalInput?>(null) }
-    var stopping by remember { mutableStateOf<Entry?>(null) }
+    var starting by rememberDraft { mutableStateOf<ClinicalInput?>(null) }
+    var stopping by rememberDraft { mutableStateOf<Entry?>(null) }
     var taking by remember { mutableStateOf<Entry?>(null) }
     // The card's history: [history] the category chosen, null for all of them.
-    var historyOpen by remember { mutableStateOf(false) }
-    var history by remember { mutableStateOf<Category?>(null) }
+    var historyOpen by rememberDraft { mutableStateOf(false) }
+    var history by rememberDraft { mutableStateOf<Category?>(null) }
     val today = LocalDate.now()
     val stock = if (card.kind == DirectoryKind.MEDICATION) Directory.stock(card, today) else null
     val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
@@ -329,11 +329,11 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             }
         }
     }
-    if (editing) DirectoryForm(card, card.kind, card.profileId, ui.snapshot.directory, onDismiss = { editing = false }) { saved, former -> vm.saveDirectoryItem(saved, former); editing = false; onKey(saved.id) }
+    if (editing) DirectoryForm(card, card.kind, card.profileId, ui.snapshot.directory, onDismiss = { editing = false }) { saved, former -> if (vm.saveDirectoryItem(saved, former)) { editing = false; onKey(saved.id) } }
     stockDialog?.let { refill ->
         StockDialog(refill, item?.form.orEmpty(), onDismiss = { stockDialog = null }) { quantity ->
             val event = StockEvent(date = fhirDateTime(OffsetDateTime.now(ZoneId.systemDefault())), quantity = quantity, refill = refill)
-            vm.saveDirectoryItem(base.copy(stock = base.stock + event)); stockDialog = null; onKey(base.id)
+            if (vm.saveDirectoryItem(base.copy(stock = base.stock + event))) { stockDialog = null; onKey(base.id) }
         }
     }
     if (merging) MergeDialog(card, ui, onDismiss = { merging = false }) { target ->
@@ -346,13 +346,13 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     // A treatment opened from its medication's page shows itself (documents, dossiers, links), not the page again.
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editingEntry = entry; detailId = null }, asRecord = true, onAllowNotifications = onAllowNotifications) } }
     starting?.let { input -> VaultEntryForm(null, ui, vm, onClose = { starting = null }, initialCategory = Category.TREATMENT, onAllowNotifications = onAllowNotifications, initialInput = input, profileId = card.profileId) }
-    taking?.let { t -> IntakeForm(null, HealthData.current(ui.snapshot, t.profileId, Category.TREATMENT), preset = t, onDismiss = { taking = null }, warning = { vm.intakeWarning(it, null, t.profileId) }) { vm.saveEntry(it, extras = EntryExtras(profileId = t.profileId)); taking = null } }
+    taking?.let { t -> IntakeForm(null, HealthData.current(ui.snapshot, t.profileId, Category.TREATMENT), preset = t, onDismiss = { taking = null }, warning = { vm.intakeWarning(it, null, t.profileId) }) { if (vm.saveEntry(it, extras = EntryExtras(profileId = t.profileId))) taking = null } }
     stopping?.let { t ->
         Confirm("Arrêter ce traitement ?", "Il passe dans « Avant », arrêté aujourd'hui. Ses rappels s'arrêtent ; ses prises restent dans le carnet.",
-            onDismiss = { stopping = null }, confirmLabel = "Arrêter") { vm.saveEntry(MedicationPage.stopInput(t, today), t); stopping = null }
+            onDismiss = { stopping = null }, confirmLabel = "Arrêter") { if (vm.saveEntry(MedicationPage.stopInput(t, today), t)) stopping = null }
     }
     editingEntry?.let { e ->
-        if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editingEntry = null }, warning = { vm.intakeWarning(it, e.id) }) { vm.saveEntry(it, e); editingEntry = null }
+        if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editingEntry = null }, warning = { vm.intakeWarning(it, e.id) }) { if (vm.saveEntry(it, e)) editingEntry = null }
         else VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications)
     }
 }
@@ -383,8 +383,8 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
  * unchecking it shows all categories). [names] gives each record's profile when the records span several.
  */
 @Composable private fun CardHistory(card: DirectoryCard, initial: Category?, names: Map<String, String>, onDismiss: () -> Unit, onOpen: (Entry) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    var category by remember(initial) { mutableStateOf(initial) }
+    var query by rememberDraft { mutableStateOf("") }
+    var category by rememberDraft(initial) { mutableStateOf(initial) }
     val categories = remember(card.entries) { byCategory(card.entries).map { it.first } }
     val today = rememberToday()
     val allGroups = remember(card.entries, category, query, today) { historyGroups(card.entries, category, query, today) }
@@ -471,21 +471,21 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
 /** New card ([card] null) or completing one. Only the name is required; a practitioner can become a facility and back. */
 @Composable fun DirectoryForm(card: DirectoryCard?, initialKind: DirectoryKind, profileId: String, existing: List<DirectoryItem>, animal: Boolean = card?.animal ?: false, onDismiss: () -> Unit, onSave: (DirectoryItem, String) -> Unit) {
     val prior = card?.item
-    var kind by remember { mutableStateOf(prior?.kind ?: initialKind) }
-    var name by remember { mutableStateOf(prior?.name ?: card?.name.orEmpty()) }
-    var specialty by remember { mutableStateOf(prior?.specialty.orEmpty()) }
-    var organization by remember { mutableStateOf(prior?.organization.orEmpty()) }
-    var organizationType by remember { mutableStateOf(prior?.organizationType.orEmpty()) }
-    var phone by remember { mutableStateOf(prior?.phone.orEmpty()) }
-    var email by remember { mutableStateOf(prior?.email.orEmpty()) }
-    var address by remember { mutableStateOf(prior?.address.orEmpty()) }
-    var website by remember { mutableStateOf(prior?.website.orEmpty()) }
-    var form by remember { mutableStateOf(prior?.form.orEmpty()) }
+    var kind by rememberDraft { mutableStateOf(prior?.kind ?: initialKind) }
+    var name by rememberDraft { mutableStateOf(prior?.name ?: card?.name.orEmpty()) }
+    var specialty by rememberDraft { mutableStateOf(prior?.specialty.orEmpty()) }
+    var organization by rememberDraft { mutableStateOf(prior?.organization.orEmpty()) }
+    var organizationType by rememberDraft { mutableStateOf(prior?.organizationType.orEmpty()) }
+    var phone by rememberDraft { mutableStateOf(prior?.phone.orEmpty()) }
+    var email by rememberDraft { mutableStateOf(prior?.email.orEmpty()) }
+    var address by rememberDraft { mutableStateOf(prior?.address.orEmpty()) }
+    var website by rememberDraft { mutableStateOf(prior?.website.orEmpty()) }
+    var form by rememberDraft { mutableStateOf(prior?.form.orEmpty()) }
     // A medication's route, written on its treatments: until the card has one, the route its treatments used.
-    var route by remember { mutableStateOf(prior?.route?.ifBlank { null } ?: card?.takeIf { it.kind == DirectoryKind.MEDICATION }?.let(MedicationPage::route).orEmpty()) }
-    var alertDays by remember { mutableStateOf((prior?.alertDays ?: Directory.DEFAULT_ALERT_DAYS).toString()) }
-    var notes by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var error by remember { mutableStateOf("") }
+    var route by rememberDraft { mutableStateOf(prior?.route?.ifBlank { null } ?: card?.takeIf { it.kind == DirectoryKind.MEDICATION }?.let(MedicationPage::route).orEmpty()) }
+    var alertDays by rememberDraft { mutableStateOf((prior?.alertDays ?: Directory.DEFAULT_ALERT_DAYS).toString()) }
+    var notes by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    var error by rememberDraft { mutableStateOf("") }
     val names = LocalDirectoryNames.current
     fun save() {
         if (name.isBlank()) { error = "Indiquez un nom."; return }
@@ -541,7 +541,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
 
 /** A count of what is left ([refill] false) or a new box ([refill] true). */
 @Composable internal fun StockDialog(refill: Boolean, form: String, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberDraft { mutableStateOf("") }
     val value = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 && it <= 100000 }
     val unit = Directory.forms.find { it.code == form }?.label?.lowercase() ?: "unités"
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (refill) "Nouvelle boîte" else "Combien en reste-t-il ?") }, text = {
@@ -558,7 +558,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
 @Composable private fun MergeDialog(card: DirectoryCard, ui: UiState, onDismiss: () -> Unit, onMerge: (DirectoryCard) -> Unit) {
     val kinds = if (card.kind == DirectoryKind.MEDICATION) listOf(DirectoryKind.MEDICATION) else listOf(DirectoryKind.PRACTITIONER, DirectoryKind.ORGANIZATION)
     val others = remember(ui.snapshot, card) { kinds.flatMap { Directory.cards(ui.snapshot, it, ui.selectedProfile) }.filter { it.key != card.key }.sortedBy { Vocabulary.key(it.name) } }
-    var target by remember { mutableStateOf<DirectoryCard?>(null) }
+    var target by rememberDraft { mutableStateOf<DirectoryCard?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Fusionner « ${card.name} »") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Choisissez la fiche à garder. Elle reconnaîtra aussi « ${card.name} » et reprendra ce qui lui manque.", style = MaterialTheme.typography.bodyMedium)

@@ -60,13 +60,13 @@ import java.time.LocalTime
 
 /** A mood note: the face, when, the factors that matter today (each optional) and a comment. */
 @Composable fun MoodForm(prior: Entry?, initialLevel: Int?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
-    var level by remember { mutableStateOf(prior?.let(Journal::level) ?: initialLevel) }
+    var level by rememberDraft { mutableStateOf(prior?.let(Journal::level) ?: initialLevel) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
-    var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
-    var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
-    var factors by remember { mutableStateOf(prior?.let(Journal::details).orEmpty()) }
-    var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var error by remember { mutableStateOf("") }
+    var day by rememberDraft { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
+    var time by rememberDraft { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
+    var factors by rememberDraft { mutableStateOf(prior?.let(Journal::details).orEmpty()) }
+    var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    var error by rememberDraft { mutableStateOf("") }
 
     // An untouched date keeps its original text.
     fun dateValue(): String =

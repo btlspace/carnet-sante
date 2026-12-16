@@ -21,11 +21,11 @@ import java.time.ZoneId
 @Composable fun SleepNoteForm(prior: Entry?, wakeDate: LocalDate, night: Night?, noteFor: (LocalDate) -> Entry?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
     val initial = remember(prior) { SleepDiaries.of(prior)?.let { SleepDiaries.clocks(it, zone) } ?: DiaryClocks() }
-    var day by remember { mutableStateOf(prior?.date?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: wakeDate) }
-    var level by remember { mutableStateOf(prior?.let(Journal::level)) }
-    var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var clocks by remember { mutableStateOf(initial) }
-    var error by remember { mutableStateOf("") }
+    var day by rememberDraft { mutableStateOf(prior?.date?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: wakeDate) }
+    var level by rememberDraft { mutableStateOf(prior?.let(Journal::level)) }
+    var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    var clocks by rememberDraft { mutableStateOf(initial) }
+    var error by rememberDraft { mutableStateOf("") }
     fun edit(change: DiaryClocks) { clocks = change; error = "" }
 
     fun save() {

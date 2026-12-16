@@ -24,7 +24,7 @@ import fr.carnetsante.core.*
     while (ids.size < lines.size) ids.add(nextId[0]++)
     while (ids.size > lines.size) ids.removeAt(ids.lastIndex)
     // A new prescription starts on its blank line; an edited one starts folded.
-    var open by remember { mutableStateOf(ids.getOrNull(lines.indexOfFirst { it.isBlank() })) }
+    var open by rememberDraft { mutableStateOf(ids.getOrNull(lines.indexOfFirst { it.isBlank() })) }
     val frequencies = remember { Vocabulary.frequencies.map { it.label } }
     val renewals = remember { Vocabulary.renewals.map { it.code to it.label } }
     SectionLabel("Médicaments · ${lines.size}")
@@ -79,7 +79,7 @@ import fr.carnetsante.core.*
 }
 
 @Composable private fun LineMenu(line: PrescriptionLine, onRemove: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberDraft { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, "Options : ${line.medication.ifBlank { "ce médicament" }}") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

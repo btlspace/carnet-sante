@@ -18,9 +18,9 @@ import fr.carnetsante.core.*
 /** Searches the medical records of the shown profile. The field is the shell's top bar; category chips and results below it. */
 @Composable internal fun RecordSearch(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var category by remember { mutableStateOf<Category?>(null) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var category by rememberDraft { mutableStateOf<Category?>(null) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     // B20: each record's text is normalised once per change of the carnet, then each letter typed only compares words.
     val index = remember(ui.snapshot.entries, ui.selectedProfile) { SearchIndex(ui.snapshot, ui.selectedProfile) { HealthData.isRecord(it) } }
     val results = remember(index, category, query) { index.find(category, query) }

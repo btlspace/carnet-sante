@@ -18,6 +18,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.carnetsante.*
 import fr.carnetsante.core.*
 import fr.carnetsante.health.HealthChoices
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /**
  * « Réglages », opened from the profile menu in one tap: everything about the app and none about a profile (maquette, rule 28).
@@ -29,7 +31,7 @@ import fr.carnetsante.health.HealthChoices
     // Opened from the shared line of the profile menu (board MenuProfilPartage): « Partage du profil » first.
     openShare: Boolean = false,
 ) {
-    var export by remember { mutableStateOf<String?>(null) }
+    var export by rememberDraft { mutableStateOf<String?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
     var share by rememberSaveable { mutableStateOf(openShare) }
     // A scanned share invitation, from any scanner, is answered on « Partage du profil ».
@@ -169,7 +171,9 @@ import fr.carnetsante.health.HealthChoices
 
 /** The Health Connect page of Réglages (also opened from the profile page): the linked profile, the types read and written, the sync. */
 @Composable fun HealthConnectScreen(ui: UiState, vm: CarnetViewModel, onPermission: () -> Unit, onHealthSettings: () -> Unit, onBack: () -> Unit) {
-    var config by remember(ui.snapshot.sync) { mutableStateOf(ui.snapshot.sync) }
+    // B19: the boxes follow the saved choices only, so the end of a sync (tokens, last date, counts) does not undo what is being ticked.
+    val saved = HealthChoices.choices(ui.snapshot.sync)
+    var config by rememberDraft(saved) { mutableStateOf(ui.snapshot.sync) }
     val linked = ui.snapshot.sync.profileId.isNotEmpty()
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
@@ -188,27 +192,30 @@ import fr.carnetsante.health.HealthChoices
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Tout sélectionner", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                             Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-                                Checkbox(HealthChoices.allSelected(config, read = true), { config = HealthChoices.setAll(config, read = true, checked = it) })
+                                Checkbox(HealthChoices.allSelected(config, read = true), { config = HealthChoices.setAll(config, read = true, checked = it) }, Modifier.semantics { contentDescription = "Tout lire" })
                             }
                             Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-                                Checkbox(HealthChoices.allSelected(config, read = false), { config = HealthChoices.setAll(config, read = false, checked = it) })
+                                Checkbox(HealthChoices.allSelected(config, read = false), { config = HealthChoices.setAll(config, read = false, checked = it) }, Modifier.semantics { contentDescription = "Tout écrire" })
                             }
                         }
                         measures.filter { it.healthConnect }.forEach { m ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(m.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                 Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-                                    Checkbox(m.type in config.readTypes, { checked -> config = config.copy(readTypes = if (checked) config.readTypes + m.type else config.readTypes - m.type) })
+                                    // B19: each box says what it is to TalkBack, not only « case cochée ».
+                                    Checkbox(m.type in config.readTypes, { checked -> config = config.copy(readTypes = if (checked) config.readTypes + m.type else config.readTypes - m.type) },
+                                        Modifier.semantics { contentDescription = "Lire : ${m.label}" })
                                 }
                                 Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-                                    Checkbox(m.type in config.writeTypes, { checked -> config = config.copy(writeTypes = if (checked) config.writeTypes + m.type else config.writeTypes - m.type) })
+                                    Checkbox(m.type in config.writeTypes, { checked -> config = config.copy(writeTypes = if (checked) config.writeTypes + m.type else config.writeTypes - m.type) },
+                                        Modifier.semantics { contentDescription = "Écrire : ${m.label}" })
                                 }
                             }
                         }
                         CheckRow("Demander l'historique étendu", config.readHistory, { config = config.copy(readHistory = it) }, enabled = vm.health.historyAvailable(),
                             supporting = "Sinon, la première lecture est limitée à la période autorisée par Android. Aucune lecture en arrière-plan.")
                     }
-                    Button(onClick = { vm.configureHealth(if (config.profileId.isEmpty()) SyncConfig() else config, askPermission = config.profileId.isNotEmpty()) }, enabled = !ui.busy && config != ui.snapshot.sync, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { vm.configureHealth(if (config.profileId.isEmpty()) SyncConfig() else config, askPermission = config.profileId.isNotEmpty()) }, enabled = !ui.busy && HealthChoices.choices(config) != saved, modifier = Modifier.fillMaxWidth()) {
                         Text(if (config.profileId.isNotEmpty()) "Enregistrer et autoriser" else "Enregistrer ces réglages")
                     }
                 }
