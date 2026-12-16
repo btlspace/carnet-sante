@@ -87,6 +87,8 @@ data class UiState(
     val shareFresh: Map<String, ShareNews> = emptyMap(),
     /** An invitation to a shared profile read from a scanned QR code, waiting for the user to join ([CarnetViewModel.joinShare]). */
     val invite: ShareInvite? = null,
+    /** A recovery key read from a scanned QR code or a pasted code, waiting for « Retrouver mon carnet » (rule 51). */
+    val recovery: ShareRecovery? = null,
     /** Where the Nextcloud sign-in of turnkey sharing stands. Never the app password: that stays in the view model. */
     val nextcloudLogin: NextcloudLogin = NextcloudLogin.Idle,
     /** A paper being added (mockup board PapierAjouter, rule 39), waiting for its photos or PDF; [PaperDraft.camera] opens the card camera. */
@@ -112,6 +114,10 @@ sealed interface NextcloudLogin {
  * the names the other phones published. Never the space key nor any credential: the invitation text has its own call
  * ([CarnetViewModel.shareInviteText]) and stays in the screen that shows it.
  */
+/** A store where a profile can be protected without signing in again (rule 51): reached through the share of [profileId]; [names] are the profiles already there. */
+/** A protected profile (rule 51): the space of its share, and how many other phones it has (none: « Sauvegarde continue »). */
+data class Protection(val space: String, val guests: Int)
+data class ProtectStore(val profileId: String, val names: List<String>, val label: String)
 data class ShareDetails(
     val kind: String, val storage: String, val storageDetail: String, val revokeHint: String?, val folder: String, val folderUri: String,
     val deviceName: String, val others: List<String>,
@@ -137,6 +143,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val themeSettings = ThemeSettings(application)
     val unitSettings = UnitSettings(application)
     val backups = BackupStore(application)
+    val recoveryKeys = RecoveryStore(application)
     val onboarding = OnboardingSettings(application)
     val demo = DemoSettings(application)
     val reminders = ReminderStore(application)
@@ -295,7 +302,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (pending.isNotEmpty() || moods.isNotEmpty()) {
             val profile = QuickAccess.moodProfile(repo.state.value, ui.value.selectedProfile)
             repo.update { QuickAccess.mergeMoods(Reminders.merge(it, pending, ZoneId.systemDefault()), moods, profile) }
-            backups.update(BackupPolicy::changed)
+            if (repo.lastWriteUnprotected) backups.update(BackupPolicy::changed)
             // Only the answers that this persisted merge has seen: one given meanwhile waits for the next.
             // Each dose stays answered for the alarms once its waiting answer is gone (a « Plus tard » set before a widget's
             // « Pris » no longer shows it), as for an intake recorded in the app.
@@ -531,7 +538,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * saved and the form's PDFs stay in [UiState.formPdfs], so the form can stay open and save again.
      */
     /** Counts a change for the backup reminder; the demo carnet is never backed up. */
-    private fun markChanged() { if (repository?.demo != true) backups.update(BackupPolicy::changed) }
+    private fun markChanged() { val repo = repository; if (repo?.demo != true && repo?.lastWriteUnprotected != false) backups.update(BackupPolicy::changed) }
     fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()): Boolean {
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return false }
         val appointment = input.category == Category.CONSULTATION && (input.details[Appointments.BOOKING] == Appointments.TO_BOOK ||
@@ -851,6 +858,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun scannedQr(text: String): Boolean {
         if (text.startsWith(INVITE_PREFIX)) return scannedInvite(text)
+        if (ShareRecovery.looksLike(text)) return readRecovery(text)
         if (ui.value.busy || ui.value.preview != null || repository == null) return false
         runTask("Lecture du QR code…") {
             try {
@@ -1173,6 +1181,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Rule 50: the profile on screen every minute (and at once when it changes), the others every 5 minutes.
         scope.launch { ui.map { it.selectedProfile }.distinctUntilChanged().collect { sync.show(it) } }
         sync.start()
+        scope.launch {
+            val stored = repo.sharedProfiles().mapNotNull { id -> (try { repo.shareView(id)?.share?.status } catch (e: IllegalStateException) { null })?.let { id to it } }.toMap()
+            if (repository === repo) sync.seed(stored)
+        }
     }
     /**
      * Stops the schedule and drops the runner and the Nextcloud sign-in. A sync already inside a blocking call ends on its own (its
@@ -1192,7 +1204,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val job = shareScope?.coroutineContext?.get(Job)
         dropShares()
         job?.join()
-        mutableUi.update { it.copy(shares = emptyMap(), shareSyncing = null, shareNews = emptyMap(), shareFresh = emptyMap(), invite = null, nextcloudLogin = NextcloudLogin.Idle) }
+        mutableUi.update { it.copy(shares = emptyMap(), shareSyncing = null, shareNews = emptyMap(), shareFresh = emptyMap(), invite = null, recovery = null, nextcloudLogin = NextcloudLogin.Idle) }
     }
     /** True, with the demo message, when the open carnet is the demo one: it never shares (rule 29). */
     private fun shareRefused(): Boolean {
@@ -1386,6 +1398,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * included) leaves the scanner open with the reason, and is never imported from there.
      */
     fun scannedShareQr(text: String): Boolean {
+        if (ShareRecovery.looksLike(text)) return readRecovery(text)
         if (!text.startsWith(INVITE_PREFIX)) { message(NOT_AN_INVITE); return true }
         return scannedInvite(text)
     }
@@ -1503,6 +1516,108 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             if (nextcloudAccount === account) { nextcloudAccount = null; mutableUi.update { it.copy(nextcloudLogin = NextcloudLogin.Idle) } }
         }
     }
+    // ---- Rule 51: the sync as a backup ----
+
+    /**
+     * Where [profileId] can be protected without signing in again (board SauvegardeContinue, « Avec Léo et Camille »): the store of
+     * a share this phone created (a Nextcloud account, one's own WebDAV access, a phone folder), by the profiles already there. A
+     * share joined through someone's link has no room for another profile.
+     */
+    suspend fun protectStores(): List<ProtectStore> {
+        if (ui.value.demo) return emptyList()
+        val repo = repository ?: return emptyList()
+        val profiles = ui.value.snapshot.profiles
+        val shares = profiles.mapNotNull { p -> (try { repo.shareView(p.id)?.share } catch (e: IllegalStateException) { null })?.let { p to it } }
+        return shares.filter { (_, s) -> s.target.access == ShareAccess.OWNER || s.target.access == ShareAccess.OWN }
+            .groupBy { (_, s) -> storeKey(s.target) }.values.map { group ->
+                val target = group.first().second.target
+                val label = if (target.transport == ShareFolder.TRANSPORT) ShareLabels.treePath(target.url) ?: ShareLabels.FOLDER
+                    else "${if (target.access == ShareAccess.OWNER) ShareLabels.NEXTCLOUD else ShareLabels.WEBDAV} · ${ShareLabels.host(target.server.ifEmpty { target.url })}"
+                ProtectStore(group.first().first.id, group.map { firstName(it.first.name) }, label)
+            }
+    }
+    private fun storeKey(t: ShareTarget): String = "${t.transport}|${t.access}|${t.server}|${t.url}|${t.user}"
+    private fun firstName(name: String): String = name.trim().substringBefore(' ').ifEmpty { name }
+    /**
+     * « Protéger » [profileId] on the store of the share of [fromProfileId] (rule 51): a share without guest, in a new space of the
+     * same store, under this phone's name there. On Nextcloud it gets its own public link, so a phone can be invited later.
+     */
+    fun protectWith(profileId: String, fromProfileId: String) = shareTask("Protection du profil…") { repo, runner ->
+        val from = withContext(Dispatchers.IO) { repo.shareView(fromProfileId) }?.share ?: throw IllegalArgumentException("Ce stockage n'est plus utilisé.")
+        val target = from.target
+        require(target.access == ShareAccess.OWNER || target.access == ShareAccess.OWN) { "Ce stockage n'accepte pas d'autre profil." }
+        val device = from.meta.devices[from.meta.device].orEmpty().ifBlank { android.os.Build.MODEL.orEmpty().trim().take(60) }
+        val space = newId()
+        val login = if (target.access == ShareAccess.OWNER) ShareNextcloud.LoginResult(target.server, target.user, target.secret) else null
+        val next = if (login != null) withContext(Dispatchers.IO) { nextcloud.createLink(login, space) } else target
+        var created: ShareState? = null
+        val share = try {
+            withContext(Dispatchers.IO) { runner.create(profileId, next, device, space).also { created = it } }
+        } catch (e: Exception) {
+            // As for a first share: no orphan folder and public link stay on the user's Nextcloud.
+            if (created == null && login != null) withContext(NonCancellable + Dispatchers.IO) { nextcloud.discard(login, next, space) }
+            throw e
+        }
+        shareSync?.report(profileId, share.status)
+    }
+    /**
+     * The recovery key of the carnet (board CleSecours): the invitations of every protected profile this phone can read, made now.
+     * Null when no profile is protected. Shown, printed or copied by the screen, never kept.
+     */
+    suspend fun recoveryKey(): ShareRecovery? {
+        if (ui.value.demo) return null
+        val repo = repository ?: return null
+        val invites = ui.value.snapshot.profiles.mapNotNull { p ->
+            (try { repo.shareView(p.id)?.share } catch (e: IllegalStateException) { null })?.invite(p.name)
+        }
+        return if (invites.isEmpty()) null else ShareRecovery(System.currentTimeMillis(), invites)
+    }
+    /** « J'ai rangé ma clé de secours »: the key [key] is away from the phone. */
+    fun recoverySaved(key: ShareRecovery) = recoveryKeys.saved(key.made, key.invites.mapTo(HashSet()) { "${it.profileId}/${it.space}" })
+    /** The protected profiles this phone can read (rule 51): their share space, and how many other phones the share has. */
+    suspend fun protection(): Map<String, Protection> {
+        if (ui.value.demo) return emptyMap()
+        val repo = repository ?: return emptyMap()
+        return ui.value.snapshot.profiles.mapNotNull { p ->
+            (try { repo.shareView(p.id)?.share } catch (e: IllegalStateException) { null })?.let { s -> p.id to Protection(s.meta.space, s.meta.devices.keys.count { it != s.meta.device }) }
+        }.toMap()
+    }
+    /** A recovery key read or pasted: kept for « Retrouver mon carnet », or its French error shown. */
+    fun readRecovery(text: String): Boolean {
+        if (repository == null) return false
+        if (shareRefused()) return true
+        try {
+            val key = ShareRecovery.decode(text)
+            mutableUi.update { it.copy(scanning = false, recovery = key, message = null) }
+        } catch (e: IllegalArgumentException) { message(e.message ?: "Ce code n'est pas une clé de secours Carnet Santé.") }
+        return true
+    }
+    fun dismissRecovery() = mutableUi.update { it.copy(recovery = null) }
+    /**
+     * « Récupérer » (board RetrouverCarnet): joins, as [deviceName], every profile of the key that carries its access and is not on
+     * this phone yet. The others (one's own WebDAV access, a phone folder) are joined one by one from the page, through the join sheet.
+     */
+    fun recoverCarnet(deviceName: String) {
+        val key = ui.value.recovery ?: return
+        shareTask("Récupération du carnet…") { _, runner ->
+            val here = ui.value.snapshot.profiles.mapTo(HashSet()) { it.id }
+            val failed = ArrayList<Pair<String, Exception>>()
+            for (invite in key.invites.filter { it.hasAccess() && it.profileId !in here }) {
+                try {
+                    val share = withContext(Dispatchers.IO) { runner.join(invite, deviceName, null) }
+                    shareSync?.report(invite.profileId, share.status)
+                } catch (e: CancellationException) { throw e } catch (e: Exception) { failed += invite.profileName to e }
+            }
+            // The profiles joined stay: « Récupérer » again tries only the others.
+            when (failed.size) {
+                0 -> {}
+                1 -> throw IllegalArgumentException("${failed[0].first} n'a pas pu être récupéré : ${shareError(failed[0].second)}")
+                else -> throw IllegalArgumentException("${failed.size} profils n'ont pas pu être récupérés (${failed.joinToString(", ") { it.first }}) : ${shareError(failed.last().second)}")
+            }
+        }
+    }
+    /** Joins one profile of the recovery key that needs its access again: the join sheet opens on it. */
+    fun recoverOne(invite: ShareInvite) = mutableUi.update { it.copy(invite = invite) }
     /** Cancels the background exchange and waits until it no longer writes. */
     private suspend fun stopSync() { syncJob?.cancelAndJoin(); syncJob = null }
     private fun safeError(error: Exception): String = when (error) {

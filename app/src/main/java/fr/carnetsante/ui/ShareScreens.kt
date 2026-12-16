@@ -93,7 +93,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) { is Activit
 internal fun firstName(name: String): String = name.trim().substringBefore(' ').ifEmpty { name.trim() }
 
 /** The longest phone name the store keeps ([ShareLocal.sealName]). */
-private const val DEVICE_NAME_MAX = 60
+internal const val DEVICE_NAME_MAX = 60
 
 private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
 
@@ -103,13 +103,17 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
  * the join sheet. [onSystemFlow] tells the activity that a system screen (folder picker, browser) is about to cover the app, so
  * the vault is not locked under it. Leaving the Nextcloud pages ends their sign-in.
  */
-@Composable fun ShareSettings(ui: UiState, vm: CarnetViewModel, onSystemFlow: (Boolean) -> Unit, onBack: () -> Unit) {
+@Composable fun ShareSettings(
+    ui: UiState, vm: CarnetViewModel, onSystemFlow: (Boolean) -> Unit, onBack: () -> Unit,
+    // Opened from Réglages › Sauvegarde (rule 51): on [startProfile], on its storage form when [startStorage] (« Un autre stockage »).
+    startProfile: String? = null, startStorage: Boolean = false,
+) {
     val context = LocalContext.current
-    var profileId by rememberSaveable { mutableStateOf(ui.selectedProfile.takeIf { id -> ui.snapshot.profiles.any { it.id == id } }.orEmpty()) }
+    var profileId by rememberSaveable { mutableStateOf((startProfile ?: ui.selectedProfile).takeIf { id -> ui.snapshot.profiles.any { it.id == id } }.orEmpty()) }
     var active by rememberSaveable { mutableStateOf(profileId in ui.shares) }
     // Reached from Partage (back goes there), or opened straight on the active share from Réglages (back goes to Réglages).
     var fromHome by rememberSaveable { mutableStateOf(false) }
-    var overlay by rememberSaveable { mutableStateOf(ShareOverlay.NONE) }
+    var overlay by rememberSaveable { mutableStateOf(if (startStorage && profileId.isNotEmpty() && profileId !in ui.shares) ShareOverlay.STORAGE else ShareOverlay.NONE) }
     var joining by rememberSaveable { mutableStateOf("") }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var conflictsOpen by rememberSaveable { mutableStateOf(false) }
@@ -133,6 +137,8 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     LaunchedEffect(picked) { pickedLabel = picked?.let { vm.folderLabel(it) } }
     LaunchedEffect(ui.message) { val m = ui.message; if (m != null && (overlay != ShareOverlay.NONE || ui.invite != null)) pageError = m }
     LaunchedEffect(overlay, ui.invite == null) { pageError = null }
+    // A recovery key read by the join scanner (rule 51): the scanner closes under « Retrouver mon carnet ».
+    LaunchedEffect(ui.recovery != null) { if (ui.recovery != null && overlay == ShareOverlay.SCAN) overlay = ShareOverlay.NONE }
     // A new scanned invitation replaces the scanner by the join sheet (once: not again when the activity is recreated).
     var inviteSeen by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(ui.invite) {
@@ -734,7 +740,7 @@ private fun leaveText(first: String, others: List<String>): String {
 // ---- Pieces shared by the pages ----
 
 /** « Nom de ce téléphone », at most 60 characters, with the board's hint under it. */
-@Composable private fun DeviceNameField(value: String, onChange: (String) -> Unit, enabled: Boolean = true, hint: Boolean = true) {
+@Composable internal fun DeviceNameField(value: String, onChange: (String) -> Unit, enabled: Boolean = true, hint: Boolean = true) {
     ShareTextField("Nom de ce téléphone", value, { onChange(it.take(DEVICE_NAME_MAX)) }, enabled = enabled,
         supporting = if (hint) "Les autres téléphones du partage le voient sous ce nom." else null)
 }
@@ -768,9 +774,9 @@ private fun leaveText(first: String, others: List<String>): String {
 
 
 /** The tinted panel of the boards (`.notice`): an icon and a sentence; [outlined] for the white one with a hairline. */
-@Composable private fun ShareNotice(icon: ImageVector, text: String, outlined: Boolean = false) = ShareNotice(icon, AnnotatedString(text), outlined)
+@Composable internal fun ShareNotice(icon: ImageVector, text: String, outlined: Boolean = false) = ShareNotice(icon, AnnotatedString(text), outlined)
 
-@Composable private fun ShareNotice(icon: ImageVector, text: AnnotatedString, outlined: Boolean = false) {
+@Composable internal fun ShareNotice(icon: ImageVector, text: AnnotatedString, outlined: Boolean = false) {
     Surface(color = if (outlined) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHigh,
         border = if (outlined) cardBorder() else null, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -781,7 +787,7 @@ private fun leaveText(first: String, others: List<String>): String {
 }
 
 /** The warning panel of board PartageInvitation (`.warn`): a rust icon, the sentence in ink. */
-@Composable private fun ShareWarn(icon: ImageVector, text: String) {
+@Composable internal fun ShareWarn(icon: ImageVector, text: String) {
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
@@ -812,14 +818,14 @@ private fun leaveText(first: String, others: List<String>): String {
     }
 }
 
-@Composable private fun SharePrimaryButton(text: String, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
+@Composable internal fun SharePrimaryButton(text: String, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
         Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }
 
-@Composable private fun ShareOutlinedButton(text: String, icon: ImageVector, enabled: Boolean = true, height: Int = 56, onClick: () -> Unit) {
+@Composable internal fun ShareOutlinedButton(text: String, icon: ImageVector, enabled: Boolean = true, height: Int = 56, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
         modifier = Modifier.fillMaxWidth().heightIn(min = height.dp)) {

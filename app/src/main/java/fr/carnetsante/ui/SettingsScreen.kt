@@ -42,42 +42,51 @@ import androidx.compose.ui.semantics.semantics
     val backup by vm.backups.state.collectAsStateWithLifecycle()
     // Kept above the Health Connect page: coming back finds the settings where they were left.
     val scroll = rememberScrollState()
-    if (share) { ShareSettings(ui, vm, onSystemFlow, onBack = { share = false }); return }
+    // Rule 51: « Protéger » (board SauvegardeContinue), the recovery key (board CleSecours), and « Un autre stockage », which opens
+    // the storage pages of sharing on that profile.
+    var protecting by rememberSaveable { mutableStateOf<String?>(null) }
+    var recoveryKey by rememberSaveable { mutableStateOf(false) }
+    var shareStart by rememberSaveable { mutableStateOf<String?>(null) }
+    var shareStorage by rememberSaveable { mutableStateOf(false) }
+    // A recovery key read anywhere opens « Retrouver mon carnet » (board RetrouverCarnet), above the join sheet's page.
+    if (ui.recovery != null && ui.invite == null) RecoverCarnetDialog(ui, vm)
+    if (share) { ShareSettings(ui, vm, onSystemFlow, onBack = { share = false; shareStart = null; shareStorage = false }, startProfile = shareStart, startStorage = shareStorage); return }
     if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         SubHeader("Réglages", onBack)
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 
-            Section("Sauvegarde et données") {
+            // Board ReglagesProtection (rule 51): each profile protected or not, « Protéger », the recovery key.
+            ProtectionSection(ui, vm, onOpenShare = { id -> shareStart = id; shareStorage = false; share = true },
+                onProtect = { protecting = it.id }, onRecoveryKey = { recoveryKey = true })
+
+            // The file backup stays (rule 51): it alone holds the settings, the reminders and the lock.
+            Section("Copie complète en fichier") {
                 val today = java.time.LocalDate.now()
-                val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty())
+                val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { it.id !in ui.shares })
                 // Board ReglagesSauvegardeErreur (rule 48): a backup that could not be written is said first, with a way to save elsewhere.
-                if (backup.failed) ErrorPanel("La sauvegarde n'a pas pu se faire",
+                if (backup.failed) ErrorPanel("La copie n'a pas pu se faire",
                     "L'emplacement choisi n'a pas reçu le fichier. Votre carnet est intact sur ce téléphone.",
                     Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), note = BackupPolicy.lastSuccessLabel(backup, today)) {
                     Button(onClick = { export = "backup" }, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Choisir un autre dossier") }
                 } else {
-                    // The state of the backup, then its action under the text (rule 25); rust only when a backup is advised (rule 1).
+                    // The state of the copy, then its action under the text (rule 25); rust only when a copy is advised (rule 1).
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Shield, null, tint = if (advice != BackupAdvice.NONE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Outlined.SaveAlt, null, tint = if (advice != BackupAdvice.NONE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f)) {
-                            Text(BackupPolicy.lastLabel(backup, today), style = MaterialTheme.typography.titleMedium)
-                            val changes = backup.changes
-                            val never = BackupPolicy.lastLabel(backup, today).startsWith("Aucune")
-                            Text(if (changes == 0) { if (never) "Rien à sauvegarder pour l'instant" else "Aucune modification depuis" }
-                                else "$changes modification${if (changes > 1) "s" else ""} ${if (never) "à sauvegarder" else "depuis"}",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(BackupPolicy.lastLabel(backup, today).replace("sauvegarde", "copie"), style = MaterialTheme.typography.titleMedium)
+                            Text("Tout le carnet, réglages et rappels compris", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Button(onClick = { export = "backup" }, enabled = !ui.busy, modifier = Modifier.padding(start = 56.dp, top = 12.dp, bottom = 14.dp).heightIn(min = 48.dp)) {
-                        Text("Sauvegarder maintenant")
+                        Text("Enregistrer un fichier")
                     }
                 }
                 RowDivider()
+                ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer un fichier", "Remplace le contenu du coffre", enabled = !ui.busy) { onPick("restore") }
+                ActionItem(Icons.Outlined.FileOpen, "Importer d'un autre logiciel", "Fichier d'échange de santé (FHIR)", enabled = !ui.busy) { onPick("fhir") }
                 ActionItem(Icons.Outlined.IosShare, "Exporter", "Résumé de santé, carnet détaillé, FHIR, CSV ou ZIP", enabled = !ui.busy) { export = "" }
-                ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer une sauvegarde", "Remplace le contenu du coffre par un fichier .csbk", enabled = !ui.busy) { onPick("restore") }
-                ActionItem(Icons.Outlined.FileOpen, "Importer un fichier FHIR", "Données JSON d'un autre logiciel de santé", enabled = !ui.busy) { onPick("fhir") }
             }
 
             // Mockup board ReglagesPartage (rule 42): off by default, one row to the sharing pages.
@@ -85,7 +94,7 @@ import androidx.compose.ui.semantics.semantics
                 val shared = ui.snapshot.profiles.filter { it.id in ui.shares }
                 ListRow("Partage du profil", strong = false, leading = { SettingIcon(Icons.Outlined.Groups) },
                     supporting = if (shared.isEmpty()) "Désactivé · tenir un profil à deux, sur deux téléphones" else "Activé · ${shared.joinToString(", ") { firstName(it.name) }}",
-                    onClick = { share = true })
+                    onClick = { shareStart = null; share = true })
             }
 
             Section("Sécurité") {
@@ -167,6 +176,10 @@ import androidx.compose.ui.semantics.semantics
         }
     }
     export?.let { initial -> ExportMenu(ui, vm, { export = null }, initial = initial.ifEmpty { null }, onQr = vm::openQrSummary) }
+    protecting?.let { id -> ui.snapshot.profiles.find { it.id == id } }?.let { profile ->
+        ProtectDialog(profile, ui, vm, onOtherStore = { protecting = null; shareStart = profile.id; shareStorage = true; share = true }, onDismiss = { protecting = null })
+    }
+    if (recoveryKey) RecoveryKeyDialog(ui, vm, onSystemFlow, onDone = { recoveryKey = false })
 }
 
 /** The Health Connect page of Réglages (also opened from the profile page): the linked profile, the types read and written, the sync. */

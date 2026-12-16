@@ -77,7 +77,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val current = mutableState.value
         val next = transform(current, profileId?.let { shares[it]?.meta }).validate()
         // A write that changes nothing keeps the current instance: a sync's compare-and-set (same instance) must not fail for it.
-        if (next != current) commit(db, current, next)
+        if (next != current) commit(db, current, next) else lastWriteUnprotected = false
         cleanOrphans()
     } }
     suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
@@ -251,6 +251,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                 mutableState.value = next; shares = recorded + (profileId to share)
                 unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet() + failed
                 changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
+                // Rule 51: what a merge brings into a shared profile is protected by that share.
+                lastWriteUnprotected = baseState !== next && try { next.touchesUnprotected(baseState, (recorded.keys + profileId) - failed) } catch (e: Exception) { true }
             } finally { cleanOrphans() }
             true
         } }
@@ -307,7 +309,12 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         db.write(old, next, changed + damaged, shares.keys.filter { it !in recorded && it !in failed } + gone, history)
         mutableState.value = next; shares = recorded; unreadableShares = unreadableShares - gone.toSet() + failed
         changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
+        // Rule 51: what a share keeps a copy of is not counted by the backup reminder.
+        lastWriteUnprotected = old !== next && try { next.touchesUnprotected(old, recorded.keys - failed) } catch (e: Exception) { true }
     }
+    /** True when the last local write changed something no share keeps (rule 51: the backup reminder counts only that). */
+    @Volatile var lastWriteUnprotected: Boolean = true
+        private set
     /**
      * Writes the file of each document of [next] that needs one: its piece in [pieces] (by document id, or by hash), else, for a
      * document without its file, the bytes of a document of the same hash already here, else the piece a sync set aside

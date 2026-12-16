@@ -127,6 +127,14 @@ class ShareSync(
         wake.trySend(Unit)
     }
 
+    /**
+     * The statuses stored with the shares, shown until their first sync of this session (rule 51: Réglages and the backup reminder
+     * know at once which profiles a copy protects). Changes nothing in the schedule; a status already known is kept.
+     */
+    fun seed(stored: Map<String, ShareStatus>) {
+        mutableStatus.update { known -> stored + known }
+    }
+
     /** Forgets the status of [profileId] (its share was left). */
     fun forget(profileId: String) {
         mutableStatus.update { it - profileId }
