@@ -120,6 +120,8 @@ data class ShareDetails(
     /** How many changes wait in « Modifications en conflit » (mockup board PartageConflits). */
     val conflicts: Int = 0,
 )
+/** Who is who in a share (rule 52): this phone's device id, the names of the devices, the device that created each row. */
+data class ShareAuthors(val own: String, val names: Map<String, String>, val creators: Map<String, String>)
 /** What is known of a paper before its file: whose, of which kind, valid until when (ISO date or empty), and its optional [name]. */
 data class PaperDraft(
     val profileId: String, val label: String, val validUntil: String, val camera: Boolean = false,
@@ -1382,6 +1384,22 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             deviceName = meta.devices[meta.device].orEmpty(), others = meta.devices.filterKeys { it != meta.device }.values.filter { it.isNotBlank() }.sorted(),
             linkInvite = target.publicLink() != null, conflicts = meta.conflicts.size,
         )
+    }
+    /** Who is who in the share of [profileId] (rule 52), or null when it is not shared (never in the demo). */
+    suspend fun shareAuthors(profileId: String): ShareAuthors? {
+        if (ui.value.demo) return null
+        val repo = repository ?: return null
+        val meta = (try { repo.shareView(profileId)?.share?.meta } catch (e: IllegalStateException) { null }) ?: return null
+        return ShareAuthors(meta.device, meta.devices, meta.creators)
+    }
+    /** The latest versions of the shared profile [profileId], newest first (rule 52: « Activité du profil »). */
+    suspend fun shareHistory(profileId: String): List<ShareVersion> = if (ui.value.demo) emptyList() else repository?.history(profileId).orEmpty()
+    /** Every version of the row [row] (`ENTRY/id`…) of [profileId], newest first (rule 52: « Modifications »). */
+    suspend fun rowHistory(profileId: String, row: String): List<ShareVersion> = if (ui.value.demo) emptyList() else repository?.rowHistory(profileId, row).orEmpty()
+    /** « Revenir à cette version » (rule 52): puts the row back as [version] left it, as a new version; nothing is erased. */
+    fun revertVersion(version: ShareVersion) = runTask(done = { "Version rétablie" }) { repo ->
+        repo.update { ShareHistory.revert(it, version) }
+        markChanged()
     }
     /**
      * The QR text that invites another phone into the share of [profileId] (mockup board PartageInvitation), or null when it is not

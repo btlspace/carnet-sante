@@ -94,6 +94,31 @@ object ShareRows {
     }
 
     /**
+     * The rows [keys] of [profileId] as [of] writes them, read one by one (no walk of the whole profile): the ones not in [snapshot]
+     * are left out, and so are links. A card is read whatever its scope (the history of a change keeps it).
+     */
+    fun some(snapshot: Snapshot, profileId: String, keys: Collection<RowKey>): Map<RowKey, Fields> {
+        val out = LinkedHashMap<RowKey, Fields>()
+        // Each kind is indexed once, and only when asked for: a big import or a long catch-up asks for thousands of rows.
+        val entries by lazy { snapshot.entries.filter { it.profileId == profileId }.associateBy { it.id } }
+        val documents by lazy { snapshot.documents.filter { it.profileId == profileId }.associateBy { it.id } }
+        val dossiers by lazy { snapshot.dossiers.filter { it.profileId == profileId }.associateBy { it.id } }
+        val directory by lazy { snapshot.directory.filter { it.profileId.isEmpty() || it.profileId == profileId }.associateBy { it.id } }
+        for (key in keys) {
+            val fields = when (key.kind) {
+                RowKind.PROFILE -> snapshot.profiles.firstOrNull { it.id == key.id && it.id == profileId }?.let { fieldsOf(it) }
+                RowKind.ENTRY -> entries[key.id]?.let { e -> mapOf(ENTRY_FIELD to JsonObject(fieldsOf(e) - LOCAL_ENTRY_FIELDS)) }
+                RowKind.DOCUMENT -> documents[key.id]?.let { fieldsOf(it) }
+                RowKind.DOSSIER -> dossiers[key.id]?.let { fieldsOf(it) }
+                RowKind.DIRECTORY -> directory[key.id]?.let { directoryFields(it) }
+                RowKind.LINK -> null
+            }
+            if (fields != null) out[key] = fields
+        }
+        return out
+    }
+
+    /**
      * Replaces the part of [snapshot] that [of] covers for [profileId] by [rows]: rows of it missing from [rows] are removed (a
      * shared card stays while another profile's records still name it), the others are upserted, new ones appended; the fields
      * [of] leaves out are kept from the row of the same id. The shared profile row missing from [rows] leaves the profiles as

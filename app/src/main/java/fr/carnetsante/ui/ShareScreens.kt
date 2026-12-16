@@ -113,6 +113,8 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     var joining by rememberSaveable { mutableStateOf("") }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var conflictsOpen by rememberSaveable { mutableStateOf(false) }
+    // Rule 52: « Activité du profil », drawn over the share's page (back returns to it).
+    var activityOpen by rememberSaveable { mutableStateOf(false) }
     // The folder last picked, and for what: the storage form, the join sheet or « Choisir le dossier » of an active share.
     var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pickFor by rememberSaveable { mutableStateOf("") }
@@ -147,7 +149,10 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     val profile = ui.snapshot.profiles.find { it.id == profileId }
     val defaultDevice = remember { android.os.Build.MODEL.orEmpty().trim().take(DEVICE_NAME_MAX) }
 
-    if (active && shared) {
+    if (active && shared && activityOpen) {
+        BackHandler { activityOpen = false }
+        ProfileActivityScreen(ui, vm, profileId, onBack = { activityOpen = false })
+    } else if (active && shared) {
         var details by remember(profileId) { mutableStateOf<ShareDetails?>(null) }
         LaunchedEffect(profileId, ui.shares[profileId], ui.busy) { details = vm.shareDetails(profileId) }
         val back: () -> Unit = { if (fromHome) active = false else onBack() }
@@ -157,7 +162,7 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
             onSyncNow = { vm.syncShareNow(profileId) }, onChangeFolder = { pickFolder("repick") },
             onShowInvite = { overlay = ShareOverlay.INVITE }, onRename = { vm.renameShareDevice(profileId, it) },
             onLeave = { leaving = true; vm.leaveShare(profileId) }, onBack = back, onOpenConflicts = { conflictsOpen = true },
-            syncing = ui.shareSyncing == profileId,
+            syncing = ui.shareSyncing == profileId, onOpenActivity = { activityOpen = true },
         )
         if (conflictsOpen) ShareConflictsHost(ui, vm, profileId, onDismiss = { conflictsOpen = false })
         if (overlay == ShareOverlay.INVITE && profile != null) {
@@ -581,7 +586,7 @@ private fun profileTile(p: Profile, label: String): TileOption =
 @Composable fun ShareActiveScreen(
     name: String, status: ShareStatus?, details: ShareDetails?, now: Long, busy: Boolean, onSyncNow: () -> Unit, onChangeFolder: () -> Unit,
     onShowInvite: () -> Unit, onRename: (String) -> Unit, onLeave: () -> Unit, onBack: () -> Unit, onOpenConflicts: () -> Unit = {},
-    syncing: Boolean = false,
+    syncing: Boolean = false, onOpenActivity: () -> Unit = {},
 ) {
     var confirmLeave by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -664,6 +669,10 @@ private fun profileTile(p: Profile, label: String): TileOption =
                         RowDivider()
                         ListRow(other, leading = { Icon(Icons.Outlined.Smartphone, null, tint = MaterialTheme.colorScheme.primary) })
                     }
+                    RowDivider()
+                    // Rule 52 (board PartageActif): who added or changed what, by day and by phone.
+                    ListRow("Activité du profil", supporting = "Qui a ajouté ou modifié quoi", leading = { Icon(Icons.Outlined.History, null, tint = MaterialTheme.colorScheme.primary) },
+                        onClick = onOpenActivity)
                     RowDivider()
                     ListRow("Afficher le QR d'invitation", supporting = "Pour ajouter un téléphone, en personne", leading = { Icon(Icons.Outlined.QrCode2, null, tint = MaterialTheme.colorScheme.primary) },
                         onClick = onShowInvite)

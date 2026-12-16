@@ -223,7 +223,10 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                 val recorded = if (baseState === next) others else ShareLocal.recordAll(baseState, next, others, failed)
                 val changed = recorded.values.filter { it !== others[it.meta.profileId] }
                 val damaged = failed.map { others.getValue(it).let { s -> s.copy(status = s.status.copy(damaged = true)) } }
-                db.write(baseState, next, changed + damaged + share, others.keys.filter { it !in recorded && it !in failed } + goneUnreadable(next))
+                // Rule 52: what the merge changed (not a join, whose rows all arrive at once) and what other shares recorded.
+                val history = (if (baseMeta == null) emptyList() else versions(baseState, next, baseMeta, share.meta)) +
+                    changed.flatMap { s -> others[s.meta.profileId]?.let { versions(baseState, next, it.meta, s.meta) }.orEmpty() }
+                db.write(baseState, next, changed + damaged + share, others.keys.filter { it !in recorded && it !in failed } + goneUnreadable(next), history)
                 mutableState.value = next; shares = recorded + (profileId to share)
                 unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet() + failed
                 changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
@@ -248,6 +251,19 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     suspend fun close() = withContext(Dispatchers.IO + NonCancellable) { mutex.withLock {
         database?.close(); database = null; mutableState.value = Snapshot(); setAside = 0; reserved = emptySet(); asideFiles = emptySet(); shares = emptyMap(); unreadableShares = emptySet(); dbKey.fill(0); fileKey.fill(0)
     } }
+    /** The versions a change from [old] to [next] made in a share whose meta went from [before] to [after]; none when they cannot be told. */
+    private fun versions(old: Snapshot, next: Snapshot, before: ShareMeta, after: ShareMeta): List<ShareVersion> =
+        try { ShareHistory.between(old, next, before, after) } catch (e: Exception) { emptyList() }
+    /** The latest [limit] versions of the shared profile [profileId], newest first (rule 52: « Activité du profil »). */
+    suspend fun history(profileId: String, limit: Int = 1000): List<ShareVersion> = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = database ?: return@withLock emptyList()
+        db.dao().history(profileId, limit).mapNotNull { runCatching { json.decodeFromString(ShareVersion.serializer(), it.payload) }.getOrNull() }
+    } }
+    /** Every version of the row [row] (`ENTRY/id`…) of [profileId], newest first (rule 52: « Modifications »). */
+    suspend fun rowHistory(profileId: String, row: String): List<ShareVersion> = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = database ?: return@withLock emptyList()
+        db.dao().rowHistory(profileId, row).mapNotNull { runCatching { json.decodeFromString(ShareVersion.serializer(), it.payload) }.getOrNull() }
+    } }
     /** The unreadable shares whose profile is no longer in [next]: their rows go with the profile. The caller holds [mutex]. */
     private fun goneUnreadable(next: Snapshot): List<String> =
         if (unreadableShares.isEmpty()) emptyList() else unreadableShares.filter { id -> next.profiles.none { it.id == id } }
@@ -265,7 +281,9 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val changed = recorded.values.filter { it !== shares[it.meta.profileId] }
         val damaged = failed.map { shares.getValue(it).let { s -> s.copy(status = s.status.copy(damaged = true)) } }
         val gone = goneUnreadable(next)
-        db.write(old, next, changed + damaged, shares.keys.filter { it !in recorded && it !in failed } + gone)
+        // Rule 52: each shared profile keeps the versions of its rows this write made.
+        val history = changed.flatMap { s -> shares[s.meta.profileId]?.let { versions(old, next, it.meta, s.meta) }.orEmpty() }
+        db.write(old, next, changed + damaged, shares.keys.filter { it !in recorded && it !in failed } + gone, history)
         mutableState.value = next; shares = recorded; unreadableShares = unreadableShares - gone.toSet() + failed
         changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
     }

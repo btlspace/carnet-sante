@@ -169,27 +169,31 @@ fun Snapshot.putEntry(entry: Entry, attached: List<Document> = emptyList(), doss
 fun Snapshot.detach(entryId: String, documentId: String): Snapshot {
     val entry = entries.find { it.id == entryId } ?: throw IllegalArgumentException("Élément introuvable.")
     if (documentId !in entry.attachmentIds) return this
-    val remaining = entry.attachmentIds - documentId
-    val type = entry.resource.text("resourceType")
-    require(type != "DocumentReference" || remaining.isNotEmpty()) { "Supprimez le document pour retirer son seul PDF." }
-    val urls = entry.attachmentReferences.filterValues { it == documentId }.keys + "Binary/$documentId"
-    fun without(field: String, url: (JsonObject) -> String): JsonObject {
-        if (field !in entry.resource) return entry.resource
-        val kept = entry.resource.array(field).filterNot { (it as? JsonObject)?.let(url) in urls }
-        return JsonObject(if (kept.isEmpty()) entry.resource - field else entry.resource + (field to JsonArray(kept)))
-    }
-    val resource = when (type) {
-        "DocumentReference" -> without("content") { it.obj("attachment").text("url") }
-        "DiagnosticReport" -> without("presentedForm") { it.text("url") }
-        else -> entry.resource
-    }
-    val revised = entry.copy(
-        attachmentIds = remaining, attachmentReferences = entry.attachmentReferences.filterValues { it != documentId },
-        resource = resource, version = entry.version + 1,
-    )
+    val revised = entry.withoutAttachments(setOf(documentId))
     val next = entries.map { if (it.id == entryId) revised else it }
     val used = next.flatMap { it.attachmentIds }.toSet()
     return copy(entries = next, documents = documents.filter { it.id in used || it.id != documentId || it.paper.isNotEmpty() }).validate()
+}
+/**
+ * The entry without the attachments [ids]: gone from its ids, its references and its resource (the content or presented form
+ * that held them), as a new revision. A document (DocumentReference) keeps a PDF: without one it would have no content.
+ */
+fun Entry.withoutAttachments(ids: Set<String>): Entry {
+    val remaining = attachmentIds.filterNot { it in ids }
+    val type = resource.text("resourceType")
+    require(type != "DocumentReference" || remaining.isNotEmpty()) { "Supprimez le document pour retirer son seul PDF." }
+    val urls = attachmentReferences.filterValues { it in ids }.keys + ids.map { "Binary/$it" }
+    fun without(field: String, url: (JsonObject) -> String): JsonObject {
+        if (field !in resource) return resource
+        val kept = resource.array(field).filterNot { (it as? JsonObject)?.let(url) in urls }
+        return JsonObject(if (kept.isEmpty()) resource - field else resource + (field to JsonArray(kept)))
+    }
+    val stripped = when (type) {
+        "DocumentReference" -> without("content") { it.obj("attachment").text("url") }
+        "DiagnosticReport" -> without("presentedForm") { it.text("url") }
+        else -> resource
+    }
+    return copy(attachmentIds = remaining, attachmentReferences = attachmentReferences.filterValues { it !in ids }, resource = stripped, version = version + 1)
 }
 /**
  * Adds or replaces [profile]. An animal's carnet is never linked to Health Connect: the link of a person who becomes an
