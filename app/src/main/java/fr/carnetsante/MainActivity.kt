@@ -223,6 +223,8 @@ class MainActivity : FragmentActivity() {
             backgroundAt = SystemClock.elapsedRealtime(); graceMillis = grace
             if (graceMillis == 0L) lockNow() else lockHandler.postDelayed(lockRunnable, graceMillis)
         }
+        // Rule 50: no scheduled profile sync while the app is not in front.
+        if (!isChangingConfigurations) vm.stopped()
         super.onStop()
     }
     override fun onDestroy() {

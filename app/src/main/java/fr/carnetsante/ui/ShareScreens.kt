@@ -157,6 +157,7 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
             onSyncNow = { vm.syncShareNow(profileId) }, onChangeFolder = { pickFolder("repick") },
             onShowInvite = { overlay = ShareOverlay.INVITE }, onRename = { vm.renameShareDevice(profileId, it) },
             onLeave = { leaving = true; vm.leaveShare(profileId) }, onBack = back, onOpenConflicts = { conflictsOpen = true },
+            syncing = ui.shareSyncing == profileId,
         )
         if (conflictsOpen) ShareConflictsHost(ui, vm, profileId, onDismiss = { conflictsOpen = false })
         if (overlay == ShareOverlay.INVITE && profile != null) {
@@ -580,6 +581,7 @@ private fun profileTile(p: Profile, label: String): TileOption =
 @Composable fun ShareActiveScreen(
     name: String, status: ShareStatus?, details: ShareDetails?, now: Long, busy: Boolean, onSyncNow: () -> Unit, onChangeFolder: () -> Unit,
     onShowInvite: () -> Unit, onRename: (String) -> Unit, onLeave: () -> Unit, onBack: () -> Unit, onOpenConflicts: () -> Unit = {},
+    syncing: Boolean = false,
 ) {
     var confirmLeave by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -613,7 +615,9 @@ private fun profileTile(p: Profile, label: String): TileOption =
                         }
                         Column(Modifier.weight(1f)) {
                             val label = ShareLabels.synced(status?.lastSync ?: 0L, now, java.time.ZoneId.systemDefault())
-                            Text(if (error.isNotEmpty()) "Échec de la synchronisation" else label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp))
+                            // Rule 50: « À jour · vérifié il y a 1 min », as the chip of the tabs.
+                            val fresh = ShareLabels.freshness(status, syncing, now, java.time.ZoneId.systemDefault()).second
+                            Text(if (error.isNotEmpty()) "Échec de la synchronisation" else fresh, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp))
                             if (error.isNotEmpty() && synced) Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             details?.let { MiddleText(it.storage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
                         }
@@ -636,6 +640,8 @@ private fun profileTile(p: Profile, label: String): TileOption =
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
                         Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Synchroniser maintenant")
                     }
+                    Text("Vérifié toute seule chaque minute tant que l'app est ouverte, et dès que vous y revenez. Rien en arrière-plan.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.offset(y = (-4).dp))
                 }
             }
             val conflicts = details?.conflicts ?: 0
