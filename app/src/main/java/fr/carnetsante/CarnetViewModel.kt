@@ -845,7 +845,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         restoreBackup(password)
     }
     private fun restoreBackup(password: CharArray) = runTask("Restauration…") { old ->
-        // The background exchanges write into the vault being replaced: stopped first.
+        // The background exchanges write into the vault being replaced: stopped first, and waited for (one runner per vault).
         stopSync()
         stopShares()
         val restoreEpoch = epoch
@@ -869,6 +869,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                             repository = staged; observe(staged!!)
                             // A restored vault holds no share (backups never carry them): nothing syncs until a share is joined again.
                             startShares(staged!!)
+                            // The replaced vault's folder shares are gone: their lasting permissions are given back.
+                            releaseUnusedFolders(staged!!)
                             // The restored file is a backup of exactly this content.
                             backups.update { BackupPolicy.afterOutput(it, backup = true, saved = true, LocalDate.now()) }
                             mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = "Sauvegarde restaurée. Réassociez Health Connect avant de synchroniser.") }
@@ -987,9 +989,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         shareScope?.cancel(); shareScope = null; shareSync = null; shareRunner = null
         nextcloudJob?.cancel(); nextcloudJob = null; nextcloudAccount = null
     }
-    /** [dropShares], and the screens forget the statuses, the scanned invitation and the sign-in. */
-    private fun stopShares() {
+    /**
+     * [dropShares], waits until the schedule's in-flight run has ended (suspends, never blocks the caller's thread: the run is on IO),
+     * and the screens forget the statuses, the scanned invitation and the sign-in. One repository has at most one runner: a runner is
+     * only built ([startShares]) once the previous one no longer touches the vault, otherwise two [ShareLocal.afterPush] could drop
+     * the same pending operations twice. Not for [lock], which must not wait.
+     */
+    private suspend fun stopShares() {
+        val job = shareScope?.coroutineContext?.get(Job)
         dropShares()
+        job?.join()
         mutableUi.update { it.copy(shares = emptyMap(), invite = null, nextcloudLogin = NextcloudLogin.Idle) }
     }
     /** True, with the demo message, when the open carnet is the demo one: it never shares (rule 29). */
@@ -1036,6 +1045,23 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+    /**
+     * Gives back every lasting folder permission the app holds that no share of [repo] uses (only shares take them): those of a
+     * vault a restore replaced, or of an unreadable share just left. Everything is kept when the shares cannot all be read.
+     */
+    private suspend fun releaseUnusedFolders(repo: VaultRepository) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            try {
+                val used = repo.sharedProfiles().mapNotNull { id -> repo.shareView(id)?.share?.target?.takeIf { it.transport == ShareFolder.TRANSPORT }?.url }.toSet()
+                val resolver = context.contentResolver
+                for (grant in resolver.persistedUriPermissions) {
+                    if (grant.uri.toString() in used) continue
+                    try { resolver.releasePersistableUriPermission(grant.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                    catch (e: SecurityException) { /* not held any more */ }
+                }
+            } catch (e: Exception) { /* cannot tell which are in use: all kept */ }
+        }
+    }
     /** Shares [profileId] on the WebDAV store of [target] (the access typed by the user, [ShareAccess.OWN]), as [deviceName]. */
     fun createShare(profileId: String, target: ShareTarget, deviceName: String) = shareTask("Préparation du partage…") { _, runner ->
         require(target.transport == "webdav" && target.access == ShareAccess.OWN) { "Saisissez l'adresse et les identifiants de votre propre stockage." }
@@ -1080,7 +1106,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val target = try { withContext(Dispatchers.IO) { repo.shareView(profileId) }?.share?.target } catch (e: IllegalStateException) { null }
         withContext(Dispatchers.IO) { runner.leave(profileId) }
         shareSync?.forget(profileId)
-        if (target?.transport == ShareFolder.TRANSPORT) releaseFolder(repo, target.url)
+        if (target == null) releaseUnusedFolders(repo)
+        else if (target.transport == ShareFolder.TRANSPORT) releaseFolder(repo, target.url)
     }
     /** « Synchroniser maintenant »: syncs [profileId] after the sync in progress, if any; [UiState.shares] shows the outcome. */
     fun syncShareNow(profileId: String) {

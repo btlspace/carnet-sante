@@ -86,4 +86,16 @@ class ShareInviteTest {
         assertEquals(badLink, refused(invite(transport = "serveur").encode()))
         assertNotNull(ShareInvite.decode(invite(transport = "webdav").encode()).link)
     }
+
+    @Test fun toStringNeverPrintsASecret() {
+        val i = invite()
+        val state = ShareState(
+            ShareMeta(i.space, i.profileId, "device-1"), i.key,
+            ShareTarget("webdav", "https://nas.example.org/dav/", "alice", "app-pw-123", ShareAccess.OWNER, "https://nas.example.org", i.link, "42"),
+        )
+        for (text in listOf(i.toString(), state.toString(), state.target.toString(), i.link.toString())) {
+            assertFalse(text.contains(i.key), text); assertFalse(text.contains("link-pw"), text); assertFalse(text.contains("app-pw-123"), text)
+        }
+        assertTrue(i.toString().contains("Sam") && state.toString().contains(i.space))
+    }
 }

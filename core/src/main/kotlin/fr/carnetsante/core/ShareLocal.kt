@@ -72,6 +72,9 @@ data class ShareState(
 ) {
     fun keyBytes(): ByteArray = Base64.getUrlDecoder().decode(key)
 
+    /** Hides the space key ([ShareTarget.toString] hides its secrets) and the meta's operations, which carry the profile's values. */
+    override fun toString(): String = "ShareState(space=${meta.space}, profileId=${meta.profileId}, key=***, target=$target, status=$status)"
+
     /**
      * The invitation another phone scans to join this share: the key and, in turnkey mode, the public link. Never [ShareTarget.user],
      * nor the secret of an [ShareAccess.OWN] or [ShareAccess.OWNER] target.

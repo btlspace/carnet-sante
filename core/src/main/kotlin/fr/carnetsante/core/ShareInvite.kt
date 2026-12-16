@@ -18,6 +18,9 @@ data class ShareInvite(
     /** True when the invitation carries the access to the store (turnkey); false when the joiner types their own. */
     fun hasAccess(): Boolean = link != null
 
+    /** Hides the key and, through [ShareLink.toString], the link password: an invitation never reaches a log or a report in clear. */
+    override fun toString(): String = "ShareInvite(transport=$transport, space=$space, profileId=$profileId, key=***, profileName=$profileName, link=$link)"
+
     /** The QR text: `carnetsante-partage:2:` then the base64url JSON. */
     fun encode(): String = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(shareJson.encodeToString(this).toByteArray(Charsets.UTF_8))
 
