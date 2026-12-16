@@ -164,7 +164,7 @@
    "x": 0,
    "y": 0,
    "w": 390,
-   "h": 844,
+   "h": 1277,
    "title": "Historique regroupé",
    "is_interactive": true,
    "radius": 28,
@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 7420,
+   "h": 7790,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -382,7 +382,7 @@
    "x": 470,
    "y": 0,
    "w": 390,
-   "h": 936,
+   "h": 956,
    "title": "Page Profil",
    "is_interactive": true,
    "radius": 28,
@@ -1143,6 +1143,26 @@
    "is_interactive": true,
    "radius": 28,
    "page": "bebe"
+  },
+  "PapierAjouterDeuxieme.dc.html": {
+   "w": 390,
+   "h": 844,
+   "is_interactive": true,
+   "radius": 28,
+   "page": "profils",
+   "x": 0,
+   "y": 3332,
+   "title": "Ajouter une deuxième carte du même type"
+  },
+  "PapierModifier.dc.html": {
+   "w": 390,
+   "h": 844,
+   "is_interactive": true,
+   "radius": 28,
+   "page": "profils",
+   "x": 470,
+   "y": 3332,
+   "title": "Renommer une carte"
   }
  },
  "order": [
@@ -1254,7 +1274,9 @@
   "PartageConflits.dc.html",
   "ConsultationConflit.dc.html",
   "MenuProfilPartage.dc.html",
-  "SaisiePriseAlerte.dc.html"
+  "SaisiePriseAlerte.dc.html",
+  "PapierAjouterDeuxieme.dc.html",
+  "PapierModifier.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -1789,6 +1811,24 @@
    "size": "m",
    "page": "rendez-vous",
    "text": "16 déc. 2026, même commentaire du mainteneur pour la fiche soignant.\n\nLa fiche suit maintenant la règle 19 : bandeau sarcelle avec la pastille, le nom en 26, la spécialité et le lieu en pastilles. Les quatre actions sont des ronds pleins. Ce qui sert le plus vient d'abord : le prochain rendez-vous avec son pavé de date ambre, puis « Dans le carnet » (dernière consultation, dernière ordonnance, dernier examen, avec leur nombre). Les coordonnées passent ensuite, chaque ligne avec son icône et l'adresse avec une vignette de plan dessinée (pas de carte en ligne, l'application reste hors ligne). Les notes ferment la page.\n\nChoix de dessin à confirmer : la teinte sarcelle (celle de la tuile « Soignants et lieux » du Carnet) à la place du bleu, l'ordre des blocs, la vignette de plan."
+  },
+  "n-cartes-meme-type": {
+   "x": 940,
+   "y": 3332,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "profils",
+   "text": "16 déc. 2026, retour du mainteneur : deux cartes du même type (deux cartes mutuelles) portaient le même libellé partout. Désormais un papier peut avoir un nom (la mutuelle, la personne couverte). L'app le demande à l'ajout du deuxième papier d'un type ; il se change par ⋮ › « Renommer ou changer la validité ». Nommé, le papier s'affiche sous ce nom avec son type dessous ; la puce du menu porte la pastille du type. Le PDF envoyé reprend type et nom. Sans nom, le second est numéroté. Règle 39 complétée. Planches touchées : Menu du profil (les deux), Page Profil, Envoyer des papiers."
+  },
+  "n-avenir": {
+   "x": 3320,
+   "y": 0,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "carnet",
+   "text": "16 déc. 2026, remarque du mainteneur : dans l'historique et dans la liste des consultations, un rendez-vous à venir (21 déc.) ressemblait à une consultation passée.\n\nRègle 49 : les rendez-vous à venir sont rangés en tête, dans un groupe « À venir » au bandeau ambre, le plus proche d'abord ; les années ne comptent que le passé. Pavé de date de l'Accueil (jour de la semaine), heure, étiquette « Dans 6 jours », mot « Rendez-vous ». Historique : pastille teintée à l'agenda et fil en tirets pour l'avenir, pastille pleine au stéthoscope et fil continu pour le passé ; un rendez-vous à prendre reste en pointillé. Le lendemain de sa date, le rendez-vous rejoint les consultations.\n\nPlanches touchées : Historique, Liste d'une rubrique, Système (règle 49). À porter dans le code ensuite."
   }
  },
  "designSystems": []
