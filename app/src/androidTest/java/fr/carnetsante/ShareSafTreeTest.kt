@@ -20,7 +20,9 @@ import fr.carnetsante.core.ShareFolder
 import fr.carnetsante.core.ShareFolderTransport
 import fr.carnetsante.share.ShareSafTree
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.FileNotFoundException
@@ -163,6 +165,9 @@ class SafTestControlProvider : ContentProvider() {
 /** [ShareFolderTransport] over [ShareSafTree] against a real `DocumentsProvider`, with and without rename. */
 @RunWith(AndroidJUnit4::class)
 class ShareSafTreeTest {
+    /** A hang fails the test that hangs, with its stack, instead of stalling the whole device job. */
+    @get:Rule val timeout: Timeout = Timeout.seconds(90)
+
     private val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
     private val space = "esp1"
     private val dir = listOf(space, "paquets", "0123456789abcdef")

@@ -17,7 +17,9 @@ import kotlinx.serialization.json.buildJsonObject
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Base64
@@ -26,6 +28,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** The `share` table of the vault and the write hook: every local write of a shared profile records its ops in the same transaction. */
 @RunWith(AndroidJUnit4::class)
 class VaultShareTest {
+    /** A hang fails the test that hangs, with its stack, instead of stalling the whole device job. */
+    @get:Rule val timeout: Timeout = Timeout.seconds(90)
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val root = File(context.cacheDir, "vault-share-test-${System.nanoTime()}").apply { mkdirs() }
     private val key = Crypto.randomKey()

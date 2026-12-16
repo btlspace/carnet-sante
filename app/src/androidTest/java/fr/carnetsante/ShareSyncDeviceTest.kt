@@ -10,7 +10,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -39,6 +41,9 @@ private class MemoryStore : ShareTransport {
  */
 @RunWith(AndroidJUnit4::class)
 class ShareSyncDeviceTest {
+    /** A hang fails the test that hangs, with its stack, instead of stalling the whole device job. */
+    @get:Rule val timeout: Timeout = Timeout.seconds(90)
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val root = File(context.cacheDir, "share-sync-test-${System.nanoTime()}").apply { mkdirs() }
     private val keys = mutableListOf<ByteArray>()
