@@ -87,6 +87,7 @@ object ShareConflicts {
         "title" to "Titre", "name" to "Nom", "notes" to "Notes", "specialty" to "Spécialité", "phone" to "Téléphone", "email" to "E-mail",
         "address" to "Adresse", "website" to "Site web", "organization" to "Établissement", "birthDate" to "Date de naissance",
         "species" to "Espèce", "form" to "Forme", "validUntil" to "Valable jusqu'au",
+        "paper" to "Type de papier", "paperName" to "Nom de la carte",
     )
 
     /** « des notes », « du titre »: the field after « Sa version ». */

@@ -47,13 +47,15 @@ fun Snapshot.isAnimal(profileId: String): Boolean = profiles.find { it.id == pro
 )
 /**
  * An encrypted PDF of the vault. Most are attachments of records. [paper], when not empty, makes it one of the profile's
- * « cartes et papiers » under that label (carte Vitale, carte mutuelle…, see [Papers]): never a record's attachment, even
- * for the same file (then stored twice), so that no export carries it.
+ * « cartes et papiers » of that kind (carte Vitale, carte mutuelle…, see [Papers]): never a record's attachment, even
+ * for the same file (then stored twice), so that no export carries it. [paperName] is its optional own name (the insurer,
+ * the person covered), which tells two papers of the same kind apart.
  * [added] is the day it became a paper and [validUntil] the optional last day it is valid, both ISO dates or empty.
  */
 @Serializable data class Document(
     val id: String = newId(), val profileId: String, val name: String, val sha256: String, val size: Long,
     val paper: String = "", val added: String = "", val validUntil: String = "",
+    val paperName: String = "",
 )
 @Serializable data class Dossier(val id: String = newId(), val profileId: String, val title: String, val notes: String = "")
 @Serializable data class Link(val dossierId: String, val entryId: String)
