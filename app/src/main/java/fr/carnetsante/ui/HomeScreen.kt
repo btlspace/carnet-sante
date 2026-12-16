@@ -9,6 +9,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -69,7 +74,11 @@ data class HomeModel(val greeting: String, val date: String, val alerts: List<Ho
     /** A baby's day (rule 40): its two rows replace the mood and the night, its four buttons those of « Ajouter ». */
     val baby: BabyHome? = null,
     /** The breastfeeding being timed for this profile: its green card heads the page. */
-    val nursing: fr.carnetsante.nursing.RunningNursing? = null)
+    val nursing: fr.carnetsante.nursing.RunningNursing? = null,
+    /** Nothing noted yet in this carnet (rule 46): « Pour commencer » offers three first steps. */
+    val empty: Boolean = false,
+    /** Whether the profile is an animal's: « Pour commencer » then has no Health Connect. */
+    val animal: Boolean = false)
 
 /** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Ajouter des détails ». */
 data class NotedMood(val level: Int, val time: String)
@@ -79,7 +88,7 @@ class HomeActions(val onAlert: (HomeAlert) -> Unit, val onAllowNotifications: ()
     val onAnswer: (Dose, String) -> Unit, val onOpenEntry: (String) -> Unit, val onMood: (Int) -> Unit, val onNightNote: () -> Unit,
     val onAddIntake: () -> Unit, val onAddMeasure: () -> Unit, val onAddDocument: () -> Unit, val onAddOther: () -> Unit,
     val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {}, val onAddAppointment: () -> Unit = {},
-    val baby: BabyActions = BabyActions())
+    val baby: BabyActions = BabyActions(), val onStartTreatment: () -> Unit = {}, val onConnectHealth: () -> Unit = {})
 
 /** The model of Accueil for [profileId] at [now]: greeting, today's doses, moods and night, around [alerts] and [tiles] computed once a day. */
 private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime, zone: ZoneId, backup: BackupState, alerts: List<HomeAlert>, tiles: List<HomeTile>): HomeModel {
@@ -100,6 +109,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         quickIntakes = QuickIntakes.list(snapshot, profileId, today).map { it.name },
         pregnancy = PregnancyUi.home(snapshot, profileId, today, zone),
         baby = baby,
+        empty = snapshot.entries.none { it.active && it.profileId == profileId },
+        animal = snapshot.isAnimal(profileId),
     )
 }
 
@@ -108,7 +119,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
  * the forms and dialogs these open; [onPick] opens the PDF picker, [onOpenSeries] a measure's series in Suivi, [onTracking]
  * the Suivi tab.
  */
-@Composable fun HomeScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onOpenSeries: (String) -> Unit, onTracking: () -> Unit) {
+@Composable fun HomeScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onOpenSeries: (String) -> Unit, onTracking: () -> Unit,
+    onConnectHealth: () -> Unit = {}) {
     // A face saves the mood at once (level and date); « Ajouter des détails » then opens the saved note in its form.
     // The mood saved by the last face: its level, its date, and the moods that existed before it, so the new one is told apart
     // from an earlier note of the same level and minute.
@@ -117,9 +129,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     var newIntake by remember { mutableStateOf(false) }
     var addingMeasure by remember { mutableStateOf(false) }
     var newType by remember { mutableStateOf<String?>(null) }
-    var addingOther by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     var newAppointment by remember { mutableStateOf(false) }
-    var newPregnancy by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<Category?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
@@ -215,15 +226,22 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             if (vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", date, value = level.toString()))) noted = Triple(level, date, before)
         },
         onNightNote = { sleepNote = true },
-        onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { addingOther = true }, onAddAppointment = { newAppointment = true },
+        onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { adding = true }, onAddAppointment = { newAppointment = true },
         onTile = onOpenSeries, onAllTracking = onTracking,
         onMoodDetails = { saved?.let { editing = it; noted = null } },
         baby = babyActions(ui, vm, context, zone, nursing, onForm = { babyForm = it }, onFinish = { finishing = it }, onOpenNursing = { nursingOpen = true },
             onPage = { babyPage = it }, onBook = { paleBooking = true }),
+        onStartTreatment = { newEntry = Category.TREATMENT }, onConnectHealth = onConnectHealth,
     )
     // The same bar on the three tabs: on Accueil, the export is the carnet's.
     TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
-    HomeContent(model.copy(nursing = nursing), ui.busy, actions)
+    // Rule 14: the one « Ajouter » floats bottom right, as on Suivi and Carnet; it steps aside while the page is read downwards.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        HomeContent(model.copy(nursing = nursing), ui.busy, actions, listState)
+        HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
+    }
+    if (adding) AddFlow(ui, vm, onPick, onAllowNotifications) { adding = false }
 
     // Opened only by « Noter ma nuit », when last night has no note yet.
     if (sleepNote) SleepNoteForm(null, model.wakeDate, model.night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
@@ -235,10 +253,6 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
     }
-    if (addingOther) AddRecordSheet(onDismiss = { addingOther = false }, onPdf = { addingOther = false; onPick("pdf") }, onCategory = { addingOther = false; newEntry = it }, showPdf = false,
-        onAppointment = { addingOther = false; newAppointment = true },
-        onPregnancy = if (pregnancyOffered(ui)) { { addingOther = false; newPregnancy = true } } else null)
-    if (newPregnancy) VaultPregnancyForm(null, ui.selectedProfile, vm) { newPregnancy = false }
     babyForm?.let { (category, type) -> VaultBabyForm(null, category, ui.selectedProfile, ui, vm, onClose = { babyForm = null }, initialType = type) }
     finishing?.let { f ->
         // The timer is forgotten by the view model once the meal is in the vault, never before (a failed save keeps it).
@@ -283,20 +297,86 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     exportFormat?.let { initial -> ExportMenu(ui, vm, { exportFormat = null }, initial = initial.ifEmpty { null }, onQr = vm::openQrSummary) }
 }
 
-/** The page itself, in a fixed order: greeting, « À surveiller », « Aujourd'hui », « Grossesse », « À venir », « Ajouter », « En un coup d'œil ». A section with nothing to show is absent. */
-@Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions) {
-    val intakes = model.doses.isNotEmpty() || model.oneOffs.isNotEmpty()
+/**
+ * The page itself (mockup boards Accueil, AccueilVide and AccueilBebe), in a fixed order: greeting (with « 3 points à surveiller »
+ * when there are alerts), « Aujourd'hui », « À surveiller », « Grossesse », « À venir », « Pour commencer » for an empty carnet,
+ * then the backup advice. A section with nothing to show is absent (rule 46); additions go through « Ajouter » (rule 14).
+ */
+@Composable fun HomeContent(model: HomeModel, busy: Boolean, actions: HomeActions, listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()) {
+    // The backup advice is not a health point: a neutral card at the end, out of « À surveiller » (rule 1 keeps rust for health).
+    val backupAlert = model.alerts.filterIsInstance<HomeAlert.Backup>().firstOrNull()
+    val alerts = model.alerts.filterNot { it is HomeAlert.Backup }
+    val scope = rememberCoroutineScope()
     // One item per section, 24 dp apart with the top margin of its label (rule 16); a section that comes or goes slides the others instead of jumping.
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("greeting") { TabBand(bleed = 20.dp, top = 8.dp) { HomeGreeting(model.greeting, model.date) } }
+    // The bottom padding leaves the last card clear of the « Ajouter » button.
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item("greeting") {
+            TabBand(bleed = 20.dp, top = 8.dp) {
+                HomeGreeting(model.greeting, model.date)
+                // « 3 points à surveiller » on the band: one tap reaches the section, below « Aujourd'hui ».
+                if (alerts.isNotEmpty()) AlertPill(alerts.size) { scope.launch { listState.animateScrollToItem(alertsIndex(model)) } }
+            }
+        }
         model.nursing?.let { n -> item("nursing") { Box(Modifier.animateItem()) { NursingCard(n, actions.baby.nursing, actions.baby.onOpenNursing) } } }
-        if (model.alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(model.alerts, model.backup, model.now.toLocalDate(), actions) } }
-        if (intakes || model.quickIntakes.isNotEmpty() || model.showMood || model.showNight || model.baby != null) item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
-        // Always there: without appointment, the section is only its « + Rendez-vous » (rule 22).
+        item("today") { Box(Modifier.animateItem()) { HomeToday(model, busy, actions) } }
+        if (alerts.isNotEmpty()) item("alerts") { Box(Modifier.animateItem()) { HomeAlerts(alerts, model.backup, model.now.toLocalDate(), actions) } }
         model.pregnancy?.let { p -> item("pregnancy") { Box(Modifier.animateItem()) { HomePregnancy(p) { actions.onOpenEntry(p.entryId) } } } }
-        item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), busy, actions, model.pregnancy?.visits.orEmpty()) } }
-        item("add") { Box(Modifier.animateItem()) { if (model.baby != null) BabyAdd(model.baby, model.nursing != null, busy, actions.baby, actions.onAddOther) else HomeAdd(busy, actions) } }
-        if (model.tiles.isNotEmpty()) item("tiles") { Box(Modifier.animateItem()) { HomeTiles(model.tiles, actions) } }
+        // Without appointment, the section is absent: an appointment is added by « Ajouter » (rule 22).
+        if (model.appointments.isNotEmpty()) item("appointments") { Box(Modifier.animateItem()) { HomeAppointments(model.appointments, model.now.toLocalDate(), actions, model.pregnancy?.visits.orEmpty()) } }
+        if (model.empty && model.baby == null) item("start") { Box(Modifier.animateItem()) { HomeStart(model.animal, busy, actions) } }
+        backupAlert?.let { b -> item("backup") { Box(Modifier.animateItem()) { BackupCard(b, model.backup, model.now.toLocalDate(), actions) } } }
+    }
+}
+
+/** The index of « À surveiller » in the page: after the greeting, the timer's card and « Aujourd'hui ». */
+private fun alertsIndex(model: HomeModel): Int = 2 + (if (model.nursing != null) 1 else 0)
+
+/** « 3 points à surveiller » (mockup board Accueil): a white pill on the band, the rust disc of alerts, a chevron down. */
+@Composable private fun AlertPill(count: Int, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = Color.White, contentColor = scheme.onErrorContainer, modifier = Modifier.padding(top = 12.dp).heightIn(min = 40.dp)) {
+        Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(28.dp).clip(CircleShape).background(alertTone().vivid), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(18.dp), tint = alertTone().onVivid)
+            }
+            Text(if (count == 1) "1 point à surveiller" else "$count points à surveiller", style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(20.dp))
+        }
+    }
+}
+
+/**
+ * « Pour commencer » of an empty carnet (mockup board AccueilVide, rule 46): three first steps, a treatment, a document and
+ * Health Connect (not for an animal).
+ */
+@Composable private fun HomeStart(animal: Boolean, busy: Boolean, actions: HomeActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("Pour commencer")
+        CarnetCard {
+            Text("Votre carnet est vide. Commencez par ce qui vous sert le plus, le reste viendra au fil des jours.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp))
+            ListRow("Ajouter un traitement", supporting = "Pour recevoir les rappels de prises", chevron = true, leading = { CategoryBadge(Category.TREATMENT) },
+                onClick = { if (!busy) actions.onStartTreatment() })
+            RowDivider()
+            ListRow("Importer un document", supporting = "Ordonnance, compte rendu ou résultat en PDF", chevron = true, leading = { CategoryBadge(Category.DOCUMENT) },
+                onClick = { if (!busy) actions.onAddDocument() })
+            if (!animal) {
+                RowDivider()
+                ListRow("Relier Health Connect", supporting = "Pas, sommeil et tension mesurés par vos appareils", chevron = true,
+                    leading = { IconBadge(Icons.Outlined.MonitorHeart, Tint.GREEN.tone()) }, onClick = actions.onConnectHealth)
+            }
+        }
+    }
+}
+
+/** « Sauvegarde conseillée » (mockup board Accueil): a neutral card at the end, « Sauvegarder » and « Plus tard » under its text (rule 25). */
+@Composable private fun BackupCard(alert: HomeAlert.Backup, backup: BackupState, today: LocalDate, actions: HomeActions) {
+    CarnetCard {
+        ListRow(BackupPolicy.title(backup, alert.advice, today), supporting = BackupPolicy.text(backup, alert.advice), leading = { IconBadge(Icons.Outlined.CloudUpload, Tint.GREY.tone()) })
+        Row(Modifier.padding(start = 68.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { actions.onAlert(alert) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sauvegarder") }
+            TextButton(onClick = actions.onBackupLater, modifier = Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) { Text("Plus tard") }
+        }
     }
 }
 
@@ -391,9 +471,10 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 else (row as Entry).let { e -> IntakeRow(e) { actions.onOpenEntry(e.id) } }
             }
             // « Noter une prise » (rule 35): one row naming the usual medications, which opens the intake form with the first one chosen.
-            if (model.quickIntakes.isNotEmpty()) {
+            // Always there but for a baby (mockup boards Accueil and AccueilVide): « Ajouter » no longer has its own « Prise » button.
+            if (model.baby == null) {
                 if (drawn) RowDivider(); drawn = true
-                ListRow("Noter une prise", supporting = model.quickIntakes.joinToString(", "), chevron = true,
+                ListRow("Noter une prise", supporting = if (model.quickIntakes.isEmpty()) "Un médicament pris aujourd'hui" else "${model.quickIntakes.joinToString(", ")} ou un autre", chevron = true,
                     leading = { IconBadge(Icons.Outlined.Add, Category.INTAKE.tone()) }, onClick = { if (!busy) actions.onAddIntake() })
             }
             if (model.showMood) {
@@ -415,6 +496,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             model.baby?.let { baby ->
                 if (drawn) RowDivider(); drawn = true
                 BabyTodayRows(baby, model.nursing, model.now, actions.baby)
+                BabyGestures(baby, model.nursing != null, busy, actions.baby)
             }
         }
     }
@@ -449,16 +531,13 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
  * first, then those to book, each with when it is and what is left to prepare; beyond [Appointments.HOME_ROWS], a last row
  * shows the others in place. Without appointment, only the label and its action.
  */
-@Composable private fun HomeAppointments(appointments: List<Entry>, today: LocalDate, busy: Boolean, actions: HomeActions, pregnancyVisits: Set<String> = emptySet()) {
+@Composable private fun HomeAppointments(appointments: List<Entry>, today: LocalDate, actions: HomeActions, pregnancyVisits: Set<String> = emptySet()) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shown = if (expanded || appointments.size <= Appointments.HOME_ROWS) appointments else appointments.take(Appointments.HOME_ROWS)
     val hidden = appointments.size - shown.size
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("À venir", Modifier.weight(1f))
-            TextButton(onClick = actions.onAddAppointment, enabled = !busy) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Rendez-vous") }
-        }
-        if (appointments.isNotEmpty()) CarnetCard {
+        SectionLabel("À venir")
+        CarnetCard {
             shown.forEachIndexed { index, e -> if (index > 0) RowDivider(); AppointmentRow(e, today, note = "Suivi de grossesse".takeIf { e.id in pregnancyVisits }) { actions.onOpenEntry(e.id) } }
             if (hidden > 0) {
                 RowDivider()
@@ -470,57 +549,6 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
 
 /** The font scale from which a row of the page is laid out for a very large font (Android offers up to 2,0). */
 private const val LARGE_FONT = 1.5f
-
-/** « Ajouter »: four buttons on one row, disabled while a task runs. */
-@Composable private fun HomeAdd(busy: Boolean, actions: HomeActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel("Ajouter")
-        // One word each and as tall as the tallest: with a large font a label may wrap, its button is then not taller than the others.
-        // With a very large font four buttons side by side cut their words (« Document » became « ment »): two rows of two.
-        val buttons: List<Triple<String, ImageVector, () -> Unit>> = listOf(
-            Triple("Prise", Icons.Outlined.Medication, actions.onAddIntake), Triple("Mesure", Icons.Outlined.MonitorHeart, actions.onAddMeasure),
-            Triple("Document", Icons.Outlined.UploadFile, actions.onAddDocument), Triple("Autre", Icons.Outlined.Add, actions.onAddOther))
-        buttons.chunked(if (LocalDensity.current.fontScale >= LARGE_FONT) 2 else 4).forEach { line -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            line.forEach { (label, icon, onClick) -> AddButton(label, icon, !busy, Modifier.weight(1f), onClick) }
-        } }
-    }
-}
-
-/** One button of « Ajouter »: the icon in a primary circle, the label under it, both from the top so that icons line up. */
-@Composable private fun AddButton(label: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit, sub: String? = null) {
-    val scheme = MaterialTheme.colorScheme
-    CarnetCard(modifier.fillMaxHeight()) {
-        Column(Modifier.fillMaxSize().heightIn(min = 96.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Ajouter", onClick = onClick).padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(if (enabled) scheme.primary else scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                MiddleText(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
-                // The breast to offer under « Tétée » (rule 40).
-                sub?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1) }
-            }
-        }
-    }
-}
-
-/** « En un coup d'œil »: « Tout le suivi » on the label, then the tiles two per row. */
-@Composable private fun HomeTiles(tiles: List<HomeTile>, actions: HomeActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("En un coup d'œil", Modifier.weight(1f))
-            TextButton(onClick = actions.onAllTracking) { Text("Tout le suivi") }
-        }
-        // One tile per row with a very large font: side by side, « 125 / 80 mmHg » was cut to « 125 / 8… ».
-        val perRow = if (LocalDensity.current.fontScale >= LARGE_FONT) 1 else 2
-        tiles.chunked(perRow).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { tile -> TileCard(tile, Modifier.weight(1f)) { actions.onTile(tile.type) } }
-                if (pair.size < perRow) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
 
 /** A tile: the label, the date on its own line, the last value, and the 30-day sparkline when there are two points. Read as « label, value, date ». */
 @Composable internal fun TileCard(tile: HomeTile, modifier: Modifier, onClick: (() -> Unit)?) {
@@ -547,20 +575,32 @@ private fun paleWhen(d: BabyLog.Diaper): String {
 }
 
 /**
- * « Ajouter » for a baby (mockup board AccueilBebe, rule 40): Tétée (the breast to offer under it, or « en cours »), Biberon,
- * Couche and Autre. Tétée starts the timer at once; while it runs, it opens it.
+ * The gestures of a baby's day in « Aujourd'hui » (mockup board AccueilBebe, rule 40): Tétée (the breast to offer under it, or
+ * « en cours »), Biberon and Couche. Tétée starts the timer at once; while it runs, it opens it. The rest goes through « Ajouter ».
  */
-@Composable private fun BabyAdd(baby: BabyHome, running: Boolean, busy: Boolean, actions: BabyActions, onOther: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel("Ajouter")
-        val nursing = if (running) "en cours" else baby.breastToOffer?.let { "sein ${BabyUi.sideLabel(it)}" }
-        val buttons: List<Triple<Pair<String, String?>, ImageVector, () -> Unit>> = listOf(
-            Triple("Tétée" to nursing, BabyGlyphs.Drop, if (running) actions.onOpenNursing else actions.onBreastfeeding),
-            Triple("Biberon" to null, BabyGlyphs.Bottle, actions.onBottle), Triple("Couche" to null, BabyGlyphs.Diaper, actions.onDiaper),
-            Triple("Autre" to null, Icons.Outlined.Add, onOther))
-        buttons.chunked(if (LocalDensity.current.fontScale >= LARGE_FONT) 2 else 4).forEach { line -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            line.forEach { (label, icon, onClick) -> AddButton(label.first, icon, !busy, Modifier.weight(1f), onClick, sub = label.second) }
-        } }
+@Composable private fun BabyGestures(baby: BabyHome, running: Boolean, busy: Boolean, actions: BabyActions) {
+    val nursing = if (running) "en cours" else baby.breastToOffer?.let { "sein ${BabyUi.sideLabel(it)}" }
+    val buttons: List<Triple<Pair<String, String?>, Pair<ImageVector, Category>, () -> Unit>> = listOf(
+        Triple("Tétée" to nursing, BabyGlyphs.Drop to Category.FEEDING, if (running) actions.onOpenNursing else actions.onBreastfeeding),
+        Triple("Biberon" to null, BabyGlyphs.Bottle to Category.FEEDING, actions.onBottle), Triple("Couche" to null, BabyGlyphs.Diaper to Category.DIAPER, actions.onDiaper))
+    // With a very large font three buttons side by side cut their words: one per row.
+    val perRow = if (LocalDensity.current.fontScale >= LARGE_FONT) 1 else 3
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        buttons.chunked(perRow).forEach { line ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                line.forEach { (label, look, onClick) ->
+                    Surface(onClick = { if (!busy) onClick() }, enabled = !busy, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        Column(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(horizontal = 4.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            IconBadge(look.first, look.second.tone())
+                            MiddleText(label.first, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2)
+                            label.second?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1) }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

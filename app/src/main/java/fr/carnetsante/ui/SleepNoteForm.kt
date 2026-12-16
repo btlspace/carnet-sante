@@ -68,7 +68,6 @@ import java.time.ZoneId
             NightHourField("Extinction des lumières", clocks.lightsOff, clocks.bed ?: LocalTime.of(23, 0)) { edit(clocks.copy(lightsOff = it)) }
             NightHourField("Endormissement", clocks.onset, clocks.lightsOff ?: clocks.bed ?: LocalTime.of(23, 30), supporting = "Heure estimée") { edit(clocks.copy(onset = it)) }
         }
-        AwakeningsEditor(clocks.awakenings) { edit(clocks.copy(awakenings = it)) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Le matin")
             NightHourField("Réveil", clocks.wake, LocalTime.of(7, 0)) { edit(clocks.copy(wake = it)) }
@@ -82,8 +81,13 @@ import java.time.ZoneId
                 TileField("Qualité de la nuit", FormTiles.sleepQualities(Vocabulary.sleepQualities), level?.toString(), { code -> code?.let { level = it.toInt() }; error = "" }, columns = 5)
             }
         }
-        DaytimeEditor(clocks.daytime) { edit(clocks.copy(daytime = it)) }
-        Field("Notes", note, { note = it; error = "" }, 3)
+        // Rule 17 (mockup boards SaisieNuit and SaisieNuitDetails): the awakenings, the day after and the notes under « Plus de détails ».
+        MoreDetails("Réveils dans la nuit, somnolence et siestes, notes",
+            initiallyOpen = initial.awakenings.isNotEmpty() || initial.daytime.isNotEmpty() || prior?.notes?.isNotBlank() == true) {
+            AwakeningsEditor(clocks.awakenings) { edit(clocks.copy(awakenings = it)) }
+            DaytimeEditor(clocks.daytime) { edit(clocks.copy(daytime = it)) }
+            Field("Notes", note, { note = it; error = "" }, 3)
+        }
         Text("Aucune heure n'est obligatoire : notez ce dont vous vous souvenez.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }

@@ -212,7 +212,7 @@ internal fun gapBands(gap: FeedingGap?, zone: ZoneId): List<GridBand> {
                             row.marks.forEach { m -> drawMark(m.kind, Offset(size.width * m.minute / 1440f, h / 2), ink, scheme.outline) }
                         }
                         rowBands.firstOrNull { it.label != null }?.let { b ->
-                            Text(b.label!!, style = small.copy(fontSize = 10.sp), fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant,
+                            Text(b.label!!, style = small.copy(fontSize = 12.sp, lineHeight = 14.sp), fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant,
                                 modifier = Modifier.offset(x = w * (b.from / 1440f) + 4.dp).align(Alignment.CenterStart))
                         }
                     }

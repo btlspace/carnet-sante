@@ -69,4 +69,13 @@ class MeasureEntryTest {
         assertNull(MeasureEntry.check("Weight", "64,5", "", adult = true))
         assertTrue(MeasureEntry.check("Weight", "1", "", adult = true)!!.contains("adulte"))
     }
+
+    /** Rule 48 (board SaisieMesureErreur): the error of a blood pressure names the missing number and sits under its field. */
+    @Test fun pressureErrorPointsAtTheMissingNumber() {
+        assertEquals("Il manque le second chiffre, par exemple 80.", MeasureEntry.check("BloodPressure", "124", ""))
+        assertEquals(false to true, MeasureEntry.wrongFields("BloodPressure", "124", ""))
+        assertEquals(true to false, MeasureEntry.wrongFields("BloodPressure", "", "80"))
+        assertEquals(true to true, MeasureEntry.wrongFields("BloodPressure", "80", "120"))
+        assertEquals(true to false, MeasureEntry.wrongFields("HeartRate", "abc", ""))
+    }
 }
