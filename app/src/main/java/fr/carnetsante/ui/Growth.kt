@@ -131,13 +131,15 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
  * the median dashed (when [female] is known), then the baby's line and its dots, the last one larger. A legend follows.
  */
 @Composable private fun GrowthChart(points: List<GrowthPoint>, measure: GrowthMeasure, female: Boolean?, birth: LocalDate?, unit: String, tone: Tone, name: String) {
-    val maxMonths = if (birth == null) 0.0 else maxOf(6.0, ceil(points.maxOf { it.months } + 1).coerceAtMost(WhoGrowth.MAX_MONTHS))
+    // The axis follows the readings, even past two years; the WHO bands stop where their tables do.
+    val maxMonths = if (birth == null) 0.0 else maxOf(6.0, ceil(points.maxOf { it.months } + 1))
+    val bandMonths = minOf(maxMonths, WhoGrowth.MAX_MONTHS)
     val byAge = birth != null
     val xs = if (byAge) points.map { it.months } else points.indices.map { it.toDouble() }
     val xMax = if (byAge) maxMonths else (points.size - 1).coerceAtLeast(1).toDouble()
     val steps = 48
     val band = if (female != null) (0..steps).map { i ->
-        val m = maxMonths * i / steps
+        val m = bandMonths * i / steps
         m to listOf(-WhoGrowth.WIDE_Z, -WhoGrowth.USUAL_Z, 0.0, WhoGrowth.USUAL_Z, WhoGrowth.WIDE_Z).map { z -> WhoGrowth.value(measure, female, m, z) ?: 0.0 }
     } else emptyList()
     val values = points.map { it.value } + band.flatMap { it.second }
@@ -185,7 +187,7 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
             }
         }
         if (byAge) Row(Modifier.fillMaxWidth().padding(start = 28.dp).clearAndSetSemantics { }) {
-            val marks = (0..maxMonths.toInt() step if (maxMonths > 12) 3 else 1).toList()
+            val marks = (0..maxMonths.toInt() step if (maxMonths > 24) 6 else if (maxMonths > 12) 3 else 1).toList()
             marks.forEachIndexed { i, m ->
                 Text("$m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = if (i == 0) TextAlign.Start else if (i == marks.lastIndex) TextAlign.End else TextAlign.Center, modifier = Modifier.weight(1f))
