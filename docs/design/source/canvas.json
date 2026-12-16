@@ -698,7 +698,7 @@
    "x": 3760,
    "y": 0,
    "w": 390,
-   "h": 1906,
+   "h": 2070,
    "title": "Suivi › Repas (semaine)",
    "is_interactive": true,
    "radius": 28,
@@ -708,7 +708,7 @@
    "x": 4230,
    "y": 0,
    "w": 390,
-   "h": 1762,
+   "h": 1780,
    "title": "Suivi › Couches (semaine)",
    "is_interactive": true,
    "radius": 28,
@@ -1789,6 +1789,15 @@
    "size": "m",
    "page": "rendez-vous",
    "text": "16 déc. 2026, même commentaire du mainteneur pour la fiche soignant.\n\nLa fiche suit maintenant la règle 19 : bandeau sarcelle avec la pastille, le nom en 26, la spécialité et le lieu en pastilles. Les quatre actions sont des ronds pleins. Ce qui sert le plus vient d'abord : le prochain rendez-vous avec son pavé de date ambre, puis « Dans le carnet » (dernière consultation, dernière ordonnance, dernier examen, avec leur nombre). Les coordonnées passent ensuite, chaque ligne avec son icône et l'adresse avec une vignette de plan dessinée (pas de carte en ligne, l'application reste hors ligne). Les notes ferment la page.\n\nChoix de dessin à confirmer : la teinte sarcelle (celle de la tuile « Soignants et lieux » du Carnet) à la place du bleu, l'ordre des blocs, la vignette de plan."
+  },
+  "n-repas-proches": {
+   "x": 6110,
+   "y": 4050,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "16 déc. 2026, repas rapprochés (capture du mainteneur : deux biberons à quelques minutes se recouvraient sur « heure par heure »). Deux marques trop proches pour se lire côte à côte s'empilent : la première reste sur la ligne du jour, à la hauteur du nom du jour et des totaux ; les suivantes descendent dessous, de 18 px en 18 px, chacune à son heure, reliées par un trait fin gris ; la ligne grandit d'autant et les jours suivants descendent. Repas, dim. 13 : biberon 17:19, tétée 17:24, biberon 17:29, soit trois étages. Couches, jeu. 10 : selles 16:35 puis pipi 16:43, soit deux étages au milieu de la semaine. La durée du plus long intervalle reste au milieu de sa bande et disparaît si elle n'y tient pas ; la bande garde la hauteur de la ligne du jour. Règle 40."
   }
  },
  "designSystems": []
