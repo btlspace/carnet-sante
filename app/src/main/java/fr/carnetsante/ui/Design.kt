@@ -65,6 +65,7 @@ import fr.carnetsante.core.Vocabulary
 @Composable fun ListRow(
     title: String, modifier: Modifier = Modifier, supporting: String? = null, overline: String? = null, onClick: (() -> Unit)? = null,
     chevron: Boolean = onClick != null, strong: Boolean = true, leading: (@Composable () -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null,
+    supportingLines: Int = 2,
 ) {
     Row(
         modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
@@ -75,7 +76,7 @@ import fr.carnetsante.core.Vocabulary
         Column(Modifier.weight(1f)) {
             overline?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
             if (strong) MiddleText(title, style = MaterialTheme.typography.titleMedium, maxLines = 2) else MiddleText(title, style = MaterialTheme.typography.bodyLarge, maxLines = 12)
-            supporting?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
+            supporting?.let { MiddleText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = supportingLines) }
         }
         trailing?.invoke(this)
         if (chevron) Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
