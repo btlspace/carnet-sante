@@ -107,4 +107,35 @@ object ShareLabels {
     /** « 12 nov. 2026 », « 1er août 2026 » (rule 45). */
     fun day(date: LocalDate): String =
         "${if (date.dayOfMonth == 1) "1er" else date.dayOfMonth.toString()} ${MONTHS[date.monthValue - 1]} ${date.year}"
+
+    /** The state a freshness chip shows (rule 50): checked, being synced, offline, failed otherwise, or never synced yet. */
+    enum class Fresh { OK, SYNCING, OFFLINE, FAILED, NEVER }
+
+    /**
+     * The freshness chip of a shared profile (rule 50, boards AccueilPartage*): « À jour · vérifié il y a 1 min », « Synchronisation… »,
+     * « Hors ligne · à jour il y a 3 h », « À vérifier · à jour il y a 2 h » (another failure: the share page says which), or
+     * « Pas encore synchronisé ».
+     */
+    fun freshness(status: ShareStatus?, syncing: Boolean, now: Long, zone: ZoneId): Pair<Fresh, String> {
+        val last = status?.lastSync ?: 0L
+        val error = status?.error.orEmpty()
+        return when {
+            syncing -> Fresh.SYNCING to "Synchronisation…"
+            error.isNotEmpty() && status?.offline == true -> Fresh.OFFLINE to (if (last > 0) "Hors ligne · à jour ${ago(last, now, zone)}" else "Hors ligne")
+            error.isNotEmpty() -> Fresh.FAILED to (if (last > 0) "À vérifier · à jour ${ago(last, now, zone)}" else "À vérifier")
+            last <= 0 -> Fresh.NEVER to "Pas encore synchronisé"
+            else -> Fresh.OK to "À jour · vérifié ${ago(last, now, zone)}"
+        }
+    }
+
+    /** « à l'instant », « il y a 5 min », « il y a 3 h » within a day, « hier », else « le 3 nov. 2026 » (rule 45). */
+    fun ago(time: Long, now: Long, zone: ZoneId): String {
+        val minutes = (now - time) / 60_000
+        if (minutes < 1) return "à l'instant"
+        if (minutes < 60) return "il y a $minutes min"
+        if (minutes < 24 * 60) return "il y a ${minutes / 60} h"
+        val then = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        return if (then == today.minusDays(1)) "hier" else "le ${day(then)}"
+    }
 }

@@ -7,7 +7,11 @@ import kotlinx.serialization.json.*
 import java.time.*
 import java.util.UUID
 
-val json = Json { ignoreUnknownKeys = false; encodeDefaults = true }
+/**
+ * Fields this version does not know (written by a newer version of the app, in a backup or in the vault) are skipped on reading
+ * rather than failing the whole read (review B23).
+ */
+val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 fun newId(): String = UUID.randomUUID().toString()
 /** FHIR `dateTime` with seconds: [OffsetDateTime.toString] drops zero seconds ("08:00"), which the type does not allow. */
 fun fhirDateTime(value: OffsetDateTime): String = value.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
@@ -115,6 +119,21 @@ fun Snapshot.select(s: Selection): List<Entry> {
             (s.from.isEmpty() || e.date.take(10) >= s.from) && (s.to.isEmpty() || e.date.take(10) <= s.to) &&
             (words.isEmpty() || Vocabulary.key(Clinical.searchText(e)).let { text -> words.all { it in text } })
     }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+}
+/**
+ * The active entries of [profileId] kept by [keep], newest first as [select] sorts them, with their search text normalised
+ * once: typing a letter then only compares words (B20), instead of rebuilding and normalising every entry's text.
+ * [find] gives the same entries as [select] with that profile, category and query.
+ */
+class SearchIndex(snapshot: Snapshot, profileId: String, keep: (Entry) -> Boolean = { true }) {
+    private val rows: List<Pair<Entry, String>> = snapshot.entries.filter { it.profileId == profileId && it.active && keep(it) }
+        .sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+        .map { it to Vocabulary.key(Clinical.searchText(it)) }
+
+    fun find(category: Category?, query: String): List<Entry> {
+        val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
+        return rows.filter { (e, text) -> (category == null || e.category == category) && words.all { it in text } }.map { it.first }
+    }
 }
 /** The PDFs of the records exported for [selection]: the same records as [Fhir.export] writes. */
 fun Snapshot.attachmentIds(selection: Selection): Set<String> = Fhir.closure(this, selection).first.flatMap { it.attachmentIds }.toSet()

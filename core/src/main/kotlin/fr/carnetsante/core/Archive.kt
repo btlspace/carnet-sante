@@ -28,13 +28,70 @@ object Exports {
             else results.map { r -> listOf(e.id, e.date, if (report) "${e.title} — ${r.name}" else e.title, r.comparator, r.value.trim(), r.unit, source, listOf(Clinical.formatRange(r).let { if (it.isEmpty()) "" else "Normes : $it" }, e.notes).filter { it.isNotEmpty() }.joinToString(" · ")) }
         }.map(::csvLine)).joinToString("\r\n")
     }.toMap()
-    fun zip(state: Snapshot, selection: Selection, documents: Map<String, ByteArray>): ByteArray {
+    fun zip(state: Snapshot, selection: Selection, documents: Map<String, ByteArray>): ByteArray =
+        ByteArrayOutputStream().also { out -> zipTo(state, selection, { id -> documents.getValue(id).copyOf() }, out) }.toByteArray()
+    /**
+     * Writes the exchange ZIP to [out] (not closed) one PDF at a time: [document] returns the clear bytes of one document, wiped
+     * after use. Neither the PDFs nor the bundle are ever held whole in memory, so a carnet rich in PDFs no longer crashes the
+     * app (review B11). Same files as before: `dossier.fhir.json`, `documents/<id>.pdf`, `tableaux/<table>.csv`, then `manifest.json`.
+     */
+    fun zipTo(state: Snapshot, selection: Selection, document: (String) -> ByteArray, out: OutputStream) {
         val docIds = state.attachmentIds(selection)
-        val files = mutableMapOf("dossier.fhir.json" to Fhir.export(state, selection, documents).toString().toByteArray())
-        docIds.forEach { id -> files["documents/$id.pdf"] = documents.getValue(id) }
-        csv(state, selection).forEach { (name, content) -> files["tableaux/$name"] = content.toByteArray() }
-        files["manifest.json"] = buildJsonObject { put("format", "CarnetSante-exchange"); put("version", 1); put("fhirVersion", "4.0.1"); put("profileId", selection.profileId); putJsonObject("sha256") { files.forEach { (name, bytes) -> put(name, Crypto.sha256(bytes)) } } }.toString().toByteArray()
-        return zipFiles(files)
+        val hashes = LinkedHashMap<String, String>()
+        val zip = ZipOutputStream(NonClosing(out))
+        fun entry(name: String, write: (OutputStream) -> Unit) {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            zip.putNextEntry(ZipEntry(name))
+            val sink = java.security.DigestOutputStream(NonClosing(zip), digest)
+            write(sink); sink.flush(); zip.closeEntry()
+            hashes[name] = digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        entry("dossier.fhir.json") { writeFhir(state, selection, document, it) }
+        docIds.forEach { id -> entry("documents/$id.pdf") { sink -> val bytes = document(id); try { sink.write(bytes) } finally { bytes.fill(0) } } }
+        csv(state, selection).forEach { (name, content) -> entry("tableaux/$name") { it.write(content.toByteArray()) } }
+        val manifest = buildJsonObject { put("format", "CarnetSante-exchange"); put("version", 1); put("fhirVersion", "4.0.1"); put("profileId", selection.profileId); putJsonObject("sha256") { hashes.forEach { (name, hash) -> put(name, hash) } } }
+        zip.putNextEntry(ZipEntry("manifest.json")); zip.write(manifest.toString().toByteArray()); zip.closeEntry()
+        zip.finish(); zip.flush()
+    }
+    /**
+     * Writes the FHIR bundle of [Fhir.export] to [out] (not closed) as UTF-8, each PDF read through [document] when its Binary is
+     * reached, encoded in Base64 as it is written, then wiped: only one PDF at a time is in memory (review B11).
+     */
+    fun writeFhir(state: Snapshot, selection: Selection, document: (String) -> ByteArray, out: OutputStream) {
+        val token = "carnet-pdf-${newId()}-"
+        val text = Fhir.export(state, selection) { id -> token + id }.toString()
+        val pattern = Regex(Regex.escape(token) + "([A-Za-z0-9.-]{1,64})")
+        var at = 0
+        pattern.findAll(text).forEach { m ->
+            out.write(text.substring(at, m.range.first).toByteArray())
+            val bytes = document(m.groupValues[1])
+            try { val encoder = java.util.Base64.getEncoder().wrap(NonClosing(out)); encoder.write(bytes); encoder.close() } finally { bytes.fill(0) }
+            at = m.range.last + 1
+        }
+        out.write(text.substring(at).toByteArray()); out.flush()
+    }
+}
+/** Passes everything to [target] but never closes it (a Base64 or digest stream closed after each part). */
+private class NonClosing(private val target: OutputStream) : FilterOutputStream(target) {
+    override fun write(b: ByteArray, off: Int, len: Int) { target.write(b, off, len) }
+    override fun close() { flush() }
+}
+/**
+ * A backup stopped by one document whose file is missing, unreadable or damaged ([cause] null: read but not the PDF it should be).
+ * [message] names it and its record, so that it can be opened, replaced or removed before trying again.
+ */
+class BackupDocumentError(snapshot: Snapshot, val document: Document, cause: Throwable?) : IllegalArgumentException(describe(snapshot, document), cause) {
+    private companion object {
+        fun describe(snapshot: Snapshot, d: Document): String {
+            val holder = snapshot.entries.firstOrNull { d.id in it.attachmentIds }
+            val profile = snapshot.profiles.find { it.id == d.profileId }?.name.orEmpty()
+            val place = when {
+                d.paper.isNotEmpty() -> " (papiers de $profile)"
+                holder != null -> " (« ${holder.title} », $profile)"
+                else -> " ($profile)"
+            }
+            return "Sauvegarde impossible : le PDF « ${d.name} »$place est absent ou abîmé sur ce téléphone. Retirez-le ou remplacez-le, puis relancez la sauvegarde."
+        }
     }
 }
 data class RestoredArchive(val snapshot: Snapshot, val documents: Map<String, ByteArray>)
@@ -74,10 +131,10 @@ object Archives {
         try {
             try { zip.putNextEntry(ZipEntry("snapshot.json")); zip.write(manifest); zip.closeEntry() } finally { manifest.fill(0) }
             snapshot.documents.forEach { d ->
-                val bytes = document(d)
+                // A missing or damaged file is named, so that it can be replaced or removed: otherwise every backup fails the same way (review B9).
+                val bytes = try { document(d) } catch (e: Exception) { throw BackupDocumentError(snapshot, d, e) }
                 try {
-                    require(bytes.size.toLong() == d.size && Crypto.sha256(bytes) == d.sha256) { "Pièce jointe corrompue." }
-                    checkPdf(bytes)
+                    if (bytes.size.toLong() != d.size || Crypto.sha256(bytes) != d.sha256 || !isPdf(bytes)) throw BackupDocumentError(snapshot, d, null)
                     zip.putNextEntry(ZipEntry("documents/${d.id}.pdf")); zip.write(bytes); zip.closeEntry()
                 } finally { bytes.fill(0) }
             }
@@ -115,7 +172,7 @@ object Archives {
                 val first = zip.nextEntry
                 require(first != null && !first.isDirectory && first.name == "snapshot.json") { "Archive invalide." }
                 val manifest = readCapped(zip, MAX_SNAPSHOT) ?: throw IllegalArgumentException("Sauvegarde invalide : manifeste trop volumineux.")
-                val snapshot = try { json.decodeFromString<Snapshot>(manifest.decodeToString()).let(Prescriptions::wholeTitles).validate() } finally { manifest.fill(0) }
+                val snapshot = try { decodeSnapshot(manifest.decodeToString()).let(Prescriptions::wholeTitles).validate() } finally { manifest.fill(0) }
                 require(snapshot.documents.sumOf { it.size } <= MAX_DOCUMENTS) { "Sauvegarde limitée à 4 Gio de pièces jointes." }
                 val pending = snapshot.documents.associateByTo(LinkedHashMap()) { "documents/${it.id}.pdf" }
                 while (true) {
@@ -144,7 +201,7 @@ object Archives {
         val plain = try { Crypto.decrypt(key, bytes.copyOfRange(24, bytes.size), "CSBK0001:${salt.joinToString("") { "%02x".format(it) }}") } finally { key.fill(0) }
         try {
             val files = unzipFiles(plain)
-            val snapshot = json.decodeFromString<Snapshot>(files.remove("snapshot.json")?.decodeToString() ?: error("Manifeste manquant.")).let(Prescriptions::wholeTitles).validate()
+            val snapshot = decodeSnapshot(files.remove("snapshot.json")?.decodeToString() ?: error("Manifeste manquant.")).let(Prescriptions::wholeTitles).validate()
             val documents = snapshot.documents.associate { d -> d.id to (files.remove("documents/${d.id}.pdf") ?: error("Pièce jointe manquante.")) }
             require(files.isEmpty()) { "Fichiers inattendus dans la sauvegarde." }
             validateDocuments(snapshot, documents)
@@ -160,6 +217,11 @@ object Archives {
             checkPdf(bytes)
         }
     }
+    /** Message of a backup this version cannot read: a newer version wrote values (a new kind of record…) it does not know (review B23). */
+    const val NEWER_VERSION = "Cette sauvegarde contient des données que cette version de Carnet santé ne sait pas lire. Mettez l'application à jour, puis restaurez-la."
+    /** The snapshot of a backup; unknown fields are skipped ([json]), an unknown value fails with [NEWER_VERSION] instead of a technical message. */
+    internal fun decodeSnapshot(text: String): Snapshot =
+        try { json.decodeFromString<Snapshot>(text) } catch (e: kotlinx.serialization.SerializationException) { throw IllegalArgumentException(NEWER_VERSION, e) }
     internal fun frameContext(salt: ByteArray, index: Int, last: Boolean) = "CSBK0002:${salt.joinToString("") { "%02x".format(it) }}:$index:${if (last) 1 else 0}"
     internal fun header(): ByteArray = streamMagic.copyOf()
 }

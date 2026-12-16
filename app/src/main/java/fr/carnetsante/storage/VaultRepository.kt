@@ -43,6 +43,13 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
      * [UNREADABLE_SHARE] as its error until it is left ([removeShare]) or shared again. Under [mutex] only.
      */
     private var unreadableShares: Set<String> = emptySet()
+    /** Rows of the vault that could not be read at [open] and wait aside, untouched (see [VaultRead]); 0 when all were read. */
+    @Volatile var setAside: Int = 0
+        private set
+    /** Documents kept for the records set aside: never dropped as unused. Under [mutex] only. */
+    private var reserved: Set<String> = emptySet()
+    /** Document rows set aside at [open]: their encrypted files are never taken for orphans. Under [mutex] only. */
+    private var asideFiles: Set<String> = emptySet()
     private val mutableShareWrites = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     /** The id of each shared profile whose share gained pending ops by a local write (the sync pushes them soon after). */
     val shareWrites: SharedFlow<String> = mutableShareWrites.asSharedFlow()
@@ -51,7 +58,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         root.mkdirs(); File(root, "documents").mkdirs()
         val db = VaultDatabase.create(context, File(root, "vault.db").absolutePath, dbKey)
         try {
-            mutableState.value = db.read()
+            val read = db.readTolerant()
+            mutableState.value = read.snapshot; setAside = read.setAside; reserved = read.reserved; asideFiles = read.asideDocuments
             val stored = if (demo) StoredShares(emptyMap(), emptySet()) else db.shares()
             // A share a write could not record in stays out of sync until it is left (see ShareStatus.damaged).
             val damaged = stored.readable.filterValues { it.status.damaged }.keys
@@ -131,9 +139,23 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val docs = state.value.documents.filter { it.id in ids }
         return docs.associate { it.id to readDocument(it.id, it.profileId) }
     }
+    /** Writes the exchange ZIP of [selection] to [out] (not closed), one document in clear at a time (review B11). */
+    suspend fun exportZipTo(selection: Selection, out: OutputStream) = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        val state = mutableState.value
+        Exports.zipTo(state, selection, { id -> decryptDocument(state.documents.single { it.id == id }) }, out)
+    } }
+    /** Writes the FHIR bundle of [selection] to [out] (not closed), one document in clear at a time (review B11). */
+    suspend fun exportFhirTo(selection: Selection, out: OutputStream) = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        val state = mutableState.value
+        Exports.writeFhir(state, selection, { id -> decryptDocument(state.documents.single { it.id == id }) }, out)
+    } }
     /** Writes an encrypted backup of the whole vault to [out] (not closed), one document in clear at a time. */
     suspend fun backupTo(out: OutputStream, password: CharArray) = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }
+        // A backup without the rows set aside would look complete, and its restore would lose them.
+        require(setAside == 0) { VaultRead.backupRefused(setAside) }
         Archives.backup(mutableState.value, { d -> decryptDocument(d) }, password, out)
     } }
     /**
@@ -208,7 +230,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             val db = checkNotNull(database) { "Coffre verrouillé." }
             val profileId = share.meta.profileId
             if (mutableState.value !== baseState || shares[profileId]?.meta != baseMeta) return@withLock false
-            val next = state.validate()
+            val next = VaultRead.keepReserved(baseState, state, reserved).validate()
             require(next.profiles.any { it.id == profileId }) { "Profil introuvable." }
             try {
                 writePieces(baseState, next, pieces)
@@ -240,7 +262,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         shares = shares - profileId; unreadableShares = unreadableShares - profileId
     } }
     suspend fun close() = withContext(Dispatchers.IO + NonCancellable) { mutex.withLock {
-        database?.close(); database = null; mutableState.value = Snapshot(); shares = emptyMap(); unreadableShares = emptySet(); dbKey.fill(0); fileKey.fill(0)
+        database?.close(); database = null; mutableState.value = Snapshot(); setAside = 0; reserved = emptySet(); asideFiles = emptySet(); shares = emptyMap(); unreadableShares = emptySet(); dbKey.fill(0); fileKey.fill(0)
     } }
     /** The unreadable shares whose profile is no longer in [next]: their rows go with the profile. The caller holds [mutex]. */
     private fun goneUnreadable(next: Snapshot): List<String> =
@@ -250,7 +272,9 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
      * a share whose profile is gone is removed, and a share that cannot record its ops is stored [ShareStatus.damaged] and treated
      * as unreadable from then on (the write goes through). The caller holds [mutex].
      */
-    private suspend fun commit(db: VaultDatabase, old: Snapshot, next: Snapshot) {
+    private suspend fun commit(db: VaultDatabase, old: Snapshot, proposed: Snapshot) {
+        // The PDFs of the records set aside at opening stay, even when no record of the state uses them any more.
+        val next = VaultRead.keepReserved(old, proposed, reserved)
         // A share that cannot record its ops does not fail the write: it is marked damaged and reads as unreadable until left.
         val failed = HashSet<String>()
         val recorded = if (demo || old === next) shares else ShareLocal.recordAll(old, next, shares, failed)
@@ -278,6 +302,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                 ?: if (doc.id in known) continue else throw IllegalStateException("Pièce jointe absente du stockage.")
             try {
                 if (Crypto.sha256(bytes) != doc.sha256 || bytes.size.toLong() != doc.size) throw IllegalArgumentException("Pièce jointe corrompue.")
+                // Checked as every other way in (import, form, paper): a piece that is not a PDF would later fail every backup (review B9).
+                checkPdf(bytes)
                 writeDocument(doc.id, bytes); written += doc
             } finally { if (given == null) bytes.fill(0) }
         }
@@ -313,7 +339,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         check(tmp.renameTo(file)) { "Écriture de la pièce jointe impossible." }
     }
     private fun cleanOrphans() {
-        val known = mutableState.value.documents.map { "${it.id}.enc" }.toSet()
+        val known = (mutableState.value.documents.map { it.id } + asideFiles + reserved).map { "$it.enc" }.toSet()
         File(root, "documents").listFiles()?.filter { it.name !in known }?.forEach { it.delete() }
         // A piece set aside goes once a document of its hash has its file, or after a week (a document deleted before it arrived).
         val stored = mutableState.value.documents.filter { documentFile(it.id).exists() }.mapTo(HashSet()) { "${it.sha256}.enc" }

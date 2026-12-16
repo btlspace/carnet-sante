@@ -116,6 +116,48 @@ class ShareRunnerTest {
         assertTrue(a.shares.getValue("a").status.lastSync > 0)
     }
 
+    @Test fun syncReportsWhatTheOtherPhoneSent() {
+        val a = vaultA(); val b = vaultB()
+        val news = ArrayList<Pair<String, ShareNews>>()
+        val ra = runner(a); val rb = ShareRunner(b, { target, space -> targets += target to space; store }, received = { id, n -> news += id to n })
+        val shareA = ra.create("a", own, "Téléphone de Léa")
+        rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
+        ra.sync("a"); rb.sync("a")
+        news.clear()
+        a.add("e1")
+        ra.sync("a")
+        // Its own write sent back is no news for B's side; A's entry is.
+        b.add("e2")
+        rb.sync("a")
+        val (id, got) = news.single()
+        assertEquals("a", id)
+        val devA = a.shares.getValue("a").meta.device
+        assertEquals(mapOf("ENTRY/e1" to devA), got.rows)
+        assertEquals("Téléphone de Léa", got.name(devA))
+        assertEquals(mapOf("e1" to "Téléphone de Léa"), got.entries(b.state))
+        assertEquals("1 nouveauté reçue", got.title(b.state))
+        assertEquals("Téléphone de Léa : une consultation", got.detail(b.state))
+        // Nothing new: no call.
+        rb.sync("a")
+        assertEquals(1, news.size)
+    }
+
+    @Test fun networkFailuresAreOffline() {
+        val (_, b, runners) = pair()
+        val (_, rb) = runners
+        store.failGet = { java.net.UnknownHostException("nc.example") }
+        val failed = rb.sync("a")
+        assertTrue(failed.offline)
+        assertEquals("Serveur introuvable. Vérifiez l'adresse et la connexion.", failed.error)
+        store.failGet = { IllegalStateException("Paquet de synchronisation illisible.") }
+        assertFalse(rb.sync("a").offline)
+        store.failGet = null
+        val ok = rb.sync("a")
+        assertFalse(ok.offline)
+        assertEquals("", ok.error)
+        assertFalse(b.shares.getValue("a").status.offline)
+    }
+
     @Test fun joinAndPullsThatChangeTheVaultAreCounted() {
         val a = vaultA(); val b = vaultB()
         val countA = ArrayList<String>(); val countB = ArrayList<String>()

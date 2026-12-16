@@ -145,7 +145,8 @@ object Reminders {
      * A « Plus tard » still pending in [stored] when the alarms are set again (after a restart, which clears them): set again
      * while its time is ahead (no later than [SNOOZE_MINUTES] from [now], a later time was written with a wrong clock); shown
      * at once when its time passed meanwhile, as long as its dose is still a dose of [schedule] ([isDose]), not answered
-     * ([alreadyAnswered]) and no more than [LATE_HOURS] late, as a delivered alarm would be. Otherwise dropped.
+     * ([alreadyAnswered]) and the « Plus tard » no more than [LATE_HOURS] late, as a delivered one would be ([showsDelivered]).
+     * Otherwise dropped.
      */
     fun snoozeStep(stored: ReminderAlarm, schedule: ReminderSchedule, pending: List<PendingIntake>, now: ZonedDateTime): SnoozeStep {
         val until = instant(stored.snoozeUntil) ?: return SnoozeStep()
@@ -153,7 +154,19 @@ object Reminders {
         if (!isDose(schedule, stored.snoozed, now.zone) || alreadyAnswered(stored, pending, schedule.id, stored.snoozed)) return SnoozeStep()
         val latest = now.toInstant().plus(Duration.ofMinutes(SNOOZE_MINUTES))
         if (until > now.toInstant()) return SnoozeStep(armAt = minOf(until, latest))
-        return if (dose >= now.toInstant().minus(Duration.ofHours(LATE_HOURS))) SnoozeStep(show = true) else SnoozeStep()
+        return if (showsDelivered(stored.snoozed, stored.snoozeUntil, now)) SnoozeStep(show = true) else SnoozeStep()
+    }
+
+    /**
+     * Whether the alarm of the dose [occurrence], delivered at [now], is still shown: no more than [LATE_HOURS] late, as
+     * [toArm] would set it. For a « Plus tard », [snoozeUntil] (when it goes off, "" otherwise) is what the delay counts
+     * from, not the dose: a « Plus tard » asked near the end of the [LATE_HOURS] still comes back. A [snoozeUntil] more
+     * than [AHEAD_HOURS] ahead (written with a wrong clock) is ignored. False when [occurrence] is unreadable.
+     */
+    fun showsDelivered(occurrence: String, snoozeUntil: String, now: ZonedDateTime): Boolean {
+        val dose = instant(occurrence) ?: return false
+        val from = trusted(snoozeUntil, now)?.takeIf { it >= dose } ?: dose
+        return from >= now.toInstant().minus(Duration.ofHours(LATE_HOURS))
     }
 
     /** Whether answering [occurrence] cancels the treatment's « Plus tard »: only when it is the snoozed dose. */

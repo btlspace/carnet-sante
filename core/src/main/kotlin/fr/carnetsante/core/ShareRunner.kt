@@ -22,6 +22,8 @@ class ShareRunner(
     private val transportFor: (ShareTarget, String) -> ShareTransport,
     private val now: () -> Long = System::currentTimeMillis,
     private val changed: (String) -> Unit = {},
+    /** What a sync of a profile brought from the other phones, called once its merge is committed (rule 50), when not empty. */
+    private val received: (String, ShareNews) -> Unit = { _, _ -> },
 ) {
     companion object {
         private const val ATTEMPTS = 3
@@ -64,6 +66,10 @@ class ShareRunner(
             is IOException, is IllegalArgumentException, is IllegalStateException -> e.message?.takeIf { FRENCH.containsMatchIn(it) } ?: FAILED
             else -> FAILED
         }
+
+        /** True when [e] says the store cannot be reached at all (no server found, no connection, no answer): « Hors ligne ». */
+        fun offline(e: Exception): Boolean = e is java.net.UnknownHostException || e is java.net.ConnectException ||
+            e is java.net.NoRouteToHostException || e is java.io.InterruptedIOException
     }
 
     private val lock = ReentrantLock()
@@ -105,11 +111,12 @@ class ShareRunner(
             runCatching { vault.view(profileId)?.share?.status }.getOrNull() ?: ShareStatus()
         } catch (e: Exception) {
             val message = messageOf(e)
+            val offline = offline(e)
             var stored: ShareStatus? = null
             try {
-                vault.updateShare(profileId) { share -> share.copy(status = share.status.copy(error = message)).also { stored = it.status } }
+                vault.updateShare(profileId) { share -> share.copy(status = share.status.copy(error = message, offline = offline)).also { stored = it.status } }
             } catch (ignored: Exception) {}
-            stored ?: ShareStatus(error = message)
+            stored ?: ShareStatus(error = message, offline = offline)
         }
     }
 
@@ -227,6 +234,7 @@ class ShareRunner(
             val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta), namePublished = published)
             if (!vault.commit(view.state, share.meta, pulled.result.state, pulled.pieces, share.copy(meta = meta, status = status))) return@repeat
             if (pulled.result.state != view.state) changed(profileId)
+            ShareNews.between(share.meta, meta).takeUnless { it.isEmpty }?.let { news -> runCatching { received(profileId, news) } }
             if (meta.pending.size > share.meta.pending.size) push(profileId, engine, view(profileId))
 
             val after = view(profileId)
@@ -239,7 +247,7 @@ class ShareRunner(
             val hashes = after.state.documents.filter { it.profileId == profileId }.mapTo(HashSet()) { it.sha256 }
             val checked = engine.checked.filterTo(HashSet()) { it in hashes }
             vault.updateShare(profileId) { current ->
-                val done = current.status.copy(lastSync = time, error = "", checkedPieces = checked)
+                val done = current.status.copy(lastSync = time, error = "", offline = false, checkedPieces = checked)
                     .let { if (checkpoint) it.copy(lastCheckpoint = time, checkpointPacket = packet) else it }
                 result = done
                 current.copy(status = done)

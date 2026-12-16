@@ -124,11 +124,12 @@ private fun Context.activity(): Activity? = when (this) { is Activity -> this; i
 
 private fun elementCount(n: Int) = if (n == 0) "aucun élément" else "$n élément${if (n > 1) "s" else ""}"
 
-/** Shares the QR code as a PNG through the share sheet, from the exports cache emptied when the app starts. */
+/** Shares the QR code as a PNG through the share sheet, from the exports cache (emptied after [fr.carnetsante.ExportFiles.KEEP_MILLIS]). */
 private fun shareQr(context: Context, bitmap: Bitmap) {
     val scaled = Bitmap.createScaledBitmap(bitmap, bitmap.width * 8, bitmap.height * 8, false)
     val file = File(context.cacheDir, "exports/${newId()}/resume-qr-code.png")
     file.parentFile!!.mkdirs(); file.outputStream().use { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    fr.carnetsante.ExportFiles.scheduleSweep(context)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).also { it.clipData = ClipData.newRawUri("QR code", uri) }
