@@ -109,9 +109,10 @@ data class ShareDetails(
     /** How many changes wait in « Modifications en conflit » (mockup board PartageConflits). */
     val conflicts: Int = 0,
 )
-/** What is known of a paper before its file: whose, under which label, valid until when (ISO date or empty). */
+/** What is known of a paper before its file: whose, of which kind, valid until when (ISO date or empty), and its optional [name]. */
 data class PaperDraft(
     val profileId: String, val label: String, val validUntil: String, val camera: Boolean = false,
+    val name: String = "",
     /** The card photos already taken in the app (the recto, in memory only), kept here across a rotation. */
     val shots: List<android.graphics.Bitmap> = emptyList(),
 )
@@ -557,7 +558,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 checkPdf(bytes)
                 val name = withContext(Dispatchers.IO) { Documents.name(context, uri) }
-                repo.savePaper(draft.profileId, draft.label, draft.validUntil, name, bytes, LocalDate.now().toString())
+                repo.savePaper(draft.profileId, draft.label, draft.name, draft.validUntil, name, bytes, LocalDate.now().toString())
             } finally { bytes.fill(0) }
             markChanged()
         }
@@ -590,21 +591,25 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     private suspend fun savePaperPhotos(repo: VaultRepository, draft: PaperDraft, photos: List<CardPdf.Photo>) {
-        val profile = repo.state.value.profiles.find { it.id == draft.profileId }
-        val title = Papers.fileName(Document(profileId = draft.profileId, name = "", sha256 = "", size = 0, paper = draft.label), profile).removeSuffix(".pdf")
+        // The PDF is titled as it will be sent: « Carte mutuelle MGEN – Camille Martin », « Carte mutuelle 2 – … » (rule 39).
+        val title = repo.state.value.let { state ->
+            val draftDoc = Document(profileId = draft.profileId, name = "", sha256 = "", size = 0)
+            val next = state.putPaper(draftDoc, draft.label, draft.validUntil, LocalDate.now().toString(), draft.name)
+            Papers.fileName(next, next.documents.single { it.id == draftDoc.id })
+        }.removeSuffix(".pdf")
         val pdf = withContext(Dispatchers.Default) { CardPdf.build(photos, title) }
         photos.forEach { it.jpeg.fill(0) }
-        try { repo.savePaper(draft.profileId, draft.label, draft.validUntil, "$title.pdf", pdf, LocalDate.now().toString()) } finally { pdf.fill(0) }
+        try { repo.savePaper(draft.profileId, draft.label, draft.name, draft.validUntil, "$title.pdf", pdf, LocalDate.now().toString()) } finally { pdf.fill(0) }
         markChanged()
     }
-    /** Renames the paper [id] or changes its « valable jusqu'au » day. */
-    fun updatePaper(id: String, label: String, validUntil: String) = runTask(done = { "Papier enregistré" }) { repo ->
-        repo.update { s -> s.putPaper(s.documents.single { it.id == id }, label, validUntil, LocalDate.now().toString()) }; markChanged()
+    /** Changes the kind, the name (empty: none) or the « valable jusqu'au » day of the paper [id]. */
+    fun updatePaper(id: String, label: String, name: String, validUntil: String) = runTask(done = { "Papier enregistré" }) { repo ->
+        repo.update { s -> s.putPaper(s.documents.single { it.id == id }, label, validUntil, LocalDate.now().toString(), name) }; markChanged()
     }
     fun removePaper(id: String) = runTask("Suppression…", { "Papier supprimé" }) { repo -> repo.update { it.removePaper(id) }; markChanged() }
     /**
      * Writes the papers [ids] in clear to the exports cache (emptied when the app starts), each under its file name
-     * (« Carte Vitale – Camille Martin.pdf »), for the screen to open the share sheet with them.
+     * (« Carte Vitale – Camille Martin.pdf », « Carte mutuelle MGEN – Camille Martin.pdf »: never twice the same), for the screen to open the share sheet with them.
      */
     fun sharePapers(ids: List<String>) {
         if (ui.value.demo) { message(DemoLimits.EXPORT); return }
@@ -615,7 +620,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 val bytes = repo.readDocument(d.id, d.profileId)
                 try {
                     withContext(Dispatchers.IO) {
-                        File(context.cacheDir, "exports/${newId()}/${Papers.fileName(d, state.profiles.find { it.id == d.profileId })}").also { f -> f.parentFile!!.mkdirs(); f.writeBytes(bytes) }
+                        File(context.cacheDir, "exports/${newId()}/${Papers.fileName(state, d)}").also { f -> f.parentFile!!.mkdirs(); f.writeBytes(bytes) }
                     }
                 } finally { bytes.fill(0) }
             }
