@@ -202,8 +202,84 @@ class VaultShareTest {
         val db = VaultDatabase.create(context, path, key)
         try {
             assertEquals(listOf(Profile("a", "Sam")), db.read().profiles)
-            assertTrue(db.dao().shares().isEmpty())
+            assertTrue(db.dao().shareSizes().isEmpty())
         } finally { db.close() }
+    }
+
+    @Test fun migrationFromVersion3MarksTheHealthRecordsOfProfilesNotShared() = runBlocking {
+        val path = File(root, "vault.db").absolutePath
+        System.loadLibrary("sqlcipher")
+        val helper = SupportOpenHelperFactory(key.copyOf()).create(SupportSQLiteOpenHelper.Configuration.builder(context).name(path)
+            .callback(object : SupportSQLiteOpenHelper.Callback(3) {
+                override fun onCreate(db: SupportSQLiteDatabase) { (VERSION_2 + VERSION_3).forEach(db::execSQL) }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build())
+        val w = helper.writableDatabase
+        for (p in profiles) w.execSQL("INSERT INTO profiles (id, payload) VALUES (?, ?)", arrayOf<Any>(p.id, json.encodeToString(p)))
+        fun hc(id: String, profileId: String, sourceKey: String) = Entry(id = id, profileId = profileId, category = Category.MEASURE, title = "Poids",
+            date = "2026-11-17", source = Source.HEALTH_CONNECT, sourceKey = sourceKey, healthType = "Weight",
+            resource = buildJsonObject { put("resourceType", JsonPrimitive("Observation")); put("status", JsonPrimitive("final")) })
+        for (e in listOf(hc("e1", "a", "k1"), hc("e2", "a", "daily:Steps:2026-11-17"), hc("e3", "o", "k3")))
+            w.execSQL("INSERT INTO entries (id, profileId, sourceKey, payload) VALUES (?, ?, ?, ?)", arrayOf<Any>(e.id, e.profileId, e.sourceKey, json.encodeToString(e)))
+        // Profile « o » is shared: its Health Connect entries may come from another phone, so none is marked.
+        w.execSQL("INSERT INTO share (profileId, payload) VALUES (?, ?)", arrayOf<Any>("o", "{}"))
+        helper.close()
+        val db = VaultDatabase.create(context, path, key)
+        try {
+            assertEquals(listOf("k1"), db.dao().healthImported("a"))
+            assertTrue(db.dao().healthImported("o").isEmpty())
+        } finally { db.close() }
+    }
+
+    @Test fun unchangedWriteKeepsTheSyncCompareAndSet() = runBlocking {
+        val repo = open()
+        try {
+            repo.update { it.copy(profiles = profiles) }
+            val share = share(repo, "a")
+            val base = repo.state.value
+            repo.update { s -> s.copy(entries = s.entries.map { it.copy() }) }
+            assertSame(base, repo.state.value)
+            assertTrue(repo.commitShare(base, share.meta, base, emptyMap(), share))
+        } finally { repo.close() }
+    }
+
+    @Test fun aShareThatCannotRecordDoesNotBlockWrites() = runBlocking {
+        val repo = open()
+        try {
+            repo.update { it.copy(profiles = profiles) }
+            share(repo, "a")
+            // A damaged meta (an unreadable clock) makes recording fail for this share.
+            val base = repo.state.value
+            val damaged = shareOf(base, "o").let { it.copy(meta = it.meta.copy(clock = "pas une horloge")) }
+            assertTrue(repo.commitShare(base, null, base, emptyMap(), damaged))
+            repo.update { it.copy(entries = it.entries + record("a", "Visite")) }
+            assertTrue(repo.state.value.entries.any { it.title == "Visite" })
+            assertTrue(repo.shareView("a")!!.share.meta.pending.isNotEmpty())
+            val e = assertThrows(IllegalStateException::class.java) { runBlocking { repo.shareView("o") } }
+            assertEquals(VaultRepository.UNREADABLE_SHARE, e.message)
+            assertTrue("o" in repo.sharedProfiles())
+        } finally { repo.close() }
+        // Still out of sync after reopening, until it is left.
+        val reopened = open()
+        try {
+            assertThrows(IllegalStateException::class.java) { runBlocking { reopened.shareView("o") } }
+            reopened.removeShare("o")
+            assertEquals(listOf("a"), reopened.sharedProfiles())
+        } finally { reopened.close() }
+    }
+
+    @Test fun healthImportedStaysOnThisPhone() = runBlocking {
+        val repo = open()
+        try {
+            repo.update { it.copy(profiles = profiles) }
+            repo.markHealthImported("a", listOf("k1", "k2", "k1"))
+            repo.markHealthImported("a", listOf("k2"))
+            repo.markHealthImported("o", listOf("k9"))
+            assertEquals(setOf("k1", "k2"), repo.healthImported("a"))
+            assertEquals(setOf("k9"), repo.healthImported("o"))
+        } finally { repo.close() }
+        val reopened = open()
+        try { assertEquals(setOf("k1", "k2"), reopened.healthImported("a")) } finally { reopened.close() }
     }
 
     @Test fun writeInLargeSharedProfile() = runBlocking {
@@ -244,5 +320,8 @@ class VaultShareTest {
             "CREATE TABLE IF NOT EXISTS `directory` (`id` TEXT NOT NULL, `profileId` TEXT NOT NULL, `payload` TEXT NOT NULL, PRIMARY KEY(`id`))",
             "CREATE INDEX IF NOT EXISTS `index_directory_profileId` ON `directory` (`profileId`)",
         )
+
+        /** The table version 3 added ([VaultDatabase.ADD_SHARE]). */
+        val VERSION_3 = listOf("CREATE TABLE IF NOT EXISTS `share` (`profileId` TEXT NOT NULL, `payload` TEXT NOT NULL, PRIMARY KEY(`profileId`))")
     }
 }

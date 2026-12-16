@@ -7,6 +7,18 @@ object SyncPolicy {
      * same or a lower [Entry.version] than what this phone already published: the wall clock keeps every publish above the earlier ones.
      */
     fun clientVersion(entry: Entry, nowMillis: Long): Long = maxOf(nowMillis, entry.version)
+    /**
+     * After a complete read of [type] over [from]..[to] (end excluded): deactivates the Health Connect entries of [profile] of that
+     * type and period that this phone imported itself ([imported], source keys kept on this phone only) and that the read did not
+     * return ([seen]). An entry another phone of a shared profile imported is left as it is: this phone's Health Connect never held
+     * it, and its own phone deactivates it (the share then brings that change here).
+     */
+    fun sweep(state: Snapshot, profile: String, type: String, from: java.time.Instant, to: java.time.Instant, seen: Set<String>, imported: Set<String>): Snapshot =
+        state.copy(entries = state.entries.map { e ->
+            if (e.profileId != profile || e.source != Source.HEALTH_CONNECT || e.healthType != type || e.sourceKey in seen || e.sourceKey !in imported) return@map e
+            val time = runCatching { java.time.Instant.parse(e.date) }.getOrNull()
+            if (time != null && !time.isBefore(from) && time.isBefore(to)) e.copy(active = false) else e
+        })
     fun sourceDeleted(state: Snapshot, profile: String, sourceKey: String): Snapshot = state.copy(entries = state.entries.map {
         if (it.profileId == profile && it.source == Source.HEALTH_CONNECT && it.sourceKey == sourceKey) it.copy(active = false) else it
     })

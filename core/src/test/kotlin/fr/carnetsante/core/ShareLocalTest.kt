@@ -36,6 +36,17 @@ class ShareLocalTest {
         assertSame(shareO, out.getValue("o"))
     }
 
+    @Test fun aDamagedShareFailsOnlyItselfWhenAsked() {
+        val edited = withA.copy(entries = listOf(visit.copy(notes = "RAS")))
+        val damaged = shareO.copy(meta = shareO.meta.copy(clock = "pas une horloge"))
+        assertFails { ShareLocal.recordAll(withA, edited, mapOf("a" to shareA, "o" to damaged)) }
+        val failed = HashSet<String>()
+        val out = ShareLocal.recordAll(withA, edited, mapOf("a" to shareA, "o" to damaged), failed)
+        assertEquals(setOf("o"), failed)
+        assertEquals(setOf("a"), out.keys)
+        assertEquals(1, out.getValue("a").meta.pending.size)
+    }
+
     @Test fun deletingTheSharedProfileDropsItsShare() {
         assertFalse("a" in ShareLocal.recordAll(withA, withoutA, mapOf("a" to shareA)))
     }

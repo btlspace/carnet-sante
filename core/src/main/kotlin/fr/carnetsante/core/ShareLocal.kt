@@ -53,12 +53,14 @@ data class ShareTarget(
 /**
  * What the last syncs of a shared profile left: when it last succeeded, the last checkpoint (when, and the last packet of this
  * device it covers), the French message of the last failure (empty when it worked), the packets that could not be opened, whether
- * the share clock runs ahead of this phone's, and whether this phone's name is on the store.
+ * the share clock runs ahead of this phone's, and whether this phone's name is on the store. [damaged]: a local write could not
+ * record its ops in this share ([ShareLocal.recordAll] with `failed`); the vault then treats the share as unreadable until it is
+ * left, since syncing it again would silently miss that write.
  */
 @Serializable
 data class ShareStatus(
     val lastSync: Long = 0, val lastCheckpoint: Long = 0, val checkpointPacket: Long = 0, val error: String = "",
-    val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false,
+    val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
 )
 
 /** The local state of one shared profile, stored in the vault's `share` table and never in backups or exports. */
@@ -142,14 +144,24 @@ object ShareLocal {
     /**
      * [shares] after the vault write [old] → [next]: each share records its ops ([ShareDiff.record]); a share with no new op is
      * returned as the same instance. Shares whose profile is gone from [next] are dropped (leaving is local).
+     *
+     * Without [failed], a share that cannot record (a damaged meta, such as an unreadable clock) fails the whole write. With it, that
+     * share's profile id is added to [failed] and the share is left out of the result, so that one damaged share does not make
+     * every write of the vault fail; the caller keeps its row and marks it [ShareStatus.damaged].
      */
-    fun recordAll(old: Snapshot, next: Snapshot, shares: Map<String, ShareState>): Map<String, ShareState> {
+    fun recordAll(old: Snapshot, next: Snapshot, shares: Map<String, ShareState>, failed: MutableSet<String>? = null): Map<String, ShareState> {
         if (shares.isEmpty()) return shares
         val alive = next.profiles.mapTo(HashSet()) { it.id }
         val out = LinkedHashMap<String, ShareState>()
         for ((id, share) in shares) {
             if (id !in alive) continue
-            val meta = ShareDiff.record(old, next, share.meta, clock(share.meta))
+            val meta = try {
+                ShareDiff.record(old, next, share.meta, clock(share.meta))
+            } catch (e: Exception) {
+                if (failed == null) throw e
+                failed += id
+                continue
+            }
             out[id] = if (meta.pending.size == share.meta.pending.size) share else share.copy(meta = meta)
         }
         return out

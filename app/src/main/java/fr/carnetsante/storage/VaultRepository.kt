@@ -50,14 +50,19 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         try {
             mutableState.value = db.read()
             val stored = if (demo) StoredShares(emptyMap(), emptySet()) else db.shares()
-            shares = stored.readable; unreadableShares = stored.unreadable
+            // A share a write could not record in stays out of sync until it is left (see ShareStatus.damaged).
+            val damaged = stored.readable.filterValues { it.status.damaged }.keys
+            shares = stored.readable - damaged; unreadableShares = stored.unreadable + damaged
             database = db; cleanOrphans()
         } catch (e: Exception) { db.close(); throw e }
     } }
     suspend fun update(transform: (Snapshot) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
-        val next = transform(mutableState.value).validate()
-        commit(db, mutableState.value, next); cleanOrphans()
+        val current = mutableState.value
+        val next = transform(current).validate()
+        // A write that changes nothing keeps the current instance: a sync's compare-and-set (same instance) must not fail for it.
+        if (next != current) commit(db, current, next)
+        cleanOrphans()
     } }
     suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database)
@@ -135,6 +140,19 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         database!!.write(snapshot); mutableState.value = snapshot
     } }
     /**
+     * The source keys of the Health Connect records of [profileId] that this phone imported itself ([HealthImportedRow]): local to
+     * this phone, never in a share, a backup or an export.
+     */
+    suspend fun healthImported(profileId: String): Set<String> = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        db.dao().healthImported(profileId).toHashSet()
+    } }
+    /** Marks [sourceKeys] as Health Connect records of [profileId] that this phone imported itself (see [healthImported]). */
+    suspend fun markHealthImported(profileId: String, sourceKeys: Collection<String>) = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        if (sourceKeys.isNotEmpty()) db.dao().addHealthImported(sourceKeys.distinct().map { HealthImportedRow(profileId, it) })
+    } }
+    /**
      * The vault and the share of [profileId], or null when that profile is not shared. A share whose row could not be read throws
      * [IllegalStateException] with [UNREADABLE_SHARE], which the runner stores as that profile's error.
      */
@@ -176,11 +194,13 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             try {
                 writePieces(baseState, next, pieces)
                 val others = shares - profileId
-                val recorded = if (baseState === next) others else ShareLocal.recordAll(baseState, next, others)
+                val failed = HashSet<String>()
+                val recorded = if (baseState === next) others else ShareLocal.recordAll(baseState, next, others, failed)
                 val changed = recorded.values.filter { it !== others[it.meta.profileId] }
-                db.write(baseState, next, changed + share, others.keys.filter { it !in recorded } + goneUnreadable(next))
+                val damaged = failed.map { others.getValue(it).let { s -> s.copy(status = s.status.copy(damaged = true)) } }
+                db.write(baseState, next, changed + damaged + share, others.keys.filter { it !in recorded && it !in failed } + goneUnreadable(next))
                 mutableState.value = next; shares = recorded + (profileId to share)
-                unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet()
+                unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet() + failed
                 changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
             } finally { cleanOrphans() }
             true
@@ -208,14 +228,18 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         if (unreadableShares.isEmpty()) emptyList() else unreadableShares.filter { id -> next.profiles.none { it.id == id } }
     /**
      * Writes [next] over [old] (the current state) and, in the same transaction, the ops it makes in each share (never in the demo);
-     * a share whose profile is gone is removed. The caller holds [mutex].
+     * a share whose profile is gone is removed, and a share that cannot record its ops is stored [ShareStatus.damaged] and treated
+     * as unreadable from then on (the write goes through). The caller holds [mutex].
      */
     private suspend fun commit(db: VaultDatabase, old: Snapshot, next: Snapshot) {
-        val recorded = if (demo || old === next) shares else ShareLocal.recordAll(old, next, shares)
+        // A share that cannot record its ops does not fail the write: it is marked damaged and reads as unreadable until left.
+        val failed = HashSet<String>()
+        val recorded = if (demo || old === next) shares else ShareLocal.recordAll(old, next, shares, failed)
         val changed = recorded.values.filter { it !== shares[it.meta.profileId] }
+        val damaged = failed.map { shares.getValue(it).let { s -> s.copy(status = s.status.copy(damaged = true)) } }
         val gone = goneUnreadable(next)
-        db.write(old, next, changed, shares.keys.filter { it !in recorded } + gone)
-        mutableState.value = next; shares = recorded; unreadableShares = unreadableShares - gone.toSet()
+        db.write(old, next, changed + damaged, shares.keys.filter { it !in recorded && it !in failed } + gone)
+        mutableState.value = next; shares = recorded; unreadableShares = unreadableShares - gone.toSet() + failed
         changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
     }
     /**

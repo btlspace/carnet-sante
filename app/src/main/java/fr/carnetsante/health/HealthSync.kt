@@ -82,6 +82,8 @@ class HealthSync(private val context: Context) {
                     val changes = try { client.getChanges(token!!) } catch (e: IllegalArgumentException) { fullRead = true; recentOnly = true; break } // unreadable record written by another app
                     if (changes.changesTokenExpired) { fullRead = true; break }
                     read += changes.changes.count { it is UpsertionChange && !own(it.record) }
+                    // Marked before they are stored: a mark without its entry is harmless, an entry of this phone without its mark would never be swept.
+                    repo.markHealthImported(config.profileId, changes.changes.mapNotNull { (it as? UpsertionChange)?.record?.takeIf { r -> !own(r) }?.metadata?.id })
                     repo.update { initial ->
                         require(initial.sync.profileId == config.profileId)
                         var next = initial
@@ -130,12 +132,12 @@ class HealthSync(private val context: Context) {
                 val records = result.items.distinctBy { it.metadata.id }
                 read += records.count { !own(it) }
                 val seen = records.map { it.metadata.id }.toSet()
+                repo.markHealthImported(config.profileId, records.filter { !own(it) }.map { it.metadata.id })
+                // Only the entries this phone imported are swept: in a shared profile, the other phone's never were in this Health Connect.
+                val imported = if (result.complete) repo.healthImported(config.profileId) else emptySet()
                 repo.update { initial ->
                     require(initial.sync.profileId == config.profileId)
-                    var next = if (!result.complete) initial else initial.copy(entries = initial.entries.map { e ->
-                        val time = runCatching { Instant.parse(e.date) }.getOrNull()
-                        if (e.profileId == config.profileId && e.source == Source.HEALTH_CONNECT && e.healthType == type && time != null && !time.isBefore(accessibleStart) && time.isBefore(now) && e.sourceKey !in seen) e.copy(active = false) else e
-                    })
+                    var next = if (!result.complete) initial else SyncPolicy.sweep(initial, config.profileId, type, accessibleStart, now, seen, imported)
                     next = upsertAll(next, records, config.profileId)
                     next.copy(sync = next.sync.copy(tokens = next.sync.tokens + (type to nextToken), historyStart = if (recentOnly || !result.complete) next.sync.historyStart else accessibleStart.toString()))
                 }

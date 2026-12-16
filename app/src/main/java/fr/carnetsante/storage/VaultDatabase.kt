@@ -15,6 +15,12 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
 @Entity(tableName = "links", primaryKeys = ["dossierId", "entryId"]) data class LinkRow(val dossierId: String, val entryId: String)
 @Entity(tableName = "directory", indices = [Index("profileId")]) data class DirectoryRow(@PrimaryKey val id: String, val profileId: String, val payload: String)
 @Entity(tableName = "settings") data class SettingsRow(@PrimaryKey val id: Int = 1, val sync: String, val deletes: String)
+/**
+ * A Health Connect record of [profileId] that this phone imported itself, by its source key (the record id): local only, never in a
+ * share, a backup or an export. The full-read sweep deactivates only these, so that in a shared profile a phone never deactivates
+ * what another phone's Health Connect imported.
+ */
+@Entity(tableName = "health_imported", primaryKeys = ["profileId", "sourceKey"]) data class HealthImportedRow(val profileId: String, val sourceKey: String)
 /** The local state of one shared profile ([ShareState] as JSON, transport config included): never in backups or exports. */
 @Entity(tableName = "share") data class ShareRow(@PrimaryKey val profileId: String, val payload: String /* ShareState JSON */)
 
@@ -51,7 +57,8 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
     @Query("DELETE FROM dossiers WHERE id IN (:ids)") suspend fun deleteDossiers(ids: List<String>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDirectory(rows: List<DirectoryRow>)
     @Query("DELETE FROM directory WHERE id IN (:ids)") suspend fun deleteDirectory(ids: List<String>)
-    @Query("SELECT * FROM share") suspend fun shares(): List<ShareRow>
+    @Query("SELECT sourceKey FROM health_imported WHERE profileId = :profileId") suspend fun healthImported(profileId: String): List<String>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addHealthImported(rows: List<HealthImportedRow>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertShares(rows: List<ShareRow>)
     @Query("DELETE FROM share WHERE profileId IN (:ids)") suspend fun deleteShares(ids: List<String>)
     /** Ids of the shares, and the length in characters of each payload, read without the payload (it may exceed a cursor window). */
@@ -63,7 +70,7 @@ data class EntryRow(@PrimaryKey val id: String, val profileId: String, val sourc
 data class StoredShares(val readable: Map<String, ShareState>, val unreadable: Set<String>)
 /** A share's id and the length of its payload. */
 data class ShareSize(val profileId: String, val size: Int)
-@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class, ShareRow::class], version = 3, exportSchema = false)
+@Database(entities = [ProfileRow::class, EntryRow::class, DocumentRow::class, DossierRow::class, LinkRow::class, SettingsRow::class, DirectoryRow::class, ShareRow::class, HealthImportedRow::class], version = 4, exportSchema = false)
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun dao(): VaultDao
     companion object {
@@ -80,13 +87,25 @@ abstract class VaultDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `share` (`profileId` TEXT NOT NULL, `payload` TEXT NOT NULL, PRIMARY KEY(`profileId`))")
             }
         }
+        /**
+         * Version 4: the Health Connect records this phone imported ([HealthImportedRow]). Until now the sweep took every Health
+         * Connect entry for this phone's: the records of the profiles that are not shared are marked, which keeps that behaviour for
+         * them (`daily:` summaries are never swept and are left out).
+         */
+        val ADD_HEALTH_IMPORTED = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `health_imported` (`profileId` TEXT NOT NULL, `sourceKey` TEXT NOT NULL, PRIMARY KEY(`profileId`, `sourceKey`))")
+                db.execSQL("INSERT OR IGNORE INTO `health_imported` (`profileId`, `sourceKey`) SELECT `profileId`, `sourceKey` FROM `entries` " +
+                    "WHERE `sourceKey` != '' AND `sourceKey` NOT LIKE 'daily:%' AND `profileId` NOT IN (SELECT `profileId` FROM `share`)")
+            }
+        }
         /** Characters of a share payload read at a time: a shared profile of 20 000 records weighs a few MB, more than a cursor window holds. */
         private const val SHARE_PART = 256 * 1024
         fun create(context: Context, path: String, key: ByteArray): VaultDatabase {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, VaultDatabase::class.java, path)
                 .openHelperFactory(SupportOpenHelperFactory(key.copyOf()))
-                .addMigrations(ADD_DIRECTORY, ADD_SHARE)
+                .addMigrations(ADD_DIRECTORY, ADD_SHARE, ADD_HEALTH_IMPORTED)
                 .setJournalMode(JournalMode.TRUNCATE).build()
         }
     }
