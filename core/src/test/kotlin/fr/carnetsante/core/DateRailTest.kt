@@ -55,6 +55,17 @@ class DateRailTest {
         assertEquals(listOf(0f, 0.02f, 0.5f, 0.99f), DateRail.dots(marks, 100, 1000f, minGapPx = 12f))
     }
 
+    @Test fun theScrubberStartsWithWhatIsToCome() {
+        val past = listOf(DateRail.Mark(3, YearMonth.of(2026, 11)), DateRail.Mark(5, YearMonth.of(2026, 3)), DateRail.Mark(8, YearMonth.of(2025, 5)))
+        assertEquals(past, DateRail.withUpcoming(2, emptyList(), past))
+        val marks = DateRail.withUpcoming(2, listOf("2026-12-08T10:30:00+01:00", "2027-01-04"), past)
+        assertEquals(DateRail.Mark(2, YearMonth.of(2026, 12), upcoming = true), marks.first())
+        assertEquals("À venir", DateRail.label(marks.first()))
+        assertEquals("Novembre 2026", DateRail.label(marks[1]))
+        // « À venir » then 2026 for the past, though the appointment is in 2026 too.
+        assertEquals(listOf("À venir", "2026", "2025"), DateRail.yearLabels(marks, 10, 1000f, minGapPx = 40f).map { it.text })
+    }
+
     @Test fun frenchMonthLabel() {
         assertEquals("Novembre 2026", DateRail.label(YearMonth.of(2026, 11)))
         assertEquals("Août 2025", DateRail.label(YearMonth.of(2025, 8)))

@@ -91,7 +91,7 @@ import kotlin.math.roundToInt
                         .size(4.dp).background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)))
                 }
                 DateRail.yearLabels(marks, span, trackPx, with(density) { 28.dp.toPx() }).forEach { y ->
-                    Text(y.year.toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ink,
+                    Text(y.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ink,
                         modifier = Modifier.align(Alignment.TopEnd).offset { IntOffset(-with(density) { 10.dp.roundToPx() }, (y.fraction * trackPx).roundToInt()) }
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp)
                             .clearAndSetSemantics { })
@@ -103,11 +103,11 @@ import kotlin.math.roundToInt
             Modifier.align(Alignment.TopEnd).offset { IntOffset(-with(density) { 56.dp.roundToPx() }, (fraction * trackPx + with(density) { 4.dp.toPx() }).roundToInt()) }
                 .clearAndSetSemantics { },
             shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, shadowElevation = 3.dp
-        ) { Text(DateRail.label(shown.month), style = MaterialTheme.typography.titleSmall, modifier = Modifier.height(40.dp).wrapContentHeight().padding(horizontal = 14.dp)) }
+        ) { Text(DateRail.label(shown), style = MaterialTheme.typography.titleSmall, modifier = Modifier.height(40.dp).wrapContentHeight().padding(horizontal = 14.dp)) }
 
         // The handle: always 48 dp to touch; only its visible part changes, from the narrow tab to the full grip.
         val seen by animateDpAsState(if (awake) handle else 20.dp, label = "scrubber")
-        val label = shown?.let { DateRail.label(it.month) }.orEmpty()
+        val label = shown?.let { DateRail.label(it) }.orEmpty()
         Box(
             Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (fraction * trackPx).roundToInt()) }.size(handle)
                 .pointerInput(trackPx) {

@@ -29,4 +29,10 @@ class CardHistoryTest {
         assertEquals("accents ignored", listOf("Échographie thyroïdienne"), historyGroups(entries, null, "echographie").flatMap { it.second }.map { it.title })
         assertTrue(historyGroups(entries, Category.EXAM, "escitalopram").isEmpty())
     }
+
+    @Test fun appointmentsToComeAreGroupedOnTop() {
+        val withVisit = entries + Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Contrôle", "2026-12-08", practitioner = "Dr Martin"))
+        val groups = historyGroups(withVisit, null, "", java.time.LocalDate.of(2026, 12, 2))
+        assertEquals(listOf(fr.carnetsante.ui.HealthData.UPCOMING to 1, "2026" to 3, "2025" to 1), groups.map { it.first to it.second.size })
+    }
 }

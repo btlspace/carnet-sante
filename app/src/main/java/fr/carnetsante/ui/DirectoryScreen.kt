@@ -312,7 +312,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             } else Section("Dans le carnet · ${card.entries.size}") {
                 groups.forEachIndexed { index, (category, list) ->
                     if (index > 0) RowDivider()
-                    val last = list.first()
+                    // Rule 49: the latest of what has happened; an appointment to come has its own section above.
+                    val last = list.firstOrNull { !Appointments.isUpcoming(it, today, ZoneId.systemDefault()) } ?: list.first()
                     ListRow(last.title.ifBlank { category.addLabel }, overline = "${category.label} · ${list.size}",
                         supporting = listOfNotNull(day(last), if (several) names[last.profileId] else null).joinToString(" · "),
                         onClick = { history = category; historyOpen = true }, leading = { CategoryBadge(category) })
@@ -363,15 +364,18 @@ internal fun byCategory(entries: List<Entry>): List<Pair<Category, List<Entry>>>
 
 /**
  * A card's history once filtered: [category] keeps that category (null: all), [query] looks in the title, practitioner,
- * details and notes, every word. Grouped by year as read on this device, latest first.
+ * details and notes, every word. Grouped by year as read on this device, latest first. With [today], the appointments still
+ * to come make a first group [HealthData.UPCOMING], soonest first, and the years only hold the past (rule 49).
  */
-internal fun historyGroups(entries: List<Entry>, category: Category?, query: String): List<Pair<String, List<Entry>>> {
+internal fun historyGroups(entries: List<Entry>, category: Category?, query: String, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, List<Entry>>> {
     val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
-    return entries.filter { e -> (category == null || e.category == category) &&
+    val kept = entries.filter { e -> (category == null || e.category == category) &&
             (words.isEmpty() || Vocabulary.key(Clinical.searchText(e) + " " + HealthData.subtitle(e)).let { text -> words.all { it in text } }) }
-        .sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
-        .groupBy { e -> Dates.localDateTime(e.date.trim())?.year?.toString() ?: e.date.trim().take(4).ifBlank { "Sans date" } }
-        .map { it.key to it.value }
+    val (soon, past) = if (today == null) emptyList<Entry>() to kept else Appointments.splitUpcoming(kept, today, zone)
+    return (if (soon.isEmpty()) emptyList() else listOf(HealthData.UPCOMING to soon)) +
+        past.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+            .groupBy { e -> Dates.localDateTime(e.date.trim())?.year?.toString() ?: e.date.trim().take(4).ifBlank { "Sans date" } }
+            .map { it.key to it.value }
 }
 
 /**
@@ -382,11 +386,16 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
     var query by remember { mutableStateOf("") }
     var category by remember(initial) { mutableStateOf(initial) }
     val categories = remember(card.entries) { byCategory(card.entries).map { it.first } }
-    val groups = remember(card.entries, category, query) { historyGroups(card.entries, category, query) }
-    // The date scrubber (rule 26) follows the lazy indexes of the list below: per year, its heading then its rows.
-    val marks = remember(groups) {
-        var index = if (groups.isEmpty()) 1 else 0
-        DateRail.marks(groups.flatMap { (_, list) -> index++; list.map { e -> index++ to DateRail.month(e.date) } })
+    val today = LocalDate.now()
+    val allGroups = remember(card.entries, category, query, today) { historyGroups(card.entries, category, query, today) }
+    val upcoming = allGroups.firstOrNull()?.takeIf { it.first == HealthData.UPCOMING }?.second.orEmpty()
+    val groups = if (upcoming.isEmpty()) allGroups else allGroups.drop(1)
+    // The date scrubber (rule 26) follows the lazy indexes of the list below: « À venir » in one item, then per year its heading and rows.
+    val marks = remember(allGroups) {
+        var index = if (allGroups.isEmpty()) 1 else 0
+        val soonAt = index
+        if (upcoming.isNotEmpty()) index++
+        DateRail.withUpcoming(soonAt, upcoming.map { it.date }, DateRail.marks(groups.flatMap { (_, list) -> index++; list.map { e -> index++ to DateRail.month(e.date) } }))
     }
     val listState = rememberLazyListState()
     // The search and the chips stay on top; only the list scrolls, with its scrubber.
@@ -403,13 +412,16 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
-                if (groups.isEmpty()) item("none") {
+                if (allGroups.isEmpty()) item("none") {
                     Text("Aucun élément ne correspond.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp))
                 }
+                if (upcoming.isNotEmpty()) item("upcoming") {
+                    UpcomingGroup(upcoming, today, Modifier.padding(bottom = 6.dp), overline = { names[it.profileId] }) { onOpen(it) }
+                }
                 groups.forEachIndexed { g, (year, list) ->
                     // One card per year, one lazy item per row (as the rubrique lists), so that the scrubber reaches each month.
-                    item("y-$year") { SectionLabel("$year · ${list.size}", Modifier.padding(top = if (g == 0) 0.dp else 16.dp, bottom = 6.dp)) }
+                    item("y-$year") { SectionLabel("$year · ${list.size}", Modifier.padding(top = if (g == 0 && upcoming.isEmpty()) 0.dp else 16.dp, bottom = 6.dp)) }
                     itemsIndexed(list, key = { _, e -> e.id }) { index, e ->
                         CardSlice(index == 0, index == list.lastIndex) {
                             ListRow(e.title.ifBlank { e.category.addLabel }, overline = listOfNotNull(e.category.addLabel, names[e.profileId]).joinToString(" · "),

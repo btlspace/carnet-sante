@@ -255,6 +255,12 @@ object FormGlyphs {
         path("M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z", fill = false, stroke = true)
         path("M6 21V9a9 9 0 0 0 9 9", fill = false, stroke = true)
     } }
+    /** An appointment to come (rule 49): a calendar with a clock, the band « À venir » and the pastille of the Historique. */
+    val CalendarClock: ImageVector by lazy { glyph("CalendarClock") {
+        path("M21 7.500V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.500M16 2v4M8 2v4M3 10h5", fill = false, stroke = true)
+        path("M10 16a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z", fill = false, stroke = true)
+        path("M17.500 17.500 16 16.300V14", fill = false, stroke = true)
+    } }
     val Folder: ImageVector by lazy { glyph("Folder") {
         path("M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.900L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z", fill = false, stroke = true)
     } }

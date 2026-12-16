@@ -41,6 +41,13 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .lrow+.lrow{border-top:1px solid #E9EFEC}
 .date{width:52px;height:56px;border-radius:14px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
 .date b{font-size:20px;line-height:22px}.date small{font-size:12px;font-weight:600}
+.dp{width:52px;height:56px;border-radius:14px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.band{display:flex;align-items:center;gap:8px;margin:0;padding:0 16px;height:44px;background:#FED6A9;color:#6F4100;font-size:15px;font-weight:700}
+.band .i{width:20px;height:20px;stroke-width:2}
+.soon{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 6px;border-radius:12px;background:#FED6A9;color:#6F4100;font-size:12px;font-weight:700}
+.soon .i{width:13px;height:13px;stroke-width:2.4}
 .mini{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;background:#E1EAE6;color:#14211D;font-size:12px;font-weight:600;margin-right:6px}
 .mini .i{width:13px;height:13px;stroke-width:2}
 .rail{position:absolute;right:0;top:196px;bottom:24px;width:56px;pointer-events:none}
@@ -57,7 +64,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 
   <header class="bar">
     <a class="ib" href="Carnet.dc.html" aria-label="Retour au carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
-    <div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Consultations</h1><div class="d">8 consultations · 4 soignants</div></div>
+    <div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Consultations</h1><div class="d">8 consultations · 2 rendez-vous à venir</div></div>
   </header>
 
   <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><label for="qr" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Rechercher une consultation</label><input id="qr" placeholder="Titre, soignant, motif…" style="flex: 1; border: 0; background: none; font-size: 16px; outline: none"></div>
@@ -68,6 +75,11 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
     <button class="chip" aria-pressed="false">Dr Lefèvre</button>
     <button class="chip" aria-pressed="false">Avec PDF</button>
   </div>
+
+  <section class="card" style="margin: 16px 16px 0; overflow: hidden; border-color: #F0C48E" aria-labelledby="h-venir">
+    <h2 class="band" id="h-venir"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>À venir · 1</h2>
+    <a class="lrow" href="RendezVous.dc.html"><span class="dp" aria-hidden="true"><small>mar.</small><b>8</b></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Endocrinologie</span><span class="d" style="display: block">Dr Martin · 8 déc. à 10:30</span><span style="display: block; margin-top: 6px"><span class="soon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Dans 6 jours</span></span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </section>
 
   <h2 class="sec">2026 · 2</h2>
   <div class="card" style="margin: 0 16px">
@@ -84,7 +96,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
     <button class="peek" style="top: 226px" aria-label="Aller à une date" onPointerDown="{{ saisit }}" onPointerUp="{{ lache }}"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></button>
   </sc-if>
   <sc-if value="{{ visible }}" hint-placeholder-val="{{ false }}">
-    <div class="rail" aria-hidden="true"><span class="yr" style="top: 0px">2026</span><span class="yr" style="top: 312px">2025</span><span class="yr" style="top: 483px">2024</span><span class="yr" style="top: 624px">2023</span><span class="dot" style="top: 52px"></span><span class="dot" style="top: 84px"></span><span class="dot" style="top: 115px"></span><span class="dot" style="top: 146px"></span><span class="dot" style="top: 177px"></span><span class="dot" style="top: 216px"></span><span class="dot" style="top: 247px"></span><span class="dot" style="top: 279px"></span><span class="dot" style="top: 364px"></span><span class="dot" style="top: 396px"></span><span class="dot" style="top: 435px"></span><span class="dot" style="top: 536px"></span><span class="dot" style="top: 575px"></span><span class="dot" style="top: 676px"></span><span class="dot" style="top: 715px"></span></div>
+    <div class="rail" aria-hidden="true"><span class="yr" style="top: 0px; color: #6F4100">À venir</span><span class="yr" style="top: 26px">2026</span><span class="yr" style="top: 312px">2025</span><span class="yr" style="top: 483px">2024</span><span class="yr" style="top: 624px">2023</span><span class="dot" style="top: 52px"></span><span class="dot" style="top: 84px"></span><span class="dot" style="top: 115px"></span><span class="dot" style="top: 146px"></span><span class="dot" style="top: 177px"></span><span class="dot" style="top: 216px"></span><span class="dot" style="top: 247px"></span><span class="dot" style="top: 279px"></span><span class="dot" style="top: 364px"></span><span class="dot" style="top: 396px"></span><span class="dot" style="top: 435px"></span><span class="dot" style="top: 536px"></span><span class="dot" style="top: 575px"></span><span class="dot" style="top: 676px"></span><span class="dot" style="top: 715px"></span></div>
     <sc-if value="{{ glisse }}" hint-placeholder-val="{{ false }}"><div class="bubble" style="top: 230px">Novembre 2026</div></sc-if>
     <button class="grab" role="slider" aria-label="Aller à une date" aria-valuetext="Novembre 2026" style="top: 226px; border: 0; padding: 0" onPointerDown="{{ saisit }}" onPointerUp="{{ lache }}" onPointerLeave="{{ lache }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button>
   </sc-if>

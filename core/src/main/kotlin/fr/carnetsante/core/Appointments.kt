@@ -127,16 +127,35 @@ object Appointments {
 
     /** « À prendre avant le 15 janv. », « À prendre avant fin janvier », « À prendre · en retard (fin janvier) », « À prendre ». */
     fun deadlineText(deadline: String, today: LocalDate): String {
-        val end = deadlineEnd(deadline) ?: return "À prendre"
-        val far = end.isAfter(today.plusMonths(10)) || end.isBefore(today.minusMonths(10))
-        val fr = java.util.Locale.FRENCH
-        val text = if (deadline.trim().length == 7) "fin " + end.format(java.time.format.DateTimeFormatter.ofPattern(if (far) "MMMM yyyy" else "MMMM", fr))
-            else end.format(java.time.format.DateTimeFormatter.ofPattern(if (far) "d MMM yyyy" else "d MMM", fr))
+        val (end, text) = deadlineWords(deadline, today) ?: return "À prendre"
         return when {
             end.isBefore(today) -> "À prendre · en retard ($text)"
             deadline.trim().length == 7 -> "À prendre avant $text"
             else -> "À prendre avant le $text"
         }
+    }
+
+    /**
+     * The tag of an appointment to book in a list (rule 49), its line already saying « Rendez-vous à prendre »: « Avant fin
+     * janvier », « Avant le 15 janv. », « En retard (fin janvier) »; null without a deadline.
+     */
+    fun deadlineTag(deadline: String, today: LocalDate): String? {
+        val (end, text) = deadlineWords(deadline, today) ?: return null
+        return when {
+            end.isBefore(today) -> "En retard ($text)"
+            deadline.trim().length == 7 -> "Avant $text"
+            else -> "Avant le $text"
+        }
+    }
+
+    /** The last day of a deadline and how it reads: « fin janvier », « 15 janv. », with the year when it is far. */
+    private fun deadlineWords(deadline: String, today: LocalDate): Pair<LocalDate, String>? {
+        val end = deadlineEnd(deadline) ?: return null
+        val far = end.isAfter(today.plusMonths(10)) || end.isBefore(today.minusMonths(10))
+        val fr = java.util.Locale.FRENCH
+        val text = if (deadline.trim().length == 7) "fin " + end.format(java.time.format.DateTimeFormatter.ofPattern(if (far) "MMMM yyyy" else "MMMM", fr))
+            else end.format(java.time.format.DateTimeFormatter.ofPattern(if (far) "d MMM yyyy" else "d MMM", fr))
+        return end to text
     }
 
     /** The local day of a date, in [zone] for a date and time; null for a month, a year or nothing. */
@@ -171,9 +190,26 @@ object Appointments {
      * first), then those to book, the nearest deadline first and those without one last.
      */
     fun upcoming(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId): List<Entry> =
-        snapshot.entries.filter { it.profileId == profileId && isUpcoming(it, today, zone) }
-            .sortedWith(compareBy<Entry>({ toBook(it) }, { if (toBook(it)) deadlineEnd(deadline(it)) ?: LocalDate.MAX else day(it.date, zone) },
-                { if (toBook(it)) LocalTime.MAX else time(it.date, zone) ?: LocalTime.MAX }, { it.title }))
+        snapshot.entries.filter { it.profileId == profileId && isUpcoming(it, today, zone) }.sortedWith(soonestFirst(zone))
+
+    /** The order of [upcoming]: booked soonest first (those with a time first on one day), then to book, nearest deadline first. */
+    fun soonestFirst(zone: ZoneId): Comparator<Entry> =
+        compareBy<Entry>({ toBook(it) }, { if (toBook(it)) deadlineEnd(deadline(it)) ?: LocalDate.MAX else day(it.date, zone) },
+            { if (toBook(it)) LocalTime.MAX else time(it.date, zone) ?: LocalTime.MAX }, { it.title }, { it.id })
+
+    /**
+     * [entries] split for a dated list (rule 49, « Passé et à venir »): the appointments still to come on [today], soonest
+     * first whatever the list's order, and the rest, in its order. The day after its date, an appointment is in the rest.
+     */
+    fun splitUpcoming(entries: List<Entry>, today: LocalDate, zone: ZoneId): Pair<List<Entry>, List<Entry>> {
+        val (soon, rest) = entries.partition { isUpcoming(it, today, zone) }
+        return soon.sortedWith(soonestFirst(zone)) to rest
+    }
+
+    /** The tag of an appointment in a list (rule 49): « Aujourd'hui », « Demain », « Dans 6 jours », or its deadline when to book. */
+    fun soonTag(entry: Entry, today: LocalDate, zone: ZoneId): String? =
+        if (toBook(entry)) deadlineTag(deadline(entry), today)
+        else inDays(daysUntil(entry, today, zone)).replaceFirstChar { it.titlecase(java.util.Locale.FRENCH) }
 
     /** Days from [today] to the appointment; 0 on its day. */
     fun daysUntil(entry: Entry, today: LocalDate, zone: ZoneId): Long = day(entry.date, zone)?.let { ChronoUnit.DAYS.between(today, it) } ?: 0

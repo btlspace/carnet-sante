@@ -30,7 +30,11 @@ import fr.carnetsante.core.*
         }
         if (results.isEmpty()) EmptyState("Aucun résultat", if (query.isBlank()) "Le carnet de ce profil est vide." else "Essayez un autre mot.", Icons.Outlined.SearchOff)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(results, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
+            // Rule 49: the appointments still to come are found too, but in their own group on top, soonest first.
+            val today = java.time.LocalDate.now()
+            val (upcoming, past) = Appointments.splitUpcoming(results, today, java.time.ZoneId.systemDefault())
+            if (upcoming.isNotEmpty()) item("upcoming") { UpcomingGroup(upcoming, today) { detailId = it.id } }
+            items(past, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }

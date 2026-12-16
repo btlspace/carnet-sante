@@ -425,10 +425,12 @@ object HealthData {
 
     /**
      * The "Historique" view: every medical record of a profile (vaccines, consultations, reports, documents…), most
-     * recent first, grouped by year. Records without a date come last. [category] narrows it to one kind.
+     * recent first, grouped by year. Records without a date come last. [category] narrows it to one kind. With [today], the
+     * appointments still to come are left out: they have their own group on top (rule 49, see [upcoming]).
      */
-    fun timeline(snapshot: Snapshot, profileId: String, category: Category? = null): List<Pair<String, List<Entry>>> =
+    fun timeline(snapshot: Snapshot, profileId: String, category: Category? = null, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, List<Entry>>> =
         recordCategories.filter { category == null || it == category }.flatMap { records(snapshot, profileId, it) }
+            .filter { today == null || !Appointments.isUpcoming(it, today, zone) }
             .sortedWith(compareByDescending<Entry> { it.date.take(10) }.thenBy { it.title }.thenBy { it.id })
             .groupBy { it.date.take(4).ifBlank { "Sans date" } }.toList()
 
@@ -438,8 +440,8 @@ object HealthData {
      * not a day: such a record is never grouped. The block's head comes first ([headOrder]), and the block sits in the year
      * list where its head would in [timeline]. With [category], every record is shown alone.
      */
-    fun timelineBlocks(snapshot: Snapshot, profileId: String, category: Category? = null, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, List<List<Entry>>>> {
-        val years = timeline(snapshot, profileId, category)
+    fun timelineBlocks(snapshot: Snapshot, profileId: String, category: Category? = null, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate? = null): List<Pair<String, List<List<Entry>>>> {
+        val years = timeline(snapshot, profileId, category, today, zone)
         if (category != null) return years.map { (year, list) -> year to list.map { listOf(it) } }
         val shown = years.flatMap { it.second }
         val days = shown.associate { it.id to linkDay(it, zone) }
@@ -497,6 +499,16 @@ object HealthData {
         return RangePosition(at(lo ?: min), at(hi ?: max), at(v))
     }
 
+    /**
+     * The group « À venir » of a dated list (rule 49): the appointments of [profileId] still to come on [today], soonest first,
+     * when [category] is null (the whole Historique) or the consultations; none otherwise.
+     */
+    fun upcoming(snapshot: Snapshot, profileId: String, category: Category?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Entry> =
+        if (category == null || category == Category.CONSULTATION) Appointments.upcoming(snapshot, profileId, today, zone) else emptyList()
+
+    /** The heading of the group « À venir » in [listGroups]: always first, whatever the sort. */
+    const val UPCOMING = "À venir"
+
     /** Heading under which a record is listed: current or past for treatments, allergies and history; the year otherwise. */
     fun group(entry: Entry): String {
         val d = Clinical.details(entry)
@@ -520,17 +532,21 @@ object HealthData {
     /**
      * The groups of a category's list once searched, filtered and sorted: [query] looks in the title, practitioner, details and
      * notes; [practitioner] keeps that practitioner's records; [withPdf] those with a document. By date, the groups are the
-     * category's ([group]); by practitioner, one group per name, « Sans soignant » last, most recent first inside.
+     * category's ([group]); by practitioner, one group per name, « Sans soignant » last, most recent first inside. With [today],
+     * the appointments still to come once filtered make a first group [UPCOMING], soonest first whatever the sort, and the
+     * other groups only count the past (rule 49).
      */
     fun listGroups(records: List<Entry>, category: Category, query: String = "", practitioner: String? = null, withPdf: Boolean = false,
-                   sort: RecordSort = RecordSort.RECENT): List<Pair<String, List<Entry>>> {
+                   sort: RecordSort = RecordSort.RECENT, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, List<Entry>>> {
         val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
         val kept = records.filter { e ->
             (practitioner == null || Vocabulary.key(e.practitioner) == Vocabulary.key(practitioner)) && (!withPdf || e.attachmentIds.isNotEmpty()) &&
                 (words.isEmpty() || Vocabulary.key(Clinical.searchText(e) + " " + subtitle(e)).let { text -> words.all { it in text } })
         }
-        val recent = kept.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
-        return when (sort) {
+        val (soon, past) = if (today == null) emptyList<Entry>() to kept else Appointments.splitUpcoming(kept, today, zone)
+        val pinned = if (soon.isEmpty()) emptyList() else listOf(UPCOMING to soon)
+        val recent = past.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
+        return pinned + when (sort) {
             RecordSort.PRACTITIONER -> recent.groupBy { Vocabulary.key(it.practitioner) }.entries
                 .sortedWith(compareBy<Map.Entry<String, List<Entry>>> { it.key.isEmpty() }.thenBy { it.key })
                 .map { (key, list) -> (if (key.isEmpty()) "Sans soignant" else list.first().practitioner.trim()) to list }

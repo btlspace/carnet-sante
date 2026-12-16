@@ -290,6 +290,32 @@ class HealthDataTest {
         assertEquals("Sans soignant", HealthData.listGroups(records, Category.CONSULTATION, sort = HealthData.RecordSort.PRACTITIONER).last().first)
     }
 
+    @Test fun whatIsToComeIsPinnedOnTopAndYearsCountOnlyThePast() {
+        val today = LocalDate.of(2026, 12, 2)
+        fun visit(id: String, date: String, practitioner: String = "Dr Martin", details: Map<String, String> = emptyMap()) =
+            Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Endocrinologie", date, practitioner = practitioner, details = details), id = id)
+        val records = listOf(visit("far", "2027-01-04T14:00:00+01:00", "Dr Roux"), visit("soon", "2026-12-08T10:30:00+01:00"), visit("past", "2026-11-12"),
+            visit("old", "2025-05-10"), visit("book", "2026-11-20", "Dr Lenoir", mapOf(Appointments.BOOKING to Appointments.TO_BOOK, Appointments.DEADLINE to "2027-01")))
+        fun shape(groups: List<Pair<String, List<Entry>>>) = groups.map { g -> g.first to g.second.map { it.id } }
+        val expected = listOf(HealthData.UPCOMING to listOf("soon", "far", "book"), "2026" to listOf("past"), "2025" to listOf("old"))
+        assertEquals(expected, shape(HealthData.listGroups(records, Category.CONSULTATION, today = today, zone = paris)))
+        // Whatever the sort, soonest first on top; the past follows the sort.
+        assertEquals(listOf(HealthData.UPCOMING to listOf("soon", "far", "book"), "2025" to listOf("old"), "2026" to listOf("past")),
+            shape(HealthData.listGroups(records, Category.CONSULTATION, sort = HealthData.RecordSort.OLDEST, today = today, zone = paris)))
+        assertEquals(HealthData.UPCOMING, HealthData.listGroups(records, Category.CONSULTATION, sort = HealthData.RecordSort.PRACTITIONER, today = today, zone = paris).first().first)
+        // The filters apply to the group too.
+        assertEquals(listOf(HealthData.UPCOMING to listOf("soon"), "2026" to listOf("past"), "2025" to listOf("old")),
+            shape(HealthData.listGroups(records, Category.CONSULTATION, practitioner = "Dr Martin", today = today, zone = paris)))
+        // The day after its date, an appointment is a consultation of its year.
+        assertEquals(listOf("2026" to listOf("soon", "past"), "2025" to listOf("old")),
+            shape(HealthData.listGroups(records, Category.CONSULTATION, practitioner = "Dr Martin", today = LocalDate.of(2026, 12, 9), zone = paris)))
+        // The Historique: the past alone in its years, what is to come apart.
+        val snapshot = Snapshot(profiles = listOf(profile), entries = records)
+        assertEquals(listOf("past", "old"), HealthData.timelineBlocks(snapshot, "p1", zone = paris, today = today).flatMap { it.second }.map { it.first().id })
+        assertEquals(listOf("soon", "far", "book"), HealthData.upcoming(snapshot, "p1", null, today, paris).map { it.id })
+        assertTrue(HealthData.upcoming(snapshot, "p1", Category.LAB, today, paris).isEmpty())
+    }
+
     @Test fun relatedCandidatesSameDayFirst() {
         fun record(id: String, category: Category, date: String, profileId: String = "p1") =
             Clinical.create(profileId, ClinicalInput(category, "Élément $id", date, practitioner = "Dr Martin"), id = id, requireResults = false)

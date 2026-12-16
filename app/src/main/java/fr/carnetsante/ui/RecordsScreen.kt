@@ -61,7 +61,9 @@ import fr.carnetsante.core.*
             TabBarActions { IconButton(onClick = { exportFormat = "" }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
             // The bottom padding leaves the last card clear of the "Ajouter" button.
             val filter = filterName?.let { Category.valueOf(it) }
-            val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter) { historyOf(ui, filter) } else null
+            // The day, read again on each composition: an appointment joins the past the day after its date (rule 49).
+            val today = LocalDate.now()
+            val timeline = if (history) remember(ui.snapshot, ui.selectedProfile, filter, today) { historyOf(ui, filter, today) } else null
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
                 item("title") { TabBand(bleed = 16.dp, top = 4.dp) { ScreenTitle("Carnet de santé") } }
                 item("view") {
@@ -197,23 +199,29 @@ private class RubricTile(val key: String, val label: String, val icon: ImageVect
     }
 }
 
-/** What the Historique shows: the categories present (for the filters), the active filter, and the blocks per year. */
-private class History(val empty: Boolean, val present: List<Category>, val active: Category?, val years: List<Pair<String, List<List<Entry>>>>) {
-    /** The date scrubber's marks (rule 26), on the lazy indexes of [historyItems] after [lead] items above it. */
+/**
+ * What the Historique shows: the categories present (for the filters), the active filter, the appointments still to come on
+ * [today] (rule 49, soonest first, on top) and the blocks of the past per year.
+ */
+private class History(val empty: Boolean, val present: List<Category>, val active: Category?, val today: LocalDate, val upcoming: List<Entry>, val years: List<Pair<String, List<List<Entry>>>>) {
+    /** The date scrubber's marks (rule 26), on the lazy indexes of [historyItems] after [lead] items above it: « À venir » first. */
     fun marks(lead: Int): List<DateRail.Mark> {
         if (empty) return emptyList()
         var index = lead + (if (present.size > 1) 1 else 0)
-        return DateRail.marks(years.flatMap { (_, blocks) -> index++; blocks.map { b -> index++ to DateRail.month(b.first().date) } })
+        val soon = index
+        if (upcoming.isNotEmpty()) index += 1 + upcoming.size
+        return DateRail.withUpcoming(soon, upcoming.map { it.date }, DateRail.marks(years.flatMap { (_, blocks) -> index++; blocks.map { b -> index++ to DateRail.month(b.first().date) } }))
     }
 }
 
-private fun historyOf(ui: UiState, filter: Category?): History {
+private fun historyOf(ui: UiState, filter: Category?, today: LocalDate): History {
     val all = HealthData.timeline(ui.snapshot, ui.selectedProfile)
-    if (all.isEmpty()) return History(true, emptyList(), null, emptyList())
+    if (all.isEmpty()) return History(true, emptyList(), null, today, emptyList(), emptyList())
     val present = HealthData.recordCategories.filter { c -> all.any { (_, list) -> list.any { it.category == c } } }
     // A filter left on a category that has just been emptied falls back to everything.
     val active = filter?.takeIf { it in present }
-    return History(false, present, active, HealthData.timelineBlocks(ui.snapshot, ui.selectedProfile, active))
+    return History(false, present, active, today, HealthData.upcoming(ui.snapshot, ui.selectedProfile, active, today),
+        HealthData.timelineBlocks(ui.snapshot, ui.selectedProfile, active, today = today))
 }
 
 private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -> Unit, onOpen: (String) -> Unit) {
@@ -232,9 +240,16 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
             }
         }
     }
+    // Rule 49: what is to come never mixes with what has happened. It comes first, soonest first, on a dashed rail.
+    if (history.upcoming.isNotEmpty()) {
+        item("history-upcoming") { RuledLabel("${DateRail.UPCOMING} · ${history.upcoming.size}", Category.CONSULTATION.tone().content) }
+        itemsIndexed(history.upcoming, key = { _, e -> "history-up-" + e.id }) { index, e ->
+            UpcomingTimelineBlock(e, history.today, first = index == 0, last = index == history.upcoming.lastIndex, gap = BLOCK_GAP) { onOpen(e.id) }
+        }
+    }
     // One lazy item per block, so that a long history is composed as it scrolls and the date scrubber can reach each month.
     history.years.forEach { (year, blocks) ->
-        item("history-$year") { SectionLabel(year) }
+        item("history-$year") { RuledLabel(year) }
         itemsIndexed(blocks, key = { _, block -> "history-" + block.first().id }) { index, block ->
             TimelineBlock(block, first = index == 0, last = index == blocks.lastIndex, onOpen = onOpen)
         }
@@ -330,21 +345,32 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     var withPdf by rememberSaveable(category) { mutableStateOf(false) }
     val practitioners = remember(records) { HealthData.practitioners(records).take(3) }
     val linkCounts = remember(ui.snapshot) { HealthData.linkCounts(ui.snapshot) }
+    // Rule 49: the appointments still to come are not consultations yet; the day after their date, they are.
+    val today = LocalDate.now()
+    val zone = remember { java.time.ZoneId.systemDefault() }
+    val soon = if (category == Category.CONSULTATION) records.count { Appointments.isUpcoming(it, today, zone) } else 0
     val subtitle = if (analytes.isNotEmpty()) "${count(records.size, "bilan", "bilans")} · ${analytes.size} analyse${if (analytes.size > 1) "s" else ""} suivie${if (analytes.size > 1) "s" else ""}"
+        else if (soon > 0) "${(records.size - soon).let { if (it == 0) "Aucune consultation" else "$it consultation${if (it > 1) "s" else ""}" }} · $soon rendez-vous à venir"
         else count(records.size, "enregistrement", "enregistrements")
     // Search, sort and filters (mockup « Liste d'une rubrique », rule 20), once the list is long enough to need them.
     // An active search or filter keeps them, so it can always be cleared.
     val byAnalyte = analytes.isNotEmpty() && !byReport
     val filtered = query.isNotEmpty() || practitioner != null || withPdf
     val tools = !byAnalyte && (records.size >= LIST_TOOLS_FROM || filtered)
-    val groups = if (byAnalyte) emptyList() else HealthData.listGroups(records, category, query, practitioner, withPdf, sort)
+    // The group « À venir » comes first whatever the sort, filtered as the rest (rule 49).
+    val allGroups = if (byAnalyte) emptyList() else HealthData.listGroups(records, category, query, practitioner, withPdf, sort, today, zone)
+    val upcoming = allGroups.firstOrNull()?.takeIf { it.first == HealthData.UPCOMING }?.second.orEmpty()
+    val groups = if (upcoming.isEmpty()) allGroups else allGroups.drop(1)
     // The date scrubber (rule 26) follows the lazy indexes below: the mode switch, the tools, then per group its heading and rows.
     // A list grouped by practitioner is not in date order: no scrubber.
     val listState = rememberLazyListState()
-    val marks = remember(groups, tools, byAnalyte, analytes.isNotEmpty(), sort) {
+    val marks = remember(groups, upcoming, tools, byAnalyte, analytes.isNotEmpty(), sort) {
         if (byAnalyte || sort == HealthData.RecordSort.PRACTITIONER) emptyList() else {
-            var index = (if (analytes.isNotEmpty()) 1 else 0) + (if (tools) 1 else 0) + (if (groups.isEmpty()) 1 else 0)
-            DateRail.marks(groups.flatMap { (_, list) -> index++; list.map { e -> index++ to DateRail.month(e.date) } })
+            var index = (if (analytes.isNotEmpty()) 1 else 0) + (if (tools) 1 else 0) + (if (allGroups.isEmpty()) 1 else 0)
+            // The scrubber starts with « À venir », one item for the whole group.
+            val soonAt = index
+            if (upcoming.isNotEmpty()) index++
+            DateRail.withUpcoming(soonAt, upcoming.map { it.date }, DateRail.marks(groups.flatMap { (_, list) -> index++; list.map { e -> index++ to DateRail.month(e.date) } }))
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -390,10 +416,11 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
                     ListTools(query, { query = it }, sort, { sort = it }, chips, practitioner, { practitioner = it }, withPdf, { withPdf = !withPdf },
                         hasPdf = withPdf || records.any { it.attachmentIds.isNotEmpty() })
                 }
-                if (groups.isEmpty()) item("none") {
+                if (allGroups.isEmpty()) item("none") {
                     Text("Aucun enregistrement ne correspond.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp))
                 }
+                if (upcoming.isNotEmpty()) item("g-upcoming") { UpcomingGroup(upcoming, today, Modifier.padding(top = 10.dp)) { detailId = it.id } }
                 // The tile gives day and month; the year comes from the heading, else from the row.
                 val yearGroups = sort != HealthData.RecordSort.PRACTITIONER && groups.all { (g, _) -> g.length == 4 && g.all(Char::isDigit) }
                 groups.forEach { (group, list) ->
