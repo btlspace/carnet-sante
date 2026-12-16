@@ -110,13 +110,18 @@ import java.time.LocalTime
                             if (back) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") else Icon(Icons.Outlined.Close, "Fermer")
                         }
                     },
-                    actions = {
-                        actions()
-                        if (confirmLabel != null) Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled, modifier = Modifier.padding(start = 4.dp, end = 12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
-                            Text(confirmLabel)
-                        }
-                    },
+                    actions = { actions() },
                 )
+            },
+            // Rule 10: « Enregistrer » at the bottom, the full width, always visible above the keyboard; nothing right of the title.
+            bottomBar = {
+                if (confirmLabel != null) Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 3.dp) {
+                    Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).imePadding()
+                            .fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp)) {
+                        Text(confirmLabel, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->

@@ -328,50 +328,56 @@ private fun practitionerLabel(c: Category) = when (c) {
             else -> Field(if (document) "Titre du document" else titleLabel(category), title, { title = it; error = "" })
         }
 
-        if (undated) {
-        } else if (numeric) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // A partial stored date has no day or time to show: the fields start from now, and the stored date is said below.
-                val stored = prior?.date?.takeIf { !dateTouched && priorLocal == null && it.isNotBlank() }?.let { "Date enregistrée : ${Dates.display(it)}" }
-                DateField("Date", day, { if (it != null) { day = it; dateTouched = true } }, Modifier.weight(1.5f), supporting = stored, short = true)
-                TimeField("Heure", time, { time = it; dateTouched = true }, Modifier.weight(1f))
-            }
-        } else if (appointmentForm && toBook) {
-            DeadlineField(deadline) { deadline = it; error = "" }
-        } else if (appointmentForm) {
-            // Two fields of the same width: « Heure » stays on one line (its button removes it).
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1f), pastOnly = false, short = true)
-                OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
-            }
-        } else if (!partialDate) {
-            Column {
-                // A past consultation may have a time.
-                if (visit) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The date of an allergy is seldom known: it sits under « Plus de détails » (mockup board SaisieAllergieDetails).
+        val dateInFold = category == Category.ALLERGY && prior == null
+        val dateSection: @Composable () -> Unit = {
+            if (undated) {
+            } else if (numeric) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // A partial stored date has no day or time to show: the fields start from now, and the stored date is said below.
+                    val stored = prior?.date?.takeIf { !dateTouched && priorLocal == null && it.isNotBlank() }?.let { "Date enregistrée : ${Dates.display(it)}" }
+                    DateField("Date", day, { if (it != null) { day = it; dateTouched = true } }, Modifier.weight(1.5f), supporting = stored, short = true)
+                    TimeField("Heure", time, { time = it; dateTouched = true }, Modifier.weight(1f))
+                }
+            } else if (appointmentForm && toBook) {
+                DeadlineField(deadline) { deadline = it; error = "" }
+            } else if (appointmentForm) {
+                // Two fields of the same width: « Heure » stays on one line (its button removes it).
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1f), pastOnly = false, short = true)
                     OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
-                } else DateField(dateLabel(category), day, { if (it != null) day = it })
-                TextButton(onClick = { partialDate = true }) { Text("Je ne connais que le mois ou l'année") }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(dateLabel(category), style = MaterialTheme.typography.labelLarge)
-                Text("Indiquez seulement ce dont vous êtes sûr.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                Precision.entries.forEachIndexed { index, p ->
-                    SegmentedButton(selected = precision == p, onClick = { if (precision != p) changed(); precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }
+                }
+            } else if (!partialDate) {
+                Column {
+                    // A past consultation may have a time.
+                    if (visit) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1f), pastOnly = false, short = true)
+                        OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
+                    } else DateField(dateLabel(category), day, { if (it != null) day = it })
+                    TextButton(onClick = { partialDate = true }) { Text("Je ne connais que le mois ou l'année") }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(dateLabel(category), style = MaterialTheme.typography.labelLarge)
+                    Text("Indiquez seulement ce dont vous êtes sûr.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    Precision.entries.forEachIndexed { index, p ->
+                        SegmentedButton(selected = precision == p, onClick = { if (precision != p) changed(); precision = p }, shape = SegmentedButtonDefaults.itemShape(index, Precision.entries.size)) { Text(p.label) }
+                    }
+                }
+                when (precision) {
+                    Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it }, pastOnly = !visit)
+                    Precision.MONTH -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it }
+                        Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
+                    }
+                    Precision.YEAR -> Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, keyboard = KeyboardType.Number)
                 }
             }
-            when (precision) {
-                Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it }, pastOnly = !visit)
-                Precision.MONTH -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it }
-                    Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
-                }
-                Precision.YEAR -> Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, keyboard = KeyboardType.Number)
-            }
+
         }
+        if (!dateInFold) dateSection()
 
         if (numeric) {
             if (measure == "BloodPressure") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -391,37 +397,72 @@ private fun practitionerLabel(c: Category) = when (c) {
         }
         // An appointment names its specialty in its title (« Spécialité ou objet »).
         val hiddenFields = when { category == Category.TREATMENT -> setOf("route"); appointmentForm -> setOf("specialty"); else -> emptySet() }
-        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = hiddenFields) { key, v -> details = details + (key to v); error = "" }
-        // An appointment's questions and documents to bring; a past consultation keeps its list, if it has one.
-        if (visit && (appointmentForm || appointment || prep.isNotEmpty())) PrepEditor(prep, prepDraft, { prepDraft = it },
-            onBring = if (appointmentForm && carnet.isNotEmpty()) { { bringing = true } } else null) { prep = it }
+        // Rule 10: the optional fields seldom used are folded under « Plus de détails » (mockup boards Saisie…Details).
+        val folding = !numeric && !document
+        val foldKeys = if (!folding) emptySet() else when {
+            category == Category.TREATMENT -> setOf("status")
+            category == Category.ALLERGY -> setOf("clinicalStatus", "verification")
+            category == Category.VACCINE -> setOf("lot")
+            category == Category.FAMILY -> setOf("onsetAge", "deceased")
+            appointmentForm -> setOf("reason")
+            else -> emptySet()
+        }
+        val allKeys = Vocabulary.fields(category).map { it.key }.toSet()
+        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = hiddenFields + foldKeys) { key, v -> details = details + (key to v); error = "" }
         // An exam offers the names of the measurements already entered in this profile's exams.
         if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
+        // The practitioner of a visit, a report or a prescription is part of the record; that of a treatment, an allergy or a vaccine is a detail.
+        val practitionerShown = !quick && !appointmentForm && !undated
+        val practitionerFolded = practitionerShown && folding && category !in setOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.PRESCRIPTION)
         // A prescription reads like the paper: date, prescriber, then one card per medication.
-        if (!quick && !appointmentForm && !undated) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
+        if (practitionerShown && !practitionerFolded) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
         if (prescription) {
             PrescriptionLinesEditor(lines, names.medications) { lines = it; error = "" }
             // A fixed hint: the field keeps its height while typing.
             Field("Intitulé (facultatif)", title, { title = it; error = "" }, supporting = "Si vide : « Ordonnance · » et les médicaments")
         }
-        Field(when (category) {
-            Category.TREATMENT, Category.PRESCRIPTION -> "Notes (conseils, effets ressentis…)"
-            Category.LAB -> "Commentaire du laboratoire ou notes"
-            else -> "Notes (facultatif)"
-        }, note, { note = it }, 3)
-        // An appointment links records from its form too (mockup « Saisie d'un rendez-vous »), saved with it.
-        if (appointmentForm && carnet.isNotEmpty()) FormLinks(linked, carnet.filter { it.id in pendingLinks }, onRemove = { id -> pendingLinks = pendingLinks - id; onLinks(pendingLinks) },
-            onAdd = { linking = true })
-        // Any record may keep its PDFs (chosen here, saved with it); saving never depends on them.
-        if (HealthData.isRecord(category) && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Document", style = MaterialTheme.typography.labelLarge)
-            AttachmentSection(pdfs.map { it.name to it.bytes.size.toLong() }, onAdd = onPickPdf, onRemove = onDropPdf, enabled = attachEnabled)
+        val prepShown = visit && (appointmentForm || appointment || prep.isNotEmpty())
+        val optional: @Composable () -> Unit = {
+            if (dateInFold) dateSection()
+            if (foldKeys.isNotEmpty() && structured) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = allKeys - foldKeys) { key, v -> details = details + (key to v); error = "" }
+            // An appointment's questions and documents to bring; a past consultation keeps its list, if it has one.
+            if (prepShown) PrepEditor(prep, prepDraft, { prepDraft = it },
+                onBring = if (appointmentForm && carnet.isNotEmpty()) { { bringing = true } } else null) { prep = it }
+            if (practitionerFolded) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
+            Field(when (category) {
+                Category.TREATMENT, Category.PRESCRIPTION -> "Notes (conseils, effets ressentis…)"
+                Category.LAB -> "Commentaire du laboratoire ou notes"
+                else -> "Notes (facultatif)"
+            }, note, { note = it }, 3)
+            // An appointment links records from its form too (mockup « Saisie d'un rendez-vous »), saved with it.
+            if (appointmentForm && carnet.isNotEmpty()) FormLinks(linked, carnet.filter { it.id in pendingLinks }, onRemove = { id -> pendingLinks = pendingLinks - id; onLinks(pendingLinks) },
+                onAdd = { linking = true })
+            // Any record may keep its PDFs (chosen here, saved with it); saving never depends on them.
+            if (HealthData.isRecord(category) && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Document", style = MaterialTheme.typography.labelLarge)
+                AttachmentSection(pdfs.map { it.name to it.bytes.size.toLong() }, onAdd = onPickPdf, onRemove = onDropPdf, enabled = attachEnabled)
+            }
+            // The record's dossiers ([dossierIds] null: none shown, its links are kept), saved with it.
+            if (dossierIds != null && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Dossiers", style = MaterialTheme.typography.labelLarge)
+                DossierPicker(dossiers, dossierIds, enabled = attachEnabled, onChange = onDossiers, onCreate = onNewDossier)
+            }
         }
-        // The record's dossiers ([dossierIds] null: none shown, its links are kept), saved with it.
-        if (dossierIds != null && !quick) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Dossiers", style = MaterialTheme.typography.labelLarge)
-            DossierPicker(dossiers, dossierIds, enabled = attachEnabled, onChange = onDossiers, onCreate = onNewDossier)
-        }
+        if (folding) {
+            val keyNames = mapOf("status" to "statut", "clinicalStatus" to "statut", "verification" to "diagnostic", "lot" to "numéro de lot",
+                "onsetAge" to "âge au diagnostic", "deceased" to "décès", "reason" to "motif")
+            val contents = foldContents(
+                "date de découverte".takeIf { dateInFold }, *foldKeys.mapNotNull { keyNames[it] }.distinct().toTypedArray(),
+                "à préparer".takeIf { prepShown },
+                (when (category) { Category.TREATMENT -> "prescripteur"; Category.VACCINE -> "vacciné par"; else -> "professionnel" }).takeIf { practitionerFolded },
+                "notes", "liens".takeIf { appointmentForm && carnet.isNotEmpty() }, "document".takeIf { HealthData.isRecord(category) && !quick },
+                "dossiers".takeIf { dossierIds != null && !quick })
+            // Nothing filled is ever hidden: a record edited with any of these opens with the fold open.
+            val filled = !dossierIds.isNullOrEmpty() || pdfs.isNotEmpty() || linked.isNotEmpty() || prep.isNotEmpty() ||
+                prior != null && (prior.notes.isNotBlank() || (practitionerFolded && prior.practitioner.isNotBlank()) || prior.attachmentIds.isNotEmpty() ||
+                foldKeys.any { k -> details[k].orEmpty().let { v -> v.isNotBlank() && v != Vocabulary.fields(category).find { it.key == k }?.default } })
+            MoreDetails(contents, initiallyOpen = filled) { optional() }
+        } else optional()
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
     }
     val brought = Appointments.refs(prep)

@@ -111,7 +111,8 @@ class EntryFormTest {
     @Test fun savesWithoutPdf() {
         var saved: ClinicalInput? = null
         compose.setContent { CarnetTheme { EntryForm(null, Category.CONSULTATION, onDismiss = {}, onSave = { saved = it }) } }
-        // The PDF row is offered and said optional; saving does not wait for it.
+        // The PDF row is offered under « Plus de détails » (rule 10) and said optional; saving does not wait for it.
+        compose.onNodeWithText("Plus de détails").performScrollTo().performClick()
         compose.onNode(optionalPdfRow).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Enregistrer").assertIsEnabled().performClick()
         compose.runOnIdle {
@@ -130,6 +131,7 @@ class EntryFormTest {
                     onDropPdf = { index -> pdfs = pdfs.filterIndexed { i, _ -> i != index } }, onSave = {})
             }
         }
+        compose.onNodeWithText("Plus de détails").performScrollTo().performClick()
         compose.onNodeWithText("Joindre un PDF").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, picks) }
         // The chosen file: its name, its size, and ✕ to take it back.
@@ -139,5 +141,15 @@ class EntryFormTest {
         compose.onNodeWithContentDescription("Retirer ordonnance.pdf").performClick()
         compose.onNodeWithText("ordonnance.pdf").assertDoesNotExist()
         compose.onNode(optionalPdfRow).assertExists()
+    }
+
+    /** Rule 10 (board SaisieTraitementDetails): the status and the prescriber of a treatment are folded under « Plus de détails », which says what it holds. */
+    @Test fun treatmentDetailsAreFolded() {
+        compose.setContent { CarnetTheme { EntryForm(null, onDismiss = {}, initialInput = ClinicalInput(Category.TREATMENT, "Lévothyroxine 75 µg", "2026-11-01"), onSave = {}) } }
+        compose.onNodeWithText("Statut, prescripteur, notes, document", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Prescrit par (facultatif)").assertDoesNotExist()
+        compose.onNodeWithText("Plus de détails").performClick()
+        compose.onNodeWithText("Moins de détails").assertExists()
+        compose.onNodeWithText("Prescrit par (facultatif)").performScrollTo().assertIsDisplayed()
     }
 }
