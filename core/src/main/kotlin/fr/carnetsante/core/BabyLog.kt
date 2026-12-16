@@ -365,9 +365,48 @@ data class DiaperSummary(val days: Int, val perDay: Double, val peePerDay: Doubl
 /** One event of the day timeline: minutes from midnight, duration in minutes (0 for a bottle or a diaper). */
 data class TimelineMark(val startMinute: Int, val minutes: Int, val kind: String)
 
+/** The longest stretch between the starts of two meals of a period. */
+data class FeedingGap(val from: OffsetDateTime, val to: OffsetDateTime) {
+    val minutes: Long get() = Duration.between(from, to).toMinutes()
+}
+/** One event on the « heure par heure » grid: minutes from midnight, and what it was (breast or bottle; pee, stool or dry). */
+data class DayMark(val minute: Int, val kind: String)
+
+/** The periods of the statistics: a day, a week from Monday to Sunday, or a calendar month, around an [anchor] day. */
+enum class StatsPeriod(val label: String) {
+    DAY("Jour"), WEEK("Semaine"), MONTH("Mois");
+    fun first(anchor: LocalDate): LocalDate = when (this) { DAY -> anchor; WEEK -> anchor.minusDays(anchor.dayOfWeek.value - 1L); MONTH -> anchor.withDayOfMonth(1) }
+    fun last(anchor: LocalDate): LocalDate = when (this) { DAY -> anchor; WEEK -> first(anchor).plusDays(6); MONTH -> anchor.withDayOfMonth(anchor.lengthOfMonth()) }
+    /** The anchor of the period before ([step] -1) or after (+1). */
+    fun shift(anchor: LocalDate, step: Int): LocalDate = when (this) { DAY -> anchor.plusDays(step.toLong()); WEEK -> anchor.plusWeeks(step.toLong()); MONTH -> anchor.plusMonths(step.toLong()) }
+}
+
 /** Day, week and month statistics of meals and diapers (mockup boards « Suivi › Repas » and « Suivi › Couches »). */
 object BabyStats {
     private fun day(t: OffsetDateTime, zone: ZoneId): LocalDate = t.atZoneSameInstant(zone).toLocalDate()
+    private fun minute(t: OffsetDateTime, zone: ZoneId): Int = t.atZoneSameInstant(zone).let { it.hour * 60 + it.minute }
+    private fun within(d: LocalDate, from: LocalDate, to: LocalDate) = !d.isBefore(from) && !d.isAfter(to)
+
+    /** The longest stretch between two meal starts of the period (the one [FeedingSummary.longestIntervalMinutes] measures), the first one on a tie. */
+    fun longestGap(feedings: List<BabyLog.Feeding>, from: LocalDate, to: LocalDate, zone: ZoneId): FeedingGap? =
+        feedings.filter { within(day(it.start, zone), from, to) }.sortedBy { it.start.toInstant() }
+            .zipWithNext { a, b -> FeedingGap(a.start, b.start) }.filter { it.minutes > 0 }
+            .fold(null as FeedingGap?) { best, g -> if (best == null || g.minutes > best.minutes) g else best }
+
+    /** Bottle volume of the period by milk, in this order: breast milk, formula, water, other; only those drunk. */
+    fun volumes(feedings: List<BabyLog.Feeding>, from: LocalDate, to: LocalDate, zone: ZoneId): List<Pair<String, Int>> {
+        val bottles = feedings.filter { !it.breast && within(day(it.start, zone), from, to) }
+        fun milk(f: BabyLog.Feeding) = if (f.kind == "bottle-breast-milk") "breast-milk" else f.milk ?: "formula"
+        return listOf("breast-milk", "formula", "water", "other").map { code -> code to bottles.filter { milk(it) == code }.sumOf { it.volumeMl ?: 0 } }.filter { it.second > 0 }
+    }
+
+    /** The meals of [date] on the grid: « breast » or « bottle », by start time. */
+    fun mealMarks(feedings: List<BabyLog.Feeding>, date: LocalDate, zone: ZoneId): List<DayMark> =
+        feedings.filter { day(it.start, zone) == date }.map { DayMark(minute(it.start, zone), if (it.breast) "breast" else "bottle") }.sortedBy { it.minute }
+
+    /** The diapers of [date] on the grid: « stool » when there were stools, else « pee », or « dry ». */
+    fun diaperMarks(diapers: List<BabyLog.Diaper>, date: LocalDate, zone: ZoneId): List<DayMark> =
+        diapers.filter { day(it.at, zone) == date }.map { DayMark(minute(it.at, zone), when { it.hasStool -> "stool"; it.hasPee -> "pee"; else -> "dry" }) }.sortedBy { it.minute }
 
     fun feedingDays(feedings: List<BabyLog.Feeding>, from: LocalDate, to: LocalDate, zone: ZoneId): List<FeedingDay> {
         val byDay = feedings.groupBy { day(it.start, zone) }

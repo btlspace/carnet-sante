@@ -285,7 +285,7 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 ## Suivi bébé : noter repas et couches (15 décembre, règles 40 et 41)
 - [ ] Mode démo, profil Zoé (4 mois) : l'Accueil s'appelle « Carnet de Zoé » ; « Aujourd'hui » montre Dernier repas et Dernière couche (sans humeur ni nuit) ; « Ajouter » propose Tétée (avec « sein gauche » ou « sein droit » dessous), Biberon, Couche, Autre.
 - [ ] Tétée : un toucher lance le chrono sur le sein proposé ; la carte verte apparaît en tête de l'Accueil, le temps avance chaque seconde ; « Passer à droite », Pause puis Reprendre font ce qu'ils disent.
-- [ ] Notification « Tétée en cours » : aucun prénom, téléphone verrouillé compris ; ses boutons « Passer à … » et « Pause » marchent coffre verrouillé ; « Terminer » ouvre l'app, puis après déverrouillage le formulaire rempli (sein, minutes, heure).
+- [ ] Notification « Tétée en cours » : aucun prénom, téléphone verrouillé compris ; ses boutons « Passer à … » et « Pause » marchent coffre verrouillé ; « Terminer » arrête le chrono tout de suite (notification « Tétée terminée · … à enregistrer »), puis après déverrouillage ouvre le formulaire rempli avec l'heure de fin du toucher, pas celle du déverrouillage.
 - [ ] Chrono plein écran (toucher l'en-tête de la carte) : total en grand, deux tuiles, Pause et Terminer en bas, « Annuler cette tétée » demande confirmation et n'enregistre rien.
 - [ ] Après « Enregistrer » d'une tétée terminée : la carte et la notification disparaissent, le sein proposé change.
 - [ ] Biberon : tuiles Type et Contenu (cadre vert, coche), volumes récents en un toucher, « Volume préparé » replié, nom du lait repris du dernier biberon de lait infantile.
@@ -294,6 +294,16 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Profil d'un enfant de moins de 3 ans : interrupteur « Repas et couches » ; l'éteindre retire tout de l'Accueil et de Suivi, sans rien supprimer.
 - [ ] Grande police (1,5 et plus) : tuiles sur deux lignes sans texte coupé ; thème sombre lisible.
 
+## Suivi bébé : statistiques des repas et des couches (15 décembre, règle 40)
+- [ ] Mode démo, Zoé, Suivi › Repas : Semaine par défaut ; flèches vers les semaines passées, la flèche suivante grisée sur la semaine en cours ; Jour et Mois changent le titre de la période.
+- [ ] « En moyenne par jour » (Semaine, Mois) ou « Dans la journée » (Jour) : Repas, Bu au biberon (par lait), Temps au sein (part de chaque sein), Entre deux repas (au plus, avec le jour ou les heures).
+- [ ] « Heure par heure » : une ligne par jour jusqu'à aujourd'hui, barres pour les tétées, ronds pour les biberons, bande claire sur le plus long intervalle (coupée à minuit), totaux à droite ; TalkBack lit une phrase par jour.
+- [ ] « Volume bu au biberon » : une barre par jour, valeurs au-dessus en Semaine, numéros de jour en Mois ; absent en Jour.
+- [ ] Suivi › Couches : Couches, Avec pipi, Avec selles ; heure par heure (ronds pipi seul, disques avec selles) ; « Couleur des selles » en barre et légende ; « 1 couche aux selles décolorées » ouvre la couche.
+- [ ] La liste sous les statistiques ne montre que les jours de la période ; une période vide dit « Aucun repas noté sur cette période. ».
+- [ ] Modifier une couche ou un repas qui a un soignant : le soignant reste.
+- [ ] Grande police et thème sombre : rangées de la grille lisibles, chiffres à droite non coupés.
+
 ## Formulaires en tuiles illustrées (15 décembre, règle 41)
 - [ ] Allergie : Nature (Allergie, Intolérance), Type d'allergène (quatre tuiles larges, un second toucher efface le choix) et Gravité en tuiles ; « Élevée » choisie prend le cadre rouille et la phrase « Élevée : une réaction grave est possible. ».
 - [ ] Traitement : Fréquence en six tuiles ; « Autre » ouvre « Autre fréquence » ; un traitement enregistré avec une fréquence libre rouvre sur « Autre » ; Statut En cours, Terminé, Arrêté (« Suspendu » seulement pour un traitement déjà suspendu).
@@ -301,3 +311,10 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Rendez-vous : Pris / À prendre et Lieu en tuiles ; consultation passée : Lieu en tuiles aussi.
 - [ ] Fiche : Soignant / Établissement ; Grossesse : Je connais et Nombre de bébés ; Ma nuit : cinq visages violets lisibles sans texte coupé ; Ajouter un papier (personne et animal) ; Nouveau profil : Personne / Animal.
 - [ ] Thème sombre, grande police (1,5) et TalkBack : chaque tuile est lue comme un bouton radio avec son libellé et son état.
+
+## Suivi bébé : photos des couches (16 décembre, règle 40)
+- [ ] Couche, section « Photos et note » : « Photo » propose « Prendre une photo » (appareil de l'app, l'autorisation demandée la première fois) et « Choisir une image » ; la vignette apparaît, la croix la retire ; plus de tuile « Photo » à 3 photos.
+- [ ] Après enregistrement : aucune photo dans la galerie ni dans « Récents » ; la fiche de la couche liste les photos (PDF « Couche du … ») et les ouvre dans le lecteur sécurisé.
+- [ ] Modifier la couche : les photos déjà gardées s'affichent en vignettes grises, un toucher en ouvre une, la croix la retire à l'enregistrement (rien n'est retiré si on ferme sans enregistrer).
+- [ ] Liste Couches : un bouton image en fin de ligne ouvre la première photo.
+- [ ] Appareil photo refusé : le message invite à l'autoriser ou à choisir une image ; « Choisir une image » marche sans l'autorisation.
