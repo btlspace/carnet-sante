@@ -64,8 +64,8 @@ import fr.carnetsante.core.Vocabulary
 /** A row inside a [CarnetCard]: optional overline, title, supporting text, trailing content and chevron. */
 @Composable fun ListRow(
     title: String, modifier: Modifier = Modifier, supporting: String? = null, overline: String? = null, onClick: (() -> Unit)? = null,
-    chevron: Boolean = onClick != null, strong: Boolean = true, leading: (@Composable () -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null,
-    supportingLines: Int = 2,
+    chevron: Boolean = onClick != null, strong: Boolean = true, supportingLines: Int = 2,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
