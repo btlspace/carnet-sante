@@ -87,21 +87,28 @@ import fr.carnetsante.core.*
             if (linked.isEmpty()) item("folder-empty") {
                 EmptyState("Dossier vide", "Liez des consultations, examens, résultats ou documents déjà présents dans le carnet.", Icons.Outlined.Link)
             }
-            item("folder-items") {
-                Section(if (linked.isEmpty()) "Ajouter au dossier" else "Éléments du dossier · ${linked.size}") {
-                    linked.groupBy { it.date.take(4) }.toSortedMap(compareByDescending { it }).forEach { (year, inYear) ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(year.ifBlank { "Sans date" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text(if (inYear.size == 1) "1 élément" else "${inYear.size} éléments", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        inYear.forEach { e ->
-                            RowDivider()
-                            ListRow(e.title, supporting = listOf(Dates.display(e.date, short = true), e.category.addLabel, e.practitioner).filter { it.isNotBlank() }.distinct().joinToString(" · "),
-                                onClick = { detail = e.id }, leading = { CategoryBadge(e.category, 40.dp) })
-                        }
-                        RowDivider()
+            // One lazy item per year (a card each), so that a long dossier composes only the years on screen.
+            item("folder-items-label") { SectionLabel(if (linked.isEmpty()) "Ajouter au dossier" else "Éléments du dossier · ${linked.size}") }
+            val years = linked.groupBy { it.date.take(4) }.toSortedMap(compareByDescending { it }).toList()
+            items(years, key = { "year-" + it.first }) { (year, inYear) ->
+                CarnetCard {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(year.ifBlank { "Sans date" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(if (inYear.size == 1) "1 élément" else "${inYear.size} éléments", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    inYear.forEach { e ->
+                        RowDivider()
+                        // A record deleted at its source stays in the dossier, and says so.
+                        ListRow(e.title, supporting = (listOf(Dates.display(e.date, short = true), e.category.addLabel, e.practitioner) + listOfNotNull("supprimé à la source".takeIf { !e.active }))
+                            .filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                            onClick = { detail = e.id }, leading = { CategoryBadge(e.category, 40.dp) })
+                    }
+                }
+            }
+            item("folder-actions") {
+                CarnetCard {
                     ActionItem(Icons.Outlined.Add, "Ajouter un élément au dossier", enabled = !ui.busy) { adding = true }
+                    RowDivider()
                     ActionItem(Icons.Outlined.Link, "Lier des éléments du carnet", enabled = !ui.busy) { linking = true }
                 }
             }

@@ -166,7 +166,9 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     val milk = content.takeIf { kind == "bottle-other" }
     val volumes = remember(kind, milk) { recent(kind, milk) }
 
-    fun dateValue(): String = if (now && prior == null) nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+    // The moment of a diaper saved by its first tap: « Terminé » keeps it while « Maintenant » stays chosen.
+    var quickDate by remember { mutableStateOf<String?>(null) }
+    fun dateValue(): String = if (now && prior == null) quickDate.takeIf { quick?.savedAt != null } ?: nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
     fun save() {
         val details = buildMap {
             put(BabyLog.KIND, kind)
@@ -305,8 +307,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         FormLabel("Contenu")
         // Rule 17 (board SaisieCouche): on a new diaper, the first tap on its content saves it at once; the rest completes it.
         if (quick != null) Text("Un appui enregistre la couche. Le reste est facultatif.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ChoiceTiles(BabyUi.diaperContents, content, { content = it; error = ""; if (quick != null && saved == null && it != null) quick.onTap(input()) })
-        if (saved != null) QuickSavedBanner("Couche notée à $saved") { quick.onUndo(); content = null }
+        ChoiceTiles(BabyUi.diaperContents, content, { content = it; error = ""; if (quick != null && saved == null && it != null) input().let { first -> quickDate = first.date; quick.onTap(first) } })
+        if (saved != null) QuickSavedBanner("Couche notée à $saved", enabled = quick.undoEnabled) { quick.onUndo(); content = null; quickDate = null }
         FormLabel("Quand")
         WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
             day = if (prior != null) startAt.toLocalDate() else null)
@@ -402,7 +404,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         var savedAt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
         val quick = if (prior == null) DiaperQuick(savedAt, onTap = { input ->
             if (vm.saveEntry(input, null, extras.copy(id = quickId))) savedAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-        }, onUndo = { vm.deleteEntry(quickId, false); savedAt = null }) else null
+        }, onUndo = { if (!ui.busy) { vm.deleteEntry(quickId, false); savedAt = null } }, undoEnabled = !ui.busy) else null
         DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }, quick = quick) { input, added, removed ->
             val quickSaved = if (savedAt != null) ui.snapshot.entries.find { it.id == quickId } else null
             if (savedAt != null && quickSaved == null) { vm.message("La couche est encore en cours d'enregistrement. Réessayez dans un instant."); return@DiaperForm }
@@ -415,10 +417,10 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
  * A diaper saved by one tap (rule 17): [savedAt] (« 14:20 ») once it is in the carnet, null before; [onTap] saves the first
  * content chosen, [onUndo] removes that diaper again.
  */
-class DiaperQuick(val savedAt: String?, val onTap: (ClinicalInput) -> Unit, val onUndo: () -> Unit)
+class DiaperQuick(val savedAt: String?, val onTap: (ClinicalInput) -> Unit, val onUndo: () -> Unit, val undoEnabled: Boolean = true)
 
 /** « Couche notée à 14:20 · Annuler » (board SaisieCouche): the green of what is done, and the way back. */
-@Composable fun QuickSavedBanner(text: String, onUndo: () -> Unit) {
+@Composable fun QuickSavedBanner(text: String, enabled: Boolean = true, onUndo: () -> Unit) {
     Surface(color = DoneGreen.copy(alpha = 0.16f), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()
         .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) {
         Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -426,7 +428,7 @@ class DiaperQuick(val savedAt: String?, val onTap: (ClinicalInput) -> Unit, val 
                 Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = Color.White)
             }
             Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Annuler", textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline) }
+            TextButton(onClick = onUndo, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text("Annuler", textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline) }
         }
     }
 }
