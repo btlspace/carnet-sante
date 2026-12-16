@@ -82,20 +82,22 @@ object ShareHistory {
     fun revert(state: Snapshot, version: ShareVersion): Snapshot {
         require(version.kind != ChangeKind.DELETE && version.fields.isNotEmpty()) { "Cette version ne peut pas être rétablie." }
         val key = RowKey.parse(version.row)
+        val current = ShareRows.of(state, version.profileId)
+        // A deleted element does not come back from here: a document's file is gone with it, a record's PDFs may be too.
+        require(key in current) { "Cet élément a été supprimé : sa version ne peut pas être rétablie." }
         var fields = version.fields
         if (key.kind == RowKind.ENTRY) {
-            val current = state.entries.firstOrNull { it.id == key.id }?.version ?: 0
+            val now = state.entries.firstOrNull { it.id == key.id }?.version ?: 0
             val entry = fields.getValue(ENTRY).jsonObject
             val old = (entry["version"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 1
-            fields = mapOf(ENTRY to JsonObject(entry + ("version" to JsonPrimitive(maxOf(current, old) + 1))))
+            fields = mapOf(ENTRY to JsonObject(entry + ("version" to JsonPrimitive(maxOf(now, old) + 1))))
         }
-        val rows = ShareRows.of(state, version.profileId) + (key to fields)
-        val merged = ShareRows.into(state, version.profileId, rows)
-        // A document deleted since is not kept by the history: the version comes back without it.
+        val merged = ShareRows.into(state, version.profileId, current + (key to fields))
+        // A document deleted since is not kept by the history: the version comes back without it, in its ids and its resource.
         val docs = merged.documents.mapTo(HashSet()) { it.id }
         return merged.copy(entries = merged.entries.map { e ->
             if (e.id != key.id || e.attachmentIds.all { it in docs }) e
-            else e.copy(attachmentIds = e.attachmentIds.filter { it in docs }, attachmentReferences = e.attachmentReferences.filterValues { it in docs })
+            else e.withoutAttachments(e.attachmentIds.filterNot { it in docs }.toSet())
         }).validate()
     }
 

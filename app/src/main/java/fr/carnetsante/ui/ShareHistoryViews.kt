@@ -125,7 +125,7 @@ private fun versionTag(version: ShareVersion, latest: Boolean): String = when {
                             }
                         }
                     }
-                    if (index > 0 && version.kind != ChangeKind.DELETE) OutlinedButton(onClick = { confirm = version }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                    if (index > 0 && version.kind != ChangeKind.DELETE && versions.first().kind != ChangeKind.DELETE) OutlinedButton(onClick = { confirm = version }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.AutoMirrored.Outlined.Undo, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Revenir à cette version")
                     }
                 }

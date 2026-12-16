@@ -77,6 +77,38 @@ class ShareHistoryTest {
         assertEquals(listOf("d2"), back.attachmentIds)
     }
 
+    @Test fun aDeletedElementDoesNotComeBack() {
+        val m0 = ShareMeta("s", "p", me)
+        val doc = Document("d1", "p", "a.pdf", "0".repeat(64), 1, paper = "vitale")
+        val s1 = base.copy(documents = listOf(doc))
+        val (m1, v1) = write(base, s1, m0)
+        write(s1, base, m1)
+        val created = v1.single { it.row.startsWith("DOCUMENT/") }
+        assertFailsWith<IllegalArgumentException> { ShareHistory.revert(base, created) }
+    }
+
+    @Test fun aRevertedReportLosesTheFormOfADeletedPdf() {
+        val m0 = ShareMeta("s", "p", me)
+        val d1 = Document("d1", "p", "a.pdf", "0".repeat(64), 1)
+        val d2 = Document("d2", "p", "b.pdf", "1".repeat(64), 1)
+        val resource = kotlinx.serialization.json.buildJsonObject {
+            put("resourceType", kotlinx.serialization.json.JsonPrimitive("DiagnosticReport"))
+            put("presentedForm", kotlinx.serialization.json.JsonArray(listOf("Binary/x1", "Binary/d2").map { u ->
+                kotlinx.serialization.json.buildJsonObject { put("url", kotlinx.serialization.json.JsonPrimitive(u)) } }))
+        }
+        val report = Entry("e1", "p", Category.LAB, "Bilan", "2026-12-12", resource = resource, attachmentIds = listOf("d1", "d2"),
+            attachmentReferences = mapOf("Binary/x1" to "d1"))
+        val s1 = base.copy(documents = listOf(d1, d2), entries = listOf(report))
+        val (m1, v1) = write(base, s1, m0)
+        val s2 = s1.detach("e1", "d1").let { it.copy(entries = it.entries.map { e -> e.copy(title = "Bilan sanguin") }) }
+        write(s1, s2, m1)
+        val back = ShareHistory.revert(s2, v1.single { it.row == "ENTRY/e1" }).entries.single()
+        assertEquals("Bilan", back.title)
+        assertEquals(listOf("d2"), back.attachmentIds)
+        assertEquals(emptyMap(), back.attachmentReferences)
+        assertEquals(listOf("Binary/d2"), back.resource.array("presentedForm").map { (it as kotlinx.serialization.json.JsonObject).text("url") })
+    }
+
     @Test fun authorLineAndWords() {
         val now = java.time.ZonedDateTime.of(2026, 12, 16, 18, 0, 0, 0, zone).toInstant().toEpochMilli()
         val created = java.time.ZonedDateTime.of(2026, 12, 12, 11, 40, 0, 0, zone).toInstant().toEpochMilli()
