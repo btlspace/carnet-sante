@@ -10,6 +10,19 @@ import java.security.KeyStore
 import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 
+/**
+ * The key of the vault can no longer be used: Android erases or invalidates a key bound to the lock screen when the lock screen is
+ * removed (code, pattern or fingerprint all taken off). The vault cannot be opened again on this installation; only a backup
+ * restored on a new installation brings the carnet back (review B3). The screen that explains it waits for the mockup.
+ */
+class VaultKeyLost(cause: Throwable?) : IllegalStateException(MESSAGE, cause) {
+    companion object {
+        const val MESSAGE = "La clé du coffre a été effacée par Android, sans doute parce que le verrouillage de l'écran a été retiré. Ce carnet ne peut plus être ouvert sur ce téléphone : réinstallez l'application et restaurez votre dernière sauvegarde."
+        /** Whether [error], or one of its causes, says the vault key is lost. */
+        fun among(error: Throwable?): Boolean = generateSequence(error) { it.cause }.take(8).any { it is VaultKeyLost }
+    }
+}
+
 /** BiometricPrompt authenticates the OS credential; only then can this key unwrap the vault. */
 class VaultKeys(context: Context) {
     private val base = File(context.noBackupFilesDir, "carnet").apply { mkdirs() }
@@ -19,7 +32,8 @@ class VaultKeys(context: Context) {
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }
-        check(!wrapped.baseFile.exists()) { "Clé système indisponible. Restaurez votre sauvegarde sur une installation neuve." }
+        // The key is gone but the vault it opened is still here: Android erased it (lock screen removed, review B3).
+        if (wrapped.baseFile.exists()) throw VaultKeyLost(null)
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -29,7 +43,8 @@ class VaultKeys(context: Context) {
         }
     }
     fun prepare() { key() }
-    fun unlock(): ByteArray {
+    fun unlock(): ByteArray = try { unwrap() } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) { throw VaultKeyLost(e) }
+    private fun unwrap(): ByteArray {
         val key = key(); val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         return if (wrapped.baseFile.exists()) {
             val bytes = wrapped.readFully(); require(bytes.size >= 28)
