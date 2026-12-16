@@ -50,8 +50,9 @@ object RecoveryPaper {
             page.canvas.drawText("Carnet Santé · clé de secours", 48f, y, title); y += 26f
             page.canvas.drawText("Ouvre ${names.joinToString(", ")} · faite le ${day(key)}", 48f, y, body); y += 18f
             for (line in listOf(
-                "Sur un nouveau téléphone : installez Carnet Santé et créez votre carnet, puis Réglages › Partage du profil",
-                "› Rejoindre un partage, et visez ce QR code. Rangez cette page hors du téléphone : avec elle, on peut lire ces profils.",
+                "Sur un nouveau téléphone : installez Carnet Santé, puis « Restaurer une sauvegarde » › « Ma clé de secours »",
+                "(ou Réglages › Partage du profil › Rejoindre), et visez ce QR code.",
+                "Rangez cette page hors du téléphone : avec elle, on peut lire ces profils.",
             )) { page.canvas.drawText(line, 48f, y, body); y += 16f }
             y += 12f
             // Past about seven profiles the code no longer fits a QR code: the page then holds the code alone.

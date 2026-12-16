@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Premier lancement : restaurer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#14211D;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.feat{display:flex;align-items:center;gap:16px;padding:10px 16px;min-height:64px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border-radius:28px;font-size:16px;font-weight:700}
+.ch{display:flex;align-items:center;gap:14px;padding:12px 12px 12px 16px;min-height:76px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;text-align:left;width:100%}
+.ch .p{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;flex:none}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px; padding: 24px 28px; gap: 20px">
+  <div style="display: flex; align-items: center; gap: 8px">
+    <div style="flex: 1; height: 4px; border-radius: 2px; background: #B9ECDD" role="progressbar" aria-label="Étape 2 sur 4" aria-valuenow="2" aria-valuemin="0" aria-valuemax="4"><div style="width: 50%; height: 4px; border-radius: 2px; background: #0B6B58"></div></div>
+    <button style="height: 48px; padding: 0 12px; border: 0; background: none; color: #0B6B58; font-size: 14px; font-weight: 600">Passer</button>
+  </div>
+  <div style="width: 72px; height: 72px; border-radius: 24px; background: #B9ECDD; color: #0A4A3D; display: flex; align-items: center; justify-content: center"><svg class="i" style="width: 40px; height: 40px; stroke-width: 1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h1 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em">Votre carnet</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 24px; color: #55635E">Partez de zéro, ou reprenez un carnet qui existe déjà.</p>
+  </div>
+  <a href="AccueilVide.dc.html" style="display: flex; align-items: center; gap: 14px; padding: 16px; min-height: 96px; border-radius: 20px; background: #0B6B58; color: #fff"><span style="width: 56px; height: 56px; border-radius: 28px; background: #fff; color: #0B6B58; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 30px; height: 30px" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 18px; line-height: 24px; font-weight: 700">Créer mon profil</span><span style="display: block; font-size: 14px; line-height: 20px; color: #D3F2E8">Un nom suffit. Les autres membres de la famille viendront ensuite.</span></span></a>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 4px 4px 0; font-size: 15px; line-height: 20px; font-weight: 700">J'ai déjà un carnet</h2>
+    <a class="ch" href="PremierRestaurer.dc.html"><span class="p" style="background: #B9ECDD; color: #0A4A3D"><svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Restaurer une sauvegarde</span><span class="d">Un fichier de copie, ou votre clé de secours</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="ch" href="PartageRejoindre.dc.html"><span class="p" style="background: #B9ECDD; color: #0A4A3D"><svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Rejoindre un profil partagé</span><span class="d">Scanner le QR code affiché sur l'autre téléphone</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </div>
+  <p class="d" style="margin: auto 8px 0; text-align: center">Rien n'est définitif : restaurer, rejoindre un partage ou créer un profil se retrouvent ensuite dans les réglages.</p>
+  <div style="position: absolute; inset: 0; background: rgba(20,33,29,.45)" aria-hidden="true"></div>
+  <div role="dialog" aria-label="Restaurer une sauvegarde" style="position: absolute; left: 0; right: 0; bottom: 0; background: #ECF1EE; border-radius: 28px 28px 0 0; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+    <span style="width: 32px; height: 4px; border-radius: 2px; background: #7C8984; align-self: center" aria-hidden="true"></span>
+    <h2 style="margin: 4px 8px 0; font-size: 20px; line-height: 26px; font-weight: 700">Restaurer une sauvegarde</h2>
+    <a class="ch" href="Main.dc.html"><span class="p" style="background: #0B6B58; color: #fff"><svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Un fichier de copie complète</span><span class="d">Tout le carnet, réglages et rappels compris</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="ch" href="RetrouverCarnet.dc.html"><span class="p" style="background: #0B6B58; color: #fff"><svg class="i" style="width: 26px; height: 26px" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Ma clé de secours</span><span class="d">Scanner son QR code : les profils protégés reviennent du stockage</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <p class="d" style="margin: 0 8px">Le fichier remet le carnet tel qu'il était le jour de la copie. La clé de secours rapporte les profils protégés, à jour.</p>
+    <a href="PremierLancement.dc.html" style="height: 48px; display: flex; align-items: center; justify-content: center; color: #0B6B58; font-size: 14px; font-weight: 600">Annuler</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

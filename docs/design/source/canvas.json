@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 8759,
+   "h": 9030,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -1293,6 +1293,36 @@
    "is_interactive": true,
    "radius": 28,
    "page": "bebe"
+  },
+  "PremierLancement.dc.html": {
+   "x": 0,
+   "y": 2051,
+   "w": 390,
+   "h": 844,
+   "title": "Premier lancement : créer, restaurer ou rejoindre",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "demo"
+  },
+  "PremierRestaurer.dc.html": {
+   "x": 470,
+   "y": 2051,
+   "w": 390,
+   "h": 844,
+   "title": "Restaurer : un fichier ou la clé de secours",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "demo"
+  },
+  "PremierRejoint.dc.html": {
+   "x": 940,
+   "y": 2051,
+   "w": 390,
+   "h": 844,
+   "title": "Après avoir rejoint un profil partagé",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "demo"
   }
  },
  "order": [
@@ -1419,7 +1449,10 @@
   "PartageActivite.dc.html",
   "RetrouverCarnet.dc.html",
   "VerrouillageCleEffacee.dc.html",
-  "SaisieRepasPlusTot.dc.html"
+  "SaisieRepasPlusTot.dc.html",
+  "PremierLancement.dc.html",
+  "PremierRestaurer.dc.html",
+  "PremierRejoint.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -1444,7 +1477,7 @@
    "x": 2820,
    "y": 0,
    "w": 390,
-   "text": "3 déc. 2026 (v2 après retours du mainteneur) : pages de détail avec un bandeau teinté de la couleur de la catégorie, date et soignant en pastilles (le soignant ouvre sa fiche), PDF et liens comptés ; texte rédigé dans sa carte, faits courts sur une ligne (règle 19). Listes d'une rubrique : recherche, tri, filtres en puces, pavé de date coloré (règle 20). Lier un existant : suggestions pondérées par les liens communs et la date (règle 21, choix du mainteneur : pas de lien automatique).",
+   "text": "3 déc. 2026 (v2 après retours d'le mainteneur) : pages de détail avec un bandeau teinté de la couleur de la catégorie, date et soignant en pastilles (le soignant ouvre sa fiche), PDF et liens comptés ; texte rédigé dans sa carte, faits courts sur une ligne (règle 19). Listes d'une rubrique : recherche, tri, filtres en puces, pavé de date coloré (règle 20). Lier un existant : suggestions pondérées par les liens communs et la date (règle 21, choix d'le mainteneur : pas de lien automatique).",
    "fill": "teal",
    "size": "m",
    "page": "carnet"
@@ -1453,7 +1486,7 @@
    "x": 2820,
    "y": 0,
    "w": 390,
-   "text": "3 déc. 2026, demande du mainteneur : fiche soignant ou établissement avec actions rapides en ronds (Appeler, Écrire, Itinéraire, et le site : Doctolib, Maiia… ou « Site »), nouveau champ « Site ou page de rendez-vous », coordonnées touchables, partage et ajout aux contacts en vCard. 4 déc. 2026, retour du mainteneur : « Dans le carnet » regroupé en un encart par catégorie (nombre et dernier élément) qui ouvre la rubrique filtrée sur le soignant, et « Tout l'historique » avec recherche.",
+   "text": "3 déc. 2026, demande d'le mainteneur : fiche soignant ou établissement avec actions rapides en ronds (Appeler, Écrire, Itinéraire, et le site : Doctolib, Maiia… ou « Site »), nouveau champ « Site ou page de rendez-vous », coordonnées touchables, partage et ajout aux contacts en vCard. 4 déc. 2026, retour d'le mainteneur : « Dans le carnet » regroupé en un encart par catégorie (nombre et dernier élément) qui ouvre la rubrique filtrée sur le soignant, et « Tout l'historique » avec recherche.",
    "fill": "teal",
    "size": "m",
    "page": "rendez-vous"
@@ -1462,7 +1495,7 @@
    "x": 2820,
    "y": 600,
    "w": 400,
-   "text": "3 déc. 2026, idée du mainteneur : préparer les rendez-vous à venir. Une consultation datée d'aujourd'hui ou plus tard est un rendez-vous : section « À venir » sur l'Accueil (3 au plus, puis « Voir les autres »), page avec la liste « À préparer » (questions, documents à apporter) et des suggestions du carnet, puis « Ajouter à l'agenda » qui ouvre l'agenda du téléphone, sans motif par défaut (règle 22). On l'ajoute par « Rendez-vous à venir » en tête de la feuille « Ajouter au carnet » (Accueil › Autre, et Carnet). 4 déc. 2026, retours du mainteneur : « + Rendez-vous » dans l'en-tête de « À venir » sur l'Accueil (et la section reste là, réduite à cette action, sans rendez-vous) ; « Pris » ou « À prendre » en tête du formulaire, un rendez-vous à prendre n'a qu'un délai facultatif et propose le site et le téléphone du soignant ; « Spécialité ou objet » en un seul champ, repris de la fiche du soignant ; « Date » et « Heure » à parts égales, le mot « facultatif » retiré du libellé de l'heure ; « Apporter un élément du carnet » et « Lier à un élément existant » dès la saisie.",
+   "text": "3 déc. 2026, idée d'le mainteneur : préparer les rendez-vous à venir. Une consultation datée d'aujourd'hui ou plus tard est un rendez-vous : section « À venir » sur l'Accueil (3 au plus, puis « Voir les autres »), page avec la liste « À préparer » (questions, documents à apporter) et des suggestions du carnet, puis « Ajouter à l'agenda » qui ouvre l'agenda du téléphone, sans motif par défaut (règle 22). On l'ajoute par « Rendez-vous à venir » en tête de la feuille « Ajouter au carnet » (Accueil › Autre, et Carnet). 4 déc. 2026, retours d'le mainteneur : « + Rendez-vous » dans l'en-tête de « À venir » sur l'Accueil (et la section reste là, réduite à cette action, sans rendez-vous) ; « Pris » ou « À prendre » en tête du formulaire, un rendez-vous à prendre n'a qu'un délai facultatif et propose le site et le téléphone du soignant ; « Spécialité ou objet » en un seul champ, repris de la fiche du soignant ; « Date » et « Heure » à parts égales, le mot « facultatif » retiré du libellé de l'heure ; « Apporter un élément du carnet » et « Lier à un élément existant » dès la saisie.",
    "fill": "teal",
    "size": "m",
    "page": "rendez-vous"
@@ -1473,7 +1506,7 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "3 déc. 2026, passe de design avec le skill « impeccable » (demande du mainteneur) : titres de section en casse de phrase (règle 23), zones tactiles de 48 dp (règle 3), Accueil en thème sombre (règle 24), actions « Pris / Pas pris » sous le nom du médicament et « Sauvegarder » sur l'alerte de sauvegarde (règle 25), boutons du médicament sur deux rangées, sélecteur Résumé/Historique du Carnet de nouveau visible, règles du système toutes affichées et dans l'ordre.",
+   "text": "3 déc. 2026, passe de design avec le skill « impeccable » (demande d'le mainteneur) : titres de section en casse de phrase (règle 23), zones tactiles de 48 dp (règle 3), Accueil en thème sombre (règle 24), actions « Pris / Pas pris » sous le nom du médicament et « Sauvegarder » sur l'alerte de sauvegarde (règle 25), boutons du médicament sur deux rangées, sélecteur Résumé/Historique du Carnet de nouveau visible, règles du système toutes affichées et dans l'ordre.",
    "page": "accueil"
   },
   "n-scrubber": {
@@ -1482,7 +1515,7 @@
    "w": 390,
    "fill": "teal",
    "size": "m",
-   "text": "4 déc. 2026, demandes du mainteneur : sélecteur de date façon galerie photo sur toutes les listes datées (rubriques, Historique, historique d'un soignant, Journal). Au repos, une languette étroite sur le bord droit le signale ; en faisant défiler, elle devient la poignée pleine avec les années et un point par mois ; en glissant, une bulle « Mois année » (règle 26). En aperçu : faire défiler sur l'écran, appuyer sur la poignée.",
+   "text": "4 déc. 2026, demandes d'le mainteneur : sélecteur de date façon galerie photo sur toutes les listes datées (rubriques, Historique, historique d'un soignant, Journal). Au repos, une languette étroite sur le bord droit le signale ; en faisant défiler, elle devient la poignée pleine avec les années et un point par mois ; en glissant, une bulle « Mois année » (règle 26). En aperçu : faire défiler sur l'écran, appuyer sur la poignée.",
    "page": "carnet"
   },
   "n-widgets": {
@@ -1491,7 +1524,7 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "4 déc. 2026, demande du mainteneur : widgets d'écran d'accueil pour un accès rapide. Prises du jour (4 × 2, redimensionnable) : heures du jour, « Pris » d'un toucher ; sans nom de médicament sauf « Rappel avec le nom ». Humeur (4 × 1) : un visage, noté aussitôt. Accès rapide (4 × 1) : Mesure, Prise, Document, Rechercher. Plus les raccourcis de l'appui long sur l'icône. Aucun widget n'ouvre le coffre : ce qu'il note attend hors du coffre (comme les réponses aux rappels) et rejoint le carnet au déverrouillage (règle 27). Pas de widget « prochain rendez-vous » : il faudrait sortir du coffre le nom du soignant.",
+   "text": "4 déc. 2026, demande d'le mainteneur : widgets d'écran d'accueil pour un accès rapide. Prises du jour (4 × 2, redimensionnable) : heures du jour, « Pris » d'un toucher ; sans nom de médicament sauf « Rappel avec le nom ». Humeur (4 × 1) : un visage, noté aussitôt. Accès rapide (4 × 1) : Mesure, Prise, Document, Rechercher. Plus les raccourcis de l'appui long sur l'icône. Aucun widget n'ouvre le coffre : ce qu'il note attend hors du coffre (comme les réponses aux rappels) et rejoint le carnet au déverrouillage (règle 27). Pas de widget « prochain rendez-vous » : il faudrait sortir du coffre le nom du soignant.",
    "page": "accueil"
   },
   "n-profil-reglages": {
@@ -1500,7 +1533,7 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "4 déc. 2026, demande du mainteneur : le menu du profil et « Profil et réglages » n'étaient ni cohérents ni pratiques (deux entrées vers le même profil, la famille à deux endroits, les réglages à deux niveaux de profondeur, « Verrouiller » en double). Désormais le nom ouvre un menu clair : le profil affiché (« Voir le profil »), les autres profils, « Ajouter un profil », puis « Réglages » en un toucher. La page Profil ne parle que de la personne ou de l'animal ; Réglages ne parle que de l'application, la sauvegarde en tête avec son action (règle 28). La configuration détaillée de Health Connect reste sur sa propre page.",
+   "text": "4 déc. 2026, demande d'le mainteneur : le menu du profil et « Profil et réglages » n'étaient ni cohérents ni pratiques (deux entrées vers le même profil, la famille à deux endroits, les réglages à deux niveaux de profondeur, « Verrouiller » en double). Désormais le nom ouvre un menu clair : le profil affiché (« Voir le profil »), les autres profils, « Ajouter un profil », puis « Réglages » en un toucher. La page Profil ne parle que de la personne ou de l'animal ; Réglages ne parle que de l'application, la sauvegarde en tête avec son action (règle 28). La configuration détaillée de Health Connect reste sur sa propre page.",
    "page": "profils"
   },
   "n-demo": {
@@ -1509,7 +1542,7 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "4 déc. 2026, demande du mainteneur : un mode démo pour essayer l'application avec des données fictives, proposé dès la présentation. « Essayer avec des données fictives » ouvre le carnet d'exemple de la maquette (Camille, Léo, Filou : consultations, ordonnances, bilans, médicaments et prises, humeur, sommeil, rendez-vous, soignants), daté autour d'aujourd'hui. Il vit dans un coffre à part : jamais mélangé au vrai carnet, jamais envoyé à Health Connect, ni exporté, ni sauvegardé, et sans notification de rappel. Le bandeau sombre « Mode démo » reste visible sur chaque écran ; l'export y répond par un message. « Quitter » efface la démo et reprend la présentation (règle 29). Aperçu : toucher l'icône d'export, ou Quitter.",
+   "text": "4 déc. 2026, demande d'le mainteneur : un mode démo pour essayer l'application avec des données fictives, proposé dès la présentation. « Essayer avec des données fictives » ouvre le carnet d'exemple de la maquette (Camille, Léo, Filou : consultations, ordonnances, bilans, médicaments et prises, humeur, sommeil, rendez-vous, soignants), daté autour d'aujourd'hui. Il vit dans un coffre à part : jamais mélangé au vrai carnet, jamais envoyé à Health Connect, ni exporté, ni sauvegardé, et sans notification de rappel. Le bandeau sombre « Mode démo » reste visible sur chaque écran ; l'export y répond par un message. « Quitter » efface la démo et reprend la présentation (règle 29). Aperçu : toucher l'icône d'export, ou Quitter.",
    "page": "demo"
   },
   "n-test-utilisateur": {
@@ -1518,14 +1551,14 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "4 déc. 2026, après le test utilisateur et les retours du mainteneur : noms longs coupés au milieu (règle 30), mouvement et bouton « Ajouter » qui s'efface au défilement (règle 31), rangées de filtres qui montrent qu'elles glissent (règle 32), listes liées limitées dans les cartes, ici sur la page d'un médicament (règle 33), unités selon le pays du téléphone avec un choix dans Réglages, et carte « Prises » dite en prises prévues (règle 34). La tension s'affiche désormais avec son unité sur l'Accueil et le Suivi (règle 2).",
+   "text": "4 déc. 2026, après le test utilisateur et les retours d'le mainteneur : noms longs coupés au milieu (règle 30), mouvement et bouton « Ajouter » qui s'efface au défilement (règle 31), rangées de filtres qui montrent qu'elles glissent (règle 32), listes liées limitées dans les cartes, ici sur la page d'un médicament (règle 33), unités selon le pays du téléphone avec un choix dans Réglages, et carte « Prises » dite en prises prévues (règle 34). La tension s'affiche désormais avec son unité sur l'Accueil et le Suivi (règle 2).",
    "page": "systeme"
   },
   "n-prise": {
    "x": 2350,
    "y": 613,
    "w": 400,
-   "text": "6 déc. 2026, demande du mainteneur : noter une prise plus vite, dès l'ouverture. v2 après son retour (« trop chargé ») : sur l'Accueil, une seule ligne « Noter une prise » dans « Aujourd'hui », qui ouvre le formulaire. Formulaire : médicaments habituels en puces, le premier choisi ; quantité seule, l'unité vient de la forme de la fiche (1 = « 1 comprimé ») ; « Maintenant » par défaut ; plus de statut. Deux touchers pour la prise courante. Règle 35.",
+   "text": "6 déc. 2026, demande d'le mainteneur : noter une prise plus vite, dès l'ouverture. v2 après son retour (« trop chargé ») : sur l'Accueil, une seule ligne « Noter une prise » dans « Aujourd'hui », qui ouvre le formulaire. Formulaire : médicaments habituels en puces, le premier choisi ; quantité seule, l'unité vient de la forme de la fiche (1 = « 1 comprimé ») ; « Maintenant » par défaut ; plus de statut. Deux touchers pour la prise courante. Règle 35.",
    "page": "medicaments"
   },
   "n-qr": {
@@ -1534,7 +1567,7 @@
    "w": 400,
    "fill": "teal",
    "size": "m",
-   "text": "6 déc. 2026, demande du mainteneur : ajouter des données en scannant un QR code FHIR, et exporter en QR code. Choix du mainteneur : SMART Health Card hors ligne (standard HL7). Export : « Résumé en QR code » dans le menu Exporter (groupe « Pour un soignant »), un seul QR signé par le téléphone, avec allergies, traitements en cours, antécédents, antécédents familiaux et vaccins, à cocher ; jamais le numéro de sécurité sociale. Trop d'éléments pour un QR : l'écran demande de décocher une rubrique. Scan : « Scanner un QR code » à côté de « Importer un PDF » dans « Ajouter au carnet », caméra ou image ; un lien SMART Health Link (shlink:/) est refusé, car il demande Internet. L'aperçu signale toujours que la signature n'est pas vérifiée.",
+   "text": "6 déc. 2026, demande d'le mainteneur : ajouter des données en scannant un QR code FHIR, et exporter en QR code. Choix d'le mainteneur : SMART Health Card hors ligne (standard HL7). Export : « Résumé en QR code » dans le menu Exporter (groupe « Pour un soignant »), un seul QR signé par le téléphone, avec allergies, traitements en cours, antécédents, antécédents familiaux et vaccins, à cocher ; jamais le numéro de sécurité sociale. Trop d'éléments pour un QR : l'écran demande de décocher une rubrique. Scan : « Scanner un QR code » à côté de « Importer un PDF » dans « Ajouter au carnet », caméra ou image ; un lien SMART Health Link (shlink:/) est refusé, car il demande Internet. L'aperçu signale toujours que la signature n'est pas vérifiée.",
    "page": "export"
   },
   "n-sommeil": {
@@ -1543,7 +1576,7 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "6 déc. 2026, demande du mainteneur : un carnet du sommeil dans le suivi du sommeil. « Ma nuit » garde la qualité et les notes, et gagne les heures de la nuit : coucher, extinction des lumières, endormissement, réveils dans la nuit, réveil, lever, puis la somnolence ou les siestes de la journée qui suit. Aucune heure n'est obligatoire ; « Reprendre ces heures » recopie l'endormissement et le réveil mesurés par le téléphone. L'écran Sommeil montre l'agenda des 7 dernières nuits (noté au-dessus, mesuré en dessous) et l'export dans la barre. Le PDF, pour un médecin du sommeil : moyennes notées et mesurées côte à côte, agenda d'une ligne par nuit de 20 h à 20 h, tableau nuit par nuit, notes. Il reprend le style commun des PDF. Choix du designer, à confirmer par le mainteneur : le champ « Lever » et la distinction somnolence ou sieste, absents de la demande, ajoutés parce que les agendas du sommeil les utilisent.",
+   "text": "6 déc. 2026, demande d'le mainteneur : un carnet du sommeil dans le suivi du sommeil. « Ma nuit » garde la qualité et les notes, et gagne les heures de la nuit : coucher, extinction des lumières, endormissement, réveils dans la nuit, réveil, lever, puis la somnolence ou les siestes de la journée qui suit. Aucune heure n'est obligatoire ; « Reprendre ces heures » recopie l'endormissement et le réveil mesurés par le téléphone. L'écran Sommeil montre l'agenda des 7 dernières nuits (noté au-dessus, mesuré en dessous) et l'export dans la barre. Le PDF, pour un médecin du sommeil : moyennes notées et mesurées côte à côte, agenda d'une ligne par nuit de 20 h à 20 h, tableau nuit par nuit, notes. Il reprend le style commun des PDF. Choix du designer, à confirmer par le mainteneur : le champ « Lever » et la distinction somnolence ou sieste, absents de la demande, ajoutés parce que les agendas du sommeil les utilisent.",
    "page": "sommeil"
   },
   "n-exporter": {
@@ -1552,7 +1585,7 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "7 déc. 2026, demandes du mainteneur : antécédents familiaux, numéro de sécurité sociale dans le profil, résumé de santé en PDF (allergies, traitements en cours, antécédents médicaux et familiaux, vaccins), export et menu revus, PDF stylisés et lisibles. La page « Exporter » remplace la liste de formats (règle 36). Le résumé tient sur une page A4 en tableaux ; le carnet détaillé, l'export humeur, sommeil et prises et le carnet du sommeil reprennent la même mise en page. Le numéro de sécurité sociale reste dans le coffre et ne sort que dans le PDF du résumé (règle 37). Sur le Carnet, « Antécédents familiaux » rejoint les rubriques et le bouton d'export ouvre la page « Exporter ».",
+   "text": "7 déc. 2026, demandes d'le mainteneur : antécédents familiaux, numéro de sécurité sociale dans le profil, résumé de santé en PDF (allergies, traitements en cours, antécédents médicaux et familiaux, vaccins), export et menu revus, PDF stylisés et lisibles. La page « Exporter » remplace la liste de formats (règle 36). Le résumé tient sur une page A4 en tableaux ; le carnet détaillé, l'export humeur, sommeil et prises et le carnet du sommeil reprennent la même mise en page. Le numéro de sécurité sociale reste dans le coffre et ne sort que dans le PDF du résumé (règle 37). Sur le Carnet, « Antécédents familiaux » rejoint les rubriques et le bouton d'export ouvre la page « Exporter ».",
    "page": "export"
   },
   "n-grossesse": {
@@ -1561,14 +1594,14 @@
    "w": 420,
    "fill": "teal",
    "size": "m",
-   "text": "7 déc. 2026, demande du mainteneur : ajouter une grossesse en cours avec son suivi (périmètre « Suivi complet » choisi par le mainteneur). On l'ajoute par « Grossesse » dans « Ajouter au carnet », en donnant une seule date : dernières règles, début de grossesse ou terme prévu ; les deux autres sont calculées. L'Accueil gagne une section « Grossesse » (avancement, terme, prochaine étape). La page de suivi montre le calendrier français par trimestre (7 consultations, 3 échographies, bilans, entretien prénatal, examen bucco-dentaire, anesthésie, préparation à la naissance, puis le postnatal), d'après service-public.gouv.fr. Toucher une étape : prendre rendez-vous (le rendez-vous « à prendre » existant, échéance remplie), « C'est fait », relier un élément du carnet, ou « Sans objet ». Poids et tension depuis le début viennent des mesures existantes. Comme toute fiche du carnet, la page a sa section « Documents » pour joindre, ouvrir ou retirer un PDF (ajoutée le 7 déc. après la revue du code). Choix du designer, à confirmer par le mainteneur : couleur ambre des antécédents, aucun rappel ni alerte de retard, pas de section « Prochaines étapes » séparée (le trimestre en cours est déplié), proposé seulement aux profils de personne non masculins. Règle 38.",
+   "text": "7 déc. 2026, demande d'le mainteneur : ajouter une grossesse en cours avec son suivi (périmètre « Suivi complet » choisi par le mainteneur). On l'ajoute par « Grossesse » dans « Ajouter au carnet », en donnant une seule date : dernières règles, début de grossesse ou terme prévu ; les deux autres sont calculées. L'Accueil gagne une section « Grossesse » (avancement, terme, prochaine étape). La page de suivi montre le calendrier français par trimestre (7 consultations, 3 échographies, bilans, entretien prénatal, examen bucco-dentaire, anesthésie, préparation à la naissance, puis le postnatal), d'après service-public.gouv.fr. Toucher une étape : prendre rendez-vous (le rendez-vous « à prendre » existant, échéance remplie), « C'est fait », relier un élément du carnet, ou « Sans objet ». Poids et tension depuis le début viennent des mesures existantes. Comme toute fiche du carnet, la page a sa section « Documents » pour joindre, ouvrir ou retirer un PDF (ajoutée le 7 déc. après la revue du code). Choix du designer, à confirmer par le mainteneur : couleur ambre des antécédents, aucun rappel ni alerte de retard, pas de section « Prochaines étapes » séparée (le trimestre en cours est déplié), proposé seulement aux profils de personne non masculins. Règle 38.",
    "page": "grossesse"
   },
   "n-sommaire": {
    "w": 420,
    "fill": "blue",
    "size": "m",
-   "text": "7 déc. 2026, demande du mainteneur : la maquette est rangée en une page par module (menu des pages). Pour l'essayer comme l'application, lancer la lecture sur l'Accueil : chaque écran s'ouvre d'un toucher (onglets, nom du profil, export, cartes, rubriques), y compris d'un module à l'autre. Pages : Accueil et navigation, Profils et réglages, Découverte et démo, Carnet, Médicaments et prises, Soignants et rendez-vous, Sommeil, Grossesse, Exporter et partager, Système de design (règles 1 à 38).",
+   "text": "7 déc. 2026, demande d'le mainteneur : la maquette est rangée en une page par module (menu des pages). Pour l'essayer comme l'application, lancer la lecture sur l'Accueil : chaque écran s'ouvre d'un toucher (onglets, nom du profil, export, cartes, rubriques), y compris d'un module à l'autre. Pages : Accueil et navigation, Profils et réglages, Découverte et démo, Carnet, Médicaments et prises, Soignants et rendez-vous, Sommeil, Grossesse, Exporter et partager, Système de design (règles 1 à 38).",
    "x": 3290,
    "y": 0,
    "page": "accueil"
@@ -1708,7 +1741,7 @@
    "fill": "teal",
    "size": "m",
    "page": "profils",
-   "text": "15 déc. 2026, demande du mainteneur : rattacher des papiers à un profil (carte Vitale, carte mutuelle…) pour les envoyer vite, à une pharmacie par exemple. Deux chemins : le nom en haut de l'écran › « Envoyer une carte » (deux touchers jusqu'au partage Android), ou Profil › « Cartes et papiers » pour ajouter, ouvrir, renommer, supprimer ou envoyer plusieurs papiers. La photo se prend dans l'app (règle 39) et devient un PDF à taille réelle, prêt à imprimer comme une photocopie recto verso."
+   "text": "15 déc. 2026, demande d'le mainteneur : rattacher des papiers à un profil (carte Vitale, carte mutuelle…) pour les envoyer vite, à une pharmacie par exemple. Deux chemins : le nom en haut de l'écran › « Envoyer une carte » (deux touchers jusqu'au partage Android), ou Profil › « Cartes et papiers » pour ajouter, ouvrir, renommer, supprimer ou envoyer plusieurs papiers. La photo se prend dans l'app (règle 39) et devient un PDF à taille réelle, prêt à imprimer comme une photocopie recto verso."
   },
   "t-bebe-0": {
    "x": 0,
@@ -1962,7 +1995,7 @@
    "fill": "teal",
    "size": "m",
    "page": "profils",
-   "text": "16 déc. 2026, retour du mainteneur : deux cartes du même type (deux cartes mutuelles) portaient le même libellé partout. Désormais un papier peut avoir un nom (la mutuelle, la personne couverte). L'app le demande à l'ajout du deuxième papier d'un type ; il se change par ⋮ › « Renommer ou changer la validité ». Nommé, le papier s'affiche sous ce nom avec son type dessous ; la puce du menu porte la pastille du type. Le PDF envoyé reprend type et nom. Sans nom, le second est numéroté. Règle 39 complétée. Planches touchées : Menu du profil (les deux), Page Profil, Envoyer des papiers."
+   "text": "16 déc. 2026, retour d'le mainteneur : deux cartes du même type (deux cartes mutuelles) portaient le même libellé partout. Désormais un papier peut avoir un nom (la mutuelle, la personne couverte). L'app le demande à l'ajout du deuxième papier d'un type ; il se change par ⋮ › « Renommer ou changer la validité ». Nommé, le papier s'affiche sous ce nom avec son type dessous ; la puce du menu porte la pastille du type. Le PDF envoyé reprend type et nom. Sans nom, le second est numéroté. Règle 39 complétée. Planches touchées : Menu du profil (les deux), Page Profil, Envoyer des papiers."
   },
   "n-avenir": {
    "x": 3320,
@@ -2005,7 +2038,7 @@
    "fill": "teal",
    "size": "m",
    "page": "partage",
-   "text": "16 déc. 2026, demande du mainteneur : sur un profil partagé, tirer vers le bas pour récupérer le contenu, et l'app surveille les mises à jour distantes quand elle est ouverte. Règle 50. Aujourd'hui le code vérifie à l'ouverture du coffre, toutes les 5 minutes et 10 secondes après une saisie, sans rien montrer hors de « Partage du profil ». Proposé : une pastille de fraîcheur sous la date des trois onglets (elle ouvre « Partage du profil ») ; vérification au retour dans l'app, au changement de profil, chaque minute pour le profil affiché, toutes les 5 minutes pour les autres ; jamais en arrière-plan. Une vérification qui ne trouve rien est une seule petite requête (liste du dossier), gratuite pour un dossier du téléphone : batterie et données négligeables. En cas d'échec, les essais s'espacent (1, 2, puis 5 minutes). Tirer vers le bas : indicateur rond du système, sur Accueil, Suivi, Carnet et les listes datées d'un profil partagé. Nouveautés : bandeau teinté qui s'efface après 30 secondes ou au toucher, étiquette « Nouveau » sur l'élément reçu. Hors ligne : ton neutre, rien n'est perdu. Choix de conception à confirmer : la minute, l'étiquette « Nouveau », pas de réglage de fréquence."
+   "text": "16 déc. 2026, demande d'le mainteneur : sur un profil partagé, tirer vers le bas pour récupérer le contenu, et l'app surveille les mises à jour distantes quand elle est ouverte. Règle 50. Aujourd'hui le code vérifie à l'ouverture du coffre, toutes les 5 minutes et 10 secondes après une saisie, sans rien montrer hors de « Partage du profil ». Proposé : une pastille de fraîcheur sous la date des trois onglets (elle ouvre « Partage du profil ») ; vérification au retour dans l'app, au changement de profil, chaque minute pour le profil affiché, toutes les 5 minutes pour les autres ; jamais en arrière-plan. Une vérification qui ne trouve rien est une seule petite requête (liste du dossier), gratuite pour un dossier du téléphone : batterie et données négligeables. En cas d'échec, les essais s'espacent (1, 2, puis 5 minutes). Tirer vers le bas : indicateur rond du système, sur Accueil, Suivi, Carnet et les listes datées d'un profil partagé. Nouveautés : bandeau teinté qui s'efface après 30 secondes ou au toucher, étiquette « Nouveau » sur l'élément reçu. Hors ligne : ton neutre, rien n'est perdu. Choix de conception à confirmer : la minute, l'étiquette « Nouveau », pas de réglage de fréquence."
   },
   "n-partage-4": {
    "x": 1880,
@@ -2014,7 +2047,7 @@
    "fill": "teal",
    "size": "m",
    "page": "partage",
-   "text": "16 déc. 2026, idée du mainteneur : lier sauvegarde et partage, la synchro servant de sauvegarde. Option retenue par le mainteneur (« Oui », 18:07) : sauvegarde continue par profil. Règle 51. Constat : la clé d'un partage n'existe que dans les téléphones ; téléphone perdu = copie illisible. Et le rappel de sauvegarde ignore qu'un profil partagé a déjà une copie ailleurs. Proposé : « Sauvegarde continue » = un partage sans invité, par profil, sur le stockage déjà choisi (Nextcloud, WebDAV ou dossier). Réglages dit profil par profil s'il est protégé. Une « clé de secours » par carnet (QR à enregistrer en PDF, imprimer ou copier dans un coffre de mots de passe) rouvre tous les profils protégés sur un nouveau téléphone ; elle est à refaire quand on protège un profil de plus. La sauvegarde en fichier devient « Copie complète en fichier » : elle seule contient les réglages, les rappels et les fiches du répertoire qu'aucun profil ne cite. Le rappel de l'Accueil ne compte plus que les profils non protégés. Sur un nouveau téléphone : Bienvenue › « J'ai déjà un carnet » › scanner la clé de secours › « Retrouver mon carnet ». À trancher au code : rejoindre un partage dont le profil est déjà sur le téléphone reste refusé ; l'ancien téléphone reste listé jusqu'à ce qu'on le retire."
+   "text": "16 déc. 2026, idée d'le mainteneur : lier sauvegarde et partage, la synchro servant de sauvegarde. Option retenue par le mainteneur (« Oui », 18:07) : sauvegarde continue par profil. Règle 51. Constat : la clé d'un partage n'existe que dans les téléphones ; téléphone perdu = copie illisible. Et le rappel de sauvegarde ignore qu'un profil partagé a déjà une copie ailleurs. Proposé : « Sauvegarde continue » = un partage sans invité, par profil, sur le stockage déjà choisi (Nextcloud, WebDAV ou dossier). Réglages dit profil par profil s'il est protégé. Une « clé de secours » par carnet (QR à enregistrer en PDF, imprimer ou copier dans un coffre de mots de passe) rouvre tous les profils protégés sur un nouveau téléphone ; elle est à refaire quand on protège un profil de plus. La sauvegarde en fichier devient « Copie complète en fichier » : elle seule contient les réglages, les rappels et les fiches du répertoire qu'aucun profil ne cite. Le rappel de l'Accueil ne compte plus que les profils non protégés. Sur un nouveau téléphone : Bienvenue › « J'ai déjà un carnet » › scanner la clé de secours › « Retrouver mon carnet ». À trancher au code : rejoindre un partage dont le profil est déjà sur le téléphone reste refusé ; l'ancien téléphone reste listé jusqu'à ce qu'on le retire."
   },
   "t-partage-5": {
    "x": 0,
@@ -2031,7 +2064,7 @@
    "fill": "teal",
    "size": "m",
    "page": "partage",
-   "text": "16 déc. 2026, 18:07, demandes du mainteneur. 1) Afficher qui a réalisé l'enregistrement, avec un historique des modifications (« git ? »). Règle 52. Pas de git : le journal d'opérations du partage est déjà un historique signé par téléphone ; il suffit de le garder au lieu de le jeter après fusion. Auteur = nom du téléphone (« Vous » sur le sien). Trois endroits : sous le bandeau d'un élément, la page « Modifications » (versions, valeur d'avant barrée, « Revenir à cette version »), et « Activité du profil » dans « Partage du profil ». Choix de conception à confirmer : historique gardé sans limite de durée pour le texte, pas pour les documents supprimés ; pas de couleur par personne ; l'auteur n'apparaît pas dans les listes, sauf « Nouveau ». 2) Stockage : un dossier chiffré de type archive plutôt que des sous-dossiers, pour ne pas remplir « Récents » de Nextcloud. Aucun écran ne change. Proposé (choix sur la carte du fil) : par profil, un fichier par téléphone (son journal, réécrit à chaque envoi), une archive commune (l'état complet et les documents, refaite de temps en temps), soit 3 fichiers pour deux téléphones au lieu d'un fichier par envoi et par document. Une archive unique pour tout obligerait à tout renvoyer, PDF compris, à chaque saisie, et deux téléphones qui écrivent en même temps s'écraseraient."
+   "text": "16 déc. 2026, 18:07, demandes d'le mainteneur. 1) Afficher qui a réalisé l'enregistrement, avec un historique des modifications (« git ? »). Règle 52. Pas de git : le journal d'opérations du partage est déjà un historique signé par téléphone ; il suffit de le garder au lieu de le jeter après fusion. Auteur = nom du téléphone (« Vous » sur le sien). Trois endroits : sous le bandeau d'un élément, la page « Modifications » (versions, valeur d'avant barrée, « Revenir à cette version »), et « Activité du profil » dans « Partage du profil ». Choix de conception à confirmer : historique gardé sans limite de durée pour le texte, pas pour les documents supprimés ; pas de couleur par personne ; l'auteur n'apparaît pas dans les listes, sauf « Nouveau ». 2) Stockage : un dossier chiffré de type archive plutôt que des sous-dossiers, pour ne pas remplir « Récents » de Nextcloud. Aucun écran ne change. Proposé (choix sur la carte du fil) : par profil, un fichier par téléphone (son journal, réécrit à chaque envoi), une archive commune (l'état complet et les documents, refaite de temps en temps), soit 3 fichiers pour deux téléphones au lieu d'un fichier par envoi et par document. Une archive unique pour tout obligerait à tout renvoyer, PDF compris, à chaque saisie, et deux téléphones qui écrivent en même temps s'écraseraient."
   },
   "t-bebe-1": {
    "x": 0,
@@ -2058,6 +2091,23 @@
    "size": "m",
    "page": "accueil",
    "text": "16 déc. 2026, revue complète de l'app.\n\nB3, verrouillage du téléphone : la clé du carnet dépend du code, du schéma ou de l'empreinte du téléphone. Si on le retire, Android efface la clé et le carnet ne s'ouvre plus. Les Réglages le disent sur la ligne « Verrouillage du téléphone », et l'écran « clé du carnet effacée » mène à la restauration d'une sauvegarde ou à la clé de secours (règle 51).\n\nB17, humeur en un toucher : la confirmation de l'Accueil porte « Annuler » (règle 17), et toucher un autre visage juste après remplace la note. « Ajouter des détails » devient « Détails » pour tenir sur la ligne.\n\nChoix du designer, à confirmer : le mot « Détails », et le texte de la ligne des Réglages."
+  },
+  "t-demo-1": {
+   "x": 0,
+   "y": 1751,
+   "text": "Premier lancement : votre carnet",
+   "kind": "title1",
+   "maxW": 1330,
+   "page": "demo"
+  },
+  "n-demo-premier": {
+   "x": 1410,
+   "y": 2051,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "demo",
+   "text": "16 déc. 2026, 18:40, demande d'le mainteneur : au premier lancement, proposer la création de profil, la restauration d'une sauvegarde, mais aussi la synchro d'un profil. Règle 53. Aujourd'hui l'étape « Créez votre profil » de la présentation offre « Créer mon profil » et « Restaurer une sauvegarde » ; rejoindre un partage oblige à créer d'abord un profil, puis à passer par Réglages. Proposé : l'étape devient « Votre carnet », avec trois entrées. « Restaurer » ouvre une feuille : un fichier de copie complète, ou la clé de secours (« Retrouver mon carnet », page Partage). « Rejoindre » ouvre le scanner puis « Rejoindre un partage » (page Partage), et arrive sur « Léo est sur ce téléphone ». Choix de conception à confirmer : « Créer » reste le geste mis en avant ; la clé de secours est rangée sous « Restaurer » plutôt qu'en quatrième entrée ; après avoir rejoint, créer son propre profil est proposé mais pas imposé, les étapes Rappels et Health Connect de la présentation suivent seulement si un profil à soi existe."
   }
  },
  "designSystems": []
