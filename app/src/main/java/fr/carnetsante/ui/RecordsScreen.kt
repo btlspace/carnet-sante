@@ -313,6 +313,17 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
         AnalyteScreen(HealthData.analyteLabel(analyte!!, series), series, ui, vm, onBack = { analyte = null })
         return
     }
+    // Mockup board Traitements: one illustrated card per treatment in progress, today's intakes and the stock put forward.
+    if (category == Category.TREATMENT) {
+        TreatmentsScreen(ui, vm, onBack, onAdd) { detailId = it.id }
+        detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
+        editing?.let { e ->
+            // An intake opened from a dose keeps its own form, with its time.
+            if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            else VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications)
+        }
+        return
+    }
     var query by rememberSaveable(category) { mutableStateOf("") }
     var sort by rememberSaveable(category) { mutableStateOf(HealthData.RecordSort.RECENT) }
     var practitioner by rememberSaveable(category) { mutableStateOf<String?>(null) }

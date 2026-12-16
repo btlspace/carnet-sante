@@ -197,19 +197,19 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         }
         IconButton(onClick = { editing = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier la fiche") }
     }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            IconBadge(card.kind.icon, card.kind.tone(), 52.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(card.name, style = MaterialTheme.typography.headlineMedium)
-                val sub = when (card.kind) {
-                    DirectoryKind.PRACTITIONER -> listOf(item?.specialty.orEmpty(), item?.organization.orEmpty())
-                    DirectoryKind.ORGANIZATION -> listOf(item?.organizationType.orEmpty())
-                    DirectoryKind.MEDICATION -> listOf(MedicationPage.describe(card).replaceFirstChar { it.uppercaseChar() })
-                }.filter { it.isNotBlank() }.joinToString(" · ")
-                if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (item != null && item.aliases.isNotEmpty()) Text("Aussi écrit : ${item.aliases.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        // Mockup boards FicheSoignant and Medicament: a tinted band carries the kind, the name and its facts as white pills.
+        val (currentNow, _) = if (card.kind == DirectoryKind.MEDICATION) MedicationPage.treatments(card) else (emptyList<Entry>() to emptyList<Entry>())
+        val chips = when (card.kind) {
+            DirectoryKind.PRACTITIONER -> listOf(card.kind.icon to item?.specialty.orEmpty(), Icons.Outlined.Business to item?.organization.orEmpty())
+            DirectoryKind.ORGANIZATION -> listOf(card.kind.icon to item?.organizationType.orEmpty())
+            // Form and route together (« Comprimés · voie orale »): the route is shown here only, not on each treatment.
+            DirectoryKind.MEDICATION -> listOf(formGlyph(item?.form.orEmpty()) to MedicationPage.describe(card).replaceFirstChar { it.uppercaseChar() },
+                Icons.Outlined.Person to currentNow.firstOrNull()?.practitioner.orEmpty())
+        }.filter { it.second.isNotBlank() }
+        DetailBand(if (card.kind == DirectoryKind.MEDICATION) formGlyph(item?.form.orEmpty()) else card.kind.icon, card.kind.tone(), card.kind.label(card.animal), card.name, chips,
+            // « En cours » only when a treatment is really taken: a suspended one says so further down, with its pause.
+            current = card.kind == DirectoryKind.MEDICATION && currentNow.any { Clinical.details(it)["status"] != "on-hold" })
+        if (item != null && item.aliases.isNotEmpty()) Text("Aussi écrit : ${item.aliases.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (card.kind != DirectoryKind.MEDICATION) {
             val phone = item?.phone.orEmpty(); val email = item?.email.orEmpty(); val address = item?.address.orEmpty(); val website = item?.website.orEmpty()
             val open = { link: String, missing: String -> openOrSay(context, uri, link, missing) }
@@ -229,17 +229,23 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                 repeat(4 - quick.size) { Spacer(Modifier.weight(1f)) }
             }
             val lines = listOfNotNull(
-                phone.takeIf { it.isNotBlank() }?.let { Coordinate("Téléphone", it, Icons.Outlined.Call, call) },
-                email.takeIf { it.isNotBlank() }?.let { Coordinate("E-mail", it, null, write) },
-                address.takeIf { it.isNotBlank() }?.let { Coordinate("Adresse", it, null, route) },
-                website.takeIf { it.isNotBlank() }?.let { Coordinate(if (site == "Site") "Site internet" else "Prise de rendez-vous", Directory.displayLink(it), Icons.AutoMirrored.Outlined.OpenInNew, visit) },
+                phone.takeIf { it.isNotBlank() }?.let { Coordinate("Téléphone", it, null, call, Icons.Outlined.Call) },
+                email.takeIf { it.isNotBlank() }?.let { Coordinate("E-mail", it, null, write, Icons.Outlined.Email) },
+                address.takeIf { it.isNotBlank() }?.let { Coordinate("Adresse", it, null, route, Icons.Outlined.Place) },
+                website.takeIf { it.isNotBlank() }?.let { Coordinate(if (site == "Site") "Site internet" else "Prise de rendez-vous", Directory.displayLink(it), Icons.AutoMirrored.Outlined.OpenInNew, visit, Icons.Outlined.EventAvailable) },
             )
+            // « Prochain rendez-vous » (board FicheSoignant): the next appointment that names this card, with its date block.
+            val ids = card.entries.map { it.id }.toSet()
+            val next = remember(ui.snapshot, card) { Appointments.upcoming(ui.snapshot, ui.selectedProfile, today, ZoneId.systemDefault()).firstOrNull { it.id in ids } }
+            next?.let { a -> Section("Prochain rendez-vous") { AppointmentRow(a, today) { detailId = a.id } } }
             if (lines.isEmpty() && item?.notes.isNullOrBlank()) CompleteCard(card.kind, ui.busy) { editing = true }
             if (lines.isNotEmpty()) Section("Coordonnées") {
                 lines.forEachIndexed { index, line ->
                     if (index > 0) RowDivider()
                     val icon = line.icon
+                    val tint = card.kind.tone()
                     ListRow(line.text, overline = line.label, strong = false, onClick = line.open, chevron = false,
+                        leading = line.leading?.let { l -> { IconBadge(l, tint.copy(vivid = tint.container, onVivid = tint.content), 36.dp) } },
                         trailing = if (icon != null) { { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) } } else null)
                 }
                 RowDivider()
@@ -279,6 +285,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                         val pace = stock.perDay?.let { "${Directory.quantity(it, item?.form.orEmpty())} par jour" }
                         Text(listOfNotNull(left, pace).joinToString(" · ").ifBlank { "Rythme inconnu : indiquez la dose (par exemple 1 comprimé) et la fréquence du traitement en cours pour estimer les jours restants." },
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        StockGauge(stock)
                         Text("Compté le ${Dates.display(stock.counted, short = true)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (stock.estimatedDays > 0) Text("Estimé d'après le traitement en cours pour ${stock.estimatedDays} jour${if (stock.estimatedDays > 1) "s" else ""} sans prise notée.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -418,17 +425,18 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
 }
 
 /** A coordinate of a card: its row opens it (call, e-mail, map, website), [icon] marks the main ones. */
-private data class Coordinate(val label: String, val text: String, val icon: ImageVector?, val open: () -> Unit)
+private data class Coordinate(val label: String, val text: String, val icon: ImageVector?, val open: () -> Unit, val leading: ImageVector? = null)
 
 /** A round quick action of a practitioner's or a facility's card, its label below (maquette « Fiche d'un soignant »). */
 @Composable private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     // The whole column is one button, read by its label.
     Column(modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(56.dp)) {
+        // Solid round actions (board FicheSoignant): the green of actions, a white glyph.
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(56.dp)) {
             Box(contentAlignment = Alignment.Center) { Icon(icon, null) }
         }
-        MiddleText(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
+        MiddleText(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 
@@ -520,7 +528,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
 }
 
 /** A count of what is left ([refill] false) or a new box ([refill] true). */
-@Composable private fun StockDialog(refill: Boolean, form: String, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
+@Composable internal fun StockDialog(refill: Boolean, form: String, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
     var text by remember { mutableStateOf("") }
     val value = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 && it <= 100000 }
     val unit = Directory.forms.find { it.code == form }?.label?.lowercase() ?: "unités"

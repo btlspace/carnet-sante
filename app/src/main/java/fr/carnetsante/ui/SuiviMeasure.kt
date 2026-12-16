@@ -228,7 +228,14 @@ private fun countLine(type: String, n: Int, period: String): String? {
 @Composable private fun GenericHero(type: String, unit: String, all: List<Entry>, inWindow: List<Entry>, today: LocalDate, zone: ZoneId, tone: Tone, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     val last = all.firstOrNull()
     val shownUnit = MeasureUnits.unit(type, unit)
-    DetailHero(icon, tone, last?.let { when_(it, today, zone) }, last?.let { HealthData.summary(it).removeSuffix(" $shownUnit") } ?: "Aucune mesure", if (last != null) shownUnit else "") {
+    // The value in the app's unit, as on the chart; a reading in a unit that does not convert keeps its own summary, without a second unit.
+    val converted = last?.let { HealthData.values(it).singleOrNull() }
+    val heroValue = when {
+        last == null -> "Aucune mesure"
+        converted != null -> HealthData.display(type, converted, unit, bare = true, decimals = 1)
+        else -> HealthData.summary(last)
+    }
+    DetailHero(icon, tone, last?.let { when_(it, today, zone) }, heroValue, if (converted != null) shownUnit else "") {
         val points = HealthData.chartPoints(inWindow, zone)
         if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else {
