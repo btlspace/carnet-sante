@@ -207,7 +207,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                 Icons.Outlined.Person to currentNow.firstOrNull()?.practitioner.orEmpty())
         }.filter { it.second.isNotBlank() }
         DetailBand(if (card.kind == DirectoryKind.MEDICATION) formGlyph(item?.form.orEmpty()) else card.kind.icon, card.kind.tone(), card.kind.label(card.animal), card.name, chips,
-            current = card.kind == DirectoryKind.MEDICATION && currentNow.isNotEmpty())
+            // « En cours » only when a treatment is really taken: a suspended one says so further down, with its pause.
+            current = card.kind == DirectoryKind.MEDICATION && currentNow.any { Clinical.details(it)["status"] != "on-hold" })
         if (item != null && item.aliases.isNotEmpty()) Text("Aussi écrit : ${item.aliases.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (card.kind != DirectoryKind.MEDICATION) {
             val phone = item?.phone.orEmpty(); val email = item?.email.orEmpty(); val address = item?.address.orEmpty(); val website = item?.website.orEmpty()
