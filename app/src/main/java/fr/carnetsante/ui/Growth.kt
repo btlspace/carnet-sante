@@ -76,6 +76,8 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
     val references = birth != null && female != null && last != null && last.months <= WhoGrowth.MAX_MONTHS
     val lastZone = if (references && last != null) WhoGrowth.z(measure, female!!, last.months, last.value)?.let(WhoGrowth::zone) else null
     val listState = rememberLazyListState()
+    // « Voir les N autres mesures » (B20): open until the measure or the readings change.
+    var allRows by remember(shown, points.size) { mutableStateOf(false) }
     fun shownValue(v: Double) = HealthData.display(shown, v, bare = true, decimals = if (shown == "Weight") 2 else 1)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -107,11 +109,9 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
                     }
                 }
                 item("list-label") { SectionLabel(if (shown == "Weight") "Pesées" else "Mesures") }
-                item("list") {
-                    if (points.isEmpty()) CarnetCard { Text("Aucune mesure pour l'instant.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
-                    else DatedListCard(points.reversed(), 6, { n -> "Voir les $n autres mesures" }) { p ->
-                        DatedRow(Dates.display(p.day.toString()).substringBefore(" ·"), birth?.let { babyAge(it, p.day) }.orEmpty(), "${shownValue(p.value)} $unit", onClick = { detailId = p.entry.id })
-                    }
+                if (points.isEmpty()) item("list") { CarnetCard { Text("Aucune mesure pour l'instant.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) } }
+                else datedListCard("list", points.reversed(), 6, allRows, { allRows = true }, { n -> "Voir les $n autres mesures" }) { p ->
+                    DatedRow(Dates.display(p.day.toString()).substringBefore(" ·"), birth?.let { babyAge(it, p.day) }.orEmpty(), "${shownValue(p.value)} $unit", onClick = { detailId = p.entry.id })
                 }
                 item("note") {
                     DetailFootnote("Repères : normes de croissance de l'OMS ${when (female) { true -> "pour les filles "; false -> "pour les garçons "; null -> "" }}de 0 à 2 ans. Tout est calculé sur le téléphone. La courbe ne remplace pas l'avis du médecin.")

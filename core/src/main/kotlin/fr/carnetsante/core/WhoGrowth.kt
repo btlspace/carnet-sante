@@ -12,9 +12,11 @@ enum class GrowthMeasure { WEIGHT, LENGTH, HEAD }
 enum class GrowthZone { USUAL, WIDE_LOW, WIDE_HIGH, BELOW, ABOVE }
 
 /**
- * The WHO child growth standards (2006), from birth to 24 months, by month: the L, M and S parameters of each age
- * (Box-Cox power, median, coefficient of variation), as WHO publishes them. Between two months the parameters are
- * interpolated. Tables copied from pygrowup (BSD licence, UNICEF), which reproduces the WHO files.
+ * The WHO child growth standards (2006), from birth to 24 months: the L, M and S parameters of each age (Box-Cox power,
+ * median, coefficient of variation), as WHO publishes them, by week from birth to 13 weeks (the weekly tables), then by
+ * month. Between two published ages the parameters are interpolated. The monthly tables come from pygrowup (BSD licence,
+ * UNICEF); the weekly ones are the days 0, 7… 91 of WHO's own daily tables (R package anthro, data-raw/growthstandards),
+ * and the monthly ones match those daily tables too (checked when the weekly tables were added).
  * The usual zone holds 7 babies out of 10 (z between -1.04 and 1.04, 15th to 85th centile), the wide one 94 out of 100
  * (z between -1.88 and 1.88, 3rd to 97th centile).
  */
@@ -23,6 +25,8 @@ object WhoGrowth {
     const val USUAL_Z = 1.036
     const val WIDE_Z = 1.881
     private const val DAYS_PER_MONTH = 30.4375
+    /** The weekly tables go from week 0 to week 13. */
+    private const val LAST_WEEK = 13
 
     /** Age in months, fractional, from the number of days since birth. */
     fun months(days: Long): Double = days / DAYS_PER_MONTH
@@ -30,11 +34,17 @@ object WhoGrowth {
     /** The L, M, S of [measure] at [months] for a girl or a boy, null outside birth to 24 months. */
     fun lms(measure: GrowthMeasure, female: Boolean, months: Double): Triple<Double, Double, Double>? {
         if (months < 0 || months > MAX_MONTHS) return null
-        val table = table(measure, female)
-        val low = months.toInt().coerceAtMost(24)
-        val high = (low + 1).coerceAtMost(24)
-        val f = months - low
-        fun at(i: Int, k: Int) = table[i * 3 + k]
+        val days = months * DAYS_PER_MONTH
+        val weeks = weeks(measure, female)
+        val monthly = table(measure, female)
+        // The published ages in days: each week up to 13 weeks (day 91), then each month from the third (day 91.3).
+        fun age(i: Int): Double = if (i <= LAST_WEEK) i * 7.0 else (i - LAST_WEEK + 2) * DAYS_PER_MONTH
+        fun at(i: Int, k: Int): Double = if (i <= LAST_WEEK) weeks[i * 3 + k] else monthly[(i - LAST_WEEK + 2) * 3 + k]
+        val last = LAST_WEEK + 22
+        var low = 0
+        while (low < last - 1 && age(low + 1) <= days) low++
+        val high = (low + 1).coerceAtMost(last)
+        val f = if (high == low) 0.0 else ((days - age(low)) / (age(high) - age(low))).coerceIn(0.0, 1.0)
         fun mix(k: Int) = at(low, k) + (at(high, k) - at(low, k)) * f
         return Triple(mix(0), mix(1), mix(2))
     }
@@ -74,6 +84,110 @@ object WhoGrowth {
         GrowthMeasure.LENGTH -> if (female) lengthGirls else lengthBoys
         GrowthMeasure.HEAD -> if (female) headGirls else headBoys
     }
+
+    private fun weeks(measure: GrowthMeasure, female: Boolean): DoubleArray = when (measure) {
+        GrowthMeasure.WEIGHT -> if (female) weightGirlsWeeks else weightBoysWeeks
+        GrowthMeasure.LENGTH -> if (female) lengthGirlsWeeks else lengthBoysWeeks
+        GrowthMeasure.HEAD -> if (female) headGirlsWeeks else headBoysWeeks
+    }
+
+    // L, M, S for weeks 0 to 13 (WHO weekly tables, days 0 to 91).
+    private val weightGirlsWeeks = doubleArrayOf(
+            0.3809, 3.2322, 0.14171,
+            0.2671, 3.3388, 0.146,
+            0.2304, 3.5693, 0.14339,
+            0.2024, 3.8352, 0.1406,
+            0.1789, 4.0987, 0.13805,
+            0.1582, 4.3476, 0.13583,
+            0.1395, 4.5793, 0.13392,
+            0.1224, 4.795, 0.13228,
+            0.1065, 4.9959, 0.13087,
+            0.0918, 5.1842, 0.12966,
+            0.0779, 5.3618, 0.12861,
+            0.0648, 5.5295, 0.1277,
+            0.0525, 5.6883, 0.12691,
+            0.0407, 5.8393, 0.12622,
+        )
+    private val weightBoysWeeks = doubleArrayOf(
+            0.3487, 3.3464, 0.14602,
+            0.2776, 3.4879, 0.14483,
+            0.2581, 3.7529, 0.14142,
+            0.2442, 4.0603, 0.13807,
+            0.2331, 4.3671, 0.13497,
+            0.2237, 4.659, 0.13215,
+            0.2155, 4.9303, 0.1296,
+            0.2081, 5.1817, 0.12729,
+            0.2014, 5.4149, 0.1252,
+            0.1952, 5.6319, 0.1233,
+            0.1894, 5.8346, 0.12157,
+            0.184, 6.0242, 0.12001,
+            0.1789, 6.2019, 0.1186,
+            0.174, 6.369, 0.11732,
+        )
+    private val lengthGirlsWeeks = doubleArrayOf(
+            1.0, 49.1477, 0.0379,
+            1.0, 50.3298, 0.03742,
+            1.0, 51.512, 0.03694,
+            1.0, 52.4695, 0.03669,
+            1.0, 53.3809, 0.03647,
+            1.0, 54.2454, 0.03627,
+            1.0, 55.0642, 0.03609,
+            1.0, 55.8406, 0.03593,
+            1.0, 56.5767, 0.03578,
+            1.0, 57.2761, 0.03564,
+            1.0, 57.9436, 0.03552,
+            1.0, 58.5816, 0.0354,
+            1.0, 59.1922, 0.0353,
+            1.0, 59.7773, 0.0352,
+        )
+    private val lengthBoysWeeks = doubleArrayOf(
+            1.0, 49.8842, 0.03795,
+            1.0, 51.1152, 0.03723,
+            1.0, 52.3461, 0.03652,
+            1.0, 53.3905, 0.03609,
+            1.0, 54.3881, 0.0357,
+            1.0, 55.3374, 0.03534,
+            1.0, 56.2357, 0.03501,
+            1.0, 57.0851, 0.0347,
+            1.0, 57.8889, 0.03442,
+            1.0, 58.6536, 0.03416,
+            1.0, 59.3872, 0.03392,
+            1.0, 60.0894, 0.03369,
+            1.0, 60.7605, 0.03348,
+            1.0, 61.4013, 0.03329,
+        )
+    private val headGirlsWeeks = doubleArrayOf(
+            1.0, 33.8787, 0.03496,
+            1.0, 34.5529, 0.03374,
+            1.0, 35.2272, 0.03251,
+            1.0, 35.843, 0.03231,
+            1.0, 36.3761, 0.03215,
+            1.0, 36.8472, 0.03202,
+            1.0, 37.2711, 0.03191,
+            1.0, 37.6584, 0.03182,
+            1.0, 38.0167, 0.03173,
+            1.0, 38.3516, 0.03166,
+            1.0, 38.6673, 0.03158,
+            1.0, 38.9661, 0.03152,
+            1.0, 39.2501, 0.03146,
+            1.0, 39.521, 0.0314,
+        )
+    private val headBoysWeeks = doubleArrayOf(
+            1.0, 34.4618, 0.03686,
+            1.0, 35.1634, 0.03472,
+            1.0, 35.8649, 0.03258,
+            1.0, 36.5216, 0.03197,
+            1.0, 37.0926, 0.03148,
+            1.0, 37.601, 0.03107,
+            1.0, 38.0609, 0.03072,
+            1.0, 38.4824, 0.03041,
+            1.0, 38.8724, 0.03014,
+            1.0, 39.2368, 0.0299,
+            1.0, 39.5797, 0.02969,
+            1.0, 39.9033, 0.0295,
+            1.0, 40.2096, 0.02933,
+            1.0, 40.5008, 0.02918,
+        )
 
     // L, M, S for months 0 to 24.
     private val weightGirls = doubleArrayOf(

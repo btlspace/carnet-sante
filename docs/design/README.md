@@ -19,7 +19,7 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bé
 | [Grossesse](pages/grossesse.png) | Accueil pendant une grossesse, suivi, étapes, saisie |
 | [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, saisie d'une tétée, d'un biberon et d'une couche, onglet Suivi du bébé, pages Repas et Couches, courbes de croissance (poids, taille, tour de tête) |
 | [Exporter et partager](pages/export.png) | Page Exporter, résumé de santé (options et PDF), QR code |
-| [Partage d'un profil](pages/partage.png) | Partage d'un profil entre deux téléphones : stockage, invitation par QR code, état du partage, conflits |
+| [Partage d'un profil](pages/partage.png) | Partage d'un profil entre deux téléphones : stockage, invitation par QR code, état du partage, conflits ; rester à jour (pastille de fraîcheur, tirer pour rafraîchir, nouveautés reçues, hors ligne) ; la synchro comme sauvegarde (protection par profil, clé de secours, retrouver son carnet) ; qui a fait quoi (auteur, modifications d'un élément, activité du profil) |
 | [Système de design](pages/systeme.png) | Couleurs, typographie, composants et règles numérotées |
 
 Certaines pages montrent des écrans encore en cours de développement (par exemple le partage d'un profil, ou les corrections de la revue du 16 décembre 2026 : Accueil réordonné, feuille « Ajouter » unique, « Enregistrer » en bas des formulaires, états vides, saisie d'une mesure, pages de détail du Suivi, fiches du Carnet, états d'erreur, courbes de croissance) : la maquette précède le code.

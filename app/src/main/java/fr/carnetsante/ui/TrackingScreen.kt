@@ -108,12 +108,12 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             SeriesScreen(HealthData.label(page), measures.firstOrNull { it.type == page }?.unit.orEmpty(), list, ui, vm, onBack = { opened = null },
                 icon = measureIcon(page), tone = measureTone(page), measureType = page)
         }
-        else -> Box(Modifier.fillMaxSize()) {
+        else -> ShareRefresh(ui, vm, Modifier.fillMaxSize()) {
           // The export sits in the shell's bar and « Ajouter » floats at the bottom: no row of icons under the bar.
           TabBarActions { IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter") } }
           // The bottom padding leaves the last card clear of the « Ajouter » button.
           LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item("title") { TabBand(bleed = 20.dp, top = 8.dp) { ScreenTitle("Suivi", "Ce qui évolue dans le temps") } }
+            item("title") { TabBand(bleed = 20.dp, top = 8.dp) { ScreenTitle("Suivi", "Ce qui évolue dans le temps"); ShareFreshChip(ui) } }
             item("daily") { SectionLabel("Au quotidien") }
             if (showMood) item("mood") { MoodTrendCard(moods, today, zone, onNote = { if (!ui.busy) newMood = true }) { opened = "mood" } }
             if (showSleep) item("sleep") { SleepTrendCard(night, sleepPoints, onNote = { if (!ui.busy) sleepNote = true }) { opened = "sleep" } }

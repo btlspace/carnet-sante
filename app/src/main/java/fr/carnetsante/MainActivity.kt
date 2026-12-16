@@ -29,6 +29,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import fr.carnetsante.quick.EXTRA_ENTRY
 import fr.carnetsante.quick.QuickAction
+import fr.carnetsante.reminders.Alarms
 import fr.carnetsante.reminders.ACTION_OPEN_REMINDER
 import fr.carnetsante.reminders.ReminderNotifications
 import fr.carnetsante.reminders.ReminderReceiver
@@ -90,8 +91,8 @@ class MainActivity : FragmentActivity() {
         val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (savedInstanceState == null && !replayed) { handleShare(intent); handleReminder(intent); handleQuick(intent) }
         ReminderNotifications.ensureChannel(this)
-        // Also after a force stop, which cancels every alarm.
-        lifecycleScope.launch(Dispatchers.IO) { vm.scheduler.apply() }
+        // Also after a force stop, which cancels every alarm: the reminders, and the stock and vaccine alerts (B7).
+        lifecycleScope.launch(Dispatchers.IO) { Alarms.restore(applicationContext) }
         setContent {
             val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
             CarnetTheme(theme) {
@@ -223,6 +224,8 @@ class MainActivity : FragmentActivity() {
             backgroundAt = SystemClock.elapsedRealtime(); graceMillis = grace
             if (graceMillis == 0L) lockNow() else lockHandler.postDelayed(lockRunnable, graceMillis)
         }
+        // Rule 50: no scheduled profile sync while the app is not in front.
+        if (!isChangingConfigurations) vm.stopped()
         super.onStop()
     }
     override fun onDestroy() {

@@ -79,6 +79,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     var settingsPage by rememberSaveable { mutableStateOf(false) }
     // Réglages opened on « Partage du profil » (the shared line of the profile menu).
     var shareStart by rememberSaveable { mutableStateOf(false) }
+    // « Voir » of the banner « nouveautés reçues » (rule 50): the Carnet tab opens on its Historique.
+    var historyRequested by rememberSaveable { mutableStateOf(false) }
     val page = profilePage || settingsPage
     // The search replaces the tab's content and turns the bar into its field.
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -186,7 +188,12 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 forms, QuickIntakes.list(ui.snapshot, ui.selectedProfile, java.time.LocalDate.now()))
         }
         val adultSince = remember(ui.snapshot.profiles, ui.selectedProfile) { adultSince(ui.snapshot, ui.selectedProfile) }
-        CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince) { Box(Modifier.padding(padding).fillMaxSize()) {
+        val fresh = remember(ui.shareFresh, ui.selectedProfile, ui.snapshot) { ui.shareFresh[ui.selectedProfile]?.entries(ui.snapshot).orEmpty() }
+        val shareNav = remember {
+            ShareNav(openShare = { profileSheet = false; searching = false; profilePage = false; shareStart = true; settingsPage = true },
+                openHistory = { searching = false; historyRequested = true; tab = ShellTabs.RECORD })
+        }
+        CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince, LocalShareNav provides shareNav, LocalFreshEntries provides fresh) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false }, onSystemFlow = onSystemFlow, openShare = shareStart)
             else if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
@@ -209,7 +216,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                             onConnectHealth = { settingsPage = true })
                         ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null },
                             onPick = pick, onConnectHealth = { settingsPage = true })
-                        else -> RecordsScreen(ui, vm, pick, onAllowNotifications)
+                        else -> RecordsScreen(ui, vm, pick, onAllowNotifications, showHistory = historyRequested, onHistoryShown = { historyRequested = false })
                     }
                 } }
             }

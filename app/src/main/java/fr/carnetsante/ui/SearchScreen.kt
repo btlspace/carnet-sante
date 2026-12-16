@@ -21,9 +21,12 @@ import fr.carnetsante.core.*
     var category by rememberDraft { mutableStateOf<Category?>(null) }
     var detailId by rememberDraft { mutableStateOf<String?>(null) }
     var editing by rememberDraft { mutableStateOf<Entry?>(null) }
-    val results = ui.snapshot.select(Selection(ui.selectedProfile, category, query = query)).filter { HealthData.isRecord(it) }
+    // B20: each record's text is normalised once per change of the carnet, then each letter typed only compares words.
+    val index = remember(ui.snapshot.entries, ui.selectedProfile) { SearchIndex(ui.snapshot, ui.selectedProfile) { HealthData.isRecord(it) } }
+    val results = remember(index, category, query) { index.find(category, query) }
+    val linkCounts = remember(ui.snapshot.links) { ui.snapshot.links.groupingBy { it.entryId }.eachCount() }
     val today = rememberToday()
-    val available = HealthData.recordCategories.filter { c -> ui.snapshot.entries.any { it.profileId == ui.selectedProfile && it.active && it.category == c } }
+    val available = remember(ui.snapshot.entries, ui.selectedProfile) { HealthData.recordCategories.filter { c -> ui.snapshot.entries.any { it.profileId == ui.selectedProfile && it.active && it.category == c } } }
     Column(Modifier.fillMaxSize()) {
         SearchHeader(query, { query = it }, onBack)
         if (available.size > 1) SlidingRow(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
@@ -34,7 +37,7 @@ import fr.carnetsante.core.*
             // Rule 49: the appointments still to come are found too, but in their own group on top, soonest first.
             val (upcoming, past) = Appointments.splitUpcoming(results, today, java.time.ZoneId.systemDefault())
             if (upcoming.isNotEmpty()) item("upcoming") { UpcomingGroup(upcoming, today) { detailId = it.id } }
-            items(past, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
+            items(past, key = { it.id }) { e -> EntryCard(e, linkCounts[e.id] ?: 0) { detailId = e.id } }
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }

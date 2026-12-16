@@ -78,6 +78,8 @@ private fun subtitleOf(ui: UiState, line: String?): String? =
     val last30 = remember(byDay, today) { byDay.keys.count { it != null && !it.isBefore(today.minusDays(29)) && !it.isAfter(today) } }
     val noted = byDay[today]?.firstOrNull()
     val listState = rememberLazyListState()
+    // « Voir toutes les notes » (B20): open until the period or the notes change.
+    var allNotes by remember(window, inWindow.size) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         SubHeader("Humeur", onBack, subtitle = subtitleOf(ui, if (moods.isEmpty()) null else "notée $last30 jour${if (last30 > 1) "s" else ""} sur 30"))
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -121,14 +123,12 @@ private fun subtitleOf(ui: UiState, line: String?): String? =
             }
             if (inWindow.isNotEmpty()) {
                 item("notes-label") { SectionLabel("Notes") }
-                item("notes") {
-                    DatedListCard(inWindow, 4, { "Voir toutes les notes" }) { e ->
-                        val level = Journal.level(e) ?: 3
-                        val day = Periods.localDay(e.date, zone)
-                        ListRow(listOfNotNull(day?.let { relativeDay(it, today) }, JournalData.levelLabel(level).ifBlank { null }).joinToString(" · "),
-                            supporting = e.notes.ifBlank { null }, onClick = { onOpen(e.id) }, chevron = false,
-                            leading = { IconBadge(moodIcon(level), moodTone(level)) })
-                    }
+                datedListCard("notes", inWindow, 4, allNotes, { allNotes = true }, { "Voir toutes les notes" }) { e ->
+                    val level = Journal.level(e) ?: 3
+                    val day = Periods.localDay(e.date, zone)
+                    ListRow(listOfNotNull(day?.let { relativeDay(it, today) }, JournalData.levelLabel(level).ifBlank { null }).joinToString(" · "),
+                        supporting = e.notes.ifBlank { null }, onClick = { onOpen(e.id) }, chevron = false,
+                        leading = { IconBadge(moodIcon(level), moodTone(level)) })
                 }
             }
             if (moods.isEmpty()) item("empty") { DetailFootnote("Choisissez un visage pour noter votre humeur du jour. Les ressentis et une note s'ajoutent ensuite, si vous le souhaitez.") }

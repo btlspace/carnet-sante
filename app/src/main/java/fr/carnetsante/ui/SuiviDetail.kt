@@ -2,6 +2,14 @@ package fr.carnetsante.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -182,19 +190,74 @@ data class Bar(val value: Double, val label: String, val above: String = "", val
     }
 }
 
-/** A dated list in one card, [limit] rows first, then « Voir les N autres … » which shows them all. */
-@Composable fun <T> DatedListCard(rows: List<T>, limit: Int, more: (Int) -> String, row: @Composable (T) -> Unit) {
-    var all by rememberDraft(rows.size) { mutableStateOf(false) }
-    val shown = if (all) rows else rows.take(limit)
-    CarnetCard {
-        shown.forEachIndexed { index, r -> if (index > 0) RowDivider(); row(r) }
-        if (rows.size > shown.size) {
-            RowDivider()
-            TextButton(onClick = { all = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
-                Text(more(rows.size - shown.size), modifier = Modifier.fillMaxWidth())
+/**
+ * A dated list in one card, [limit] rows first, then « Voir les N autres … » ([onExpand]) which shows them all. Shown in
+ * full, the card is cut into lazy items of [CHUNK] rows (B20): only those on screen are composed, so a list of thousands
+ * of readings opens at once. The pieces are drawn as one card: [gap] is the spacing of the surrounding list, taken back
+ * between two pieces.
+ */
+fun <T> LazyListScope.datedListCard(
+    key: String, rows: List<T>, limit: Int, expanded: Boolean, onExpand: () -> Unit, more: (Int) -> String,
+    gap: Dp = 12.dp, row: @Composable (T) -> Unit,
+) {
+    if (!expanded || rows.size <= limit) {
+        item(key) {
+            val shown = rows.take(limit)
+            CarnetCard {
+                shown.forEachIndexed { index, r -> if (index > 0) RowDivider(); row(r) }
+                if (rows.size > shown.size) {
+                    RowDivider()
+                    TextButton(onClick = onExpand, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
+                        Text(more(rows.size - shown.size), modifier = Modifier.fillMaxWidth())
+                    }
+                }
             }
         }
+        return
     }
+    val chunks = (rows.size + CHUNK - 1) / CHUNK
+    items(chunks, key = { if (it == 0) key else "$key-$it" }) { c ->
+        val first = c == 0
+        val last = c == chunks - 1
+        CardPiece(top = first, bottom = last, gap = if (first) 0.dp else gap) {
+            rows.subList(c * CHUNK, minOf(rows.size, (c + 1) * CHUNK)).forEachIndexed { index, r -> if (index > 0 || !first) RowDivider(); row(r) }
+        }
+    }
+}
+
+/** Rows shown per lazy item once a dated list is open in full. */
+internal const val CHUNK = 20
+
+/**
+ * A piece of a card cut across: rounded and bordered on top when [top], at the bottom when [bottom], only on the sides
+ * otherwise; pulled up by [gap] so that it touches the piece above.
+ */
+@Composable private fun CardPiece(top: Boolean, bottom: Boolean, gap: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val whole = MaterialTheme.shapes.medium
+    val none = CornerSize(0.dp)
+    val shape = whole.copy(
+        topStart = if (top) whole.topStart else none, topEnd = if (top) whole.topEnd else none,
+        bottomStart = if (bottom) whole.bottomStart else none, bottomEnd = if (bottom) whole.bottomEnd else none,
+    )
+    val stroke = MaterialTheme.colorScheme.outlineVariant
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = shape,
+        modifier = Modifier.fillMaxWidth()
+            .layout { measurable, constraints ->
+                val pull = gap.roundToPx()
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, (placeable.height - pull).coerceAtLeast(0)) { placeable.place(0, -pull) }
+            }
+            .drawWithContent {
+                drawContent()
+                // The card's hairline, without the edges where two pieces meet.
+                val w = 1.dp.toPx()
+                clipRect(top = if (top) 0f else w, bottom = if (bottom) size.height else size.height - w) {
+                    val outline = shape.createOutline(Size(size.width - w, size.height - w), layoutDirection, this)
+                    translate(w / 2, w / 2) { drawOutline(outline, stroke, style = Stroke(w)) }
+                }
+            },
+    ) { Column(content = content) }
 }
 
 /** A row of a dated list: when on the first line, how on the second, the value on the right, an optional tag before it. */
