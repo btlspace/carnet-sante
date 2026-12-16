@@ -151,7 +151,12 @@ class MainActivity : FragmentActivity() {
         if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             vm.message("Configurez un code de verrouillage Android ou une biométrie forte dans les réglages du téléphone."); return
         }
-        try { vm.keys.prepare() } catch (e: Exception) { vm.message("La clé du coffre est indisponible. Une sauvegarde chiffrée sera nécessaire pour une restauration sur une installation neuve."); return }
+        try { vm.keys.prepare() } catch (e: Exception) {
+            // Android erased the key with the lock screen (B3): the lock screen turns into « clé du carnet effacée ».
+            if (fr.carnetsante.storage.VaultKeyLost.among(e)) vm.keyLostFound()
+            else vm.message("La clé du coffre est indisponible. Une sauvegarde chiffrée sera nécessaire pour une restauration sur une installation neuve.")
+            return
+        }
         authenticating = true; rejected = false
         prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Ouvrir Carnet Santé").setSubtitle("Déverrouiller votre coffre familial").setAllowedAuthenticators(authenticators).build())
     }
@@ -162,6 +167,8 @@ class MainActivity : FragmentActivity() {
     private fun receivePicked(uri: Uri) {
         val type = requestedType
         if (type == "diaperphoto") { vm.receivePhoto(uri); return }
+        // The backup chosen on the lost-key screen (B3): a new carnet is prepared, then the usual unlock creates its key and restores.
+        if (type == "lostrestore") { vm.restoreLost(uri) { authenticate() }; return }
         if (type == "paperpdf") {
             if (!vm.ui.value.unlocked || vm.ui.value.paperDraft == null) { vm.message("Déverrouillez le carnet, puis ajoutez le papier à nouveau."); return }
             vm.addPaperPdf(uri); return

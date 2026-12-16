@@ -80,14 +80,14 @@ data class HomeModel(val greeting: String, val date: String, val alerts: List<Ho
     /** Whether the profile is an animal's: « Pour commencer » then has no Health Connect. */
     val animal: Boolean = false)
 
-/** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Ajouter des détails ». */
+/** A mood just saved by a face of Accueil: its [level] and its time, « 14:32 », shown with « Annuler » and « Détails ». */
 data class NotedMood(val level: Int, val time: String)
 
 /** What the page asks for; every callback is a plain lambda so the content can be tested without a view model. */
 class HomeActions(val onAlert: (HomeAlert) -> Unit, val onAllowNotifications: () -> Unit, val onBackupLater: () -> Unit,
     val onAnswer: (Dose, String) -> Unit, val onOpenEntry: (String) -> Unit, val onMood: (Int) -> Unit, val onNightNote: () -> Unit,
     val onAddIntake: () -> Unit, val onAddMeasure: () -> Unit, val onAddDocument: () -> Unit, val onAddOther: () -> Unit,
-    val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {}, val onAddAppointment: () -> Unit = {},
+    val onTile: (String) -> Unit, val onAllTracking: () -> Unit, val onMoodDetails: () -> Unit = {}, val onMoodUndo: () -> Unit = {}, val onAddAppointment: () -> Unit = {},
     val baby: BabyActions = BabyActions(), val onStartTreatment: () -> Unit = {}, val onConnectHealth: () -> Unit = {})
 
 /** The model of Accueil for [profileId] at [now]: greeting, today's doses, moods and night, around [alerts] and [tiles] computed once a day. */
@@ -121,10 +121,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
  */
 @Composable fun HomeScreen(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onOpenSeries: (String) -> Unit, onTracking: () -> Unit,
     onConnectHealth: () -> Unit = {}) {
-    // A face saves the mood at once (level and date); « Ajouter des détails » then opens the saved note in its form.
-    // The mood saved by the last face: its level, its date, and the moods that existed before it, so the new one is told apart
-    // from an earlier note of the same level and minute.
-    var noted by remember { mutableStateOf<Triple<Int, String, Set<String>>?>(null) }
+    // A face saves the mood at once (level and date); « Détails » then opens the saved note in its form, « Annuler » removes it.
+    // The mood saved by the last face: its level, its date, and the id it was saved under, so it is found again exactly.
+    var noted by remember { mutableStateOf<Triple<Int, String, String>?>(null) }
     var sleepNote by rememberDraft { mutableStateOf(false) }
     var newIntake by rememberDraft { mutableStateOf(false) }
     var addingMeasure by rememberDraft { mutableStateOf(false) }
@@ -165,9 +164,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         HomeData.alerts(ui.snapshot, ui.selectedProfile, today, zone, notificationsOn, BackupPolicy.advice(backup, today, ui.snapshot.profiles.isNotEmpty() && !ui.demo))
     }
     val tiles = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.tiles(ui.snapshot, ui.selectedProfile, today, zone) }
-    // The note saved by the last face, once the vault has it: the mood of that level that was not there before the tap.
+    // The note saved by the last face, once the vault has it (a replacing face revises it under the same id).
     val saved = remember(ui.snapshot, noted) {
-        noted?.let { (level, _, before) -> ui.snapshot.entries.lastOrNull { it.category == Category.MOOD && Journal.level(it) == level && it.id !in before } }
+        noted?.let { (_, _, id) -> ui.snapshot.entries.find { it.id == id && it.active } }
     }
     // The confirmation shows only once the note is in the vault, so a failed save is never presented as recorded.
     val model = remember(ui.snapshot, ui.selectedProfile, now, backup, alerts, tiles, noted, saved, ui.demo) {
@@ -221,10 +220,22 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) },
         onOpenEntry = { detailId = it },
         onMood = { level ->
-            val date = nowDateTime()
-            val before = ui.snapshot.entries.filter { it.category == Category.MOOD }.mapTo(HashSet()) { it.id }
-            if (vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", date, value = level.toString()))) noted = Triple(level, date, before)
+            val current = noted
+            val replacing = saved
+            if (current != null) {
+                // Rule 17: another face touched while the confirmation shows replaces that note, at its own time. Until the vault
+                // has the note, a touch waits: it would otherwise save a second one.
+                val (_, date, id) = current
+                if (replacing != null && level != Journal.level(replacing) &&
+                    vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", replacing.date, value = level.toString()), replacing)) noted = Triple(level, date, id)
+            } else {
+                val date = nowDateTime()
+                val id = newId()
+                if (vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", date, value = level.toString()), extras = fr.carnetsante.EntryExtras(id = id))) noted = Triple(level, date, id)
+            }
         },
+        // « Annuler » takes the note back: it is removed, and the faces are free again.
+        onMoodUndo = { saved?.let { vm.deleteEntry(it.id, false); noted = null } },
         onNightNote = { sleepNote = true },
         onAddIntake = { newIntake = true }, onAddMeasure = { addingMeasure = true }, onAddDocument = { onPick("pdf") }, onAddOther = { adding = true }, onAddAppointment = { newAppointment = true },
         onTile = onOpenSeries, onAllTracking = onTracking,
@@ -490,7 +501,7 @@ private fun alertsIndex(model: HomeModel): Int = 2 + (if (model.nursing != null)
                     // One touch saves the mood; the face stays chosen while the confirmation shows.
                     MoodPicker(model.noted?.level, { if (!busy) actions.onMood(it) }, showPrompt = false)
                     AnimatedVisibility(model.noted != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                        model.noted?.let { NotedMoodStrip(it, busy, actions.onMoodDetails) }
+                        model.noted?.let { NotedMoodStrip(it, busy, actions.onMoodUndo, actions.onMoodDetails) }
                     }
                 }
                 model.moods.forEach { e -> RowDivider(); MoodRow(e) { actions.onOpenEntry(e.id) } }
@@ -508,18 +519,24 @@ private fun alertsIndex(model: HomeModel): Int = 2 + (if (model.nursing != null)
     }
 }
 
-/** « Bien, noté à 14:32 » under the faces, and « Ajouter des détails » to open the full form on that note. */
-@Composable private fun NotedMoodStrip(noted: NotedMood, busy: Boolean, onDetails: () -> Unit) {
+/**
+ * « Bien, noté à 14:32 » under the faces (board Main, rule 17), with « Annuler » to take the note back and « Détails » to open
+ * the full form on it.
+ */
+@Composable private fun NotedMoodStrip(noted: NotedMood, busy: Boolean, onUndo: () -> Unit, onDetails: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(scheme.surfaceContainerHigh).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(scheme.surfaceContainerHigh)
         .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Outlined.CheckCircle, null, Modifier.size(20.dp), tint = scheme.primary)
         Text(buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(JournalData.levelLabel(noted.level)) }
             append(if (noted.time.isEmpty()) ", noté" else ", noté à ${noted.time}")
-        }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        // Waits for the save to finish: the note must exist before its form opens.
-        TextButton(onClick = onDetails, enabled = !busy) { Text("Ajouter des détails") }
+        }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+        // Both wait for the save to finish: the note must exist before it is removed or its form opens.
+        TextButton(onClick = onUndo, enabled = !busy, contentPadding = PaddingValues(horizontal = 10.dp)) {
+            Text("Annuler", fontWeight = FontWeight.SemiBold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+        }
+        TextButton(onClick = onDetails, enabled = !busy, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Détails", fontWeight = FontWeight.SemiBold) }
     }
 }
 

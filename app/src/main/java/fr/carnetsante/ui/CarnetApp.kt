@@ -52,7 +52,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    if (!ui.unlocked) { LockScreen(ui, onUnlock, onUnlockWithCode); return }
+    if (!ui.unlocked) { LockScreen(ui, onUnlock, onUnlockWithCode, onRestoreLost = { onPick("lostrestore") }); return }
     // B1: what the forms hold outlives a rebuilt screen, and a lock while a changed form is open.
     KeepDrafts(vm.drafts, keepAll = { vm.ui.value.unlocked }) {
         UnlockedCarnet(vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onSystemFlow)
@@ -242,7 +242,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
 
-@Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit) {
+@Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit, onRestoreLost: () -> Unit = {}) {
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
@@ -262,6 +262,20 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 }
             }
             Spacer(Modifier.height(8.dp))
+            // Board VerrouillageCleEffacee (B3): the phone's lock was removed and Android erased the carnet's key. Only a backup
+            // brings the carnet back: « Restaurer une sauvegarde » picks it, then a new key and an empty carnet receive it.
+            if (ui.keyLost) {
+                ErrorPanel("Le carnet ne peut plus s'ouvrir sur ce téléphone",
+                    "Le verrouillage du téléphone a été retiré : Android a effacé la clé du carnet. Vos sauvegardes restent lisibles.")
+                Button(onClick = onRestoreLost, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Icon(Icons.Outlined.SettingsBackupRestore, null); Spacer(Modifier.width(10.dp))
+                    Text("Restaurer une sauvegarde", style = MaterialTheme.typography.titleMedium)
+                }
+                TaskBanner(ui.busy, ui.task)
+                // The panel above already says what the unlock's own message would.
+                ui.message?.takeUnless { fr.carnetsante.storage.VaultKeyLost.MESSAGE in it }?.let { Notice(it, error = true) }
+                return@Column
+            }
             // Board VerrouillageEchec (rule 48): what happened, in a rust frame, then « Réessayer » and the phone's code.
             ui.lockFailure?.let { ErrorPanel(LockFailures.TITLE, it) }
             Button(onClick = onUnlock, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {

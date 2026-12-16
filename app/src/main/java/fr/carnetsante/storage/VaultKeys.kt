@@ -13,7 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * The key of the vault can no longer be used: Android erases or invalidates a key bound to the lock screen when the lock screen is
  * removed (code, pattern or fingerprint all taken off). The vault cannot be opened again on this installation; only a backup
- * restored on a new installation brings the carnet back (review B3). The screen that explains it waits for the mockup.
+ * restored brings the carnet back (review B3): the lock screen says so and offers « Restaurer une sauvegarde » ([forgetLostKey]).
  */
 class VaultKeyLost(cause: Throwable?) : IllegalStateException(MESSAGE, cause) {
     companion object {
@@ -52,10 +52,52 @@ class VaultKeys(context: Context) {
             cipher.updateAAD("CarnetSante/master/v1".toByteArray()); cipher.doFinal(bytes, 12, bytes.size - 12)
         } else {
             val master = Crypto.randomKey()
-            cipher.init(Cipher.ENCRYPT_MODE, key); cipher.updateAAD("CarnetSante/master/v1".toByteArray())
+            // No vault yet: a dead key left by an interrupted reset is replaced, there is nothing it could still open.
+            try { cipher.init(Cipher.ENCRYPT_MODE, key) } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
+                KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(alias)
+                cipher.init(Cipher.ENCRYPT_MODE, key())
+            }
+            cipher.updateAAD("CarnetSante/master/v1".toByteArray())
             writeAtomic(wrapped, cipher.iv + cipher.doFinal(master)); master
         }
     }
+    /**
+     * Whether the key is really lost, and not merely waiting for the user to authenticate: a vault is there, and its key is gone
+     * or permanently invalidated. Only then may [forgetLostKey] run.
+     */
+    fun lost(): Boolean {
+        if (!wrapped.baseFile.exists()) return false
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = store.getKey(alias, null) as? SecretKey ?: return true
+        val bytes = wrapped.readFully(); if (bytes.size < 28) return false
+        return try { Cipher.getInstance("AES/GCM/NoPadding").init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes.copyOfRange(0, 12))); false }
+            catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) { true }
+            catch (e: Exception) { false }
+    }
+    /** Where the vault whose key was lost waits, beside the vault's folder (so [cleanStaging] never sees it), until a backup is restored. */
+    private fun lostRoot(): File = File(base.parentFile, "carnet-lost")
+    /**
+     * Board VerrouillageCleEffacee (B3): the old vault can no longer be read here. Its wrapped key and its generation are set aside,
+     * the dead Keystore entry is removed and an empty generation becomes current: the next unlock creates a new key, into which
+     * a backup is then restored. The old files are removed by [dropLost] once that restore succeeded.
+     */
+    fun forgetLostKey() {
+        check(lost()) { "La clé du coffre est toujours là." }
+        // Each step can be retried: the wrapped key, which makes [lost] true, is the last thing to go.
+        val aside = lostRoot()
+        // A copy of the wrapped key marks the set-aside folder as this reset's: a retry keeps what it already holds.
+        if (!File(aside, "master.key").exists()) { aside.deleteRecursively(); aside.mkdirs(); File(aside, "master.key").writeBytes(wrapped.readFully()) }
+        val old = current()
+        if (old.listFiles()?.isNotEmpty() == true) {
+            val target = File(aside, old.name).let { if (it.exists()) File(aside, "${old.name}-${newId()}") else it }
+            check(old.renameTo(target)) { "Impossible de mettre l'ancien coffre de côté." }
+        }
+        activate(staging())
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.let { if (it.containsAlias(alias)) it.deleteEntry(alias) }
+        wrapped.delete()
+    }
+    /** After a successful restore: the vault set aside by [forgetLostKey] is no longer kept. */
+    fun dropLost() { lostRoot().deleteRecursively() }
     fun current(): File {
         val name = if (pointer.baseFile.exists()) pointer.readFully().decodeToString() else "initial"
         require(name.matches(Regex("[a-zA-Z0-9-]+")))

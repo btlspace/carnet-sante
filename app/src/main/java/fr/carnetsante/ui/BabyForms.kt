@@ -87,33 +87,92 @@ internal object BabyUi {
         val h = total / 3600; val m = (total % 3600) / 60; val s = total % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
     }
+    /** « 08:10 », « hier, 08:10 » or « lun. 14 déc., 08:10 »: the « Plus tôt » tile once a moment is chosen. */
+    fun earlier(at: LocalDateTime, today: LocalDate): String = when (at.toLocalDate()) {
+        today -> Dates.time(at.toLocalTime())
+        today.minusDays(1) -> "hier, ${Dates.time(at.toLocalTime())}"
+        else -> "${at.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.FRENCH))}, ${Dates.time(at.toLocalTime())}"
+    }
+    /** « lundi 14 décembre, à 08:10 » (with the year when it is not this one): where an entry will be filed. */
+    fun filedOn(at: LocalDateTime, today: LocalDate = LocalDate.now()): String {
+        val pattern = if (at.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy"
+        val day = at.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.FRENCH))
+        return "${if (at.dayOfMonth == 1) day.replaceFirst(" 1 ", " 1er ") else day}, à ${Dates.time(at.toLocalTime())}"
+    }
     fun sideLabel(side: String): String = when (side) { "left" -> "gauche"; "right" -> "droit"; else -> "les deux" }
 }
 
 /**
- * When a meal or a diaper was: now (the default) or earlier, chosen with a time picker; a time after now is taken as the day
- * before. An entry being edited keeps its own [day]: only its time changes, never moved to another day by the clock.
+ * When a meal or a diaper was (board SaisieRepasPlusTot, rule 48): now (the default) or « Plus tôt », which shows the day in three
+ * chips (Aujourd'hui, Hier, Autre jour, which opens the calendar), then the hour, and a sentence that says where the entry will be
+ * filed. An entry being edited can change its day too. [what] names the entry in that sentence (« Ce repas », « Cette couche »).
  */
-@Composable internal fun WhenTiles(now: Boolean, at: LocalDateTime, onNow: () -> Unit, onEarlier: (LocalDateTime) -> Unit, day: LocalDate? = null) {
-    var picking by remember { mutableStateOf(false) }
+@Composable internal fun WhenTiles(now: Boolean, at: LocalDateTime, onNow: () -> Unit, onEarlier: (LocalDateTime) -> Unit, what: String = "Ce repas") {
     val today = LocalDate.now()
-    val older = !now && at.toLocalDate().isBefore(today.minusDays(1))
-    val earlier = when {
-        now -> "choisir l'heure"
-        older -> Dates.display(Dates.dateTime(at.toLocalDate(), at.toLocalTime()), short = true)
-        else -> (if (at.toLocalDate() == today) "" else "hier ") + Dates.time(at.toLocalTime())
-    }
     ChoiceTiles(
         listOf(TileOption("now", "Maintenant", BabyGlyphs.Clock, Tint.TEAL, supporting = Dates.time(LocalTime.now())),
-            TileOption("earlier", "Plus tôt", BabyGlyphs.Earlier, Tint.GREY, supporting = earlier)),
-        if (now) "now" else "earlier", { code -> if (code == "now") onNow() else picking = true },
-        // Tapping « Plus tôt » again, once chosen, changes its time.
-        onReselect = { code -> if (code == "earlier") picking = true },
+            TileOption("earlier", "Plus tôt", BabyGlyphs.Earlier, Tint.GREY, supporting = if (now) "jour et heure" else BabyUi.earlier(at, today))),
+        if (now) "now" else "earlier",
+        // « Plus tôt » starts on today at the current minute; the day and the hour below then move it.
+        { code -> if (code == "now") onNow() else if (now) onEarlier(LocalDateTime.now().withSecond(0).withNano(0)) },
     )
-    if (picking) TimePickerDialog("Heure", at.toLocalTime(), { picking = false }) { time ->
-        val chosen = day ?: if (time.isAfter(LocalTime.now())) today.minusDays(1) else today
-        onEarlier(LocalDateTime.of(chosen, time)); picking = false
+    if (!now) EarlierDay(at, today, onEarlier, what)
+}
+
+/** The day chips, the hour and « Ce repas sera rangé au lundi 14 décembre, à 08:10. » under a chosen « Plus tôt ». */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun EarlierDay(at: LocalDateTime, today: LocalDate, onChange: (LocalDateTime) -> Unit, what: String) {
+    var calendar by remember { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
+    val day = at.toLocalDate()
+    // A day and an hour that would be in the future are brought back: today at an hour still to come is taken as yesterday.
+    fun moveTo(date: LocalDate, time: LocalTime) {
+        val chosen = LocalDateTime.of(date, time)
+        onChange(if (chosen.isAfter(LocalDateTime.now())) chosen.minusDays(1) else chosen)
     }
+    // Today keeps today, at the current minute when the hour is still to come; another day keeps the hour.
+    fun pickDay(date: LocalDate) {
+        val time = at.toLocalTime()
+        if (date == today && LocalDateTime.of(today, time).isAfter(LocalDateTime.now())) onChange(LocalDateTime.of(today, LocalTime.now().withSecond(0).withNano(0)))
+        else moveTo(date, time)
+    }
+    val chosenChip = when (day) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> "other" }
+    Row(Modifier.fillMaxWidth().semantics { contentDescription = "Jour" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("today" to "Aujourd'hui", "yesterday" to "Hier", "other" to "Autre jour").forEach { (code, label) ->
+            val chosen = code == chosenChip
+            FilterChip(chosen, onClick = {
+                changed()
+                when (code) {
+                    "today" -> pickDay(today)
+                    "yesterday" -> onChange(LocalDateTime.of(today.minusDays(1), at.toLocalTime()))
+                    else -> calendar = true
+                }
+            }, label = { Text(label, maxLines = 1) },
+                leadingIcon = if (chosen) { { Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) } } else null,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(24.dp))
+        }
+    }
+    TimeField("Heure", at.toLocalTime(), { moveTo(day, it) })
+    Text("$what sera rangé${if (what.startsWith("Cette")) "e" else ""} au ${BabyUi.filedOn(at)}.", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+    if (calendar) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(day), yearRange = minOf(day.year, today.year - 5)..today.year, selectableDates = PastDays)
+        DatePickerDialog(
+            onDismissRequest = { calendar = false },
+            confirmButton = {
+                TextButton(onClick = { state.selectedDateMillis?.let { changed(); pickDay(Dates.fromPickerMillis(it)) }; calendar = false },
+                    enabled = state.selectedDateMillis != null) { Text("Valider") }
+            },
+            dismissButton = { TextButton(onClick = { calendar = false }) { Text("Annuler") } },
+        ) { DatePicker(state = state, title = { Text("Jour", Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }) }
+    }
+}
+
+/** Today and the days before it: a meal or a diaper is never noted in advance. */
+@OptIn(ExperimentalMaterial3Api::class)
+private object PastDays : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= Dates.toPickerMillis(LocalDate.now())
+    override fun isSelectableYear(year: Int) = year <= LocalDate.now().year
 }
 
 /** A label above a group of the form, with « (facultatif) » in a lighter weight when [optional]. */
@@ -229,7 +288,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         }
         FormLabel("Quand")
         WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
-            day = if (prior != null) startAt.toLocalDate() else null)
+            what = if (type == "breast") "Cette tétée" else "Ce repas")
         if (type == "breast" && preset.isNotEmpty()) Text("Durées et heure reprises du chrono, à corriger si besoin.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (type == "bottle" && (content == "formula" || content == "other")) {
@@ -311,7 +370,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         if (saved != null) QuickSavedBanner("Couche notée à $saved", enabled = quick.undoEnabled) { quick.onUndo(); content = null; quickDate = null }
         FormLabel("Quand")
         WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
-            day = if (prior != null) startAt.toLocalDate() else null)
+            what = "Cette couche")
         // Rule 40: the content is enough; quantity, colour, consistency, photos and note are folded under « Plus de détails ».
         MoreDetails("Quantité, couleur et consistance des selles, photos, note",
             initiallyOpen = prior != null && (start.keys.any { it != BabyLog.CONTENT && it != BabyLog.SEEN } || prior.notes.isNotBlank() || existing.isNotEmpty())) {

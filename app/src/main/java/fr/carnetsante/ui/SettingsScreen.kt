@@ -96,9 +96,10 @@ import androidx.compose.ui.semantics.semantics
                 }
                 // The bar of an opened page has no lock (rule 6): the settings keep their own.
                 ActionItem(Icons.Outlined.Lock, "Verrouiller maintenant", "Le déverrouillage Android sera demandé", onClick = vm::lock)
-                // The carnet opens with the phone's own lock: its settings are one tap away.
+                // The carnet opens with the phone's own lock, and its key goes if that lock is removed (board Reglages, B3):
+                // the row says so, and opens the phone's settings.
                 val context = androidx.compose.ui.platform.LocalContext.current
-                ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, "Verrouillage du téléphone", "Code, schéma ou empreinte, dans les réglages Android") {
+                ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, "Verrouillage du téléphone", "À garder : sans code, schéma ou empreinte sur le téléphone, le carnet ne s'ouvre plus qu'avec une sauvegarde") {
                     val opened = runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                     if (!opened) vm.message("Ouvrez les réglages Android, puis Sécurité.")
                 }
