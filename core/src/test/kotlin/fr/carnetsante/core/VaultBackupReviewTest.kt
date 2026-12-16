@@ -123,4 +123,33 @@ class VaultBackupReviewTest {
         assertEquals(listOf("scan"), next.documents.map { it.id })
         assertTrue(VaultRead.asideMessage(3).startsWith("3 éléments"))
     }
+
+    // B23 (review of #33) — a PDF shared by a readable record and one set aside stays reserved; a document row left out is listed.
+    @Test fun documentsOfRowsSetAsideAreNeverOrphans() {
+        val shared = document("shared", pdf(1_000, 8))
+        val readable = Entry(id = "readable", profileId = "parent", category = Category.EXAM, title = "Radio", resource = buildJsonObject { put("resourceType", "Observation") }, attachmentIds = listOf("shared"))
+        val broken = """{"id":"broken","profileId":"parent","category":"TELEPORTATION","title":"?","resource":{},"attachmentIds":["shared"]}"""
+        val result = VaultRead.read(VaultRead.Rows(
+            profiles = listOf(json.encodeToString(parent)),
+            entries = listOf(json.encodeToString(readable), broken),
+            documents = listOf(json.encodeToString(shared), "{damaged"),
+            documentIds = listOf("shared", "damaged-row"),
+        ))
+        assertEquals(setOf("shared"), result.reserved)
+        assertEquals(setOf("damaged-row"), result.asideDocuments)
+        val next = VaultRead.keepReserved(result.snapshot, result.snapshot.deleteEntry("readable"), result.reserved)
+        assertEquals(listOf("shared"), next.documents.map { it.id })
+    }
+
+    // B23 (review of #33) — an unreadable settings part is kept as stored while the other part changes.
+    @Test fun unreadableSettingsPartIsKept() {
+        val result = VaultRead.read(VaultRead.Rows(profiles = listOf(json.encodeToString(parent)), sync = json.encodeToString(SyncConfig(profileId = "parent")), deletes = "[{broken"))
+        assertEquals("parent", result.snapshot.sync.profileId)
+        assertEquals("[{broken", result.keptDeletes); assertNull(result.keptSync); assertEquals(1, result.setAside)
+        val encode = { d: List<PendingDelete> -> json.encodeToString(d) }
+        assertEquals("[{broken", VaultRead.settingsPayload(result.keptDeletes, result.snapshot.pendingDeletes, emptyList(), encode))
+        val queued = listOf(PendingDelete("parent", "Weight", "x"))
+        assertEquals(encode(queued), VaultRead.settingsPayload(result.keptDeletes, queued, emptyList(), encode))
+        assertTrue(VaultRead.backupRefused(1).startsWith("Sauvegarde impossible"))
+    }
 }

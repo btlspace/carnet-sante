@@ -79,4 +79,19 @@ class ShareLabelsTest {
         assertEquals("Synchronisé le 3 nov. 2026", ShareLabels.synced(at(2026, 11, 3, 9, 0), now, zone))
         assertEquals("Synchronisé le 1er août 2026", ShareLabels.synced(at(2026, 8, 1, 9, 0), now, zone))
     }
+
+    @Test fun freshnessChip() {
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        val now = java.time.ZonedDateTime.of(2026, 12, 2, 14, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val min = 60_000L
+        assertEquals(ShareLabels.Fresh.OK to "À jour · vérifié il y a 1 min", ShareLabels.freshness(ShareStatus(lastSync = now - min), false, now, zone))
+        assertEquals(ShareLabels.Fresh.OK to "À jour · vérifié à l'instant", ShareLabels.freshness(ShareStatus(lastSync = now - 5_000), false, now, zone))
+        assertEquals(ShareLabels.Fresh.SYNCING to "Synchronisation…", ShareLabels.freshness(ShareStatus(lastSync = now - min), true, now, zone))
+        assertEquals(ShareLabels.Fresh.OFFLINE to "Hors ligne · à jour il y a 3 h",
+            ShareLabels.freshness(ShareStatus(lastSync = now - 180 * min, error = "Serveur introuvable.", offline = true), false, now, zone))
+        assertEquals(ShareLabels.Fresh.OFFLINE to "Hors ligne", ShareLabels.freshness(ShareStatus(error = "x", offline = true), false, now, zone))
+        assertEquals(ShareLabels.Fresh.FAILED to "À vérifier · à jour hier", ShareLabels.freshness(ShareStatus(lastSync = now - 30 * 60 * min, error = "x"), false, now, zone))
+        assertEquals(ShareLabels.Fresh.NEVER to "Pas encore synchronisé", ShareLabels.freshness(null, false, now, zone))
+        assertEquals("le 28 nov. 2026", ShareLabels.ago(now - 4 * 24 * 60 * min, now, zone))
+    }
 }

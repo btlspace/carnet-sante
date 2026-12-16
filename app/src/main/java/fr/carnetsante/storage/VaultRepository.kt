@@ -45,6 +45,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         private set
     /** Documents kept for the records set aside: never dropped as unused. Under [mutex] only. */
     private var reserved: Set<String> = emptySet()
+    /** Document rows set aside at [open]: their encrypted files are never taken for orphans. Under [mutex] only. */
+    private var asideFiles: Set<String> = emptySet()
     private val mutableShareWrites = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     /** The id of each shared profile whose share gained pending ops by a local write (the sync pushes them soon after). */
     val shareWrites: SharedFlow<String> = mutableShareWrites.asSharedFlow()
@@ -54,7 +56,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val db = VaultDatabase.create(context, File(root, "vault.db").absolutePath, dbKey)
         try {
             val read = db.readTolerant()
-            mutableState.value = read.snapshot; setAside = read.setAside; reserved = read.reserved
+            mutableState.value = read.snapshot; setAside = read.setAside; reserved = read.reserved; asideFiles = read.asideDocuments
             val stored = if (demo) StoredShares(emptyMap(), emptySet()) else db.shares()
             // A share a write could not record in stays out of sync until it is left (see ShareStatus.damaged).
             val damaged = stored.readable.filterValues { it.status.damaged }.keys
@@ -149,6 +151,8 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     /** Writes an encrypted backup of the whole vault to [out] (not closed), one document in clear at a time. */
     suspend fun backupTo(out: OutputStream, password: CharArray) = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }
+        // A backup without the rows set aside would look complete, and its restore would lose them.
+        require(setAside == 0) { VaultRead.backupRefused(setAside) }
         Archives.backup(mutableState.value, { d -> decryptDocument(d) }, password, out)
     } }
     /**
@@ -242,7 +246,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         shares = shares - profileId; unreadableShares = unreadableShares - profileId
     } }
     suspend fun close() = withContext(Dispatchers.IO + NonCancellable) { mutex.withLock {
-        database?.close(); database = null; mutableState.value = Snapshot(); setAside = 0; reserved = emptySet(); shares = emptyMap(); unreadableShares = emptySet(); dbKey.fill(0); fileKey.fill(0)
+        database?.close(); database = null; mutableState.value = Snapshot(); setAside = 0; reserved = emptySet(); asideFiles = emptySet(); shares = emptyMap(); unreadableShares = emptySet(); dbKey.fill(0); fileKey.fill(0)
     } }
     /** The unreadable shares whose profile is no longer in [next]: their rows go with the profile. The caller holds [mutex]. */
     private fun goneUnreadable(next: Snapshot): List<String> =
@@ -301,7 +305,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         check(tmp.renameTo(file)) { "Écriture de la pièce jointe impossible." }
     }
     private fun cleanOrphans() {
-        val known = mutableState.value.documents.map { "${it.id}.enc" }.toSet()
+        val known = (mutableState.value.documents.map { it.id } + asideFiles + reserved).map { "$it.enc" }.toSet()
         File(root, "documents").listFiles()?.filter { it.name !in known }?.forEach { it.delete() }
     }
 }

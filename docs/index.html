@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Carnet Santé — Le carnet de santé libre pour Android</title>
+  <meta name="description" content="Suivez les traitements, rendez‑vous et mesures de toute la famille avec Carnet Santé. Application Android libre et gratuite, sans compte ni publicité.">
+  <meta name="theme-color" content="#126e63">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="site/carnet.svg">
+  <link rel="preload" href="site/figtree.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="site/style.css">
+  <script src="site/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#presentation"><img src="site/carnet.svg" width="40" height="40" alt="">Carnet Santé</a>
+      <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="navigation"><svg aria-hidden="true"><use href="site/icones.svg#menu"/></svg><svg aria-hidden="true"><use href="site/icones.svg#fermer"/></svg></button>
+      <nav id="navigation" aria-label="Navigation principale">
+        <a href="#presentation" aria-current="location">Présentation</a>
+        <a href="#fonctionnalites">Fonctionnalités</a>
+        <a href="#documentation">Documentation</a>
+        <a href="#avenir">À venir</a>
+      </nav>
+      <a class="github button" href="https://github.com/btlspace/carnet-sante"><svg aria-hidden="true"><use href="site/icones.svg#github"/></svg>GitHub<svg aria-hidden="true"><use href="site/icones.svg#sortie"/></svg></a>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <section id="presentation" aria-labelledby="titre">
+      <div class="landscape">
+        <div class="wrap hero">
+          <div class="intro">
+            <h1 id="titre">Votre santé,<br><span>en toute liberté.</span></h1>
+            <p>Le carnet de santé libre et gratuit pour toute la famille. Suivez vos traitements, vos rendez‑vous et vos mesures sur Android, sans compte ni publicité.</p>
+            <div class="actions">
+              <a class="button primary" href="https://github.com/btlspace/carnet-sante/releases/latest/download/carnet-sante-release.apk"><svg aria-hidden="true"><use href="site/icones.svg#telecharger"/></svg>Télécharger l’APK</a>
+              <a class="button" href="captures/01-accueil.png" data-slide="0" aria-haspopup="dialog"><svg aria-hidden="true"><use href="site/icones.svg#image"/></svg>Voir les captures</a>
+            </div>
+            <p class="stores">Prochainement sur <strong>F-Droid</strong> et <strong>Google Play</strong></p>
+          </div>
+          <div class="phones">
+            <a class="phone front" href="captures/01-accueil.png" data-slide="0" aria-haspopup="dialog">
+              <img src="captures/01-accueil.png" alt="Agrandir l’accueil de Camille avec ses rappels et ses prises du jour" width="540" height="1200" fetchpriority="high">
+            </a>
+            <a class="phone back" href="captures/03-suivi.png" data-slide="1" aria-haspopup="dialog">
+              <img src="captures/03-suivi.png" alt="Agrandir le suivi de l’humeur, du sommeil et des mesures" width="540" height="1200">
+            </a>
+          </div>
+        </div>
+      </div>
+      <ul class="wrap benefits">
+        <li><span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#coffre"/></svg></span><div><strong>Données chiffrées</strong>Sur votre téléphone</div></li>
+        <li><span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#code"/></svg></span><div><strong>Libre et open source</strong>Licence GPL v3+</div></li>
+        <li><span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#hors-ligne"/></svg></span><div><strong>Hors connexion</strong>Sans compte</div></li>
+      </ul>
+    </section>
+
+    <section id="fonctionnalites" class="band">
+      <div class="wrap">
+        <div class="tour">
+          <a class="example" href="captures/04-carnet.png" data-slide="2" aria-haspopup="dialog">
+            <img src="captures/04-carnet.png" loading="lazy" width="540" height="1200" alt="Agrandir le résumé médical du profil de démonstration">
+          </a>
+          <div>
+            <h2>Fonctionnalités</h2>
+            <ul class="features">
+              <li>
+                <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#profils"/></svg></span>
+                <div><h3>Profils de famille</h3><p>Créez un carnet par adulte, enfant ou animal. Passez de l’un à l’autre en touchant le nom du profil.</p></div>
+              </li>
+              <li>
+                <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#rappels"/></svg></span>
+                <div><h3>Traitements et rappels</h3><p>Confirmez vos prises, surveillez vos stocks de médicaments et préparez vos rendez‑vous.</p></div>
+              </li>
+              <li>
+                <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#coeur"/></svg></span>
+                <div><h3>Mesures et bien-être</h3><p>Suivez l’évolution de votre tension, de votre poids et de votre humeur. Importez vos mesures avec Health Connect.</p></div>
+              </li>
+              <li>
+                <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#dossier"/></svg></span>
+                <div><h3>Dossier médical</h3><p>Regroupez vaccins, allergies, ordonnances et résultats d’analyses. Associez chaque compte rendu à sa consultation.</p></div>
+              </li>
+              <li>
+                <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#bebe"/></svg></span>
+                <div><h3>Grossesse et bébé</h3><p>Repérez les étapes de la grossesse, puis notez les repas et les couches de bébé et consultez ses courbes de croissance.</p></div>
+              </li>
+              <li>
+                <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#partage"/></svg></span>
+                <div><h3>Exports et partage</h3><p>Préparez un résumé pour un soignant en PDF ou en QR code. Exportez vos données en CSV ou au format FHIR pour un autre logiciel.</p></div>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <ul class="highlights">
+          <li>
+            <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#sync"/></svg></span>
+            <div>
+              <h3>Synchronisation entre appareils</h3>
+              <p>Gardez un profil à jour sur plusieurs téléphones via <strong>Nextcloud</strong>, un serveur <strong>WebDAV</strong> ou un <strong>dossier local synchronisé</strong>. Le chiffrement de bout en bout protège vos données sur le stockage choisi.</p>
+              <a class="link" href="#synchronisation">Configurer la synchronisation <svg aria-hidden="true"><use href="site/icones.svg#fleche"/></svg></a>
+            </div>
+          </li>
+          <li>
+            <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#sommeil"/></svg></span>
+            <div>
+              <h3>Carnet du sommeil</h3>
+              <p>Notez vos horaires, vos réveils nocturnes et vos siestes. Retrouvez vos sept dernières nuits dans un agenda et exportez un PDF avec vos notes et vos moyennes pour préparer une consultation.</p>
+              <a class="link" href="#sommeil">Tenir son carnet du sommeil <svg aria-hidden="true"><use href="site/icones.svg#fleche"/></svg></a>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="documentation" class="band">
+      <div class="wrap guide">
+        <div>
+          <h2>Documentation</h2>
+          <p>Les premiers pas avec Carnet Santé.</p>
+          <a class="link" href="https://github.com/btlspace/carnet-sante#readme">Consulter le guide sur GitHub <svg aria-hidden="true"><use href="site/icones.svg#sortie"/></svg></a>
+        </div>
+        <div class="topics">
+          <details>
+            <summary>Installer l’application</summary>
+            <p>Sur un téléphone sous Android 12 ou plus récent, téléchargez <strong>carnet-sante-release.apk</strong> depuis la <a href="https://github.com/btlspace/carnet-sante/releases/latest">dernière version sur GitHub</a>. Ouvrez le fichier et suivez les indications d’Android pour l’installer.</p>
+            <p>Pour les mises à jour, ouvrez le nouvel APK signé sans désinstaller l’application. Réservez les versions « debug » aux essais avec des données fictives.</p>
+          </details>
+          <details>
+            <summary>Essayer le mode démo</summary>
+            <p>Sur l’écran de bienvenue, touchez <strong>Essayer avec des données fictives</strong>. Explorez les profils de Camille, Léo et Filou dans un coffre séparé. Touchez <strong>Quitter</strong> dans le bandeau du mode démo pour revenir à votre carnet.</p>
+          </details>
+          <details>
+            <summary>Créer un profil</summary>
+            <p>Au premier lancement, choisissez <strong>Commencer</strong>, puis <strong>Créer mon profil</strong>. Un nom suffit. Touchez <strong>Enregistrer</strong>.</p>
+            <p>Pour ajouter un proche ou un animal, touchez votre nom en haut de l’écran, puis <strong>Ajouter un profil</strong>. Ce même menu permet de changer de carnet.</p>
+          </details>
+          <details id="synchronisation">
+            <summary>Synchroniser un profil entre appareils</summary>
+            <p>La synchronisation est facultative et désactivée par défaut. Sur le premier téléphone, ouvrez <strong>Réglages › Partage du profil</strong>, sélectionnez le profil et touchez <strong>Partager ce profil</strong>.</p>
+            <p>Choisissez où conserver les fichiers chiffrés.</p>
+            <ul>
+              <li><strong>Nextcloud</strong> (version 29 ou ultérieure) — Connectez-vous à votre serveur. Carnet Santé crée le dossier et un lien protégé par mot de passe. Le second téléphone peut rejoindre le partage sans compte Nextcloud.</li>
+              <li><strong>WebDAV</strong> — Indiquez l’adresse HTTPS du dossier sur votre serveur ou votre NAS. Chaque personne utilise ses propres identifiants.</li>
+              <li><strong>Dossier du téléphone</strong> — Choisissez sur chaque appareil un dossier local synchronisé par une autre application, comme Syncthing ou FolderSync.</li>
+            </ul>
+            <p>Sur le second téléphone, ouvrez <strong>Réglages › Partage du profil › Rejoindre un partage</strong>. Scannez le QR code affiché sur le premier téléphone. Ce code contient la clé de chiffrement. Montrez-le uniquement en personne.</p>
+            <p>Les données sont chiffrées avant de quitter le téléphone. Carnet Santé synchronise le profil uniquement quand le carnet est déverrouillé.</p>
+          </details>
+          <details id="sommeil">
+            <summary>Tenir son carnet du sommeil</summary>
+            <p>Depuis l’accueil, touchez <strong>Noter ma nuit</strong>. Dans <strong>Ma nuit</strong>, indiquez la qualité de votre sommeil ou au moins un horaire. Vous pouvez préciser le coucher, l’endormissement, les réveils nocturnes et le lever, puis ajouter vos siestes et vos périodes de somnolence.</p>
+            <p>Dans <strong>Suivi › Sommeil</strong>, consultez l’agenda des sept dernières nuits. Si vous avez associé le profil à Health Connect, vous pouvez comparer vos notes aux durées de sommeil mesurées.</p>
+            <p>Pour préparer une consultation, ouvrez <strong>Exporter › Carnet du sommeil</strong>. Choisissez la période à inclure dans le PDF avec l’agenda, les moyennes et vos notes.</p>
+            <p><a href="captures/06-sommeil.png" data-slide="5" aria-haspopup="dialog">Voir la courbe de sommeil</a></p>
+          </details>
+          <details>
+            <summary>Sauvegarder et restaurer</summary>
+            <p>Dans <strong>Exporter</strong>, choisissez <strong>Sauvegarde chiffrée</strong>. Enregistrez le fichier <strong>.csbk</strong> en dehors du téléphone et conservez votre phrase secrète à part. Sans elle, la récupération est impossible.</p>
+            <p>Au premier lancement ou dans <strong>Réglages</strong>, touchez <strong>Restaurer une sauvegarde</strong>. Sélectionnez le fichier et saisissez votre phrase secrète. La restauration remplace le contenu actuel du coffre.</p>
+          </details>
+          <details>
+            <summary>Partager avec un soignant</summary>
+            <p>Vérifiez le profil actif. Touchez l’icône de partage en haut de l’écran pour ouvrir <strong>Exporter</strong>. Choisissez <strong>Résumé de santé</strong>, vérifiez les informations à inclure puis sélectionnez la destination du PDF. Vous pouvez aussi afficher le résumé en QR code.</p>
+            <p>Ces exports sont lisibles hors du coffre. Transmettez-les uniquement au destinataire choisi.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="avenir" class="band">
+      <div class="wrap">
+        <h2>À venir</h2>
+        <ul class="roadmap">
+          <li>
+            <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#android"/></svg></span>
+            <div><h3>F-Droid et Google Play</h3><p>Vous pourrez installer et mettre à jour Carnet Santé depuis ces deux boutiques Android.</p></div>
+          </li>
+          <li>
+            <span class="icon"><svg aria-hidden="true"><use href="site/icones.svg#lecture"/></svg></span>
+            <div><h3>Lecture de documents</h3><p>La lecture automatique de documents sur le téléphone est à l’étude. Vous pourriez vérifier les champs préremplis avant de les enregistrer.</p></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#presentation"><img src="site/carnet.svg" width="40" height="40" alt="">Carnet Santé</a>
+    <a href="https://github.com/btlspace/carnet-sante/blob/main/PRIVACY.md">Confidentialité</a>
+    <a href="https://github.com/btlspace/carnet-sante/blob/main/CONTRIBUTING.md">Contribuer</a>
+    <a class="link" href="https://github.com/btlspace/carnet-sante">GitHub <svg aria-hidden="true"><use href="site/icones.svg#sortie"/></svg></a>
+    <p>Carnet Santé ne pose pas de diagnostic et ne remplace pas l’avis d’un professionnel de santé.</p>
+  </footer>
+
+  <dialog aria-label="Captures d’écran du mode démo">
+    <button class="close" aria-label="Fermer la galerie" autofocus><svg aria-hidden="true"><use href="site/icones.svg#fermer"/></svg></button>
+    <figure>
+      <img src="captures/01-accueil.png" width="540" height="1200" alt="">
+      <figcaption aria-live="polite" aria-atomic="true"></figcaption>
+    </figure>
+    <button class="prev" aria-label="Capture précédente"><svg aria-hidden="true"><use href="site/icones.svg#fleche"/></svg></button>
+    <button class="next" aria-label="Capture suivante"><svg aria-hidden="true"><use href="site/icones.svg#fleche"/></svg></button>
+  </dialog>
+</body>
+</html>

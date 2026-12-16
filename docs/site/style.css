@@ -1,0 +1,399 @@
+@font-face {
+  font-family: Figtree;
+  src: url(figtree.ttf) format("truetype");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  --ink: #0a2423;
+  --green: #006e5d;
+  --soft: #f0f7f4;
+  --text: #304245;
+  --unit: min(1vw, 16px);
+  --header: clamp(72px, 5.4vw, 88px);
+  font-family: Figtree, sans-serif;
+  color: var(--ink);
+  scroll-padding-top: var(--header);
+  scroll-behavior: smooth;
+}
+
+* { box-sizing: border-box }
+::selection { color: var(--ink); background: #b9ecdd }
+p { text-wrap: pretty }
+h2, h3 { text-wrap: balance }
+body, h1, h2, h3, ul, p, figure { margin: 0 }
+ul { padding: 0; list-style: none }
+a { color: inherit; text-decoration: none }
+button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+button, summary { cursor: pointer }
+svg {
+  width: 1.3em;
+  height: 1.3em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+a, button, summary { transition: color .18s, background-color .18s, transform .18s }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 4px }
+.wrap { width: min(88%, 1408px); margin-inline: auto }
+.skip { position: fixed; top: -5em; z-index: 20; padding: 1em; background: white }
+.skip:focus { top: 0 }
+
+/* Navigation */
+header { position: fixed; inset: 0 0 auto; z-index: 5; transition: background-color .2s }
+header.scrolled, header:has([aria-expanded="true"]) {
+  background: white;
+  box-shadow: 0 1px 0 #0a242318;
+}
+.bar, .brand, nav, .button, .actions, .link, footer {
+  display: flex;
+  align-items: center;
+}
+.bar { height: var(--header); justify-content: space-between }
+.brand {
+  gap: .48em;
+  font-size: clamp(24px, 2.26vw, 36px);
+  font-weight: 770;
+  letter-spacing: -.022em;
+  white-space: nowrap;
+}
+.brand img { width: 1.38em; height: auto }
+nav {
+  gap: clamp(22px, 3.5vw, 56px);
+  font-size: clamp(16px, 1.36vw, 21px);
+  color: var(--text);
+  letter-spacing: -.015em;
+}
+nav a { position: relative; padding-block: .7em; font-weight: 550 }
+nav a[aria-current], nav a:hover, footer a:hover, summary:hover { color: var(--green) }
+nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto -3px 0;
+  height: 2px;
+  background: currentColor;
+}
+.menu { display: none }
+.button {
+  justify-content: center;
+  min-height: max(44px, 3em);
+  gap: .55em;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.github { font-size: clamp(16px, 1.27vw, 20px) }
+.github svg:last-child { width: .8em; margin-left: -.25em; stroke-width: 2.5 }
+.button:hover { color: var(--green) }
+.primary {
+  color: white;
+  padding-inline: 1.2em;
+  background: var(--green);
+  border-radius: .58em;
+}
+.primary:hover { color: white; background: #005646 }
+.actions a:not(.primary):hover { text-decoration: underline; text-underline-offset: .25em }
+
+/* Présentation */
+.landscape { background: #f9f8ef url(paysage.webp) center bottom / 100% 100% no-repeat }
+.hero {
+  position: relative;
+  min-height: max(610px, calc(54 * var(--unit)));
+  display: grid;
+  align-items: center;
+  grid-template-columns: 48% 52%;
+  padding-block: var(--header) max(86px, calc(5.4 * var(--unit)));
+}
+h1 {
+  font-size: calc(5.57 * var(--unit));
+  line-height: 1.013;
+  font-weight: 765;
+  letter-spacing: -.023em;
+  white-space: nowrap;
+}
+h1 > span { color: var(--green) }
+.intro > p:first-of-type {
+  margin-top: 1.15em;
+  max-width: 24em;
+  font-size: clamp(18px, 1.58vw, 24px);
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.actions { gap: 1.5em; font-size: clamp(16px, 1.43vw, 22px); margin-top: 1.6em }
+.stores {
+  margin-top: 1.4em;
+  font-size: clamp(15px, 1.17vw, 18px);
+  color: #435551;
+}
+.stores strong { font-weight: 650 }
+
+/* Les deux cadres laissent les PNG du mode démo intacts. */
+.phones {
+  position: absolute;
+  width: 40.5%;
+  left: 50%;
+  top: 51.5%;
+  transform: translateY(-50%);
+  aspect-ratio: .86;
+}
+.phone {
+  position: absolute;
+  display: block;
+  width: 51.2%;
+  border-radius: 14.5% / 6.8%;
+  padding: 2.1% 2%;
+  background: linear-gradient(110deg, #555, #080a0b 9%, #17191a 60%, #030404);
+  box-shadow: inset 0 0 0 1px #111, inset 0 0 2px 3px #ffffff90, inset 0 0 1px 5px #111,
+    3px 1px 1px #232727, 4px 15px 20px -7px #03121073;
+  transition: translate .25s;
+  cursor: zoom-in;
+}
+.phone::before {
+  content: "";
+  position: absolute;
+  width: 1.2%;
+  height: 11%;
+  top: 27%;
+  right: -1.7%;
+  border-radius: 2px;
+  background: #272828;
+  box-shadow: 0 6em #272828;
+}
+.phone img { display: block; width: 100%; height: auto; border-radius: 11.6% / 5.3% }
+.front { z-index: 1; bottom: 1%; transform: rotate(-3.4deg) }
+.back {
+  top: 0;
+  right: 1.4%;
+  width: 48.8%;
+  transform: rotate(4deg);
+  box-shadow: inset 0 0 0 1px #111, inset 0 0 2px 3px #ffffff90, inset 0 0 1px 5px #111,
+    -3px 1px 1px #232727, -4px 15px 20px -7px #03121073;
+}
+.back::before { right: -1% }
+@media (hover: hover) { .phone:hover { translate: 0 -6px } }
+.benefits {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: clamp(28px, 2.6vw, 42px);
+  font-size: clamp(16px, 1.2vw, 19px);
+  color: var(--text);
+}
+.benefits li, .features li, .roadmap li, .highlights li { display: flex; gap: 1em }
+.benefits li { align-items: center }
+.benefits strong { display: block; color: var(--ink); font-size: 1.18em; margin-bottom: .12em }
+.icon { color: var(--green); flex: none; line-height: 0 }
+.icon svg { width: 1.55em; height: 1.55em; stroke-width: 1.7 }
+.benefits svg { width: 2.15em; height: 2.15em }
+
+/* Sections et documentation */
+.band { padding-block: clamp(60px, 6vw, 96px); font-size: clamp(17px, 1.3vw, 20px) }
+.band:nth-child(even) { background: var(--soft) }
+.band p { line-height: 1.5; color: var(--text) }
+h2 { font-size: clamp(36px, 3.7vw, 56px); line-height: 1.1; letter-spacing: -.025em; font-weight: 730 }
+h3 { font-size: 1.23em; line-height: 1.18; letter-spacing: -.025em; margin-bottom: .4em }
+.tour, .guide, .roadmap {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 6%;
+}
+.tour { align-items: center }
+.example {
+  display: block;
+  width: min(72%, 330px);
+  justify-self: center;
+  cursor: zoom-in;
+}
+.example img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12% / 5.4%;
+  box-shadow: 0 12px 40px rgb(10 36 35 / 12%);
+  border: 6px solid var(--ink);
+}
+.features { display: grid; gap: 1.48em; margin-top: 2em }
+.features h3 { margin-bottom: .18em }
+.roadmap { margin-top: 2.5em }
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2em 5%;
+  margin-top: 2.5em;
+  padding-top: 2em;
+  border-top: 1px solid #b6d9d1;
+}
+.highlights li > div { display: flex; flex-direction: column; align-items: start }
+.highlights p { flex: 1 }
+.highlights .link { margin-top: 1em }
+.highlights .link svg { flex: none }
+.guide > div:first-child p { margin: 1em 0 1.3em; font-size: 1.16em }
+.link, details a { color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: .25em }
+.link { display: inline-flex; gap: .3em }
+.link svg { width: .95em }
+.link:hover, details a:hover { color: #03463c }
+details { border-bottom: 1px solid #b6d9d1 }
+summary { display: flex; justify-content: space-between; align-items: center; gap: .6em; list-style: none; font-size: 1.17em; font-weight: 700; padding: .92em .25em }
+summary::-webkit-details-marker { display: none }
+summary::after {
+  content: "";
+  width: .82em;
+  height: .82em;
+  flex: none;
+  color: var(--green);
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+details[open] summary::after { background-size: 100% 2px, 0 }
+details p, details ul { margin: 0 .35em 1em }
+details ul { list-style: disc; padding-left: 1.25em; line-height: 1.5; color: var(--text) }
+details li + li { margin-top: .75em }
+details li::marker { color: var(--green) }
+.roadmap li { align-items: start }
+footer { flex-wrap: wrap; gap: 1.5em 2.6em; padding-block: 2.4em; font-size: clamp(16px, 1.35vw, 20px) }
+footer .brand { margin-right: auto; font-size: 1.5em }
+footer p { flex-basis: 100%; font-size: .86em; color: #4a605b; line-height: 1.45 }
+
+/* Galerie */
+html:has(dialog[open]) { overflow: hidden }
+dialog {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: white;
+}
+dialog[open] { display: grid; place-content: center }
+dialog::backdrop { background: #051816ee; backdrop-filter: blur(8px) }
+dialog img { display: block; height: min(82dvh, 1200px, 90vw * 20 / 9); width: auto; border-radius: 2% / .9%; touch-action: pan-y pinch-zoom }
+figcaption { text-align: center; font-size: 18px; font-weight: 650; margin-top: 1em }
+dialog button {
+  position: absolute;
+  padding: 12px;
+  font-size: 20px;
+  border-radius: 50%;
+  background: #fff2;
+  display: grid;
+  place-items: center;
+}
+dialog button:hover { background: var(--green) }
+.close { top: 20px; right: 20px }
+.prev, .next { top: calc(50% - 25px) }
+.prev { left: 6% }
+.prev svg { transform: rotate(180deg) }
+.next { right: 6% }
+
+@media (max-width: 1000px) {
+  .wrap { width: 92% }
+  nav { gap: 20px; font-size: 15px }
+  .benefits li { gap: .6em }
+  .actions { gap: 1.15em; font-size: clamp(14px, 1.65vw, 16px) }
+  .example { width: 84% }
+}
+@media (max-width: 880px) {
+  .bar { gap: 16px }
+  .github { margin-left: auto }
+  .menu { order: 1; display: grid; place-items: center; padding: 8px; font-size: 19px }
+  .menu[aria-expanded="false"] svg:last-child, .menu[aria-expanded="true"] svg:first-child { display: none }
+  nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    background: white;
+    padding: 8px 6% 24px;
+    box-shadow: 0 16px 16px #04282218;
+    font-size: 18px;
+  }
+  .bar:has([aria-expanded="true"]) nav { display: grid; gap: 6px; justify-items: start }
+  .tour { grid-template-columns: 2fr 3fr; gap: 5% }
+  .example { width: 100% }
+  .guide, .roadmap, .highlights { grid-template-columns: 1fr; gap: 1.8em }
+  .intro > p:first-of-type { font-size: 17px }
+  .benefits { font-size: 14px }
+  .primary { padding-inline: .88em }
+  .hero { min-height: 530px }
+  .phone::before { box-shadow: 0 3em #272828 }
+}
+@media (max-width: 760px) {
+  :root { --header: 68px }
+  .wrap { width: 89% }
+  .bar { gap: 8px }
+  .brand { font-size: clamp(20px, 5.3vw, 26px); gap: .38em }
+  .menu { margin-right: -8px; padding: 8px }
+  .github { font-size: 15px; gap: .45em }
+  .landscape { position: relative; background: #faf8f0 }
+  .landscape::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: min(86vw, 445px);
+    background: url(paysage.webp) right bottom / auto 100% no-repeat;
+    mask-image: linear-gradient(transparent, black 24%);
+  }
+  .hero { display: flex; flex-direction: column; padding: calc(var(--header) + 32px) 0 44px }
+  .intro { text-align: center; width: 100% }
+  h1 { font-size: min(11.45vw, 68px); line-height: 1.06 }
+  .intro > p:first-of-type { margin: 1.5em auto 0; max-width: 26em; font-size: clamp(16px, 4.3vw, 20px) }
+  .actions { justify-content: center; gap: 1.15em; font-size: clamp(14px, 3.85vw, 18px) }
+  .actions .button { min-height: 3.2em; gap: .45em }
+  .stores { margin-top: 1.1em }
+  .tour { display: block }
+  .example { display: none }
+  .phones {
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: min(88%, 390px);
+    margin-block: 36px 0;
+  }
+  .benefits { justify-content: center; gap: 1em; align-items: flex-start }
+  .benefits li { flex-direction: column; text-align: center; flex: 1 }
+  .benefits strong { font-size: 1.1em }
+  .features { gap: 1.6em }
+  .band { padding-block: 52px }
+  .roadmap, .features { margin-top: 2em }
+  h2 { font-size: clamp(32px, 8.6vw, 42px) }
+  h3 { font-size: 1.22em }
+  footer { gap: 1.2em; justify-content: space-between }
+  footer .brand { flex-basis: 100% }
+}
+@media (max-width: 600px) {
+  .benefits { flex-direction: column; width: fit-content; gap: 1.4em; font-size: 16px; padding-block: 2em }
+  .benefits li { flex-direction: row; text-align: left; gap: 1.1em }
+  .benefits strong { font-size: 1.2em }
+  .band .icon svg { width: 1.4em; height: 1.4em }
+  .guide > div:first-child p { font-size: 1.05em }
+  .guide { gap: 1em }
+  summary { font-size: 1.09em }
+  .close { top: 8px; right: 12px }
+  .prev, .next { top: auto; bottom: 12px }
+  .prev { left: 12px }
+  .next { right: 12px }
+  dialog img { height: min(100dvh - 150px, 90vw * 20 / 9); margin: auto }
+  figcaption { position: absolute; bottom: 16px; inset-inline: 64px; display: grid; place-items: center; height: 42px; font-size: 16px }
+}
+@media (max-width: 375px) {
+  .actions { flex-direction: column; font-size: 16px; gap: .35em }
+  .actions .button { width: 100%; height: 2.9em }
+  .github svg:last-child { display: none }
+  footer { gap: 1em; font-size: 14px }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto }
+  *, *::before, *::after { transition: none !important }
+}

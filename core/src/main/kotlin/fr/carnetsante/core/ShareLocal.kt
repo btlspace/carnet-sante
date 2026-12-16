@@ -55,12 +55,14 @@ data class ShareTarget(
  * device it covers), the French message of the last failure (empty when it worked), the packets that could not be opened, whether
  * the share clock runs ahead of this phone's, and whether this phone's name is on the store. [damaged]: a local write could not
  * record its ops in this share ([ShareLocal.recordAll] with `failed`); the vault then treats the share as unreadable until it is
- * left, since syncing it again would silently miss that write.
+ * left, since syncing it again would silently miss that write. [offline]: the last failure was the network (no server found, no
+ * connection, no answer), told apart so the screens stay neutral (rule 50: « Hors ligne », never rust).
  */
 @Serializable
 data class ShareStatus(
     val lastSync: Long = 0, val lastCheckpoint: Long = 0, val checkpointPacket: Long = 0, val error: String = "",
     val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
+    val offline: Boolean = false,
 )
 
 /** The local state of one shared profile, stored in the vault's `share` table and never in backups or exports. */

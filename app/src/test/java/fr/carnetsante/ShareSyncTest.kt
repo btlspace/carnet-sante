@@ -29,7 +29,7 @@ class ShareSyncTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
         val sync = ShareSync(scope, { shared }, { id -> runs += testScheduler.currentTime to id; ShareStatus(lastSync = testScheduler.currentTime) },
-            writes, io = dispatcher)
+            writes, io = dispatcher, now = { testScheduler.currentTime })
         return sync to scope
     }
 
@@ -88,7 +88,7 @@ class ShareSyncTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
         val sync = ShareSync(scope, { shared.toList() }, { id -> runs += testScheduler.currentTime to id; ShareStatus(error = "Ce profil n'est pas partagé.") },
-            writes, io = dispatcher)
+            writes, io = dispatcher, now = { testScheduler.currentTime })
         sync.start()
         runCurrent()
         // A write schedules a sync of « a » in 10 s; the share is left meanwhile.
@@ -114,5 +114,83 @@ class ShareSyncTest {
         advanceTimeBy(30.minutes)
         runCurrent()
         assertTrue(runs.isEmpty())
+    }
+
+    @Test fun shownProfileEveryMinuteOthersEveryFive() = runTest {
+        val (sync, scope) = sync()
+        sync.start()
+        runCurrent()
+        sync.show("a")
+        runCurrent()
+        // Shown: checked again at once, then every minute; « o » keeps its 5 minutes.
+        assertEquals(2, count("a"))
+        advanceTimeBy(5.minutes)
+        runCurrent()
+        assertEquals(listOf(0L, 0L, 60_000L, 120_000L, 180_000L, 240_000L, 300_000L), runs.filter { it.second == "a" }.map { it.first })
+        assertEquals(listOf(0L, 300_000L), runs.filter { it.second == "o" }.map { it.first })
+        scope.cancel()
+    }
+
+    @Test fun pausedChecksNothingAndResumeChecksTheShownProfile() = runTest {
+        val (sync, scope) = sync()
+        sync.show("a")
+        sync.start()
+        runCurrent()
+        runs.clear()
+        sync.pause()
+        advanceTimeBy(20.minutes)
+        runCurrent()
+        assertTrue(runs.isEmpty())
+        sync.resume()
+        runCurrent()
+        // Back in front: the shown profile at once, the other one overdue as well.
+        assertEquals(listOf(1_200_000L to "a", 1_200_000L to "o"), runs)
+        scope.cancel()
+    }
+
+    @Test fun failuresBackOff() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        val sync = ShareSync(scope, { listOf("a") }, { id -> runs += testScheduler.currentTime to id; ShareStatus(error = "Le stockage ne répond pas.") },
+            writes, io = dispatcher, now = { testScheduler.currentTime })
+        sync.show("a")
+        sync.start()
+        advanceTimeBy(15.minutes)
+        runCurrent()
+        // 0, then 1, 2, 5, 5 minutes later.
+        assertEquals(listOf(0L, 60_000L, 180_000L, 480_000L, 780_000L), runs.map { it.first })
+        assertTrue(sync.status.value.getValue("a").error.isNotEmpty())
+        scope.cancel()
+    }
+
+    @Test fun runningNamesTheProfileBeingSynced() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        val seen = ArrayList<String?>()
+        lateinit var sync: ShareSync
+        sync = ShareSync(scope, { listOf("a") }, { seen += sync.running.value; ShareStatus(lastSync = 1) }, writes, io = dispatcher, now = { testScheduler.currentTime })
+        sync.syncNow("a")
+        assertEquals(listOf<String?>("a"), seen)
+        assertEquals(null, sync.running.value)
+        scope.cancel()
+    }
+
+    @Test fun aShareCreatedLaterJoinsTheSchedule() = runTest {
+        val shared = mutableListOf<String>()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        val sync = ShareSync(scope, { shared.toList() }, { id -> runs += testScheduler.currentTime to id; ShareStatus(lastSync = 1) },
+            writes, io = dispatcher, now = { testScheduler.currentTime })
+        sync.show("a")
+        sync.start()
+        advanceTimeBy(30.seconds)
+        runCurrent()
+        // The first share of the shown profile is created: checked every minute from then on.
+        shared += "a"
+        sync.report("a", ShareStatus(lastSync = 1))
+        advanceTimeBy(2.minutes)
+        runCurrent()
+        assertEquals(listOf(90_000L, 150_000L), runs.map { it.first })
+        scope.cancel()
     }
 }
