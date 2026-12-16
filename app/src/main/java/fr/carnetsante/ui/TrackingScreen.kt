@@ -40,15 +40,15 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     // A measure type, "other:<key>", "mood", "sleep", "sleep-series" or "intake".
     // Seeded with [target] so that the Suivi home does not flash before the series; the effect below only acknowledges it.
     var opened by rememberSaveable { mutableStateOf(target) }
-    var adding by remember { mutableStateOf(false) }
-    var newType by remember { mutableStateOf<String?>(null) }
-    var addingMeasure by remember { mutableStateOf(false) }
-    var newMood by remember { mutableStateOf(false) }
-    var sleepNote by remember { mutableStateOf(false) }
-    var newIntake by remember { mutableStateOf(false) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
-    var exporting by remember { mutableStateOf(false) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var newType by rememberDraft { mutableStateOf<String?>(null) }
+    var addingMeasure by rememberDraft { mutableStateOf(false) }
+    var newMood by rememberDraft { mutableStateOf(false) }
+    var sleepNote by rememberDraft { mutableStateOf(false) }
+    var newIntake by rememberDraft { mutableStateOf(false) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
+    var exporting by rememberDraft { mutableStateOf(false) }
     LaunchedEffect(target) { if (target != null) { opened = target; onTargetConsumed() } }
     val zone = ZoneId.systemDefault()
     // Ticks on each minute, as on Accueil: the daily cards move to the new day after midnight.
@@ -58,7 +58,7 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     // An animal has no mood nor sleep card, and no such row in the add sheet.
     // A baby's meals and diapers (rule 40) take the place of the mood and the sleep notes.
     val baby = remember(ui.snapshot, ui.selectedProfile, today) { BabyHomeData.of(ui.snapshot, ui.selectedProfile, today, zone) }
-    var babyPage by remember { mutableStateOf<Category?>(null) }
+    var babyPage by rememberDraft { mutableStateOf<Category?>(null) }
     val daily = HomeData.daily(ui.snapshot, ui.selectedProfile) && baby == null
     val showMood = daily
     val showSleep = daily
@@ -173,11 +173,11 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             Category.SLEEP -> {
                 val day = runCatching { LocalDate.parse(e.date.take(10)) }.getOrDefault(today)
                 SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
-                    onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+                    onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null }
             }
-            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }, warning = { vm.intakeWarning(it, e.id) }) { vm.saveEntry(it, e); editing = null }
+            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }, warning = { vm.intakeWarning(it, e.id) }) { if (vm.saveEntry(it, e)) editing = null }
             Category.FEEDING, Category.DIAPER -> VaultBabyForm(e, e.category, e.profileId, ui, vm, onClose = { editing = null })
-            else -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            else -> MoodForm(e, null, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null }
         }
     }
     // Rule 14: the same « Ajouter » sheet as on Accueil and Carnet.
@@ -186,16 +186,16 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
     babyPage?.let { c -> BabyListPage(c, ui, vm, onBack = { babyPage = null }, onAllowNotifications = onAllowNotifications) }
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type,
-            notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); newType = null }
+            notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { if (vm.saveEntry(it)) newType = null }
     }
-    if (newMood) MoodForm(null, null, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
+    if (newMood) MoodForm(null, null, onDismiss = { newMood = false }) { if (vm.saveEntry(it)) newMood = false }
     if (sleepNote) {
         val prior = night?.note
         SleepNoteForm(prior, today, night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { sleepNote = false }) {
-            if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); sleepNote = false
+            if (vm.saveEntry(it, prior)) sleepNote = false
         }
     }
-    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }, warning = { vm.intakeWarning(it, null) }) { vm.saveEntry(it); newIntake = false }
+    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }, warning = { vm.intakeWarning(it, null) }) { if (vm.saveEntry(it)) newIntake = false }
     if (exporting) ExportMenu(ui, vm, { exporting = false }, onQr = vm::openQrSummary)
 }
 

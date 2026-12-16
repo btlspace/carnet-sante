@@ -30,7 +30,7 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
     ui: UiState, vm: CarnetViewModel, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onEditProfile: (Profile) -> Unit, onBack: () -> Unit,
 ) {
     var route by rememberSaveable { mutableStateOf<String?>(null) }
-    var removing by remember { mutableStateOf(false) }
+    var removing by rememberDraft { mutableStateOf(false) }
     BackHandler(enabled = route != null) { route = null }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     val weight = remember(ui.snapshot, ui.selectedProfile) { HealthData.series(ui.snapshot, ui.selectedProfile, "Weight") }

@@ -37,7 +37,7 @@ import fr.carnetsante.core.*
     entry: Entry, related: List<Entry>, onOpen: (Entry) -> Unit, onUnlink: (Entry) -> Unit, onAddNew: (Category) -> Unit,
     onLinkExisting: () -> Unit, enabled: Boolean = true, addable: Boolean = true,
 ) {
-    var choosing by remember { mutableStateOf(false) }
+    var choosing by rememberDraft { mutableStateOf(false) }
     Section(if (related.isEmpty()) "Éléments liés" else "Éléments liés · ${related.size}") {
         LimitedRows(related, "éléments liés", shown = 4) { other ->
             RelatedRow(other, HealthData.sameDay(entry, other), enabled, onOpen = { onOpen(other) }, onUnlink = { onUnlink(other) })
@@ -125,7 +125,7 @@ private fun relatedLine(other: Entry, sameDay: Boolean): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun RelatedPicker(candidates: List<Entry>, onPick: (Entry) -> Unit, onDismiss: () -> Unit, enabled: Boolean = true,
     suggestions: List<HealthData.Suggestion> = emptyList(), title: String = "Lier à un élément existant") {
-    var query by remember { mutableStateOf("") }
+    var query by rememberDraft { mutableStateOf("") }
     val key = Vocabulary.key(query)
     val shown = if (key.isEmpty()) candidates else candidates.filter { e ->
         listOf(e.title, e.category.addLabel, e.practitioner).any { Vocabulary.key(it).contains(key) }

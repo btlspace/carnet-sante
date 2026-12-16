@@ -41,12 +41,12 @@ import fr.carnetsante.core.*
     var history by rememberSaveable { mutableStateOf(false) }
     var dossiers by rememberSaveable { mutableStateOf(false) }
     var filterName by rememberSaveable { mutableStateOf<String?>(null) }
-    var adding by remember { mutableStateOf(false) }
-    var newEntry by remember { mutableStateOf<Category?>(null) }
-    var choosingDirectory by remember { mutableStateOf(false) }
-    var exportFormat by remember { mutableStateOf<String?>(null) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var newEntry by rememberDraft { mutableStateOf<Category?>(null) }
+    var choosingDirectory by rememberDraft { mutableStateOf(false) }
+    var exportFormat by rememberDraft { mutableStateOf<String?>(null) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     val category = categoryName?.let { Category.valueOf(it) }
     val directory = directoryName?.let { DirectoryKind.valueOf(it) }
     // Kept here, above the pages opened from the list: coming back finds the list where it was left.
@@ -315,8 +315,8 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
 
 @Composable private fun CategoryScreen(ui: UiState, vm: CarnetViewModel, category: Category, onAllowNotifications: () -> Unit, onBack: () -> Unit, onAdd: () -> Unit) {
     val records = HealthData.records(ui.snapshot, ui.selectedProfile, category)
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     var analyte by rememberSaveable { mutableStateOf<String?>(null) }
     var byReport by rememberSaveable { mutableStateOf(false) }
     // Results referenced by an imported report are not listed on their own, but they still count for each analyte.
@@ -333,7 +333,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
         detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
         editing?.let { e ->
             // An intake opened from a dose keeps its own form, with its time.
-            if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            if (e.category == Category.INTAKE) IntakeForm(e, HealthData.current(ui.snapshot, e.profileId, Category.TREATMENT), null, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null }
             else VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications)
         }
         return

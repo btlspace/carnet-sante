@@ -184,7 +184,7 @@ data class Bar(val value: Double, val label: String, val above: String = "", val
 
 /** A dated list in one card, [limit] rows first, then « Voir les N autres … » which shows them all. */
 @Composable fun <T> DatedListCard(rows: List<T>, limit: Int, more: (Int) -> String, row: @Composable (T) -> Unit) {
-    var all by remember(rows.size) { mutableStateOf(false) }
+    var all by rememberDraft(rows.size) { mutableStateOf(false) }
     val shown = if (all) rows else rows.take(limit)
     CarnetCard {
         shown.forEachIndexed { index, r -> if (index > 0) RowDivider(); row(r) }

@@ -147,21 +147,21 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, onSave: (ClinicalInput) -> Unit,
 ) {
     val start = remember { prior?.let(BabyLog::details).orEmpty() + preset }
-    var type by remember { mutableStateOf(when (start[BabyLog.KIND]) { "breast" -> "breast"; null -> initialType ?: "breast"; else -> "bottle" }) }
-    var content by remember { mutableStateOf(when (start[BabyLog.KIND]) { "bottle-other" -> start[BabyLog.MILK] ?: "formula"; "bottle-breast-milk" -> "breast-milk"; else -> "formula" }) }
-    var volume by remember { mutableStateOf(start[BabyLog.VOLUME].orEmpty()) }
-    var prepared by remember { mutableStateOf(start[BabyLog.PREPARED].orEmpty()) }
-    var showPrepared by remember { mutableStateOf(prepared.isNotEmpty()) }
-    var side by remember { mutableStateOf(start[BabyLog.SIDE]) }
-    var left by remember { mutableStateOf(start[BabyLog.LEFT].orEmpty()) }
-    var right by remember { mutableStateOf(start[BabyLog.RIGHT].orEmpty()) }
-    var name by remember { mutableStateOf(start[BabyLog.MILK_NAME] ?: if (prior == null) milkName(content) else "") }
-    var nameFilled by remember { mutableStateOf(prior == null && start[BabyLog.MILK_NAME] == null && name.isNotEmpty()) }
+    var type by rememberDraft { mutableStateOf(when (start[BabyLog.KIND]) { "breast" -> "breast"; null -> initialType ?: "breast"; else -> "bottle" }) }
+    var content by rememberDraft { mutableStateOf(when (start[BabyLog.KIND]) { "bottle-other" -> start[BabyLog.MILK] ?: "formula"; "bottle-breast-milk" -> "breast-milk"; else -> "formula" }) }
+    var volume by rememberDraft { mutableStateOf(start[BabyLog.VOLUME].orEmpty()) }
+    var prepared by rememberDraft { mutableStateOf(start[BabyLog.PREPARED].orEmpty()) }
+    var showPrepared by rememberDraft { mutableStateOf(prepared.isNotEmpty()) }
+    var side by rememberDraft { mutableStateOf(start[BabyLog.SIDE]) }
+    var left by rememberDraft { mutableStateOf(start[BabyLog.LEFT].orEmpty()) }
+    var right by rememberDraft { mutableStateOf(start[BabyLog.RIGHT].orEmpty()) }
+    var name by rememberDraft { mutableStateOf(start[BabyLog.MILK_NAME] ?: if (prior == null) milkName(content) else "") }
+    var nameFilled by rememberDraft { mutableStateOf(prior == null && start[BabyLog.MILK_NAME] == null && name.isNotEmpty()) }
     val (wasNow, startAt) = remember { startOf(prior, presetStart) }
-    var now by remember { mutableStateOf(wasNow) }
-    var at by remember { mutableStateOf(startAt) }
-    var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var error by remember { mutableStateOf("") }
+    var now by rememberDraft { mutableStateOf(wasNow) }
+    var at by rememberDraft { mutableStateOf(startAt) }
+    var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    var error by rememberDraft { mutableStateOf("") }
     val kind = if (type == "breast") "breast" else if (content == "breast-milk") "bottle-breast-milk" else "bottle-other"
     val milk = content.takeIf { kind == "bottle-other" }
     val volumes = remember(kind, milk) { recent(kind, milk) }
@@ -264,24 +264,24 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     onView: (Document) -> Unit = {}, picked: android.net.Uri? = null, onPickedTaken: () -> Unit = {}, quick: DiaperQuick? = null,
     onSave: (ClinicalInput, List<NewPhoto>, Set<String>) -> Unit) {
     val start = remember { prior?.let(BabyLog::details).orEmpty() }
-    var content by remember { mutableStateOf(start[BabyLog.CONTENT]) }
-    var pee by remember { mutableStateOf(start[BabyLog.PEE]) }
-    var color by remember { mutableStateOf(start[BabyLog.COLOR]) }
-    var consistency by remember { mutableStateOf(start[BabyLog.CONSISTENCY]) }
-    var amount by remember { mutableStateOf(start[BabyLog.STOOL_AMOUNT]) }
+    var content by rememberDraft { mutableStateOf(start[BabyLog.CONTENT]) }
+    var pee by rememberDraft { mutableStateOf(start[BabyLog.PEE]) }
+    var color by rememberDraft { mutableStateOf(start[BabyLog.COLOR]) }
+    var consistency by rememberDraft { mutableStateOf(start[BabyLog.CONSISTENCY]) }
+    var amount by rememberDraft { mutableStateOf(start[BabyLog.STOOL_AMOUNT]) }
     val (wasNow, startAt) = remember { startOf(prior, null) }
-    var now by remember { mutableStateOf(wasNow) }
-    var at by remember { mutableStateOf(startAt) }
-    var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var error by remember { mutableStateOf("") }
-    var added by remember { mutableStateOf(listOf<NewPhoto>()) }
-    var removed by remember { mutableStateOf(setOf<String>()) }
+    var now by rememberDraft { mutableStateOf(wasNow) }
+    var at by rememberDraft { mutableStateOf(startAt) }
+    var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    var error by rememberDraft { mutableStateOf("") }
+    var added by rememberDraft { mutableStateOf(listOf<NewPhoto>()) }
+    var removed by rememberDraft { mutableStateOf(setOf<String>()) }
     var photoWorking by remember { mutableStateOf(false) }
     val hasPee = content == "pee" || content == "both"
     val hasStool = content == "stool" || content == "both"
 
     // The moment of a diaper saved by its first tap: « Terminé » keeps it while « Maintenant » stays chosen.
-    var quickDate by remember { mutableStateOf<String?>(null) }
+    var quickDate by rememberDraft { mutableStateOf<String?>(null) }
     fun dateValue(): String = if (now && prior == null) quickDate.takeIf { quick?.savedAt != null } ?: nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
     fun input(): ClinicalInput {
         val peeToo = content == "pee" || content == "both"

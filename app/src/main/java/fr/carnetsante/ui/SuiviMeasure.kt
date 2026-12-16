@@ -62,9 +62,9 @@ private fun when_(entry: Entry, today: LocalDate, zone: ZoneId): String {
     val today = LocalDate.now(zone)
     var span by rememberSaveable(type) { mutableStateOf(if (type == "Steps") Span.WEEK else Span.MONTH) }
     var offset by rememberSaveable(type) { mutableIntStateOf(0) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
     var openedHeart by rememberSaveable(type) { mutableStateOf<String?>(null) }
     val heartDay = openedHeart?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     BackHandler(enabled = heartDay != null) { openedHeart = null }
@@ -149,9 +149,9 @@ private fun when_(entry: Entry, today: LocalDate, zone: ZoneId): String {
         if (!steps) HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null } }
     if (adding) EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { adding = false }, fixedMeasure = type,
-        notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); adding = false }
+        notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { if (vm.saveEntry(it)) adding = false }
 }
 
 /** « 10 mesures en 30 jours », « 9 séances en 30 jours ». */

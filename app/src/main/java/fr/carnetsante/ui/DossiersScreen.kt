@@ -25,12 +25,12 @@ import fr.carnetsante.core.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun DossiersScreen(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}, onBack: () -> Unit) {
-    var form by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<Dossier?>(null) }
-    var opened by remember { mutableStateOf<String?>(null) }; var linking by remember { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }
-    var detail by remember { mutableStateOf<String?>(null) }
-    var editingEntry by remember { mutableStateOf<Entry?>(null) }; var exporting by remember { mutableStateOf(false) }
+    var form by rememberDraft { mutableStateOf(false) }; var editing by rememberDraft { mutableStateOf<Dossier?>(null) }
+    var opened by rememberDraft { mutableStateOf<String?>(null) }; var linking by rememberDraft { mutableStateOf(false) }; var deleting by rememberDraft { mutableStateOf(false) }
+    var detail by rememberDraft { mutableStateOf<String?>(null) }
+    var editingEntry by rememberDraft { mutableStateOf<Entry?>(null) }; var exporting by rememberDraft { mutableStateOf(false) }
     // A record created from a dossier: its category is chosen first, then its form opens already in the dossier.
-    var adding by remember { mutableStateOf(false) }; var newEntry by remember { mutableStateOf<Category?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }; var newEntry by rememberDraft { mutableStateOf<Category?>(null) }
     val dossiers = ui.snapshot.dossiers.filter { it.profileId == ui.selectedProfile }.sortedBy { it.title.lowercase() }
     val folder = dossiers.find { it.id == opened }
     BackHandler { if (folder != null) opened = null else onBack() }
@@ -144,7 +144,11 @@ import fr.carnetsante.core.*
     editingEntry?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editingEntry = null }, onAllowNotifications = onAllowNotifications) }
     if (adding && folder != null) NewRecordSheet(folder.title, onDismiss = { adding = false }) { adding = false; newEntry = it }
     newEntry?.let { c -> folder?.let { f -> VaultEntryForm(null, ui, vm, onClose = { newEntry = null }, initialCategory = c, onAllowNotifications = onAllowNotifications, initialDossier = f.id) } }
-    if (exporting && folder != null) ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id) { format, selection, password -> vm.export(format, selection, password); exporting = false }
+    if (exporting && folder != null) {
+        // B21: open until the file is handed over; a failure stays here with « Réessayer ».
+        val run = rememberExportRun(vm, ui.busy) { exporting = false }
+        ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, { exporting = false }, dossierId = folder.id, failed = run.failed) { format, selection, password -> run.start { vm.export(format, selection, password) } }
+    }
 }
 
 /** The categories a record created from the dossier [title] can have. */

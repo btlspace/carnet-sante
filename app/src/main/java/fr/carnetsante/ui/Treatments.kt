@@ -62,7 +62,7 @@ internal fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.f
     val all = remember(ui.snapshot, ui.selectedProfile) { HealthData.records(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     val (done, current) = all.partition(::finished)
     val doses = remember(ui.snapshot, ui.selectedProfile, today) { Reminders.dueOn(ui.snapshot, ui.selectedProfile, today, zone) }
-    var refill by remember { mutableStateOf<DirectoryCard?>(null) }
+    var refill by rememberDraft { mutableStateOf<DirectoryCard?>(null) }
     val listState = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

@@ -40,5 +40,11 @@ object HealthChoices {
             listOf(line, "Calories et distance : " + if (metrics < 0) "non autorisé" else "$metrics séance${if (metrics <= 1) "" else "s"} mesurée${if (metrics <= 1) "" else "s"}")
         }
     }
+    /** What the Health Connect page lets one choose (B19), apart from what a sync writes (tokens, last sync, counts). */
+    data class Choices(val profileId: String, val readTypes: Set<String>, val writeTypes: Set<String>, val readHistory: Boolean)
+    fun choices(config: SyncConfig) = Choices(config.profileId, config.readTypes, config.writeTypes, config.readHistory)
+    /** [current] with the choices of [chosen]: what a sync wrote since the page was opened is kept. */
+    fun applied(current: SyncConfig, chosen: SyncConfig): SyncConfig =
+        current.copy(profileId = chosen.profileId, readTypes = chosen.readTypes, writeTypes = chosen.writeTypes, readHistory = chosen.readHistory)
     fun allSelected(config: SyncConfig, read: Boolean): Boolean = (if (read) config.readTypes else config.writeTypes).containsAll(allTypes)
 }

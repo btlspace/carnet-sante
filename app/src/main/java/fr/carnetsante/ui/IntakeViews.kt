@@ -148,23 +148,23 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
         ?: usualDose(name) ?: formOf(name).takeIf { it.isNotEmpty() }?.let { QuickIntakes.dose("1", it) }.orEmpty()
     // The quantity alone when the form gives the unit and [dose] is written in it, else null: the dose is then free text.
     fun quantityOf(dose: String, name: String): String? = formOf(name).takeIf { it.isNotEmpty() }?.let { f -> if (dose.isBlank()) "" else QuickIntakes.quantity(dose, f) }
-    var title by remember { mutableStateOf(prior?.title ?: preset?.title ?: picks.firstOrNull().orEmpty()) }
+    var title by rememberDraft { mutableStateOf(prior?.title ?: preset?.title ?: picks.firstOrNull().orEmpty()) }
     // An edited intake keeps its own dose, even none: a dose never recorded is not made up.
-    var dose by remember { mutableStateOf(if (prior != null) priorDetails["dose"].orEmpty() else startDose(title)) }
+    var dose by rememberDraft { mutableStateOf(if (prior != null) priorDetails["dose"].orEmpty() else startDose(title)) }
     // Non-null while the quantity is asked alone (rule 35); kept apart from [dose] so that « 0, » typed on the way to « 0,5 » stays.
-    var quantity by remember { mutableStateOf(quantityOf(dose, title)) }
+    var quantity by rememberDraft { mutableStateOf(quantityOf(dose, title)) }
     fun setDose(value: String, name: String) { dose = value; quantity = quantityOf(value, name) }
-    var status by remember { mutableStateOf(priorDetails["intakeStatus"] ?: "completed") }
+    var status by rememberDraft { mutableStateOf(priorDetails["intakeStatus"] ?: "completed") }
     // « Autre »: the name is typed; an edited intake, or one whose name is not offered, shows the field at once.
-    var typing by remember { mutableStateOf(prior != null || picks.none { Directory.key(it) == Directory.key(title) }) }
+    var typing by rememberDraft { mutableStateOf(prior != null || picks.none { Directory.key(it) == Directory.key(title) }) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
-    var earlier by remember { mutableStateOf(prior != null) }
-    var day by remember { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
-    var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
-    var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
-    var error by remember { mutableStateOf("") }
+    var earlier by rememberDraft { mutableStateOf(prior != null) }
+    var day by rememberDraft { mutableStateOf(priorLocal?.toLocalDate() ?: LocalDate.now()) }
+    var time by rememberDraft { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
+    var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    var error by rememberDraft { mutableStateOf("") }
     // The double-intake alert waiting for an answer, with the intake it is about; [checking] while it is looked up.
-    var alert by remember { mutableStateOf<Pair<ClinicalInput, String>?>(null) }
+    var alert by rememberDraft { mutableStateOf<Pair<ClinicalInput, String>?>(null) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val linked = if (prior != null) null else candidates.find { it.title == title.trim() }
@@ -314,7 +314,7 @@ private fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, Strin
         }
     }
     val close = { vm.dismissReminderPrompt() }
-    fun answer(dose: Dose, status: String) { vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())); close() }
+    fun answer(dose: Dose, status: String) { if (vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime()))) close() }
     val now = ZonedDateTime.now(zone)
     // Without an exact match, the dose to answer is the last one due without an answer, else the next one.
     val single = doses.singleOrNull() ?: doses.lastOrNull { it.intake == null && !it.scheduled.isAfter(now) } ?: doses.firstOrNull { it.intake == null } ?: doses.lastOrNull()
@@ -361,7 +361,7 @@ private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "pri
     val zone = ZoneId.systemDefault()
     val all = remember(ui.snapshot, ui.selectedProfile) { JournalData.intakes(ui.snapshot, ui.selectedProfile) }
     val names = remember(all) { all.map { it.title }.distinct().sortedBy { it.lowercase() } }
-    var filter by remember { mutableStateOf<String?>(null) }
+    var filter by rememberDraft { mutableStateOf<String?>(null) }
     // A filter whose medication has no intake left (deleted, renamed) falls back to every intake.
     val active = filter?.takeIf { it in names }
     val shown = remember(all, active) { all.filter { active == null || it.title == active } }

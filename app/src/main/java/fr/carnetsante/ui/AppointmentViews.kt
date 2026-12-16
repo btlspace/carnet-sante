@@ -120,7 +120,7 @@ fun prepSummary(items: List<PrepItem>): String? {
  */
 @Composable fun PrepSection(items: List<PrepItem>, editable: Boolean, enabled: Boolean, onOpen: (String) -> Unit = {}, onBring: (() -> Unit)? = null,
     onChange: (List<PrepItem>) -> Unit) {
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberDraft { mutableStateOf(false) }
     val done = items.count { it.done }
     Section(if (items.isEmpty()) "À préparer" else "À préparer · $done sur ${items.size}") {
         items.forEachIndexed { index, item ->
@@ -142,7 +142,7 @@ fun prepSummary(items: List<PrepItem>): String? {
 
 /** A small dialog to write one point to prepare. */
 @Composable private fun PrepPointDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberDraft { mutableStateOf("") }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("À préparer") }, text = {
         OutlinedTextField(text, { text = it }, label = { Text("Question ou document") }, placeholder = { Text("Demander si la dose doit changer") },
             singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -174,7 +174,7 @@ fun prepSummary(items: List<PrepItem>): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CalendarSheet(entry: Entry, address: String, onDismiss: () -> Unit, onNoCalendar: () -> Unit) {
     val context = LocalContext.current
-    var withDetails by remember { mutableStateOf(false) }
+    var withDetails by rememberDraft { mutableStateOf(false) }
     val event = remember(entry, address, withDetails) { AppointmentCalendar.event(entry, address, withDetails) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -238,7 +238,7 @@ private fun calendarWhen(entry: Entry, zone: ZoneId = ZoneId.systemDefault()): S
 
 /** An optional time: « Ajouter l'heure » until one is chosen, then the time with a button to remove it. */
 @Composable fun OptionalTimeField(label: String, value: LocalTime?, onChange: (LocalTime?) -> Unit, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberDraft { mutableStateOf(false) }
     PickerField(label, value?.let(Dates::time).orEmpty(), "--:--", Icons.Outlined.Schedule, { open = true }, modifier,
         onClear = if (value != null) { { onChange(null) } } else null)
     if (open) TimePickerDialog(label, value ?: LocalTime.of(9, 0), { open = false }) { onChange(it); open = false }

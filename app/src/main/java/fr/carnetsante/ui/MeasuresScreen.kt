@@ -116,9 +116,9 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
         mutableLongStateOf(periods.firstOrNull { (days, _) -> days > 0 && allPoints.count { !it.first.isBefore(today.minusDays(days)) } >= 2 }?.first ?: 0L)
     }
     var shown by rememberSaveable(title) { mutableIntStateOf(50) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
     // A day of steps opened on its readings, when one of them was entered by hand.
     var openedDay by rememberSaveable(title) { mutableStateOf<String?>(null) }
     BackHandler(enabled = openedDay != null) { openedDay = null }
@@ -246,9 +246,9 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null } }
     if (adding && measureType != null) EntryForm(null, if (measureType in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { adding = false }, fixedMeasure = measureType) {
-        vm.saveEntry(it); adding = false
+        if (vm.saveEntry(it)) adding = false
     }
 }
 

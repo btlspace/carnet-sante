@@ -126,9 +126,9 @@ internal object BabyPagesData {
     val allDays = remember(ui.snapshot, profileId, category) { if (meals) BabyPagesData.mealDays(ui.snapshot, profileId, zone) else BabyPagesData.diaperDays(ui.snapshot, profileId, zone) }
     val days = remember(allDays, first, last) { allDays.filter { !it.date.isBefore(first) && !it.date.isAfter(last) } }
     val stats = remember(ui.snapshot, profileId, category, period, anchor) { BabyPagesData.stats(ui.snapshot, profileId, meals, period, anchor, today, zone) }
-    var adding by remember { mutableStateOf(false) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     FullScreenDialog(if (meals) "Repas" else "Couches", onBack, back = true, scroll = false,
         actions = { IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, if (meals) "Noter un repas" else "Noter une couche") } }) {
         if (allDays.isEmpty()) {

@@ -23,8 +23,8 @@ private fun clockRange(period: Pair<java.time.Instant, java.time.Instant>?, zone
  */
 @Composable fun NightScreen(night: Night, ui: UiState, vm: CarnetViewModel, onBack: () -> Unit) {
     val zone = ZoneId.systemDefault()
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     val segments = remember(night) { Sleep.hypnogram(night) }
     val bounds = remember(night) { Sleep.bounds(night, zone) }
     Column(Modifier.fillMaxSize()) {
@@ -68,7 +68,7 @@ private fun clockRange(period: Pair<java.time.Instant, java.time.Instant>?, zone
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null } }
 }
 
 /** A night in the sleep history of Suivi: its name, bedtime to wake time, and the time asleep. */

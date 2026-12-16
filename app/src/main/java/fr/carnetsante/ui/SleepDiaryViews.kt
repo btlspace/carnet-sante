@@ -133,8 +133,8 @@ private fun clockMinutes(start: LocalTime, end: LocalTime): Long = Math.floorMod
  */
 @Composable fun AwakeningsEditor(items: List<Pair<LocalTime, LocalTime?>>, onChange: (List<Pair<LocalTime, LocalTime?>>) -> Unit) {
     val changed = LocalFormChanged.current
-    var adding by remember { mutableStateOf(false) }
-    var start by remember { mutableStateOf<LocalTime?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var start by rememberDraft { mutableStateOf<LocalTime?>(null) }
     fun add(item: Pair<LocalTime, LocalTime?>) { changed(); onChange((items + item).sortedBy { (it.first.toSecondOfDay() + 43200) % 86400 }); start = null }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel("Réveils dans la nuit")
@@ -158,8 +158,8 @@ private fun clockMinutes(start: LocalTime, end: LocalTime): Long = Math.floorMod
  */
 @Composable fun DaytimeEditor(items: List<Triple<LocalTime, LocalTime, Boolean>>, onChange: (List<Triple<LocalTime, LocalTime, Boolean>>) -> Unit) {
     val changed = LocalFormChanged.current
-    var adding by remember { mutableStateOf(false) }
-    var start by remember { mutableStateOf<LocalTime?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var start by rememberDraft { mutableStateOf<LocalTime?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel("Dans la journée")
         CarnetCard {
@@ -201,7 +201,7 @@ private fun clockMinutes(start: LocalTime, end: LocalTime): Long = Math.floorMod
 /** An hour of the night in the form: empty until it is chosen, then removable; a change marks the form as edited. */
 @Composable fun NightHourField(label: String, value: LocalTime?, initial: LocalTime, supporting: String? = null, onChange: (LocalTime?) -> Unit) {
     val changed = LocalFormChanged.current
-    var open by remember { mutableStateOf(false) }
+    var open by rememberDraft { mutableStateOf(false) }
     PickerField(label, value?.let(Dates::time).orEmpty(), "--:--", Icons.Outlined.Schedule, { open = true }, Modifier.fillMaxWidth(),
         onClear = if (value != null) { { changed(); onChange(null) } } else null, supporting = supporting)
     if (open) TimePickerDialog(label, value ?: initial, { open = false }) { changed(); onChange(it); open = false }
@@ -213,11 +213,11 @@ private enum class DiaryPeriod(val label: String, val days: Long?) { WEEKS_2("2 
  * Export of the sleep diary of [profileId] as a PDF for a sleep consultation (mockup « Exporter le carnet du sommeil »):
  * only the period is chosen. [noted] counts the nights with hours in a period, to say what the file will hold.
  */
-@Composable fun SleepDiaryExportDialog(profileName: String, busy: Boolean, noted: (LocalDate, LocalDate) -> Int, onDismiss: () -> Unit, onExport: (LocalDate, LocalDate) -> Unit) {
+@Composable fun SleepDiaryExportDialog(profileName: String, busy: Boolean, noted: (LocalDate, LocalDate) -> Int, onDismiss: () -> Unit, failed: Boolean = false, onExport: (LocalDate, LocalDate) -> Unit) {
     if (refusedInDemo(onDismiss)) return
     val today = remember { LocalDate.now() }
-    var period by remember { mutableStateOf(DiaryPeriod.WEEKS_2) }
-    var from by remember { mutableStateOf(today.minusDays(13)) }; var to by remember { mutableStateOf(today) }
+    var period by rememberDraft { mutableStateOf(DiaryPeriod.WEEKS_2) }
+    var from by rememberDraft { mutableStateOf(today.minusDays(13)) }; var to by rememberDraft { mutableStateOf(today) }
     val start = period.days?.let { today.minusDays(it - 1) } ?: from
     val end = if (period.days != null) today else to
     val ordered = !start.isAfter(end)
@@ -225,6 +225,7 @@ private enum class DiaryPeriod(val label: String, val days: Long?) { WEEKS_2("2 
     val count = remember(start, end, ordered, short) { if (ordered && short) noted(start, end) else 0 }
     AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Outlined.IosShare, null) }, title = { Text("Exporter le carnet du sommeil") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (failed) Notice(ExportProgress.FAILED, error = true)
             Text("$profileName. Un PDF pour une consultation du sommeil : l'agenda nuit par nuit, les moyennes, et le sommeil mesuré par le téléphone à côté de vos notes.", style = MaterialTheme.typography.bodyMedium)
             Text("Période", style = MaterialTheme.typography.labelLarge)
             Column(Modifier.fillMaxWidth()) {
@@ -241,6 +242,6 @@ private enum class DiaryPeriod(val label: String, val days: Long?) { WEEKS_2("2 
             }
             Notice("Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
         }
-    }, confirmButton = { TextButton(enabled = !busy && ordered && short, onClick = { onExport(start, end) }) { Text("Choisir la destination") } },
+    }, confirmButton = { TextButton(enabled = !busy && ordered && short, onClick = { onExport(start, end) }) { Text(if (failed) ExportProgress.RETRY else "Choisir la destination") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } })
 }

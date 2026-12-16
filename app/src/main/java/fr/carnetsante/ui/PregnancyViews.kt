@@ -186,11 +186,11 @@ object PregnancyUi {
     val today = LocalDate.now()
     var basis by rememberSaveable { mutableStateOf(known?.basis ?: PregnancyBasis.LMP) }
     val initialDate = remember(prior) { known?.let { Pregnancy.entered(it.basis, it.start) } }
-    var date by remember { mutableStateOf(initialDate) }
+    var date by rememberDraft { mutableStateOf(initialDate) }
     var babies by rememberSaveable { mutableIntStateOf((known?.babies ?: 1).coerceIn(1, 3)) }
     var practitioner by rememberSaveable { mutableStateOf(prior?.practitioner.orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(prior?.notes.orEmpty()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by rememberDraft { mutableStateOf<String?>(null) }
     // The date read back for a due date can differ by a day from the start it was computed from: left untouched, the start is kept.
     val start = date?.let { d -> if (known != null && basis == known.basis && d == initialDate) known.start else Pregnancy.start(basis, d) }
     fun save() {
@@ -247,14 +247,14 @@ object PregnancyUi {
     val views = remember(ui.snapshot, entry, today) { Pregnancy.views(ui.snapshot, entry, today, zone) }
     val related = remember(ui.snapshot, entry) { ui.snapshot.relatedTo(entry.id) }
     val practitionerCard = remember(ui.snapshot, entry) { Directory.practitionerOf(ui.snapshot, entry) }
-    var editing by remember { mutableStateOf(false) }; var confirm by remember { mutableStateOf(false) }; var closing by remember { mutableStateOf(false) }
-    var stepCode by remember { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf(false) }; var confirm by rememberDraft { mutableStateOf(false) }; var closing by rememberDraft { mutableStateOf(false) }
+    var stepCode by rememberDraft { mutableStateOf<String?>(null) }
     // A step being turned into an appointment, or linked to a record of the carnet.
-    var booking by remember { mutableStateOf<StepView?>(null) }; var linkingStep by remember { mutableStateOf<StepView?>(null) }
-    var openedRelated by remember { mutableStateOf<String?>(null) }; var editingRelated by remember { mutableStateOf<Entry?>(null) }
-    var newRelated by remember { mutableStateOf<Category?>(null) }; var linking by remember { mutableStateOf(false) }
-    var opened by remember { mutableStateOf<DirectoryCard?>(null) }
-    var removing by remember { mutableStateOf<String?>(null) }
+    var booking by rememberDraft { mutableStateOf<StepView?>(null) }; var linkingStep by rememberDraft { mutableStateOf<StepView?>(null) }
+    var openedRelated by rememberDraft { mutableStateOf<String?>(null) }; var editingRelated by rememberDraft { mutableStateOf<Entry?>(null) }
+    var newRelated by rememberDraft { mutableStateOf<Category?>(null) }; var linking by rememberDraft { mutableStateOf(false) }
+    var opened by rememberDraft { mutableStateOf<DirectoryCard?>(null) }
+    var removing by rememberDraft { mutableStateOf<String?>(null) }
     val pick = LocalPicker.current
     // The trimester going on is unfolded; a closed pregnancy opens folded, unless its steps after the birth are still running.
     val currentGroup = when {
@@ -444,7 +444,7 @@ object PregnancyUi {
 /** « Fin de grossesse »: a date, today by default; « Naissance » and a note are optional, and nothing asks why. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun EndSheet(start: LocalDate, today: LocalDate, priorNotes: String, enabled: Boolean, onDismiss: () -> Unit, onSave: (LocalDate, Boolean, String) -> Unit) {
-    var end by remember { mutableStateOf(today) }
+    var end by rememberDraft { mutableStateOf(today) }
     var birth by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf(priorNotes) }
     val error = Pregnancy.endError(start, end, today)

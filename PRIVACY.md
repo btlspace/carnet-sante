@@ -28,7 +28,7 @@ Vous pouvez saisir, pour chaque profil (personne de la famille ou animal) :
 - journal : humeur, notes de sommeil, notes libres ;
 - suivi bébé : repas (tétées, biberons, volumes, heures) et couches (contenu, couleur, quantité, notes, photos).
 
-Ces données sont enregistrées dans le stockage privé de l'application, dans un **coffre chiffré** : base SQLCipher et documents chiffrés en AES-256-GCM. La clé est protégée par le Keystore Android et ne s'ouvre qu'après une authentification du téléphone (biométrie forte ou code). Le coffre se reverrouille automatiquement après le délai choisi. Les captures d'écran sont bloquées par défaut et les sauvegardes automatiques d'Android sont désactivées.
+Ces données sont enregistrées dans le stockage privé de l'application, dans un **coffre chiffré** : base SQLCipher et documents chiffrés en AES-256-GCM. La clé est protégée par le Keystore Android et ne s'ouvre qu'après une authentification du téléphone (biométrie forte ou code). Le coffre se reverrouille automatiquement après le délai choisi. Une saisie en cours (formulaire modifié, pas encore enregistré) reste alors dans la mémoire vive de l'application, avec les PDF qui lui sont joints, pour être retrouvée après le déverrouillage : elle n'est jamais écrite sur le stockage et disparaît si l'application est fermée. Les captures d'écran sont bloquées par défaut et les sauvegardes automatiques d'Android sont désactivées.
 
 ## Health Connect
 

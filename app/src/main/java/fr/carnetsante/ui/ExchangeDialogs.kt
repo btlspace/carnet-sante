@@ -22,10 +22,10 @@ import java.time.LocalDate
 private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LAB, Category.PRESCRIPTION, Category.CONSULTATION)
 
 @Composable fun PdfImportDialog(pdf: PendingPdf, busy: Boolean, profileName: String, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
-    var title by remember { mutableStateOf(pdf.name.removeSuffix(".pdf").removeSuffix(".PDF")) }
-    var date by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
-    var error by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(Category.DOCUMENT) }; var notes by remember { mutableStateOf("") }; var practitioner by remember { mutableStateOf("") }
+    var title by rememberDraft { mutableStateOf(pdf.name.removeSuffix(".pdf").removeSuffix(".PDF")) }
+    var date by rememberDraft { mutableStateOf<LocalDate?>(LocalDate.now()) }
+    var error by rememberDraft { mutableStateOf("") }
+    var category by rememberDraft { mutableStateOf(Category.DOCUMENT) }; var notes by rememberDraft { mutableStateOf("") }; var practitioner by rememberDraft { mutableStateOf("") }
     FullScreenDialog("Classer le document", onDismiss, confirmLabel = "Ajouter", confirmEnabled = !busy, dismissible = !busy, onConfirm = {
         val day = date
         if (title.isBlank() || day == null) error = "Indiquez un titre et une date." else onSave(ClinicalInput(category, title.trim(), day.toString(), notes, practitioner))
@@ -53,8 +53,8 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
 }
 
 @Composable fun ImportDialog(preview: ImportPreview, profiles: List<Profile>, busy: Boolean, onDismiss: () -> Unit, onImport: (Map<String, String>, Boolean) -> Unit, qr: ScannedQr? = null) {
-    var mapping by remember(preview) { mutableStateOf(preview.patients.associate { it.key to "new" }) }
-    var replace by remember { mutableStateOf(false) }
+    var mapping by rememberDraft(preview) { mutableStateOf(preview.patients.associate { it.key to "new" }) }
+    var replace by rememberDraft { mutableStateOf(false) }
     FullScreenDialog(if (qr != null) "Vérifier le QR code" else "Vérifier l'import FHIR", onDismiss, confirmLabel = "Importer", confirmEnabled = !busy, dismissible = !busy, onConfirm = { onImport(mapping, replace) }) {
         if (qr != null) ScannedCardHeader(qr)
         Text("${preview.resources.size} ressource${if (preview.resources.size > 1) "s" else ""} · ${preview.patients.size} patient${if (preview.patients.size > 1) "s" else ""}", style = MaterialTheme.typography.titleMedium)
@@ -104,10 +104,14 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
  */
 @Composable fun ExportMenu(ui: UiState, vm: CarnetViewModel, onDismiss: () -> Unit, initial: String? = null, onQr: (() -> Unit)? = null) {
     if (refusedInDemo(onDismiss)) return
-    var step by remember { mutableStateOf(initial) }
+    var step by rememberDraft { mutableStateOf(initial) }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     // An option page goes back to the list it was opened from; opened directly, it closes.
     val back: () -> Unit = { if (initial == null) step = null else onDismiss() }
+    // B21: an option page stays open while its file is made, and after a failure, with what was chosen and typed.
+    val run = rememberExportRun(vm, ui.busy, onDismiss)
+    // A failure is said on the page it happened on only.
+    LaunchedEffect(step) { run.failed = false }
     when (val current = step) {
         null -> FullScreenDialog("Exporter", onDismiss) {
             profile?.let { Text("Carnet de ${it.name}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp)) }
@@ -128,17 +132,17 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
             }
             Notice("Sauf la sauvegarde chiffrée, un fichier exporté se lit hors du coffre. Choisissez une destination et des destinataires de confiance.", icon = Icons.Outlined.LockOpen)
         }
-        "summary" -> if (profile == null) LaunchedEffect(Unit) { back() } else SummaryExportDialog(profile, ui.snapshot, ui.busy, back, onPreview = { vm.previewSummary(profile.id, it) }) { vm.exportSummary(profile.id, it); onDismiss() }
-        "journal" -> JournalExportDialog(ui.selectedProfile, profile?.name.orEmpty(), (Journal.categories - BabyLog.categories), ui.busy, back, { request, format -> vm.exportJournal(request, format); onDismiss() }, back = initial == null)
+        "summary" -> if (profile == null) LaunchedEffect(Unit) { back() } else SummaryExportDialog(profile, ui.snapshot, ui.busy, back, onPreview = { vm.previewSummary(profile.id, it) }, failed = run.failed) { run.start { vm.exportSummary(profile.id, it) } }
+        "journal" -> JournalExportDialog(ui.selectedProfile, profile?.name.orEmpty(), (Journal.categories - BabyLog.categories), ui.busy, back, { request, format -> run.start { vm.exportJournal(request, format) } }, back = initial == null, failed = run.failed)
         "sleep" -> {
             val zone = remember { java.time.ZoneId.systemDefault() }
             SleepDiaryExportDialog(profile?.name.orEmpty(), ui.busy,
-                noted = { from, to -> SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, from, to, zone).count { it.diary != null } }, onDismiss = back) { from, to ->
-                vm.exportSleepDiary(ui.selectedProfile, from, to); onDismiss()
+                noted = { from, to -> SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, from, to, zone).count { it.diary != null } }, onDismiss = back, failed = run.failed) { from, to ->
+                run.start { vm.exportSleepDiary(ui.selectedProfile, from, to) }
             }
         }
-        else -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, back, initialFormat = current, fixedFormat = true, back = initial == null) { format, selection, password ->
-            vm.export(format, selection, password); onDismiss()
+        else -> ExportDialog(ui.selectedProfile, ui.snapshot, ui.busy, back, initialFormat = current, fixedFormat = true, back = initial == null, failed = run.failed) { format, selection, password ->
+            run.start { vm.export(format, selection, password) }
         }
     }
 }
@@ -147,14 +151,15 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
  * Options of the health summary of [profile] (mockup board ExporterResume, rule 37): the sections to print, each with what
  * it holds, and the social security number, printed unless unchecked. [onPreview] shows the page before it leaves the vault.
  */
-@Composable fun SummaryExportDialog(profile: Profile, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, onPreview: (SummaryDoc.Options) -> Unit, onExport: (SummaryDoc.Options) -> Unit) {
-    var unchecked by remember { mutableStateOf(emptySet<Category>()) }
-    var nir by remember { mutableStateOf(true) }
+@Composable fun SummaryExportDialog(profile: Profile, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, onPreview: (SummaryDoc.Options) -> Unit, failed: Boolean = false, onExport: (SummaryDoc.Options) -> Unit) {
+    var unchecked by rememberDraft { mutableStateOf(emptySet<Category>()) }
+    var nir by rememberDraft { mutableStateOf(true) }
     val offered = remember(snapshot, profile.id) { SummaryDoc.offered(snapshot, profile.id) }
     val entries = remember(snapshot, profile.id) { SummaryDoc.summaryEntries(snapshot, profile.id) }
     val options = SummaryDoc.Options(offered.filterNot { it in unchecked }.toSet(), nir && profile.nir.isNotEmpty())
     val valid = !busy && options.sections.isNotEmpty()
-    FullScreenDialog("Résumé de santé", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valid, onConfirm = { if (valid) onExport(options) }, back = true, confirmLeave = false) {
+    FullScreenDialog("Résumé de santé", onDismiss, confirmLabel = if (failed) ExportProgress.RETRY else "Choisir la destination", confirmEnabled = valid, onConfirm = { if (valid) onExport(options) }, back = true, confirmLeave = false) {
+        if (failed) Notice(ExportProgress.FAILED, error = true)
         Section("Contenu") {
             Column(Modifier.padding(vertical = 4.dp)) {
                 offered.forEach { c -> CheckRow(SummaryDoc.titles.getValue(c), c !in unchecked, { on -> unchecked = if (on) unchecked - c else unchecked + c }, supporting = elements(entries[c].orEmpty().size)) }
@@ -182,14 +187,14 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
  */
 @Composable fun ExportDialog(
     profileId: String, snapshot: Snapshot, busy: Boolean, onDismiss: () -> Unit, initialFormat: String = "pdf", dossierId: String? = null,
-    fixedFormat: Boolean = false, back: Boolean = false,
+    fixedFormat: Boolean = false, back: Boolean = false, failed: Boolean = false,
     onExport: (format: String, selection: Selection, password: CharArray) -> Unit,
 ) {
     if (refusedInDemo(onDismiss)) return
-    var format by remember { mutableStateOf(initialFormat) }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
+    var format by rememberDraft { mutableStateOf(initialFormat) }; var secret by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
     // Unchecked rather than checked categories: a category offered later (another format) starts checked.
-    var unchecked by remember { mutableStateOf(emptySet<Category>()) }
-    var period by remember { mutableStateOf(ExportPeriod.ALL) }; var from by remember { mutableStateOf<LocalDate?>(null) }; var to by remember { mutableStateOf<LocalDate?>(null) }
+    var unchecked by rememberDraft { mutableStateOf(emptySet<Category>()) }
+    var period by rememberDraft { mutableStateOf(ExportPeriod.ALL) }; var from by rememberDraft { mutableStateOf<LocalDate?>(null) }; var to by rememberDraft { mutableStateOf<LocalDate?>(null) }
     val backup = format == "backup"
     val profileName = snapshot.profiles.find { it.id == profileId }?.name
     val inDossier = dossierId?.let { id -> snapshot.select(Selection(profileId, dossierId = id)).map { it.category }.toSet() }
@@ -202,10 +207,12 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
     // Counts follow the period; the PDF leaves the journal notes out (they have their own export): the total says what the file will hold.
     val counts = snapshot.select(Selection(profileId, dossierId = dossierId, from = bounds?.first.orEmpty(), to = bounds?.second.orEmpty())).groupingBy { it.category }.eachCount()
     val selected = selection?.let { snapshot.select(it) }.orEmpty().let { all -> if (format == "pdf") all.filter { it.category !in Journal.categories } else all }
-    FullScreenDialog(if (fixedFormat) exportTitles[format] ?: "Exporter" else "Exporter", onDismiss, confirmLabel = "Choisir la destination", confirmEnabled = valid, onConfirm = {
+    // B21: the passphrase stays typed until the page closes, after the file is handed over: a failed attempt is tried again as is.
+    FullScreenDialog(if (fixedFormat) exportTitles[format] ?: "Exporter" else "Exporter", onDismiss, confirmLabel = if (failed) ExportProgress.RETRY else "Choisir la destination", confirmEnabled = valid, onConfirm = {
         val chosenSelection = if (backup) Selection(profileId) else selection
-        if (valid && chosenSelection != null) { onExport(format, chosenSelection, secret.toCharArray()); secret = ""; repeat = "" }
+        if (valid && chosenSelection != null) onExport(format, chosenSelection, secret.toCharArray())
     }, back = back, confirmLeave = false) {
+        if (failed) Notice(ExportProgress.FAILED, error = true)
         if (fixedFormat) exportFormats.find { it.first == format }?.let { Text(it.third, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp)) }
         else Section("Format") {
             Column(Modifier.padding(vertical = 4.dp)) { exportFormats.forEach { (id, label, detail) -> RadioRow(label, format == id, { format = id }, detail) } }
@@ -250,7 +257,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
 }
 
 @Composable fun RestoreDialog(busy: Boolean, onDismiss: () -> Unit, onRestore: (CharArray) -> Unit) {
-    var secret by remember { mutableStateOf("") }; var confirmed by remember { mutableStateOf(false) }
+    var secret by remember { mutableStateOf("") }; var confirmed by rememberDraft { mutableStateOf(false) }
     AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, icon = { Icon(Icons.Outlined.SettingsBackupRestore, null) }, title = { Text("Restaurer une sauvegarde") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("La sauvegarde remplacera tous les profils de ce coffre. Son intégrité et les pièces jointes seront vérifiées avant remplacement.")

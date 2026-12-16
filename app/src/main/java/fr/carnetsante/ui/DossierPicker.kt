@@ -43,7 +43,7 @@ import fr.carnetsante.core.Dossiers
     all: List<Dossier>, selected: Set<String>, enabled: Boolean, onChange: (Set<String>) -> Unit, onCreate: (String) -> Unit,
     addable: Boolean = true,
 ) {
-    var sheet by remember { mutableStateOf(false) }
+    var sheet by rememberDraft { mutableStateOf(false) }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         all.filter { it.id in selected }.sortedBy { it.title.lowercase() }.forEach { d ->
             InputChip(
@@ -83,9 +83,9 @@ import fr.carnetsante.core.Dossiers
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun DossierSheet(all: List<Dossier>, selected: Set<String>, enabled: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit, onCreate: (String) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    var creating by remember { mutableStateOf(false) }
-    var title by remember { mutableStateOf("") }
+    var query by rememberDraft { mutableStateOf("") }
+    var creating by rememberDraft { mutableStateOf(false) }
+    var title by rememberDraft { mutableStateOf("") }
     val offered = Dossiers.offered(all, selected, query)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

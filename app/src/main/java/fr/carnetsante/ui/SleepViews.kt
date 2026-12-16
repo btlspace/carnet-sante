@@ -96,9 +96,9 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
     val from = runCatching { LocalDate.parse(fromText) }.getOrNull() ?: start
     val window = remember(ui.snapshot, ui.selectedProfile, from) { JournalData.sleepWindow(ui.snapshot, ui.selectedProfile, from, today, zone) }
     val nights = window.nights
-    var target by remember { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
-    var detail by remember { mutableStateOf<Pair<LocalDate, String>?>(null) }
-    var exporting by remember { mutableStateOf(false) }
+    var target by rememberDraft { mutableStateOf<Pair<LocalDate, Night?>?>(null) }
+    var detail by rememberDraft { mutableStateOf<Pair<LocalDate, String>?>(null) }
+    var exporting by rememberDraft { mutableStateOf(false) }
     // The agenda of the last seven nights, shown as soon as one of them was noted or measured.
     val agenda = remember(ui.snapshot, ui.selectedProfile, today) { SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, today.minusDays(6), today, zone) }
     val notice = remember(ui.snapshot, ui.selectedProfile) { sleepSourceNotice(ui.snapshot, ui.selectedProfile) }
@@ -134,9 +134,13 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
             }
         }
     }
-    if (exporting) SleepDiaryExportDialog(ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), ui.busy,
-        noted = { from, to -> SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, from, to, zone).count { it.diary != null } }, onDismiss = { exporting = false }) { from, to ->
-        vm.exportSleepDiary(ui.selectedProfile, from, to); exporting = false
+    if (exporting) {
+        // B21: open until the file is handed over; a failure stays here with « Réessayer ».
+        val run = rememberExportRun(vm, ui.busy) { exporting = false }
+        SleepDiaryExportDialog(ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.name.orEmpty(), ui.busy,
+            noted = { from, to -> SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, from, to, zone).count { it.diary != null } }, onDismiss = { exporting = false }, failed = run.failed) { from, to ->
+            run.start { vm.exportSleepDiary(ui.selectedProfile, from, to) }
+        }
     }
     detail?.let { (day, id) ->
         ui.snapshot.entries.find { it.id == id }?.let { entry ->
@@ -146,7 +150,7 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
     target?.let { (day, night) ->
         val prior = night?.note
         SleepNoteForm(prior, day, night, noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note }, onDismiss = { target = null }) {
-            if (prior == null) vm.saveEntry(it) else vm.saveEntry(it, prior); target = null
+            if (vm.saveEntry(it, prior)) target = null
         }
     }
 }

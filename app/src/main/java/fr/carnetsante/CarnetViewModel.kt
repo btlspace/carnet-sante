@@ -139,6 +139,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val ui = mutableUi.asStateFlow()
     private val mutableOutput = MutableStateFlow<OutputFile?>(null)
     val output = mutableOutput.asStateFlow()
+    private val mutableOutputsLaunched = MutableStateFlow(0)
+    /** Files handed to the file picker so far: an export page closes once its file is (B21). */
+    val outputsLaunched = mutableOutputsLaunched.asStateFlow()
+    /** What the open forms hold, kept across a rebuilt screen and a lock (B1). In memory only. */
+    val drafts = fr.carnetsante.ui.DraftStore()
     private val mutableHealthRequest = MutableStateFlow<Set<String>?>(null)
     /** Health Connect permissions to ask for, collected by the activity. */
     val healthRequest = mutableHealthRequest.asStateFlow()
@@ -398,8 +403,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         dropShares()
         val prior = repository; repository = null; master?.fill(0); master = null
-        ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.forEach { it.bytes.fill(0) }
-        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile)
+        // B1: a changed form is found again after unlocking, with the PDFs joined to it; otherwise they are wiped.
+        val keptPdfs = if (drafts.changed) ui.value.formPdfs else emptyList()
+        ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.filterNot { p -> keptPdfs.any { it === p } }.forEach { it.bytes.fill(0) }
+        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = keptPdfs)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively() } } }
     }
     fun notice(text: String?) { mutableUi.update { it.copy(notice = text) } }
@@ -902,7 +909,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun snoozeBackup() { backups.update { BackupPolicy.snoozed(it, LocalDate.now()) } }
-    fun outputLaunched() { mutableOutput.value = null }
+    fun outputLaunched() { mutableOutput.value = null; mutableOutputsLaunched.update { it + 1 } }
     fun saveOutput(uri: Uri?) {
         val output = pendingOutput ?: return; pendingOutput = null
         viewModelScope.launch {
@@ -988,8 +995,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         stopSync()
         var saved = config
         repo.update { old ->
-            val changed = old.sync.profileId != config.profileId || old.sync.readTypes != config.readTypes || old.sync.readHistory != config.readHistory
-            saved = if (changed) config.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "", lastCounts = emptyMap()) else config
+            // B19: only the choices of the page are taken; what a sync wrote since it was opened stays.
+            val chosen = HealthChoices.applied(old.sync, config)
+            val changed = old.sync.profileId != chosen.profileId || old.sync.readTypes != chosen.readTypes || old.sync.readHistory != chosen.readHistory
+            saved = if (changed) chosen.copy(tokens = emptyMap(), lastSync = "", aggregates = emptyMap(), historyStart = "", lastCounts = emptyMap()) else chosen
             old.copy(sync = saved, pendingDeletes = old.pendingDeletes.filter { it.profileId == config.profileId })
         }
         if (!askPermission || config.profileId.isEmpty()) message("Réglages enregistrés. Autorisez les échanges dans Health Connect.")

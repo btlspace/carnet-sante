@@ -54,9 +54,9 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
     val zone = remember { ZoneId.systemDefault() }
     val today = LocalDate.now(zone)
     var shown by rememberSaveable(type) { mutableStateOf(type) }
-    var adding by remember { mutableStateOf(false) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var adding by rememberDraft { mutableStateOf(false) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     val birth = profile?.birthDate?.let(Dates::parseDay)
     val female = when (profile?.gender) { "female" -> true; "male" -> false; else -> null }
@@ -121,9 +121,9 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
         HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
-    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null } }
+    editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null } }
     if (adding) EntryForm(null, Category.MEASURE, onDismiss = { adding = false }, fixedMeasure = shown,
-        notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { vm.saveEntry(it); adding = false }
+        notificationsOff = !ui.reminderAccess.notifications, onAllowNotifications = onAllowNotifications) { if (vm.saveEntry(it)) adding = false }
 }
 
 /**

@@ -18,9 +18,9 @@ import fr.carnetsante.core.*
 /** Searches the medical records of the shown profile. The field is the shell's top bar; category chips and results below it. */
 @Composable internal fun RecordSearch(ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var category by remember { mutableStateOf<Category?>(null) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    var category by rememberDraft { mutableStateOf<Category?>(null) }
+    var detailId by rememberDraft { mutableStateOf<String?>(null) }
+    var editing by rememberDraft { mutableStateOf<Entry?>(null) }
     val results = ui.snapshot.select(Selection(ui.selectedProfile, category, query = query)).filter { HealthData.isRecord(it) }
     val today = rememberToday()
     val available = HealthData.recordCategories.filter { c -> ui.snapshot.entries.any { it.profileId == ui.selectedProfile && it.active && it.category == c } }

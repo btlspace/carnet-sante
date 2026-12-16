@@ -53,12 +53,25 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (!ui.unlocked) { LockScreen(ui, onUnlock, onUnlockWithCode); return }
+    // B1: what the forms hold outlives a rebuilt screen, and a lock while a changed form is open.
+    KeepDrafts(vm.drafts, keepAll = { vm.ui.value.unlocked }) {
+        UnlockedCarnet(vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onSystemFlow)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun UnlockedCarnet(
+    vm: CarnetViewModel, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
+    onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: (Boolean) -> Unit,
+) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val drafts = vm.drafts
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
     // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
     if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.importFailure == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
     val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage", "paperpdf", "paperphotos")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
-    var quittingDemo by remember { mutableStateOf(false) }
+    var quittingDemo by rememberDraft { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(ShellTabs.HOME) }
     // The profile page (identity, body metrics, Health Connect) and the settings page: both opened from the profile menu, full
     // screen, without tabs (maquette, rule 28). Only one of them is open at a time.
@@ -76,7 +89,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     // Declared after the profile page's handler so it wins.
     BackHandler(enabled = searching) { searching = false }
     // A page of Suivi asked from Accueil (a tile's series): consumed by Suivi once shown.
-    var seriesTarget by remember { mutableStateOf<String?>(null) }
+    var seriesTarget by rememberDraft { mutableStateOf<String?>(null) }
     // The tab home's state (Résumé or Historique, open page, scroll) is kept while the search or the profile page covers it,
     // and dropped when another tab or profile is shown, which still opens on its home.
     val tabStates = rememberSaveableStateHolder()
@@ -87,19 +100,22 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     // so the other tab of the new profile never shows. Saved, so neither the first composition nor a rotation counts as a change.
     var shownProfile by rememberSaveable { mutableStateOf(ui.selectedProfile) }
     LaunchedEffect(ui.selectedProfile) { if (shownProfile != ui.selectedProfile) { shownProfile = ui.selectedProfile; tab = ShellTabs.HOME } }
-    var profileSheet by remember { mutableStateOf(false) }
-    var profileForm by remember { mutableStateOf(false) }
-    var editingProfile by remember { mutableStateOf<Profile?>(null) }
+    var profileSheet by rememberDraft { mutableStateOf(false) }
+    var profileForm by rememberDraft { mutableStateOf(false) }
+    var editingProfile by rememberDraft { mutableStateOf<Profile?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val bar = remember { ShellBarState() }
     val profile = ui.snapshot.profiles.find { it.id == ui.selectedProfile }
     // A reminder notification was tapped: its dose is answered from Accueil.
-    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null) { profilePage = false; settingsPage = false; searching = false; tab = ShellTabs.HOME } }
+    // B1: a changed form stays where it is, the dose is answered over it.
+    LaunchedEffect(ui.reminderPrompt) { if (ui.reminderPrompt != null && !drafts.changed) { profilePage = false; settingsPage = false; searching = false; tab = ShellTabs.HOME } }
     // A widget button or an app shortcut (rule 27): the search here; the forms on Accueil, which consumes the action. The mood
     // is a person's: on an animal's carnet, the person's Accueil opens instead.
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(ui.quickAction) {
+    // B1: while a changed form is open, the action waits until it is saved or left, so nothing typed is lost under it.
+    LaunchedEffect(ui.quickAction, drafts.changed) {
         val action = ui.quickAction ?: return@LaunchedEffect
+        if (drafts.changed) return@LaunchedEffect
         profilePage = false; settingsPage = false; searching = action == QuickAction.SEARCH; tab = ShellTabs.HOME
         if (action == QuickAction.SEARCH || action == QuickAction.TODAY) vm.consumeQuick()
         // The timer's notification opens the profile it is for.
@@ -391,23 +407,23 @@ private const val RECENT_INTAKES = 5
         val page = remember(ui.snapshot, entry) { MedicationPage.cardOf(ui.snapshot, entry.profileId, entry.title) }
         if (page != null) { OpenedCard(page, entry.profileId, ui, vm, onDismiss, onAllowNotifications); return }
     }
-    var confirm by remember { mutableStateOf(false) }; var removeHealth by remember { mutableStateOf(false) }; var raw by remember { mutableStateOf(false) }
-    var noteIntake by remember { mutableStateOf(false) }; var allIntakes by remember { mutableStateOf(false) }
-    var opened by remember { mutableStateOf<DirectoryCard?>(null) }
-    var newTreatment by remember { mutableStateOf<PrescriptionLine?>(null) }
-    var removing by remember { mutableStateOf<String?>(null) }
+    var confirm by rememberDraft { mutableStateOf(false) }; var removeHealth by rememberDraft { mutableStateOf(false) }; var raw by rememberDraft { mutableStateOf(false) }
+    var noteIntake by rememberDraft { mutableStateOf(false) }; var allIntakes by rememberDraft { mutableStateOf(false) }
+    var opened by rememberDraft { mutableStateOf<DirectoryCard?>(null) }
+    var newTreatment by rememberDraft { mutableStateOf<PrescriptionLine?>(null) }
+    var removing by rememberDraft { mutableStateOf<String?>(null) }
     // An appointment (a consultation still to come, rule 22): its calendar sheet.
-    var calendar by remember { mutableStateOf(false) }
+    var calendar by rememberDraft { mutableStateOf(false) }
     val zone = remember { java.time.ZoneId.systemDefault() }
     val today = java.time.LocalDate.now()
     val upcoming = Appointments.isUpcoming(entry, today, zone)
     // An appointment to book: no date yet, its deadline instead, and « C'est pris » opens the form on its date ([booking]).
     val toBook = Appointments.toBook(entry)
-    var booking by remember { mutableStateOf(false) }; var bringing by remember { mutableStateOf(false) }
+    var booking by rememberDraft { mutableStateOf(false) }; var bringing by rememberDraft { mutableStateOf(false) }
     val prepItems = remember(entry) { Appointments.items(entry) }
     // Linked records: one opened from the section (and edited from there), a new one being entered, the search for one to link.
-    var openedRelated by remember { mutableStateOf<String?>(null) }; var editingRelated by remember { mutableStateOf<Entry?>(null) }
-    var newRelated by remember { mutableStateOf<Category?>(null) }; var linking by remember { mutableStateOf(false) }
+    var openedRelated by rememberDraft { mutableStateOf<String?>(null) }; var editingRelated by rememberDraft { mutableStateOf<Entry?>(null) }
+    var newRelated by rememberDraft { mutableStateOf<Category?>(null) }; var linking by rememberDraft { mutableStateOf(false) }
     val pick = LocalPicker.current
     val type = HealthData.measureType(entry)
     val journal = entry.category in Journal.categories
@@ -586,14 +602,13 @@ private const val RECENT_INTAKES = 5
         RelatedPicker(remember(ui.snapshot, entry) { HealthData.carnetRecords(ui.snapshot, entry.profileId, entry.id) }.filter { it.id !in refs }, title = "Apporter un élément du carnet",
             onDismiss = { bringing = false }, enabled = !ui.busy, onPick = { record ->
                 vm.saveEntry(Appointments.withItems(entry, prepItems + PrepItem(Appointments.bringText(record, Dates.display(record.date, short = true)), ref = Appointments.refOf(record))), entry,
-                    EntryExtras(links = setOf(record.id)))
-                bringing = false
+                    EntryExtras(links = setOf(record.id))).let { saved -> if (saved) bringing = false }
             })
     }
     if (calendar) CalendarSheet(entry, address = Directory.practitionerOf(ui.snapshot, entry)?.item?.address.orEmpty(), onDismiss = { calendar = false },
         onNoCalendar = { vm.message("Aucune application d'agenda n'a été trouvée sur ce téléphone.") })
     opened?.let { c -> OpenedCard(c, entry.profileId, ui, vm, onDismiss = { opened = null }, onAllowNotifications = onAllowNotifications) }
-    if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }, warning = { vm.intakeWarning(it, null, entry.profileId) }) { vm.saveEntry(it); noteIntake = false }
+    if (noteIntake) IntakeForm(null, HealthData.current(ui.snapshot, entry.profileId, Category.TREATMENT), preset = entry, onDismiss = { noteIntake = false }, warning = { vm.intakeWarning(it, null, entry.profileId) }) { if (vm.saveEntry(it)) noteIntake = false }
     removing?.let { id ->
         val name = ui.snapshot.documents.find { it.id == id }?.name ?: "Ce document"
         Confirm("Retirer ce PDF ?", "« $name » ne sera plus joint à cet élément. Le fichier chiffré est effacé s'il n'est joint à aucun autre élément.",
@@ -629,14 +644,20 @@ private const val RECENT_INTAKES = 5
     if (babyCategory != null) { VaultBabyForm(prior, babyCategory, prior?.profileId ?: profileId ?: ui.selectedProfile, ui, vm, onClose); return }
     val pick = LocalPicker.current
     // The PDFs belong to this form only: none left by an earlier one (a pick that came back after it closed), and none kept
-    // once it leaves, even without « Fermer » (rotation, parent closed). A save has already taken its PDFs out of the list.
-    DisposableEffect(Unit) { vm.clearAttachments(); onDispose { vm.clearAttachments() } }
+    // once it leaves, even without « Fermer » (parent closed). A save has already taken its PDFs out of the list. B1: a form
+    // kept across a rebuilt screen or a lock keeps its PDFs, and finds them again when it comes back.
+    var started by rememberDraft { mutableStateOf(false) }
+    val drafts = LocalDrafts.current
+    DisposableEffect(Unit) {
+        if (!started) { vm.clearAttachments(); started = true }
+        onDispose { if (drafts?.keeping != true) vm.clearAttachments() }
+    }
     val owner = prior?.profileId ?: profileId ?: ui.selectedProfile
     // Only a record has dossiers; for anything else none is shown and the save keeps its links (null).
     val record = HealthData.isRecord(prior?.category ?: initialInput?.category ?: initialCategory)
-    var dossierIds by remember { mutableStateOf(prior?.let { p -> ui.snapshot.links.filter { it.entryId == p.id }.map { it.dossierId }.toSet() } ?: setOfNotNull(initialDossier)) }
+    var dossierIds by rememberDraft { mutableStateOf(prior?.let { p -> ui.snapshot.links.filter { it.entryId == p.id }.map { it.dossierId }.toSet() } ?: setOfNotNull(initialDossier)) }
     val dossiers = ui.snapshot.dossiers.filter { it.profileId == owner }
-    var formLinks by remember { mutableStateOf(emptySet<String>()) }
+    var formLinks by rememberDraft { mutableStateOf(emptySet<String>()) }
     EntryForm(prior, initialCategory, onDismiss = { vm.clearAttachments(); onClose() }, notificationsOff = !ui.reminderAccess.notifications,
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
         onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,

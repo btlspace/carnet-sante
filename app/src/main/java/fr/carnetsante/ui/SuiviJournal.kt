@@ -280,7 +280,7 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
     val current = remember(ui.snapshot, ui.selectedProfile) { HealthData.current(ui.snapshot, ui.selectedProfile, Category.TREATMENT).size }
     val tone = Category.INTAKE.tone()
     val listState = rememberLazyListState()
-    var allDays by remember(window) { mutableStateOf(false) }
+    var allDays by rememberDraft(window) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             SubHeader("Prises", onBack, subtitle = subtitleOf(ui, if (current == 0) null else "$current traitement${if (current > 1) "s" else ""} en cours"))
