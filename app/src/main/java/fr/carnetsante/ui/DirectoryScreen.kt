@@ -202,7 +202,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         val chips = when (card.kind) {
             DirectoryKind.PRACTITIONER -> listOf(card.kind.icon to item?.specialty.orEmpty(), Icons.Outlined.Business to item?.organization.orEmpty())
             DirectoryKind.ORGANIZATION -> listOf(card.kind.icon to item?.organizationType.orEmpty())
-            DirectoryKind.MEDICATION -> listOf(formGlyph(item?.form.orEmpty()) to (Directory.forms.find { it.code == item?.form }?.label ?: MedicationPage.describe(card).replaceFirstChar { it.uppercaseChar() }),
+            // Form and route together (« Comprimés · voie orale »): the route is shown here only, not on each treatment.
+            DirectoryKind.MEDICATION -> listOf(formGlyph(item?.form.orEmpty()) to MedicationPage.describe(card).replaceFirstChar { it.uppercaseChar() },
                 Icons.Outlined.Person to currentNow.firstOrNull()?.practitioner.orEmpty())
         }.filter { it.second.isNotBlank() }
         DetailBand(if (card.kind == DirectoryKind.MEDICATION) formGlyph(item?.form.orEmpty()) else card.kind.icon, card.kind.tone(), card.kind.label(card.animal), card.name, chips,

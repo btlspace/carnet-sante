@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +33,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Whether a treatment is finished or stopped (« Terminés ou arrêtés »). */
 internal fun finished(treatment: Entry): Boolean = Clinical.details(treatment)["status"] in setOf("completed", "stopped")
@@ -54,7 +56,8 @@ private fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.fo
  */
 @Composable fun TreatmentsScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (Entry) -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
-    val now = ZonedDateTime.now(zone)
+    // Ticks each minute, as on Accueil: a dose entering its window shows its buttons, and midnight brings the new day's doses.
+    val now by produceState(ZonedDateTime.now(zone)) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); value = ZonedDateTime.now(zone) } }
     val today = now.toLocalDate()
     val all = remember(ui.snapshot, ui.selectedProfile) { HealthData.records(ui.snapshot, ui.selectedProfile, Category.TREATMENT) }
     val (done, current) = all.partition(::finished)
@@ -125,7 +128,10 @@ private fun monthYear(date: String): String? = Dates.parseDay(date.take(10))?.fo
                     }
                     monthYear(treatment.date)?.let { Text("Depuis $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                StatusTag("En cours", TagTone.ACTIVE, Icons.Outlined.PlayArrow)
+                // Rule 44: in progress is a play mark, suspended a pause.
+                val status = d["status"]
+                StatusTag(Vocabulary.medicationStatuses.find { it.code == status }?.label ?: "En cours", TagTone.ACTIVE,
+                    if (status == "on-hold") Icons.Outlined.Pause else Icons.Outlined.PlayArrow)
             }
             doses.forEach { dose ->
                 RowDivider()
