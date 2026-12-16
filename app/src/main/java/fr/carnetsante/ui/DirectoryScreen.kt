@@ -47,8 +47,8 @@ val DirectoryKind.icon: ImageVector get() = when (this) {
     DirectoryKind.ORGANIZATION -> Icons.Outlined.Apartment
     DirectoryKind.MEDICATION -> Icons.Outlined.Medication
 }
-/** Practitioners and facilities wear the amber of consultations, medications the violet of treatments. */
-@Composable fun DirectoryKind.tone(): Tone = (if (this == DirectoryKind.MEDICATION) Category.TREATMENT else Category.CONSULTATION).tone()
+/** Practitioners and facilities wear teal (mockup FicheSoignant, rule 43), medications the violet of treatments. */
+@Composable fun DirectoryKind.tone(): Tone = if (this == DirectoryKind.MEDICATION) Category.TREATMENT.tone() else Tint.TEAL.tone()
 
 /** Names of a kind; an animal's practitioners are its veterinarians. */
 fun DirectoryKind.label(animal: Boolean): String = if (animal && this == DirectoryKind.PRACTITIONER) "Vétérinaire" else label
