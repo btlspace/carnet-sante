@@ -58,6 +58,8 @@ class MainActivity : FragmentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { systemFlow = false; vm.resumed() }
     private var authenticating = false
     private lateinit var prompt: BiometricPrompt
+    /** A fingerprint was refused during the current prompt. */
+    private var rejected = false
     // Background lock: a grace period instead of locking on every onStop (file picker, app switch, rotation).
     private val lockHandler = Handler(Looper.getMainLooper())
     private val lockRunnable = Runnable { lockNow() }
@@ -80,7 +82,9 @@ class MainActivity : FragmentActivity() {
                 // Arrived after onStop: opening the vault now would leave it open in the background with no lock set. Asked again on return.
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) vm.unlock() else promptOnReturn = true
             }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.lockFailed(LockFailures.sentence(errorCode)) }
+            // A refused fingerprint keeps the prompt open: remembered, so closing it afterwards still says what happened.
+            override fun onAuthenticationFailed() { rejected = true }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authenticating = false; vm.lockFailed(LockFailures.sentence(errorCode, rejected)) }
         })
         // Reopened from the recent apps, the activity gets its first intent again: the share or reminder was already handled then.
         val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
@@ -147,7 +151,7 @@ class MainActivity : FragmentActivity() {
             vm.message("Configurez un code de verrouillage Android ou une biométrie forte dans les réglages du téléphone."); return
         }
         try { vm.keys.prepare() } catch (e: Exception) { vm.message("La clé du coffre est indisponible. Une sauvegarde chiffrée sera nécessaire pour une restauration sur une installation neuve."); return }
-        authenticating = true
+        authenticating = true; rejected = false
         prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Ouvrir Carnet Santé").setSubtitle("Déverrouiller votre coffre familial").setAllowedAuthenticators(authenticators).build())
     }
     /**

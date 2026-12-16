@@ -11,6 +11,10 @@ class LockFailuresTest {
         listOf(BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED)
             .forEach { assertNull(LockFailures.sentence(it)) }
     }
+    @Test fun closingAfterARefusedFingerprintSaysSo() {
+        assertEquals("L'empreinte n'a pas été reconnue. Vos données sont intactes.", LockFailures.sentence(BiometricPrompt.ERROR_USER_CANCELED, rejected = true))
+        assertEquals("L'empreinte n'a pas été reconnue. Vos données sont intactes.", LockFailures.sentence(BiometricPrompt.ERROR_NEGATIVE_BUTTON, rejected = true))
+    }
     @Test fun lockoutPointsToThePhoneCode() {
         assertTrue(LockFailures.sentence(BiometricPrompt.ERROR_LOCKOUT)!!.contains("code du téléphone"))
         assertTrue(LockFailures.sentence(BiometricPrompt.ERROR_LOCKOUT_PERMANENT)!!.contains("code du téléphone"))
