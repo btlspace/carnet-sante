@@ -401,13 +401,17 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         }
         // A new diaper is saved by its first tap under a known id (rule 17): « Terminé » then completes it, « Annuler » removes it.
         val quickId = androidx.compose.runtime.saveable.rememberSaveable { fr.carnetsante.core.newId() }
-        var savedAt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+        var tappedAt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+        // Said saved only once it is in the carnet; a save that failed lets the next tap try again.
+        val stored = ui.snapshot.entries.any { it.id == quickId }
+        LaunchedEffect(ui.busy, stored) { if (tappedAt != null && !stored && !ui.busy) tappedAt = null }
+        val savedAt = tappedAt.takeIf { stored }
         val quick = if (prior == null) DiaperQuick(savedAt, onTap = { input ->
-            if (vm.saveEntry(input, null, extras.copy(id = quickId))) savedAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-        }, onUndo = { if (!ui.busy) { vm.deleteEntry(quickId, false); savedAt = null } }, undoEnabled = !ui.busy) else null
+            if (vm.saveEntry(input, null, extras.copy(id = quickId))) tappedAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        }, onUndo = { if (!ui.busy) { vm.deleteEntry(quickId, false); tappedAt = null } }, undoEnabled = !ui.busy) else null
         DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }, quick = quick) { input, added, removed ->
-            val quickSaved = if (savedAt != null) ui.snapshot.entries.find { it.id == quickId } else null
-            if (savedAt != null && quickSaved == null) { vm.message("La couche est encore en cours d'enregistrement. Réessayez dans un instant."); return@DiaperForm }
+            val quickSaved = if (tappedAt != null) ui.snapshot.entries.find { it.id == quickId } else null
+            if (tappedAt != null && quickSaved == null) { vm.message("La couche est encore en cours d'enregistrement. Réessayez dans un instant."); return@DiaperForm }
             if (vm.saveEntry(input, quickSaved ?: prior, extras.copy(pdfs = added.map { it.pdf }, detach = removed))) onClose()
         }
     }
