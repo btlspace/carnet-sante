@@ -51,10 +51,10 @@ svg text{font-family:'Figtree',system-ui,sans-serif}
 .pg .ft{position:absolute;left:40px;right:40px;bottom:24px;display:flex;justify-content:space-between;font-size:8px;color:#55635E;border-top:.5px solid #DCE4E0;padding-top:6px}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 844px; background: #5E6663; justify-content: center">
-  <div role="dialog" aria-labelledby="exp-t" style="margin: 0 24px; background: #fff; border-radius: 28px; padding: 24px 24px 12px; display: flex; flex-direction: column; gap: 12px">
-    <span style="align-self: center; color: #0B6B58"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></span>
-    <h1 id="exp-t" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; text-align: center">Exporter le carnet du sommeil</h1>
+<div class="s" style="width: 390px; height: 844px; background: #5E6663; justify-content: flex-end">
+  <div role="dialog" aria-labelledby="exp-t" style="background: #fff; border-radius: 28px 28px 0 0; padding: 8px 24px 20px; display: flex; flex-direction: column; gap: 12px">
+    <div style="width: 32px; height: 4px; border-radius: 2px; background: #7C8984; margin: 4px auto 4px"></div>
+    <h1 id="exp-t" style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Exporter le carnet du sommeil</h1>
     <p style="margin: 0; font-size: 15px; line-height: 22px">Camille Martin. Un PDF pour une consultation du sommeil : l'agenda nuit par nuit, les moyennes, et le sommeil mesuré par le téléphone à côté de vos notes.</p>
     <div role="radiogroup" aria-label="Période">
       <div class="lab" style="margin-bottom: 2px">Période</div>
@@ -64,9 +64,9 @@ svg text{font-family:'Figtree',system-ui,sans-serif}
       <button role="radio" aria-checked="false" style="display: flex; align-items: center; gap: 14px; min-height: 48px; border: 0; background: none; padding: 4px 0; width: 100%; text-align: left"><span style="width: 20px; height: 20px; border-radius: 10px; border: 2px solid #55635E; display: flex; align-items: center; justify-content: center; flex: none"></span><span style="font-size: 16px; line-height: 22px">Dates personnalisées</span></button>
     </div>
     <div style="display: flex; gap: 10px; background: #ECF1EE; border-radius: 12px; padding: 12px; font-size: 13px; line-height: 18px; color: #55635E"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg><span>Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance.</span></div>
-    <div style="display: flex; justify-content: flex-end; gap: 4px">
-      <a href="Sommeil.dc.html" style="height: 48px; padding: 0 14px; display: flex; align-items: center; color: #0B6B58; font-size: 15px; font-weight: 600">Annuler</a>
-      <a href="PdfSommeil.dc.html" style="height: 48px; padding: 0 14px; display: flex; align-items: center; color: #0B6B58; font-size: 15px; font-weight: 600">Choisir la destination</a>
+    <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px">
+      <a href="PdfSommeil.dc.html" style="height: 56px; border-radius: 28px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Choisir la destination</a>
+      <a href="Sommeil.dc.html" style="height: 48px; display: flex; align-items: center; justify-content: center; color: #0B6B58; font-size: 15px; font-weight: 600">Annuler</a>
     </div>
   </div>
 </div>

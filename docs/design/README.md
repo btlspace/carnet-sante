@@ -9,7 +9,7 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bé
 
 | Page | Écrans |
 | --- | --- |
-| [Accueil et navigation](pages/accueil.png) | Accueil, feuille « Ajouter », Suivi, Carnet, recherche, thème sombre, widgets et raccourcis |
+| [Accueil et navigation](pages/accueil.png) | Accueil, feuille « Ajouter », Suivi, Carnet, recherche, thème sombre, widgets et raccourcis ; écran de verrouillage, premier lancement et états vides, saisie d'une mesure |
 | [Profils et réglages](pages/profils.png) | Profil animal et icône, menu du profil, page Profil, Réglages, cartes et papiers (ajout, photo, envoi) |
 | [Découverte et mode démo](pages/demo.png) | Présentation, Accueil en mode démo, quitter la démo |
 | [Carnet : consulter et saisir](pages/carnet.png) | Biologie, bilans, consultations, historique, ordonnances, examens, liens et documents, formulaires de saisie et leur volet « Plus de détails » |
@@ -17,12 +17,12 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bé
 | [Soignants et rendez-vous](pages/rendez-vous.png) | Fiche d'un soignant, rendez-vous à venir et à prendre, saisies |
 | [Sommeil](pages/sommeil.png) | Suivi du sommeil, « Ma nuit », export et PDF du carnet du sommeil |
 | [Grossesse](pages/grossesse.png) | Accueil pendant une grossesse, suivi, étapes, saisie |
-| [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, saisie d'une tétée, d'un biberon et d'une couche, pages Repas et Couches |
+| [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, saisie d'une tétée, d'un biberon et d'une couche, pages Repas et Couches, courbe de croissance |
 | [Exporter et partager](pages/export.png) | Page Exporter, résumé de santé (options et PDF), QR code |
 | [Partage d'un profil](pages/partage.png) | Partage d'un profil entre deux téléphones : stockage, invitation par QR code, état du partage, conflits |
 | [Système de design](pages/systeme.png) | Couleurs, typographie, composants et règles numérotées |
 
-Certaines pages montrent des écrans encore en cours de développement (par exemple le partage d'un profil, ou les corrections de la revue du 16 décembre 2026 : Accueil réordonné, feuille « Ajouter » unique, « Enregistrer » en bas des formulaires) : la maquette précède le code.
+Certaines pages montrent des écrans encore en cours de développement (par exemple le partage d'un profil, ou les corrections de la revue du 16 décembre 2026 : Accueil réordonné, feuille « Ajouter » unique, « Enregistrer » en bas des formulaires, états vides, saisie d'une mesure, courbe de croissance) : la maquette précède le code.
 
 ## Mettre à jour
 

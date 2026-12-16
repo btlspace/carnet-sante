@@ -112,7 +112,7 @@
   },
   "Biologie.dc.html": {
    "x": 0,
-   "y": 1730,
+   "y": 1738,
    "w": 390,
    "h": 984,
    "title": "Biologie",
@@ -122,9 +122,9 @@
   },
   "Bilan.dc.html": {
    "x": 470,
-   "y": 1730,
+   "y": 1738,
    "w": 390,
-   "h": 1199,
+   "h": 1211,
    "title": "Détail d'un bilan",
    "is_interactive": true,
    "radius": 28,
@@ -132,7 +132,7 @@
   },
   "Glycemie.dc.html": {
    "x": 940,
-   "y": 1730,
+   "y": 1738,
    "w": 390,
    "h": 900,
    "title": "Suivi d'une analyse",
@@ -154,7 +154,7 @@
    "x": 940,
    "y": 0,
    "w": 390,
-   "h": 1310,
+   "h": 1318,
    "title": "Consultation et éléments liés",
    "is_interactive": true,
    "radius": 28,
@@ -172,7 +172,7 @@
   },
   "SaisieOrdonnance.dc.html": {
    "x": 0,
-   "y": 4849,
+   "y": 4869,
    "w": 390,
    "h": 1544,
    "title": "Saisie d'une ordonnance",
@@ -182,7 +182,7 @@
   },
   "SaisieBilan.dc.html": {
    "x": 470,
-   "y": 4849,
+   "y": 4869,
    "w": 390,
    "h": 1335,
    "title": "Saisie d'un bilan",
@@ -192,7 +192,7 @@
   },
   "Clavier.dc.html": {
    "x": 940,
-   "y": 4849,
+   "y": 4869,
    "w": 390,
    "h": 844,
    "title": "Formulaire, clavier ouvert",
@@ -212,7 +212,7 @@
   },
   "SaisieAllergie.dc.html": {
    "x": 1410,
-   "y": 4849,
+   "y": 4869,
    "w": 390,
    "h": 897,
    "title": "Saisie d'une allergie",
@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 6800,
+   "h": 7020,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -250,7 +250,7 @@
   },
   "LienRetirer.dc.html": {
    "x": 940,
-   "y": 3349,
+   "y": 3369,
    "w": 390,
    "h": 844,
    "title": "Liens et documents : retirer un lien",
@@ -260,7 +260,7 @@
   },
   "LienAjouter.dc.html": {
    "x": 0,
-   "y": 3349,
+   "y": 3369,
    "w": 390,
    "h": 1080,
    "title": "Liens et documents : ajouter",
@@ -270,7 +270,7 @@
   },
   "LienExistant.dc.html": {
    "x": 470,
-   "y": 3349,
+   "y": 3369,
    "w": 390,
    "h": 1080,
    "title": "Éléments liés : lier un existant",
@@ -282,7 +282,7 @@
    "x": 1410,
    "y": 0,
    "w": 390,
-   "h": 903,
+   "h": 911,
    "title": "Détail d'un examen",
    "is_interactive": true,
    "radius": 28,
@@ -322,7 +322,7 @@
    "x": 0,
    "y": 1541,
    "w": 390,
-   "h": 1186,
+   "h": 1190,
    "title": "Rendez-vous à venir",
    "is_interactive": true,
    "radius": 28,
@@ -362,7 +362,7 @@
    "x": 2820,
    "y": 0,
    "w": 390,
-   "h": 2459,
+   "h": 2719,
    "title": "Widgets et raccourcis",
    "is_interactive": true,
    "radius": 28,
@@ -566,7 +566,7 @@
   },
   "SaisieAntecedentFamilial.dc.html": {
    "x": 2350,
-   "y": 4849,
+   "y": 4869,
    "w": 390,
    "h": 844,
    "title": "Saisie d'un antécédent familial",
@@ -788,7 +788,7 @@
    "x": 940,
    "y": 2378,
    "w": 390,
-   "h": 1182,
+   "h": 1190,
    "title": "Détail avec bandeau de conflit",
    "is_interactive": true,
    "radius": 28,
@@ -856,7 +856,7 @@
   },
   "SaisieAllergieDetails.dc.html": {
    "x": 1880,
-   "y": 4849,
+   "y": 4869,
    "w": 390,
    "h": 1717,
    "title": "Allergie · plus de détails",
@@ -923,6 +923,66 @@
    "is_interactive": true,
    "radius": 28,
    "page": "accueil"
+  },
+  "Croissance.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 390,
+   "h": 1198,
+   "title": "Suivi › Croissance (poids)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "Verrouillage.dc.html": {
+   "x": 0,
+   "y": 3139,
+   "w": 390,
+   "h": 844,
+   "title": "Écran de verrouillage",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "AccueilVide.dc.html": {
+   "x": 470,
+   "y": 3139,
+   "w": 390,
+   "h": 949,
+   "title": "Accueil, carnet vide (premier lancement)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SuiviVide.dc.html": {
+   "x": 940,
+   "y": 3139,
+   "w": 390,
+   "h": 938,
+   "title": "Suivi, sans donnée",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "CarnetVide.dc.html": {
+   "x": 1410,
+   "y": 3139,
+   "w": 390,
+   "h": 1072,
+   "title": "Carnet, vide",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SaisieMesure.dc.html": {
+   "x": 1880,
+   "y": 3139,
+   "w": 390,
+   "h": 844,
+   "title": "Saisie d'une mesure",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
   }
  },
  "order": [
@@ -933,6 +993,11 @@
   "Recherche.dc.html",
   "AccueilSombre.dc.html",
   "Widgets.dc.html",
+  "Verrouillage.dc.html",
+  "AccueilVide.dc.html",
+  "SuiviVide.dc.html",
+  "CarnetVide.dc.html",
+  "SaisieMesure.dc.html",
   "MenuProfil.dc.html",
   "Profil.dc.html",
   "Profils.dc.html",
@@ -999,6 +1064,7 @@
   "SaisieCoucheDetails.dc.html",
   "Repas.dc.html",
   "Couches.dc.html",
+  "Croissance.dc.html",
   "ReglagesPartage.dc.html",
   "Partage.dc.html",
   "PartageStockage.dc.html",
@@ -1200,7 +1266,7 @@
   },
   "t-carnet-1": {
    "x": 0,
-   "y": 1430,
+   "y": 1438,
    "text": "Biologie",
    "kind": "title1",
    "maxW": 1330,
@@ -1208,7 +1274,7 @@
   },
   "t-carnet-2": {
    "x": 0,
-   "y": 3049,
+   "y": 3069,
    "text": "Éléments liés",
    "kind": "title1",
    "maxW": 1330,
@@ -1216,7 +1282,7 @@
   },
   "t-carnet-3": {
    "x": 0,
-   "y": 4549,
+   "y": 4569,
    "text": "Saisir",
    "kind": "title1",
    "maxW": 2270,
@@ -1312,7 +1378,7 @@
    "page": "bebe"
   },
   "n-bebe": {
-   "x": 4230,
+   "x": 4700,
    "y": 0,
    "w": 420,
    "fill": "teal",
@@ -1383,7 +1449,7 @@
   },
   "n-revue-carnet-2": {
    "x": 2820,
-   "y": 2604,
+   "y": 2612,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -1392,7 +1458,7 @@
   },
   "n-revue-carnet-3": {
    "x": 2820,
-   "y": 4039,
+   "y": 4059,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -1418,7 +1484,7 @@
    "text": "16 déc. 2026, notes de conception sorties des écrans (règle 45). Fiche soignant. Les actions rapides n'apparaissent que pour ce qui est renseigné : téléphone, e-mail, adresse, lien. Le quatrième bouton porte le nom du site reconnu (Doctolib, Maiia, Keldoc…) ou « Site ». Toucher une coordonnée l'ouvre aussi. Le partage (barre) et « Ajouter aux contacts du téléphone » produisent la même carte de visite vCard : nom, spécialité, établissement, téléphone, e-mail, adresse et lien, jamais les éléments du carnet. Même page pour un établissement. Fiche soignant. « Dans le carnet » : un encart par catégorie, la plus récente en tête, avec le nombre d'éléments et le dernier. Toucher un encart ouvre l'historique du soignant (titre « Avec Dr Claire Martin ») avec la puce de cette catégorie cochée ; la décocher montre toutes les catégories. « Tout l'historique » ouvre le même écran sans puce cochée : recherche, une puce par catégorie, regroupement par année comme la liste d'une rubrique. Rendez-vous à prendre. « Doctolib » et « Appeler » viennent de la fiche de Dr Lenoir. « Ajouter à l'agenda » apparaît une fois la date indiquée."
   },
   "n-revue-bebe-1": {
-   "x": 4230,
+   "x": 4700,
    "y": 2216,
    "w": 420,
    "fill": "teal",
@@ -1443,6 +1509,41 @@
    "size": "m",
    "page": "accueil",
    "text": "16 déc. 2026, corrections de la revue côté utilisateur. Accueil : « Aujourd'hui » en tête, puis « À surveiller » (2 lignes visibles, compte dans le bandeau), « À venir », sauvegarde en carte neutre ; les tuiles d'ajout et « En un coup d'œil » disparaissent. Un seul modèle d'ajout : bouton « Ajouter » et feuille unique (règle 14). Suivi : carte Poids. Carnet : une seule grille de 12 rubriques. Formulaires : « Enregistrer » en bas, « Plus de détails » (planches jumelles « plus de détails »), couche en un toucher, tétée sur sa planche (règles 10 et 17). Pages de détail : même bandeau, bloc « Liens et documents », menu « ⋮ » (règles 19 et 33). Mots, dates et heures : règle 45. Données d'exemple alignées : Dr Martin endocrinologue, Lévothyrox, née le 14 mars 1987, Zoé dans le menu. Reste à faire : états vides, saisie d'une mesure, croissance du bébé, dates « aujourd'hui » des planches."
+  },
+  "t-accueil-1": {
+   "x": 0,
+   "y": 2839,
+   "text": "Premier lancement et états vides",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "accueil"
+  },
+  "n-revue2": {
+   "x": 3290,
+   "y": 3653,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "accueil",
+   "text": "16 déc. 2026, points restants de la revue. Rangée « Premier lancement et états vides » : écran de verrouillage (repris de l'app), Accueil, Suivi et Carnet sans donnée (règle 46), saisie d'une mesure (tuiles de la règle 41, « Enregistrer » en bas). Retouches : textes de graphique et pavés de date à 12 (11 avant), pastilles de bandeau, filtres et « Commencer » à 40 de haut (règle 3), icône d'export en document sortant, lampe torche sur les écrans QR, export du sommeil en feuille basse, « liens » partout à la place de « liés ». Widgets : les quatre accès du tout-en-un ont un libellé, nouveau widget Bébé (règle 27). Choix du designer, à confirmer par le mainteneur : les trois gestes de « Pour commencer », le libellé « Chercher » dans le tout-en-un, la saisie d'une mesure avec neuf tuiles."
+  },
+  "n-revue2-profils": {
+   "x": 1880,
+   "y": 841,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "profils",
+   "text": "16 déc. 2026, accord du mainteneur : les profils animaux ont une icône au trait dans une pastille ambre, plus d'émoji (règle 9). Huit choix : chien, chat, lapin, rongeur, oiseau, poisson, tortue, autre (patte). À prévoir dans le code : les profils déjà créés avec un émoji gardent leur espèce ; cheval, reptile et animaux de ferme passent sur « autre » tant qu'ils n'ont pas leur dessin."
+  },
+  "n-revue2-bebe": {
+   "x": 4700,
+   "y": 2601,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "16 déc. 2026, revue (R5) : courbes de croissance. Depuis le Suivi du bébé, « Croissance » montre le poids, la taille ou le tour de tête sur les repères de l'OMS (zone habituelle du 15e au 85e centile, zone large du 3e au 97e), calculés sur le téléphone. La phrase sous la courbe dit où se situe le bébé, sans chiffre de centile (règle 40). « Ajouter » ouvre la saisie d'une mesure. Choix du designer, à confirmer par le mainteneur : le vocabulaire « 7 bébés sur 10 », la liste des pesées sous la courbe. Les valeurs de la planche sont des ordres de grandeur, à remplacer par les tables de l'OMS dans le code."
   }
  },
  "designSystems": []
