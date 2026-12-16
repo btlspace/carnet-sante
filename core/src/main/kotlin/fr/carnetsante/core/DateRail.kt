@@ -10,11 +10,28 @@ import java.util.Locale
  * dots that fit, and the month under the handle while it is dragged. The screen only draws and scrolls.
  */
 object DateRail {
-    /** The first item of a month in the list: its lazy index and its month. */
-    data class Mark(val index: Int, val month: YearMonth)
+    /**
+     * The first item of a month in the list: its lazy index and its month. [upcoming] marks the group « À venir » pinned on top
+     * of the list (rule 49): one mark for all of it, its month that of the soonest appointment, read « À venir ».
+     */
+    data class Mark(val index: Int, val month: YearMonth, val upcoming: Boolean = false)
 
-    /** A year label on the track, at a fraction of its height (0 = top). */
-    data class YearLabel(val year: Int, val fraction: Float)
+    /** A year label on the track, at a fraction of its height (0 = top); « À venir » when [upcoming]. */
+    data class YearLabel(val year: Int, val fraction: Float, val upcoming: Boolean = false) {
+        val text: String get() = if (upcoming) UPCOMING else year.toString()
+    }
+
+    /** The label of the group of appointments to come, on the track and in the bubble. */
+    const val UPCOMING = "À venir"
+
+    /**
+     * [marks] behind one mark for the group « À venir » at lazy index [index], when [upcoming] is not empty: the scrubber
+     * starts with what is to come (rule 49), then the past by month.
+     */
+    fun withUpcoming(index: Int, upcoming: List<String>, marks: List<Mark>): List<Mark> {
+        val month = upcoming.firstNotNullOfOrNull { month(it) } ?: YearMonth.now()
+        return if (upcoming.isEmpty()) marks else listOf(Mark(index, month, upcoming = true)) + marks
+    }
 
     /**
      * One mark per run of items of the same month, in list order. Items without a date are skipped. Works for lists sorted
@@ -56,10 +73,10 @@ object DateRail {
     fun yearLabels(marks: List<Mark>, span: Int, trackPx: Float, minGapPx: Float): List<YearLabel> {
         val out = mutableListOf<YearLabel>()
         marks.forEach { m ->
-            if (out.lastOrNull()?.year == m.month.year) return@forEach
+            val previous = out.lastOrNull()
+            if (previous != null && !previous.upcoming && !m.upcoming && previous.year == m.month.year) return@forEach
             val f = fraction(m.index, span)
-            val last = out.lastOrNull()
-            if (last == null || (f - last.fraction) * trackPx >= minGapPx) out += YearLabel(m.month.year, f)
+            if (previous == null || (f - previous.fraction) * trackPx >= minGapPx) out += YearLabel(m.month.year, f, m.upcoming)
         }
         return out
     }
@@ -74,7 +91,10 @@ object DateRail {
         return out
     }
 
-    /** « Novembre 2026 », for the bubble and for accessibility. */
+    /** « Novembre 2026 », or « À venir » for the group of appointments to come: for the bubble and for accessibility. */
+    fun label(mark: Mark): String = if (mark.upcoming) UPCOMING else label(mark.month)
+
+    /** « Novembre 2026 ». */
     fun label(month: YearMonth): String =
         month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) } + " " + month.year
 

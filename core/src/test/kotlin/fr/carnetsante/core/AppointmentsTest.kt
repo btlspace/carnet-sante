@@ -181,6 +181,26 @@ class AppointmentsTest {
         assertEquals(LocalDate.of(2027, 2, 28), Appointments.deadlineEnd("2027-02"))
     }
 
+    @Test fun aDatedListPutsWhatIsToComeFirstSoonestFirst() {
+        val past = visit("past", "2026-11-12")
+        val yesterday = visit("yesterday", "2026-12-01T09:00:00+01:00")
+        val far = visit("far", "2027-01-04T14:00:00+01:00")
+        val soon = visit("soon", "2026-12-08T10:30:00+01:00")
+        val toBook = visit("book", "2026-10-01", details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK, Appointments.DEADLINE to "2027-01"))
+        // A list sorted oldest first keeps its order for the past, but what is to come stays soonest first, on top.
+        val (soonList, rest) = Appointments.splitUpcoming(listOf(toBook, past, yesterday, soon, far), today, zone)
+        assertEquals(listOf("soon", "far", "book"), soonList.map { it.id })
+        // The day after its date, an appointment is a consultation like the others.
+        assertEquals(listOf("past", "yesterday"), rest.map { it.id })
+        assertEquals("Dans 6 jours", Appointments.soonTag(soon, today, zone))
+        assertEquals("Aujourd'hui", Appointments.soonTag(visit("t", "2026-12-02"), today, zone))
+        assertEquals("Demain", Appointments.soonTag(visit("d", "2026-12-03"), today, zone))
+        assertEquals("Avant fin janvier", Appointments.soonTag(toBook, today, zone))
+        assertNull(Appointments.soonTag(visit("n", "2026-10-01", details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK)), today, zone))
+        assertEquals("Avant le 15 janv.", Appointments.deadlineTag("2027-01-15", today))
+        assertEquals("En retard (fin novembre)", Appointments.deadlineTag("2026-11", today))
+    }
+
     @Test fun appointmentToBookExportsAsAValidEncounter() {
         val p = Profile("patient-1", "Patient fictif", "1980-01-01")
         val e = Clinical.create(p.id, ClinicalInput(Category.CONSULTATION, "Ophtalmologie", "2026-11-20", practitioner = "Dr Lenoir",

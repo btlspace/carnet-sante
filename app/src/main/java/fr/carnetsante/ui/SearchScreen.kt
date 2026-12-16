@@ -22,6 +22,7 @@ import fr.carnetsante.core.*
     var detailId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     val results = ui.snapshot.select(Selection(ui.selectedProfile, category, query = query)).filter { HealthData.isRecord(it) }
+    val today = rememberToday()
     val available = HealthData.recordCategories.filter { c -> ui.snapshot.entries.any { it.profileId == ui.selectedProfile && it.active && it.category == c } }
     Column(Modifier.fillMaxSize()) {
         SearchHeader(query, { query = it }, onBack)
@@ -30,7 +31,10 @@ import fr.carnetsante.core.*
         }
         if (results.isEmpty()) EmptyState("Aucun résultat", if (query.isBlank()) "Le carnet de ce profil est vide." else "Essayez un autre mot.", Icons.Outlined.SearchOff)
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(results, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
+            // Rule 49: the appointments still to come are found too, but in their own group on top, soonest first.
+            val (upcoming, past) = Appointments.splitUpcoming(results, today, java.time.ZoneId.systemDefault())
+            if (upcoming.isNotEmpty()) item("upcoming") { UpcomingGroup(upcoming, today) { detailId = it.id } }
+            items(past, key = { it.id }) { e -> EntryCard(e, ui.snapshot.links.count { it.entryId == e.id }) { detailId = e.id } }
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
