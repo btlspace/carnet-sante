@@ -30,6 +30,28 @@ class ShareDiffTest {
         assertEquals(out.clock, op.at)
     }
 
+    // B14: only the records that changed are flattened; the ops are those of a diff of every row.
+    @Test fun diffOfChangedRecordsOnlyGivesTheOpsOfAFullDiff() {
+        val many = (1..2_000).map { hc("h$it") }
+        val old = empty.copy(entries = many)
+        val base = ShareDiff.record(empty, old, meta(), clock()).copy(pending = emptyList())
+        val next = old.copy(entries = old.entries.mapNotNull {
+            when (it.id) {
+                "h5" -> it.copy(notes = "Après le repas")            // edited
+                "h6" -> null                                          // deleted
+                "h7" -> it.copy(profileId = "b")                      // moved to another profile
+                "h8" -> it.copy()                                     // same values, another instance
+                else -> it
+            }
+        } + hc("h9999"))
+        fun fixed() = ShareClock(device, Hlc.parse(base.clock)) { 2_000_000L }
+        val fast = ShareDiff.record(old, next, base, fixed())
+        val full = ShareDiff.recordRows(ShareRows.of(old, "a"), ShareRows.of(next, "a"), base, fixed())
+        assertEquals(full.pending, fast.pending)
+        assertEquals(listOf("ENTRY/h5", "ENTRY/h9999", "ENTRY/h6", "ENTRY/h7"), fast.pending.map { it.row })
+        assertEquals(full.stamps, fast.stamps); assertEquals(full.tombstones, fast.tombstones)
+    }
+
     @Test fun editEmitsTheWholeRevisionWithPrev() {
         val created = ShareDiff.record(empty, withEntry(record("a", "Visite")), meta(), clock())
         val out = ShareDiff.record(withEntry(record("a", "Visite")), withEntry(record("a", "Visite", notes = "RAS")), created.copy(pending = emptyList()), ShareClock(device, Hlc.parse(created.clock)))

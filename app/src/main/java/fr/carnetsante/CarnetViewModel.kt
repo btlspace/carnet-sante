@@ -1297,9 +1297,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun renameShareDevice(profileId: String, name: String) = shareTask { _, runner ->
         withContext(Dispatchers.IO) { runner.rename(profileId, name) }
     }
-    /** Puts back the value [conflict] lost, as an ordinary edit (so it is sent to the other phones), and drops the conflict. */
+    /**
+     * Puts back the value [conflict] lost, as an ordinary edit (so it is sent to the other phones), and drops the conflict. Refused,
+     * with its message, when the element was edited since ([ShareLocal.changedSince]): those edits would be lost.
+     */
     fun restoreConflict(profileId: String, conflict: ShareConflict) = shareTask { repo, _ ->
-        repo.update { ShareLocal.restore(it, profileId, conflict) }
+        repo.update(profileId) { state, meta -> ShareLocal.restore(state, profileId, conflict, meta) }
         repo.updateShare(profileId) { it.copy(meta = ShareLocal.dismiss(it.meta, conflict)) }
         markChanged()
     }
@@ -1457,7 +1460,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     /**
      * Turnkey sharing of [profileId] once signed in: creates the share folder and its password-protected public link on the user's
-     * Nextcloud, then the share, as [deviceName]. The login is then dropped: the app password lives only in the share.
+     * Nextcloud, then the share, as [deviceName]. The login is then dropped: the app password lives only in the share. When the
+     * share cannot be created, the new folder and link are deleted again (best effort).
      */
     fun createShareNextcloud(profileId: String, deviceName: String) {
         if (shareRefused()) return
@@ -1466,7 +1470,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         shareTask("Préparation du partage…") { _, runner ->
             val space = newId()
             val target = withContext(Dispatchers.IO) { nextcloud.createLink(account, space) }
-            val share = withContext(Dispatchers.IO) { runner.create(profileId, target, deviceName, space) }
+            var created: ShareState? = null
+            val share = try {
+                withContext(Dispatchers.IO) { runner.create(profileId, target, deviceName, space).also { created = it } }
+            } catch (e: Exception) {
+                // No share uses the new folder and link: removed, so no orphan public link stays on the user's Nextcloud. Never once
+                // the share is stored (a lock cancelling the task after the commit): it uses them.
+                if (created == null) withContext(NonCancellable + Dispatchers.IO) { nextcloud.discard(account, target, space) }
+                throw e
+            }
             shareSync?.report(profileId, share.status)
             if (nextcloudAccount === account) { nextcloudAccount = null; mutableUi.update { it.copy(nextcloudLogin = NextcloudLogin.Idle) } }
         }

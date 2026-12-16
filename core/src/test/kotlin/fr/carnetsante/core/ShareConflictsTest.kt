@@ -32,6 +32,24 @@ class ShareConflictsTest {
         assertTrue(v.canRestore); assertFalse(v.canDeleteAgain)
     }
 
+    // B12: every field that differs is listed, and a conflict edited since cannot be restored over that edit.
+    @Test fun allChangedFieldsAreShownAndALaterEditBlocksTheRestore() {
+        val lost = visit.copy(title = "Pédiatre", notes = "Revoir dans 15 jours si la toux persiste.")
+        val keptAt = stamp(millis(14, 2), lou)
+        val c = ShareConflict("ENTRY/${visit.id}", ShareRows.ENTRY_FIELD, entryJson(lost), stamp(millis(13, 50), me), keptAt)
+        val fresh = ShareConflicts.views(state, meta(c, stamps = mapOf("ENTRY/${visit.id}#entry" to Stamp(keptAt))), now, zone).single()
+        assertEquals(listOf("Titre", "Notes"), fresh.changes.map { it.label })
+        assertEquals("Titre", fresh.change!!.label)
+        assertTrue(fresh.canRestore)
+        assertEquals("Remplacé par la version de Téléphone de Lou, 14:02", fresh.text)
+
+        val edited = meta(c, stamps = mapOf("ENTRY/${visit.id}#entry" to Stamp(stamp(millis(14, 30), me), keptAt)))
+        assertTrue(ShareLocal.changedSince(edited, c))
+        val e = assertFailsWith<IllegalArgumentException> { ShareLocal.restore(state, "p1", c, edited) }
+        assertTrue(e.message!!.contains("modifié depuis"))
+        assertEquals("Pédiatre", ShareLocal.restore(state, "p1", c, meta(c, stamps = mapOf("ENTRY/${visit.id}#entry" to Stamp(keptAt)))).entries.first { it.id == visit.id }.title)
+    }
+
     @Test fun keptOnThisPhoneSaysSo() {
         val lost = visit.copy(notes = "Autre")
         val c = ShareConflict("ENTRY/${visit.id}", ShareRows.ENTRY_FIELD, entryJson(lost), stamp(millis(9, 5, day = 14), lou), stamp(millis(9, 10, day = 14), me))

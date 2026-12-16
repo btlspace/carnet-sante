@@ -3,6 +3,7 @@ package fr.carnetsante.core
 import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -13,6 +14,8 @@ import kotlin.concurrent.withLock
  * never lost (a failed compare-and-set is retried). The runner never calls [vault] from inside an [ShareVault.updateShare] lambda.
  * [changed] is told the profile id each time a join or a pull stores a vault that differs from the one before (not a sync that
  * brings nothing): received changes count as changes to back up, as local ones do.
+ * A user action that needs the lock ([rename], [leave]) does not wait for a slow sync: the sync stops before
+ * its next request to the store ([ShareInterrupted]) and keeps its last status; it runs again at the next turn of the schedule.
  */
 class ShareRunner(
     private val vault: ShareVault,
@@ -71,6 +74,23 @@ class ShareRunner(
 
     private val lock = ReentrantLock()
 
+    /** The user actions waiting for the lock: while there is one, a sync stops before its next request to the store. */
+    private val waiting = AtomicInteger()
+
+    /** Runs [block] under the lock, stopping the sync in progress (if any) before its next request instead of waiting for its end. */
+    private fun <T> userAction(block: () -> T): T {
+        waiting.incrementAndGet()
+        try { return lock.withLock(block) } finally { waiting.decrementAndGet() }
+    }
+
+    /** [transport] that throws [ShareInterrupted] before each request while a user action waits ([userAction]). */
+    private fun interruptible(transport: ShareTransport): ShareTransport = object : ShareTransport {
+        private fun check() { if (waiting.get() > 0) throw ShareInterrupted() }
+        override fun put(path: String, bytes: ByteArray, overwrite: Boolean) { check(); transport.put(path, bytes, overwrite) }
+        override fun get(path: String): ByteArray? { check(); return transport.get(path) }
+        override fun list(prefix: String): List<String> { check(); return transport.list(prefix) }
+    }
+
     /** Syncs every shared profile in turn; each one's failure (an unreadable share, a network error) is only its own status. */
     fun syncAll(): Map<String, ShareStatus> = lock.withLock { vault.shared().associateWith { sync(it) } }
 
@@ -86,6 +106,9 @@ class ShareRunner(
     fun sync(profileId: String): ShareStatus = lock.withLock {
         try {
             run(profileId)
+        } catch (e: ShareInterrupted) {
+            // Stopped for a user action: not a failure, the status stays as the last sync left it.
+            runCatching { vault.view(profileId)?.share?.status }.getOrNull() ?: ShareStatus()
         } catch (e: Exception) {
             val message = messageOf(e)
             val offline = offline(e)
@@ -117,7 +140,7 @@ class ShareRunner(
             val clock = ShareClock(device, null, now)
             val meta = engine.start(state, profileId, device, clock, space) { vault.readDocument(it) }.copy(devices = mapOf(device to deviceName))
             transport.put(NAMES + device, name, overwrite = true)
-            val share = ShareState(meta, encodeKey(key), target, ShareStatus(lastCheckpoint = now(), namePublished = true))
+            val share = ShareState(meta, encodeKey(key), target, ShareStatus(lastCheckpoint = now(), namePublished = true, checkedPieces = engine.checked.toSet()))
             if (vault.commit(state, null, state, emptyMap(), share)) return share
         }
         throw IllegalStateException(CHANGED)
@@ -147,11 +170,12 @@ class ShareRunner(
             val state = vault.snapshot()
             require(state.profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
             val clock = ShareClock(device, null, now)
-            val pulled = engine.join(state, invite.space, invite.profileId, device, clock)
+            // Each PDF is set aside as soon as it is read: never all in memory, and not downloaded again when a local write forces a retry.
+            val pulled = engine.join(state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
             val meta = pulled.result.meta.let { it.copy(devices = it.devices + (device to deviceName)) }
             transport.put(NAMES + device, name, overwrite = true)
             val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
-                clockAhead = clockAhead(meta))
+                clockAhead = clockAhead(meta), checkedPieces = engine.checked.toSet())
             val share = ShareState(meta, encodeKey(key), target, status)
             if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) { changed(invite.profileId); return share }
         }
@@ -159,7 +183,7 @@ class ShareRunner(
     }
 
     /** Renames this phone in the share of [profileId]; the next sync publishes the new name. At most 60 characters. */
-    fun rename(profileId: String, deviceName: String) = lock.withLock {
+    fun rename(profileId: String, deviceName: String) = userAction {
         val share = vault.view(profileId)?.share ?: throw IllegalArgumentException(NOT_SHARED)
         ShareLocal.sealName(share.keyBytes(), share.meta.space, share.meta.device, deviceName)   // checks the length
         vault.updateShare(profileId) {
@@ -178,17 +202,18 @@ class ShareRunner(
         val current = share.target
         require(target.access == ShareAccess.OWN && target.transport == current.transport) { OTHER_STORAGE }
         require(transportFor(target, share.meta.space).get(CHECKPOINT) != null) { NOTHING_THERE }
-        vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "")) }
+        // The pieces checked on the old store say nothing of the new one: the next checkpoint checks them all again.
+        vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "", checkedPieces = emptySet())) }
     }
 
     /** Leaves the share of [profileId]: only the local share is forgotten, the profile stays and nothing goes to the store. */
-    fun leave(profileId: String) = lock.withLock { vault.removeShare(profileId) }
+    fun leave(profileId: String) = userAction { vault.removeShare(profileId) }
 
     private fun run(profileId: String): ShareStatus {
         val first = view(profileId)
         val key = first.share.keyBytes()
-        val transport = transportFor(first.share.target, first.share.meta.space)
-        val engine = ShareEngine(transport, key)
+        val transport = interruptible(transportFor(first.share.target, first.share.meta.space))
+        val engine = ShareEngine(transport, key, first.share.status.checkedPieces)
         push(profileId, engine, first)
 
         val own = first.share.meta
@@ -203,7 +228,7 @@ class ShareRunner(
             val view = view(profileId)
             val share = view.share
             val clock = ShareLocal.clock(share.meta, now)
-            val pulled = engine.pull(view.state, share.meta, clock) { vault.hasPiece(it) }
+            val pulled = engine.pull(view.state, share.meta, clock, vault::stagePiece) { vault.hasPiece(it) }
             val merged = pulled.result.meta
             // The store's names win for the other devices (a rename there reaches this phone); this phone's own name stays local.
             val meta = merged.copy(devices = merged.devices + names.filterKeys { it != merged.device })
@@ -219,8 +244,11 @@ class ShareRunner(
             if (checkpoint) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
             val packet = after.share.meta.nextPacket - 1
             var result = ShareStatus()
+            // Only the pieces of documents still in the profile: a removed PDF does not stay listed for ever.
+            val hashes = after.state.documents.filter { it.profileId == profileId }.mapTo(HashSet()) { it.sha256 }
+            val checked = engine.checked.filterTo(HashSet()) { it in hashes }
             vault.updateShare(profileId) { current ->
-                val done = current.status.copy(lastSync = time, error = "", offline = false)
+                val done = current.status.copy(lastSync = time, error = "", offline = false, checkedPieces = checked)
                     .let { if (checkpoint) it.copy(lastCheckpoint = time, checkpointPacket = packet) else it }
                 result = done
                 current.copy(status = done)
@@ -261,3 +289,6 @@ class ShareRunner(
 
     private fun encodeKey(key: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(key)
 }
+
+/** A sync stopped before a request to the store because a user action waits for the runner; not shown as a failure. */
+class ShareInterrupted : java.io.IOException("Synchronisation interrompue.")

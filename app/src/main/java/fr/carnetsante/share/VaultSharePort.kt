@@ -25,6 +25,7 @@ class VaultSharePort(private val repo: VaultRepository) : ShareVault {
     override fun view(profileId: String): ShareView? = blocking { repo.shareView(profileId) }
     override fun shared(): List<String> = blocking { repo.sharedProfiles() }
     override fun hasPiece(sha256: String): Boolean = blocking { repo.hasPiece(sha256) }
+    override fun stagePiece(sha256: String, bytes: ByteArray) { blocking { repo.stagePiece(sha256, bytes) } }
     override fun readDocument(doc: Document): ByteArray = blocking { repo.readDocument(doc) }
     override fun commit(baseState: Snapshot, baseMeta: ShareMeta?, state: Snapshot, pieces: Map<String, ByteArray>, share: ShareState): Boolean =
         blocking { repo.commitShare(baseState, baseMeta, state, pieces, share) }

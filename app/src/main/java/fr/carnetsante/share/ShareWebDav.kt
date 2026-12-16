@@ -48,13 +48,20 @@ class ShareWebDav(target: ShareTarget, space: String, private val client: OkHttp
         private val OCTETS = "application/octet-stream".toMediaType()
         private val XML = "application/xml; charset=utf-8".toMediaType()
 
-        /** The client of the transport: redirects are never followed (a captive portal or a moved store is an error), 30 s timeouts. */
+        /** Longest a whole request may take (a PDF of tens of MB on a slow connection), then it fails as « Le stockage ne répond pas ». */
+        const val CALL_TIMEOUT_MINUTES = 5L
+
+        /**
+         * The client of the transport: redirects are never followed (a captive portal or a moved store is an error), 30 s without
+         * any byte, and at most [CALL_TIMEOUT_MINUTES] for a whole request (a store that sends a trickle never ends otherwise).
+         */
         fun client(): OkHttpClient = OkHttpClient.Builder()
             .followRedirects(false)
             .followSslRedirects(false)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(CALL_TIMEOUT_MINUTES, TimeUnit.MINUTES)
             .build()
     }
 

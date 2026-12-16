@@ -11,6 +11,8 @@ class MemoryVault(var state: Snapshot) : ShareVault {
     val pdfs = HashMap<String, ByteArray>()
     /** Profiles whose stored share cannot be read (an unreadable row). */
     val broken = HashSet<String>()
+    /** Pieces set aside by a sync ([stagePiece]), by hash, until a commit names them. */
+    val staged = HashMap<String, ByteArray>()
 
     override fun snapshot(): Snapshot = state
     override fun view(profileId: String): ShareView? {
@@ -18,13 +20,15 @@ class MemoryVault(var state: Snapshot) : ShareVault {
         return shares[profileId]?.let { ShareView(state, it) }
     }
     override fun shared(): List<String> = shares.keys.toList()
-    override fun hasPiece(sha256: String): Boolean = sha256 in pdfs
+    override fun hasPiece(sha256: String): Boolean = sha256 in pdfs || sha256 in staged
+    override fun stagePiece(sha256: String, bytes: ByteArray) { assertEquals(sha256, Crypto.sha256(bytes)); staged[sha256] = bytes.copyOf() }
     override fun readDocument(doc: Document): ByteArray = pdfs.getValue(doc.sha256)
     override fun commit(baseState: Snapshot, baseMeta: ShareMeta?, state: Snapshot, pieces: Map<String, ByteArray>, share: ShareState): Boolean {
         val id = share.meta.profileId
         if (this.state !== baseState || shares[id]?.meta != baseMeta) return false
         val next = state.validate()
         pieces.forEach { (docId, bytes) -> pdfs[next.documents.single { it.id == docId }.sha256] = bytes }
+        next.documents.filter { it.sha256 !in pdfs }.forEach { d -> staged.remove(d.sha256)?.let { pdfs[d.sha256] = it } }
         val others = ShareLocal.recordAll(baseState, next, shares - id)
         this.state = next
         shares.clear(); shares.putAll(others + (id to share))
@@ -408,6 +412,91 @@ class ShareRunnerTest {
         assertContentEquals(again, store.files.getValue("instantane"))
     }
 
+    // B4: a packet missing while later ones of the same phone are there is a gap, not the end: told, then read once it comes back.
+    @Test fun missingPacketBeforeLaterOnesIsReported() {
+        val (a, b, runners) = pair()
+        val (ra, rb) = runners
+        b.add("e1"); rb.sync("a"); b.add("e2"); rb.sync("a"); b.add("e3"); rb.sync("a")
+        val devB = b.shares.getValue("a").meta.device
+        val second = "paquets/$devB/000000000002"
+        val kept = store.files.remove(second)!!
+        val status = ra.sync("a")
+        assertEquals("", status.error)
+        assertEquals(1, status.unreadable)
+        assertEquals(setOf("e0", "e1"), a.state.entries.map { it.id }.toSet())
+        assertEquals(1L, a.shares.getValue("a").meta.applied[devB])
+        store.files[second] = kept
+        assertEquals(0, ra.sync("a").unreadable)
+        assertEquals(setOf("e0", "e1", "e2", "e3"), a.state.entries.map { it.id }.toSet())
+        // The last packet of a phone is not a gap: nothing after it.
+        assertEquals(0, ra.sync("a").unreadable)
+    }
+
+    // B5: joining sets each PDF aside as soon as it is read; a retry after a local write does not download it again.
+    @Test fun joinSetsPiecesAsideOnceEvenWhenRetried() {
+        val a = vaultA(); val b = vaultB()
+        val shareA = runner(a).create("a", own, "Téléphone de Léa")
+        var writes = 0
+        store.beforePut = { path -> if (path.startsWith("appareils/") && writes++ == 0) b.write { it.copy(profiles = it.profiles + Profile("y", "Autre")) } }
+        store.reads.clear()
+        runner(b).join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
+        assertEquals(2, writes)   // the first commit failed on the local write: a second attempt
+        assertEquals(listOf("pieces/${d1.sha256}"), store.reads.filter { it.startsWith("pieces/") })
+        assertContentEquals(pdf1, b.pdfs.getValue(d1.sha256))
+        assertTrue(b.staged.isEmpty())
+        assertEquals(setOf(d1.sha256), b.shares.getValue("a").status.checkedPieces)
+    }
+
+    // B16: the pieces known whole on the store are not downloaded again at each checkpoint, even by a new runner.
+    @Test fun checkpointDoesNotDownloadKnownPiecesAgain() {
+        val a = vaultA()
+        runner(a).create("a", own, "Téléphone de Léa")
+        assertEquals(setOf(d1.sha256), a.shares.getValue("a").status.checkedPieces)
+        val eightDays = System.currentTimeMillis() - 8 * 86_400_000L
+        a.updateShare("a") { it.copy(status = it.status.copy(lastCheckpoint = eightDays)) }
+        a.add("e1")
+        store.reads.clear()
+        val status = runner(a).sync("a")
+        assertEquals("", status.error)
+        assertTrue(status.lastCheckpoint > eightDays)
+        assertEquals(emptyList(), store.reads.filter { it.startsWith("pieces/") })
+        // A known piece gone from the store is uploaded again at the next checkpoint.
+        store.files.remove("pieces/${d1.sha256}")
+        a.updateShare("a") { it.copy(status = it.status.copy(lastCheckpoint = eightDays)) }
+        a.add("e2")
+        assertEquals("", runner(a).sync("a").error)
+        assertTrue("pieces/${d1.sha256}" in store.files)
+        // A removed PDF leaves the list.
+        a.write { it.copy(entries = it.entries.map { e -> e.copy(attachmentIds = emptyList()) }, documents = emptyList()) }
+        assertEquals(emptySet(), runner(a).sync("a").checkedPieces)
+    }
+
+    // B15: renaming (or leaving) does not wait for the end of a slow sync: it stops before its next request, without an error.
+    @Test fun renameStopsASlowSyncBeforeItsNextRequest() {
+        val (a, _, runners) = pair()
+        val ra = runners.first
+        val before = ra.sync("a")
+        val inList = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        store.beforeList = { prefix -> if (prefix == "appareils/") { inList.countDown(); release.await() } }
+        var result: ShareStatus? = null
+        val sync = Thread { result = ra.sync("a") }.apply { start() }
+        assertTrue(inList.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val rename = Thread { ra.rename("a", "Nouveau nom") }.apply { start() }
+        while (rename.state != Thread.State.WAITING && rename.state != Thread.State.TIMED_WAITING) Thread.sleep(5)
+        store.reads.clear()
+        release.countDown()
+        sync.join(5_000); rename.join(5_000)
+        assertFalse(sync.isAlive || rename.isAlive)
+        assertEquals(emptyList(), store.reads)          // no request after the listing in flight
+        assertEquals("", result!!.error)
+        assertEquals(before.lastSync, result!!.lastSync)
+        val device = a.shares.getValue("a").meta.device
+        assertEquals("Nouveau nom", a.shares.getValue("a").meta.devices[device])
+        store.beforeList = null
+        assertEquals("", ra.sync("a").error)
+    }
+
     @Test fun clockAheadIsReported() {
         val a = vaultA()
         val ra = runner(a, now = { System.currentTimeMillis() - 2 * 86_400_000L })
@@ -455,7 +544,9 @@ class ShareRunnerTest {
         assertEquals(second, after.target)
         assertEquals("", after.status.error)
         assertEquals(before.meta, after.meta); assertEquals(before.key, after.key)
-        assertEquals(before.status.copy(error = ""), after.status)
+        // The pieces checked on the old store are checked again on the new one.
+        assertEquals(setOf(d1.sha256), before.status.checkedPieces)
+        assertEquals(before.status.copy(error = "", checkedPieces = emptySet()), after.status)
 
         assertFailsWith<IllegalArgumentException> { ra.retarget("a", own) }   // another transport
         assertFailsWith<IllegalArgumentException> { ra.retarget("a", second.copy(access = ShareAccess.LINK)) }

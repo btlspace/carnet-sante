@@ -78,11 +78,13 @@ object ShareRows {
     /**
      * The rows of [profileId]: the profile, its records, documents, dossiers, links, its medications and the family cards its records cite.
      * A record is one field, [ENTRY_FIELD], holding it whole except its local publication fields; a card's stock events are one field each.
+     * With [entryIds], only the records of those ids are flattened (the other rows all are): a diff of a few edited records does not
+     * encode the thousands of others ([ShareDiff.record]).
      */
-    fun of(snapshot: Snapshot, profileId: String): Map<RowKey, Fields> {
+    fun of(snapshot: Snapshot, profileId: String, entryIds: Set<String>? = null): Map<RowKey, Fields> {
         val rows = LinkedHashMap<RowKey, Fields>()
         snapshot.profiles.filter { it.id == profileId }.forEach { rows[RowKey(RowKind.PROFILE, it.id)] = fieldsOf(it) }
-        snapshot.entries.filter { it.profileId == profileId }.forEach { e -> rows[RowKey(RowKind.ENTRY, e.id)] = mapOf(ENTRY_FIELD to JsonObject(fieldsOf(e) - LOCAL_ENTRY_FIELDS)) }
+        snapshot.entries.filter { it.profileId == profileId && (entryIds == null || it.id in entryIds) }.forEach { e -> rows[RowKey(RowKind.ENTRY, e.id)] = mapOf(ENTRY_FIELD to JsonObject(fieldsOf(e) - LOCAL_ENTRY_FIELDS)) }
         snapshot.documents.filter { it.profileId == profileId }.forEach { rows[RowKey(RowKind.DOCUMENT, it.id)] = fieldsOf(it) }
         val dossiers = snapshot.dossiers.filter { it.profileId == profileId }
         dossiers.forEach { rows[RowKey(RowKind.DOSSIER, it.id)] = fieldsOf(it) }

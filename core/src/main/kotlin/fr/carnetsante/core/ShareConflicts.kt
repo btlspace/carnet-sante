@@ -25,21 +25,31 @@ data class ShareConflictView(
     val title: String,
     /** « Remplacé par la version de Téléphone de Lou, 14:02 », or for a restored element what happened to it. */
     val text: String,
-    /** The readable field that differs between the kept and the replaced versions, if any. */
-    val change: Change?,
+    /**
+     * The readable fields that differ between the kept and the replaced versions, in the order of the record's page. The screen
+     * shows only the first ([change]) until the mockup shows several.
+     */
+    val changes: List<Change>,
     /** The sentence of the banner on the record's page. */
     val banner: String,
-    /** « Remettre l'autre version » can be done: a field conflict whose row is still here. */
+    /**
+     * « Remettre l'autre version » can be offered: a field conflict whose row is still here. [ShareLocal.restore] still refuses it,
+     * with its message, when the element was edited since ([ShareLocal.changedSince]); showing that state waits for the mockup.
+     */
     val canRestore: Boolean,
     /** « Supprimer à nouveau » can be done from here ([ShareConflicts.deleteAgain]). */
     val canDeleteAgain: Boolean,
 ) {
+    /** The first of [changes], if any (it names the field in [banner]). */
+    val change: Change? get() = changes.firstOrNull()
+
     /** The field [label] (« Notes »): its value [kept] and the value [lost] that was replaced. */
     data class Change(val label: String, val kept: String, val lost: String)
 }
 
 /** The French wording of the conflicts of a shared profile, and « Supprimer à nouveau » for an element a conflict restored. */
 object ShareConflicts {
+
     /** A noun with its article and whether it is feminine, for « le traitement est restauré », « Modifiée aussi sur… ». */
     private data class Noun(val text: String, val feminine: Boolean)
 
@@ -117,11 +127,12 @@ object ShareConflicts {
             ?: key?.let { kindLabel(it.kind) }.orEmpty().ifEmpty { "Élément" }
         val noun = entry?.let { noun(it.category) } ?: key?.let { noun(it.kind) } ?: Noun("l'élément", false)
         val present = if (key?.kind == RowKind.ENTRY) current != null else key != null && rowOf(key) != null
-        val change = when {
-            c.restored -> null
-            key?.kind == RowKind.ENTRY -> if (current != null && lostEntry != null) entryChange(current, lostEntry) else null
-            else -> fieldChange(c, fields)
+        val changes = when {
+            c.restored -> emptyList()
+            key?.kind == RowKind.ENTRY -> if (current != null && lostEntry != null) entryChanges(current, lostEntry) else emptyList()
+            else -> listOfNotNull(fieldChange(c, fields))
         }
+        val change = changes.firstOrNull()
         val e = if (noun.feminine) "e" else ""
         val (text, banner) = if (c.restored) {
             val deleted = Stamp(c.lostAt)
@@ -142,7 +153,7 @@ object ShareConflicts {
         }
         return ShareConflictView(
             conflict = c, category = entry?.category, date = entry?.date.orEmpty(), entryId = current?.id, kind = if (entry != null) "" else key?.let { kindLabel(it.kind) }.orEmpty(),
-            title = title, text = text, change = change, banner = banner, canRestore = !c.restored && present,
+            title = title, text = text, changes = changes, banner = banner, canRestore = !c.restored && present,
             canDeleteAgain = c.restored && key != null && present && deletable(state, meta.profileId, key),
         )
     }
@@ -151,10 +162,10 @@ object ShareConflicts {
     private fun lines(e: Entry): List<Pair<String, String>> =
         (listOf("Titre" to e.title, "Date" to day(e.date), "Praticien" to e.practitioner, "Notes" to e.notes) + Clinical.detailLines(e)).distinctBy { it.first }
 
-    private fun entryChange(kept: Entry, lost: Entry): ShareConflictView.Change? {
+    /** Every readable field that differs between [kept] and [lost], not only the first: restoring puts them all back. */
+    private fun entryChanges(kept: Entry, lost: Entry): List<ShareConflictView.Change> {
         val a = lines(kept).toMap(); val b = lines(lost).toMap()
-        val label = (a.keys + b.keys).firstOrNull { a[it].orEmpty() != b[it].orEmpty() } ?: return null
-        return ShareConflictView.Change(label, a[label].orEmpty(), b[label].orEmpty())
+        return (a.keys + b.keys).filter { a[it].orEmpty() != b[it].orEmpty() }.map { ShareConflictView.Change(it, a[it].orEmpty(), b[it].orEmpty()) }
     }
 
     private fun fieldChange(c: ShareConflict, fields: Fields?): ShareConflictView.Change? {
