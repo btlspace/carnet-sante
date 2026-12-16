@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.*
 import fr.carnetsante.core.*
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.OffsetDateTime
@@ -106,10 +107,14 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
  * medication's card (« 1 » is saved « 1 comprimé »), or a free dose when the form is unknown; taken now, or « Plus tôt » at
  * another date and time. A new intake is taken: « Non prise » is only offered when an intake is edited. Choosing one of the
  * [treatments] in progress fills its dose and links the intake to it; [preset] starts from a treatment. An edited intake
- * keeps its link and planned time.
+ * keeps its link and planned time. Before saving, [warning] may name an intake of the same treatment noted on the other phone of a
+ * shared profile within the hour (mockup board SaisiePriseAlerte, rule 42): the form then asks, « Annuler » first.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun IntakeForm(prior: Entry?, treatments: List<Entry>, preset: Entry?, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
+@Composable fun IntakeForm(
+    prior: Entry?, treatments: List<Entry>, preset: Entry?, onDismiss: () -> Unit,
+    warning: suspend (ClinicalInput) -> String? = { null }, onSave: (ClinicalInput) -> Unit,
+) {
     val names = LocalDirectoryNames.current
     val changed = LocalFormChanged.current
     val priorDetails = remember(prior) { prior?.let(Clinical::details).orEmpty() }
@@ -142,6 +147,10 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     var time by remember { mutableStateOf(priorLocal?.toLocalTime()?.withSecond(0)?.withNano(0) ?: LocalTime.now().withSecond(0).withNano(0)) }
     var note by remember { mutableStateOf(prior?.notes.orEmpty()) }
     var error by remember { mutableStateOf("") }
+    // The double-intake alert waiting for an answer, with the intake it is about; [checking] while it is looked up.
+    var alert by remember { mutableStateOf<Pair<ClinicalInput, String>?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val linked = if (prior != null) null else candidates.find { it.title == title.trim() }
     val form = formOf(title)
     fun finalDose(): String = quantity?.let { q -> if (form.isEmpty()) q.trim() else QuickIntakes.dose(q, form) } ?: dose.trim()
@@ -159,7 +168,14 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
         if (title.isBlank()) { error = "Indiquez le médicament."; return }
         val hidden = if (prior != null) priorDetails.filterKeys { it == "treatment" || it == "scheduled" } else mapOfNotNull("treatment" to linked?.id)
         val input = ClinicalInput(Category.INTAKE, title.trim(), dateValue(), notes = note.trim(), details = mapOf("dose" to finalDose(), "intakeStatus" to status) + hidden)
-        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input); onSave(input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie." }
+        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie."; return }
+        if (checking) return
+        checking = true
+        scope.launch {
+            // The alert only advises: a lookup that fails (the vault closing) lets the intake be saved as without it.
+            val text = try { warning(input) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } finally { checking = false }
+            if (text == null) onSave(input) else alert = input to text
+        }
     }
 
     FullScreenDialog(if (prior == null) "Nouvelle prise" else "Modifier la prise", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
@@ -201,6 +217,37 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
         }
         Field("Commentaire", note, { note = it; error = "" }, 3)
     }
+    alert?.let { (input, text) -> DoubleIntakeAlert(text, onCancel = { alert = null }) { alert = null; onSave(input) } }
+}
+
+/**
+ * Board SaisiePriseAlerte (rule 42): an intake of the same medication already noted on the other phone. The only rust of sharing:
+ * the alert disc. « Annuler » comes first and is the filled button; « Enregistrer quand même » saves.
+ */
+@Composable fun DoubleIntakeAlert(text: String, onCancel: () -> Unit, onSave: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        // The disc sits above the title, both on the left as on the board (the icon slot would centre them).
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error), contentAlignment = Alignment.Center) {
+                    Icon(FormGlyphs.Alert, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onError)
+                }
+                Text("Prise déjà notée")
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text(text, style = MaterialTheme.typography.bodyLarge)
+                // The actions sit in the content, stacked, so that « Annuler » reads first (the button slots would put it last).
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Annuler") }
+                    OutlinedButton(onClick = onSave, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enregistrer quand même") }
+                }
+            }
+        },
+        confirmButton = {},
+    )
 }
 
 /** The code of the « Autre » tile among the medications of an intake (a medication name never is). */

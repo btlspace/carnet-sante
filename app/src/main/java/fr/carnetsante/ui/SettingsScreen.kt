@@ -26,10 +26,12 @@ import fr.carnetsante.health.HealthChoices
 @Composable fun SettingsScreen(
     ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onPermission: () -> Unit, onHealthSettings: () -> Unit,
     onPrivacy: () -> Unit, onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onBack: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
+    // Opened from the shared line of the profile menu (board MenuProfilPartage): « Partage du profil » first.
+    openShare: Boolean = false,
 ) {
     var export by remember { mutableStateOf<String?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
-    var share by rememberSaveable { mutableStateOf(false) }
+    var share by rememberSaveable { mutableStateOf(openShare) }
     // A scanned share invitation, from any scanner, is answered on « Partage du profil ».
     LaunchedEffect(ui.invite != null) { if (ui.invite != null) share = true }
     val lockDelay by vm.lockSettings.delaySeconds.collectAsStateWithLifecycle()

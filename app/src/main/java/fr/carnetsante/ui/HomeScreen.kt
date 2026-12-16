@@ -230,7 +230,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         vm.saveEntry(it); sleepNote = false
     }
     if (newMood) MoodForm(null, null, onDismiss = { newMood = false }) { vm.saveEntry(it); newMood = false }
-    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }) { vm.saveEntry(it); newIntake = false }
+    if (newIntake) IntakeForm(null, treatments, null, onDismiss = { newIntake = false }, warning = { vm.intakeWarning(it, null) }) { vm.saveEntry(it); newIntake = false }
     if (addingMeasure) AddMeasureSheet(onDismiss = { addingMeasure = false }) { addingMeasure = false; newType = it }
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { vm.saveEntry(it); newType = null }
@@ -267,7 +267,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 SleepNoteForm(e, day, Sleep.night(ui.snapshot, ui.selectedProfile, day, zone), noteFor = { Sleep.night(ui.snapshot, ui.selectedProfile, it, zone)?.note },
                     onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
             }
-            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
+            Category.INTAKE -> IntakeForm(e, treatments, null, onDismiss = { editing = null }, warning = { vm.intakeWarning(it, e.id) }) { vm.saveEntry(it, e); editing = null }
             Category.MOOD -> MoodForm(e, null, onDismiss = { editing = null }) { vm.saveEntry(it, e); editing = null }
             // A report or a vaccine opened from « À surveiller ».
             else -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications)

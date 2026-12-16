@@ -57,4 +57,17 @@ class ShareAlertsTest {
         val bad = mine.copy(date = "n'importe quoi")
         assertNull(ShareAlerts.intakeByOtherNear(Snapshot(profiles = listOf(Profile("p1", "Sam")), entries = listOf(treatment, bad, intake("2026-12-01T08:05:00+01:00"))), meta(), bad))
     }
+
+    @Test fun warningNamesTheOtherPhoneAndTheTime() {
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        val mine = intake("2026-12-01T09:00:00+01:00"); val other = intake("2026-12-01T08:40:00+01:00")
+        val now = java.time.OffsetDateTime.parse("2026-12-01T09:00:00+01:00").toInstant().toEpochMilli()
+        assertEquals("Téléphone de Lou a déjà noté une prise de Doliprane à 8:40 (il y a 20 min).",
+            ShareAlerts.intakeWarning(state(mine, other), meta(byOther(other)), mine, now, zone))
+        val later = java.time.OffsetDateTime.parse("2026-12-02T10:00:00+01:00").toInstant().toEpochMilli()
+        assertEquals("Téléphone de Lou a déjà noté une prise de Doliprane hier à 8:40.", ShareAlerts.intakeWarning(state(mine, other), meta(byOther(other)), mine, later, zone))
+        assertEquals("L'autre téléphone a déjà noté une prise de Doliprane à 8:40 (il y a 1 h 20).",
+            ShareAlerts.intakeWarning(state(mine, other), meta(byOther(other, "cccccccccccccccc")), mine, now + 60 * 60_000, zone))
+        assertNull(ShareAlerts.intakeWarning(state(mine), meta(), mine, now, zone))
+    }
 }

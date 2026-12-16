@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -62,7 +64,8 @@ import kotlinx.coroutines.delay
 
 /*
  * « Partage du profil » (mockup page `partage`, rules 41, 42, 44 and 45): boards Partage, PartageStockage (with its Attente,
- * Avance and Dossier states), PartageInvitation, PartageRejoindre (and Avance) and PartageActif. [ShareSettings] holds the
+ * Avance and Dossier states), PartageInvitation, PartageRejoindre (and Avance), PartageActif and PartageConflits, the banner of
+ * board ConsultationConflit and the shared mark of board MenuProfilPartage. [ShareSettings] holds the
  * navigation and talks to the view model; every page below it is stateless apart from what is typed, so it is tested alone.
  */
 
@@ -109,6 +112,7 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     var overlay by rememberSaveable { mutableStateOf(ShareOverlay.NONE) }
     var joining by rememberSaveable { mutableStateOf("") }
     var leaving by rememberSaveable { mutableStateOf(false) }
+    var conflictsOpen by rememberSaveable { mutableStateOf(false) }
     // The folder last picked, and for what: the storage form, the join sheet or « Choisir le dossier » of an active share.
     var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pickFor by rememberSaveable { mutableStateOf("") }
@@ -152,8 +156,9 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
             name = profile?.name ?: "Profil", status = ui.shares[profileId], details = details, now = now, busy = ui.busy,
             onSyncNow = { vm.syncShareNow(profileId) }, onChangeFolder = { pickFolder("repick") },
             onShowInvite = { overlay = ShareOverlay.INVITE }, onRename = { vm.renameShareDevice(profileId, it) },
-            onLeave = { leaving = true; vm.leaveShare(profileId) }, onBack = back,
+            onLeave = { leaving = true; vm.leaveShare(profileId) }, onBack = back, onOpenConflicts = { conflictsOpen = true },
         )
+        if (conflictsOpen) ShareConflictsHost(ui, vm, profileId, onDismiss = { conflictsOpen = false })
         if (overlay == ShareOverlay.INVITE && profile != null) {
             var text by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(profileId) { text = vm.shareInviteText(profileId) }
@@ -574,7 +579,7 @@ private fun profileTile(p: Profile, label: String): TileOption =
  */
 @Composable fun ShareActiveScreen(
     name: String, status: ShareStatus?, details: ShareDetails?, now: Long, busy: Boolean, onSyncNow: () -> Unit, onChangeFolder: () -> Unit,
-    onShowInvite: () -> Unit, onRename: (String) -> Unit, onLeave: () -> Unit, onBack: () -> Unit,
+    onShowInvite: () -> Unit, onRename: (String) -> Unit, onLeave: () -> Unit, onBack: () -> Unit, onOpenConflicts: () -> Unit = {},
 ) {
     var confirmLeave by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -589,13 +594,7 @@ private fun profileTile(p: Profile, label: String): TileOption =
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box {
-                            ProfileAvatar(name, 48.dp)
-                            Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(2.dp)
-                                .clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Groups, "Profil partagé", Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                            }
-                        }
+                        SharedMark(shared = true, size = 48.dp) { ProfileAvatar(name, 48.dp) }
                         Column(Modifier.weight(1f)) {
                             Text(name, style = MaterialTheme.typography.titleLarge)
                             Text("Partagé · chiffré de bout en bout", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -639,10 +638,17 @@ private fun profileTile(p: Profile, label: String): TileOption =
                     }
                 }
             }
-            if ((status?.unreadable ?: 0) > 0) Section("À vérifier") {
-                val who = others.singleOrNull()?.let { "de $it" } ?: "d'un autre téléphone"
-                ListRow("Des modifications $who n'ont pas pu être lues", strong = false, supporting = "Nouvel essai à la prochaine synchro. Rien n'est perdu.",
-                    leading = { Icon(Icons.Outlined.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+            val conflicts = details?.conflicts ?: 0
+            if (conflicts > 0 || (status?.unreadable ?: 0) > 0) Section("À vérifier") {
+                // Board PartageActif: the changes kept aside open « Modifications en conflit » (board PartageConflits).
+                if (conflicts > 0) ListRow("Modifications en conflit ($conflicts)", supporting = "La version la plus récente est gardée, l'autre reste ici",
+                    leading = { Icon(FormGlyphs.Merge, null, tint = MaterialTheme.colorScheme.primary) }, onClick = onOpenConflicts)
+                if (conflicts > 0 && (status?.unreadable ?: 0) > 0) RowDivider()
+                if ((status?.unreadable ?: 0) > 0) {
+                    val who = others.singleOrNull()?.let { "de $it" } ?: "d'un autre téléphone"
+                    ListRow("Des modifications $who n'ont pas pu être lues", strong = false, supporting = "Nouvel essai à la prochaine synchro. Rien n'est perdu.",
+                        leading = { Icon(Icons.Outlined.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+                }
             }
             if (details != null) {
                 Section("Téléphones du partage · ${1 + others.size}") {
@@ -812,4 +818,197 @@ private fun leaveText(first: String, others: List<String>): String {
         Icon(icon, null, Modifier.size(if (height < 56) 22.dp else 20.dp)); Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.titleMedium)
     }
+}
+
+// ---- Board PartageConflits, banner of board ConsultationConflit, mark of board MenuProfilPartage ----
+
+/**
+ * [avatar] with the mark of a shared profile (board MenuProfilPartage, rule 42) when [shared]: a pine disc with the people icon
+ * on its lower right, ringed with the card colour.
+ */
+@Composable fun SharedMark(shared: Boolean, size: Dp, avatar: @Composable () -> Unit) {
+    if (!shared) { avatar(); return }
+    val badge = if (size >= 48.dp) 22.dp else 18.dp
+    val shift = if (size >= 48.dp) 4.dp else 3.dp
+    Box {
+        avatar()
+        Box(Modifier.align(Alignment.BottomEnd).offset(shift, shift).size(badge).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(2.dp)
+            .clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Groups, "Profil partagé", Modifier.size(badge * 0.55f), tint = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+}
+
+/** The line of a shared profile in the profile menu (board MenuProfilPartage): « Partagé avec Téléphone de Lou · synchronisé il y a 2 min ». */
+fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String {
+    val head = if (others.isEmpty()) "Partagé" else "Partagé avec ${others.joinToString(", ")}"
+    val state = if (status == null) "" else if (status.error.isNotEmpty()) "la dernière synchronisation a échoué"
+        else ShareLabels.synced(status.lastSync, now, java.time.ZoneId.systemDefault()).replaceFirstChar { it.lowercase() }
+    return listOf(head, state).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/**
+ * « Modifications en conflit » of [profileId] (board PartageConflits) over the page that opened it, with the record a line opens
+ * (and its form). Closes itself once every line is resolved.
+ */
+@Composable fun ShareConflictsHost(ui: UiState, vm: CarnetViewModel, profileId: String, onDismiss: () -> Unit, onAllowNotifications: () -> Unit = {}) {
+    var items by remember(profileId) { mutableStateOf<List<ShareConflictView>?>(null) }
+    LaunchedEffect(profileId, ui.shares[profileId], ui.busy, ui.snapshot) { if (!ui.busy) items = vm.shareConflicts(profileId) }
+    LaunchedEffect(items?.isEmpty()) { if (items?.isEmpty() == true) onDismiss() }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Entry?>(null) }
+    ShareConflictsDialog(
+        items.orEmpty(), ui.busy, onRestore = { vm.restoreConflict(profileId, it) }, onKeep = { vm.dismissConflict(profileId, it) },
+        onDeleteAgain = { vm.deleteConflictAgain(profileId, it) }, onOpen = { opened = it }, onDismiss = onDismiss,
+    )
+    opened?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { e -> EntryDetails(e, ui, vm, { opened = null }, { editing = e; opened = null }, onAllowNotifications = onAllowNotifications) } }
+    editing?.let { e -> VaultEntryForm(e, ui, vm, onClose = { editing = null }, onAllowNotifications = onAllowNotifications) }
+}
+
+/**
+ * Board PartageConflits: what a conflict is, one card per change kept aside (the element, what happened, the field kept and the
+ * one replaced, then the named actions), and the footer. A field conflict offers « Remettre l'autre version » ([onRestore]) and
+ * « Garder la version actuelle » ([onKeep]); an element a conflict restored « Supprimer à nouveau » ([onDeleteAgain]) and
+ * « Garder l'élément » ([onKeep]). [onOpen] opens the record of a line.
+ */
+@Composable fun ShareConflictsDialog(
+    items: List<ShareConflictView>, busy: Boolean, onRestore: (ShareConflict) -> Unit, onKeep: (ShareConflict) -> Unit,
+    onDeleteAgain: (ShareConflict) -> Unit, onOpen: ((String) -> Unit)?, onDismiss: () -> Unit,
+) {
+    FullScreenDialog("Modifications en conflit", onDismiss, back = true, confirmLeave = false) {
+        Text("Les deux téléphones ont modifié la même chose. La version la plus récente est gardée ; l'autre reste ici pour la reprendre si besoin.",
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items.forEach { v -> ConflictCard(v, busy, onRestore, onKeep, onDeleteAgain, onOpen) }
+        }
+        Text("Chaque choix retire la ligne. Rien n'est effacé tant que vous n'avez pas choisi.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+    }
+}
+
+/** « Consultation · 12 déc. 2026 », « Traitement · depuis le 10 déc. 2026 », or what the row is when it is not a record. */
+private fun conflictSubtitle(v: ShareConflictView): String {
+    val category = v.category ?: return v.kind
+    if (v.date.isBlank()) return category.addLabel
+    val day = Dates.display(v.date, short = true)
+    return "${category.addLabel} · ${if (category == Category.TREATMENT) "depuis le $day" else day}"
+}
+
+private fun kindIcon(kind: String): ImageVector = when (kind) {
+    "Dossier" -> FormGlyphs.Folder
+    "Document" -> Icons.Outlined.Description
+    "Lien" -> Icons.Outlined.Link
+    else -> Icons.Outlined.Person
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun ConflictCard(
+    v: ShareConflictView, busy: Boolean, onRestore: (ShareConflict) -> Unit, onKeep: (ShareConflict) -> Unit,
+    onDeleteAgain: (ShareConflict) -> Unit, onOpen: ((String) -> Unit)?,
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, border = cardBorder(), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val open = v.entryId?.takeIf { onOpen != null }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .then(if (open != null && onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Ouvrir") { onOpen(open) } else Modifier)
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val category = v.category
+                if (category != null) CategoryBadge(category) else IconBadge(kindIcon(v.kind), Tint.GREY.tone())
+                Column(Modifier.weight(1f)) {
+                    MiddleText(v.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    Text(conflictSubtitle(v), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (open != null) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            RowDivider()
+            Text(v.text, style = MaterialTheme.typography.bodyMedium)
+            v.change?.let { change ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ConflictValue("${change.label} · gardée", change.kept, kept = true)
+                    ConflictValue("${change.label} · remplacée", change.lost, kept = false)
+                }
+            }
+            RowDivider()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (v.conflict.restored) {
+                    if (v.canDeleteAgain) ConflictPill("Supprimer à nouveau", Icons.Outlined.DeleteOutline, enabled = !busy) { onDeleteAgain(v.conflict) }
+                    ConflictTextAction("Garder l'élément", enabled = !busy) { onKeep(v.conflict) }
+                } else {
+                    if (v.canRestore) ConflictPill("Remettre l'autre version", Icons.AutoMirrored.Outlined.Undo, enabled = !busy) { onRestore(v.conflict) }
+                    ConflictTextAction("Garder la version actuelle", enabled = !busy) { onKeep(v.conflict) }
+                }
+            }
+        }
+    }
+}
+
+/** A value of the field in conflict: the kept one framed, the replaced one on the tinted ground, greyed. */
+@Composable private fun ConflictValue(label: String, value: String, kept: Boolean) {
+    Surface(shape = RoundedCornerShape(12.dp), border = if (kept) cardBorder() else null,
+        color = if (kept) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value.ifBlank { "Vide" }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                color = if (kept) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable private fun ConflictPill(text: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+        contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+        Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(text)
+    }
+}
+
+@Composable private fun ConflictTextAction(text: String, enabled: Boolean, color: Color = Color.Unspecified, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.heightIn(min = 48.dp),
+        colors = if (color == Color.Unspecified) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColors(contentColor = color)) { Text(text) }
+}
+
+/**
+ * The banner of a record changed on two phones (board ConsultationConflit, rule 42): neutral, the sentence then its actions under
+ * it. A field conflict: « Voir l'autre version » (the list of conflicts) and « Garder la version actuelle »; a restored record:
+ * « Supprimer à nouveau » and « Garder l'élément ».
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun ConflictBanner(v: ShareConflictView, busy: Boolean, onSeeOther: () -> Unit, onKeep: () -> Unit, onDeleteAgain: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(FormGlyphs.Merge, null, Modifier.padding(top = 1.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(v.banner, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+            FlowRow(Modifier.padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val ink = MaterialTheme.colorScheme.onSurface
+                if (v.conflict.restored) {
+                    if (v.canDeleteAgain) ConflictTextAction("Supprimer à nouveau", enabled = !busy, onClick = onDeleteAgain)
+                    ConflictTextAction("Garder l'élément", enabled = !busy, color = ink, onClick = onKeep)
+                } else {
+                    ConflictTextAction("Voir l'autre version", enabled = true, onClick = onSeeOther)
+                    ConflictTextAction("Garder la version actuelle", enabled = !busy, color = ink, onClick = onKeep)
+                }
+            }
+        }
+    }
+}
+
+/** The banner of [entry] when a conflict of its shared profile is about it, with the list of conflicts it opens. */
+@Composable fun EntryConflictBanner(entry: Entry, ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit = {}) {
+    if (entry.profileId !in ui.shares) return
+    var view by remember(entry.id) { mutableStateOf<ShareConflictView?>(null) }
+    LaunchedEffect(entry.id, ui.shares[entry.profileId], ui.busy, ui.snapshot) {
+        if (!ui.busy) view = vm.shareConflicts(entry.profileId).firstOrNull { it.entryId == entry.id }
+    }
+    var list by rememberSaveable { mutableStateOf(false) }
+    view?.let { v ->
+        ConflictBanner(v, ui.busy, onSeeOther = { list = true }, onKeep = { vm.dismissConflict(entry.profileId, v.conflict) },
+            onDeleteAgain = { vm.deleteConflictAgain(entry.profileId, v.conflict) })
+    }
+    if (list) ShareConflictsHost(ui, vm, entry.profileId, onDismiss = { list = false }, onAllowNotifications = onAllowNotifications)
 }

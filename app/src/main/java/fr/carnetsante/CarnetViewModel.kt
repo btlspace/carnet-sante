@@ -102,6 +102,8 @@ data class ShareDetails(
     val deviceName: String, val others: List<String>,
     /** The invitation carries the access to the store (turnkey Nextcloud); false when the other person brings their own. */
     val linkInvite: Boolean,
+    /** How many changes wait in « Modifications en conflit » (mockup board PartageConflits). */
+    val conflicts: Int = 0,
 )
 /** What is known of a paper before its file: whose, under which label, valid until when (ISO date or empty). */
 data class PaperDraft(
@@ -1165,6 +1167,45 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun dismissConflict(profileId: String, conflict: ShareConflict) = shareTask { repo, _ ->
         repo.updateShare(profileId) { it.copy(meta = ShareLocal.dismiss(it.meta, conflict)) }
     }
+    /**
+     * « Supprimer à nouveau » (mockup board PartageConflits): deletes again the element [conflict] restored, as an ordinary edit (so
+     * the delete is sent to the other phones), and drops the conflict. An element already gone only drops it.
+     */
+    fun deleteConflictAgain(profileId: String, conflict: ShareConflict) = shareTask("Suppression…") { repo, _ ->
+        repo.update { ShareConflicts.deleteAgain(it, profileId, conflict) }
+        repo.updateShare(profileId) { it.copy(meta = ShareLocal.dismiss(it.meta, conflict)) }
+        markChanged()
+    }
+    /**
+     * The lines of « Modifications en conflit » of [profileId] (boards PartageConflits and ConsultationConflit), worded in French;
+     * empty when it is not shared, its share cannot be read or the vault is closed. Reads the vault off the main thread.
+     */
+    suspend fun shareConflicts(profileId: String): List<ShareConflictView> {
+        val repo = repository ?: return emptyList()
+        val view = (try { repo.shareView(profileId) } catch (e: IllegalStateException) { null }) ?: return emptyList()
+        if (view.share.meta.conflicts.isEmpty()) return emptyList()
+        return withContext(Dispatchers.Default) { ShareConflicts.views(view.state, view.share.meta, System.currentTimeMillis(), ZoneId.systemDefault()) }
+    }
+    /**
+     * The double-intake alert of mockup board SaisiePriseAlerte, before an intake is saved: the sentence naming the other phone and
+     * the time of its intake of the same treatment within the hour, or null (not shared, nothing near, not taken, or an edit that
+     * changes neither the treatment nor the time). [input] is the intake about to be saved, [priorId] the intake it edits, if any;
+     * [profileId] the profile of a new intake when it is not the one shown.
+     */
+    suspend fun intakeWarning(input: ClinicalInput, priorId: String?, profileId: String? = null): String? {
+        val repo = repository ?: return null
+        if (repo.demo || input.category != Category.INTAKE) return null
+        val prior = priorId?.let { id -> ui.value.snapshot.entries.find { it.id == id } }
+        val owner = prior?.profileId ?: profileId ?: ui.value.selectedProfile
+        if (owner !in ui.value.shares) return null
+        val view = (try { repo.shareView(owner) } catch (e: IllegalStateException) { null }) ?: return null
+        return withContext(Dispatchers.Default) {
+            val intake = try { if (prior == null) Clinical.create(owner, input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { return@withContext null }
+            val same = prior != null && prior.date == intake.date && Journal.treatmentId(prior) == Journal.treatmentId(intake) &&
+                Journal.details(prior)["intakeStatus"] == Journal.details(intake)["intakeStatus"]
+            if (same) null else ShareAlerts.intakeWarning(view.state, view.share.meta, intake, System.currentTimeMillis(), ZoneId.systemDefault())
+        }
+    }
     /** A scanned QR code that is a share invitation: kept in [UiState.invite] for the join screen, or its French error shown. */
     private fun scannedInvite(text: String): Boolean {
         if (repository == null) return false
@@ -1201,7 +1242,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             kind = ShareLabels.kind(target), storage = ShareLabels.storage(target, short), storageDetail = ShareLabels.storageDetail(target),
             revokeHint = ShareLabels.revokeHint(target), folder = path, folderUri = if (folder) target.url else "",
             deviceName = meta.devices[meta.device].orEmpty(), others = meta.devices.filterKeys { it != meta.device }.values.filter { it.isNotBlank() }.sorted(),
-            linkInvite = target.publicLink() != null,
+            linkInvite = target.publicLink() != null, conflicts = meta.conflicts.size,
         )
     }
     /**

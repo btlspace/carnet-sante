@@ -249,6 +249,12 @@ object FormGlyphs {
         path("M7 6.500h.01", fill = false, stroke = true)
         path("M7 17.500h.01", fill = false, stroke = true)
     } }
+    /** Two versions of one change (board PartageActif « Modifications en conflit », board ConsultationConflit banner). */
+    val Merge: ImageVector by lazy { glyph("Merge") {
+        path("M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z", fill = false, stroke = true)
+        path("M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z", fill = false, stroke = true)
+        path("M6 21V9a9 9 0 0 0 9 9", fill = false, stroke = true)
+    } }
     val Folder: ImageVector by lazy { glyph("Folder") {
         path("M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.900L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z", fill = false, stroke = true)
     } }

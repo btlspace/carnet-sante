@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.*
 import fr.carnetsante.ui.*
 import org.junit.Assert.*
@@ -13,7 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.Base64
 
-/** The sharing pages of mockup page `partage` (boards PartageStockage, PartageRejoindre, PartageInvitation, PartageActif, Partage). */
+/** The sharing pages of mockup page `partage` (boards PartageStockage, PartageRejoindre, PartageInvitation, PartageActif, Partage, PartageConflits, ConsultationConflit, MenuProfilPartage). */
 class ShareScreensTest {
     @get:Rule val compose = createComposeRule()
     private val tree: Uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ASyncthing%2FCarnet")
@@ -190,5 +191,122 @@ class ShareScreensTest {
         compose.onNodeWithText("Partager ce profil").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Rejoindre un partage").performScrollTo().assertIsNotEnabled()
         compose.runOnIdle { assertEquals(0, asked) }
+    }
+
+    // ---- Boards PartageConflits and ConsultationConflit ----
+
+    private val me = "aaaaaaaaaaaaaaaa"
+    private val lou = "bbbbbbbbbbbbbbbb"
+    private val visit = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Pédiatrie", "2026-12-12", notes = "Contrôle dans un mois. Sirop arrêté."))
+    private val treatment = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Amoxicilline 250 mg", "2026-12-10", details = mapOf("status" to "active")))
+    private fun vault() = Snapshot(profiles = listOf(Profile("p1", "Léo Martin")), entries = listOf(visit, treatment)).validate()
+    private fun stamp(ago: Long, device: String) = Hlc(System.currentTimeMillis() - ago, 0, device).toString()
+    private fun notesConflict(): Pair<ShareConflict, String> {
+        val lost = "Revoir dans 15 jours si la toux persiste."
+        return ShareConflict("ENTRY/${visit.id}", ShareRows.ENTRY_FIELD, json.encodeToJsonElement(Entry.serializer(), visit.copy(notes = lost)),
+            stamp(120_000, me), stamp(60_000, lou)) to lost
+    }
+    private fun shareMeta(vararg c: ShareConflict) = ShareMeta("space1", "p1", me, devices = mapOf(me to "Téléphone de Camille", lou to "Téléphone de Lou"), conflicts = c.toList())
+
+    /** Board PartageConflits: « Remettre l'autre version » writes the lost value back as an edit (so it is sent) and the line leaves. */
+    @Test fun restoringAConflictSendsIt() {
+        val (conflict, lost) = notesConflict()
+        var state by mutableStateOf(vault())
+        var meta by mutableStateOf(shareMeta(conflict))
+        compose.setContent {
+            CarnetTheme {
+                ShareConflictsDialog(ShareConflicts.views(state, meta, System.currentTimeMillis(), java.time.ZoneId.systemDefault()), busy = false,
+                    onRestore = { c ->
+                        val next = ShareLocal.restore(state, "p1", c)
+                        meta = ShareLocal.dismiss(ShareDiff.record(state, next, meta, ShareClock(me)), c); state = next
+                    },
+                    onKeep = {}, onDeleteAgain = {}, onOpen = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("Remplacé par la version de Téléphone de Lou", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Notes · gardée").assertIsDisplayed()
+        compose.onNodeWithText(lost).assertIsDisplayed()
+        compose.onNodeWithText("Chaque choix retire la ligne. Rien n'est effacé tant que vous n'avez pas choisi.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Remettre l'autre version").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(lost, state.entries.single { it.id == visit.id }.notes)
+            assertTrue(meta.conflicts.isEmpty())
+            assertTrue(meta.pending.any { it.row == "ENTRY/${visit.id}" })
+        }
+        compose.onNodeWithText("Remettre l'autre version").assertDoesNotExist()
+        compose.onNodeWithText("Notes · remplacée").assertDoesNotExist()
+    }
+
+    @Test fun keepingTheCurrentVersionDismissesIt() {
+        val (conflict, _) = notesConflict()
+        var kept: ShareConflict? = null
+        compose.setContent {
+            CarnetTheme {
+                ShareConflictsDialog(ShareConflicts.views(vault(), shareMeta(conflict), System.currentTimeMillis(), java.time.ZoneId.systemDefault()), busy = false,
+                    onRestore = {}, onKeep = { kept = it }, onDeleteAgain = {}, onOpen = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("Garder la version actuelle").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(conflict, kept) }
+    }
+
+    /** A delete that lost to an edit made at the same time: the element is back, « Supprimer à nouveau » deletes it again. */
+    @Test fun restoredElementCanBeDeletedAgain() {
+        val conflict = ShareConflict("ENTRY/${treatment.id}", "*", null, stamp(120_000, me), "", restored = true)
+        var state by mutableStateOf(vault())
+        var meta by mutableStateOf(shareMeta(conflict))
+        compose.setContent {
+            CarnetTheme {
+                ShareConflictsDialog(ShareConflicts.views(state, meta, System.currentTimeMillis(), java.time.ZoneId.systemDefault()), busy = false,
+                    onRestore = {}, onKeep = {}, onDeleteAgain = { c -> state = ShareConflicts.deleteAgain(state, "p1", c); meta = ShareLocal.dismiss(meta, c) },
+                    onOpen = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("le traitement est restauré", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Remettre l'autre version").assertDoesNotExist()
+        compose.onNodeWithText("Garder l'élément").assertIsDisplayed()
+        compose.onNodeWithText("Supprimer à nouveau").performScrollTo().performClick()
+        compose.runOnIdle { assertNull(state.entries.find { it.id == treatment.id }); assertTrue(meta.conflicts.isEmpty()) }
+        compose.onNodeWithText("Supprimer à nouveau").assertDoesNotExist()
+    }
+
+    /** Board PartageActif: « Modifications en conflit (N) » opens the list. */
+    @Test fun activeShareOpensItsConflicts() {
+        var opened = 0
+        compose.setContent {
+            CarnetTheme {
+                ShareActiveScreen("Léo Martin", ShareStatus(lastSync = System.currentTimeMillis()), folderDetails.copy(conflicts = 2), now = System.currentTimeMillis(), busy = false,
+                    onSyncNow = {}, onChangeFolder = {}, onShowInvite = {}, onRename = {}, onLeave = {}, onBack = {}, onOpenConflicts = { opened++ })
+            }
+        }
+        compose.onNodeWithText("Modifications en conflit (2)").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, opened) }
+    }
+
+    /** Board ConsultationConflit: the neutral banner names the other phone, its actions under the text. */
+    @Test fun recordBannerOffersTheOtherVersion() {
+        val (conflict, _) = notesConflict()
+        val view = ShareConflicts.views(vault(), shareMeta(conflict), System.currentTimeMillis(), java.time.ZoneId.systemDefault()).single()
+        var seen = 0; var kept = 0
+        compose.setContent { CarnetTheme { ConflictBanner(view, busy = false, onSeeOther = { seen++ }, onKeep = { kept++ }, onDeleteAgain = {}) } }
+        compose.onNodeWithText("Modifiée aussi sur Téléphone de Lou", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Sa version des notes est gardée", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Voir l'autre version").performClick()
+        compose.onNodeWithText("Garder la version actuelle").performClick()
+        compose.runOnIdle { assertEquals(1, seen); assertEquals(1, kept) }
+    }
+
+    /** Board MenuProfilPartage: a shared profile carries the mark on its avatar. */
+    @Test fun sharedProfileCarriesTheMark() {
+        compose.setContent {
+            CarnetTheme {
+                androidx.compose.foundation.layout.Row {
+                    SharedMark(shared = true, size = 56.dp) { ProfileAvatar("Léo Martin", 56.dp) }
+                    SharedMark(shared = false, size = 40.dp) { ProfileAvatar("Camille Martin") }
+                }
+            }
+        }
+        compose.onAllNodesWithContentDescription("Profil partagé").assertCountEquals(1)
+        assertEquals("Partagé avec Téléphone de Lou · synchronisé à l'instant", sharedLine(ShareStatus(lastSync = 1_000), listOf("Téléphone de Lou"), 1_000))
     }
 }
