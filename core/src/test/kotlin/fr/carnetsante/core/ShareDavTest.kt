@@ -57,6 +57,38 @@ class ShareDavTest {
         assertEquals(listOf("paquets/0123456789abcdef/", "paquets/2222222222222222/"), ShareDav.children(xml, spaced, "paquets/"))
     }
 
+    @Test fun hrefsOutsideTheSpaceFailLoudly() {
+        val outside = "Le stockage répond avec des adresses hors du dossier du partage : vérifiez l'adresse du serveur (sous-dossier, proxy)."
+        // Every href elsewhere (a NAS that rewrites paths): never an empty listing that would read as a sync with nobody.
+        val elsewhere = multistatus(
+            response("/autre/dossier/paquets/", folder = true),
+            response("/autre/dossier/paquets/0123456789abcdef/", folder = true),
+        )
+        assertEquals(outside, assertFailsWith<IllegalArgumentException> { ShareDav.children(elsewhere, root, "paquets/") }.message)
+        // The parent folder answering instead of the space: its name is missing, so no suffix match either.
+        val parent = multistatus(response("/remote.php/dav/files/a/Carnet/paquets/", folder = true))
+        assertEquals(outside, assertFailsWith<IllegalArgumentException> { ShareDav.children(parent, "/proxy$root", "paquets/") }.message)
+        // An empty multistatus says nothing about the hrefs: an empty folder.
+        assertEquals(emptyList(), ShareDav.children(multistatus(), root, "paquets/"))
+    }
+
+    @Test fun reverseProxySubPathIsMatchedBySuffix() {
+        // The phone reaches Nextcloud under /nextcloud/, the server names its paths without it (overwritewebroot not set).
+        val xml = multistatus(
+            response("/remote.php/dav/files/a/Carnet/esp/paquets/", folder = true),
+            response("/remote.php/dav/files/a/Carnet/esp/paquets/0123456789abcdef/", folder = true),
+            response("/remote.php/dav/files/a/Carnet/esp/paquets/0123456789abcdef/000000000001", folder = false),
+        )
+        assertEquals(listOf("paquets/0123456789abcdef/"), ShareDav.children(xml, "https://nc.example.org/nextcloud$root", "paquets/"))
+        // The other way round: the server adds a sub-path the phone's address does not have.
+        val longer = multistatus(
+            response("/cloud/remote.php/dav/files/a/Carnet/esp/", folder = true),
+            response("/cloud/remote.php/dav/files/a/Carnet/esp/instantane", folder = false),
+            response("/cloud/remote.php/dav/files/a/Carnet/esp/paquets/", folder = true),
+        )
+        assertEquals(listOf("instantane", "paquets/"), ShareDav.children(longer, root, ""))
+    }
+
     @Test fun doctypeIsRefused() {
         val xxe = """<?xml version="1.0"?><!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/passwd">]>
             <d:multistatus xmlns:d="DAV:"><d:response><d:href>/remote.php/dav/files/a/Carnet/esp/paquets/&x;/</d:href></d:response></d:multistatus>"""

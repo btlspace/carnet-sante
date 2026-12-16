@@ -24,7 +24,9 @@ class ShareRunner(
         private const val FAILED = "La synchronisation a échoué."
         private const val NOT_SHARED = "Ce profil n'est pas partagé."
         private const val ALREADY_SHARED = "Ce profil est déjà partagé."
-        private const val ALREADY_HERE = "Ce profil est déjà sur ce téléphone."
+        /** Rejoining a profile still on the phone (after a restore or « Quitter ») is refused: merging two copies is not supported. */
+        private const val ALREADY_HERE = "Ce profil est déjà sur ce téléphone. Pour rejoindre le partage, supprimez d'abord la copie du profil " +
+            "sur ce téléphone, puis rejoignez : les modifications faites seulement sur cette copie seront perdues."
         private const val NO_PROFILE = "Profil introuvable."
         private const val NO_ACCESS = "Cette invitation ne contient que la clé : choisissez WebDAV ou un dossier du téléphone pour rejoindre."
         private const val NOT_OWN = "Saisissez l'adresse et les identifiants de votre propre stockage."
@@ -64,7 +66,8 @@ class ShareRunner(
     fun syncAll(): Map<String, ShareStatus> = lock.withLock { vault.shared().associateWith { sync(it) } }
 
     /**
-     * One sync of [profileId]: sends its pending ops, reads the other phones' names and publishes this one's once, pulls and
+     * One sync of [profileId]: sends its pending ops, reads the other phones' names (every time: a rename must reach the phones that
+     * already know the device) and publishes this one's once, pulls and
      * commits the merge (retried up to 3 times when a local write changed the vault meanwhile), sends again the ops the merge added,
      * rewrites the checkpoint when due. Never throws: a failure stores its French message in `status.error`; a success clears it and
      * sets `lastSync`. A failure before the commit (the first push excepted: pushed packets stay counted) leaves the vault and the
@@ -192,7 +195,8 @@ class ShareRunner(
             val clock = ShareLocal.clock(share.meta, now)
             val pulled = engine.pull(view.state, share.meta, clock) { vault.hasPiece(it) }
             val merged = pulled.result.meta
-            val meta = merged.copy(devices = names.filterKeys { it !in merged.devices } + merged.devices)
+            // The store's names win for the other devices (a rename there reaches this phone); this phone's own name stays local.
+            val meta = merged.copy(devices = merged.devices + names.filterKeys { it != merged.device })
             val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta), namePublished = published)
             if (!vault.commit(view.state, share.meta, pulled.result.state, pulled.pieces, share.copy(meta = meta, status = status))) return@repeat
             if (meta.pending.size > share.meta.pending.size) push(profileId, engine, view(profileId))
@@ -222,12 +226,15 @@ class ShareRunner(
         vault.updateShare(profileId) { it.copy(meta = ShareLocal.afterPush(before, pushed, it.meta)) }
     }
 
-    /** The names of the devices of `appareils/` that [meta] does not know yet; a name that does not open is skipped. */
+    /**
+     * The names the other devices published in `appareils/`, every one read again at each sync so that a rename reaches the phones
+     * that already know the device (one small GET per device); this phone's own name and a name that does not open are skipped.
+     */
     private fun readNames(transport: ShareTransport, key: ByteArray, meta: ShareMeta): Map<String, String> {
         val names = LinkedHashMap<String, String>()
         for (path in transport.list(NAMES)) {
             val device = path.removePrefix(NAMES)
-            if (!DEVICE_ID.matches(device) || device in meta.devices) continue
+            if (!DEVICE_ID.matches(device) || device == meta.device) continue
             val bytes = transport.get(path) ?: continue
             runCatching { ShareLocal.openName(key, meta.space, device, bytes) }.onSuccess { names[device] = it }
         }

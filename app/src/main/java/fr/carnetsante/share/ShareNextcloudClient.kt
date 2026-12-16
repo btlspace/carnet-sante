@@ -138,15 +138,16 @@ class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client
     }
 
     /**
-     * Creates the folder of [space] in the user's « Carnet santé » folder and a password-protected public link on it (read,
-     * update, create, delete), and returns the target of the sharing phone. A link Nextcloud grants with fewer permissions, or an
-     * OCS failure, throws [IOException] with a French message ([ShareNextcloud.parseShare]); a link created with fewer permissions
-     * is deleted first (best effort: a failed deletion leaves the French message of the refusal).
+     * Reads the user id of [login], creates the folder of [space] in the user's « Carnet santé » folder and a password-protected
+     * public link on it (read, update, create, delete), and returns the target of the sharing phone. A link Nextcloud grants with
+     * fewer permissions, or an OCS failure, throws [IOException] with a French message ([ShareNextcloud.parseShare]); a link
+     * created with fewer permissions is deleted first (best effort: a failed deletion leaves the French message of the refusal).
      */
     fun createLink(login: ShareNextcloud.LoginResult, space: String): ShareTarget {
         require(space.isNotBlank() && '/' !in space && '?' !in space && '#' !in space && space != "." && space != "..") { BAD_SPACE }
         val auth = Credentials.basic(login.loginName, login.appPassword, Charsets.UTF_8)
-        val folder = ShareNextcloud.davFolder(login.server, login.loginName)
+        val user = userId(login.server, auth)
+        val folder = ShareNextcloud.davFolder(login.server, user)
         for (url in listOf("$folder/", "$folder/${ShareDav.encodePath(space)}/")) {
             val mkcol = request(url).header("Authorization", auth).method("MKCOL", null).build()
             when (val code = call(mkcol) { it.code }) {
@@ -173,7 +174,24 @@ class ShareNextcloudClient(private val client: OkHttpClient = ShareWebDav.client
             try { ShareNextcloud.parseShare(body) } catch (e: IllegalArgumentException) { throw HttpError("Nextcloud a répondu $code.") }
             throw HttpError("Nextcloud a répondu $code.")
         }
-        return ShareNextcloud.ownerTarget(login, share, password)
+        return ShareNextcloud.ownerTarget(login, user, share, password)
+    }
+
+    /**
+     * The user id of the account signed in with [auth] (OCS `cloud/user`): it names the WebDAV folder, while the login name, which
+     * can be an e-mail address or an LDAP login, only signs in.
+     */
+    private fun userId(server: String, auth: String): String {
+        val get = request(ShareNextcloud.userUrl(server)).header("Authorization", auth)
+            .header("OCS-APIRequest", "true").header("Accept", "application/json").get().build()
+        val body = call(get) { response ->
+            when (response.code) {
+                200 -> response.body.bytes()
+                401 -> throw HttpError(APP_PASSWORD_REFUSED)
+                else -> throw HttpError("Nextcloud a répondu ${response.code}.")
+            }
+        }
+        return ShareNextcloud.parseUserId(body)
     }
 
     /** Deletes the public link [id] (OCS), ignoring any failure: the link was refused and is not used. */

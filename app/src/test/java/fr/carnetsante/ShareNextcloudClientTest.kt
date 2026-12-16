@@ -35,6 +35,8 @@ class ShareNextcloudClientTest {
     private fun ocs(code: Int, permissions: Int = 15) =
         """{"ocs":{"meta":{"status":"ok","statuscode":$code,"message":"OK"},"data":{"id":42,"token":"AbCd1234","permissions":$permissions}}}"""
 
+    private fun user(id: String = "lea") = """{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":{"id":"$id","display-name":"Léa"}}}"""
+
     private fun deleted() = """{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":[]}}"""
 
     private fun form(body: String): Map<String, String> = body.split('&').associate {
@@ -138,10 +140,15 @@ class ShareNextcloudClientTest {
     }
 
     @Test fun createLinkSendsPermissionsAndPassword() {
-        server.enqueue(status(405)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100)))
+        server.enqueue(status(200, user())); server.enqueue(status(405)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100)))
         val target = client.createLink(login, "esp1")
         val auth = Credentials.basic("lea", "app-pw", Charsets.UTF_8)
 
+        val who = server.takeRequest()
+        assertEquals("GET", who.method)
+        assertEquals("/ocs/v2.php/cloud/user", who.url.encodedPath)
+        assertEquals("format=json", who.url.encodedQuery)
+        assertEquals("true", who.headers["OCS-APIRequest"]); assertEquals(auth, who.headers["Authorization"])
         val folder = server.takeRequest(); val space = server.takeRequest()
         assertEquals(listOf("MKCOL", "MKCOL"), listOf(folder.method, space.method))
         assertEquals("/remote.php/dav/files/lea/Carnet%20sant%C3%A9/", folder.url.encodedPath)
@@ -169,11 +176,11 @@ class ShareNextcloudClientTest {
     }
 
     @Test fun linkWithoutWriteIsRefused() {
-        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1))); server.enqueue(status(200, deleted()))
+        server.enqueue(status(200, user())); server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1))); server.enqueue(status(200, deleted()))
         val e = fails<IOException> { client.createLink(login, "esp1") }
         assertTrue(e.message!!.contains("écriture"))
         // The refused link is deleted: no half-working link stays on the owner's Nextcloud.
-        repeat(3) { server.takeRequest() }
+        repeat(4) { server.takeRequest() }
         val delete = server.takeRequest()
         assertEquals("DELETE", delete.method)
         assertEquals("/ocs/v2.php/apps/files_sharing/api/v1/shares/42", delete.url.encodedPath)
@@ -182,22 +189,44 @@ class ShareNextcloudClientTest {
     }
 
     @Test fun failedDeletionOfARefusedLinkKeepsTheRefusal() {
-        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1))); server.enqueue(status(500))
+        server.enqueue(status(200, user())); server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100, permissions = 1))); server.enqueue(status(500))
         assertEquals("Nextcloud n'a pas accordé l'écriture au lien public : l'administrateur limite peut-être les liens publics.",
             fails<IOException> { client.createLink(login, "esp1") }.message)
-        assertEquals(4, server.requestCount)
+        assertEquals(5, server.requestCount)
     }
 
     @Test fun ocsErrorWithHttpCodeReadsTheBody() {
-        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(403, ocs(403)))
+        server.enqueue(status(200, user())); server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(403, ocs(403)))
         assertEquals(
             "Nextcloud refuse de créer le lien public : l'administrateur limite peut-être les liens publics ou leur mot de passe.",
             fails<IOException> { client.createLink(login, "esp1") }.message,
         )
-        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(404, ocs(404)))
+        server.enqueue(status(200, user())); server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(404, ocs(404)))
         assertEquals("Le dossier du partage est introuvable sur Nextcloud.", fails<IOException> { client.createLink(login, "esp1") }.message)
-        server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(502, "<html>Bad gateway</html>"))
+        server.enqueue(status(200, user())); server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(502, "<html>Bad gateway</html>"))
         assertEquals("Nextcloud a répondu 502.", fails<IOException> { client.createLink(login, "esp1") }.message)
+    }
+
+    @Test fun emailLoginUsesTheUserIdForTheFolder() {
+        val mail = ShareNextcloud.LoginResult(base, "alice@example.org", "app-pw")
+        server.enqueue(status(200, user("alice"))); server.enqueue(status(201)); server.enqueue(status(201)); server.enqueue(status(200, ocs(100)))
+        val target = client.createLink(mail, "esp1")
+        val auth = Credentials.basic("alice@example.org", "app-pw", Charsets.UTF_8)
+        val requests = List(4) { server.takeRequest() }
+        assertTrue(requests.all { it.headers["Authorization"] == auth })
+        assertEquals("/remote.php/dav/files/alice/Carnet%20sant%C3%A9/", requests[1].url.encodedPath)
+        assertEquals("/remote.php/dav/files/alice/Carnet%20sant%C3%A9/esp1/", requests[2].url.encodedPath)
+        assertEquals("$base/remote.php/dav/files/alice/Carnet%20sant%C3%A9", target.url)
+        // Basic auth keeps the login name.
+        assertEquals("alice@example.org", target.user)
+    }
+
+    @Test fun unreadableUserIdStopsBeforeAnyFolder() {
+        server.enqueue(status(200, """{"ocs":{"meta":{"statuscode":200},"data":{"id":"../x"}}}"""))
+        fails<IllegalArgumentException> { client.createLink(login, "esp1") }
+        server.enqueue(status(200, """{"ocs":{"meta":{"statuscode":997,"message":"Unauthorised"},"data":[]}}"""))
+        assertEquals("Nextcloud a répondu 997.", fails<IOException> { client.createLink(login, "esp1") }.message)
+        assertEquals(2, server.requestCount)
     }
 
     @Test fun wrongAppPasswordSaysSo() {
@@ -210,11 +239,13 @@ class ShareNextcloudClientTest {
         val failures = listOf(
             listOf(status(401)),
             listOf(status(500)),
-            listOf(status(201), status(201), status(401)),
-            listOf(status(201), status(201), status(403, ocs(403))),
-            listOf(status(201), status(201), status(200, ocs(100, permissions = 1)), status(200, deleted())),
-            listOf(status(201), status(201), status(200, "pas du JSON")),
-            listOf(status(201), status(201), status(500, "pas du JSON")),
+            listOf(status(200, user()), status(401)),
+            listOf(status(200, user()), status(500)),
+            listOf(status(200, user()), status(201), status(201), status(401)),
+            listOf(status(200, user()), status(201), status(201), status(403, ocs(403))),
+            listOf(status(200, user()), status(201), status(201), status(200, ocs(100, permissions = 1)), status(200, deleted())),
+            listOf(status(200, user()), status(201), status(201), status(200, "pas du JSON")),
+            listOf(status(200, user()), status(201), status(201), status(500, "pas du JSON")),
         )
         for (answers in failures) {
             answers.forEach(server::enqueue)

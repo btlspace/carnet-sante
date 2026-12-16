@@ -112,6 +112,15 @@ class ShareWebDavTest {
         assertEquals("Réponse du stockage illisible.", fails<IOException> { dav().list("paquets/") }.message)
     }
 
+    @Test fun listingOutsideTheSpaceFails() {
+        server.enqueue(status(207, multistatus("/autre/paquets/" to true, "/autre/paquets/$device/" to true)))
+        assertEquals("Le stockage répond avec des adresses hors du dossier du partage : vérifiez l'adresse du serveur (sous-dossier, proxy).",
+            fails<IOException> { dav().list("paquets/") }.message)
+        // Behind a proxy that hides a sub-path, the same folder is still recognised by its path.
+        server.enqueue(status(207, multistatus("/cloud${rootPath}paquets/" to true, "/cloud${rootPath}paquets/$device/" to true)))
+        assertEquals(listOf("paquets/$device/"), dav().list("paquets/"))
+    }
+
     @Test fun unauthorizedSaysSo() {
         server.enqueue(status(401))
         assertEquals("Le stockage refuse l'identifiant ou le mot de passe d'application.", fails<IOException> { dav().get("instantane") }.message)
@@ -268,7 +277,7 @@ class ShareWebDavTest {
         val record = Clinical.create("a", ClinicalInput(Category.CONSULTATION, "Radio", "2026-11-10")).copy(id = "e1", attachmentIds = listOf("d1"))
 
         // Phone A shares from its own Nextcloud account and pushes a record with its PDF into « Carnet santé/esp1 ».
-        val owner = ShareNextcloud.ownerTarget(ShareNextcloud.LoginResult(nextcloud, "lea", "app-pw"), ShareNextcloud.LinkShare("42", "tok", 15), "pw")
+        val owner = ShareNextcloud.ownerTarget(ShareNextcloud.LoginResult(nextcloud, "lea", "app-pw"), "lea", ShareNextcloud.LinkShare("42", "tok", 15), "pw")
         val clockA = ShareClock("aaaaaaaaaaaaaaaa", now = { time++ })
         val engineA = ShareEngine(ShareWebDav(owner, "esp1"), key)
         var stateA = Snapshot(profiles = listOf(Profile("a", "Léa")))

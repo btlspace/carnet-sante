@@ -1,9 +1,11 @@
 package fr.carnetsante.core
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import java.io.IOException
 import java.net.URI
 
@@ -79,10 +81,33 @@ object ShareNextcloud {
         return LoginResult(normalized, loginName, appPassword)
     }
 
-    /** The user's WebDAV folder that holds the space folders: `{server}/remote.php/dav/files/{login}/Carnet santé`, encoded. */
-    fun davFolder(server: String, loginName: String): String {
-        if (loginName.isBlank() || '/' in loginName || loginName == "." || loginName == "..") throw IllegalArgumentException(UNREADABLE)
-        return "$server/remote.php/dav/files/" + ShareDav.encodePath(loginName) + "/" + ShareDav.encodePath(FOLDER)
+    /**
+     * The OCS endpoint that tells who is signed in (GET, headers `OCS-APIRequest: true` and `Accept: application/json`). Its user id
+     * names the WebDAV folder: the login name of Login Flow v2 is what the user typed, which can be an e-mail address or, with LDAP
+     * or SSO, differ from the user id.
+     */
+    fun userUrl(server: String): String = "$server/ocs/v2.php/cloud/user?format=json"
+
+    /**
+     * Reads the user id (`ocs.data.id`) from the answer of [userUrl]. A failure status throws [IOException] with a French message;
+     * an unreadable answer, or an id [davFolder] could not use, throws [IllegalArgumentException].
+     */
+    fun parseUserId(body: ByteArray): String {
+        val ocs = obj(obj(parse(body))["ocs"])
+        val code = int(obj(ocs["meta"])["statuscode"])
+        if (code != 100 && code != 200) throw IOException("Nextcloud a répondu $code.")
+        val id = string(obj(ocs["data"])["id"])
+        if ('/' in id || id == "." || id == "..") throw IllegalArgumentException(UNREADABLE)
+        return id
+    }
+
+    /**
+     * The user's WebDAV folder that holds the space folders: `{server}/remote.php/dav/files/{userId}/Carnet santé`, encoded.
+     * [userId] is the id [parseUserId] reads, not the login name.
+     */
+    fun davFolder(server: String, userId: String): String {
+        if (userId.isBlank() || '/' in userId || userId == "." || userId == "..") throw IllegalArgumentException(UNREADABLE)
+        return "$server/remote.php/dav/files/" + ShareDav.encodePath(userId) + "/" + ShareDav.encodePath(FOLDER)
     }
 
     /** The OCS endpoint that creates a share (POST, headers `OCS-APIRequest: true` and `Accept: application/json`). */
@@ -109,7 +134,7 @@ object ShareNextcloud {
             else -> throw IOException("Nextcloud a répondu $code.")
         }
         val data = obj(ocs["data"])
-        val id = (data["id"] as? JsonPrimitive)?.content?.takeIf { SHARE_ID.matches(it) } ?: throw IllegalArgumentException(UNREADABLE)
+        val id = shareId(data["id"]) ?: throw IllegalArgumentException(UNREADABLE)
         val token = string(data["token"]).takeIf { TOKEN.matches(it) } ?: throw IllegalArgumentException(UNREADABLE)
         val permissions = int(data["permissions"])
         if ((permissions and PERMISSIONS) != PERMISSIONS) throw IOException("Nextcloud n'a pas accordé l'écriture au lien public : l'administrateur limite peut-être les liens publics.")
@@ -124,8 +149,16 @@ object ShareNextcloud {
         val ocs = obj(obj(parse(body))["ocs"])
         val code = int(obj(ocs["meta"])["statuscode"])
         if (code != 100 && code != 200) null
-        else (obj(ocs["data"])["id"] as? JsonPrimitive)?.content?.takeIf { SHARE_ID.matches(it) }
+        else shareId(obj(ocs["data"])["id"])
     } catch (e: Exception) { null }
+
+    /** A share id: a JSON string or whole number matching [SHARE_ID]; null for anything else (`null`, `true`, `1.5`, an object). */
+    private fun shareId(e: JsonElement?): String? {
+        val p = e as? JsonPrimitive ?: return null
+        if (p is JsonNull) return null
+        if (!p.isString && p.longOrNull == null) return null
+        return p.content.takeIf { SHARE_ID.matches(it) }
+    }
 
     /** The OCS endpoint of the share [id] (DELETE revokes the link; same headers as [sharesUrl]). */
     fun shareUrl(server: String, id: String): String {
@@ -163,9 +196,12 @@ object ShareNextcloud {
         }
     }
 
-    /** The target of the sharing phone once it signed in ([login]) and created the public link [share] with [password]. */
-    fun ownerTarget(login: LoginResult, share: LinkShare, password: String): ShareTarget = ShareTarget(
-        transport = "webdav", url = davFolder(login.server, login.loginName), user = login.loginName, secret = login.appPassword,
+    /**
+     * The target of the sharing phone once it signed in ([login], whose user id is [userId]) and created the public link [share]
+     * with [password]. The folder uses [userId]; Basic auth uses the login name.
+     */
+    fun ownerTarget(login: LoginResult, userId: String, share: LinkShare, password: String): ShareTarget = ShareTarget(
+        transport = "webdav", url = davFolder(login.server, userId), user = login.loginName, secret = login.appPassword,
         access = ShareAccess.OWNER, server = login.server, link = ShareLink(publicRoot(login.server, share.token), password), linkId = share.id,
     )
 

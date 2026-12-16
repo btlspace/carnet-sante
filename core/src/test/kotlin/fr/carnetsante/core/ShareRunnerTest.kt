@@ -62,7 +62,7 @@ class ShareRunnerTest {
     private val own = ShareTarget("webdav", "https://nc.example/remote.php/dav/files/sam/Carnet", "sam", "mot-de-passe")
     private val ownB = ShareTarget("webdav", "https://nc.example/remote.php/dav/files/lea/Carnet", "lea", "autre-mot")
     private val owner = ShareNextcloud.ownerTarget(
-        ShareNextcloud.LoginResult("https://nc.example", "sam", "app-password"), ShareNextcloud.LinkShare("7", "tok", 15), "Mot-de-passe-du-lien1!")
+        ShareNextcloud.LoginResult("https://nc.example", "sam", "app-password"), "sam", ShareNextcloud.LinkShare("7", "tok", 15), "Mot-de-passe-du-lien1!")
 
     private val pdf1 = "%PDF-1.7 compte-rendu".toByteArray()
     private val d1 = Document("d1", "a", "compte-rendu.pdf", Crypto.sha256(pdf1), pdf1.size.toLong())
@@ -238,14 +238,26 @@ class ShareRunnerTest {
     @Test fun renamePublishesTheNewNameAtTheNextSync() {
         val (a, b, runners) = pair()
         val (ra, rb) = runners
-        ra.rename("a", "Téléphone de Sam")
         val devA = a.shares.getValue("a").meta.device
+        rb.sync("a")
+        assertEquals("Téléphone de Léa", b.shares.getValue("a").meta.devices[devA])
+        ra.rename("a", "Téléphone de Sam")
         assertEquals("Téléphone de Sam", a.shares.getValue("a").meta.devices[devA])
         assertFalse(a.shares.getValue("a").status.namePublished)
         ra.sync("a")
         assertTrue(a.shares.getValue("a").status.namePublished)
         assertEquals("Téléphone de Sam", ShareLocal.openName(a.shares.getValue("a").keyBytes(), a.shares.getValue("a").meta.space, devA, store.files.getValue("appareils/$devA")))
-        assertNotNull(b.shares["a"])
+        // Phone B already knew A under its old name: the new one reaches it at its next sync.
+        rb.sync("a")
+        assertEquals("", b.shares.getValue("a").status.error)
+        assertEquals("Téléphone de Sam", b.shares.getValue("a").meta.devices[devA])
+        // B's own name stays its own, whatever the store holds for it.
+        val devB = b.shares.getValue("a").meta.device
+        assertEquals("Téléphone de Sam", b.shares.getValue("a").meta.devices[devB])
+        rb.rename("a", "Tablette")
+        rb.sync("a"); ra.sync("a")
+        assertEquals("Tablette", a.shares.getValue("a").meta.devices[devB])
+        assertEquals("Tablette", b.shares.getValue("a").meta.devices[devB])
         assertFailsWith<IllegalArgumentException> { ra.rename("a", "x".repeat(61)) }
     }
 
@@ -255,7 +267,8 @@ class ShareRunnerTest {
         val b = MemoryVault(Snapshot(profiles = listOf(Profile("a", "Sam"))))
         val state = b.state
         val e = assertFailsWith<IllegalArgumentException> { runner(b).join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB) }
-        assertEquals("Ce profil est déjà sur ce téléphone.", e.message)
+        assertEquals("Ce profil est déjà sur ce téléphone. Pour rejoindre le partage, supprimez d'abord la copie du profil sur ce téléphone, " +
+            "puis rejoignez : les modifications faites seulement sur cette copie seront perdues.", e.message)
         assertTrue(b.shares.isEmpty()); assertSame(state, b.state)
     }
 

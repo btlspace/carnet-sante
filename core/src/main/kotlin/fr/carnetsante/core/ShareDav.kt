@@ -10,6 +10,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 object ShareDav {
     private const val DAV = "DAV:"
     private const val UNREADABLE = "Réponse du stockage illisible."
+    private const val OUTSIDE = "Le stockage répond avec des adresses hors du dossier du partage : vérifiez l'adresse du serveur " +
+        "(sous-dossier, proxy)."
     private val IPV4 = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})""")
     private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 
@@ -45,20 +47,31 @@ object ShareDav {
      * [rootPath] (the space root, as a URL or an absolute path, percent-encoded or not), deeper paths and resources whose response
      * status is not 2xx. Unreadable XML, a DOCTYPE or a root other than `DAV:multistatus` throws
      * `IllegalArgumentException("Réponse du stockage illisible.")`.
+     *
+     * When no href at all lies under [rootPath], the server names its paths differently from the address the phone uses (a
+     * reverse proxy that adds or removes a sub-path). The listed folder is then looked for by path suffix (see [shiftedRoot]) and
+     * the space root moved to match; failing that, [IllegalArgumentException] with a French message is thrown: an empty listing
+     * would read as a successful sync with nobody.
      */
     fun children(multistatus: ByteArray, rootPath: String, prefix: String): List<String> {
         val base = try { uri(rootPath) } catch (e: Exception) { throw IllegalArgumentException(UNREADABLE) }
-        val root = (base.path ?: "").let { if (it.endsWith('/')) it else "$it/" }
+        val given = (base.path ?: "").let { if (it.endsWith('/')) it else "$it/" }
         val doc = parse(multistatus)
         val top = doc.documentElement
         if (top.namespaceURI != DAV || top.localName != "multistatus") throw IllegalArgumentException(UNREADABLE)
-        val out = sortedSetOf<String>()
-        for (response in elements(top, "response")) {
+        val responses = elements(top, "response").mapNotNull { response ->
             val href = elements(response, "href").firstOrNull()?.textContent?.trim().orEmpty()
-            if (href.isEmpty()) continue
+            if (href.isEmpty()) return@mapNotNull null
+            val path = try { base.resolve(uri(href)).path } catch (e: Exception) { null } ?: return@mapNotNull null
+            response to path
+        }
+        val paths = responses.map { it.second }
+        val root = if (paths.isEmpty() || paths.any { it.startsWith(given) || "$it/" == given }) given
+            else shiftedRoot(paths, given, prefix) ?: throw IllegalArgumentException(OUTSIDE)
+        val out = sortedSetOf<String>()
+        for ((response, path) in responses) {
             val status = elements(response, "status").firstOrNull()?.textContent
             if (status != null && !ok(status)) continue
-            val path = try { base.resolve(uri(href)).path } catch (e: Exception) { null } ?: continue
             val folder = path.endsWith('/') || elements(response, "propstat").any { ps ->
                 ok(elements(ps, "status").firstOrNull()?.textContent ?: "HTTP/1.1 200 OK") &&
                     elements(ps, "prop").flatMap { elements(it, "resourcetype") }.any { elements(it, "collection").isNotEmpty() }
@@ -74,6 +87,25 @@ object ShareDav {
             out += prefix + name + if (folder) "/" else ""
         }
         return out.toList()
+    }
+
+    /**
+     * The space root as the server names it, when its hrefs and [root] (the phone's) differ by a leading sub-path: the href of the
+     * listed folder ([root] + [prefix]) is found as a path suffix of the phone's path, or the phone's path as a suffix of it, and
+     * the shorter of the two must still hold the space folder's own name (a random id, or a public link token) and [prefix]. Null
+     * when no href, or more than one way, fits.
+     */
+    private fun shiftedRoot(paths: List<String>, root: String, prefix: String): String? {
+        val space = root.trimEnd('/').substringAfterLast('/')
+        if (space.isEmpty()) return null
+        val listed = root + prefix
+        val tail = "/$space/$prefix"
+        val roots = paths.mapNotNull { p ->
+            val q = if (p.endsWith('/')) p else "$p/"
+            val shorter = if (q.length <= listed.length) q else listed
+            if ((listed.endsWith(q) || q.endsWith(listed)) && shorter.endsWith(tail)) q.removeSuffix(prefix) else null
+        }.toSet()
+        return roots.singleOrNull()
     }
 
     /** A URI from [text], with raw spaces (which some servers leave in hrefs) encoded. */

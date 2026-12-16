@@ -83,6 +83,25 @@ class ShareSyncTest {
         scope.cancel()
     }
 
+    @Test fun runAfterLeavingLeavesNoStatus() = runTest {
+        val shared = mutableListOf("a", "o")
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        val sync = ShareSync(scope, { shared.toList() }, { id -> runs += testScheduler.currentTime to id; ShareStatus(error = "Ce profil n'est pas partagé.") },
+            writes, io = dispatcher)
+        sync.start()
+        runCurrent()
+        // A write schedules a sync of « a » in 10 s; the share is left meanwhile.
+        writes.emit("a")
+        runCurrent()
+        shared.remove("a"); sync.forget("a")
+        advanceTimeBy(11.seconds)
+        runCurrent()
+        assertEquals(2, count("a"))
+        assertEquals(setOf("o"), sync.status.value.keys)
+        scope.cancel()
+    }
+
     @Test fun cancelledScopeStopsEverything() = runTest {
         val (sync, scope) = sync()
         sync.start()

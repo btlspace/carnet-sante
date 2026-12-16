@@ -93,7 +93,9 @@ class ShareSync(
         } catch (e: Exception) {
             ShareStatus(error = FAILED)
         }
-        mutableStatus.update { it + (profileId to result) }
+        // A run scheduled before the share was left (a debounced write, or one waiting for the lock) must not bring its status back.
+        val shared = try { profileId in profiles() } catch (e: CancellationException) { throw e } catch (e: Exception) { true }
+        mutableStatus.update { if (shared) it + (profileId to result) else it - profileId }
         result
     }
 }

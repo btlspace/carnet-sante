@@ -56,20 +56,43 @@ class ShareNextcloudTest {
         assertFalse("app-password-xyz" in result.toString())
         val link = ShareLink(ShareNextcloud.publicRoot(server, "tok"), "link-password-abc")
         assertFalse("link-password-abc" in link.toString())
-        val owner = ShareNextcloud.ownerTarget(result, ShareNextcloud.LinkShare("42", "tok", 15), "link-password-abc")
+        val owner = ShareNextcloud.ownerTarget(result, "lea", ShareNextcloud.LinkShare("42", "tok", 15), "link-password-abc")
         assertFalse("app-password-xyz" in owner.toString()); assertFalse("link-password-abc" in owner.toString())
         val joined = ShareNextcloud.linkTarget("webdav", link)
         assertFalse("link-password-abc" in joined.toString())
     }
 
     @Test fun targetsOfBothPhones() {
-        val owner = ShareNextcloud.ownerTarget(ShareNextcloud.LoginResult(server, "lea", "app-pw"), ShareNextcloud.LinkShare("42", "tok", 15), "link-pw")
+        val owner = ShareNextcloud.ownerTarget(ShareNextcloud.LoginResult(server, "lea", "app-pw"), "lea", ShareNextcloud.LinkShare("42", "tok", 15), "link-pw")
         assertEquals(ShareTarget("webdav", "$server/remote.php/dav/files/lea/Carnet%20sant%C3%A9", "lea", "app-pw", ShareAccess.OWNER, server,
             ShareLink("$server/public.php/dav/files/tok/", "link-pw"), "42"), owner)
         assertEquals("$server/remote.php/dav/files/lea/Carnet%20sant%C3%A9/esp1/", owner.spaceRoot("esp1"))
         assertEquals(owner.link, owner.publicLink())
         val joined = ShareNextcloud.linkTarget("webdav", owner.link!!)
         assertEquals(ShareTarget("webdav", "$server/public.php/dav/files/tok/", "anonymous", "link-pw", ShareAccess.LINK), joined)
+    }
+
+    @Test fun ownerFolderUsesTheUserIdAndAuthTheLogin() {
+        val owner = ShareNextcloud.ownerTarget(ShareNextcloud.LoginResult(server, "alice@example.org", "app-pw"), "alice", ShareNextcloud.LinkShare("42", "tok", 15), "link-pw")
+        assertEquals("$server/remote.php/dav/files/alice/Carnet%20sant%C3%A9", owner.url)
+        assertEquals("alice@example.org", owner.user)
+    }
+
+    @Test fun userIdIsReadFromOcs() {
+        assertEquals("https://cloud.example.org/ocs/v2.php/cloud/user?format=json", ShareNextcloud.userUrl(server))
+        fun user(code: Int, data: String) = bytes("""{"ocs":{"meta":{"status":"ok","statuscode":$code,"message":"OK"},"data":$data}}""")
+        assertEquals("alice", ShareNextcloud.parseUserId(user(200, """{"id":"alice","display-name":"Alice"}""")))
+        assertEquals("alice", ShareNextcloud.parseUserId(user(100, """{"id":"alice"}""")))
+        assertEquals("Nextcloud a répondu 997.", assertFailsWith<IOException> { ShareNextcloud.parseUserId(user(997, "[]")) }.message)
+        for (b in listOf(user(200, """{"id":null}"""), user(200, """{"id":42}"""), user(200, """{"id":"a/b"}"""), user(200, """{"id":".."}"""),
+            user(200, """{"id":""}"""), user(200, "[]"), bytes("<html>")))
+            assertEquals(unreadable, assertFailsWith<IllegalArgumentException> { ShareNextcloud.parseUserId(b) }.message)
+    }
+
+    @Test fun nullOrBooleanShareIdIsRefused() {
+        for (id in listOf("null", "true", "1.5", "{}"))
+            assertEquals(unreadable, assertFailsWith<IllegalArgumentException>(id) { ShareNextcloud.parseShare(share(200, """{"id":$id,"token":"abc","permissions":15}""")) }.message, id)
+        assertNull(ShareNextcloud.createdShareId(share(200, """{"id":null,"token":"abc","permissions":1}""")))
     }
 
     @Test fun davFolderIsEncoded() {
