@@ -183,6 +183,28 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun message(text: String?) { mutableUi.update { it.copy(message = text) } }
     /** Android did not open the carnet: [text] says why on the lock screen, null clears it (a new attempt). */
     fun lockFailed(text: String?) { mutableUi.update { it.copy(lockFailure = text, message = if (text != null) null else it.message) } }
+    /** Android erased the vault's key (B3, board VerrouillageCleEffacee): the lock screen says so instead of offering to unlock. */
+    fun keyLostFound() { mutableUi.update { it.copy(keyLost = true, message = null, lockFailure = null) } }
+    /**
+     * « Restaurer une sauvegarde » on the lost-key screen, once [uri], the backup, is chosen: the old vault is set aside, an empty
+     * one takes its place and the backup waits for the unlock that follows (which creates the new key); [then] starts that unlock.
+     */
+    fun restoreLost(uri: Uri, then: () -> Unit) {
+        // Not [UiState.keyLost]: after the process was recreated behind the picker it is false again. [VaultKeys.forgetLostKey]
+        // checks the key itself and refuses a key that is not lost.
+        if (ui.value.unlocked || ui.value.busy) return
+        mutableUi.update { it.copy(busy = true, task = "Préparation d'un carnet neuf…") }
+        viewModelScope.launch {
+            val ready = try { withContext(Dispatchers.IO) { keys.forgetLostKey() }; true }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { message("Impossible de préparer un carnet neuf. ${safeError(e)}"); false }
+                finally { mutableUi.update { it.copy(busy = false) } }
+            if (!ready) return@launch
+            mutableUi.update { it.copy(keyLost = false, message = null) }
+            receiveInput(uri, "restore")
+            then()
+        }
+    }
     /** An unlock is still opening the vault: [lock] cancels it. */
     val opening: Boolean get() = unlocking?.isActive == true
     fun unlock() {
@@ -1007,6 +1029,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {
                         keys.activate(stage!!); collector?.cancel(); old.close()
+                        // A carnet whose key Android erased was kept aside until now (B3): the backup replaces it.
+                        withContext(Dispatchers.IO) { runCatching { keys.dropLost() } }
                         if (restoreEpoch == epoch && ui.value.unlocked) {
                             repository = staged; observe(staged!!)
                             // A restored vault holds no share (backups never carry them): nothing syncs until a share is joined again.

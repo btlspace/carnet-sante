@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 8700,
+   "h": 8759,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -1068,7 +1068,7 @@
    "x": 1410,
    "y": 6589,
    "w": 390,
-   "h": 2058,
+   "h": 2076,
    "title": "Réglages : sauvegarde en échec",
    "is_interactive": true,
    "radius": 28,
@@ -1273,6 +1273,26 @@
    "is_interactive": true,
    "radius": 28,
    "page": "partage"
+  },
+  "VerrouillageCleEffacee.dc.html": {
+   "x": 1880,
+   "y": 6589,
+   "w": 390,
+   "h": 884,
+   "title": "Verrouillage : clé du carnet effacée",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "SaisieRepasPlusTot.dc.html": {
+   "x": 0,
+   "y": 2490,
+   "w": 390,
+   "h": 1197,
+   "title": "Saisie d'un repas d'hier (Plus tôt)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
   }
  },
  "order": [
@@ -1397,7 +1417,9 @@
   "ConsultationAuteur.dc.html",
   "ElementModifs.dc.html",
   "PartageActivite.dc.html",
-  "RetrouverCarnet.dc.html"
+  "RetrouverCarnet.dc.html",
+  "VerrouillageCleEffacee.dc.html",
+  "SaisieRepasPlusTot.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -2010,6 +2032,32 @@
    "size": "m",
    "page": "partage",
    "text": "16 déc. 2026, 18:07, demandes du mainteneur. 1) Afficher qui a réalisé l'enregistrement, avec un historique des modifications (« git ? »). Règle 52. Pas de git : le journal d'opérations du partage est déjà un historique signé par téléphone ; il suffit de le garder au lieu de le jeter après fusion. Auteur = nom du téléphone (« Vous » sur le sien). Trois endroits : sous le bandeau d'un élément, la page « Modifications » (versions, valeur d'avant barrée, « Revenir à cette version »), et « Activité du profil » dans « Partage du profil ». Choix de conception à confirmer : historique gardé sans limite de durée pour le texte, pas pour les documents supprimés ; pas de couleur par personne ; l'auteur n'apparaît pas dans les listes, sauf « Nouveau ». 2) Stockage : un dossier chiffré de type archive plutôt que des sous-dossiers, pour ne pas remplir « Récents » de Nextcloud. Aucun écran ne change. Proposé (choix sur la carte du fil) : par profil, un fichier par téléphone (son journal, réécrit à chaque envoi), une archive commune (l'état complet et les documents, refaite de temps en temps), soit 3 fichiers pour deux téléphones au lieu d'un fichier par envoi et par document. Une archive unique pour tout obligerait à tout renvoyer, PDF compris, à chaque saisie, et deux téléphones qui écrivent en même temps s'écraseraient."
+  },
+  "t-bebe-1": {
+   "x": 0,
+   "y": 2190,
+   "text": "Noter un repas ou une couche d'un autre jour",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "bebe"
+  },
+  "n-revue-complete-bebe": {
+   "x": 470,
+   "y": 2490,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "16 déc. 2026, revue complète de l'app (point B18) : « Plus tôt » ne demandait que l'heure, et un repas d'hier matin ne pouvait pas se noter ni se corriger.\n\n« Plus tôt » ouvre maintenant le jour en trois puces (Aujourd'hui, Hier, Autre jour, qui ouvre le calendrier) puis l'heure, et une ligne dit où le repas sera rangé. La tuile reprend le choix (« hier, 8:10 »). La couche et la tétée suivent le même dessin ; modifier une note déjà enregistrée permet aussi de changer son jour.\n\nChoix du designer, à confirmer : trois puces plutôt qu'un calendrier d'emblée, « Hier » étant le cas de loin le plus courant."
+  },
+  "n-revue-complete-accueil": {
+   "x": 2350,
+   "y": 6589,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "accueil",
+   "text": "16 déc. 2026, revue complète de l'app.\n\nB3, verrouillage du téléphone : la clé du carnet dépend du code, du schéma ou de l'empreinte du téléphone. Si on le retire, Android efface la clé et le carnet ne s'ouvre plus. Les Réglages le disent sur la ligne « Verrouillage du téléphone », et l'écran « clé du carnet effacée » mène à la restauration d'une sauvegarde ou à la clé de secours (règle 51).\n\nB17, humeur en un toucher : la confirmation de l'Accueil porte « Annuler » (règle 17), et toucher un autre visage juste après remplace la note. « Ajouter des détails » devient « Détails » pour tenir sur la ligne.\n\nChoix du designer, à confirmer : le mot « Détails », et le texte de la ligne des Réglages."
   }
  },
  "designSystems": []
