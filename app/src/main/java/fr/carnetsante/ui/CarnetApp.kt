@@ -55,7 +55,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (!ui.unlocked) { LockScreen(ui, onUnlock); return }
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
     // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
-    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
+    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.importFailure == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms); return }
     // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
     val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage", "paperpdf", "paperphotos")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
     var quittingDemo by remember { mutableStateOf(false) }
@@ -188,8 +188,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 if (searching) RecordSearch(ui, vm, onAllowNotifications, onBack = { searching = false })
                 else tabStates.SaveableStateProvider(tabKey) { Entering(Modifier.fillMaxSize()) {
                     when (ShellTabs.valid(tab)) {
-                        ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING })
-                        ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null })
+                        // Health Connect is set in Réglages (mockup): « Relier Health Connect » of an empty tab opens them.
+                        ShellTabs.HOME -> HomeScreen(ui, vm, pick, onAllowNotifications, onOpenSeries = { seriesTarget = it; tab = ShellTabs.TRACKING }, onTracking = { tab = ShellTabs.TRACKING },
+                            onConnectHealth = { settingsPage = true })
+                        ShellTabs.TRACKING -> TrackingScreen(ui, vm, onAllowNotifications, target = seriesTarget, onTargetConsumed = { seriesTarget = null },
+                            onPick = pick, onConnectHealth = { settingsPage = true })
                         else -> RecordsScreen(ui, vm, pick, onAllowNotifications)
                     }
                 } }
@@ -204,6 +207,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         shareDetails = { vm.shareDetails(it) }, onShare = { profileSheet = false; searching = false; profilePage = false; shareStart = true; settingsPage = true })
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { vm.saveProfile(it); profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
+    ui.importFailure?.let { failure -> ImportErrorScreen(failure, vm::dismissImportFailure) { vm.dismissImportFailure(); pick("pdf") } }
     ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
     if (ui.scanning) QrScannerDialog(ui, vm, onPickImage = { pick("qrimage") })
     if (ui.qrSummary) QrSummaryDialog(ui, vm)

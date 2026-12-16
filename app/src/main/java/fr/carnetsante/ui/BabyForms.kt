@@ -298,27 +298,31 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         FormLabel("Quand")
         WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
             day = if (prior != null) startAt.toLocalDate() else null)
-        if (hasPee) {
-            FormPart("Pipi")
-            FormLabel("Quantité", optional = true)
-            ChoiceTiles(BabyUi.peeAmounts, pee, { pee = it }, columns = 3, allowClear = true)
+        // Rule 40: the content is enough; quantity, colour, consistency, photos and note are folded under « Plus de détails ».
+        MoreDetails("Quantité, couleur et consistance des selles, photos, note",
+            initiallyOpen = prior != null && (start.keys.any { it != BabyLog.CONTENT && it != BabyLog.SEEN } || prior.notes.isNotBlank() || existing.isNotEmpty())) {
+            if (hasPee) {
+                FormPart("Pipi")
+                FormLabel("Quantité", optional = true)
+                ChoiceTiles(BabyUi.peeAmounts, pee, { pee = it }, columns = 3, allowClear = true)
+            }
+            if (hasStool) {
+                FormPart("Selles")
+                FormLabel("Couleur", optional = true)
+                StoolColors(color) { color = it }
+                if (color in BabyLog.paleColors) Notice("${BabyLog.PALE_NOTICE} Une alerte restera sur l'Accueil jusqu'à « C'est vu ».")
+                FormLabel("Consistance", optional = true)
+                ChoiceTiles(BabyUi.consistencies, consistency, { consistency = it }, columns = 3, allowClear = true)
+                FormLabel("Quantité", optional = true)
+                ChoiceTiles(BabyUi.stoolAmounts, amount, { amount = it }, columns = 3, allowClear = true)
+            }
+            FormPart("Photos et note")
+            val photoTitle = { "Couche du ${Dates.display(dateValue(), short = true)}" }
+            PhotosField(existing.filterNot { it.id in removed }, added, title = photoTitle, fileName = { photoTitle().replace(':', 'h').replace(" · ", " ") + ".pdf" }, profileId = profileId,
+                onAdd = { added = added + it }, onRemoveExisting = { removed = removed + it.id }, onRemoveAdded = { p -> added = added.filterNot { it === p }; p.pdf.bytes.fill(0) },
+                onView = onView, onError = { error = it }, picked = picked, onPickedTaken = onPickedTaken, onWorking = { photoWorking = it })
+            Field("Note (facultatif)", note, { note = it; error = "" }, 3)
         }
-        if (hasStool) {
-            FormPart("Selles")
-            FormLabel("Couleur", optional = true)
-            StoolColors(color) { color = it }
-            if (color in BabyLog.paleColors) Notice("${BabyLog.PALE_NOTICE} Une alerte restera sur l'Accueil jusqu'à « C'est vu ».")
-            FormLabel("Consistance", optional = true)
-            ChoiceTiles(BabyUi.consistencies, consistency, { consistency = it }, columns = 3, allowClear = true)
-            FormLabel("Quantité", optional = true)
-            ChoiceTiles(BabyUi.stoolAmounts, amount, { amount = it }, columns = 3, allowClear = true)
-        }
-        FormPart("Photos et note")
-        val photoTitle = { "Couche du ${Dates.display(dateValue(), short = true)}" }
-        PhotosField(existing.filterNot { it.id in removed }, added, title = photoTitle, fileName = { photoTitle().replace(':', 'h').replace(" · ", " ") + ".pdf" }, profileId = profileId,
-            onAdd = { added = added + it }, onRemoveExisting = { removed = removed + it.id }, onRemoveAdded = { p -> added = added.filterNot { it === p }; p.pdf.bytes.fill(0) },
-            onView = onView, onError = { error = it }, picked = picked, onPickedTaken = onPickedTaken, onWorking = { photoWorking = it })
-        Field("Note (facultatif)", note, { note = it; error = "" }, 3)
     }
 }
 

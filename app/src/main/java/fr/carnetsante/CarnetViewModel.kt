@@ -80,6 +80,8 @@ data class UiState(
     val paperDraft: PaperDraft? = null,
     /** Clear PDFs of papers written to the exports cache, for the screen to hand to the share sheet, then [paperShareLaunched]. */
     val paperShare: List<File>? = null,
+    /** A chosen PDF that could not be imported (rule 48, board ErreurImport), until its page is closed ([dismissImportFailure]). */
+    val importFailure: fr.carnetsante.ui.ImportFailure? = null,
 )
 /** The Nextcloud sign-in of turnkey sharing (Login Flow v2). */
 sealed interface NextcloudLogin {
@@ -655,8 +657,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             "pdf" -> {
                 val target = profile.ifEmpty { ui.value.selectedProfile }
                 require(ui.value.snapshot.profiles.any { it.id == target }) { "Créez ou sélectionnez un profil, puis importez le PDF." }
-                val data = withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024).also(::checkPdf) }
-                val name = withContext(Dispatchers.IO) { Documents.name(context, uri) }
+                // Rule 48: a file that cannot be read gets its own page (why, what to do), not a passing message.
+                val name = withContext(Dispatchers.IO) { runCatching { Documents.name(context, uri) }.getOrDefault("") }
+                fun failed(problem: fr.carnetsante.ui.ImportProblem, technical: String) =
+                    mutableUi.update { it.copy(importFailure = fr.carnetsante.ui.ImportFailure(name, problem, technical.take(240))) }
+                val data = try { withContext(Dispatchers.IO) { Documents.read(context, uri, 25 * 1024 * 1024).also(::checkPdf) } }
+                catch (e: CancellationException) { throw e }
+                catch (e: IllegalArgumentException) { failed(fr.carnetsante.ui.ImportErrors.problemOf(e.message), e.message.orEmpty()); return@runTask }
+                if (withContext(Dispatchers.IO) { passwordProtected(uri) }) {
+                    data.fill(0); failed(fr.carnetsante.ui.ImportProblem.PROTECTED, "Le lecteur PDF d'Android demande un mot de passe pour ouvrir ce fichier."); return@runTask
+                }
                 mutableUi.update { it.copy(pendingPdf = PendingPdf(name, data, target), selectedProfile = target) }
             }
             "qrimage" -> {
@@ -687,6 +697,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+    /** Whether Android's PDF reader asks a password for the picked file; false when it cannot tell (the file is then imported as before). */
+    private fun passwordProtected(uri: Uri): Boolean {
+        val pfd = try { context.contentResolver.openFileDescriptor(uri, "r") } catch (e: Exception) { null } ?: return false
+        return try { android.graphics.pdf.PdfRenderer(pfd).close(); false }
+        catch (e: SecurityException) { true }
+        catch (e: Exception) { false }
+        finally { runCatching { pfd.close() } }
+    }
+    fun dismissImportFailure() = mutableUi.update { it.copy(importFailure = null) }
     fun discardImport() {
         ui.value.pendingPdf?.bytes?.fill(0); val restoreFile = ui.value.restoreFile
         mutableUi.update { it.copy(pendingPdf = null, preview = null, previewQr = null, restoreFile = null) }

@@ -32,7 +32,7 @@ object DemoData {
         val camille = Profile(name = CAMILLE, birthDate = today.minusYears(39).minusDays(52).toString(), gender = "female")
         val leo = Profile(name = LEO, birthDate = today.minusYears(8).minusDays(185).toString(), gender = "male")
         val zoe = Profile(name = ZOE, birthDate = today.minusMonths(4).minusDays(9).toString(), gender = "female")
-        val filou = Profile(name = FILOU, birthDate = today.minusYears(4).minusDays(30).toString(), kind = ProfileKind.ANIMAL, icon = "🐱", species = "Chat")
+        val filou = Profile(name = FILOU, birthDate = today.minusYears(4).minusDays(30).toString(), kind = ProfileKind.ANIMAL, icon = "cat", species = "Chat")
         val b = Builder(today, zone)
         b.camille(camille.id); b.leo(leo.id); b.zoe(zoe.id); b.filou(filou.id)
         val directory = listOf(

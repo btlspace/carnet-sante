@@ -115,13 +115,18 @@ import java.time.LocalTime
                             if (back) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Retour") else Icon(Icons.Outlined.Close, "Fermer")
                         }
                     },
-                    actions = {
-                        actions()
-                        if (confirmLabel != null) Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled, modifier = Modifier.padding(start = 4.dp, end = 12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
-                            Text(confirmLabel)
-                        }
-                    },
+                    actions = { actions() },
                 )
+            },
+            // Rule 10: « Enregistrer » at the bottom, the full width, always visible above the keyboard; nothing right of the title.
+            bottomBar = {
+                if (confirmLabel != null) Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 3.dp) {
+                    Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).imePadding()
+                            .fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp)) {
+                        Text(confirmLabel, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -430,8 +435,8 @@ fun initials(name: String): String =
         else Text(initials(name), color = content, style = if (size >= 56.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     }
 }
-/** The avatar of [profile]: its icon, or its initials. */
-@Composable fun ProfileAvatar(profile: Profile, size: Dp = 40.dp) = ProfileAvatar(profile.name, size, icon = profile.icon)
+/** The avatar of [profile]: an animal's line icon, or the initials (rule 9). */
+@Composable fun ProfileAvatar(profile: Profile, size: Dp = 40.dp) = ProfileBadge(profile, size)
 
 /** Titled group of settings or details. */
 @Composable fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
