@@ -311,6 +311,13 @@ object BabyLog {
     fun lastMilkName(snapshot: Snapshot, profileId: String, milk: String): String =
         feedings(snapshot, profileId).lastOrNull { it.second.kind == "bottle-other" && (it.second.milk ?: "formula") == milk && it.second.milkName.isNotBlank() }?.second?.milkName.orEmpty()
 
+    /**
+     * The content of the last bottle of a profile, as the form's tiles name it: « breast-milk » or the milk of a
+     * « bottle-other » (« formula », « water », « other »); null before any bottle. A new bottle starts on it.
+     */
+    fun lastBottleContent(snapshot: Snapshot, profileId: String): String? =
+        feedings(snapshot, profileId).lastOrNull { !it.second.breast }?.second?.let { if (it.kind == "bottle-breast-milk") "breast-milk" else it.milk ?: "formula" }
+
     /** The last meal and the last diaper of a profile, for Accueil. */
     fun lastFeeding(snapshot: Snapshot, profileId: String): Pair<Entry, Feeding>? = feedings(snapshot, profileId).lastOrNull()
     fun lastDiaper(snapshot: Snapshot, profileId: String): Pair<Entry, Diaper>? = diapers(snapshot, profileId).lastOrNull()

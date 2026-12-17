@@ -199,15 +199,16 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
  * « Nouveau repas » (mockup board SaisieRepas, rule 40): Type (Tétée or Biberon), then for a bottle its content, the volume
  * drunk with the recent volumes in one touch, the prepared volume folded away, the milk's name; for a breastfeeding the breast
  * and the minutes on each side, never a volume. [preset] fills a breastfeeding from the timer (side, minutes, end) and
- * [presetStart] its start; [recent] gives the recent volumes of a content, [milkName] the last name of a milk.
+ * [presetStart] its start; [recent] gives the recent volumes of a content, [milkName] the last name of a milk, [lastContent] the
+ * content of the last bottle, chosen by default on a new bottle.
  */
 @Composable fun FeedingForm(
     prior: Entry?, onDismiss: () -> Unit, recent: (kind: String, milk: String?) -> List<Int>, milkName: (String) -> String,
-    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, onSave: (ClinicalInput) -> Unit,
+    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, lastContent: String? = null, onSave: (ClinicalInput) -> Unit,
 ) {
     val start = remember { prior?.let(BabyLog::details).orEmpty() + preset }
     var type by rememberDraft { mutableStateOf(when (start[BabyLog.KIND]) { "breast" -> "breast"; null -> initialType ?: "breast"; else -> "bottle" }) }
-    var content by rememberDraft { mutableStateOf(when (start[BabyLog.KIND]) { "bottle-other" -> start[BabyLog.MILK] ?: "formula"; "bottle-breast-milk" -> "breast-milk"; else -> "formula" }) }
+    var content by rememberDraft { mutableStateOf(when (start[BabyLog.KIND]) { "bottle-other" -> start[BabyLog.MILK] ?: "formula"; "bottle-breast-milk" -> "breast-milk"; else -> lastContent ?: "formula" }) }
     var volume by rememberDraft { mutableStateOf(start[BabyLog.VOLUME].orEmpty()) }
     var prepared by rememberDraft { mutableStateOf(start[BabyLog.PREPARED].orEmpty()) }
     var showPrepared by rememberDraft { mutableStateOf(prepared.isNotEmpty()) }
@@ -445,7 +446,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     val extras = fr.carnetsante.EntryExtras(profileId = owner, endsNursing = endsNursing)
     if (category == Category.FEEDING) FeedingForm(prior, onClose,
         recent = { kind, milk -> BabyLog.recentVolumes(ui.snapshot, owner, kind, milk) },
-        milkName = { milk -> BabyLog.lastMilkName(ui.snapshot, owner, milk) }, preset = preset, presetStart = presetStart, initialType = initialType) {
+        milkName = { milk -> BabyLog.lastMilkName(ui.snapshot, owner, milk) }, preset = preset, presetStart = presetStart, initialType = initialType,
+        lastContent = BabyLog.lastBottleContent(ui.snapshot, owner)) {
         if (vm.saveEntry(it, prior, extras)) onClose()
     } else {
         val existing = prior?.attachmentIds.orEmpty().mapNotNull { id -> ui.snapshot.documents.find { it.id == id } }

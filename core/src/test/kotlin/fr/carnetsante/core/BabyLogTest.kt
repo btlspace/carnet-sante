@@ -242,5 +242,19 @@ class BabyLogTest {
         assertEquals("Lait 1er âge", BabyLog.lastMilkName(s, baby.id, "formula"))
         assertEquals("", BabyLog.lastMilkName(s, baby.id, "water"))
         assertEquals(60, BabyLog.lastFeeding(s, baby.id)?.second?.volumeMl)
+        assertEquals("water", BabyLog.lastBottleContent(s, baby.id))
+    }
+
+    @Test fun lastBottleContentSkipsBreastfeedings() {
+        val baby = Profile(name = "Zoé", birthDate = "2026-08-15")
+        fun meal(at: String, details: Map<String, String>) = BabyLog.create(baby.id, ClinicalInput(Category.FEEDING, "", at, details = details), "m$at")
+        assertNull(BabyLog.lastBottleContent(Snapshot(profiles = listOf(baby)), baby.id))
+        val s = Snapshot(profiles = listOf(baby), entries = listOf(
+            meal("2026-12-15T08:00+01:00", mapOf("kind" to "bottle-other", "volume" to "120")),
+            meal("2026-12-15T11:00+01:00", mapOf("kind" to "bottle-breast-milk", "volume" to "90")),
+            meal("2026-12-15T14:00+01:00", mapOf("kind" to "breast", "side" to "left", "left" to "10")),
+        ))
+        assertEquals("breast-milk", BabyLog.lastBottleContent(s, baby.id))
+        assertEquals("formula", BabyLog.lastBottleContent(Snapshot(profiles = listOf(baby), entries = s.entries.take(1)), baby.id))
     }
 }
