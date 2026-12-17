@@ -130,6 +130,12 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             val person = QuickAccess.moodProfile(ui.snapshot, ui.selectedProfile)
             if (person.isEmpty()) vm.consumeQuick() else if (person != ui.selectedProfile) vm.selectProfile(person)
         }
+        // The baby widget: the selected baby, else the first profile whose baby tracking is on; without one, it says where to turn it on.
+        if (action.baby) {
+            val baby = QuickAccess.babyProfile(ui.snapshot, ui.selectedProfile, java.time.LocalDate.now())
+            if (baby.isEmpty()) { vm.consumeQuick(); vm.message("Aucun profil n'a le suivi bébé : activez-le sur la page Profil du bébé.") }
+            else if (baby != ui.selectedProfile) vm.selectProfile(baby)
+        }
     }
     // A share invitation read by the scanner of « Ajouter au carnet » is answered on Réglages › Partage du profil.
     LaunchedEffect(ui.invite != null) { if (ui.invite != null) { profilePage = false; searching = false; settingsPage = true } }

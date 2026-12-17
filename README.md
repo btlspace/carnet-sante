@@ -87,7 +87,7 @@ Une seule page **Exporter**, rangée par destinataire :
 ### Et aussi
 
 - **Health Connect** (facultatif) : lecture et écriture par type de mesure, pour un seul profil associé ; les doublons entre applications ne sont affichés qu'une fois.
-- **Widgets d'écran d'accueil** : accès rapide (mesure, prise, document, recherche), humeur du jour, prises du jour, et un widget tout-en-un compact qui réunit les trois. Ils n'ouvrent jamais le coffre.
+- **Widgets d'écran d'accueil** : accès rapide (mesure, prise, document, recherche), humeur du jour, prises du jour, un widget tout-en-un compact qui réunit les trois, et un widget Bébé (tétée, biberon, couche). Ils n'ouvrent jamais le coffre.
 - **Mode démo** : dès le premier lancement, « Essayer avec des données fictives » ouvre un carnet d'exemple (Camille, Léo et le chat Filou) dans un coffre séparé, sans jamais toucher au vrai.
 - **Import FHIR R4** avec aperçu et choix du profil de destination, depuis un fichier ou en **scannant un QR code** SMART Health Card (caméra ou image). Les liens SMART Health Link demandent Internet et sont refusés.
 - **Partage d'un profil** (facultatif) : garder un profil à jour entre plusieurs téléphones, chiffré de bout en bout, via un stockage que vous choisissez (voir ci-dessous).

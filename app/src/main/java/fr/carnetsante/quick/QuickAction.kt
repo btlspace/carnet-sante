@@ -15,7 +15,11 @@ const val EXTRA_ENTRY = "entry"
 enum class QuickAction(val code: String) {
     MOOD("mood"), MEASURE("measure"), INTAKE("intake"), DOCUMENT("document"), SEARCH("search"), TODAY("today"),
     /** The running breastfeeding's timer, and its « Terminer » (the meal form filled from the timer): from its notification (rule 40). */
-    NURSING("nursing"), NURSING_DONE("nursing-done");
+    NURSING("nursing"), NURSING_DONE("nursing-done"),
+    /** The baby widget (rule 27): the meal form on Tétée or Biberon, the diaper form, for the profile chosen at the unlock. */
+    BABY_BREAST("baby-breast"), BABY_BOTTLE("baby-bottle"), BABY_DIAPER("baby-diaper");
+
+    val baby: Boolean get() = this == BABY_BREAST || this == BABY_BOTTLE || this == BABY_DIAPER
 
     companion object {
         fun of(intent: Intent?): QuickAction? =

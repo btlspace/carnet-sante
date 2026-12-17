@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preview in the launcher's widget picker (previewLayout): a still drawing of the widget, with neutral sample content. -->
+<!-- RemoteViews inflates a plain ImageView, never AppCompat's: android:tint is the right attribute here. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint,HardcodedText"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="top" android:background="@drawable/wp_card"
+    android:paddingStart="16dp" android:paddingTop="8dp" android:paddingEnd="16dp" android:paddingBottom="8dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_carnet" android:importantForAccessibility="no" />
+        <TextView android:layout_height="wrap_content" android:text="Prises du jour" android:textColor="@color/wp_ink" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:layout_marginStart="8dp" android:layout_width="0dp" android:layout_weight="1" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1 sur 3" android:textColor="@color/wp_ink2" android:textSize="13sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="08:00" android:textColor="@color/wp_ink" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:minWidth="52dp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Prise de 08:00" android:textColor="@color/wp_ink" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Notée" android:textColor="@color/wp_ink2" android:textSize="13sp" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingEnd="4dp">
+            <FrameLayout android:layout_width="22dp" android:layout_height="22dp" android:background="@drawable/wp_done">
+        <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="center" android:src="@drawable/ic_w_check" android:tint="#FFFFFFFF" android:importantForAccessibility="no" />
+    </FrameLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Prise" android:textColor="@color/wp_ink" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:layout_marginStart="6dp" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="13:00" android:textColor="@color/wp_ink" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:minWidth="52dp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Prise de 13:00" android:textColor="@color/wp_ink" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="À prendre" android:textColor="@color/wp_ink2" android:textSize="13sp" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="40dp" android:background="@drawable/wp_pill" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_w_check" android:tint="@color/wp_on_primary" android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Pris" android:textColor="@color/wp_on_primary" android:textSize="14sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

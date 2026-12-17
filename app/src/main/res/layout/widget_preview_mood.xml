@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preview in the launcher's widget picker (previewLayout): a still drawing of the widget, with neutral sample content. -->
+<!-- RemoteViews inflates a plain ImageView, never AppCompat's: android:tint is the right attribute here. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint,HardcodedText"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:background="@drawable/wp_card"
+    android:paddingStart="16dp" android:paddingTop="8dp" android:paddingEnd="16dp" android:paddingBottom="8dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" android:text="Comment allez-vous ?" android:textColor="@color/wp_ink" android:textSize="15sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <FrameLayout android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/wp_mood1">
+        <ImageView android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="center" android:src="@drawable/ic_w_mood1" android:tint="@color/wp_mood1_ink" android:importantForAccessibility="no" />
+    </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <FrameLayout android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/wp_mood2">
+        <ImageView android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="center" android:src="@drawable/ic_w_mood2" android:tint="@color/wp_mood2_ink" android:importantForAccessibility="no" />
+    </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <FrameLayout android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/wp_mood3">
+        <ImageView android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="center" android:src="@drawable/ic_w_mood3" android:tint="@color/wp_mood3_ink" android:importantForAccessibility="no" />
+    </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <FrameLayout android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/wp_mood4">
+        <ImageView android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="center" android:src="@drawable/ic_w_mood4" android:tint="@color/wp_mood4_ink" android:importantForAccessibility="no" />
+    </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <FrameLayout android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/wp_mood5">
+        <ImageView android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="center" android:src="@drawable/ic_w_mood5" android:tint="@color/wp_mood5_ink" android:importantForAccessibility="no" />
+    </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

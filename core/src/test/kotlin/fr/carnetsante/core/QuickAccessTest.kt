@@ -66,6 +66,17 @@ class QuickAccessTest {
         assertEquals("", QuickAccess.moodProfile(Snapshot(profiles = listOf(Profile("dog", "Rex", kind = ProfileKind.ANIMAL))), "dog"))
     }
 
+    @Test fun babyProfileIsOneWithBabyTracking() {
+        val today = LocalDate.of(2026, 12, 17)
+        val zoe = Profile("z", "Zoé", birthDate = "2026-08-15")
+        val leo = Profile("l", "Léo", birthDate = "2018-03-02")
+        val tom = Profile("t", "Tom", birthDate = "2026-10-01")
+        val snapshot = Snapshot(profiles = listOf(leo, zoe, tom))
+        assertEquals("t", QuickAccess.babyProfile(snapshot, "t", today))
+        assertEquals("z", QuickAccess.babyProfile(snapshot, "l", today))
+        assertEquals("", QuickAccess.babyProfile(Snapshot(profiles = listOf(leo, zoe.copy(babyTracking = false))), "z", today))
+    }
+
     @Test fun moodsMergeIntoTheJournal() {
         val snapshot = Snapshot(profiles = listOf(Profile("p1", "Lou")))
         val merged = QuickAccess.mergeMoods(snapshot, listOf(PendingMood(4, "2026-12-04T14:32:17+01:00"), PendingMood(9, "2026-12-04T15:00:00+01:00"), PendingMood(2, "nope")), "p1")

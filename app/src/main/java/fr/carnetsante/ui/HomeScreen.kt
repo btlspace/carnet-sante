@@ -185,6 +185,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         val action = ui.quickAction ?: return@LaunchedEffect
         if (ui.busy || action == QuickAction.SEARCH || action == QuickAction.TODAY) return@LaunchedEffect
         if (action == QuickAction.MOOD && ui.snapshot.isAnimal(ui.selectedProfile)) return@LaunchedEffect
+        // The baby widget: wait until the shell has opened a profile whose baby tracking is on (it consumes the action when none is).
+        if (action.baby && ui.snapshot.profiles.none { it.id == ui.selectedProfile && BabyLog.enabled(ui.snapshot, it, LocalDate.now()) }) return@LaunchedEffect
         // The timer's notification: wait until the shell has opened the timer's profile (it consumes the action itself when the
         // timer is gone or belongs to the other carnet).
         if ((action == QuickAction.NURSING || action == QuickAction.NURSING_DONE) && nursing == null) return@LaunchedEffect
@@ -202,6 +204,9 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             QuickAction.DOCUMENT -> onPick("pdf")
             QuickAction.NURSING -> if (nursing != null) nursingOpen = true
             QuickAction.NURSING_DONE -> if (nursing != null) finishing = finishNursing(context, zone)
+            QuickAction.BABY_BREAST -> babyForm = Category.FEEDING to "breast"
+            QuickAction.BABY_BOTTLE -> babyForm = Category.FEEDING to "bottle"
+            QuickAction.BABY_DIAPER -> babyForm = Category.DIAPER to null
             else -> {}
         }
     }
