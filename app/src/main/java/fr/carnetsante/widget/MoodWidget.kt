@@ -102,16 +102,15 @@ private fun MoodContent(model: MoodModel) {
             val context = LocalContext.current
             val details = actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id))
             // The face, « Détails » and « Changer » take about 200 dp. Under 340 dp wide, « Détails » goes: the face and the
-            // words open the details themselves, and the time stays readable. Under 360 dp, the shorter words.
+            // words open the details themselves, and the time stays readable (mockup: « Widget étroit »).
             val width = LocalSize.current.width.value
             val compact = width < 340f
-            val narrow = width < 360f
             Row(GlanceModifier.defaultWeight().height(48.dp).clickable(details).semantics { contentDescription = "Ajouter des détails" },
                 verticalAlignment = Alignment.CenterVertically) {
                 MoodFace(shown.level, null, size = 40.dp, iconSize = 24.dp, selected = true)
                 Spacer(GlanceModifier.width(if (compact) 8.dp else 12.dp))
                 Column(GlanceModifier.defaultWeight()) {
-                    Text(if (narrow) "${MOOD_LABELS[shown.level - 1]} · ${model.shownAt}" else "${MOOD_LABELS[shown.level - 1]}, noté à ${model.shownAt}",
+                    Text("${MOOD_LABELS[shown.level - 1]} · ${model.shownAt}",
                         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (compact) 14.sp else 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                     if (!compact) Text(if (model.waiting) "Ajouté à l'ouverture" else "Dans le journal", style = detailStyle(), maxLines = 1)
                 }
