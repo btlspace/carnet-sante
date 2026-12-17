@@ -74,13 +74,13 @@ internal fun moodTone(level: Int): Triple<ColorProvider, ColorProvider, ColorPro
 }
 
 /**
- * A mood face: the tinted disc with its face, or once chosen the vivid disc with a white face inside a ring of the same
- * colour, 2 dp away (mockup: Widgets et raccourcis). [size] is the disc's; the chosen one is 40 dp, its ring 48.
+ * A mood face: the tinted disc with its face, or once chosen the vivid disc with a white face inside the green ring of
+ * « done » (#2E9226), 2 dp away in the card's colour (mockup: Widgets et raccourcis). [size] is the disc's; the chosen one is 40 dp, its ring 48.
  */
 @Composable internal fun MoodFace(level: Int, onClick: Action?, size: Dp, iconSize: Dp, selected: Boolean = false) {
     val (container, content, vivid) = moodTone(level)
     if (selected) {
-        Box(GlanceModifier.size(48.dp).cornerRadius(24.dp).background(vivid).padding(2.dp).semantics { contentDescription = MOOD_LABELS[level - 1] },
+        Box(GlanceModifier.size(48.dp).cornerRadius(24.dp).background(fixed(DoneGreen)).padding(2.dp).semantics { contentDescription = MOOD_LABELS[level - 1] },
             contentAlignment = Alignment.Center) {
             Box(GlanceModifier.size(44.dp).cornerRadius(22.dp).background(CardBackground).padding(2.dp), contentAlignment = Alignment.Center) {
                 Box(GlanceModifier.size(40.dp).cornerRadius(20.dp).background(vivid), contentAlignment = Alignment.Center) {
