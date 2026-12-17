@@ -4,13 +4,11 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -20,9 +18,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -30,15 +26,14 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
+import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import fr.carnetsante.R
+import androidx.glance.text.TextStyle
 import fr.carnetsante.core.PendingMood
 import fr.carnetsante.core.QuickAccess
 import fr.carnetsante.core.fhirDateTime
@@ -52,8 +47,9 @@ import java.time.format.DateTimeFormatter
 
 /**
  * « Humeur » (mockup: Widgets et raccourcis, rule 27): one face noted at once, as on the Accueil (rule 17), without
- * opening the vault. The note waits in [QuickStore] and joins the journal at the next unlock; the widget shows it for
- * [QuickAccess.MOOD_SHOWN], with « Ajouter des détails » (opens the app) and « Changer » (withdraws it while it waits).
+ * opening the vault, on one row of the home screen (72 dp). The note waits in [QuickStore] and joins the journal at the next
+ * unlock; the widget shows it for [QuickAccess.MOOD_SHOWN] on the same row, with « Détails » (opens the app) and
+ * « Changer » (withdraws it while it waits).
  */
 class MoodWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -87,52 +83,33 @@ internal data class MoodModel(val shown: PendingMood?, val shownAt: String, val 
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
-private val LABELS = listOf("Très mal", "Mal", "Moyen", "Bien", "Très bien")
-private val FACES = listOf(R.drawable.ic_w_mood1, R.drawable.ic_w_mood2, R.drawable.ic_w_mood3, R.drawable.ic_w_mood4, R.drawable.ic_w_mood5)
 
+/** One row of the home screen (72 dp): the five faces, no title; once one is touched, that face and its two actions. */
 @Composable
 private fun MoodContent(model: MoodModel) {
     val shown = model.shown
-    Column(GlanceModifier.fillMaxSize().widgetCard(), verticalAlignment = Alignment.CenterVertically) {
+    Row(GlanceModifier.fillMaxSize().rowCard().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         if (shown == null) {
-            Text("Comment allez-vous ?", style = titleStyle(), modifier = GlanceModifier.padding(top = 4.dp, bottom = 4.dp))
-            Row(GlanceModifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                (1..5).forEach { level ->
-                    if (level > 1) Spacer(GlanceModifier.defaultWeight())
-                    Face(level, actionRunCallback<NoteMoodAction>(actionParametersOf(NoteMoodAction.LEVEL to level)))
-                }
+            (1..5).forEach { level ->
+                if (level > 1) Spacer(GlanceModifier.defaultWeight())
+                MoodFace(level, actionRunCallback<NoteMoodAction>(actionParametersOf(NoteMoodAction.LEVEL to level)), size = 48.dp, iconSize = 28.dp)
             }
         } else {
             val context = LocalContext.current
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Face(shown.level, null, selected = true)
-                Spacer(GlanceModifier.width(12.dp))
-                Column(GlanceModifier.defaultWeight()) {
-                    Text("${LABELS[shown.level - 1]}, noté à ${model.shownAt}", style = bodyStyle(), maxLines = 1)
-                    Text(if (model.waiting) "Ajouté au journal au prochain déverrouillage" else "Dans le journal", style = detailStyle(), maxLines = 2)
-                }
+            MoodFace(shown.level, null, size = 40.dp, iconSize = 24.dp, selected = true)
+            Spacer(GlanceModifier.width(12.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                Text("${MOOD_LABELS[shown.level - 1]}, noté à ${model.shownAt}", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(if (model.waiting) "Ajouté à l'ouverture" else "Dans le journal", style = detailStyle(), maxLines = 1)
             }
-            Row(GlanceModifier.fillMaxWidth().padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(GlanceModifier.height(48.dp).padding(horizontal = 12.dp).clickable(actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id))), contentAlignment = Alignment.Center) {
-                    Text("Ajouter des détails", style = actionStyle())
-                }
-                Box(GlanceModifier.height(48.dp).padding(horizontal = 12.dp).clickable(actionRunCallback<ChangeMoodAction>()), contentAlignment = Alignment.Center) {
-                    Text("Changer", style = detailStyle())
-                }
+            Box(GlanceModifier.height(48.dp).padding(horizontal = 10.dp).clickable(actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id)))
+                .semantics { contentDescription = "Ajouter des détails" }, contentAlignment = Alignment.Center) {
+                Text("Détails", style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+            }
+            Box(GlanceModifier.height(48.dp).padding(horizontal = 10.dp).clickable(actionRunCallback<ChangeMoodAction>()), contentAlignment = Alignment.Center) {
+                Text("Changer", style = detailStyle())
             }
         }
-    }
-}
-
-@Composable
-private fun Face(level: Int, onClick: androidx.glance.action.Action?, selected: Boolean = false) {
-    val (container, content, vivid) = moodTone(level)
-    var modifier = GlanceModifier.size(if (selected) 48.dp else 52.dp).cornerRadius(26.dp)
-        .background(if (selected) vivid else container).semantics { contentDescription = LABELS[level - 1] }
-    if (onClick != null) modifier = modifier.clickable(onClick)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Image(ImageProvider(FACES[level - 1]), contentDescription = null, modifier = GlanceModifier.size(30.dp),
-            colorFilter = ColorFilter.tint(if (selected) OnDisc else content))
     }
 }
 

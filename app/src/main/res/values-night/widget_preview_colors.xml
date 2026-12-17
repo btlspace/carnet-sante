@@ -4,11 +4,8 @@
     <color name="wp_card">#FF1B211F</color>
     <color name="wp_ink">#FFDEE4E0</color>
     <color name="wp_ink2">#FFBEC9C4</color>
-    <color name="wp_container">#FF005045</color>
-    <color name="wp_on_container">#FFA8F2DC</color>
     <color name="wp_primary">#FF8CD5C0</color>
     <color name="wp_on_primary">#FF00382F</color>
-    <color name="wp_divider">#FF303634</color>
     <color name="wp_mood1">#FF5A1A1C</color>
     <color name="wp_mood1_ink">#FFFF8A8C</color>
     <color name="wp_mood2">#FF5A2A10</color>
@@ -19,4 +16,10 @@
     <color name="wp_mood4_ink">#FF7FD676</color>
     <color name="wp_mood5">#FF0A4239</color>
     <color name="wp_mood5_ink">#FF5FD6BE</color>
+    <color name="wp_search">#FF2B4C44</color>
+    <color name="wp_search_ink">#FFB4E6D7</color>
+    <color name="wp_band">#FF8CD5C0</color>
+    <color name="wp_band_ink">#FF00382F</color>
+    <color name="wp_take">#FF00382F</color>
+    <color name="wp_take_ink">#FF8CD5C0</color>
 </resources>
