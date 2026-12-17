@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -61,7 +62,8 @@ import androidx.glance.color.ColorProvider as DayNight
  * actions it reuses: it reads only the stores outside the vault, and what it records waits for the next unlock.
  */
 class AllInOneWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+    // Responsive: the heights at which a row appears (band; + faces; + quick accesses without words; as drawn, 186 dp).
+    override val sizeMode = SizeMode.Responsive(setOf(72f, 126f, 172f, 186f).flatMap { h -> listOf(DpSize(250.dp, h.dp), DpSize(340.dp, h.dp)) }.toSet())
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {

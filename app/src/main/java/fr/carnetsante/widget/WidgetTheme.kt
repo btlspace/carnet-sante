@@ -3,6 +3,7 @@ package fr.carnetsante.widget
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -51,6 +52,12 @@ internal fun GlanceModifier.widgetCard(): GlanceModifier =
  * so no vertical padding, 12 dp on the sides.
  */
 internal fun GlanceModifier.rowCard(): GlanceModifier = background(CardBackground).cornerRadius(24.dp).padding(horizontal = 12.dp)
+
+/**
+ * The sizes a one-row widget is drawn at (SizeMode.Responsive): short (words hidden) or not, narrow (shorter words) or
+ * not. Glance picks the largest that fits the widget, and LocalSize is that size.
+ */
+internal val ONE_ROW_SIZES: Set<DpSize> = setOf(40f, 68f).flatMap { h -> listOf(220f, 300f, 340f, 360f).map { w -> DpSize(w.dp, h.dp) } }.toSet()
 
 /** Under this height, a one-row widget drops the words under its discs and keeps the discs (rule 27). */
 internal const val LABELS_MIN_HEIGHT = 68f

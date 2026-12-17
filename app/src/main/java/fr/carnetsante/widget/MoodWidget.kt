@@ -54,7 +54,7 @@ import java.time.format.DateTimeFormatter
  * « Changer » (withdraws it while it waits).
  */
 class MoodWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+    override val sizeMode = SizeMode.Responsive(ONE_ROW_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
@@ -101,10 +101,10 @@ private fun MoodContent(model: MoodModel) {
         } else {
             val context = LocalContext.current
             val details = actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id))
-            // The face, « Détails » and « Changer » take about 200 dp. Under 300 dp wide, « Détails » goes: the face and the
+            // The face, « Détails » and « Changer » take about 200 dp. Under 340 dp wide, « Détails » goes: the face and the
             // words open the details themselves, and the time stays readable. Under 360 dp, the shorter words.
             val width = LocalSize.current.width.value
-            val compact = width < 300f
+            val compact = width < 340f
             val narrow = width < 360f
             Row(GlanceModifier.defaultWeight().height(48.dp).clickable(details).semantics { contentDescription = "Ajouter des détails" },
                 verticalAlignment = Alignment.CenterVertically) {

@@ -27,7 +27,8 @@ import fr.carnetsante.quick.quickIntent
  * on the baby whose tracking is on.
  */
 class BabyWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+    // Responsive, not Exact: on the launcher tested, Exact gave the widget its landscape height and hid the words.
+    override val sizeMode = SizeMode.Responsive(ONE_ROW_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent { GlanceTheme(colors = WidgetColors) { BabyContent() } }

@@ -26,7 +26,8 @@ import fr.carnetsante.quick.quickIntent
  * button opens the app, which asks for the unlock, then the form.
  */
 class ShortcutsWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+    // Responsive, not Exact: on the launcher tested, Exact gave the widget its landscape height and hid the words.
+    override val sizeMode = SizeMode.Responsive(ONE_ROW_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent { GlanceTheme(colors = WidgetColors) { ShortcutsContent() } }
@@ -53,7 +54,7 @@ private fun ShortcutsContent() {
     val size = LocalSize.current
     val labels = size.height.value >= LABELS_MIN_HEIGHT
     // « Rechercher » needs about 64 dp at 12 sp: on a narrow widget, « Chercher », as on the tout-en-un.
-    val short = size.width.value < 300f
+    val short = size.width.value < 300f // the narrow buckets of ONE_ROW_SIZES
     Row(GlanceModifier.fillMaxSize().rowCard(), verticalAlignment = Alignment.CenterVertically) {
         QUICK_ACCESSES.forEach { quick ->
             val label = if (short && quick.action == QuickAction.SEARCH) "Chercher" else quick.label

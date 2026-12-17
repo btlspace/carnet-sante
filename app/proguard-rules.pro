@@ -8,3 +8,10 @@
 -keepnames class androidx.work.InputMerger
 # The workers themselves are created by reflection too, with (Context, WorkerParameters).
 -keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+
+# Glance creates the action callbacks by reflection (no-argument constructor): without it, R8 left a touched mood face,
+# « Changer » and « Pris » doing nothing (NoSuchMethodException NoteMoodAction.<init>).
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+# Each widget is found by its own class (GlanceAppWidgetManager.getGlanceIds): R8 merged the five GlanceAppWidget classes
+# into one, so a refresh drew « Prises du jour » in every widget.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget { <init>(); }
