@@ -26,7 +26,7 @@ class ExportFailureTest {
     @Test fun theBackupPassphraseStaysTypedAfterAnAttempt() {
         val passwords = mutableListOf<String>()
         compose.setContent { CarnetTheme {
-            ExportDialog("p1", Snapshot(), busy = false, onDismiss = {}, initialFormat = "backup", fixedFormat = true) { _, _, password -> passwords += String(password) }
+            ExportDialog("p1", Snapshot(), busy = false, onDismiss = {}, initialFormat = "backup", fixedFormat = true) { _, _, password, _ -> passwords += String(password) }
         } }
         val secret = "une phrase assez longue"
         compose.onAllNodes(hasSetTextAction())[0].performTextInput(secret)
@@ -35,5 +35,29 @@ class ExportFailureTest {
         // Tried again without typing anything: the same passphrase goes.
         compose.onNodeWithText("Choisir la destination").performClick()
         compose.runOnIdle { assertEquals(listOf(secret, secret), passwords) }
+    }
+
+    /** Board ReglagesSauvegardeDocument (review B9): the unreadable document is named, and « Sauvegarder sans ce document » leaves it out. */
+    @Test fun aBlockedBackupCanBeMadeWithoutTheDocument() {
+        val bytes = "%PDF-1.4".toByteArray()
+        val doc = Document("bad", "p1", "courrier-endocrino.pdf", Crypto.sha256(bytes), bytes.size.toLong())
+        val visit = Entry(id = "v", profileId = "p1", category = Category.CONSULTATION, title = "Pédiatrie", date = "2026-12-12",
+            resource = kotlinx.serialization.json.buildJsonObject { put("resourceType", kotlinx.serialization.json.JsonPrimitive("Encounter")) }, attachmentIds = listOf("bad"))
+        val state = Snapshot(profiles = listOf(Profile("p1", "Léo Martin")), entries = listOf(visit), documents = listOf(doc))
+        val tries = mutableListOf<Set<String>>()
+        var opened: Entry? = null
+        compose.setContent { CarnetTheme {
+            ExportDialog("p1", state, busy = false, onDismiss = {}, initialFormat = "backup", fixedFormat = true, failed = true,
+                block = BackupBlock("bad", "courrier-endocrino.pdf"), onOpen = { opened = it }) { _, _, _, skip -> tries += skip }
+        } }
+        compose.onNodeWithText("Un document bloque la sauvegarde").assertIsDisplayed()
+        compose.onNodeWithText("« courrier-endocrino.pdf » ne peut plus être lu. Tout le reste du carnet est intact.").assertIsDisplayed()
+        compose.onNodeWithText("Consultation · Pédiatrie", substring = true).performClick()
+        compose.runOnIdle { assertEquals("v", opened?.id) }
+        val secret = "une phrase assez longue"
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput(secret)
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput(secret)
+        compose.onNodeWithText("Sauvegarder sans ce document").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(setOf("bad")), tries) }
     }
 }

@@ -45,6 +45,15 @@ class ShareConflictsTest {
 
         val edited = meta(c, stamps = mapOf("ENTRY/${visit.id}#entry" to Stamp(stamp(millis(14, 30), me), keptAt)))
         assertTrue(ShareLocal.changedSince(edited, c))
+        assertNull(fresh.changedSince)
+        // Board PartageConflitsModifie: « Modifié depuis » says when and where, and the restore gives way to « Comparer les versions ».
+        val since = ShareConflicts.views(state, edited, now, zone).single()
+        assertEquals("14:30 sur ce téléphone", since.changedSince)
+        assertEquals("sur ce téléphone, 13:50", since.lostFrom)
+        assertEquals(listOf("Titre", "Notes"), since.changes.map { it.label })
+        assertFalse(since.canRestore)
+        val older = meta(c, stamps = mapOf("ENTRY/${visit.id}#entry" to Stamp(stamp(millis(18, 40, day = 14), lou), keptAt)))
+        assertNull(ShareConflicts.views(state, older, now, zone).single().changedSince, "an older stamp is not an edit since")
         val e = assertFailsWith<IllegalArgumentException> { ShareLocal.restore(state, "p1", c, edited) }
         assertTrue(e.message!!.contains("modifié depuis"))
         assertEquals("Pédiatre", ShareLocal.restore(state, "p1", c, meta(c, stamps = mapOf("ENTRY/${visit.id}#entry" to Stamp(keptAt)))).entries.first { it.id == visit.id }.title)
