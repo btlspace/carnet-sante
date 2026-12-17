@@ -50,10 +50,14 @@ internal val QUICK_ACCESSES = listOf(
 @Composable
 private fun ShortcutsContent() {
     val context = LocalContext.current
-    val labels = LocalSize.current.height.value >= LABELS_MIN_HEIGHT
+    val size = LocalSize.current
+    val labels = size.height.value >= LABELS_MIN_HEIGHT
+    // « Rechercher » needs about 64 dp at 12 sp: on a narrow widget, « Chercher », as on the tout-en-un.
+    val short = size.width.value < 300f
     Row(GlanceModifier.fillMaxSize().rowCard(), verticalAlignment = Alignment.CenterVertically) {
         QUICK_ACCESSES.forEach { quick ->
-            QuickButton(actionStartActivity(quickIntent(context, quick.action)), quick.icon, quick.label, quick.spoken, quick.tone, disc = 40.dp, glyph = 22.dp, showLabel = labels)
+            val label = if (short && quick.action == QuickAction.SEARCH) "Chercher" else quick.label
+            QuickButton(actionStartActivity(quickIntent(context, quick.action)), quick.icon, label, quick.spoken, quick.tone, disc = 40.dp, glyph = 22.dp, showLabel = labels)
         }
     }
 }

@@ -163,16 +163,16 @@ private fun DoseBand(model: DosesModel) {
                 Text(detail, style = TextStyle(color = band.detail, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
             }
         }
-        if (due != null) TakeButton(due, title)
+        if (due != null) TakeButton(due)
     }
 }
 
 @Composable
-private fun TakeButton(dose: WidgetDose, title: String) {
+private fun TakeButton(dose: WidgetDose) {
     val params = actionParametersOf(TakeDoseAction.ID to dose.id, TakeDoseAction.AT to fhirDateTime(dose.at.toOffsetDateTime()))
     Box(
         GlanceModifier.height(48.dp).cornerRadius(24.dp).background(TakeGround).clickable(actionRunCallback<TakeDoseAction>(params))
-            .padding(start = 14.dp, end = 18.dp).semantics { contentDescription = "Pris, $title de ${dose.at.format(TIME)}" },
+            .padding(start = 14.dp, end = 18.dp).semantics { contentDescription = "Pris, ${dose.label.ifEmpty { "prise" }} de ${dose.at.format(TIME)}" },
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

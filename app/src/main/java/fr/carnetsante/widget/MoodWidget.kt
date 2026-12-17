@@ -10,11 +10,13 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -52,6 +54,8 @@ import java.time.format.DateTimeFormatter
  * « Changer » (withdraws it while it waits).
  */
 class MoodWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val tick = currentState<Preferences>()[Widgets.TICK]
@@ -98,15 +102,17 @@ private fun MoodContent(model: MoodModel) {
             val context = LocalContext.current
             MoodFace(shown.level, null, size = 40.dp, iconSize = 24.dp, selected = true)
             Spacer(GlanceModifier.width(12.dp))
+            // The face, « Détails » and « Changer » take about 200 dp: on a narrow widget, the mood and its time alone.
+            val narrow = LocalSize.current.width.value < 360f
             Column(GlanceModifier.defaultWeight()) {
-                Text("${MOOD_LABELS[shown.level - 1]}, noté à ${model.shownAt}", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(if (narrow) "${MOOD_LABELS[shown.level - 1]} · ${model.shownAt}" else "${MOOD_LABELS[shown.level - 1]}, noté à ${model.shownAt}", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                 Text(if (model.waiting) "Ajouté à l'ouverture" else "Dans le journal", style = detailStyle(), maxLines = 1)
             }
-            Box(GlanceModifier.height(48.dp).padding(horizontal = 10.dp).clickable(actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id)))
+            Box(GlanceModifier.height(48.dp).padding(horizontal = 8.dp).clickable(actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id)))
                 .semantics { contentDescription = "Ajouter des détails" }, contentAlignment = Alignment.Center) {
                 Text("Détails", style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold))
             }
-            Box(GlanceModifier.height(48.dp).padding(horizontal = 10.dp).clickable(actionRunCallback<ChangeMoodAction>()), contentAlignment = Alignment.Center) {
+            Box(GlanceModifier.height(48.dp).padding(horizontal = 8.dp).clickable(actionRunCallback<ChangeMoodAction>()), contentAlignment = Alignment.Center) {
                 Text("Changer", style = detailStyle())
             }
         }

@@ -17,6 +17,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.height
@@ -109,11 +110,11 @@ internal val SearchTone = QuickTone(DayNight(day = Color(0xFFB9ECDD), night = Co
 
 /**
  * One quick access, the width of its share of the row: a disc of [disc] with its glyph, and its word under it in 12 sp
- * unless [label] is false (a row too short). The whole column is the 48 dp touch target.
+ * unless [showLabel] is false (a row too short). The whole column, the row's height, is the touch target.
  */
 @Composable internal fun RowScope.QuickButton(action: Action, icon: Int, label: String, spoken: String, tone: QuickTone, disc: Dp, glyph: Dp, showLabel: Boolean) {
     Column(
-        GlanceModifier.defaultWeight().height(if (showLabel) disc + 20.dp else 48.dp).clickable(action).semantics { contentDescription = spoken },
+        GlanceModifier.defaultWeight().fillMaxHeight().clickable(action).semantics { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(GlanceModifier.size(disc).cornerRadius(disc / 2).background(tone.disc), contentAlignment = Alignment.Center) {
