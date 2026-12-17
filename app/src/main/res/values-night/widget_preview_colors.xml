@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colours of the widget previews shown in the launcher's picker (WidgetTheme.kt, Theme.kt). -->
+<resources>
+    <color name="wp_card">#FF1B211F</color>
+    <color name="wp_ink">#FFDEE4E0</color>
+    <color name="wp_ink2">#FFBEC9C4</color>
+    <color name="wp_container">#FF005045</color>
+    <color name="wp_on_container">#FFA8F2DC</color>
+    <color name="wp_primary">#FF8CD5C0</color>
+    <color name="wp_on_primary">#FF00382F</color>
+    <color name="wp_divider">#FF303634</color>
+    <color name="wp_mood1">#FF5A1A1C</color>
+    <color name="wp_mood1_ink">#FFFF8A8C</color>
+    <color name="wp_mood2">#FF5A2A10</color>
+    <color name="wp_mood2_ink">#FFFF9A5C</color>
+    <color name="wp_mood3">#FF4D3605</color>
+    <color name="wp_mood3_ink">#FFF2B13E</color>
+    <color name="wp_mood4">#FF163F14</color>
+    <color name="wp_mood4_ink">#FF7FD676</color>
+    <color name="wp_mood5">#FF0A4239</color>
+    <color name="wp_mood5_ink">#FF5FD6BE</color>
+</resources>

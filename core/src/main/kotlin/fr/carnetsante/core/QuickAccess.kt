@@ -87,6 +87,15 @@ object QuickAccess {
         snapshot.profiles.find { it.id == selected && !it.animal }?.id ?: snapshot.profiles.firstOrNull { !it.animal }?.id.orEmpty()
 
     /**
+     * The profile the baby widget (Tétée, Biberon, Couche) notes for: the selected one if its baby tracking is on, else the
+     * first one whose tracking is on, else "". The widget knows no profile (rule 27): it is chosen once the vault is open.
+     */
+    fun babyProfile(snapshot: Snapshot, selected: String, today: LocalDate): String {
+        val tracked = snapshot.profiles.filter { BabyLog.enabled(snapshot, it, today) }
+        return tracked.find { it.id == selected }?.id ?: tracked.firstOrNull()?.id.orEmpty()
+    }
+
+    /**
      * Adds the moods noted from the widget to [profileId]'s journal, one note each, dated when noted, with the mood's id. A
      * mood already in the carnet (same id: a merge replayed after the vault was written but before the queue was emptied) is
      * not added again. A mood that cannot be read (level outside 1 to 5, unreadable date) or a profile that is gone or an

@@ -8,6 +8,8 @@
     <string name="widget_mood_description">Notez votre humeur d\'un toucher, sans ouvrir le carnet.</string>
     <string name="widget_shortcuts">Accès rapide</string>
     <string name="widget_shortcuts_description">Ajouter une mesure, une prise, un document, ou rechercher.</string>
+    <string name="widget_baby">Bébé</string>
+    <string name="widget_baby_description">Noter une tétée, un biberon ou une couche : ouvre le carnet du bébé sur la saisie.</string>
     <string name="shortcut_mood">Noter mon humeur</string>
     <string name="shortcut_mood_short">Humeur</string>
     <string name="shortcut_measure">Ajouter une mesure</string>
