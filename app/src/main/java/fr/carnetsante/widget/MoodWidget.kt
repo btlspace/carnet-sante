@@ -100,17 +100,26 @@ private fun MoodContent(model: MoodModel) {
             }
         } else {
             val context = LocalContext.current
-            MoodFace(shown.level, null, size = 40.dp, iconSize = 24.dp, selected = true)
-            Spacer(GlanceModifier.width(12.dp))
-            // The face, « Détails » and « Changer » take about 200 dp: on a narrow widget, the mood and its time alone.
-            val narrow = LocalSize.current.width.value < 360f
-            Column(GlanceModifier.defaultWeight()) {
-                Text(if (narrow) "${MOOD_LABELS[shown.level - 1]} · ${model.shownAt}" else "${MOOD_LABELS[shown.level - 1]}, noté à ${model.shownAt}", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text(if (model.waiting) "Ajouté à l'ouverture" else "Dans le journal", style = detailStyle(), maxLines = 1)
+            val details = actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id))
+            // The face, « Détails » and « Changer » take about 200 dp. Under 300 dp wide, « Détails » goes: the face and the
+            // words open the details themselves, and the time stays readable. Under 360 dp, the shorter words.
+            val width = LocalSize.current.width.value
+            val compact = width < 300f
+            val narrow = width < 360f
+            Row(GlanceModifier.defaultWeight().height(48.dp).clickable(details).semantics { contentDescription = "Ajouter des détails" },
+                verticalAlignment = Alignment.CenterVertically) {
+                MoodFace(shown.level, null, size = 40.dp, iconSize = 24.dp, selected = true)
+                Spacer(GlanceModifier.width(if (compact) 8.dp else 12.dp))
+                Column(GlanceModifier.defaultWeight()) {
+                    Text(if (narrow) "${MOOD_LABELS[shown.level - 1]} · ${model.shownAt}" else "${MOOD_LABELS[shown.level - 1]}, noté à ${model.shownAt}",
+                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (compact) 14.sp else 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    if (!compact) Text(if (model.waiting) "Ajouté à l'ouverture" else "Dans le journal", style = detailStyle(), maxLines = 1)
+                }
             }
-            Box(GlanceModifier.height(48.dp).padding(horizontal = 8.dp).clickable(actionStartActivity(quickIntent(context, QuickAction.MOOD, shown.id)))
-                .semantics { contentDescription = "Ajouter des détails" }, contentAlignment = Alignment.Center) {
-                Text("Détails", style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+            if (!compact) {
+                Box(GlanceModifier.height(48.dp).padding(horizontal = 8.dp).clickable(details), contentAlignment = Alignment.Center) {
+                    Text("Détails", style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                }
             }
             Box(GlanceModifier.height(48.dp).padding(horizontal = 8.dp).clickable(actionRunCallback<ChangeMoodAction>()), contentAlignment = Alignment.Center) {
                 Text("Changer", style = detailStyle())
