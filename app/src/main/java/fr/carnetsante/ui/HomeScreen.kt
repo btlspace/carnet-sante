@@ -186,7 +186,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         if (ui.busy || action == QuickAction.SEARCH || action == QuickAction.TODAY) return@LaunchedEffect
         if (action == QuickAction.MOOD && ui.snapshot.isAnimal(ui.selectedProfile)) return@LaunchedEffect
         // The baby widget: wait until the shell has opened a profile whose baby tracking is on (it consumes the action when none is).
-        if (action.baby && QuickAccess.babyProfile(ui.snapshot, ui.selectedProfile, LocalDate.now()) != ui.selectedProfile) return@LaunchedEffect
+        if (action.baby && ui.snapshot.profiles.none { it.id == ui.selectedProfile && BabyLog.enabled(ui.snapshot, it, LocalDate.now()) }) return@LaunchedEffect
         // The timer's notification: wait until the shell has opened the timer's profile (it consumes the action itself when the
         // timer is gone or belongs to the other carnet).
         if ((action == QuickAction.NURSING || action == QuickAction.NURSING_DONE) && nursing == null) return@LaunchedEffect
