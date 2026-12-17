@@ -318,3 +318,11 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Modifier la couche : les photos déjà gardées s'affichent en vignettes grises, un toucher en ouvre une, la croix la retire à l'enregistrement (rien n'est retiré si on ferme sans enregistrer).
 - [ ] Liste Couches : un bouton image en fin de ligne ouvre la première photo.
 - [ ] Appareil photo refusé : le message invite à l'autoriser ou à choisir une image ; « Choisir une image » marche sans l'autorisation.
+
+## Widgets sur une ligne et tout-en-un redessiné (17 décembre, règle 27)
+À vérifier sur l'APK release (minifié), pas sur le debug.
+- [ ] Humeur, Accès rapide et Bébé, ajoutés depuis le sélecteur : chacun occupe une seule ligne de l'écran d'accueil ; un widget déjà posé sur deux lignes garde sa taille, mais se redimensionne maintenant à une ligne (appui long, poignées).
+- [ ] Humeur : un visage touché affiche sur la même ligne « Bien · 14:32 », « Détails » (ouvre le carnet sur la note) et « Changer » (remet les visages) ; sous 340 dp de large, sans « Détails » : le visage et le texte ouvrent la note.
+- [ ] Accès rapide et Bébé : libellés sous les pastilles ; réduits sous 68 dp de haut, les pastilles restent seules.
+- [ ] Tout-en-un 4 × 2 : bandeau vert sapin avec l'heure en grand et « Pris » blanc pour une prise à noter ; bandeau clair sans « Pris » pour une prise à venir ; vert « Tout est noté » ensuite ; bandeau gris sans rappel. Les cinq visages et les quatre accès légendés tiennent sans être coupés.
+- [ ] Les aperçus du sélecteur montrent les nouveaux dessins, en thème clair et sombre.

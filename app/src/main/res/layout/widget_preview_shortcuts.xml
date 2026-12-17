@@ -5,29 +5,29 @@
     xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint,HardcodedText"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/wp_card"
-    android:paddingStart="16dp" android:paddingTop="8dp" android:paddingEnd="16dp" android:paddingBottom="8dp">
+    android:paddingStart="12dp" android:paddingEnd="12dp">
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
-        <FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/wp_disc">
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center" android:src="@drawable/ic_w_measure" android:tint="@color/wp_on_container" android:importantForAccessibility="no" />
-    </FrameLayout>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Mesure" android:textColor="@color/wp_ink" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+        <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/wp_measure">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/ic_w_measure" android:tint="#FFFFFFFF" android:importantForAccessibility="no" />
+        </FrameLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Mesure" android:textColor="@color/wp_ink" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
     </LinearLayout>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
-        <FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/wp_disc">
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center" android:src="@drawable/ic_w_pill" android:tint="@color/wp_on_container" android:importantForAccessibility="no" />
-    </FrameLayout>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Prise" android:textColor="@color/wp_ink" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+        <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/wp_intake">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/ic_w_pill" android:tint="#FFFFFFFF" android:importantForAccessibility="no" />
+        </FrameLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Prise" android:textColor="@color/wp_ink" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
     </LinearLayout>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
-        <FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/wp_disc">
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center" android:src="@drawable/ic_w_document" android:tint="@color/wp_on_container" android:importantForAccessibility="no" />
-    </FrameLayout>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Document" android:textColor="@color/wp_ink" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+        <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/wp_document">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/ic_w_document" android:tint="#FFFFFFFF" android:importantForAccessibility="no" />
+        </FrameLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Document" android:textColor="@color/wp_ink" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
     </LinearLayout>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
-        <FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/wp_disc">
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center" android:src="@drawable/ic_w_search" android:tint="@color/wp_on_container" android:importantForAccessibility="no" />
-    </FrameLayout>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Rechercher" android:textColor="@color/wp_ink" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+        <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/wp_search">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/ic_w_search" android:tint="@color/wp_search_ink" android:importantForAccessibility="no" />
+        </FrameLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Rechercher" android:textColor="@color/wp_ink" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
     </LinearLayout>
 </LinearLayout>

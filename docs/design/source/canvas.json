@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 9030,
+   "h": 9060,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -362,7 +362,7 @@
    "x": 2820,
    "y": 0,
    "w": 390,
-   "h": 2719,
+   "h": 4782,
    "title": "Widgets et raccourcis",
    "is_interactive": true,
    "radius": 28,
@@ -2156,6 +2156,15 @@
    "size": "m",
    "page": "accueil",
    "text": "16 déc. 2026, revue complète de l'app (point B9). Un seul PDF illisible faisait échouer toute la sauvegarde, à chaque essai.\n\nL'erreur nomme le document et l'élément qui le porte (il ouvre sa page), et l'action principale devient « Sauvegarder sans ce document ». La sauvegarde garde alors la trace du document manquant. « Réessayer » reste.\n\nChoix du designer, à confirmer : pas de case à cocher durable, le choix se refait à chaque sauvegarde tant que le fichier n'est pas remplacé."
+  },
+  "n-widgets-2": {
+   "x": 3750,
+   "y": 1280,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "accueil",
+   "text": "17 déc. 2026, retour du mainteneur : Humeur, Bébé et Accès rapide prenaient deux lignes de l'écran d'accueil, et le tout-en-un était mal dessiné. Les trois petits widgets sont redessinés pour une seule ligne (72 dp : plus de titre, pastilles de 40, visages de 48 ; l'humeur notée tient sur la même ligne). Le tout-en-un devient : un bandeau vert sapin pour la prise à noter (heure en grand, « Pris » en blanc), qui s'éclaircit pour une prise à venir et passe au vert « fait » quand tout est noté ; les cinq visages ; quatre accès légendés aux couleurs de l'Ajouter (Mesure, Prise, Document, Chercher). Prises du jour ne change pas."
   }
  },
  "designSystems": []
