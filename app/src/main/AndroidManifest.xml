@@ -71,6 +71,7 @@
         <receiver android:name=".nursing.NursingReceiver" android:exported="false" />
         <receiver android:name=".reminders.StockAlertReceiver" android:exported="false" />
         <receiver android:name=".reminders.VaccineAlertReceiver" android:exported="false" />
+        <receiver android:name=".widget.WidgetMidnightReceiver" android:exported="false" />
         <receiver android:name=".reminders.ReminderBootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.TIME_SET" /></intent-filter>

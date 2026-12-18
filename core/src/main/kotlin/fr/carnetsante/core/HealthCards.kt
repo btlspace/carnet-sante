@@ -194,6 +194,25 @@ object HealthCards {
 
     // ---- Import ----
 
+    /** Deepest nesting of objects and arrays read from a QR code: a real card stays under 15; a crafted one would overflow the stack. */
+    const val MAX_DEPTH = 64
+
+    /** The deepest nesting of `{` and `[` in the JSON text [json], strings skipped; stops counting once past [limit]. */
+    fun depth(json: String, limit: Int = MAX_DEPTH): Int {
+        var depth = 0; var deepest = 0; var inString = false; var escaped = false
+        for (c in json) {
+            if (inString) { if (escaped) escaped = false else if (c == '\\') escaped = true else if (c == '"') inString = false; continue }
+            when (c) {
+                '"' -> inString = true
+                '{', '[' -> { depth++; if (depth > deepest) { deepest = depth; if (deepest > limit) return deepest } }
+                '}', ']' -> depth--
+            }
+        }
+        return deepest
+    }
+
+    private fun shallow(json: String): String { require(depth(json) <= MAX_DEPTH) { "Ce QR code est mal formé : il ne peut pas être lu." }; return json }
+
     /** Reads the text of a scanned QR code; throws [IllegalArgumentException] with a message for the user. */
     fun read(text: String): ScannedQr {
         val t = text.trim()
@@ -202,6 +221,7 @@ object HealthCards {
             t.contains("shlink:/") -> throw IllegalArgumentException("Ce QR code est un lien SMART Health Link : il faut télécharger les données sur Internet, ce que Carnet santé ne fait pas. Demandez un QR code SMART Health Card ou un fichier FHIR.")
             t.startsWith("HC1:") -> throw IllegalArgumentException("Ce QR code est un certificat COVID numérique de l'UE, qui n'est pas au format FHIR. Il ne peut pas être importé.")
             t.startsWith("{") -> {
+                shallow(t)
                 val root = runCatching { json.parseToJsonElement(t) as? JsonObject }.getOrNull()
                 require(root != null && root.text("resourceType").isNotEmpty()) { "Ce QR code ne contient pas de données FHIR." }
                 ScannedQr(null, if (root.text("resourceType") == "Bundle") withLastingKeys(root).toString() else t)
@@ -221,11 +241,12 @@ object HealthCards {
     fun card(jws: String): ScannedQr {
         val parts = jws.split('.')
         require(parts.size == 3) { "QR code SMART Health Card abîmé." }
-        val header = runCatching { json.parseToJsonElement(String(unb64.decode(parts[0]))).jsonObject }.getOrNull()
+        val header = runCatching { json.parseToJsonElement(String(unb64.decode(parts[0])).takeIf { depth(it) <= MAX_DEPTH }!!).jsonObject }.getOrNull()
         require(header != null) { "QR code SMART Health Card abîmé." }
         val raw = runCatching { unb64.decode(parts[1]) }.getOrElse { throw IllegalArgumentException("QR code SMART Health Card abîmé.") }
         val payloadBytes = if (header.text("zip") == "DEF") inflate(raw) else raw
-        val payload = runCatching { json.parseToJsonElement(String(payloadBytes)).jsonObject }.getOrElse { throw IllegalArgumentException("Contenu du QR code illisible.") }
+        val payloadText = shallow(String(payloadBytes))
+        val payload = runCatching { json.parseToJsonElement(payloadText).jsonObject }.getOrElse { throw IllegalArgumentException("Contenu du QR code illisible.") }
         val vc = payload.obj("vc")
         val types = vc.array("type").mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         require(CARD_TYPE in types) { "Ce QR code n'est pas une SMART Health Card." }

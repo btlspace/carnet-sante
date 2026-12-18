@@ -5,10 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -129,15 +129,15 @@ internal object BabyPagesData {
     var adding by rememberDraft { mutableStateOf(false) }
     var detailId by rememberDraft { mutableStateOf<String?>(null) }
     var editing by rememberDraft { mutableStateOf<Entry?>(null) }
-    FullScreenDialog(if (meals) "Repas" else "Couches", onBack, back = true, scroll = false,
-        actions = { IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, if (meals) "Noter un repas" else "Noter une couche") } }) {
+    // Rule 14: no « + » in the bar; the list's « Ajouter » button opens the form directly.
+    val listState = rememberLazyListState()
+    FullScreenDialog(if (meals) "Repas" else "Couches", onBack, back = true, scroll = false) { Box(Modifier.fillMaxWidth().weight(1f)) {
         if (allDays.isEmpty()) {
             EmptyState(if (meals) "Aucun repas noté" else "Aucune couche notée",
                 if (meals) "Les tétées et les biberons s'afficheront ici, jour par jour." else "Les couches s'afficheront ici, jour par jour.")
-            return@FullScreenDialog
-        }
+        } else {
         val ink = category.tone().content
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
             item("period") { PeriodBar(period, anchor, today, onPeriod = { period = it }, onAnchor = { anchor = it }) }
             if (stats.facts.isEmpty()) item("none") {
                 Text(if (meals) "Aucun repas noté sur cette période." else "Aucune couche notée sur cette période.", style = MaterialTheme.typography.bodyMedium,
@@ -166,7 +166,9 @@ internal object BabyPagesData {
                 }
             }
         }
-    }
+        }
+        HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
+    } }
     if (adding) VaultBabyForm(null, category, profileId, ui, vm, onClose = { adding = false })
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry ->
         EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications)

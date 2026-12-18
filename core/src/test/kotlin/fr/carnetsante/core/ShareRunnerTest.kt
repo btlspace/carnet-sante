@@ -105,6 +105,16 @@ class ShareRunnerTest {
         assertTrue(a.shares.getValue("a").status.namePublished && b.shares.getValue("a").status.namePublished)
     }
 
+    @Test fun aDeletedShareFolderIsAnErrorAndNothingIsSent() {
+        val (a, _, runners) = pair()
+        store.files.clear()
+        a.add("e1")
+        val status = runners.first.sync("a")
+        assertTrue("introuvable" in status.error, status.error)
+        assertTrue(store.files.isEmpty(), "the space is not started again with this phone's data only")
+        assertEquals(1, a.shares.getValue("a").meta.pending.map { it.row }.distinct().size.coerceAtMost(1), "the edit stays to send")
+    }
+
     @Test fun syncExchangesWritesBothWays() {
         val (a, b, runners) = pair()
         val (ra, rb) = runners

@@ -350,4 +350,15 @@ class HealthCardsTest {
         val body = int(raw.copyOfRange(0, 32)) + int(raw.copyOfRange(32, 64))
         return byteArrayOf(0x30, body.size.toByte()) + body
     }
+    @Test fun aDeeplyNestedQrCodeIsRefusedWithAMessage() {
+        val deep = "{\"resourceType\":\"Bundle\",\"entry\":" + "[".repeat(100_000) + "]".repeat(100_000) + "}"
+        assertTrue("mal formé" in assertFailsWith<IllegalArgumentException> { HealthCards.read(deep) }.message!!)
+        // Inside a signed card too.
+        var nested: kotlinx.serialization.json.JsonElement = kotlinx.serialization.json.JsonPrimitive(1)
+        repeat(100) { nested = kotlinx.serialization.json.JsonArray(listOf(nested)) }
+        val bundle = kotlinx.serialization.json.buildJsonObject { put("resourceType", kotlinx.serialization.json.JsonPrimitive("Bundle")); put("entry", nested) }
+        assertTrue("mal formé" in assertFailsWith<IllegalArgumentException> { HealthCards.read(HealthCards.qrText(HealthCards.jws(bundle, pub, 0, ::sign))) }.message!!)
+        // Brackets inside strings do not count; a real card is far from the limit.
+        assertEquals(2, HealthCards.depth("""{"a":["[[[{{{"]}"""))
+    }
 }

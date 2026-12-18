@@ -36,6 +36,7 @@ import fr.carnetsante.reminders.ReminderReceiver
 import fr.carnetsante.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : FragmentActivity() {
     private val vm: CarnetViewModel by viewModels()
@@ -64,6 +65,16 @@ class MainActivity : FragmentActivity() {
     // Background lock: a grace period instead of locking on every onStop (file picker, app switch, rotation).
     private val lockHandler = Handler(Looper.getMainLooper())
     private val lockRunnable = Runnable { lockNow() }
+    /**
+     * The same delay counted while the phone sleeps: a [Handler] delay stops with the CPU, so the key would stay in memory
+     * long past the delay chosen. An alarm on the elapsed time since boot wakes the app to lock (at the latest at the next
+     * window Android allows when the phone is idle).
+     */
+    private val lockAlarm = android.app.AlarmManager.OnAlarmListener { lockNow() }
+    private fun cancelLockTimers() {
+        lockHandler.removeCallbacks(lockRunnable)
+        getSystemService(android.app.AlarmManager::class.java)?.cancel(lockAlarm)
+    }
     private var backgroundAt = 0L
     private var graceMillis = 0L
     private var systemFlow = false
@@ -151,14 +162,22 @@ class MainActivity : FragmentActivity() {
         if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             vm.message("Configurez un code de verrouillage Android ou une biométrie forte dans les réglages du téléphone."); return
         }
-        try { vm.keys.prepare() } catch (e: Exception) {
-            // Android erased the key with the lock screen (B3): the lock screen turns into « clé du carnet effacée ».
-            if (fr.carnetsante.storage.VaultKeyLost.among(e)) vm.keyLostFound()
-            else vm.message("La clé du coffre est indisponible. Une sauvegarde chiffrée sera nécessaire pour une restauration sur une installation neuve.")
-            return
+        authenticating = true
+        // C7: the Keystore key may be created here (slow with a secure chip): off the main thread, then the prompt on it.
+        lifecycleScope.launch {
+            val failure = withContext(Dispatchers.IO) { try { vm.keys.prepare(); null } catch (e: Exception) { e } }
+            if (failure != null) {
+                authenticating = false
+                // Android erased the key with the lock screen (B3): the lock screen turns into « clé du carnet effacée ».
+                if (fr.carnetsante.storage.VaultKeyLost.among(failure)) vm.keyLostFound()
+                else vm.message("La clé du coffre est indisponible. Une sauvegarde chiffrée sera nécessaire pour une restauration sur une installation neuve.")
+                return@launch
+            }
+            // Left meanwhile: asked again on return.
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { authenticating = false; promptOnReturn = true; return@launch }
+            rejected = false
+            prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Ouvrir Carnet Santé").setSubtitle("Déverrouiller votre coffre familial").setAllowedAuthenticators(authenticators).build())
         }
-        authenticating = true; rejected = false
-        prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Ouvrir Carnet Santé").setSubtitle("Déverrouiller votre coffre familial").setAllowedAuthenticators(authenticators).build())
     }
     /**
      * A PDF picked for a record goes to the open form ("attach") or straight to the stored record ("attach:<entryId>");
@@ -193,10 +212,12 @@ class MainActivity : FragmentActivity() {
     }
     /** A widget button or an app shortcut: its form opens once the vault is open. */
     private fun handleQuick(intent: Intent?) {
-        val action = QuickAction.of(intent) ?: return
+        val timers = fr.carnetsante.nursing.NursingTimers
+        // « Terminer » comes only from the notification, which carries the timer's token; sent by another app, it opens the timer's profile.
+        val action = QuickAction.of(intent)?.let { if (it == QuickAction.NURSING_DONE && !timers.trusted(this, intent?.getStringExtra(timers.EXTRA_TOKEN))) QuickAction.NURSING else it } ?: return
         // « Terminer » from the notification stops the timer at once, before the unlock: the time spent unlocking is not counted,
         // and an unlock given up leaves it stopped, its end time kept.
-        if (action == QuickAction.NURSING_DONE) fr.carnetsante.nursing.NursingTimers.finish(this)
+        if (action == QuickAction.NURSING_DONE) timers.finish(this)
         vm.openQuick(action, intent?.getStringExtra(EXTRA_ENTRY).orEmpty())
     }
     private fun openNotificationSettings() {
@@ -213,7 +234,7 @@ class MainActivity : FragmentActivity() {
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("requestedType", requestedType); outState.putString("requestedProfile", requestedProfile); super.onSaveInstanceState(outState) }
     override fun onStart() {
         // Checked before super.onStart(), which delivers pending picker results to the view model.
-        lockHandler.removeCallbacks(lockRunnable)
+        cancelLockTimers()
         if (LockPolicy.expired(backgroundAt, SystemClock.elapsedRealtime(), graceMillis)) lockNow()
         backgroundAt = 0L; systemFlow = false
         super.onStart()
@@ -229,20 +250,24 @@ class MainActivity : FragmentActivity() {
         val grace = if (isChangingConfigurations) null else LockPolicy.onBackground(vm.ui.value.unlocked, vm.opening, vm.lockSettings.delaySeconds.value, systemFlow)
         if (grace != null) {
             backgroundAt = SystemClock.elapsedRealtime(); graceMillis = grace
-            if (graceMillis == 0L) lockNow() else lockHandler.postDelayed(lockRunnable, graceMillis)
+            if (graceMillis == 0L) lockNow() else {
+                lockHandler.postDelayed(lockRunnable, graceMillis)
+                getSystemService(android.app.AlarmManager::class.java)?.set(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    backgroundAt + graceMillis, "carnet-verrouillage", lockAlarm, lockHandler)
+            }
         }
         // Rule 50: no scheduled profile sync while the app is not in front.
         if (!isChangingConfigurations) vm.stopped()
         super.onStop()
     }
     override fun onDestroy() {
-        lockHandler.removeCallbacks(lockRunnable)
+        cancelLockTimers()
         if (isFinishing) vm.lock()
         super.onDestroy()
     }
     private companion object { const val NOTIFICATIONS_ASKED = "notifications_asked" }
     private fun lockNow() {
-        lockHandler.removeCallbacks(lockRunnable)
+        cancelLockTimers()
         // Also cancels an unlock still opening the vault.
         if (vm.ui.value.unlocked || vm.opening) { vm.lock(); promptOnReturn = true }
     }

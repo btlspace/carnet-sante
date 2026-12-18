@@ -46,6 +46,8 @@ class ShareRunner(
         private const val NOTHING_THERE = "Aucun partage de ce profil dans ce stockage : vérifiez l'adresse ou le dossier ; avec une application de " +
             "synchronisation, attendez qu'elle ait copié les fichiers, puis réessayez."
         private const val OTHER_STORAGE = "Choisissez un stockage du même type que celui du partage."
+        private const val FOLDER_GONE = "Le dossier du partage est introuvable sur le stockage : il a peut-être été supprimé ou déplacé. " +
+            "Rien n'a été envoyé et votre carnet est intact. Vérifiez le stockage, ou quittez puis partagez à nouveau ce profil."
         private const val CHECKPOINT = "instantane"
         private val DEVICE_ID = Regex("[0-9a-f]{16}")
 
@@ -214,15 +216,19 @@ class ShareRunner(
         val key = first.share.keyBytes()
         val transport = interruptible(transportFor(first.share.target, first.share.meta.space))
         val engine = ShareEngine(transport, key, first.share.status.checkedPieces)
-        push(profileId, engine, first)
-
         val own = first.share.meta
         var published = first.share.status.namePublished
+        // This phone's name, once published, stays in the space: gone, the folder was deleted or moved. Said before
+        // anything is sent, which would quietly start the space again with this phone's data only.
+        val listed = transport.list(NAMES)
+        if (published && NAMES + own.device !in listed) throw IOException(FOLDER_GONE)
+        push(profileId, engine, first)
+
         if (!published) {
             own.devices[own.device]?.let { transport.put(NAMES + own.device, ShareLocal.sealName(key, own.space, own.device, it), overwrite = true) }
             published = true
         }
-        val names = readNames(transport, key, own)
+        val names = readNames(transport, key, own, listed)
 
         repeat(ATTEMPTS) {
             val view = view(profileId)
@@ -270,9 +276,9 @@ class ShareRunner(
      * The names the other devices published in `appareils/`, every one read again at each sync so that a rename reaches the phones
      * that already know the device (one small GET per device); this phone's own name and a name that does not open are skipped.
      */
-    private fun readNames(transport: ShareTransport, key: ByteArray, meta: ShareMeta): Map<String, String> {
+    private fun readNames(transport: ShareTransport, key: ByteArray, meta: ShareMeta, listed: List<String>): Map<String, String> {
         val names = LinkedHashMap<String, String>()
-        for (path in transport.list(NAMES)) {
+        for (path in listed) {
             val device = path.removePrefix(NAMES)
             if (!DEVICE_ID.matches(device) || device == meta.device) continue
             val bytes = transport.get(path) ?: continue

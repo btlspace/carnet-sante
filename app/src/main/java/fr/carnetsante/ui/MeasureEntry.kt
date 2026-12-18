@@ -10,7 +10,11 @@ import fr.carnetsante.core.measures
  */
 object MeasureEntry {
     /** The lowest value accepted by hand for each type, in the unit it is stored in; the highest is the type's `max`. */
-    private val lowest = mapOf("BloodPressure" to 40.0, "HeartRate" to 20.0, "BloodGlucose" to 10.0, "OxygenSaturation" to 50.0, "BodyTemperature" to 25.0)
+    private val lowest = mapOf("BloodPressure" to 40.0, "HeartRate" to 20.0, "BloodGlucose" to 10.0, "OxygenSaturation" to 50.0, "BodyTemperature" to 25.0,
+        // A newborn, even premature, or a small animal: « 1,75 » typed in metres for a height is not taken for 1,75 cm.
+        "Height" to 20.0, "HeadCircumference" to 15.0, "Weight" to 0.01)
+    /** An animal's height may be a few centimetres (a cat at the withers is 25, a hamster 5). */
+    private const val ANIMAL_HEIGHT = 2.0
     private const val LOWEST_DIASTOLIC = 20.0
     /** Below this, a blood pressure was typed in cmHg. */
     private const val CMHG_BELOW = 31.0
@@ -40,16 +44,23 @@ object MeasureEntry {
         return HealthData.number(MeasureUnits.shown(type, v), maxOf(MeasureUnits.decimals(type) ?: 0, 1))
     }
 
-    /** What is wrong with the values typed, in words that say the limits; null when they can be saved. */
-    /** The lightest weight accepted for an adult person; children and animals have none. */
+    /** The lightest weight accepted for an adult person; children and animals have a floor of 10 g only. */
     const val ADULT_WEIGHT = 20.0
 
-    fun check(type: String, value: String, second: String, adult: Boolean = false): String? {
+    /** A few minutes of slack: a measure taken now and saved a minute later, on a phone whose clock runs a little behind. */
+    private const val AHEAD_MINUTES = 5L
+
+    /** What is wrong with the time of a measure taken by hand: one later than now is refused (rule 48: said under the time). */
+    fun checkWhen(at: java.time.LocalDateTime, now: java.time.LocalDateTime): String? =
+        if (at.isAfter(now.plusMinutes(AHEAD_MINUTES))) "Cette heure n'est pas encore passée : indiquez l'heure de la mesure." else null
+
+    /** What is wrong with the values typed, in words that say the limits; null when they can be saved. */
+    fun check(type: String, value: String, second: String, adult: Boolean = false, animal: Boolean = false): String? {
         val m = measures.firstOrNull { it.type == type } ?: return null
         if (value.isBlank()) return if (type == "BloodPressure") "Indiquez les deux valeurs de la tension." else "Indiquez une valeur."
         val (a, b) = normalized(type, value, second)
         val v = number(a) ?: return "Valeur numérique attendue (par exemple ${example(type)})."
-        val low = lowest[type]
+        val low = if (type == "Height" && animal) ANIMAL_HEIGHT else lowest[type]
         if (type == "BloodPressure") {
             val d = number(b) ?: return if (b.isBlank()) "Il manque le second chiffre, par exemple 80." else "Le second chiffre doit être un nombre, par exemple 80."
             if (v < low!! || v > m.max || d < LOWEST_DIASTOLIC || d > m.max) return "Tension attendue en ${MeasureUnits.pressure.label}, par exemple ${MeasureUnits.pressure.example}."
