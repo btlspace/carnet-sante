@@ -99,8 +99,12 @@ object NursingTimers {
     fun expire(context: Context) {
         val running = current(context) ?: return
         val now = System.currentTimeMillis()
-        if (!running.timer.paused && running.timer.expired(now)) write(context, running.copy(timer = running.timer.pause(now)))
+        // Stopped as « Terminer » would: the meal ends when the limit was reached, not when it is saved hours later.
+        if (!running.timer.paused && running.timer.expired(now)) write(context, running.copy(timer = running.timer.pause(now), finishedAt = running.timer.endedAt(now)))
     }
+
+    /** Shows the notification of the timer again (after a restart), read and posted under the lock of [write]: never a stale one. */
+    @Synchronized fun refreshNotification(context: Context) { NursingNotification.update(context, current(context)) }
 
     /** The extra of the notification's « Terminer »: only an intent that carries [token] may stop the timer before the unlock. */
     const val EXTRA_TOKEN = "fr.carnetsante.nursing.TOKEN"

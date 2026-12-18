@@ -14,6 +14,6 @@ object Alarms {
         VaccineAlerts.apply(context)
         // The widgets' day changes at midnight; a breastfeeding timed before a restart gets its notification back.
         fr.carnetsante.widget.MidnightRefresh.schedule(context)
-        fr.carnetsante.nursing.NursingNotification.update(context, fr.carnetsante.nursing.NursingTimers.current(context))
+        fr.carnetsante.nursing.NursingTimers.refreshNotification(context)
     }
 }

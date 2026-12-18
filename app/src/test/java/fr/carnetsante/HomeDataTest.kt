@@ -24,8 +24,9 @@ class HomeDataTest {
     private fun treatment(title: String, profile: String = "p1", times: String = "08:00,20:00", reminder: String = "on") =
         Clinical.create(profile, ClinicalInput(Category.TREATMENT, title, "2026-11-01",
             details = mapOf("status" to "active", "dose" to "1 comprimé", "times" to times, "reminder" to reminder)))
+    // Counted at 7:00 before the day's two intakes: 6 - 2 that day - 2 the next = 2 left, low but not empty.
     private fun lowStock(title: String) = DirectoryItem(kind = DirectoryKind.MEDICATION, name = title, profileId = "p1", form = "comprimé",
-        stock = listOf(StockEvent(date = "2026-12-01T07:00:00+01:00", quantity = 4.0)))
+        stock = listOf(StockEvent(date = "2026-12-01T07:00:00+01:00", quantity = 6.0)))
     private fun report(date: String) = Clinical.create("p1", ClinicalInput(Category.LAB, "Bilan", date, results = listOf(ResultInput("TSH", "9", "mUI/L", high = "5"))))
     private fun booster() = Clinical.create("p1", ClinicalInput(Category.VACCINE, "Tétanos", "2016-01-10", details = mapOf("nextDose" to "2026-06-01")))
     private fun measure(type: String, at: String, value: String, second: String = "") =

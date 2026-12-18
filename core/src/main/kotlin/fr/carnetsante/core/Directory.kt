@@ -263,7 +263,7 @@ object Directory {
         fun number(value: String) = value.toDoubleOrNull() ?: Vocabulary.key(value).let { words[it] }
         val n = "(\\d+(?:\\.\\d+)?|une?|deux|trois|quatre|cinq|six)"
         Regex("$n jours? sur $n").find(text)?.let { m -> val a = number(m.groupValues[1]); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else (a / b).coerceAtMost(1.0) }
-        Regex("$n fois tous les $n jours").find(text)?.let { m -> val a = number(m.groupValues[1]); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else (a / b).coerceAtMost(1.0) }
+        // "2 fois tous les 3 jours": the times listed are those of the intake day, one day in three.
         Regex("tous les $n jours").find(text)?.let { m -> val b = number(m.groupValues[1]); return if (b == null || b == 0.0) null else (1 / b).coerceAtMost(1.0) }
         Regex("$n fois (?:par|chaque) (semaine|mois)\\b").find(text)?.let { m -> val a = number(m.groupValues[1]) ?: return null; return (a / if (m.groupValues[2] == "mois") 30.0 else 7.0).coerceAtMost(1.0) }
         Regex("\\b(?:par|chaque|toutes les|tous les) (semaine|mois)\\b|\\bhebdomadaire\\b").find(text)?.let { m -> return if (m.groupValues[1] == "mois") 1 / 30.0 else 1 / 7.0 }

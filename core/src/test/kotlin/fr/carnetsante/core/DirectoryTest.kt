@@ -207,6 +207,7 @@ class DirectoryTest {
         // With times of intake: two a day, one day in two.
         val t = record(Category.TREATMENT, "Prednisone", date = "2026-11-01", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "1 jour sur 2", "times" to "08:00,20:00"))
         assertEquals(1.0, Directory.treatmentPerDay(t))
+        assertEquals(1 / 3.0, Directory.dayShare("2 fois tous les 3 jours"))
     }
 
     @Test fun theCountsOwnDayCountsTheTimesAfterTheCount() {
