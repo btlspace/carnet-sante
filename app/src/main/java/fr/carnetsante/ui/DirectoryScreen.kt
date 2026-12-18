@@ -485,35 +485,37 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
     var route by rememberDraft { mutableStateOf(prior?.route?.ifBlank { null } ?: card?.takeIf { it.kind == DirectoryKind.MEDICATION }?.let(MedicationPage::route).orEmpty()) }
     var alertDays by rememberDraft { mutableStateOf((prior?.alertDays ?: Directory.DEFAULT_ALERT_DAYS).toString()) }
     var notes by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
-    var error by rememberDraft { mutableStateOf("") }
+    // Rule 48: each error under its field, keyed by the field it concerns.
+    var errors by rememberDraft { mutableStateOf(emptyMap<String, String>()) }
+    fun errorOf(field: String) = errors[field].orEmpty()
+    fun fix(field: String) { if (field in errors) errors = errors - field }
     val names = LocalDirectoryNames.current
     fun save() {
-        if (name.isBlank()) { error = "Indiquez un nom."; return }
+        if (name.isBlank()) { errors = mapOf("name" to "Indiquez un nom."); return }
         val days = alertDays.trim().toIntOrNull()
-        if (kind == DirectoryKind.MEDICATION && (days == null || days !in 0..365)) { error = "Alerte : un nombre de jours entre 0 et 365."; return }
+        if (kind == DirectoryKind.MEDICATION && (days == null || days !in 0..365)) { errors = mapOf("alert" to "Indiquez un nombre de jours entre 0 et 365."); return }
         // The same rule as Directory.validate, said here so that the form stays open with what was typed: people and animals ([animal]) each have their own cards.
         val mine = (listOf(name) + prior?.aliases.orEmpty()).map { Directory.key(it) }.filter { it.isNotEmpty() }.toSet()
         val twin = existing.firstOrNull { other ->
             other.id != prior?.id && (if (kind == DirectoryKind.MEDICATION) other.kind == DirectoryKind.MEDICATION && other.profileId == profileId
             else other.kind != DirectoryKind.MEDICATION && other.animal == animal) && Directory.keys(other).any { it in mine }
         }
-        if (twin != null) { error = "Une fiche porte déjà ce nom : ${twin.name}. Changez le nom, ou complétez cette fiche-là."; return }
+        if (twin != null) { errors = mapOf("name" to "Une fiche porte déjà ce nom : ${twin.name}. Changez le nom, ou complétez cette fiche-là."); return }
         if (kind != DirectoryKind.MEDICATION && phone.isNotBlank() && (phone.any { !it.isDigit() && it !in " .-+()" } || phone.count { it.isDigit() } < 3)) {
-            error = "Téléphone : des chiffres seulement, par exemple 01 23 45 67 89."; return
+            errors = mapOf("phone" to "Des chiffres seulement, par exemple 01 23 45 67 89."); return
         }
-        if (email.isNotBlank() && !email.trim().matches(Regex("[^@\\s]+@[^@\\s]+"))) { error = "Adresse e-mail invalide."; return }
-        val link = if (kind == DirectoryKind.MEDICATION || website.isBlank()) "" else Directory.webLink(website) ?: run { error = "Lien invalide : collez l'adresse de la page, par exemple doctolib.fr/…"; return }
+        if (email.isNotBlank() && !email.trim().matches(Regex("[^@\\s]+@[^@\\s]+"))) { errors = mapOf("email" to "Cette adresse e-mail n'est pas complète, par exemple nom@exemple.fr."); return }
+        val link = if (kind == DirectoryKind.MEDICATION || website.isBlank()) "" else Directory.webLink(website) ?: run { errors = mapOf("website" to "Ce lien ne s'ouvre pas : collez l'adresse de la page, par exemple doctolib.fr/…"); return }
         val base = prior ?: DirectoryItem(kind = kind, name = name, profileId = profileId, animal = card?.animal ?: false)
         onSave(base.copy(kind = kind, name = name.trim(), specialty = specialty, organization = organization, organizationType = organizationType, phone = phone, email = email,
             address = address, website = if (kind == DirectoryKind.MEDICATION) base.website else link, form = form, route = if (kind == DirectoryKind.MEDICATION) route.trim() else base.route, alertDays = days ?: base.alertDays, notes = notes), card?.name.orEmpty())
     }
     FullScreenDialog(if (card == null) "Nouvelle fiche" else "Compléter la fiche", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
-        if (error.isNotEmpty()) Notice(error, error = true)
         // Rule 41 (mockup board SaisieSoignant): Soignant or Établissement as two illustrated tiles.
         if (kind != DirectoryKind.MEDICATION) ChoiceTiles(FormTiles.practitionerKinds, if (kind == DirectoryKind.ORGANIZATION) "organization" else "practitioner",
             { kind = if (it == "organization") DirectoryKind.ORGANIZATION else DirectoryKind.PRACTITIONER })
-        Field(when (kind) { DirectoryKind.PRACTITIONER -> "Nom (par exemple Dr Martin)"; DirectoryKind.ORGANIZATION -> "Nom de l'établissement"; DirectoryKind.MEDICATION -> "Nom, tel qu'écrit sur la boîte" },
-            name, { name = it; error = "" }, supporting = if (card != null && prior?.name != name.trim() && card.name != name.trim()) "L'ancien nom reste reconnu dans vos saisies." else null)
+        ErrorField(when (kind) { DirectoryKind.PRACTITIONER -> "Nom (par exemple Dr Martin)"; DirectoryKind.ORGANIZATION -> "Nom de l'établissement"; DirectoryKind.MEDICATION -> "Nom, tel qu'écrit sur la boîte" },
+            name, { name = it; fix("name") }, errorOf("name"), supporting = if (card != null && prior?.name != name.trim() && card.name != name.trim()) "L'ancien nom reste reconnu dans vos saisies." else null)
         when (kind) {
             DirectoryKind.PRACTITIONER -> {
                 SuggestField("Spécialité", specialty, { specialty = it }, Vocabulary.specialties.map { it.label })
@@ -523,15 +525,15 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
             DirectoryKind.MEDICATION -> {
                 ChoiceField("Forme", form, listOf("" to "Non précisée") + Directory.forms.map { it.code to it.label }) { form = it }
                 SuggestField("Voie", route, { route = it }, Vocabulary.routes.map { it.label })
-                Field("Alerte de stock (jours restants)", alertDays, { alertDays = it.filter(Char::isDigit).take(3); error = "" }, keyboard = KeyboardType.Number,
+                ErrorField("Alerte de stock (jours restants)", alertDays, { alertDays = it.filter(Char::isDigit).take(3); fix("alert") }, errorOf("alert"), keyboard = KeyboardType.Number,
                     supporting = "Une notification discrète prévient quand le stock ne couvre plus que ces jours-là.")
             }
         }
         if (kind != DirectoryKind.MEDICATION) {
-            Field("Téléphone", phone, { phone = it; error = "" }, keyboard = KeyboardType.Phone)
-            Field("E-mail", email, { email = it; error = "" }, keyboard = KeyboardType.Email)
+            ErrorField("Téléphone", phone, { phone = it; fix("phone") }, errorOf("phone"), keyboard = KeyboardType.Phone)
+            ErrorField("E-mail", email, { email = it; fix("email") }, errorOf("email"), keyboard = KeyboardType.Email)
             Field("Adresse", address, { address = it }, 2)
-            Field("Site ou page de rendez-vous", website, { website = it; error = "" }, keyboard = KeyboardType.Uri,
+            ErrorField("Site ou page de rendez-vous", website, { website = it; fix("website") }, errorOf("website"), keyboard = KeyboardType.Uri,
                 supporting = "Collez le lien de sa page Doctolib, Maiia ou de son site. Il s'ouvre depuis la fiche.")
         }
         Field("Notes (horaires, accès, conseils…)", notes, { notes = it }, 3)

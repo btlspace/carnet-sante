@@ -70,6 +70,20 @@ class MeasureEntryTest {
         assertTrue(MeasureEntry.check("Weight", "1", "", adult = true)!!.contains("adulte"))
     }
 
+    @Test fun aHeightInMetresOrAZeroHeadIsRefused() {
+        assertTrue(MeasureEntry.check("Height", "1,75", "")!!.contains("entre 20 et 300"))
+        assertNull(MeasureEntry.check("Height", "175", "")); assertNull(MeasureEntry.check("Height", "48", ""))
+        assertNull("a hamster", MeasureEntry.check("Height", "5", "", animal = true))
+        assertNotNull(MeasureEntry.check("HeadCircumference", "3,5", "")); assertNull(MeasureEntry.check("HeadCircumference", "35", ""))
+        assertNotNull(MeasureEntry.check("Weight", "0", "")); assertNull("a hamster", MeasureEntry.check("Weight", "0,03", ""))
+    }
+
+    @Test fun aTimeLaterThanNowIsRefused() {
+        val now = java.time.LocalDateTime.of(2026, 12, 18, 10, 0)
+        assertNull(MeasureEntry.checkWhen(now.minusHours(2), now)); assertNull(MeasureEntry.checkWhen(now.plusMinutes(3), now))
+        assertNotNull(MeasureEntry.checkWhen(now.plusHours(1), now))
+    }
+
     /** Rule 48 (board SaisieMesureErreur): the error of a blood pressure names the missing number and sits under its field. */
     @Test fun pressureErrorPointsAtTheMissingNumber() {
         assertEquals("Il manque le second chiffre, par exemple 80.", MeasureEntry.check("BloodPressure", "124", ""))

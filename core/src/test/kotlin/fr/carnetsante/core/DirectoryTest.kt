@@ -91,7 +91,8 @@ class DirectoryTest {
         // A new count replaces what came before it.
         s = Directory.save(s, item.copy(stock = item.stock + StockEvent(date = "2026-12-03T09:00:00+01:00", quantity = 6.0)))
         val low = Directory.stock(Directory.cards(s, DirectoryKind.MEDICATION, "p1").single(), LocalDate.parse("2026-12-03"))!!
-        assertEquals(6.0, low.remaining); assertEquals(3, low.daysLeft); assertTrue(low.low)
+        // Counted at 9:00: the 20:00 intake of that day is planned already.
+        assertEquals(5.0, low.remaining); assertEquals(2, low.daysLeft); assertTrue(low.low)
         assertTrue(Directory.alertDays(s, LocalDate.parse("2026-12-03")).isEmpty(), "already low: shown in the app, no alarm")
     }
 
@@ -198,5 +199,28 @@ class DirectoryTest {
         assertEquals("https://doctolib.fr/martin", merged.directory.single().website, "a merge keeps the website")
         val resource = Directory.resource(saved.directory.single())!!
         assertTrue(resource.toString().contains("\"system\":\"url\""), "the FHIR export carries it")
+    }
+    @Test fun aPaceOfDaysMultipliesTheTimesOfADay() {
+        assertEquals(1.0, Directory.timesPerDay("Matin et soir, 1 jour sur 2")); assertEquals(0.5, Directory.timesPerDay("Le soir, un jour sur deux"))
+        assertEquals(2 / 3.0, Directory.timesPerDay("2 fois par jour, tous les 3 jours")); assertEquals(2 / 3.0, Directory.timesPerDay("2 fois tous les 3 jours"))
+        assertEquals(0.5, Directory.dayShare("1 jour sur 2")); assertEquals(2 / 7.0, Directory.dayShare("2 fois par semaine")); assertNull(Directory.dayShare("Matin et soir"))
+        // With times of intake: two a day, one day in two.
+        val t = record(Category.TREATMENT, "Prednisone", date = "2026-11-01", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "1 jour sur 2", "times" to "08:00,20:00"))
+        assertEquals(1.0, Directory.treatmentPerDay(t))
+        assertEquals(1 / 3.0, Directory.dayShare("2 fois tous les 3 jours"))
+    }
+
+    @Test fun theCountsOwnDayCountsTheTimesAfterTheCount() {
+        val t = record(Category.TREATMENT, "Lévothyroxine 75 µg", date = "2026-11-01", details = mapOf("status" to "active", "dose" to "1 comprimé", "frequency" to "Matin et soir", "times" to "08:00,20:00"))
+        var s = Snapshot(profiles = profiles, entries = listOf(t)).validate()
+        val name = Directory.cards(s, DirectoryKind.MEDICATION, "p1").single().name
+        s = Directory.save(s, DirectoryItem(kind = DirectoryKind.MEDICATION, name = name, profileId = "p1", form = "comprimé", stock = listOf(StockEvent(date = "2026-12-01T09:00:00+01:00", quantity = 30.0))))
+        fun on(day: String) = Directory.stock(Directory.cards(s, DirectoryKind.MEDICATION, "p1").single(), LocalDate.parse(day))!!
+        // Counted at 9:00: the 20:00 intake of that day is still to come.
+        assertEquals(29.0, on("2026-12-01").remaining)
+        assertEquals(29.0 - 2 * 2, on("2026-12-03").remaining)
+        // Noted after the count, that day counts what was noted.
+        s = s.copy(entries = s.entries + intake("2026-12-01T20:05:00+01:00", dose = "2 comprimés")).validate()
+        assertEquals(28.0, on("2026-12-01").remaining)
     }
 }

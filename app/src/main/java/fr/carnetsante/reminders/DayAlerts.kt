@@ -54,19 +54,24 @@ class DayAlerts(
         val next = synchronized(lock) { nextDay(app, now.toLocalDate()) }
         val operation = PendingIntent.getBroadcast(app, alarmCode, intent(app), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         if (next == null) { alarms.cancel(operation); return }
-        // Today's alert, once 9:00 has passed, comes a minute later.
-        val at = maxOf(ZonedDateTime.of(next, hour, now.zone), now.plusMinutes(1))
+        // Today's alert, once 9:00 has passed, comes a minute later; held back today (notifications off), it tries again tomorrow.
+        val held = synchronized(lock) { prefs(app).getString(KEY_HELD, "") } == now.toLocalDate().toString()
+        val day = if (held && !next.isAfter(now.toLocalDate())) now.toLocalDate().plusDays(1) else next
+        val at = maxOf(ZonedDateTime.of(day, hour, now.zone), now.plusMinutes(1))
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), operation)
     }
 
-    /** The alarm went off: shows the alert once for today and sets the next one. */
+    /**
+     * The alarm went off: shows the alert once for today and sets the next one. An alert that could not be shown
+     * (notifications off) is not counted as given: it is held for today and comes back from tomorrow, once allowed again.
+     */
     fun fire(context: Context) {
         val today = LocalDate.now(ZoneId.systemDefault())
-        val due = synchronized(lock) {
-            val day = nextDay(context, today)
-            if (day != null && !day.isAfter(today)) { prefs(context).edit().putString(KEY_NOTIFIED, today.toString()).commit(); true } else false
+        val due = synchronized(lock) { nextDay(context, today)?.let { !it.isAfter(today) } == true }
+        if (due) {
+            val shown = show(context)
+            synchronized(lock) { prefs(context).edit().putString(if (shown) KEY_NOTIFIED else KEY_HELD, today.toString()).commit() }
         }
-        if (due) show(context)
         apply(context)
     }
 
@@ -79,15 +84,16 @@ class DayAlerts(
         return days.filter { notified == null || it.isAfter(notified) }.map { maxOf(it, today) }.firstOrNull { notified == null || it.isAfter(notified) }
     }
 
-    private fun show(context: Context) {
+    /** Shows the alert; false when the app's notifications, this channel or the permission are off. */
+    private fun show(context: Context): Boolean {
         // The app's notifications and this alert's own channel: not the medication reminders' channel, which may be off alone.
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (!manager.areNotificationsEnabled()) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        if (!manager.areNotificationsEnabled()) return false
         val notificationChannel = NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_DEFAULT)
         notificationChannel.description = channelDescription
         notificationChannel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
         manager.createNotificationChannel(notificationChannel)
-        if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
@@ -99,8 +105,8 @@ class DayAlerts(
             .setContentIntent(PendingIntent.getActivity(context, openCode, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        try { NotificationManagerCompat.from(context).notify(channel, 1, notification) } catch (e: SecurityException) { /* revoked meanwhile */ }
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        return try { NotificationManagerCompat.from(context).notify(channel, 1, notification); true } catch (e: SecurityException) { false /* revoked meanwhile */ }
     }
 
     private fun intent(context: Context) = Intent(context, receiver).setAction(action).setData(Uri.parse(uri))
@@ -108,6 +114,8 @@ class DayAlerts(
     private companion object {
         const val KEY_DAYS = "days"
         const val KEY_NOTIFIED = "notified"
+        /** The day an alert due could not be shown: not tried again that day. */
+        const val KEY_HELD = "held"
     }
 }
 
