@@ -175,8 +175,6 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
     val line = tone.vivid
     val card = MaterialTheme.colorScheme.surfaceContainerLowest
     val lastValue = points.last()
-    val currentView by rememberUpdatedState(view)
-    val currentFull by rememberUpdatedState(full)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (byAge) ChartZoom.agePeriod(view) else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
@@ -193,9 +191,9 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
             }
             Canvas(Modifier.weight(1f).fillMaxHeight()
                 .semantics { contentDescription = "Courbe de $name, ${points.size} mesure${if (points.size > 1) "s" else ""}, la dernière ${HealthData.number(lastValue.value)} $unit" }
-                .chartZoomGestures({ ChartZoom.zoomed(currentView, currentFull) },
-                    { anchor, factor, pan -> view = ChartZoom.transform(currentView, currentFull, minSpan, anchor, factor, pan) },
-                    { view = currentFull })) {
+                .chartZoomGestures(measure, xMax, minSpan, zoomed = { ChartZoom.zoomed(view, full) },
+                    onTransform = { anchor, factor, pan -> view = ChartZoom.transform(view, full, minSpan, anchor, factor, pan) },
+                    onReset = { view = full })) {
                 fun x(m: Double) = ((m - view.start) / view.span * size.width).toFloat()
                 fun y(v: Double) = (size.height - (v - yMin) / (yMax - yMin) * size.height).toFloat()
                 ticks.forEach { t -> drawLine(grid, Offset(0f, y(t)), Offset(size.width, y(t)), 1f) }
@@ -239,7 +237,7 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
     }
 }
 
-/** Words under a chart at their place ([Float] from 0, left edge, to 1, right edge): the first at the edge starts there, a centred one that would spill out is left out. */
+/** Words under a chart at their place ([Float] from 0, left edge, to 1, right edge): one on an edge is aligned to it, a centred one that would spill out is left out. */
 @Composable private fun AxisMarks(marks: List<Pair<Float, String>>, modifier: Modifier = Modifier) {
     Layout({ marks.forEach { (_, words) -> Text(words, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) } }, modifier) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity)) }
@@ -248,7 +246,11 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
         layout(width, height) {
             placeables.forEachIndexed { i, p ->
                 val at = marks[i].first * width
-                val left = if (marks[i].first <= 0.001f) 0 else (at - p.width / 2f).roundToInt()
+                val left = when {
+                    marks[i].first <= 0.001f -> 0
+                    marks[i].first >= 0.999f -> width - p.width
+                    else -> (at - p.width / 2f).roundToInt()
+                }
                 if (left >= 0 && left + p.width <= width) p.place(left, 0)
             }
         }

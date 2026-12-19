@@ -29,8 +29,9 @@ object ChartZoom {
     /** [view] after a pinch of [factor] (above 1 widens what is drawn) centred at [anchor] (0 left edge, 1 right edge), then moved by [pan] of the chart's width. */
     fun transform(view: ChartView, full: ChartView, minSpan: Double, anchor: Float, factor: Float, pan: Float): ChartView {
         val span = (view.span / factor.coerceAtLeast(0.01f)).coerceIn(minOf(minSpan, full.span), full.span)
-        val pivot = view.start + anchor * view.span
-        val start = pivot - anchor * span - pan * span
+        // The point under the fingers (after their move) stays under them.
+        val pivot = view.start + (anchor - pan) * view.span
+        val start = pivot - anchor * span
         return clamp(start, span, full)
     }
 
@@ -81,8 +82,8 @@ object ChartZoom {
     /** « De la naissance à 6 semaines », « De 2 à 9 mois »: the ages a growth curve shows. */
     fun agePeriod(view: ChartView): String {
         val weeks = view.span < WEEKS_BELOW_MONTHS
-        fun n(m: Double) = (if (weeks) m / perWeek else m).roundToInt()
-        val from = n(view.start); val to = n(view.end).coerceAtLeast(from + 1)
+        fun n(m: Double) = if (weeks) m / perWeek else m
+        val from = floor(n(view.start) + 0.05).toInt(); val to = ceil(n(view.end) - 0.05).toInt().coerceAtLeast(from + 1)
         val unit = if (weeks) (if (to > 1) "semaines" else "semaine") else "mois"
         return if (from == 0) "De la naissance à $to $unit" else "De $from à $to $unit"
     }
@@ -95,9 +96,10 @@ object ChartZoom {
 
 /**
  * The gestures of a zoomable chart: two fingers pinch along the x axis; one finger drags the view sideways once it is zoomed,
- * while a vertical drag is left to the page so it keeps scrolling; a double tap calls [onReset].
+ * while a vertical drag is left to the page so it keeps scrolling; a double tap calls [onReset]. The gestures restart when
+ * one of [keys] changes: pass what the callbacks' state depends on.
  */
-fun Modifier.chartZoomGestures(zoomed: () -> Boolean, onTransform: (anchor: Float, factor: Float, pan: Float) -> Unit, onReset: () -> Unit): Modifier = pointerInput(Unit) {
+fun Modifier.chartZoomGestures(vararg keys: Any?, zoomed: () -> Boolean, onTransform: (anchor: Float, factor: Float, pan: Float) -> Unit, onReset: () -> Unit): Modifier = pointerInput(*keys) {
     var lastTapAt = 0L
     var lastTapAtPos = Offset.Zero
     awaitEachGesture {
@@ -119,7 +121,10 @@ fun Modifier.chartZoomGestures(zoomed: () -> Boolean, onTransform: (anchor: Floa
                 val pan = event.calculatePan()
                 if (factor != 1f || pan.x != 0f) onTransform((centroid.x / width).coerceIn(0f, 1f), factor, pan.x / width)
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
-            } else if (!pinched) {
+            } else if (pinched) {
+                // The finger left after a pinch neither moves the chart nor scrolls the page.
+                pressed.forEach { if (it.positionChanged()) it.consume() }
+            } else {
                 val change = pressed.first()
                 val delta = change.positionChange()
                 if (!panning) {
