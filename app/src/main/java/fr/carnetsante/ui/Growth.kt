@@ -12,7 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.Layout
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -24,7 +30,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** The measure types that have a growth curve (rule 40), and the WHO table each follows. */
@@ -127,8 +132,10 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
 }
 
 /**
- * The curve: months on the x axis (at least six), the value on the y axis; the wide zone lightly tinted, the usual one more,
- * the median dashed (when [female] is known), then the baby's line and its dots, the last one larger. A legend follows.
+ * The curve (boards Croissance and CroissanceZoom): months on the x axis (at least six), the value on the y axis; the wide zone
+ * lightly tinted, the usual one more, the median dashed (when [female] is known), then the baby's line and its dots, the last
+ * one larger; dots too close to a neighbour turn small and full so the line between them shows. A pinch widens the time,
+ * one finger moves it, a double tap or « Tout voir » shows everything again; the axes follow what is on screen.
  */
 @Composable private fun GrowthChart(points: List<GrowthPoint>, measure: GrowthMeasure, female: Boolean?, birth: LocalDate?, unit: String, tone: Tone, name: String) {
     // The axis follows the readings, even past two years; the WHO bands stop where their tables do.
@@ -137,17 +144,30 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
     val byAge = birth != null
     val xs = if (byAge) points.map { it.months } else points.indices.map { it.toDouble() }
     val xMax = if (byAge) maxMonths else (points.size - 1).coerceAtLeast(1).toDouble()
+    val full = ChartView(0.0, xMax)
+    // About two weeks on screen at most (two readings without a birth date).
+    val minSpan = if (byAge) WhoGrowth.months(14) else 2.0
+    var view by remember(measure, xMax) { mutableStateOf(full) }
+    val zoomed = ChartZoom.zoomed(view, full)
     val steps = 48
-    val band = if (female != null) (0..steps).map { i ->
-        val m = bandMonths * i / steps
+    val bandFrom = view.start.coerceAtMost(bandMonths); val bandTo = view.end.coerceAtMost(bandMonths)
+    val band = if (female != null && bandTo > bandFrom) (0..steps).map { i ->
+        val m = bandFrom + (bandTo - bandFrom) * i / steps
         m to listOf(-WhoGrowth.WIDE_Z, -WhoGrowth.USUAL_Z, 0.0, WhoGrowth.USUAL_Z, WhoGrowth.WIDE_Z).map { z -> WhoGrowth.value(measure, female, m, z) ?: 0.0 }
     } else emptyList()
-    val values = points.map { it.value } + band.flatMap { it.second }
-    val low = floor(values.min() / 2) * 2
-    val high = ceil(values.max() / 2) * 2
-    // A single reading at an even value would give no height to the chart.
-    val yMin = if (high > low) low else low - 2
-    val yMax = if (high > low) high else high + 2
+    // The whole curve keeps the zones in view; a zoomed one fits the baby's line on screen, its value at both edges included.
+    val values = if (!zoomed) points.map { it.value } + band.flatMap { it.second } else {
+        fun at(x: Double): Double? {
+            val after = xs.indexOfFirst { it >= x }
+            if (after <= 0) return null
+            val gap = (xs[after] - xs[after - 1]).takeIf { it > 0 } ?: 1.0
+            val f = (x - xs[after - 1]) / gap
+            return points[after - 1].value + (points[after].value - points[after - 1].value) * f
+        }
+        points.filterIndexed { i, _ -> xs[i] in view.start..view.end }.map { it.value } + listOfNotNull(at(view.start), at(view.end))
+    }.ifEmpty { points.map { it.value } }
+    val ticks = ChartZoom.valueTicks(values.min(), values.max())
+    val yMin = ticks.first(); val yMax = ticks.last()
     val wide = tone.container.copy(alpha = 0.45f)
     val usual = tone.container
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -156,14 +176,25 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
     val card = MaterialTheme.colorScheme.surfaceContainerLowest
     val lastValue = points.last()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (byAge) ChartZoom.agePeriod(view) else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            if (zoomed) OutlinedButton(onClick = { view = full }, contentPadding = PaddingValues(start = 10.dp, end = 14.dp), modifier = Modifier.height(40.dp).semantics { contentDescription = "Tout voir : revenir à la courbe entière" }) {
+                Icon(Icons.Outlined.ZoomOut, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Tout voir", style = MaterialTheme.typography.labelLarge)
+            }
+        }
         Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().height(200.dp)) {
-            val ticks = (0..4).map { yMin + (yMax - yMin) * it / 4 }
             Column(Modifier.fillMaxHeight().width(28.dp).clearAndSetSemantics { }, verticalArrangement = Arrangement.SpaceBetween) {
                 ticks.reversed().forEach { Text(HealthData.number(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Canvas(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Courbe de $name, ${points.size} mesure${if (points.size > 1) "s" else ""}, la dernière ${HealthData.number(lastValue.value)} $unit" }) {
-                fun x(m: Double) = (m / xMax * size.width).toFloat()
+            Canvas(Modifier.weight(1f).fillMaxHeight()
+                .semantics { contentDescription = "Courbe de $name, ${points.size} mesure${if (points.size > 1) "s" else ""}, la dernière ${HealthData.number(lastValue.value)} $unit" }
+                .chartZoomGestures(measure, xMax, minSpan, zoomed = { ChartZoom.zoomed(view, full) },
+                    onTransform = { anchor, factor, pan -> view = ChartZoom.transform(view, full, minSpan, anchor, factor, pan) },
+                    onReset = { view = full })) {
+                fun x(m: Double) = ((m - view.start) / view.span * size.width).toFloat()
                 fun y(v: Double) = (size.height - (v - yMin) / (yMax - yMin) * size.height).toFloat()
                 ticks.forEach { t -> drawLine(grid, Offset(0f, y(t)), Offset(size.width, y(t)), 1f) }
                 fun area(lo: Int, hi: Int) = Path().apply {
@@ -171,34 +202,57 @@ private data class GrowthPoint(val day: LocalDate, val months: Double, val value
                     band.reversed().forEach { (m, v) -> lineTo(x(m), y(v[lo])) }
                     close()
                 }
-                if (band.isNotEmpty()) {
-                    drawPath(area(0, 4), wide)
-                    drawPath(area(1, 3), usual)
-                    val mid = Path().apply { band.forEachIndexed { i, (m, v) -> if (i == 0) moveTo(x(m), y(v[2])) else lineTo(x(m), y(v[2])) } }
-                    drawPath(mid, median, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
-                }
-                val baby = Path().apply { points.forEachIndexed { i, p -> if (i == 0) moveTo(x(xs[i]), y(p.value)) else lineTo(x(xs[i]), y(p.value)) } }
-                drawPath(baby, line, style = Stroke(2.5.dp.toPx()))
-                points.forEachIndexed { i, p ->
-                    val r = if (i == points.lastIndex) 5.dp.toPx() else 3.5.dp.toPx()
-                    drawCircle(line, r, Offset(x(xs[i]), y(p.value)))
-                    drawCircle(card, r - 1.5.dp.toPx(), Offset(x(xs[i]), y(p.value)))
+                clipRect {
+                    if (band.isNotEmpty()) {
+                        drawPath(area(0, 4), wide)
+                        drawPath(area(1, 3), usual)
+                        val mid = Path().apply { band.forEachIndexed { i, (m, v) -> if (i == 0) moveTo(x(m), y(v[2])) else lineTo(x(m), y(v[2])) } }
+                        drawPath(mid, median, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
+                    }
+                    val at = points.indices.map { i -> Offset(x(xs[i]), y(points[i].value)) }
+                    val baby = Path().apply { at.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+                    drawPath(baby, line, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    val small = ChartZoom.crowded(at, 12.dp.toPx())
+                    at.forEachIndexed { i, o ->
+                        if (o.x < -12.dp.toPx() || o.x > size.width + 12.dp.toPx()) return@forEachIndexed
+                        when {
+                            i == at.lastIndex -> { drawCircle(card, 7.dp.toPx(), o); drawCircle(line, 5.dp.toPx(), o) }
+                            small[i] -> drawCircle(line, 2.5.dp.toPx(), o)
+                            else -> { drawCircle(card, 5.5.dp.toPx(), o); drawCircle(line, 3.5.dp.toPx(), o) }
+                        }
+                    }
                 }
             }
         }
-        if (byAge) Row(Modifier.fillMaxWidth().padding(start = 28.dp).clearAndSetSemantics { }) {
-            val marks = (0..maxMonths.toInt() step if (maxMonths > 24) 6 else if (maxMonths > 12) 3 else 1).toList()
-            marks.forEachIndexed { i, m ->
-                Text("$m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = if (i == 0) TextAlign.Start else if (i == marks.lastIndex) TextAlign.End else TextAlign.Center, modifier = Modifier.weight(1f))
-            }
-        }
-        if (byAge) Text("mois", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+        if (byAge) AxisMarks(ChartZoom.ageMarks(view).map { (m, words) -> ((m - view.start) / view.span).toFloat() to words }, Modifier.fillMaxWidth().padding(start = 28.dp).clearAndSetSemantics { })
+        if (byAge && view.span >= ChartZoom.WEEKS_BELOW_MONTHS) Text("mois", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+        Text("Pincez pour agrandir, glissez pour vous déplacer, touchez deux fois pour tout voir.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
         LegendKey(name, line)
         if (female != null) {
             LegendKey("Zone habituelle, 7 bébés sur 10", usual)
             LegendKey("Zone large, 94 bébés sur 100", wide)
             LegendKey("Milieu de la zone", median, dashed = true)
+        }
+    }
+}
+
+/** Words under a chart at their place ([Float] from 0, left edge, to 1, right edge): one on an edge is aligned to it, a centred one that would spill out is left out. */
+@Composable private fun AxisMarks(marks: List<Pair<Float, String>>, modifier: Modifier = Modifier) {
+    Layout({ marks.forEach { (_, words) -> Text(words, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) } }, modifier) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity)) }
+        val width = constraints.maxWidth
+        val height = placeables.maxOfOrNull { it.height } ?: 0
+        layout(width, height) {
+            placeables.forEachIndexed { i, p ->
+                val at = marks[i].first * width
+                val left = when {
+                    marks[i].first <= 0.001f -> 0
+                    marks[i].first >= 0.999f -> width - p.width
+                    else -> (at - p.width / 2f).roundToInt()
+                }
+                if (left >= 0 && left + p.width <= width) p.place(left, 0)
+            }
         }
     }
 }
