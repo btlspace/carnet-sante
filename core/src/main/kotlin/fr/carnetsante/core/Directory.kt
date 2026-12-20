@@ -224,7 +224,8 @@ object Directory {
 
     /**
      * Times a day a treatment's frequency means: "1 fois par jour", "Le soir" → 1, "Matin et soir" → 2, "3 fois par jour" → 3,
-     * "1 jour sur 2" or "tous les 2 jours" → 0.5, "2 fois par semaine" → 2/7, "1 fois par mois" → 1/30, "toutes les 8 h" → 3. Null when it says
+     * "1 jour sur 2" or "tous les 2 jours" → 0.5, "2 fois par semaine" → 2/7, "1 fois par mois" → 1/30, "toutes les 8 h" → 3. A pace of days
+     * multiplies the times of a day: "Matin et soir, 1 jour sur 2" → 1, "2 fois par jour, tous les 3 jours" → 2/3. Null when it says
      * nothing of a regular pace: blank, "Si besoin", free text.
      */
     fun timesPerDay(frequency: String): Double? {
@@ -232,20 +233,40 @@ object Directory {
         if (text.isEmpty() || Regex("\\b(si besoin|au besoin|si necessaire|en cas de)\\b").containsMatchIn(text)) return null
         fun number(value: String) = value.toDoubleOrNull() ?: Vocabulary.key(value).let { words[it] }
         val n = "(\\d+(?:\\.\\d+)?|une?|deux|trois|quatre|cinq|six)"
+        val moments = listOf("matin", "midi", "soir", "coucher", "nuit").count { Regex("\\b$it\\b").containsMatchIn(text) }
+        // "1 jour sur 2", "tous les 3 jours" (no "fois" before it): the share of the days on which the times of a day are taken.
+        val share = Regex("$n jours? sur $n").find(text)?.let { m -> val a = number(m.groupValues[1]); val b = number(m.groupValues[2]); if (a == null || b == null || b == 0.0) return null else a / b }
+            ?: Regex("(?<!fois )tous les $n jours").find(text)?.let { m -> val b = number(m.groupValues[1]); if (b == null || b == 0.0) return null else 1 / b }
         Regex("$n fois (?:par|chaque|tous les|toutes les) (jour|jours|24 ?h|semaine|semaines|mois)").find(text)?.let { m ->
             val times = number(m.groupValues[1]) ?: return null
-            return times / when { m.groupValues[2].startsWith("semaine") -> 7.0; m.groupValues[2] == "mois" -> 30.0; else -> 1.0 }
+            return times * when { m.groupValues[2].startsWith("semaine") -> 1 / 7.0; m.groupValues[2] == "mois" -> 1 / 30.0; else -> share ?: 1.0 }
         }
-        Regex("(?:$n fois )?tous les $n jours").find(text)?.let { m -> val a = m.groupValues[1].ifEmpty { "1" }.let(::number); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else a / b }
-        Regex("$n jours? sur $n").find(text)?.let { m -> val a = number(m.groupValues[1]); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else a / b }
+        Regex("$n fois tous les $n jours").find(text)?.let { m -> val a = number(m.groupValues[1]); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else a / b }
+        if (share != null) return share * maxOf(moments, 1)
         Regex("toutes les $n ?(?:h|heures?)\\b").find(text)?.let { m -> return number(m.groupValues[1])?.takeIf { it in 1.0..24.0 }?.let { 24.0 / it } }
         Regex("(?:une fois |1 fois )?(?:par|chaque|toutes les|tous les) (semaine|mois)\\b").find(text)?.let { m -> return if (m.groupValues[1] == "mois") 1 / 30.0 else 1 / 7.0 }
         Regex("\\b(?:hebdomadaire)\\b").find(text)?.let { return 1 / 7.0 }
         // A pace in weeks, months or years not read above ("tous les 3 mois") is not a daily one.
         if (Regex("\\b(semaines?|mois|ans?|annees?)\\b").containsMatchIn(text)) return null
-        val moments = listOf("matin", "midi", "soir", "coucher", "nuit").count { Regex("\\b$it\\b").containsMatchIn(text) }
         if (moments > 0) return moments.toDouble()
         if (Regex("\\b(par jour|tous les jours|chaque jour|quotidien(ne)?|1 fois|une fois)\\b").containsMatchIn(text)) return 1.0
+        return null
+    }
+    /**
+     * The share of the days on which a treatment with times of intake is taken, from its frequency: "1 jour sur 2" → 0.5,
+     * "tous les 3 jours" → 1/3, "2 fois par semaine" → 2/7, "1 fois par mois" → 1/30. Null when the frequency gives none:
+     * the times are then taken every day.
+     */
+    fun dayShare(frequency: String): Double? {
+        val text = Vocabulary.key(frequency).replace(Regex("(\\d) (\\d)"), "$1.$2")
+        if (text.isEmpty()) return null
+        fun number(value: String) = value.toDoubleOrNull() ?: Vocabulary.key(value).let { words[it] }
+        val n = "(\\d+(?:\\.\\d+)?|une?|deux|trois|quatre|cinq|six)"
+        Regex("$n jours? sur $n").find(text)?.let { m -> val a = number(m.groupValues[1]); val b = number(m.groupValues[2]); return if (a == null || b == null || b == 0.0) null else (a / b).coerceAtMost(1.0) }
+        // "2 fois tous les 3 jours": the times listed are those of the intake day, one day in three.
+        Regex("tous les $n jours").find(text)?.let { m -> val b = number(m.groupValues[1]); return if (b == null || b == 0.0) null else (1 / b).coerceAtMost(1.0) }
+        Regex("$n fois (?:par|chaque) (semaine|mois)\\b").find(text)?.let { m -> val a = number(m.groupValues[1]) ?: return null; return (a / if (m.groupValues[2] == "mois") 30.0 else 7.0).coerceAtMost(1.0) }
+        Regex("\\b(?:par|chaque|toutes les|tous les) (semaine|mois)\\b|\\bhebdomadaire\\b").find(text)?.let { m -> return if (m.groupValues[1] == "mois") 1 / 30.0 else 1 / 7.0 }
         return null
     }
     private val words = mapOf("un" to 1.0, "une" to 1.0, "deux" to 2.0, "trois" to 3.0, "quatre" to 4.0, "cinq" to 5.0, "six" to 6.0)
@@ -260,7 +281,8 @@ object Directory {
         if (d["status"] != "active") return null
         val units = units(d["dose"].orEmpty()) ?: return null
         val times = d["times"].orEmpty().split(",").count { it.isNotBlank() }
-        val perDay = if (times > 0) times.toDouble() else timesPerDay(d["frequency"].orEmpty()) ?: return null
+        // Times of intake on the days the frequency says ("1 jour sur 2"), else every day.
+        val perDay = if (times > 0) times * (dayShare(d["frequency"].orEmpty()) ?: 1.0) else timesPerDay(d["frequency"].orEmpty()) ?: return null
         return units * perDay
     }
 
@@ -288,7 +310,13 @@ object Directory {
         val notedDays = noted.map { it.second.toLocalDate() }.toSet()
         val treatments = card.entries.mapNotNull { t -> treatmentPerDay(t)?.let { Triple(day(t.date), day(Clinical.details(t)["endDate"].orEmpty()), it) } }
         var estimated = 0.0; var estimatedDays = 0
-        var d = countedAt.toLocalDate().plusDays(1)
+        // The count's own day: the times of intake after the count, unless an intake was noted after it.
+        val countDay = countedAt.toLocalDate()
+        if (noted.none { (_, at) -> at.toLocalDate() == countDay && at.toInstant() >= countedAt.toInstant() }) {
+            val left = card.entries.sumOf { unitsAfter(it, countedAt) }
+            if (left > 0) { estimated += left; estimatedDays++ }
+        }
+        var d = countDay.plusDays(1)
         // A count far in the past would loop for long: the estimate stops after ten years, well past any box.
         while (!d.isAfter(today) && estimatedDays < 3660) {
             if (d !in notedDays) {
@@ -303,6 +331,20 @@ object Directory {
         val days = perDay?.takeIf { it > 0 }?.let { floor(remaining / it).toInt() }
         val low = remaining <= 0.0 || (days != null && days <= item.alertDays)
         return StockStatus(remaining, count.date, perDay, days, unmeasured, low, estimatedDays)
+    }
+
+    /**
+     * The units a current treatment still plans on the day of [countedAt], at its times of intake after the count (none
+     * without times: the hour of its intakes is not known).
+     */
+    private fun unitsAfter(treatment: Entry, countedAt: OffsetDateTime): Double {
+        treatmentPerDay(treatment) ?: return 0.0
+        val d = Clinical.details(treatment)
+        val on = countedAt.toLocalDate()
+        if (day(treatment.date)?.isAfter(on) == true || day(d["endDate"].orEmpty())?.isBefore(on) == true) return 0.0
+        val after = d["times"].orEmpty().split(",").mapNotNull { runCatching { java.time.LocalTime.parse(it.trim()) }.getOrNull() }.count { it.isAfter(countedAt.toLocalTime()) }
+        if (after == 0) return 0.0
+        return (units(d["dose"].orEmpty()) ?: return 0.0) * after * (dayShare(d["frequency"].orEmpty()) ?: 1.0)
     }
 
     /**

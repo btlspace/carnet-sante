@@ -41,18 +41,18 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
     var kindOf by rememberDraft { mutableStateOf(prior?.species.orEmpty()) }
     // The social security number, typed as on the carte Vitale (spaces allowed); only a person has one.
     var nir by rememberDraft { mutableStateOf(prior?.nir?.let(Nir::format).orEmpty()) }
-    var error by rememberDraft { mutableStateOf("") }
+    // Rule 48: each error under its field.
+    var nameError by rememberDraft { mutableStateOf("") }
+    var nirError by rememberDraft { mutableStateOf("") }
     val animal = kind == ProfileKind.ANIMAL
     fun save() {
-        if (name.isBlank()) { error = if (animal) "Indiquez son nom." else "Indiquez un nom ou un prénom."; return }
-        if (!animal) Nir.problem(nir)?.let { error = it; return }
+        if (name.isBlank()) { nameError = if (animal) "Indiquez son nom." else "Indiquez un nom ou un prénom."; return }
+        if (!animal) Nir.problem(nir)?.let { nirError = it; return }
         val sex = if (animal && gender == "other") "unknown" else gender
         onSave(Profile(prior?.id ?: newId(), name.trim(), birth?.toString() ?: partialBirth.orEmpty(), sex, kind, if (animal) icon else "", if (animal) kindOf.trim() else "",
             nir = if (animal) "" else Nir.normalize(nir)))
     }
     FullScreenDialog(if (prior == null) "Nouveau profil" else "Modifier le profil", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
-        // On top, as in every form.
-        if (error.isNotEmpty()) Notice(error, error = true)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val chosen = AnimalIcon.stored(icon)?.takeIf { animal }
             if (chosen != null) AnimalAvatar(chosen, 64.dp) else ProfileAvatar(name.ifBlank { "?" }, 64.dp)
@@ -71,7 +71,7 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
         })
         if (animal) Text("Un animal a ses propres médicaments et ses propres soignants (vétérinaires, cliniques), séparés de ceux des personnes.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Field(if (animal) "Nom" else "Nom ou prénom", name, { name = it; error = "" })
+        ErrorField(if (animal) "Nom" else "Nom ou prénom", name, { name = it; nameError = "" }, nameError)
         if (animal) SuggestField("Espèce (facultatif)", kindOf, { kindOf = it.take(80); if (!iconTouched) icon = AnimalIcon.ofSpecies(kindOf).code }, species)
         // Rule 9 (board Profils): the initials or one of eight line icons, for an animal only.
         if (animal) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -84,7 +84,7 @@ private val species = listOf("Chien", "Chat", "Lapin", "Cochon d'Inde", "Hamster
         DateField("Date de naissance", birth, { birth = it }, allowClear = true,
             supporting = partialBirth?.let { "Date importée incomplète ($it) : choisissez une date pour la préciser." } ?: "Dans le calendrier, touchez le mois et l'année en haut pour changer d'année, ou le crayon pour saisir la date.")
         ChoiceField("Sexe (facultatif)", if (animal && gender == "other") "unknown" else gender, if (animal) animalSexes else sexes) { gender = it }
-        if (!animal) Field("Numéro de sécurité sociale (facultatif)", nir, { nir = it.take(30); error = "" }, keyboard = KeyboardType.Ascii,
+        if (!animal) ErrorField("Numéro de sécurité sociale (facultatif)", nir, { nir = it.take(30); nirError = "" }, nirError, keyboard = KeyboardType.Ascii,
             supporting = "15 caractères, clé comprise. Il reste dans le coffre chiffré et n'apparaît que dans le PDF du résumé de santé.")
         Notice("Tous les profils de ce téléphone s'ouvrent avec le même déverrouillage.")
     }
@@ -160,6 +160,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     linked: List<Entry> = emptyList(), onLinks: (Set<String>) -> Unit = {},
     // The 18th birthday of the person the entry belongs to (by default the profile shown): a weight dated from then has a floor.
     adultSince: LocalDate? = LocalAdultSince.current,
+    // An animal's height may be a few centimetres.
+    animal: Boolean = LocalAnimalProfile.current,
     onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
@@ -193,6 +195,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     var results by rememberDraft { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by rememberDraft { mutableStateOf("") }
     var valueError by rememberDraft { mutableStateOf("") }
+    var timeError by rememberDraft { mutableStateOf("") }
     // A blood test or a consultation has a known day: the month/year choice stays one tap away instead of on top.
     var partialDate by rememberDraft { mutableStateOf(precision != Precision.DAY || category in roughlyDated) }
     val document = prior?.resource?.text("resourceType") == "DocumentReference"
@@ -267,7 +270,9 @@ private fun practitionerLabel(c: Category) = when (c) {
         }
         if (visit && toBook && title.isBlank() && professional.isBlank()) { error = "Indiquez le soignant ou l'objet du rendez-vous à prendre."; return }
         // Rule 48: a wrong value is said under its field, which is outlined; the banner at the top is for the rest.
-        if (numeric) MeasureEntry.check(measure, value, second, adult = adultSince != null && !day.isBefore(adultSince))?.let { valueError = it; return }
+        if (numeric) MeasureEntry.check(measure, value, second, adult = adultSince != null && !day.isBefore(adultSince), animal = animal)?.let { valueError = it; return }
+        // A measure is taken, never planned: a time later than now is said under the time.
+        if (numeric && (prior == null || dateTouched)) MeasureEntry.checkWhen(java.time.LocalDateTime.of(day, time), java.time.LocalDateTime.now())?.let { timeError = it; return }
         // « 12,5 / 8 » as it is said in France (centimetres of mercury) is saved in mmHg: 125 / 80.
         val untouched = prior != null && measure == prior.healthType && (value to second) == shownFirst
         val (first, other) = when {
@@ -339,9 +344,10 @@ private fun practitionerLabel(c: Category) = when (c) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // A partial stored date has no day or time to show: the fields start from now, and the stored date is said below.
                     val stored = prior?.date?.takeIf { !dateTouched && priorLocal == null && it.isNotBlank() }?.let { "Date enregistrée : ${Dates.display(it)}" }
-                    DateField("Date", day, { if (it != null) { day = it; dateTouched = true } }, Modifier.weight(1.5f), supporting = stored, short = true)
-                    TimeField("Heure", time, { time = it; dateTouched = true }, Modifier.weight(1f))
+                    DateField("Date", day, { if (it != null) { day = it; dateTouched = true; timeError = "" } }, Modifier.weight(1.5f), supporting = stored, short = true)
+                    TimeField("Heure", time, { time = it; dateTouched = true; timeError = "" }, Modifier.weight(1f))
                 }
+                if (timeError.isNotEmpty()) FieldError(timeError)
             } else if (appointmentForm && toBook) {
                 DeadlineField(deadline) { deadline = it; error = "" }
             } else if (appointmentForm) {
@@ -502,7 +508,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             }
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             Row {
-                TextButton(onClick = { monthly = false; onChange("") }) { Text("Un jour précis") }
+                // A day of the month chosen (its last day, the deadline it meant), to change in the calendar.
+                TextButton(onClick = { monthly = false; onChange(ym.atEndOfMonth().toString()) }) { Text("Un jour précis") }
                 TextButton(onClick = { monthly = false; onChange("") }) { Text("Sans délai") }
             }
         }

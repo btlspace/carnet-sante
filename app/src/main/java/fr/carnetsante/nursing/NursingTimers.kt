@@ -1,6 +1,7 @@
 package fr.carnetsante.nursing
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -42,6 +43,8 @@ object NursingTimers {
     private const val PROFILE = "profile"
     private const val DEMO = "demo"
     private const val FINISHED = "finished"
+    private const val TOKEN_PREFS = "nursing_token"
+    private const val TOKEN = "token"
     private val mutable = MutableStateFlow<RunningNursing?>(null)
     private var loaded = false
 
@@ -92,6 +95,36 @@ object NursingTimers {
         val running = current(context) ?: return
         if (startedAt == null || running.timer.startedAt == startedAt) write(context, null)
     }
+    /** Past the longest breastfeeding ([NursingNotification]'s alarm): a timer still counting stops and waits for « Terminer ». */
+    fun expire(context: Context) {
+        val running = current(context) ?: return
+        val now = System.currentTimeMillis()
+        // Stopped as « Terminer » would: the meal ends when the limit was reached, not when it is saved hours later.
+        if (!running.timer.paused && running.timer.expired(now)) write(context, running.copy(timer = running.timer.pause(now), finishedAt = running.timer.endedAt(now)))
+    }
+
+    /** Shows the notification of the timer again (after a restart), read and posted under the lock of [write]: never a stale one. */
+    @Synchronized fun refreshNotification(context: Context) { NursingNotification.update(context, current(context)) }
+
+    /** The extra of the notification's « Terminer »: only an intent that carries [token] may stop the timer before the unlock. */
+    const val EXTRA_TOKEN = "fr.carnetsante.nursing.TOKEN"
+
+    /**
+     * A random value kept on this phone, put in the « Terminer » of the notification: the activity is exported (widgets,
+     * shortcuts), so another app could send it the same action; without the value, it only opens the timer's profile.
+     */
+    @Synchronized fun token(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences(TOKEN_PREFS, Context.MODE_PRIVATE)
+        prefs.getString(TOKEN, null)?.let { return it }
+        val fresh = java.security.SecureRandom().let { r -> ByteArray(16).also(r::nextBytes) }.joinToString("") { "%02x".format(it) }
+        prefs.edit().putString(TOKEN, fresh).apply()
+        return fresh
+    }
+
+    /** Whether [given] is this phone's [token]. */
+    fun trusted(context: Context, given: String?): Boolean =
+        given != null && java.security.MessageDigest.isEqual(given.toByteArray(), token(context).toByteArray())
+
     /** A profile deleted: its timer goes with it. */
     fun clearProfile(context: Context, profileId: String, demo: Boolean) { current(context)?.let { if (it.profileId == profileId && it.demo == demo) write(context, null) } }
     /** Leaving or entering the demo: the demo carnet's timer goes with it. */
@@ -117,6 +150,7 @@ object NursingNotification {
 
     fun update(context: Context, running: RunningNursing?) {
         val manager = NotificationManagerCompat.from(context)
+        expiry(context, running?.takeIf { !it.timer.paused })
         if (running == null) { manager.cancel(ID); return }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
@@ -137,11 +171,22 @@ object NursingNotification {
             .addAction(0, "Passer à $other", broadcast(context, NursingReceiver.SWITCH))
         if (timer.paused) builder.setContentTitle(if (running.finishedAt != null) "Tétée terminée · ${total / 60_000} min, à enregistrer" else "Tétée en pause · ${total / 60_000} min").setShowWhen(false)
             .addAction(0, "Reprendre", broadcast(context, NursingReceiver.RESUME))
+        // Past the longest breastfeeding, an alarm stops the count: the notification stays, « en pause », with « Terminer ».
         else builder.setContentTitle("Tétée en cours").setUsesChronometer(true).setWhen(now - total).setShowWhen(true)
-            .setTimeoutAfter((BabyLog.MAX_FEED_MINUTES * 60_000L - total).coerceAtLeast(60_000L))
             .addAction(0, "Pause", broadcast(context, NursingReceiver.PAUSE))
-        builder.addAction(0, "Terminer", PendingIntent.getActivity(context, 2, quickIntent(context, QuickAction.NURSING_DONE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        builder.addAction(0, "Terminer", PendingIntent.getActivity(context, 2,
+            quickIntent(context, QuickAction.NURSING_DONE).putExtra(NursingTimers.EXTRA_TOKEN, NursingTimers.token(context)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         try { manager.notify(ID, builder.build()) } catch (e: SecurityException) { /* revoked meanwhile */ }
+    }
+
+    /** Sets the alarm that stops a [running] timer at the longest breastfeeding, or cancels it (paused or no timer). */
+    private fun expiry(context: Context, running: RunningNursing?) {
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        val operation = broadcast(context, NursingReceiver.EXPIRE)
+        if (running == null) { alarms.cancel(operation); return }
+        val now = System.currentTimeMillis()
+        val at = now + (BabyLog.MAX_FEED_MINUTES * 60_000L - running.timer.total(now)).coerceAtLeast(0L)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
     }
 
     private fun broadcast(context: Context, action: String): PendingIntent =
@@ -156,6 +201,7 @@ class NursingReceiver : BroadcastReceiver() {
             SWITCH -> NursingTimers.switch(context)
             PAUSE -> NursingTimers.pause(context)
             RESUME -> NursingTimers.resume(context)
+            EXPIRE -> NursingTimers.expire(context)
         }
     }
 
@@ -163,5 +209,6 @@ class NursingReceiver : BroadcastReceiver() {
         const val SWITCH = "fr.carnetsante.nursing.SWITCH"
         const val PAUSE = "fr.carnetsante.nursing.PAUSE"
         const val RESUME = "fr.carnetsante.nursing.RESUME"
+        const val EXPIRE = "fr.carnetsante.nursing.EXPIRE"
     }
 }

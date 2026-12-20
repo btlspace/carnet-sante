@@ -201,7 +201,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             ShareNav(openShare = { profileSheet = false; searching = false; profilePage = false; shareStart = true; settingsPage = true },
                 openHistory = { searching = false; historyRequested = true; tab = ShellTabs.RECORD })
         }
-        CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince, LocalShareNav provides shareNav, LocalFreshEntries provides fresh) { Box(Modifier.padding(padding).fillMaxSize()) {
+        CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince, LocalAnimalProfile provides isAnimal(ui.snapshot, ui.selectedProfile), LocalShareNav provides shareNav, LocalFreshEntries provides fresh) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false }, onSystemFlow = onSystemFlow, openShare = shareStart)
             else if (profilePage) key(ui.selectedProfile) {
                 ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
@@ -469,7 +469,17 @@ private const val RECENT_INTAKES = 5
     // The page names its kind once: in the line above the title, or in the bar when there is no such line.
     FullScreenDialog(if (overline) "" else type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, back = true, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
-        IconButton(onClick = { confirm = true }, enabled = !ui.busy) { Icon(Icons.Outlined.DeleteOutline, "Supprimer du carnet") }
+        // Rule 19: « Supprimer » and the technical data behind « ⋮ ».
+        Box {
+            var menu by remember { mutableStateOf(false) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Plus d'actions : supprimer, données techniques") }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(if (raw) "Masquer les données techniques" else "Voir les données techniques (FHIR)") },
+                    leadingIcon = { Icon(Icons.Outlined.Code, null) }, onClick = { menu = false; raw = !raw })
+                DropdownMenuItem(text = { Text("Supprimer du carnet", color = MaterialTheme.colorScheme.error) }, enabled = !ui.busy,
+                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirm = true })
+            }
+        }
     }) {
         // Board ConsultationConflit (rule 42): a record changed on two phones says so first, with its actions.
         EntryConflictBanner(entry, ui, vm, onAllowNotifications)
@@ -600,10 +610,6 @@ private const val RECENT_INTAKES = 5
             DossierPicker(folders, inside, enabled = !ui.busy, onChange = { vm.setDossiers(entry.id, it) },
                 onCreate = { vm.createDossier(it, entry.profileId, entryId = entry.id) }, addable = HealthData.isRecord(entry))
         }
-        TextButton(onClick = { raw = !raw }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-            Icon(Icons.Outlined.Code, null); Spacer(Modifier.width(8.dp))
-            Text(if (raw) "Masquer les données techniques" else "Voir les données techniques (FHIR)")
-        }
         // Unfolded under the button, often below the screen: its top is brought into view.
         val rawBringer = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         LaunchedEffect(raw) { if (raw) { kotlinx.coroutines.delay(100); rawBringer.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 600f)) } }
@@ -693,7 +699,7 @@ private const val RECENT_INTAKES = 5
         onAllowNotifications = onAllowNotifications, initialInput = initialInput, pdfs = ui.formPdfs, onPickPdf = { pick("attach") },
         onDropPdf = vm::dropAttachment, attachEnabled = !ui.busy, dossierIds = if (record) dossierIds else null, dossiers = dossiers,
         onDossiers = { dossierIds = it }, onNewDossier = { title -> vm.createDossier(title, owner)?.let { dossierIds = dossierIds + it } },
-        medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }, bookNow = bookNow, adultSince = adultSince(ui.snapshot, owner),
+        medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }, bookNow = bookNow, adultSince = adultSince(ui.snapshot, owner), animal = isAnimal(ui.snapshot, owner),
         practitionerSpecialty = { name -> Directory.find(ui.snapshot, DirectoryKind.PRACTITIONER, owner, name)?.item?.specialty.orEmpty() },
         carnet = remember(ui.snapshot, owner, prior) { HealthData.carnetRecords(ui.snapshot, owner, prior?.id) },
         linked = remember(ui.snapshot, prior) { prior?.let { ui.snapshot.relatedTo(it.id) }.orEmpty() }, onLinks = { formLinks = it }) {

@@ -155,6 +155,12 @@ val LocalAdultSince = compositionLocalOf<java.time.LocalDate?> { null }
 /** The 18th birthday of [profileId], or null for an animal or without a full birth date. */
 fun adultSince(snapshot: fr.carnetsante.core.Snapshot, profileId: String): java.time.LocalDate? =
     snapshot.profiles.find { it.id == profileId }?.takeIf { it.kind == fr.carnetsante.core.ProfileKind.HUMAN }?.let { Dates.parseDay(it.birthDate) }?.plusYears(18)
+/** Whether the profile shown is an animal: a height of a few centimetres is then accepted. */
+val LocalAnimalProfile = compositionLocalOf { false }
+
+/** Whether [profileId] is an animal's profile. */
+fun isAnimal(snapshot: fr.carnetsante.core.Snapshot, profileId: String): Boolean =
+    snapshot.profiles.find { it.id == profileId }?.kind == fr.carnetsante.core.ProfileKind.ANIMAL
 /** Counts the presses on a form's confirm button: an error message scrolls back into view at each press. */
 val LocalConfirmTick = compositionLocalOf { 0 }
 
