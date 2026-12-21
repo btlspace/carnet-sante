@@ -287,18 +287,38 @@ fun openOrSay(context: android.content.Context, uri: androidx.compose.ui.platfor
 /* ---- Rule 49, « Passé et à venir »: what is to come never mixes with what has happened. ---- */
 
 /**
- * Today, as a state that changes at midnight: a screen left open overnight moves yesterday's appointments into the past and
- * updates « Dans 6 jours » on its own (rule 49).
+ * The time now, to the minute, as a state: a screen left open moves an appointment into the past once its time has gone by,
+ * and the day after midnight (rule 49). It is read again on every minute and each time the app comes back to the front: a
+ * wait is not counted while the phone sleeps, so one long wait until midnight could leave a screen on yesterday for hours.
  */
-@Composable fun rememberToday(zone: ZoneId = ZoneId.systemDefault()): LocalDate {
-    val today by produceState(LocalDate.now(zone), zone) {
-        while (true) {
-            val next = LocalDate.now(zone).plusDays(1).atStartOfDay(zone)
-            kotlinx.coroutines.delay(java.time.Duration.between(java.time.ZonedDateTime.now(zone), next).toMillis().coerceAtLeast(0L) + 1_000L)
-            value = LocalDate.now(zone)
+@Composable fun rememberNow(zone: ZoneId = ZoneId.systemDefault()): java.time.ZonedDateTime {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val now by produceState(Clocks.minute(java.time.ZonedDateTime.now(zone)), zone, owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) value = Clocks.minute(java.time.ZonedDateTime.now(zone))
         }
+        owner.lifecycle.addObserver(observer)
+        try {
+            while (true) {
+                kotlinx.coroutines.delay(Clocks.untilNextMinute(java.time.ZonedDateTime.now(zone)))
+                value = Clocks.minute(java.time.ZonedDateTime.now(zone))
+            }
+        } finally { owner.lifecycle.removeObserver(observer) }
     }
-    return today
+    return now
+}
+
+/** Today, from [rememberNow]: it changes at midnight, and as soon as the app comes back to the front on a new day. */
+@Composable fun rememberToday(zone: ZoneId = ZoneId.systemDefault()): LocalDate = rememberNow(zone).toLocalDate()
+
+/** The clock arithmetic of [rememberNow], apart so that it can be tested. */
+internal object Clocks {
+    /** [t] without its seconds: the state changes once a minute, not on every reading. */
+    fun minute(t: java.time.ZonedDateTime): java.time.ZonedDateTime = t.truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+
+    /** Milliseconds from [t] to just after the next minute starts (a few ms late rather than early); never more than a minute. */
+    fun untilNextMinute(t: java.time.ZonedDateTime): Long =
+        java.time.Duration.between(t, minute(t).plusMinutes(1)).toMillis().coerceIn(0L, 60_000L) + 50L
 }
 
 /** The outline of a card of what is to come: the consultation's tint, a fifth of the way to its vivid tone (#F0C48E in light). */

@@ -316,6 +316,20 @@ class HealthDataTest {
         assertTrue(HealthData.upcoming(snapshot, "p1", Category.LAB, today, paris).isEmpty())
     }
 
+    @Test fun anAppointmentOfTodayLeavesTheGroupOnceItsTimeHasGoneBy() {
+        val today = LocalDate.of(2026, 12, 21)
+        fun visit(id: String, date: String) = Clinical.create("p1", ClinicalInput(Category.CONSULTATION, "Généraliste", date), id = id)
+        val records = listOf(visit("today", "2026-12-21T10:00:00+01:00"), visit("later", "2026-12-28"), visit("past", "2026-11-12"))
+        fun shape(groups: List<Pair<String, List<Entry>>>) = groups.map { g -> g.first to g.second.map { it.id } }
+        assertEquals(listOf(HealthData.UPCOMING to listOf("today", "later"), "2026" to listOf("past")),
+            shape(HealthData.listGroups(records, Category.CONSULTATION, today = today, zone = paris, now = java.time.ZonedDateTime.of(today, java.time.LocalTime.of(9, 30), paris))))
+        assertEquals(listOf(HealthData.UPCOMING to listOf("later"), "2026" to listOf("today", "past")),
+            shape(HealthData.listGroups(records, Category.CONSULTATION, today = today, zone = paris, now = java.time.ZonedDateTime.of(today, java.time.LocalTime.of(19, 10), paris))))
+        val snapshot = Snapshot(profiles = listOf(profile), entries = records)
+        assertEquals(listOf("today", "past"), HealthData.timelineBlocks(snapshot, "p1", zone = paris, today = today, now = java.time.ZonedDateTime.of(today, java.time.LocalTime.of(19, 10), paris)).flatMap { it.second }.map { it.first().id })
+        assertEquals(listOf("later"), HealthData.upcoming(snapshot, "p1", null, today, paris, java.time.ZonedDateTime.of(today, java.time.LocalTime.of(19, 10), paris)).map { it.id })
+    }
+
     @Test fun relatedCandidatesSameDayFirst() {
         fun record(id: String, category: Category, date: String, profileId: String = "p1") =
             Clinical.create(profileId, ClinicalInput(category, "Élément $id", date, practitioner = "Dr Martin"), id = id, requireResults = false)
