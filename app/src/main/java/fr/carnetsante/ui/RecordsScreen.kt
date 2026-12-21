@@ -225,8 +225,8 @@ private fun historyOf(ui: UiState, filter: Category?, now: java.time.ZonedDateTi
     val present = HealthData.recordCategories.filter { c -> all.any { (_, list) -> list.any { it.category == c } } }
     // A filter left on a category that has just been emptied falls back to everything.
     val active = filter?.takeIf { it in present }
-    return History(false, present, active, today, HealthData.upcoming(ui.snapshot, ui.selectedProfile, active, today, now.zone, now.toLocalTime()),
-        HealthData.timelineBlocks(ui.snapshot, ui.selectedProfile, active, now.zone, today, now.toLocalTime()))
+    return History(false, present, active, today, HealthData.upcoming(ui.snapshot, ui.selectedProfile, active, today, now.zone, now),
+        HealthData.timelineBlocks(ui.snapshot, ui.selectedProfile, active, now.zone, today, now))
 }
 
 private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -> Unit, onOpen: (String) -> Unit) {
@@ -359,7 +359,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     val zone = remember { java.time.ZoneId.systemDefault() }
     val now = rememberNow(zone)
     val today = now.toLocalDate()
-    val soon = if (category == Category.CONSULTATION) records.count { Appointments.isUpcoming(it, today, zone, now.toLocalTime()) } else 0
+    val soon = if (category == Category.CONSULTATION) records.count { Appointments.isUpcoming(it, today, zone, now) } else 0
     val subtitle = if (analytes.isNotEmpty()) "${count(records.size, "bilan", "bilans")} · ${analytes.size} analyse${if (analytes.size > 1) "s" else ""} suivie${if (analytes.size > 1) "s" else ""}"
         else if (soon > 0) "${(records.size - soon).let { if (it == 0) "Aucune consultation" else "$it consultation${if (it > 1) "s" else ""}" }} · $soon rendez-vous à venir"
         else count(records.size, "enregistrement", "enregistrements")
@@ -369,7 +369,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
     val filtered = query.isNotEmpty() || practitioner != null || withPdf
     val tools = !byAnalyte && (records.size >= LIST_TOOLS_FROM || filtered)
     // The group « À venir » comes first whatever the sort, filtered as the rest (rule 49).
-    val allGroups = if (byAnalyte) emptyList() else HealthData.listGroups(records, category, query, practitioner, withPdf, sort, today, zone, now.toLocalTime())
+    val allGroups = if (byAnalyte) emptyList() else HealthData.listGroups(records, category, query, practitioner, withPdf, sort, today, zone, now)
     val upcoming = allGroups.firstOrNull()?.takeIf { it.first == HealthData.UPCOMING }?.second.orEmpty()
     val groups = if (upcoming.isEmpty()) allGroups else allGroups.drop(1)
     // The date scrubber (rule 26) follows the lazy indexes below: the mode switch, the tools, then per group its heading and rows.

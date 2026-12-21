@@ -238,7 +238,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             )
             // « Prochain rendez-vous » (board FicheSoignant): the next appointment that names this card, with its date block.
             val ids = card.entries.map { it.id }.toSet()
-            val next = remember(ui.snapshot, card, now) { Appointments.upcoming(ui.snapshot, ui.selectedProfile, now.toLocalDate(), now.zone, now.toLocalTime()).firstOrNull { it.id in ids } }
+            val next = remember(ui.snapshot, card, now) { Appointments.upcoming(ui.snapshot, ui.selectedProfile, now.toLocalDate(), now.zone, now).firstOrNull { it.id in ids } }
             next?.let { a -> Section("Prochain rendez-vous") { AppointmentRow(a, today) { detailId = a.id } } }
             if (lines.isEmpty() && item?.notes.isNullOrBlank()) CompleteCard(card.kind, ui.busy) { editing = true }
             if (lines.isNotEmpty()) Section("Coordonnées") {
@@ -315,7 +315,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                 groups.forEachIndexed { index, (category, list) ->
                     if (index > 0) RowDivider()
                     // Rule 49: the latest of what has happened; an appointment to come has its own section above.
-                    val last = list.firstOrNull { !Appointments.isUpcoming(it, today, now.zone, now.toLocalTime()) } ?: list.first()
+                    val last = list.firstOrNull { !Appointments.isUpcoming(it, today, now.zone, now) } ?: list.first()
                     ListRow(last.title.ifBlank { category.addLabel }, overline = "${category.label} · ${list.size}",
                         supporting = listOfNotNull(day(last), if (several) names[last.profileId] else null).joinToString(" · "),
                         onClick = { history = category; historyOpen = true }, leading = { CategoryBadge(category) })
@@ -369,7 +369,7 @@ internal fun byCategory(entries: List<Entry>): List<Pair<Category, List<Entry>>>
  * details and notes, every word. Grouped by year as read on this device, latest first. With [today], the appointments still
  * to come make a first group [HealthData.UPCOMING], soonest first, and the years only hold the past (rule 49).
  */
-internal fun historyGroups(entries: List<Entry>, category: Category?, query: String, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault(), now: java.time.LocalTime? = null): List<Pair<String, List<Entry>>> {
+internal fun historyGroups(entries: List<Entry>, category: Category?, query: String, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault(), now: java.time.ZonedDateTime? = null): List<Pair<String, List<Entry>>> {
     val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
     val kept = entries.filter { e -> (category == null || e.category == category) &&
             (words.isEmpty() || Vocabulary.key(Clinical.searchText(e) + " " + HealthData.subtitle(e)).let { text -> words.all { it in text } }) }
@@ -390,7 +390,7 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
     val categories = remember(card.entries) { byCategory(card.entries).map { it.first } }
     val now = rememberNow()
     val today = now.toLocalDate()
-    val allGroups = remember(card.entries, category, query, now) { historyGroups(card.entries, category, query, today, now.zone, now.toLocalTime()) }
+    val allGroups = remember(card.entries, category, query, now) { historyGroups(card.entries, category, query, today, now.zone, now) }
     val upcoming = allGroups.firstOrNull()?.takeIf { it.first == HealthData.UPCOMING }?.second.orEmpty()
     val groups = if (upcoming.isEmpty()) allGroups else allGroups.drop(1)
     // The date scrubber (rule 26) follows the lazy indexes of the list below: « À venir » in one item, then per year its heading and rows.

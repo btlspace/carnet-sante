@@ -428,7 +428,7 @@ object HealthData {
      * recent first, grouped by year. Records without a date come last. [category] narrows it to one kind. With [today], the
      * appointments still to come are left out: they have their own group on top (rule 49, see [upcoming]).
      */
-    fun timeline(snapshot: Snapshot, profileId: String, category: Category? = null, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault(), now: java.time.LocalTime? = null): List<Pair<String, List<Entry>>> =
+    fun timeline(snapshot: Snapshot, profileId: String, category: Category? = null, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault(), now: java.time.ZonedDateTime? = null): List<Pair<String, List<Entry>>> =
         recordCategories.filter { category == null || it == category }.flatMap { records(snapshot, profileId, it) }
             .filter { today == null || !Appointments.isUpcoming(it, today, zone, now) }
             .sortedWith(compareByDescending<Entry> { it.date.take(10) }.thenBy { it.title }.thenBy { it.id })
@@ -440,7 +440,7 @@ object HealthData {
      * not a day: such a record is never grouped. The block's head comes first ([headOrder]), and the block sits in the year
      * list where its head would in [timeline]. With [category], every record is shown alone.
      */
-    fun timelineBlocks(snapshot: Snapshot, profileId: String, category: Category? = null, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate? = null, now: java.time.LocalTime? = null): List<Pair<String, List<List<Entry>>>> {
+    fun timelineBlocks(snapshot: Snapshot, profileId: String, category: Category? = null, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate? = null, now: java.time.ZonedDateTime? = null): List<Pair<String, List<List<Entry>>>> {
         val years = timeline(snapshot, profileId, category, today, zone, now)
         if (category != null) return years.map { (year, list) -> year to list.map { listOf(it) } }
         val shown = years.flatMap { it.second }
@@ -503,7 +503,7 @@ object HealthData {
      * The group « À venir » of a dated list (rule 49): the appointments of [profileId] still to come on [today] at [now], soonest first,
      * when [category] is null (the whole Historique) or the consultations; none otherwise.
      */
-    fun upcoming(snapshot: Snapshot, profileId: String, category: Category?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault(), now: java.time.LocalTime? = null): List<Entry> =
+    fun upcoming(snapshot: Snapshot, profileId: String, category: Category?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault(), now: java.time.ZonedDateTime? = null): List<Entry> =
         if (category == null || category == Category.CONSULTATION) Appointments.upcoming(snapshot, profileId, today, zone, now) else emptyList()
 
     /** The heading of the group « À venir » in [listGroups]: always first, whatever the sort. */
@@ -537,7 +537,7 @@ object HealthData {
      * other groups only count the past (rule 49).
      */
     fun listGroups(records: List<Entry>, category: Category, query: String = "", practitioner: String? = null, withPdf: Boolean = false,
-                   sort: RecordSort = RecordSort.RECENT, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault(), now: java.time.LocalTime? = null): List<Pair<String, List<Entry>>> {
+                   sort: RecordSort = RecordSort.RECENT, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault(), now: java.time.ZonedDateTime? = null): List<Pair<String, List<Entry>>> {
         val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
         val kept = records.filter { e ->
             (practitioner == null || Vocabulary.key(e.practitioner) == Vocabulary.key(practitioner)) && (!withPdf || e.attachmentIds.isNotEmpty()) &&

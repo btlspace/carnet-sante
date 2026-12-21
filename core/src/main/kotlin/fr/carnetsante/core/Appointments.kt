@@ -167,21 +167,25 @@ object Appointments {
 
     /**
      * Whether a consultation dated [date] is still to come on [today] at [now]: its day is after today, or it is today and its
-     * time has not passed yet. One dated by its day alone stays to come all of its day. With [now] null, all of today counts
-     * as to come, whatever the time.
+     * minute has not passed yet (instants compared, so the hour repeated when the clocks go back is not mistaken). One dated
+     * by its day alone stays to come all of its day. With [now] null, all of today counts as to come, whatever the time.
      */
-    fun upcoming(date: String, today: LocalDate, zone: ZoneId, now: LocalTime? = null): Boolean {
+    fun upcoming(date: String, today: LocalDate, zone: ZoneId, now: ZonedDateTime? = null): Boolean {
         val day = day(date, zone) ?: return false
         return when {
             day.isAfter(today) -> true
             day.isBefore(today) -> false
             now == null -> true
-            else -> time(date, zone)?.let { !it.isBefore(now) } ?: true
+            else -> instant(date)?.let { !it.isBefore(now.truncatedTo(ChronoUnit.MINUTES).toInstant()) } ?: true
         }
     }
 
+    /** The instant of a date and time; null for a day alone. */
+    private fun instant(date: String): java.time.Instant? =
+        date.trim().takeIf { it.length > 10 }?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+
     /** Whether [entry] is an appointment still to come on [today] at [now] (see [upcoming]); one to book always is. */
-    fun isUpcoming(entry: Entry, today: LocalDate, zone: ZoneId, now: LocalTime? = null): Boolean =
+    fun isUpcoming(entry: Entry, today: LocalDate, zone: ZoneId, now: ZonedDateTime? = null): Boolean =
         isVisit(entry) && entry.active && (toBook(entry) || upcoming(entry.date, today, zone, now))
 
     /** The FHIR status of an Encounter dated [date] and saved at [now]: `planned` when it is still to come, else `finished`. */
@@ -201,7 +205,7 @@ object Appointments {
      * The appointments of [profileId] still to come on [today]: those booked, soonest first (on one day, those with a time
      * first), then those to book, the nearest deadline first and those without one last.
      */
-    fun upcoming(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, now: LocalTime? = null): List<Entry> =
+    fun upcoming(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, now: ZonedDateTime? = null): List<Entry> =
         snapshot.entries.filter { it.profileId == profileId && isUpcoming(it, today, zone, now) }.sortedWith(soonestFirst(zone))
 
     /** The order of [upcoming]: booked soonest first (those with a time first on one day), then to book, nearest deadline first. */
@@ -214,7 +218,7 @@ object Appointments {
      * first whatever the list's order, and the rest, in its order. Once its time has passed (the day after, for one without
      * a time), an appointment is in the rest.
      */
-    fun splitUpcoming(entries: List<Entry>, today: LocalDate, zone: ZoneId, now: LocalTime? = null): Pair<List<Entry>, List<Entry>> {
+    fun splitUpcoming(entries: List<Entry>, today: LocalDate, zone: ZoneId, now: ZonedDateTime? = null): Pair<List<Entry>, List<Entry>> {
         val (soon, rest) = entries.partition { isUpcoming(it, today, zone, now) }
         return soon.sortedWith(soonestFirst(zone)) to rest
     }

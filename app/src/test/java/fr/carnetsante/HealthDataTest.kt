@@ -322,12 +322,12 @@ class HealthDataTest {
         val records = listOf(visit("today", "2026-12-21T10:00:00+01:00"), visit("later", "2026-12-28"), visit("past", "2026-11-12"))
         fun shape(groups: List<Pair<String, List<Entry>>>) = groups.map { g -> g.first to g.second.map { it.id } }
         assertEquals(listOf(HealthData.UPCOMING to listOf("today", "later"), "2026" to listOf("past")),
-            shape(HealthData.listGroups(records, Category.CONSULTATION, today = today, zone = paris, now = java.time.LocalTime.of(9, 30))))
+            shape(HealthData.listGroups(records, Category.CONSULTATION, today = today, zone = paris, now = java.time.ZonedDateTime.of(today, java.time.LocalTime.of(9, 30), paris))))
         assertEquals(listOf(HealthData.UPCOMING to listOf("later"), "2026" to listOf("today", "past")),
-            shape(HealthData.listGroups(records, Category.CONSULTATION, today = today, zone = paris, now = java.time.LocalTime.of(19, 10))))
+            shape(HealthData.listGroups(records, Category.CONSULTATION, today = today, zone = paris, now = java.time.ZonedDateTime.of(today, java.time.LocalTime.of(19, 10), paris))))
         val snapshot = Snapshot(profiles = listOf(profile), entries = records)
-        assertEquals(listOf("today", "past"), HealthData.timelineBlocks(snapshot, "p1", zone = paris, today = today, now = java.time.LocalTime.of(19, 10)).flatMap { it.second }.map { it.first().id })
-        assertEquals(listOf("later"), HealthData.upcoming(snapshot, "p1", null, today, paris, java.time.LocalTime.of(19, 10)).map { it.id })
+        assertEquals(listOf("today", "past"), HealthData.timelineBlocks(snapshot, "p1", zone = paris, today = today, now = java.time.ZonedDateTime.of(today, java.time.LocalTime.of(19, 10), paris)).flatMap { it.second }.map { it.first().id })
+        assertEquals(listOf("later"), HealthData.upcoming(snapshot, "p1", null, today, paris, java.time.ZonedDateTime.of(today, java.time.LocalTime.of(19, 10), paris)).map { it.id })
     }
 
     @Test fun relatedCandidatesSameDayFirst() {
