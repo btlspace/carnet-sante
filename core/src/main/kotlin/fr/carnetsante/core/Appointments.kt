@@ -176,7 +176,7 @@ object Appointments {
             day.isAfter(today) -> true
             day.isBefore(today) -> false
             now == null -> true
-            else -> time(date, zone)?.isAfter(now) ?: true
+            else -> time(date, zone)?.let { !it.isBefore(now) } ?: true
         }
     }
 
