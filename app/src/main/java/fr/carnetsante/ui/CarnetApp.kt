@@ -444,8 +444,9 @@ private const val RECENT_INTAKES = 5
     // An appointment (a consultation still to come, rule 22): its calendar sheet.
     var calendar by rememberDraft { mutableStateOf(false) }
     val zone = remember { java.time.ZoneId.systemDefault() }
-    val today = java.time.LocalDate.now()
-    val upcoming = Appointments.isUpcoming(entry, today, zone)
+    val now = rememberNow(zone)
+    val today = now.toLocalDate()
+    val upcoming = Appointments.isUpcoming(entry, today, zone, now.toLocalTime())
     // An appointment to book: no date yet, its deadline instead, and « C'est pris » opens the form on its date ([booking]).
     val toBook = Appointments.toBook(entry)
     var booking by rememberDraft { mutableStateOf(false) }; var bringing by rememberDraft { mutableStateOf(false) }

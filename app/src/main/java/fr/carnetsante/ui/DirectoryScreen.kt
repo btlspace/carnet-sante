@@ -186,7 +186,9 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
     // The card's history: [history] the category chosen, null for all of them.
     var historyOpen by rememberDraft { mutableStateOf(false) }
     var history by rememberDraft { mutableStateOf<Category?>(null) }
-    val today = LocalDate.now()
+    // Rule 49: an appointment whose time has gone by is no longer « Prochain rendez-vous ».
+    val now = rememberNow()
+    val today = now.toLocalDate()
     val stock = if (card.kind == DirectoryKind.MEDICATION) Directory.stock(card, today) else null
     val base = item ?: DirectoryItem(kind = card.kind, name = card.name, profileId = card.profileId, animal = card.animal)
     val names = ui.snapshot.profiles.associate { it.id to it.name }
@@ -236,7 +238,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             )
             // « Prochain rendez-vous » (board FicheSoignant): the next appointment that names this card, with its date block.
             val ids = card.entries.map { it.id }.toSet()
-            val next = remember(ui.snapshot, card) { Appointments.upcoming(ui.snapshot, ui.selectedProfile, today, ZoneId.systemDefault()).firstOrNull { it.id in ids } }
+            val next = remember(ui.snapshot, card, now) { Appointments.upcoming(ui.snapshot, ui.selectedProfile, now.toLocalDate(), now.zone, now.toLocalTime()).firstOrNull { it.id in ids } }
             next?.let { a -> Section("Prochain rendez-vous") { AppointmentRow(a, today) { detailId = a.id } } }
             if (lines.isEmpty() && item?.notes.isNullOrBlank()) CompleteCard(card.kind, ui.busy) { editing = true }
             if (lines.isNotEmpty()) Section("Coordonnées") {
@@ -313,7 +315,7 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
                 groups.forEachIndexed { index, (category, list) ->
                     if (index > 0) RowDivider()
                     // Rule 49: the latest of what has happened; an appointment to come has its own section above.
-                    val last = list.firstOrNull { !Appointments.isUpcoming(it, today, ZoneId.systemDefault()) } ?: list.first()
+                    val last = list.firstOrNull { !Appointments.isUpcoming(it, today, now.zone, now.toLocalTime()) } ?: list.first()
                     ListRow(last.title.ifBlank { category.addLabel }, overline = "${category.label} · ${list.size}",
                         supporting = listOfNotNull(day(last), if (several) names[last.profileId] else null).joinToString(" · "),
                         onClick = { history = category; historyOpen = true }, leading = { CategoryBadge(category) })
@@ -367,11 +369,11 @@ internal fun byCategory(entries: List<Entry>): List<Pair<Category, List<Entry>>>
  * details and notes, every word. Grouped by year as read on this device, latest first. With [today], the appointments still
  * to come make a first group [HealthData.UPCOMING], soonest first, and the years only hold the past (rule 49).
  */
-internal fun historyGroups(entries: List<Entry>, category: Category?, query: String, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, List<Entry>>> {
+internal fun historyGroups(entries: List<Entry>, category: Category?, query: String, today: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault(), now: java.time.LocalTime? = null): List<Pair<String, List<Entry>>> {
     val words = Vocabulary.key(query).split(" ").filter { it.isNotEmpty() }
     val kept = entries.filter { e -> (category == null || e.category == category) &&
             (words.isEmpty() || Vocabulary.key(Clinical.searchText(e) + " " + HealthData.subtitle(e)).let { text -> words.all { it in text } }) }
-    val (soon, past) = if (today == null) emptyList<Entry>() to kept else Appointments.splitUpcoming(kept, today, zone)
+    val (soon, past) = if (today == null) emptyList<Entry>() to kept else Appointments.splitUpcoming(kept, today, zone, now)
     return (if (soon.isEmpty()) emptyList() else listOf(HealthData.UPCOMING to soon)) +
         past.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
             .groupBy { e -> Dates.localDateTime(e.date.trim())?.year?.toString() ?: e.date.trim().take(4).ifBlank { "Sans date" } }
@@ -386,8 +388,9 @@ internal fun historyGroups(entries: List<Entry>, category: Category?, query: Str
     var query by rememberDraft { mutableStateOf("") }
     var category by rememberDraft(initial) { mutableStateOf(initial) }
     val categories = remember(card.entries) { byCategory(card.entries).map { it.first } }
-    val today = rememberToday()
-    val allGroups = remember(card.entries, category, query, today) { historyGroups(card.entries, category, query, today) }
+    val now = rememberNow()
+    val today = now.toLocalDate()
+    val allGroups = remember(card.entries, category, query, now) { historyGroups(card.entries, category, query, today, now.zone, now.toLocalTime()) }
     val upcoming = allGroups.firstOrNull()?.takeIf { it.first == HealthData.UPCOMING }?.second.orEmpty()
     val groups = if (upcoming.isEmpty()) allGroups else allGroups.drop(1)
     // The date scrubber (rule 26) follows the lazy indexes of the list below: « À venir » in one item, then per year its heading and rows.

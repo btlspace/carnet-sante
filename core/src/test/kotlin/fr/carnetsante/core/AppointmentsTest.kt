@@ -57,6 +57,29 @@ class AppointmentsTest {
         assertFalse(Appointments.isVisit(pdf)); assertFalse(Appointments.isUpcoming(pdf, today, zone)); assertTrue(Appointments.items(pdf).isEmpty())
     }
 
+    @Test fun anAppointmentWithATimeJoinsThePastOnceItsTimeHasGoneBy() {
+        val morning = visit("morning", "2026-12-02T10:00:00+01:00")
+        val evening = visit("evening", "2026-12-02T18:30:00+01:00")
+        val allDay = visit("allday", "2026-12-02")
+        val toBook = visit("book", "2026-11-20", details = mapOf(Appointments.BOOKING to Appointments.TO_BOOK))
+        val state = Snapshot(profiles = listOf(Profile("a", "Alice")), entries = listOf(morning, evening, allDay, toBook))
+        // Before its time, and at the very minute, it is still to come.
+        assertEquals(listOf("morning", "evening", "allday", "book"), Appointments.upcoming(state, "a", today, zone, LocalTime.of(9, 0)).map { it.id })
+        assertTrue(Appointments.isUpcoming(morning, today, zone, LocalTime.of(10, 0)))
+        // A minute later it is a consultation; one dated by its day alone stays to come all day, one to book until it has a date.
+        assertEquals(listOf("evening", "allday", "book"), Appointments.upcoming(state, "a", today, zone, LocalTime.of(10, 1)).map { it.id })
+        assertEquals(listOf("allday", "book"), Appointments.upcoming(state, "a", today, zone, LocalTime.of(23, 59)).map { it.id })
+        val (soon, rest) = Appointments.splitUpcoming(listOf(morning, evening, allDay), today, zone, LocalTime.of(19, 0))
+        assertEquals(listOf("allday"), soon.map { it.id }); assertEquals(listOf("morning", "evening"), rest.map { it.id })
+        // The next day, all of them are in the past, the time aside.
+        assertTrue(Appointments.upcoming(state, "a", today.plusDays(1), zone, LocalTime.of(0, 0)).map { it.id } == listOf("book"))
+        // The time is read in the phone's zone: 10:00 in Paris is 09:00 UTC.
+        assertTrue(Appointments.upcoming("2026-12-02T09:00:00Z", today, zone, LocalTime.of(9, 30)))
+        assertFalse(Appointments.upcoming("2026-12-02T09:00:00Z", today, zone, LocalTime.of(10, 30)))
+        // Without a time of day, today counts whole, as before.
+        assertTrue(Appointments.isUpcoming(morning, today, zone))
+    }
+
     @Test fun onOneDayTimedAppointmentsComeFirst() {
         val state = Snapshot(profiles = listOf(Profile("a", "Alice")), entries = listOf(visit("noon", "2026-12-05"), visit("am", "2026-12-05T09:00:00+01:00"), visit("next", "2026-12-04")))
         assertEquals(listOf("next", "am", "noon"), Appointments.upcoming(state, "a", today, zone).map { it.id })

@@ -549,7 +549,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun saveEntry(input: ClinicalInput, prior: Entry? = null, extras: EntryExtras = EntryExtras()): Boolean {
         if (ui.value.busy) { message("Une opération est en cours. Réessayez dans un instant."); return false }
         val appointment = input.category == Category.CONSULTATION && (input.details[Appointments.BOOKING] == Appointments.TO_BOOK ||
-            Appointments.upcoming(input.date, java.time.LocalDate.now(), java.time.ZoneId.systemDefault()))
+            java.time.ZonedDateTime.now().let { now -> Appointments.upcoming(input.date, now.toLocalDate(), now.zone, now.toLocalTime()) })
         runTask(done = { if (prior == null && Pregnancy.isInput(input)) "Grossesse enregistrée" else Feedback.saved(input.category, prior != null, appointment) }) { repo -> storeEntry(repo, input, prior, extras) }
         return true
     }
