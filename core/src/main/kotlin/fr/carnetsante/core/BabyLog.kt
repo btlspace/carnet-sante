@@ -65,6 +65,8 @@ object BabyLog {
     ) {
         val breast: Boolean get() = kind == "breast"
         val breastMinutes: Int get() = (leftMinutes ?: 0) + (rightMinutes ?: 0)
+        /** A bottle noted with an end time (timed, or Début and Fin under « Plus tôt »): its minutes. Null otherwise. */
+        val bottleMinutes: Int? get() = if (breast) null else end?.let { Duration.between(start, it).toMinutes().toInt() }
         /** What is left in the bottle, when the prepared volume was noted. */
         val leftoverMl: Int? get() = if (preparedMl != null && volumeMl != null) (preparedMl - volumeMl).coerceAtLeast(0) else null
         /** Breasts used: the noted side, else those with minutes. */
@@ -467,18 +469,21 @@ object BabyStats {
 }
 
 /**
- * A running breastfeeding timer. It lives outside the vault (rule 27 spirit: the notification and the app share it while
- * the vault may be locked), holds no name, and becomes a meal entry on « Terminer ». Times are epoch milliseconds.
+ * A running meal timer: a breastfeeding, or a bottle when [side] is [BOTTLE] (its time is counted in [leftMs]; it never
+ * switches). It lives outside the vault (rule 27 spirit: the notification and the app share it while the vault may be
+ * locked), holds no name, and becomes a meal entry on « Terminer ». One timer at a time (rule 40). Times are epoch milliseconds.
  */
 data class NursingTimer(val startedAt: Long, val side: String, val leftMs: Long = 0, val rightMs: Long = 0, val runningSince: Long? = startedAt) {
-    init { require(side == "left" || side == "right") }
+    init { require(side == "left" || side == "right" || side == BOTTLE) }
     val paused: Boolean get() = runningSince == null
+    /** A bottle being timed, not a breastfeeding. */
+    val bottle: Boolean get() = side == BOTTLE
     private val limitMs: Long get() = BabyLog.MAX_FEED_MINUTES * 60_000L
     /** Counted time stops at [BabyLog.MAX_FEED_MINUTES] in all: a forgotten timer does not keep growing. */
     private fun settled(now: Long): NursingTimer {
         val since = runningSince ?: return this
         val d = (now - since).coerceAtLeast(0).coerceAtMost((limitMs - leftMs - rightMs).coerceAtLeast(0))
-        return if (side == "left") copy(leftMs = leftMs + d, runningSince = now) else copy(rightMs = rightMs + d, runningSince = now)
+        return if (side == "right") copy(rightMs = rightMs + d, runningSince = now) else copy(leftMs = leftMs + d, runningSince = now)
     }
     /**
      * When the breastfeeding ended, for a timer finished at [now]: the moment it reached the limit if it ran that long, and never
@@ -492,14 +497,15 @@ data class NursingTimer(val startedAt: Long, val side: String, val leftMs: Long 
     fun left(now: Long): Long = settled(now).leftMs
     fun right(now: Long): Long = settled(now).rightMs
     fun total(now: Long): Long = settled(now).let { it.leftMs + it.rightMs }
-    /** Moves to the other breast; a paused timer starts again. */
-    fun switch(now: Long): NursingTimer = settled(now).copy(side = if (side == "left") "right" else "left", runningSince = now)
+    /** Moves to the other breast; a paused timer starts again. A bottle has no other side: unchanged. */
+    fun switch(now: Long): NursingTimer = if (bottle) this else settled(now).copy(side = if (side == "left") "right" else "left", runningSince = now)
     fun pause(now: Long): NursingTimer = settled(now).copy(runningSince = null)
     fun resume(now: Long): NursingTimer = if (paused) copy(runningSince = now) else this
     /** A forgotten timer: running for longer than [BabyLog.MAX_FEED_MINUTES] in all. */
     fun expired(now: Long): Boolean = total(now) >= BabyLog.MAX_FEED_MINUTES * 60_000L
     /** The meal form fields at [now]: minutes rounded to the nearest, a breast under 30 s left out. */
     fun details(now: Long, zone: ZoneId): Map<String, String> {
+        require(!bottle) { "A bottle is finished with bottleDetails." }
         val s = settled(now)
         fun min(ms: Long) = Math.round(ms / 60_000.0).toInt()
         val l = min(s.leftMs); val r = min(s.rightMs)
@@ -513,10 +519,24 @@ data class NursingTimer(val startedAt: Long, val side: String, val leftMs: Long 
             put(BabyLog.END, fhirDateTime(end.withNano(0)))
         }
     }
+    /**
+     * The meal form fields of a timed bottle finished at [now]: what it holds ([content], one of the form's tiles: « breast-milk »,
+     * « formula », « water », « other ») and its end; the volume drunk is noted in the form.
+     */
+    fun bottleDetails(now: Long, zone: ZoneId, content: String): Map<String, String> {
+        require(bottle) { "A breastfeeding is finished with details." }
+        val end = java.time.Instant.ofEpochMilli(endedAt(now)).atZone(zone).toOffsetDateTime()
+        return buildMap {
+            if (content == "breast-milk") put(BabyLog.KIND, "bottle-breast-milk")
+            else { put(BabyLog.KIND, "bottle-other"); put(BabyLog.MILK, content.takeIf { c -> BabyLog.milks.any { it.code == c } } ?: "formula") }
+            put(BabyLog.END, fhirDateTime(end.withNano(0)))
+        }
+    }
     fun start(zone: ZoneId): String = fhirDateTime(java.time.Instant.ofEpochMilli(startedAt).atZone(zone).toOffsetDateTime().withNano(0))
     /** « left|1700000000000|0|0|1700000000000 »: stored as a plain preference string. */
     fun encode(): String = listOf(side, startedAt, leftMs, rightMs, runningSince ?: "").joinToString("|")
     companion object {
+        const val BOTTLE = "bottle"
         fun begin(side: String, now: Long) = NursingTimer(now, side, runningSince = now)
         fun decode(text: String): NursingTimer? = runCatching {
             val p = text.split('|')

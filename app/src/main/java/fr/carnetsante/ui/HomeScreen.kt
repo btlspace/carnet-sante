@@ -270,7 +270,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     newType?.let { type ->
         EntryForm(null, if (type in HealthData.activityTypes) Category.ACTIVITY else Category.MEASURE, onDismiss = { newType = null }, fixedMeasure = type) { if (vm.saveEntry(it)) newType = null }
     }
-    babyForm?.let { (category, type) -> VaultBabyForm(null, category, ui.selectedProfile, ui, vm, onClose = { babyForm = null }, initialType = type) }
+    babyForm?.let { (category, type) -> VaultBabyForm(null, category, ui.selectedProfile, ui, vm, onClose = { babyForm = null }, initialType = type, onChronoStarted = { nursingOpen = true }) }
     finishing?.let { f ->
         // The timer is forgotten by the view model once the meal is in the vault, never before (a failed save keeps it).
         VaultBabyForm(null, Category.FEEDING, ui.selectedProfile, ui, vm, onClose = { finishing = null }, preset = f.details, presetStart = f.start,
@@ -279,6 +279,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     if (nursingOpen) {
         val shown = nursing
         if (shown == null) LaunchedEffect(Unit) { nursingOpen = false }
+        else if (shown.timer.bottle) BottleScreen(shown, bottleContentLine(ui.snapshot, ui.selectedProfile, shown.content),
+            BabyLog.feedings(ui.snapshot, ui.selectedProfile).lastOrNull { !it.second.breast }?.second, actions.baby.nursing, onBack = { nursingOpen = false })
         else NursingScreen(shown, BabyLog.feedings(ui.snapshot, ui.selectedProfile).lastOrNull { it.second.breast }?.second, actions.baby.nursing, onBack = { nursingOpen = false })
     }
     babyPage?.let { c -> BabyListPage(c, ui, vm, onBack = { babyPage = null }, onAllowNotifications = onAllowNotifications) }
@@ -518,7 +520,7 @@ private fun alertsIndex(model: HomeModel): Int = 2 + (if (model.nursing != null)
             model.baby?.let { baby ->
                 if (drawn) RowDivider(); drawn = true
                 BabyTodayRows(baby, model.nursing, model.now, actions.baby)
-                BabyGestures(baby, model.nursing != null, busy, actions.baby)
+                BabyGestures(baby, model.nursing?.takeIf { !it.timer.bottle } != null, model.nursing?.timer?.bottle == true, busy, actions.baby)
             }
         }
     }
@@ -604,13 +606,14 @@ private fun paleWhen(d: BabyLog.Diaper): String {
 
 /**
  * The gestures of a baby's day in « Aujourd'hui » (mockup board AccueilBebe, rule 40): Tétée (the breast to offer under it, or
- * « en cours »), Biberon and Couche. Tétée starts the timer at once; while it runs, it opens it. The rest goes through « Ajouter ».
+ * « en cours »), Biberon (« en cours » while a bottle is timed, board AccueilBebeBiberon) and Couche. Tétée starts the timer at
+ * once; while a timer runs, its button opens it. The rest goes through « Ajouter ».
  */
-@Composable private fun BabyGestures(baby: BabyHome, running: Boolean, busy: Boolean, actions: BabyActions) {
+@Composable private fun BabyGestures(baby: BabyHome, running: Boolean, bottleRunning: Boolean, busy: Boolean, actions: BabyActions) {
     val nursing = if (running) "en cours" else baby.breastToOffer?.let { "sein ${BabyUi.sideLabel(it)}" }
     val buttons: List<Triple<Pair<String, String?>, Pair<ImageVector, Category>, () -> Unit>> = listOf(
         Triple("Tétée" to nursing, BabyGlyphs.Drop to Category.FEEDING, if (running) actions.onOpenNursing else actions.onBreastfeeding),
-        Triple("Biberon" to null, BabyGlyphs.Bottle to Category.FEEDING, actions.onBottle), Triple("Couche" to null, BabyGlyphs.Diaper to Category.DIAPER, actions.onDiaper))
+        Triple("Biberon" to "en cours".takeIf { bottleRunning }, BabyGlyphs.Bottle to Category.FEEDING, if (bottleRunning) actions.onOpenNursing else actions.onBottle), Triple("Couche" to null, BabyGlyphs.Diaper to Category.DIAPER, actions.onDiaper))
     // With a very large font three buttons side by side cut their words: one per row.
     val perRow = if (LocalDensity.current.fontScale >= LARGE_FONT) 1 else 3
     Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -632,7 +635,7 @@ private fun paleWhen(d: BabyLog.Diaper): String {
     }
 }
 
-/** A breastfeeding being finished: the meal form's fields and start, and the timer they come from (its start, to forget only that one). */
+/** A timed meal being finished: the meal form's fields and start, and the timer they come from (its start, to forget only that one). */
 data class Finishing(val details: Map<String, String>, val start: String, val startedAt: Long)
 
 /**
@@ -644,7 +647,16 @@ private fun finishNursing(context: android.content.Context, zone: ZoneId): Finis
     timers.finish(context)
     val r = timers.current(context) ?: return null
     val end = r.endAt(System.currentTimeMillis())
-    return Finishing(r.timer.details(end, zone), r.timer.start(zone), r.timer.startedAt)
+    val details = if (r.timer.bottle) r.timer.bottleDetails(end, zone, r.content ?: "formula") else r.timer.details(end, zone)
+    return Finishing(details, r.timer.start(zone), r.timer.startedAt)
+}
+
+/** « Lait infantile · Lait 1er âge »: what a timed bottle holds, with the name of the last bottle of that milk. */
+private fun bottleContentLine(snapshot: Snapshot, profileId: String, content: String?): String {
+    val code = content ?: "formula"
+    val label = BabyUi.bottleContents.find { it.code == code }?.label ?: "Biberon"
+    val name = if (code == "formula" || code == "other") BabyLog.lastMilkName(snapshot, profileId, code) else ""
+    return listOf(label, name).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
 /**
@@ -660,16 +672,27 @@ private fun babyActions(
     val timers = fr.carnetsante.nursing.NursingTimers
     return BabyActions(
         onBreastfeeding = {
-            // A real timer is never replaced from the demo carnet: it says so rather than doing nothing.
-            if (ui.demo && timers.current(context)?.demo == false) vm.message("Une tétée est en cours dans votre carnet : terminez-la avant d'en chronométrer une dans la démo.")
-            else timers.start(context, ui.selectedProfile, ui.demo, BabyLog.breastToOffer(ui.snapshot, ui.selectedProfile) ?: "left", ui.snapshot.profiles.mapTo(HashSet()) { it.id })
+            // One timer at a time (rule 40), and a real one is never replaced from the demo carnet: it says so rather than doing nothing.
+            val other = timers.current(context)
+            if (!timers.start(context, ui.selectedProfile, ui.demo, BabyLog.breastToOffer(ui.snapshot, ui.selectedProfile) ?: "left", ui.snapshot.profiles.mapTo(HashSet()) { it.id }) && other != null)
+                vm.message(when {
+                    ui.demo && !other.demo -> "Un chrono est en cours dans votre carnet : terminez-le avant d'en lancer un dans la démo."
+                    other.timer.bottle && other.profileId == ui.selectedProfile -> "Un biberon est chronométré : terminez-le avant de lancer une tétée."
+                    other.profileId != ui.selectedProfile -> "Un chrono est en cours sur un autre profil : terminez-le d'abord."
+                    else -> "Une tétée est déjà chronométrée."
+                })
         },
         onBottle = { onForm(Category.FEEDING to "bottle") }, onDiaper = { onForm(Category.DIAPER to null) },
         onMeals = { onPage(Category.FEEDING) }, onDiapers = { onPage(Category.DIAPER) }, onOpenNursing = onOpenNursing,
         nursing = NursingActions(
             onSwitch = { timers.switch(context) }, onPause = { timers.pause(context) }, onResume = { timers.resume(context) },
             onFinish = { if (nursing != null) finishNursing(context, zone)?.let(onFinish) },
-            onCancel = { timers.clear(context) },
+            // « Annuler ce chrono » keeps the bottle (board BiberonEnCours): its form opens again, from its start, without an end.
+            onCancel = {
+                val r = timers.current(context)
+                timers.clear(context)
+                if (r != null && r.timer.bottle) onFinish(Finishing(r.timer.bottleDetails(System.currentTimeMillis(), zone, r.content ?: "formula") - BabyLog.END, r.timer.start(zone), r.timer.startedAt))
+            },
         ),
         onPaleBook = { onBook() },
         onPaleSeen = { e -> vm.markPaleSeen(e.id) },

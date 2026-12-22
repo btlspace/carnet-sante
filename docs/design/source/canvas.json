@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 9060,
+   "h": 9260,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -678,7 +678,7 @@
    "x": 1880,
    "y": 0,
    "w": 390,
-   "h": 1059,
+   "h": 1135,
    "title": "Saisie d'un repas (biberon)",
    "is_interactive": true,
    "radius": 28,
@@ -1288,7 +1288,7 @@
    "x": 0,
    "y": 2490,
    "w": 390,
-   "h": 1197,
+   "h": 1227,
    "title": "Saisie d'un repas d'hier (Plus tôt)",
    "is_interactive": true,
    "radius": 28,
@@ -1350,6 +1350,36 @@
    "w": 390,
    "h": 2069,
    "title": "Suivi › Croissance (poids, courbe agrandie)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "BiberonEnCours.dc.html": {
+   "x": 970,
+   "y": 2490,
+   "w": 390,
+   "h": 1115,
+   "title": "Biberon en cours (chrono facultatif, puis notification)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "SaisieRepasChrono.dc.html": {
+   "x": 1440,
+   "y": 2490,
+   "w": 390,
+   "h": 1245,
+   "title": "Saisie du biberon après « Terminer » (début et fin repris du chrono)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "AccueilBebeBiberon.dc.html": {
+   "x": 1910,
+   "y": 2490,
+   "w": 390,
+   "h": 967,
+   "title": "Accueil, profil bébé (biberon en cours)",
    "is_interactive": true,
    "radius": 28,
    "page": "bebe"
@@ -1485,7 +1515,10 @@
   "PremierRejoint.dc.html",
   "ReglagesSauvegardeDocument.dc.html",
   "PartageConflitsModifie.dc.html",
-  "CroissanceZoom.dc.html"
+  "CroissanceZoom.dc.html",
+  "BiberonEnCours.dc.html",
+  "SaisieRepasChrono.dc.html",
+  "AccueilBebeBiberon.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -2185,6 +2218,15 @@
    "size": "m",
    "page": "bebe",
    "text": "19 déc. 2026, demande du mainteneur : pouvoir agrandir ou réduire la courbe de poids, et voir le tracé entre les points. Dans les premières semaines, les pesées sont rapprochées sur un axe d'au moins 6 mois : les points cerclés se recouvraient et cachaient la ligne.\n\nLe tracé : une ligne continue relie toutes les pesées. Un point dont le centre est à moins de 12 dp de celui d'un voisin devient un petit point plein de 5 dp, sans liseré blanc ; les autres gardent leur cercle (9 dp, liseré compris) ; la dernière pesée garde toujours le grand (12 dp).\n\nLes gestes : pincer à deux doigts agrandit ou réduit, dans le temps seulement (horizontalement) ; glisser à un doigt déplace la vue quand elle est agrandie ; le glissement vertical fait toujours défiler la page ; toucher deux fois revient à la vue entière. On n'agrandit pas au-delà de 2 semaines à l'écran environ, et on ne réduit pas au-delà de la vue entière.\n\nLes axes suivent : en semaines (« 1 sem. », « 2 sem. ») quand la vue fait moins de 3 mois, en mois sinon ; un repère qui ne tient pas en entier n'est pas écrit. L'axe vertical s'ajuste aux valeurs visibles. Au-dessus de la courbe, une ligne dit la période affichée ; « Tout voir » n'y apparaît que si la vue est agrandie, et sert aussi à qui ne peut pas pincer. La liste sous la courbe donne toujours toutes les valeurs.\n\nLa même règle vaut pour les autres courbes de mesure (taille, tour de tête, poids d'un adulte, tension), qui parlent en dates plutôt qu'en âge. Règle 47.\n\nChoix du designer, à confirmer : la ligne de la période affichée, le seuil de 12 dp, la phrase d'aide toujours visible. La planche ajoute à l'exemple les pesées des premiers jours de Zoé pour montrer le cas ; l'encadré en pointillés montre la vue entière."
+  },
+  "n-biberon-chrono": {
+   "x": 2380,
+   "y": 2490,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "20 déc. 2026, demande du mainteneur : pour les biberons, une heure de début et une heure de fin avec un chrono comme pour les tétées, sans rien d'obligatoire, pour continuer à noter en un toucher. La saisie du biberon ne change pas : contenu et volume repris du dernier biberon, « Enregistrer ». Sous « Maintenant », la ligne « Chronométrer ce biberon » lance le chrono : écran « Biberon en cours », carte verte sur l'Accueil, notification sans nom, Pause et Terminer. « Terminer » revient à la saisie avec le début et la fin remplis ; il reste le volume bu. Sans chrono, « Plus tôt » propose Début et Fin (facultatif). Choix de conception à valider : un seul chrono à la fois (tétée ou biberon) ; « Annuler ce chrono » garde le biberon et revient à la saisie ; la durée s'écrit dans la liste des repas, après le nom du lait ; pas de statistique de durée des biberons pour l'instant. Règle 40."
   }
  },
  "designSystems": []

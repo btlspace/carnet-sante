@@ -211,6 +211,24 @@ class BabyLogTest {
         assertEquals(15, BabyLog.feeding(meal)!!.breastMinutes)
     }
 
+    @Test fun bottleTimerKeepsOneCountAndGivesTheEnd() {
+        val t0 = 1_800_000_000_000L
+        var t = NursingTimer.begin(NursingTimer.BOTTLE, t0)
+        assertTrue(t.bottle)
+        assertEquals(t, t.switch(t0 + 60_000), "a bottle has no other side")
+        t = t.pause(t0 + 5 * 60_000).resume(t0 + 8 * 60_000)
+        assertEquals(9 * 60_000L, t.total(t0 + 12 * 60_000), "paused time does not count")
+        assertEquals(t, NursingTimer.decode(t.encode()))
+        val d = t.bottleDetails(t0 + 12 * 60_000, zone, "formula")
+        assertEquals(mapOf("kind" to "bottle-other", "milk" to "formula"), d - "end")
+        assertEquals(mapOf("kind" to "bottle-breast-milk"), t.bottleDetails(t0 + 12 * 60_000, zone, "breast-milk") - "end")
+        val meal = Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "", t.start(zone), details = d + ("volume" to "120")))
+        val f = BabyLog.feeding(meal)!!
+        assertEquals(12, f.bottleMinutes, "start to end, pauses included")
+        assertEquals(120, f.volumeMl)
+        assertNull(BabyLog.feeding(Clinical.create(baby.id, ClinicalInput(Category.FEEDING, "", t.start(zone), details = mapOf("kind" to "bottle-breast-milk", "volume" to "90"))))!!.bottleMinutes)
+    }
+
     @Test fun forgottenTimerStopsAtTheLimit() {
         val t0 = 1_800_000_000_000L
         val t = NursingTimer.begin("left", t0)

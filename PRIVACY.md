@@ -50,9 +50,9 @@ Health Connect est **facultatif**. Si vous l'activez, vous choisissez un seul pr
 
 Les rappels sont facultatifs. Pour sonner quand le coffre est verrouillé, ils conservent **hors du coffre**, dans les préférences privées de l'application (exclues des sauvegardes Android) : l'identifiant opaque de chaque traitement concerné, ses heures de prise, ses dates de début et de fin, l'heure des alarmes, les réponses données depuis une notification jusqu'au prochain déverrouillage, l'heure d'une prise reportée, la dernière heure à laquelle les rappels ont été programmés et, jusqu'à deux heures après l'heure prévue, les heures des prises déjà notées dans l'application, pour ne pas les rappeler. Cela vaut aussi pour un traitement **sans rappel** : son identifiant et ces heures restent alors hors du coffre jusqu'à la reprogrammation suivante des rappels (ouverture de l'application, redémarrage du téléphone ou modification d'un rappel), donc parfois plus de deux heures. Le prénom, le médicament et la dose n'y figurent qu'avec l'option « Rappel avec le nom du médicament » ; en mode discret, aucun nom n'est conservé ni affiché.
 
-## Chrono d'une tétée
+## Chrono d'une tétée ou d'un biberon
 
-Le suivi bébé est facultatif. Pendant qu'une tétée est chronométrée, pour que les boutons de sa notification marchent coffre verrouillé, l'application garde **hors du coffre**, dans ses préférences privées (exclues des sauvegardes Android) : l'heure de début, les minutes passées à chaque sein, le sein en cours, si le chrono est en pause, l'heure de fin quand « Terminer » a été touché, l'identifiant opaque du profil (sans nom) et s'il a été lancé dans la démo. Ces données sont effacées dès que le repas est enregistré dans le coffre ou que la tétée est annulée ; celles d'une tétée lancée dans la démo le sont aussi en quittant la démo. Le chrono s'arrête de compter au bout de trois heures. La notification « Tétée en cours » affiche le chrono et le sein, **sans nom**, y compris sur l'écran de verrouillage.
+Le suivi bébé est facultatif, et le chrono d'un biberon aussi. Pendant qu'une tétée ou un biberon est chronométré (un seul chrono à la fois), pour que les boutons de sa notification marchent coffre verrouillé, l'application garde **hors du coffre**, dans ses préférences privées (exclues des sauvegardes Android) : l'heure de début, les minutes passées à chaque sein ou la durée du biberon, le sein en cours, si le chrono est en pause, l'heure de fin quand « Terminer » a été touché, pour un biberon son contenu (lait maternel, lait infantile, eau ou autre, jamais le nom du lait), l'identifiant opaque du profil (sans nom) et s'il a été lancé dans la démo. Ces données sont effacées dès que le repas est enregistré dans le coffre ou que le chrono est annulé ; celles d'un chrono lancé dans la démo le sont aussi en quittant la démo. Le chrono s'arrête de compter au bout de trois heures. La notification « Tétée en cours » ou « Biberon en cours » affiche le chrono et le sein ou l'heure de début, **sans nom**, y compris sur l'écran de verrouillage.
 
 ## Widgets et raccourcis
 
@@ -73,7 +73,7 @@ Ces préférences sont privées à l'application et exclues des sauvegardes Andr
 | --- | --- |
 | Biométrie (`USE_BIOMETRIC`) | Déverrouiller le coffre |
 | Health Connect | Voir la partie précédente ; chaque type est demandé séparément |
-| Notifications (`POST_NOTIFICATIONS`) | Afficher les rappels (demandée quand un rappel est activé) et le chrono d'une tétée en cours |
+| Notifications (`POST_NOTIFICATIONS`) | Afficher les rappels (demandée quand un rappel est activé) et le chrono d'une tétée ou d'un biberon en cours |
 | Alarmes exactes (`SCHEDULE_EXACT_ALARM`) | Sonner à l'heure précise, facultative |
 | Démarrage (`RECEIVE_BOOT_COMPLETED`) | Reprogrammer les rappels après un redémarrage |
 | Internet (`INTERNET`) | Partage d'un profil seulement : joindre le stockage que vous avez choisi. Rien n'est envoyé tant que vous ne partagez aucun profil |
