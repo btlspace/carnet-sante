@@ -17,7 +17,7 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bé
 | [Soignants et rendez-vous](pages/rendez-vous.png) | Fiche d'un soignant, rendez-vous à venir et à prendre, saisies |
 | [Sommeil](pages/sommeil.png) | Suivi du sommeil, « Ma nuit », export et PDF du carnet du sommeil |
 | [Grossesse](pages/grossesse.png) | Accueil pendant une grossesse, suivi, étapes, saisie |
-| [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, saisie d'une tétée, d'un biberon et d'une couche, onglet Suivi du bébé, pages Repas et Couches, courbes de croissance (poids, taille, tour de tête) et courbe agrandie au pincement |
+| [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, biberon chronométré (facultatif), saisie d'une tétée, d'un biberon et d'une couche, onglet Suivi du bébé, pages Repas et Couches, courbes de croissance (poids, taille, tour de tête) et courbe agrandie au pincement |
 | [Exporter et partager](pages/export.png) | Page Exporter, résumé de santé (options et PDF), QR code |
 | [Partage d'un profil](pages/partage.png) | Partage d'un profil entre deux téléphones : stockage, invitation par QR code, état du partage, conflits (tous les champs qui diffèrent, élément modifié depuis) ; rester à jour (pastille de fraîcheur, tirer pour rafraîchir, nouveautés reçues, hors ligne) ; la synchro comme sauvegarde (protection par profil, clé de secours, retrouver son carnet) ; qui a fait quoi (auteur, modifications d'un élément, activité du profil) |
 | [Système de design](pages/systeme.png) | Couleurs, typographie, composants et règles numérotées |

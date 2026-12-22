@@ -85,7 +85,10 @@ internal object BabyPagesData {
     fun mealTitle(f: BabyLog.Feeding): String =
         if (f.breast) listOfNotNull("Tétée", f.breastMinutes.takeIf { it > 0 }?.let { "$it min" }).joinToString(" · ") else "Biberon · ${f.volumeMl ?: 0} mL"
 
-    /** « Gauche 7 min, droit 6 min », « Sein gauche », « Lait infantile · lait 1er âge », « Lait maternel · reste 30 mL ». */
+    /**
+     * « Gauche 7 min, droit 6 min », « Sein gauche », « Lait infantile · lait 1er âge », « Lait maternel · reste 30 mL »; a bottle
+     * noted with its end ends with its length, « Lait infantile · lait 1er âge · 9 min » (board Repas, rule 40).
+     */
     fun mealLine(f: BabyLog.Feeding): String = if (f.breast) {
         when {
             (f.leftMinutes ?: 0) > 0 && (f.rightMinutes ?: 0) > 0 -> "Gauche ${f.leftMinutes} min, droit ${f.rightMinutes} min"
@@ -93,7 +96,7 @@ internal object BabyPagesData {
         }
     } else {
         val what = if (f.kind == "bottle-breast-milk") "Lait maternel" else BabyLog.label(BabyLog.milks, f.milk ?: "formula")
-        listOfNotNull(what, f.milkName.takeIf { it.isNotBlank() }?.lowercase(), f.leftoverMl?.takeIf { it > 0 }?.let { "reste $it mL" }).joinToString(" · ")
+        listOfNotNull(what, f.milkName.takeIf { it.isNotBlank() }?.lowercase(), f.leftoverMl?.takeIf { it > 0 }?.let { "reste $it mL" }, f.bottleMinutes?.takeIf { it > 0 }?.let { "$it min" }).joinToString(" · ")
     }
 
     /** « Pipi et selles », « Pipi », « Selles », « Sèche ». */
