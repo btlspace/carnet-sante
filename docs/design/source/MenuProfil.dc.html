@@ -17,52 +17,64 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .s>*{flex-shrink:0}
 .s button{font:inherit;color:inherit}
 .i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
-.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
-.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.ib{width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 16px;gap:4px;flex:none}
 .av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
-.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
-.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
-.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
 .t{font-size:16px;font-weight:600;line-height:22px;display:block}
 .d{font-size:13px;line-height:18px;color:#55635E;display:block}
-.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
-.sec{font-size:15px;line-height:20px;font-weight:700;color:#14211D;margin:0;padding:24px 24px 8px}
-.ico{color:#0B6B58}
-.chev{color:#55635E}
-.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
-
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#55635E;margin:0;padding:24px 24px 8px}
+.cur{margin:0 16px;border-radius:24px;background:#0B6B58;color:#fff;display:flex;flex-direction:column}
+.cur .head{display:flex;align-items:center;gap:16px;padding:16px 12px 16px 16px;min-height:88px}
+.cur .inner:last-child{padding-bottom:12px}
+.cur .sub{color:#BFE9DD}
+.cur .inner{display:flex;align-items:center;gap:14px;margin:0 16px;padding:8px 6px 8px 4px;min-height:56px;border-top:1px solid rgba(255,255,255,.2)}
+.cur .lab{font-size:13px;line-height:18px;font-weight:600;color:#BFE9DD;padding:4px 16px 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 16px}
+.chip{height:48px;padding:0 16px 0 10px;border-radius:24px;background:#fff;color:#14211D;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+.chip .p{width:28px;height:28px;border-radius:9px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.list{margin:0 16px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.list .row+.row{border-top:1px solid #E9EFEC}
 </style>
 </helmet>
 <div class="s" style="width: 390px; height: 844px">
 
-  <header class="bar" style="padding: 0 4px 0 16px">
-    <span style="display: flex; align-items: center; gap: 10px; flex: 1"><span class="av">CM</span><span><span style="font-size: 15px; font-weight: 600; line-height: 20px; display: block">Camille Martin</span><span class="d">39 ans</span></span></span>
+  <div style="background: #0B6B58; color: #fff; border-radius: 0 0 28px 28px; padding-bottom: 20px" aria-hidden="true">
+  <header class="bar">
+    <span style="display: flex; align-items: center; gap: 10px; flex: 1"><span style="position: relative; flex: none"><span class="av">CM</span></span><span><span style="font-size: 15px; font-weight: 600; line-height: 20px; display: flex; align-items: center; gap: 4px">Camille Martin<svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><span class="d" style="color: #BFE9DD">39 ans</span></span></span>
     <span class="ib"></span><span class="ib"></span><span class="ib"></span>
   </header>
-  <div style="padding: 4px 24px"><div style="font-size: 28px; line-height: 36px; font-weight: 700">Bonjour Camille</div><div class="d" style="font-size: 15px; line-height: 22px">Mercredi 2 décembre</div></div>
-  <div style="position: absolute; inset: 0; background: rgba(20, 33, 29, 0.48)" aria-hidden="true"></div>
-  <section role="dialog" aria-label="Menu du profil" style="position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 28px 28px 0 0; padding: 0 0 24px; display: flex; flex-direction: column">
+  <div style="padding: 4px 24px"><div style="font-size: 28px; line-height: 36px; font-weight: 700">Bonjour Camille</div><div class="d" style="font-size: 15px; line-height: 22px; color: #BFE9DD">Mercredi 2 décembre</div></div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(20,33,29,.48)" aria-hidden="true"></div>
+  <section role="dialog" aria-label="Menu du profil" style="position: absolute; left: 0; right: 0; bottom: 0; background: #ECF1EE; border-radius: 28px 28px 0 0; padding: 0 0 16px; display: flex; flex-direction: column">
     <span style="width: 32px; height: 4px; border-radius: 2px; background: #7C8984; margin: 12px auto 16px" aria-hidden="true"></span>
-    <a href="Profil.dc.html" style="display: flex; align-items: center; gap: 16px; margin: 0 16px; padding: 16px; border-radius: 20px; background: #E1EAE6">
-      <span class="av" style="width: 56px; height: 56px; border-radius: 28px; font-size: 18px">CM</span>
-      <span style="flex: 1; min-width: 0">
-        <span style="display: block; font-size: 20px; line-height: 26px; font-weight: 700">Camille Martin</span>
-        <span class="d" style="font-size: 14px; line-height: 20px">39 ans</span>
-        <span style="display: flex; align-items: center; gap: 2px; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #0B6B58">Voir le profil<svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
-      </span>
-    </a>
-    <h2 class="sec" style="padding: 20px 24px 8px">Envoyer une carte</h2>
-    <div style="display: flex; gap: 8px; padding: 0 16px; flex-wrap: wrap"><a class="pill" href="PapierEnvoyer.dc.html" style="height: 48px; padding: 0 16px 0 10px; border: 1px solid #DCE4E0; background: #ECF1EE; color: #0A4A3D" aria-label="Envoyer Carte Vitale"><span style="width: 28px; height: 28px; border-radius: 9px; background: #2E9226; color: #fff; display: flex; align-items: center; justify-content: center; flex: none" aria-hidden="true"><svg class="i" style="width: 16px; height: 16px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>Carte Vitale</a><a class="pill" href="PapierEnvoyer.dc.html" style="height: 48px; padding: 0 16px 0 10px; border: 1px solid #DCE4E0; background: #ECF1EE; color: #0A4A3D" aria-label="Envoyer Carte mutuelle MGEN"><span style="width: 28px; height: 28px; border-radius: 9px; background: #127EEE; color: #fff; display: flex; align-items: center; justify-content: center; flex: none" aria-hidden="true"><svg class="i" style="width: 16px; height: 16px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>MGEN</a><a class="pill" href="PapierEnvoyer.dc.html" style="height: 48px; padding: 0 16px 0 10px; border: 1px solid #DCE4E0; background: #ECF1EE; color: #0A4A3D" aria-label="Envoyer Carte mutuelle Harmonie Mutuelle"><span style="width: 28px; height: 28px; border-radius: 9px; background: #127EEE; color: #fff; display: flex; align-items: center; justify-content: center; flex: none" aria-hidden="true"><svg class="i" style="width: 16px; height: 16px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>Harmonie Mutuelle</a></div>
-    <h2 class="sec" style="padding: 20px 24px 4px">Changer de profil</h2>
-    <div>
+
+    <div class="cur">
+      <a class="head" href="Profil.dc.html" aria-label="Voir le profil de Camille Martin">
+        <span style="position: relative; flex: none"><span class="av" style="width: 56px; height: 56px; border-radius: 28px; font-size: 18px; background: #fff; color: #0A4A3D">CM</span></span>
+        <span style="flex: 1; min-width: 0">
+          <span style="display: block; font-size: 22px; line-height: 28px; font-weight: 700">Camille Martin</span>
+          <span class="sub" style="display: block; font-size: 14px; line-height: 20px">39 ans · voir le profil</span>
+        </span>
+        <span style="width: 40px; height: 40px; border-radius: 20px; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+      </a>
+      <a class="inner" href="PapierEnvoyer.dc.html">
+        <svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+        <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; line-height: 20px; font-weight: 600">Envoyer une carte</span><span class="sub" style="display: block; font-size: 13px; line-height: 18px">Carte Vitale, MGEN, Harmonie Mutuelle</span></span>
+        <svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+    </div>
+
+    <h2 class="sec">Changer de profil</h2>
+    <div class="list">
       <a href="MenuProfilPartage.dc.html" class="row"><span style="position: relative; flex: none"><span class="av">LM</span><span style="position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 9px; background: #0B6B58; color: #fff; border: 2px solid #fff; display: flex; align-items: center; justify-content: center"><svg class="i" style="width: 10px; height: 10px; stroke-width: 2.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span></span><span style="flex: 1; min-width: 0"><span class="t">Léo Martin</span><span class="d">8 ans · partagé</span></span></a>
       <a href="AccueilBebe.dc.html" class="row"><span class="av">ZM</span><span style="flex: 1; min-width: 0"><span class="t">Zoé Martin</span><span class="d">4 mois · suivi bébé</span></span></a>
-      <a href="Profils.dc.html" class="row"><span class="av" style="background: #FED6A9; color: #6F4100" aria-hidden="true"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Filou</span><span class="d">Chat · 4 ans</span></span></a>
-      <button class="row"><span class="av" style="background: none; border: 1.5px dashed #7C8984; color: #0B6B58"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Ajouter un profil</span><span class="d">Une personne ou un animal</span></span></button>
+      <a href="Profils.dc.html" class="row"><span class="av" style="background: #FED6A9; color: #6F4100"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17z"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Filou</span><span class="d">Chat · 4 ans</span></span></a>
+      <button class="row"><span class="av" style="background: none; border: 1.5px dashed #7C8984; color: #0B6B58"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="color: #0B6B58">Ajouter un profil</span><span class="d">Une personne ou un animal</span></span></button>
     </div>
-    <div style="height: 1px; background: #E9EFEC; margin: 8px 0"></div>
-    <a class="row" href="Reglages.dc.html"><span class="av" style="background: none"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Réglages</span><span class="d">Sauvegarde, sécurité, rappels, thème</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+
+    <a class="row" href="Reglages.dc.html" style="margin-top: 12px; padding: 8px 24px 8px 32px"><span class="av" style="background: #DCE4E0; color: #55635E"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span style="flex: 1; min-width: 0"><span class="t">Réglages de l'application</span><span class="d">Sauvegarde, sécurité, rappels, thème</span></span><svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
   </section>
 
 </div>

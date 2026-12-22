@@ -346,5 +346,6 @@ class ShareScreensTest {
         }
         compose.onAllNodesWithContentDescription("Profil partagé").assertCountEquals(1)
         assertEquals("Partagé avec Téléphone de Lou · synchronisé à l'instant", sharedLine(ShareStatus(lastSync = 1_000), listOf("Téléphone de Lou"), 1_000))
+        assertEquals("Partagé avec Téléphone de Lou" to "Synchronisé à l'instant", sharedRow(ShareStatus(lastSync = 1_000), listOf("Téléphone de Lou"), 1_000))
     }
 }
