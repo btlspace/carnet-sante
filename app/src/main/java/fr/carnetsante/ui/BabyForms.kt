@@ -308,6 +308,10 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     }
 
     FullScreenDialog(if (prior == null) "Nouveau repas" else "Modifier le repas", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        // A bottle given back by its timer (« Terminer » or « Annuler ce chrono ») counts as changed: the lock keeps it, and
+        // leaving it asks first; after « Annuler ce chrono » nothing else holds it.
+        val changed = LocalFormChanged.current
+        LaunchedEffect(Unit) { if (prior == null && preset.isNotEmpty() && preset[BabyLog.KIND] != "breast") changed() }
         if (error.isNotEmpty()) Notice(error, error = true)
         FormLabel("Type")
         ChoiceTiles(BabyUi.mealTypes, type, { type = it ?: type; error = "" })
