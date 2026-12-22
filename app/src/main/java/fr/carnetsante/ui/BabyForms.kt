@@ -271,7 +271,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     val milk = content.takeIf { kind == "bottle-other" }
     val volumes = remember(kind, milk) { recent(kind, milk) }
 
-    fun dateValue(): String = if (now && prior == null) nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+    // A bottle with its end saves the start to the minute, as the end: an imported start with seconds would fall after it.
+    fun dateValue(): String = if (now && prior == null) nowDateTime() else if (prior != null && !now && at == startAt && (type == "breast" || end == null)) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
     fun save() {
         val details = buildMap {
             put(BabyLog.KIND, kind)
@@ -505,7 +506,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
  */
 @Composable fun VaultBabyForm(prior: Entry?, category: Category, profileId: String, ui: fr.carnetsante.UiState, vm: fr.carnetsante.CarnetViewModel, onClose: () -> Unit,
     preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, endsNursing: Long? = null,
-    onChronoStarted: () -> Unit = {}) {
+    onChronoStarted: (() -> Unit)? = null) {
     val owner = prior?.profileId ?: profileId
     val context = androidx.compose.ui.platform.LocalContext.current
     val timers = fr.carnetsante.nursing.NursingTimers
@@ -514,7 +515,11 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     // Rule 40: one timer at a time; while one runs (or a real one, from the demo), the row is not offered.
     val free = remember(running, ui.demo, profiles) { timers.free(context, ui.demo, profiles) }
     val chrono: ((String) -> Unit)? = if (prior == null && free) { content ->
-        if (timers.start(context, owner, ui.demo, NursingTimer.BOTTLE, profiles, content)) { onClose(); onChronoStarted() }
+        if (timers.start(context, owner, ui.demo, NursingTimer.BOTTLE, profiles, content)) {
+            onClose()
+            // Outside Accueil, the timer is not opened over the page: it waits on Accueil and in the notification.
+            onChronoStarted?.invoke() ?: vm.message("Chrono du biberon lancé : il est sur l'Accueil et dans la notification.")
+        }
     } else null
     val extras = fr.carnetsante.EntryExtras(profileId = owner, endsNursing = endsNursing)
     if (category == Category.FEEDING) FeedingForm(prior, onClose,

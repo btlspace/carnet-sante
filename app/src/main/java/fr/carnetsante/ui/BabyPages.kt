@@ -96,7 +96,7 @@ internal object BabyPagesData {
         }
     } else {
         val what = if (f.kind == "bottle-breast-milk") "Lait maternel" else BabyLog.label(BabyLog.milks, f.milk ?: "formula")
-        listOfNotNull(what, f.milkName.takeIf { it.isNotBlank() }?.lowercase(), f.leftoverMl?.takeIf { it > 0 }?.let { "reste $it mL" }, f.bottleMinutes?.let { "$it min" }).joinToString(" · ")
+        listOfNotNull(what, f.milkName.takeIf { it.isNotBlank() }?.lowercase(), f.leftoverMl?.takeIf { it > 0 }?.let { "reste $it mL" }, f.bottleMinutes?.takeIf { it > 0 }?.let { "$it min" }).joinToString(" · ")
     }
 
     /** « Pipi et selles », « Pipi », « Selles », « Sèche ». */

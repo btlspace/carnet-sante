@@ -278,7 +278,10 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     }
     if (nursingOpen) {
         val shown = nursing
-        if (shown == null) LaunchedEffect(Unit) { nursingOpen = false }
+        // Read from the timers themselves: a timer just started from the bottle form may not have reached [running] yet.
+        if (shown == null) LaunchedEffect(Unit) {
+            if (fr.carnetsante.nursing.NursingTimers.current(context)?.let { it.profileId == ui.selectedProfile && it.demo == ui.demo } != true) nursingOpen = false
+        }
         else if (shown.timer.bottle) BottleScreen(shown, bottleContentLine(ui.snapshot, ui.selectedProfile, shown.content),
             BabyLog.feedings(ui.snapshot, ui.selectedProfile).lastOrNull { !it.second.breast }?.second, actions.baby.nursing, onBack = { nursingOpen = false })
         else NursingScreen(shown, BabyLog.feedings(ui.snapshot, ui.selectedProfile).lastOrNull { it.second.breast }?.second, actions.baby.nursing, onBack = { nursingOpen = false })
