@@ -1354,6 +1354,16 @@
    "radius": 28,
    "page": "bebe"
   },
+  "MenuProfilSombre.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Menu du profil, thème sombre",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "profils"
+  },
   "BiberonEnCours.dc.html": {
    "x": 970,
    "y": 2490,
@@ -1408,6 +1418,7 @@
   "VerrouillageEchec.dc.html",
   "ReglagesSauvegardeErreur.dc.html",
   "MenuProfil.dc.html",
+  "MenuProfilSombre.dc.html",
   "Profil.dc.html",
   "Profils.dc.html",
   "Reglages.dc.html",
@@ -2218,6 +2229,15 @@
    "size": "m",
    "page": "bebe",
    "text": "19 déc. 2026, demande du mainteneur : pouvoir agrandir ou réduire la courbe de poids, et voir le tracé entre les points. Dans les premières semaines, les pesées sont rapprochées sur un axe d'au moins 6 mois : les points cerclés se recouvraient et cachaient la ligne.\n\nLe tracé : une ligne continue relie toutes les pesées. Un point dont le centre est à moins de 12 dp de celui d'un voisin devient un petit point plein de 5 dp, sans liseré blanc ; les autres gardent leur cercle (9 dp, liseré compris) ; la dernière pesée garde toujours le grand (12 dp).\n\nLes gestes : pincer à deux doigts agrandit ou réduit, dans le temps seulement (horizontalement) ; glisser à un doigt déplace la vue quand elle est agrandie ; le glissement vertical fait toujours défiler la page ; toucher deux fois revient à la vue entière. On n'agrandit pas au-delà de 2 semaines à l'écran environ, et on ne réduit pas au-delà de la vue entière.\n\nLes axes suivent : en semaines (« 1 sem. », « 2 sem. ») quand la vue fait moins de 3 mois, en mois sinon ; un repère qui ne tient pas en entier n'est pas écrit. L'axe vertical s'ajuste aux valeurs visibles. Au-dessus de la courbe, une ligne dit la période affichée ; « Tout voir » n'y apparaît que si la vue est agrandie, et sert aussi à qui ne peut pas pincer. La liste sous la courbe donne toujours toutes les valeurs.\n\nLa même règle vaut pour les autres courbes de mesure (taille, tour de tête, poids d'un adulte, tension), qui parlent en dates plutôt qu'en âge. Règle 47.\n\nChoix du designer, à confirmer : la ligne de la période affichée, le seuil de 12 dp, la phrase d'aide toujours visible. La planche ajoute à l'exemple les pesées des premiers jours de Zoé pour montrer le cas ; l'encadré en pointillés montre la vue entière."
+  },
+  "n-menu-hierarchie": {
+   "x": 470,
+   "y": 1076,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "profils",
+   "text": "20 déc. 2026, retour du mainteneur : le menu du profil était peu intuitif, sans hiérarchie entre ses éléments (cinq formes différentes, toutes du même poids). Il se lit désormais en trois niveaux. 1 : le profil affiché, en bloc plein à la couleur du bandeau, qui porte tout ce qui le concerne (voir le profil, partage, envoyer une carte). 2 : « Changer de profil », une carte blanche avec les autres profils et l'ajout. 3 : « Réglages de l'application », une ligne discrète hors carte. Aucune action ajoutée ni retirée (règle 28 complétée). Planches touchées : Menu du profil, Menu du profil : profil partagé, et la nouvelle planche en thème sombre. Proposition à valider avant le code. 20 déc. au soir, commentaire du mainteneur : les pastilles colorées « Envoyer une carte » étaient trop voyantes pour une fonction pratique mais rare. Elles deviennent une simple ligne du bloc, sous un filet, comme le partage (règle 39 ajustée)."
   },
   "n-biberon-chrono": {
    "x": 2380,

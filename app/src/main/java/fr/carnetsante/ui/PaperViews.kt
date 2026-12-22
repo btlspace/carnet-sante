@@ -234,30 +234,6 @@ private const val OTHER = "Autre…"
     }
 }
 
-/**
- * « Envoyer une carte » of the profile menu: one chip per paper, which opens the share sheet at once. Each chip carries
- * the solid pastille of its kind (icon and tint) and its label, the name alone when it has one (rule 39, board MenuProfil).
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable fun PaperChips(papers: List<Document>, enabled: Boolean, onSend: (Document) -> Unit) {
-    if (papers.isEmpty()) return
-    val titles = remember(papers) { Papers.titles(papers) }
-    SectionLabel("Envoyer une carte", Modifier.padding(start = 16.dp, top = 12.dp))
-    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        papers.forEach { p ->
-            val title = titles[p.id] ?: p.paper
-            val tone = paperTint(p).tone()
-            AssistChip(onClick = { onSend(p) }, enabled = enabled, label = { MiddleText(title, maxLines = 1) },
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Envoyer ${spoken(p, title)}" },
-                leadingIcon = {
-                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(tone.vivid), contentAlignment = Alignment.Center) {
-                        Icon(paperIcon(p), null, Modifier.size(16.dp), tint = tone.onVivid)
-                    }
-                })
-        }
-    }
-}
-
 /** Hands the papers written by [CarnetViewModel.sharePapers] to the Android share sheet, once. */
 @Composable fun PaperShareEffect(ui: UiState, vm: CarnetViewModel) {
     val context = LocalContext.current

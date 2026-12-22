@@ -841,25 +841,35 @@ private fun leaveText(first: String, others: List<String>): String {
  * [avatar] with the mark of a shared profile (board MenuProfilPartage, rule 42) when [shared]: a pine disc with the people icon
  * on its lower right, ringed with the card colour.
  */
-@Composable fun SharedMark(shared: Boolean, size: Dp, avatar: @Composable () -> Unit) {
+@Composable fun SharedMark(
+    shared: Boolean, size: Dp, ring: Color = MaterialTheme.colorScheme.surfaceContainerLowest, disc: Color = MaterialTheme.colorScheme.primary,
+    glyph: Color = MaterialTheme.colorScheme.onPrimary, avatar: @Composable () -> Unit,
+) {
     if (!shared) { avatar(); return }
     val badge = if (size >= 48.dp) 22.dp else 18.dp
     val shift = if (size >= 48.dp) 4.dp else 3.dp
     Box {
         avatar()
-        Box(Modifier.align(Alignment.BottomEnd).offset(shift, shift).size(badge).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(2.dp)
-            .clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Groups, "Profil partagé", Modifier.size(badge * 0.55f), tint = MaterialTheme.colorScheme.onPrimary)
+        Box(Modifier.align(Alignment.BottomEnd).offset(shift, shift).size(badge).clip(CircleShape).background(ring).padding(2.dp)
+            .clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Groups, "Profil partagé", Modifier.size(badge * 0.55f), tint = glyph)
         }
     }
 }
 
 /** The line of a shared profile in the profile menu (board MenuProfilPartage): « Partagé avec Téléphone de Lou · synchronisé il y a 2 min ». */
-fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String {
+fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String =
+    sharedRow(status, others, now).let { (head, state) -> listOf(head, state.replaceFirstChar { it.lowercase() }).filter { it.isNotEmpty() }.joinToString(" · ") }
+
+/**
+ * The share line of the profile menu's block (board MenuProfilPartage, rule 28) in two parts: « Partagé avec Téléphone de Lou »
+ * and, under it, « Synchronisé il y a 2 min » (empty while the state is unknown).
+ */
+fun sharedRow(status: ShareStatus?, others: List<String>, now: Long): Pair<String, String> {
     val head = if (others.isEmpty()) "Partagé" else "Partagé avec ${others.joinToString(", ")}"
-    val state = if (status == null) "" else if (status.error.isNotEmpty()) "la dernière synchronisation a échoué"
-        else ShareLabels.synced(status.lastSync, now, java.time.ZoneId.systemDefault()).replaceFirstChar { it.lowercase() }
-    return listOf(head, state).filter { it.isNotEmpty() }.joinToString(" · ")
+    val state = if (status == null) "" else if (status.error.isNotEmpty()) "La dernière synchronisation a échoué"
+        else ShareLabels.synced(status.lastSync, now, java.time.ZoneId.systemDefault())
+    return head to state
 }
 
 /**

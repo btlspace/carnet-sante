@@ -88,6 +88,19 @@ object Papers {
     fun kindLine(paper: Document, title: String): String? =
         paper.paper.takeIf { paper.paperName.isNotBlank() && Vocabulary.key(title) != Vocabulary.key(it) }
 
+    /**
+     * The line of the profile menu when the profile has [paper] alone (board MenuProfilPartage, rule 39): « Envoyer la carte
+     * mutuelle », « Envoyer le passeport », « Envoyer l’attestation de droits », its name after the kind when it has one
+     * (« Envoyer la carte mutuelle MGEN »). Another paper is named as typed, its name after it: « Envoyer « Ordonnance de lunettes Lou » ».
+     */
+    fun sendLine(paper: Document, title: String): String {
+        val full = kindLine(paper, title)?.let { "$it $title" } ?: title
+        val kind = kindOf(paper.paper, false) ?: kindOf(paper.paper, true) ?: return "Envoyer « $full »"
+        val text = full.replaceFirstChar { it.lowercase() }
+        val article = if (kind.first().lowercaseChar() in "aàâeéèêiîoôuûy") "l’" else if (feminine(kind)) "la " else "le "
+        return "Envoyer $article$text"
+    }
+
     /** Whether [paper] has a « valable jusqu'au » day before [today]. */
     fun expired(paper: Document, today: LocalDate): Boolean =
         paper.validUntil.length == 10 && runCatching { LocalDate.parse(paper.validUntil).isBefore(today) }.getOrDefault(false)

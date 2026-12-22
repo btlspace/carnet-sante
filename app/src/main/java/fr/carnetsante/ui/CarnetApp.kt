@@ -103,6 +103,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     var shownProfile by rememberSaveable { mutableStateOf(ui.selectedProfile) }
     LaunchedEffect(ui.selectedProfile) { if (shownProfile != ui.selectedProfile) { shownProfile = ui.selectedProfile; tab = ShellTabs.HOME } }
     var profileSheet by rememberDraft { mutableStateOf(false) }
+    var sendingPapers by rememberDraft { mutableStateOf(false) }
     var profileForm by rememberDraft { mutableStateOf(false) }
     var editingProfile by rememberDraft { mutableStateOf<Profile?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -231,11 +232,17 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         } }
     } }
     if (profileSheet) ProfileSheet(ui, onDismiss = { profileSheet = false }, onSendPaper = { profileSheet = false; vm.sharePapers(listOf(it)) },
+        onSendPapers = { profileSheet = false; sendingPapers = true },
         onOpenProfile = { profileSheet = false; searching = false; settingsPage = false; profilePage = true },
         onSelect = { profileSheet = false; searching = false; vm.selectProfile(it); tab = ShellTabs.HOME },
         onAdd = { profileSheet = false; editingProfile = null; profileForm = true },
         onSettings = { profileSheet = false; searching = false; profilePage = false; shareStart = false; settingsPage = true },
         shareDetails = { vm.shareDetails(it) }, onShare = { profileSheet = false; searching = false; profilePage = false; shareStart = true; settingsPage = true })
+    // « Envoyer une carte » of the menu when the profile has several papers (rule 39): « Envoyer des papiers », one tap more.
+    if (sendingPapers) ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.let { profile ->
+        val papers = remember(ui.snapshot, profile.id) { Papers.list(ui.snapshot, profile.id) }
+        PaperSendSheet(papers, profile, onDismiss = { sendingPapers = false }) { ids -> sendingPapers = false; vm.sharePapers(ids) }
+    }
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { if (vm.saveProfile(it)) profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
     ui.importFailure?.let { failure -> ImportErrorScreen(failure, vm::dismissImportFailure) { vm.dismissImportFailure(); pick("pdf") } }
@@ -321,75 +328,6 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             Text(if (shared) listOf(Dates.age(profile.birthDate), "partagé").filter { it.isNotBlank() }.joinToString(" · ") else Dates.age(profile.birthDate).ifEmpty { "Changer de profil" }, style = MaterialTheme.typography.labelMedium, color = mutedInk())
         }
         Icon(Icons.Outlined.ExpandMore, null)
-    }
-}
-
-/**
- * The profile menu, opened by the name at the top of a tab (maquette « Menu du profil », rule 28): the profile shown, which
- * opens its page; the other profiles, one tap to switch; « Ajouter un profil »; then « Réglages ». Each action is here once.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ProfileSheet(
-    ui: UiState, onDismiss: () -> Unit, onSendPaper: (String) -> Unit, onOpenProfile: () -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit,
-    shareDetails: suspend (String) -> ShareDetails? = { null }, onShare: () -> Unit = {},
-) {
-    val count = { p: Profile -> ui.snapshot.entries.count { it.profileId == p.id && it.active }.let { "$it élément${if (it > 1) "s" else ""}" } }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.let { current ->
-                Surface(onClick = onOpenProfile, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        SharedMark(current.id in ui.shares, 56.dp) { ProfileAvatar(current, 56.dp) }
-                        Column(Modifier.weight(1f)) {
-                            MiddleText(current.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text(listOf(current.species.takeIf { current.animal }.orEmpty(), Dates.age(current.birthDate), count(current)).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Voir le profil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                }
-            }
-            // Board MenuProfilPartage: who the profile is shared with and its last sync, opening « Partage du profil ».
-            ui.snapshot.profiles.find { it.id == ui.selectedProfile }?.takeIf { it.id in ui.shares }?.let { current ->
-                val details by produceState<ShareDetails?>(null, current.id, ui.shares[current.id]) { value = shareDetails(current.id) }
-                Surface(onClick = onShare, color = MaterialTheme.colorScheme.surfaceContainerLowest, border = cardBorder(), shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
-                    Row(Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Outlined.Groups, null, tint = MaterialTheme.colorScheme.primary)
-                        Text(sharedLine(ui.shares[current.id], details?.others.orEmpty(), System.currentTimeMillis()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            // Two touches from anywhere to the share sheet: the name, then the card (rule 39).
-            PaperChips(remember(ui.snapshot, ui.selectedProfile) { Papers.list(ui.snapshot, ui.selectedProfile) }, enabled = !ui.busy && !ui.demo) { onSendPaper(it.id) }
-            val others = ui.snapshot.profiles.filter { it.id != ui.selectedProfile }.sortedBy { it.name.lowercase() }
-            SectionLabel(if (others.isEmpty()) "Autres profils" else "Changer de profil", Modifier.padding(start = 16.dp, top = 12.dp))
-            others.forEach { p ->
-                ListItem(
-                    headlineContent = { Text(p.name) },
-                    supportingContent = { Text(listOf(p.species.takeIf { p.animal }.orEmpty(), Dates.age(p.birthDate), count(p)).filter { it.isNotBlank() }.joinToString(" · ")) },
-                    leadingContent = { SharedMark(p.id in ui.shares, 40.dp) { ProfileAvatar(p) } },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Afficher ce profil") { onSelect(p.id) }.padding(horizontal = 8.dp),
-                )
-            }
-            ActionItem(Icons.Outlined.PersonAdd, "Ajouter un profil", "Une personne ou un animal", enabled = !ui.busy, onClick = onAdd)
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            ListItem(
-                headlineContent = { Text("Réglages") },
-                supportingContent = { Text("Sauvegarde, sécurité, rappels, thème") },
-                leadingContent = { Icon(Icons.Outlined.Settings, null, tint = MaterialTheme.colorScheme.primary) },
-                trailingContent = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                modifier = Modifier.clickable(role = Role.Button, onClick = onSettings).padding(horizontal = 8.dp),
-            )
-        }
     }
 }
 

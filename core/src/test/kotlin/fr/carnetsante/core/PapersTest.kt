@@ -26,6 +26,19 @@ class PapersTest {
         assertEquals("2026-01-05", s.documents.single { it.id == "m" }.added)
     }
 
+    @Test fun theMenuNamesASinglePaperWithItsArticle() {
+        fun line(label: String, name: String = "") = Document("d", "p1", "d.pdf", "h", 1, paper = label, paperName = name).let { Papers.sendLine(it, Papers.titles(listOf(it)).getValue("d")) }
+        assertEquals("Envoyer la carte mutuelle", line("Carte mutuelle"))
+        assertEquals("Envoyer la carte Vitale", line("Carte Vitale"))
+        assertEquals("Envoyer la carte mutuelle MGEN", line("Carte mutuelle", "MGEN"))
+        assertEquals("Envoyer l’attestation de droits", line("Attestation de droits"))
+        assertEquals("Envoyer la pièce d’identité", line("Pièce d’identité"))
+        assertEquals("Envoyer le passeport", line("Passeport"))
+        assertEquals("Envoyer l’assurance", line("Assurance"))
+        assertEquals("Envoyer « Ordonnance de lunettes »", line("Ordonnance de lunettes"))
+        assertEquals("Envoyer « Ordonnance de lunettes Lou »", line("Ordonnance de lunettes", "Lou"))
+    }
+
     @Test fun renamingKeepsTheDayAdded() {
         val s = base.putPaper(doc("v"), "Carte Vitale", "", "2026-12-03")
         val renamed = s.putPaper(s.documents.single(), "Carte Vitale de Camille", "2030-01-01", "2026-12-15")
