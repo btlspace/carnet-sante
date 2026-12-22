@@ -91,11 +91,12 @@ object Papers {
     /**
      * The line of the profile menu when the profile has [paper] alone (board MenuProfilPartage, rule 39): « Envoyer la carte
      * mutuelle », « Envoyer le passeport », « Envoyer l’attestation de droits », its name after the kind when it has one
-     * (« Envoyer la carte mutuelle MGEN »). Another paper is named as typed: « Envoyer « Ordonnance de lunettes » ».
+     * (« Envoyer la carte mutuelle MGEN »). Another paper is named as typed, its name after it: « Envoyer « Ordonnance de lunettes Lou » ».
      */
     fun sendLine(paper: Document, title: String): String {
-        val kind = kindOf(paper.paper, false) ?: kindOf(paper.paper, true) ?: return "Envoyer « $title »"
-        val text = (kindLine(paper, title)?.let { "$it $title" } ?: title).replaceFirstChar { it.lowercase() }
+        val full = kindLine(paper, title)?.let { "$it $title" } ?: title
+        val kind = kindOf(paper.paper, false) ?: kindOf(paper.paper, true) ?: return "Envoyer « $full »"
+        val text = full.replaceFirstChar { it.lowercase() }
         val article = if (kind.first().lowercaseChar() in "aàâeéèêiîoôuûy") "l’" else if (feminine(kind)) "la " else "le "
         return "Envoyer $article$text"
     }

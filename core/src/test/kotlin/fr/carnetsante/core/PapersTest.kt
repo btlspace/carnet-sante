@@ -36,6 +36,7 @@ class PapersTest {
         assertEquals("Envoyer le passeport", line("Passeport"))
         assertEquals("Envoyer l’assurance", line("Assurance"))
         assertEquals("Envoyer « Ordonnance de lunettes »", line("Ordonnance de lunettes"))
+        assertEquals("Envoyer « Ordonnance de lunettes Lou »", line("Ordonnance de lunettes", "Lou"))
     }
 
     @Test fun renamingKeepsTheDayAdded() {
