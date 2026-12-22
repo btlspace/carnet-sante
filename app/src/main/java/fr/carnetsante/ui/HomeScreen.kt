@@ -274,7 +274,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     finishing?.let { f ->
         // The timer is forgotten by the view model once the meal is in the vault, never before (a failed save keeps it).
         VaultBabyForm(null, Category.FEEDING, ui.selectedProfile, ui, vm, onClose = { finishing = null }, preset = f.details, presetStart = f.start,
-            endsNursing = f.startedAt)
+            endsNursing = f.startedAt, presetNote = f.note)
     }
     if (nursingOpen) {
         val shown = nursing
@@ -639,7 +639,7 @@ private fun paleWhen(d: BabyLog.Diaper): String {
 }
 
 /** A timed meal being finished: the meal form's fields and start, and the timer they come from (its start, to forget only that one). */
-data class Finishing(val details: Map<String, String>, val start: String, val startedAt: Long)
+data class Finishing(val details: Map<String, String>, val start: String, val startedAt: Long, val note: String = "")
 
 /**
  * « Terminer »: stops the timer (already stopped when it came from the notification, with its end time) and fills the meal
@@ -650,8 +650,14 @@ private fun finishNursing(context: android.content.Context, zone: ZoneId): Finis
     timers.finish(context)
     val r = timers.current(context) ?: return null
     val end = r.endAt(System.currentTimeMillis())
-    val details = if (r.timer.bottle) r.timer.bottleDetails(end, zone, r.content ?: "formula") else r.timer.details(end, zone)
-    return Finishing(details, r.timer.start(zone), r.timer.startedAt)
+    if (!r.timer.bottle) return Finishing(r.timer.details(end, zone), r.timer.start(zone), r.timer.startedAt)
+    return bottleFinishing(r, r.timer.bottleDetails(end, zone, r.content ?: "formula"), zone)
+}
+
+/** A timed bottle's form: what was typed before its timer started (kept in memory), then the timer's content and times. */
+private fun bottleFinishing(r: fr.carnetsante.nursing.RunningNursing, details: Map<String, String>, zone: ZoneId): Finishing {
+    val draft = fr.carnetsante.nursing.NursingTimers.bottleDraftOf(r.timer.startedAt)
+    return Finishing(draft?.details.orEmpty() + details, r.timer.start(zone), r.timer.startedAt, draft?.note.orEmpty())
 }
 
 /** « Lait infantile · Lait 1er âge »: what a timed bottle holds, with the name of the last bottle of that milk. */
@@ -694,7 +700,7 @@ private fun babyActions(
             onCancel = {
                 val r = timers.current(context)
                 timers.clear(context)
-                if (r != null && r.timer.bottle) onFinish(Finishing(r.timer.bottleDetails(System.currentTimeMillis(), zone, r.content ?: "formula") - BabyLog.END, r.timer.start(zone), r.timer.startedAt))
+                if (r != null && r.timer.bottle) onFinish(bottleFinishing(r, r.timer.bottleDetails(System.currentTimeMillis(), zone, r.content ?: "formula") - BabyLog.END, zone))
             },
         ),
         onPaleBook = { onBook() },

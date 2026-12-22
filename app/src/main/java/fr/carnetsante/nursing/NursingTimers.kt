@@ -34,6 +34,12 @@ data class RunningNursing(val timer: NursingTimer, val profileId: String, val de
 }
 
 /**
+ * What was typed in a bottle's form before its timer started ([details]: volume, prepared volume, milk name; and the [note]),
+ * for the timer that started at [startedAt]. Kept in memory only, never written outside the vault: lost if the app is closed.
+ */
+data class BottleDraft(val startedAt: Long, val details: Map<String, String>, val note: String)
+
+/**
  * The running meal timer (mockup boards TeteeEnCours and BiberonEnCours, rule 40): a breastfeeding or a bottle, one at a time. It lives outside the vault, in plain preferences, like
  * the widgets' data (rule 27 spirit): the notification's buttons work while the vault is locked. It holds times, a breast and a
  * profile id, never a name; it becomes a meal only through the form, once the vault is open.
@@ -48,6 +54,10 @@ object NursingTimers {
     private const val TOKEN_PREFS = "nursing_token"
     private const val TOKEN = "token"
     private val mutable = MutableStateFlow<RunningNursing?>(null)
+    /** The form typed before the bottle timer started; read with [bottleDraftOf]. */
+    @Volatile var bottleDraft: BottleDraft? = null
+    /** The draft of the timer started at [startedAt], if it is still in memory. */
+    fun bottleDraftOf(startedAt: Long): BottleDraft? = bottleDraft?.takeIf { it.startedAt == startedAt }
     private var loaded = false
 
     /** The timer, read once from the preferences, then kept up to date by every change here. */
