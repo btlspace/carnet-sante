@@ -2037,7 +2037,7 @@
    "fill": "teal",
    "size": "m",
    "page": "carnet",
-   "text": "16 déc. 2026, remarque du mainteneur : dans l'historique et dans la liste des consultations, un rendez-vous à venir (21 déc.) ressemblait à une consultation passée.\n\nRègle 49 : les rendez-vous à venir sont rangés en tête, dans un groupe « À venir » au bandeau ambre, le plus proche d'abord ; les années ne comptent que le passé. Pavé de date de l'Accueil (jour de la semaine), heure, étiquette « Dans 6 jours », mot « Rendez-vous ». Historique : pastille teintée à l'agenda et fil en tirets pour l'avenir, pastille pleine au stéthoscope et fil continu pour le passé ; un rendez-vous à prendre reste en pointillé. Le lendemain de sa date, le rendez-vous rejoint les consultations.\n\nPlanches touchées : Historique, Liste d'une rubrique, Système (règle 49). À porter dans le code ensuite."
+   "text": "16 déc. 2026, remarque du mainteneur : dans l'historique et dans la liste des consultations, un rendez-vous à venir (21 déc.) ressemblait à une consultation passée.\n\nRègle 49 : les rendez-vous à venir sont rangés en tête, dans un groupe « À venir » au bandeau ambre, le plus proche d'abord ; les années ne comptent que le passé. Pavé de date de l'Accueil (jour de la semaine), heure, étiquette « Dans 6 jours », mot « Rendez-vous ». Historique : pastille teintée à l'agenda et fil en tirets pour l'avenir, pastille pleine au stéthoscope et fil continu pour le passé ; un rendez-vous à prendre reste en pointillé. Le rendez-vous rejoint les consultations dès son heure passée ; sans heure, le lendemain.\n\nPlanches touchées : Historique, Liste d'une rubrique, Système (règle 49). À porter dans le code ensuite."
   },
   "n-repas-proches": {
    "x": 6110,
