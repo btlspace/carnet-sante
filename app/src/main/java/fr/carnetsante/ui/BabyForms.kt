@@ -10,7 +10,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -99,6 +102,14 @@ internal object BabyUi {
         val day = at.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.FRENCH))
         return "${if (at.dayOfMonth == 1) day.replaceFirst(" 1 ", " 1er ") else day}, à ${Dates.time(at.toLocalTime())}"
     }
+    /** A bottle's end at [end], for a start at [at]: the same day, or the next one when the hour is earlier (past midnight). */
+    fun bottleEnd(at: LocalDateTime, end: LocalTime): LocalDateTime =
+        LocalDateTime.of(at.toLocalDate(), end).let { if (it.isBefore(at.withSecond(0).withNano(0))) it.plusDays(1) else it }
+    /** « 12 min, de 14:35 à 14:47. »: a bottle with its start and end (board SaisieRepasChrono). */
+    fun bottleSpan(at: LocalDateTime, end: LocalTime): String {
+        val minutes = java.time.Duration.between(at.withSecond(0).withNano(0), bottleEnd(at, end)).toMinutes()
+        return "$minutes min, de ${Dates.time(at.toLocalTime())} à ${Dates.time(end)}."
+    }
     fun sideLabel(side: String): String = when (side) { "left" -> "gauche"; "right" -> "droit"; else -> "les deux" }
 }
 
@@ -107,7 +118,8 @@ internal object BabyUi {
  * chips (Aujourd'hui, Hier, Autre jour, which opens the calendar), then the hour, and a sentence that says where the entry will be
  * filed. An entry being edited can change its day too. [what] names the entry in that sentence (« Ce repas », « Cette couche »).
  */
-@Composable internal fun WhenTiles(now: Boolean, at: LocalDateTime, onNow: () -> Unit, onEarlier: (LocalDateTime) -> Unit, what: String = "Ce repas") {
+@Composable internal fun WhenTiles(now: Boolean, at: LocalDateTime, onNow: () -> Unit, onEarlier: (LocalDateTime) -> Unit, what: String = "Ce repas",
+    end: BottleEnd? = null) {
     val today = LocalDate.now()
     ChoiceTiles(
         listOf(TileOption("now", "Maintenant", BabyGlyphs.Clock, Tint.TEAL, supporting = Dates.time(LocalTime.now())),
@@ -116,12 +128,18 @@ internal object BabyUi {
         // « Plus tôt » starts on today at the current minute; the day and the hour below then move it.
         { code -> if (code == "now") onNow() else if (now) onEarlier(LocalDateTime.now().withSecond(0).withNano(0)) },
     )
-    if (!now) EarlierDay(at, today, onEarlier, what)
+    if (!now) EarlierDay(at, today, onEarlier, what, end)
 }
+
+/**
+ * The end of a bottle under « Plus tôt » (boards SaisieRepasPlusTot and SaisieRepasChrono, rule 40): the hour, or null (optional),
+ * and whether it comes from the timer.
+ */
+class BottleEnd(val value: LocalTime?, val fromTimer: Boolean, val onChange: (LocalTime?) -> Unit)
 
 /** The day chips, the hour and « Ce repas sera rangé au lundi 14 décembre, à 08:10. » under a chosen « Plus tôt ». */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun EarlierDay(at: LocalDateTime, today: LocalDate, onChange: (LocalDateTime) -> Unit, what: String) {
+@Composable private fun EarlierDay(at: LocalDateTime, today: LocalDate, onChange: (LocalDateTime) -> Unit, what: String, end: BottleEnd?) {
     var calendar by remember { mutableStateOf(false) }
     val changed = LocalFormChanged.current
     val day = at.toLocalDate()
@@ -152,8 +170,20 @@ internal object BabyUi {
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(24.dp))
         }
     }
-    TimeField("Heure", at.toLocalTime(), { moveTo(day, it) })
-    Text("$what sera rangé${if (what.startsWith("Cette")) "e" else ""} au ${BabyUi.filedOn(at)}.", style = MaterialTheme.typography.bodySmall,
+    // A bottle: Début and Fin (optional) side by side; the sentence then gives its length.
+    if (end == null) TimeField("Heure", at.toLocalTime(), { moveTo(day, it) })
+    else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TimeField("Début", at.toLocalTime(), { moveTo(day, it) }, Modifier.weight(1f))
+        EndField(end, at, Modifier.weight(1f))
+    }
+    val filed = "$what sera rangé${if (what.startsWith("Cette")) "e" else ""} au ${BabyUi.filedOn(at)}."
+    val endAt = end?.value
+    val sentence = when {
+        end == null || endAt == null -> filed
+        end.fromTimer -> "${BabyUi.bottleSpan(at, endAt)} Heures reprises du chrono, à corriger si besoin."
+        else -> "${BabyUi.bottleSpan(at, endAt)} $filed"
+    }
+    Text(sentence, style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
     if (calendar) {
         val state = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(day), yearRange = minOf(day.year, today.year - 5)..today.year, selectableDates = PastDays)
@@ -166,6 +196,15 @@ internal object BabyUi {
             dismissButton = { TextButton(onClick = { calendar = false }) { Text("Annuler") } },
         ) { DatePicker(state = state, title = { Text("Jour", Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }) }
     }
+}
+
+/** « Fin (facultatif) »: empty until an hour is picked, then with a cross to take it away. */
+@Composable private fun EndField(end: BottleEnd, at: LocalDateTime, modifier: Modifier) {
+    var open by rememberDraft { mutableStateOf(false) }
+    val changed = LocalFormChanged.current
+    PickerField("Fin (facultatif)", end.value?.let(Dates::time).orEmpty(), "Heure", Icons.Outlined.Schedule, { open = true }, modifier,
+        onClear = end.value?.let { { changed(); end.onChange(null) } })
+    if (open) TimePickerDialog("Fin", end.value ?: at.toLocalTime(), { open = false }) { changed(); end.onChange(it); open = false }
 }
 
 /** Today and the days before it: a meal or a diaper is never noted in advance. */
@@ -200,11 +239,15 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
  * drunk with the recent volumes in one touch, the prepared volume folded away, the milk's name; for a breastfeeding the breast
  * and the minutes on each side, never a volume. [preset] fills a breastfeeding from the timer (side, minutes, end) and
  * [presetStart] its start; [recent] gives the recent volumes of a content, [milkName] the last name of a milk, [lastContent] the
- * content of the last bottle, chosen by default on a new bottle.
+ * content of the last bottle, chosen by default on a new bottle. A bottle noted « Plus tôt » has a Début and an optional Fin;
+ * [preset] fills them from the bottle timer. [onChrono], when a timer can start, shows « Chronométrer ce biberon » under
+ * « Maintenant » on a new bottle (board SaisieRepas): it gets the chosen content and what was already typed (volumes, milk
+ * name, note), which [preset] and [presetNote] give back when the timer ends.
  */
 @Composable fun FeedingForm(
     prior: Entry?, onDismiss: () -> Unit, recent: (kind: String, milk: String?) -> List<Int>, milkName: (String) -> String,
-    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, lastContent: String? = null, onSave: (ClinicalInput) -> Unit,
+    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, lastContent: String? = null,
+    onChrono: ((content: String, draft: Map<String, String>, note: String) -> Unit)? = null, presetNote: String = "", onSave: (ClinicalInput) -> Unit,
 ) {
     val start = remember { prior?.let(BabyLog::details).orEmpty() + preset }
     var type by rememberDraft { mutableStateOf(when (start[BabyLog.KIND]) { "breast" -> "breast"; null -> initialType ?: "breast"; else -> "bottle" }) }
@@ -220,13 +263,27 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     val (wasNow, startAt) = rememberDraft { startOf(prior, presetStart) }
     var now by rememberDraft { mutableStateOf(wasNow) }
     var at by rememberDraft { mutableStateOf(startAt) }
-    var note by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
+    // A bottle's end (rule 40): from the timer, or the one saved; a breastfeeding's comes from its own timer, below.
+    // The saved (or timed) end, offset and seconds included: kept with its start while the hours are left as they are, so that a
+    // bottle over the change of clock, or an imported start with seconds, keeps a valid end.
+    val endText = start[BabyLog.END]?.takeIf { start[BabyLog.KIND] != "breast" }
+    val initialEnd = remember { endText?.let { Dates.localDateTime(it) }?.toLocalTime()?.withSecond(0)?.withNano(0) }
+    var end by rememberDraft { mutableStateOf(initialEnd) }
+    val endFromTimer = preset[BabyLog.END] != null && preset[BabyLog.KIND] != "breast"
+    var note by rememberDraft { mutableStateOf(prior?.notes ?: presetNote) }
     var error by rememberDraft { mutableStateOf("") }
     val kind = if (type == "breast") "breast" else if (content == "breast-milk") "bottle-breast-milk" else "bottle-other"
     val milk = content.takeIf { kind == "bottle-other" }
     val volumes = remember(kind, milk) { recent(kind, milk) }
 
-    fun dateValue(): String = if (now && prior == null) nowDateTime() else if (prior != null && !now && at == startAt) prior.date else Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+    fun keepsTimes() = type == "bottle" && !now && at == startAt && endText != null && end == initialEnd
+    // A bottle with a changed end saves its start to the minute, as the end: an imported start with seconds would fall after it.
+    fun dateValue(): String = when {
+        now && prior == null -> nowDateTime()
+        keepsTimes() -> presetStart ?: prior?.date ?: Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+        prior != null && !now && at == startAt && (type == "breast" || end == null) -> prior.date
+        else -> Dates.dateTime(at.toLocalDate(), at.toLocalTime())
+    }
     fun save() {
         val details = buildMap {
             put(BabyLog.KIND, kind)
@@ -237,6 +294,9 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
                 // The end comes from the timer; it no longer holds once the start was moved.
                 start[BabyLog.END]?.takeIf { at == startAt }?.let { put(BabyLog.END, it) }
             } else {
+                // Only under « Plus tôt »: « Maintenant » notes a bottle without its length.
+                if (keepsTimes()) put(BabyLog.END, endText!!)
+                else end?.takeIf { !now }?.let { e -> BabyUi.bottleEnd(at, e).let { put(BabyLog.END, Dates.dateTime(it.toLocalDate(), it.toLocalTime())) } }
                 put(BabyLog.VOLUME, volume.trim())
                 if (showPrepared) put(BabyLog.PREPARED, prepared.trim())
                 milk?.let { put(BabyLog.MILK, it) }
@@ -248,6 +308,10 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     }
 
     FullScreenDialog(if (prior == null) "Nouveau repas" else "Modifier le repas", onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        // A bottle given back by its timer (« Terminer » or « Annuler ce chrono ») counts as changed: the lock keeps it, and
+        // leaving it asks first; after « Annuler ce chrono » nothing else holds it.
+        val changed = LocalFormChanged.current
+        LaunchedEffect(Unit) { if (prior == null && preset.isNotEmpty() && preset[BabyLog.KIND] != "breast") changed() }
         if (error.isNotEmpty()) Notice(error, error = true)
         FormLabel("Type")
         ChoiceTiles(BabyUi.mealTypes, type, { type = it ?: type; error = "" })
@@ -289,7 +353,15 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         }
         FormLabel("Quand")
         WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
-            what = if (type == "breast") "Cette tétée" else "Ce repas")
+            what = if (type == "breast") "Cette tétée" else "Ce repas", end = if (type == "bottle") BottleEnd(end, endFromTimer, { end = it; error = "" }) else null)
+        if (type == "bottle" && now && prior == null && preset.isEmpty() && onChrono != null) ChronoRow {
+            val draft = buildMap {
+                put(BabyLog.VOLUME, volume.trim())
+                if (showPrepared) put(BabyLog.PREPARED, prepared.trim())
+                if (milk == "formula" || milk == "other") put(BabyLog.MILK_NAME, name.trim())
+            }.filterValues { it.isNotEmpty() }
+            onChrono(content, draft, note.trim())
+        }
         if (type == "breast" && preset.isNotEmpty()) Text("Durées et heure reprises du chrono, à corriger si besoin.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (type == "bottle" && (content == "formula" || content == "other")) {
@@ -297,6 +369,21 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
                 supporting = if (nameFilled) "Repris du dernier biberon de ${BabyUi.bottleContents.find { it.code == content }?.label?.lowercase()}." else null)
         }
         Field("Note (facultatif)", note, { note = it; error = "" }, 3)
+    }
+}
+
+/** « Chronométrer ce biberon » (board SaisieRepas): optional, it starts the bottle timer; the form then closes on the timer. */
+@Composable private fun ChronoRow(onClick: () -> Unit) {
+    CarnetCard(onClick = onClick) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconBadge(Icons.Outlined.Timer, Tint.VIOLET.tone(), 36.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Chronométrer ce biberon", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Facultatif : note le début, la fin et la durée", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -441,13 +528,29 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
  * for a meal or a diaper. [endsNursing], the start of the timer the meal comes from: that timer is forgotten once the meal is saved.
  */
 @Composable fun VaultBabyForm(prior: Entry?, category: Category, profileId: String, ui: fr.carnetsante.UiState, vm: fr.carnetsante.CarnetViewModel, onClose: () -> Unit,
-    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, endsNursing: Long? = null) {
+    preset: Map<String, String> = emptyMap(), presetStart: String? = null, initialType: String? = null, endsNursing: Long? = null,
+    presetNote: String = "", onChronoStarted: (() -> Unit)? = null) {
     val owner = prior?.profileId ?: profileId
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val timers = fr.carnetsante.nursing.NursingTimers
+    val running by remember(context) { timers.state(context) }.collectAsState()
+    val profiles = ui.snapshot.profiles.mapTo(HashSet()) { it.id }
+    // Rule 40: one timer at a time; while one runs (or a real one, from the demo), the row is not offered.
+    val free = remember(running, ui.demo, profiles) { timers.free(context, ui.demo, profiles) }
+    val chrono: ((String, Map<String, String>, String) -> Unit)? = if (prior == null && free) { content, draft, note ->
+        if (timers.start(context, owner, ui.demo, NursingTimer.BOTTLE, profiles, content)) {
+            // What was typed stays in memory only (never in the preferences), for the form that ends the timer.
+            timers.current(context)?.let { timers.bottleDraft = fr.carnetsante.nursing.BottleDraft(it.timer.startedAt, draft, note) }
+            onClose()
+            // Outside Accueil, the timer is not opened over the page: it waits on Accueil and in the notification.
+            onChronoStarted?.invoke() ?: vm.message("Chrono du biberon lancé : il est sur l'Accueil et dans la notification.")
+        }
+    } else null
     val extras = fr.carnetsante.EntryExtras(profileId = owner, endsNursing = endsNursing)
     if (category == Category.FEEDING) FeedingForm(prior, onClose,
         recent = { kind, milk -> BabyLog.recentVolumes(ui.snapshot, owner, kind, milk) },
         milkName = { milk -> BabyLog.lastMilkName(ui.snapshot, owner, milk) }, preset = preset, presetStart = presetStart, initialType = initialType,
-        lastContent = BabyLog.lastBottleContent(ui.snapshot, owner)) {
+        lastContent = BabyLog.lastBottleContent(ui.snapshot, owner), onChrono = chrono, presetNote = presetNote) {
         if (vm.saveEntry(it, prior, extras)) onClose()
     } else {
         val existing = prior?.attachmentIds.orEmpty().mapNotNull { id -> ui.snapshot.documents.find { it.id == id } }

@@ -120,9 +120,11 @@ internal fun previousLine(f: BabyLog.Feeding): String = when {
 
 /**
  * The green card at the head of Accueil while a breastfeeding is timed (mockup board AccueilBebe): its header opens the timer
- * (active breast and its time, the total at the end), then « Passer à … », Pause (or Reprendre) and Terminer.
+ * (active breast and its time, the total at the end), then « Passer à … », Pause (or Reprendre) and Terminer. For a bottle
+ * (board AccueilBebeBiberon): « Biberon en cours », its start, the time, then Pause and Terminer.
  */
 @Composable fun NursingCard(running: RunningNursing, actions: NursingActions, onOpen: () -> Unit) {
+    if (running.timer.bottle) { BottleCard(running, actions, onOpen); return }
     val now = tickingNow()
     val timer = running.timer
     val scheme = MaterialTheme.colorScheme
@@ -154,6 +156,107 @@ internal fun previousLine(f: BabyLog.Feeding): String = when {
                     contentPadding = PaddingValues(horizontal = 8.dp)) { Text(if (timer.paused) "Reprendre" else "Pause", maxLines = 1) }
                 Button(onClick = actions.onFinish,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Terminer", maxLines = 1) }
+            }
+        }
+    }
+}
+
+/** « Commencé à 14:35 ». */
+private fun startedLine(timer: fr.carnetsante.core.NursingTimer): String =
+    "Commencé à ${Dates.time(Instant.ofEpochMilli(timer.startedAt).atZone(ZoneId.systemDefault()).toLocalTime())}"
+
+/** « 120 mL en 14 min », « 120 mL »: a previous bottle, with its time when it was timed. */
+internal fun previousBottleLine(f: BabyLog.Feeding): String =
+    listOfNotNull(f.volumeMl?.let { "$it mL" }, f.bottleMinutes?.takeIf { it > 0 }?.let { "en $it min" }).joinToString(" ").ifEmpty { BabyLog.label(BabyLog.feedingKinds, f.kind) }
+
+/**
+ * « Biberon en cours » (mockup board BiberonEnCours, rule 40): the time in large in a green panel, what the bottle holds
+ * ([content], « Lait infantile · Lait 1er âge ») and the previous bottle, then Pause and Terminer anchored at the bottom and
+ * « Annuler ce chrono », which asks first and keeps the bottle: the form opens again, without an end time.
+ */
+@Composable fun BottleScreen(running: RunningNursing, content: String, previous: BabyLog.Feeding?, actions: NursingActions, onBack: () -> Unit) {
+    val now = tickingNow()
+    val timer = running.timer
+    val zone = ZoneId.systemDefault()
+    val scheme = MaterialTheme.colorScheme
+    var cancelling by remember { mutableStateOf(false) }
+    val expired = timer.expired(now)
+    val ink = if (LocalDarkTheme.current) scheme.onPrimaryContainer else scheme.onSurface
+    FullScreenDialog("Biberon en cours", onBack, back = true, scroll = false) {
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Surface(color = activeCardColor(), contentColor = ink, shape = RoundedCornerShape(24.dp), border = BorderStroke(2.dp, scheme.primary),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Durée", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text(BabyUi.clock(timer.total(now)), style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, fontWeight = FontWeight.Bold))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.primary))
+                        Spacer(Modifier.width(8.dp))
+                        Text("${if (timer.paused) "En pause" else "En cours"} · ${startedLine(timer).replaceFirstChar { it.lowercase() }}",
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (expired) Notice("Le chrono s'est arrêté à ${BabyLog.MAX_FEED_MINUTES / 60} h. Terminez pour noter le biberon, heures à corriger si besoin.")
+            CarnetCard {
+                val tile = BabyUi.bottleContents.find { it.code == running.content } ?: BabyUi.bottleContents[1]
+                ListRow(content, overline = "Dans ce biberon", leading = { IconBadge(tile.icon, tile.tint.tone(), 36.dp) })
+                previous?.let { p ->
+                    RowDivider()
+                    ListRow(previousBottleLine(p), overline = "Biberon précédent · ${Dates.time(p.start.atZoneSameInstant(zone).toLocalTime())}",
+                        leading = { IconBadge(BabyGlyphs.Bottle, Category.FEEDING.tone(), 36.dp) })
+                }
+            }
+        }
+        HorizontalDivider(color = scheme.outlineVariant)
+        Text("Le chrono continue, téléphone verrouillé compris.\nLe volume bu se note à la fin.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (timer.paused) OutlinedButton(onClick = actions.onResume, enabled = !expired, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Reprendre")
+            } else OutlinedButton(onClick = actions.onPause, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(Icons.Outlined.Pause, null); Spacer(Modifier.width(8.dp)); Text("Pause")
+            }
+            Button(onClick = actions.onFinish, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(Icons.Outlined.Check, null); Spacer(Modifier.width(8.dp)); Text("Terminer")
+            }
+        }
+        TextButton(onClick = { cancelling = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Annuler ce chrono", color = scheme.onSurface)
+        }
+    }
+    if (cancelling) Confirm("Annuler ce chrono ?", "Le chrono s'arrête. Le biberon reste à noter, sans heure de fin.", { cancelling = false }, confirmLabel = "Annuler le chrono") {
+        cancelling = false; actions.onCancel()
+    }
+}
+
+/** The Accueil card of a timed bottle (board AccueilBebeBiberon): its header opens the timer; Pause (or Reprendre) and Terminer. */
+@Composable private fun BottleCard(running: RunningNursing, actions: NursingActions, onOpen: () -> Unit) {
+    val now = tickingNow()
+    val timer = running.timer
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (LocalDarkTheme.current) scheme.onPrimaryContainer else scheme.onSurface
+    Surface(color = activeCardColor(), contentColor = ink, shape = RoundedCornerShape(24.dp), border = BorderStroke(2.dp, scheme.primary), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(bottom = 16.dp)) {
+            Surface(onClick = onOpen, color = Color.Transparent, contentColor = ink, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                modifier = Modifier.semantics { contentDescription = "Biberon en cours, ouvrir le chrono" }) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (timer.paused) "Biberon en pause" else "Biberon en cours", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(startedLine(timer), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(BabyUi.clock(timer.total(now)), style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold))
+                    Icon(Icons.Outlined.ChevronRight, null, Modifier.padding(start = 4.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                val outline = ButtonDefaults.outlinedButtonColors(contentColor = if (LocalDarkTheme.current) scheme.primary else scheme.onPrimaryContainer)
+                OutlinedButton(onClick = if (timer.paused) actions.onResume else actions.onPause, colors = outline, border = BorderStroke(1.dp, scheme.primary),
+                    modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(if (timer.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if (timer.paused) "Reprendre" else "Pause", maxLines = 1)
+                }
+                Button(onClick = actions.onFinish, modifier = Modifier.heightIn(min = 48.dp)) { Text("Terminer", maxLines = 1) }
             }
         }
     }

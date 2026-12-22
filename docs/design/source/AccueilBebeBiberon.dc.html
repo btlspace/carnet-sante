@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Accueil, biberon en cours</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;gap:4px;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.row{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px;min-height:56px}
+.row+.row{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:0;padding:24px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chipi{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 16px;font-size:16px;font-weight:500;text-align:right}
+.fact+.fact{border-top:1px solid #E9EFEC}
+.hero{margin:4px 16px 0;padding:16px 16px 18px;border-radius:24px}
+.s .act{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;color:#0B6B58;font-size:15px;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.primary{text-decoration:none;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tri i{display:block;height:8px;border-radius:4px;background:#F2BD7C;overflow:hidden}
+.tri i b{display:block;height:100%;background:#8A5A00;border-radius:4px}
+.tri span{font-size:12px;line-height:16px;font-weight:600;color:#6F4100;margin-top:6px;display:block}
+.st{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:20px;height:20px}
+.st.ok{background:#2E9226;color:#fff}
+.st.ok .i{stroke-width:2.4}
+.st.rdv{background:#C57702;color:#fff}
+.st.book{background:#fff;border:2px dashed #C57702;color:#C57702}
+.st.now{background:#fff;border:2px solid #0B6B58;color:#0B6B58}
+.st.next{background:#fff;border:2px solid #C3CEC9;color:#55635E}
+.st.off{background:#EEF2F0;color:#55635E}
+.grp{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px 0 16px;border:0;background:none;width:100%;text-align:left}
+.grp+*{border-top:1px solid #E9EFEC}
+.dp{width:48px;height:56px;border-radius:12px;background:#FED6A9;color:#6F4100;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.dp small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dp b{font-size:20px;font-weight:700;margin-top:3px}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:#55635E}
+.nav span{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:108px}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label,.lab{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.seg{display:flex;min-height:48px;border:1px solid #7C8984;border-radius:12px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;line-height:18px;text-align:center}
+.seg button+button{border-left:1px solid #7C8984}
+.seg .on{background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.ck{width:18px;height:18px;stroke-width:2.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:8px 0 20px;box-shadow:0 -6px 24px rgba(20,33,29,.16)}
+.sheet .act{min-height:56px;padding:0 24px;gap:16px;color:#14211D;font-size:16px;font-weight:500}
+.sheet .act .i{color:#0B6B58}
+
+.alert{background:#FFDCCD;border-radius:20px;margin:0 16px}
+.alert .d{color:#5C3A2A}
+.pill{height:48px;padding:0 16px;border-radius:24px;font-size:14px;font-weight:600;display:flex;align-items:center;flex:none}
+.lv{display:block;font-size:20px;line-height:26px;font-weight:700;white-space:nowrap}
+.add{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;height:108px;padding:14px 4px 0;font-size:13px;font-weight:600;line-height:16px;text-align:center;white-space:nowrap}
+.add span.c{width:44px;height:44px;border-radius:22px;background:#0B6B58;color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.add .u{font-size:12px;line-height:14px;font-weight:500;color:#55635E;margin-top:-4px}
+.lab em{font-style:normal;font-weight:400;color:#55635E}
+.f label em{font-style:normal;font-weight:400;color:#55635E}
+.chip{min-height:44px;padding:0 14px;border:1px solid #7C8984;border-radius:22px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.chip.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.opt{min-height:48px;padding:0 8px;border:1px solid #7C8984;border-radius:12px;background:#fff;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.opt.on{background:#B9ECDD;border-color:#0B6B58;color:#0A4A3D;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.vols .opt{font-size:14px;gap:3px;padding:0 2px;border-radius:24px}
+.vols .ck{width:16px;height:16px}
+.step{display:flex;align-items:center;gap:12px}
+.step .ib{width:56px;height:56px;border-radius:28px;border:1px solid #7C8984;background:#fff}
+.s .qty{width:112px;height:64px;border:1px solid #7C8984;border-radius:12px;background:#fff;text-align:center;font-size:32px;font-weight:700;letter-spacing:-0.01em}
+.unit{font-size:18px;font-weight:600;line-height:24px}
+.suf{position:relative}
+.s .suf .in{padding-right:52px;font-weight:600}
+.suf span{position:absolute;right:14px;top:0;height:52px;display:flex;align-items:center;font-size:15px;color:#55635E}
+.run{margin:12px 16px 0;border-radius:24px;background:#D3F2E8;border:2px solid #0B6B58;color:#14211D;padding:8px 10px 10px}
+.run .d{color:#33423D}
+.run .rb{height:48px;border-radius:24px;border:1px solid #0B6B58;background:none;color:#0A4A3D;font-size:14px;font-weight:600;padding:0 14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.run .rb.main{background:#0B6B58;color:#fff;border-color:#0B6B58;padding:0 18px}
+.s .sw{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:8px 2px 6px;border:1px solid transparent;border-radius:14px;background:none;font-size:12px;line-height:15px;font-weight:500;text-align:center}
+.s .sw i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:18px;border:1px solid rgba(20,33,29,.28);flex:none}
+.s .sw.on{border-color:#0B6B58;background:#B9ECDD;color:#0A4A3D;font-weight:700}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#E9EFEC;font-size:14px;line-height:20px}
+.ph{width:88px;height:88px;border-radius:12px;background:#DDE4E0;display:flex;align-items:center;justify-content:center;color:#55635E;flex:none;position:relative}
+.side{flex:1;min-width:0;border-radius:20px;border:1px solid #C3CEC9;background:#fff;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:2px;height:168px;justify-content:space-between}
+.side.on{border:2px solid #0B6B58;background:#D3F2E8;padding:15px 7px 13px}
+.side .st2{min-height:24px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600}
+.big{font-weight:700;letter-spacing:-0.02em}
+.annex{padding:16px 16px 20px;background:#E4EAE7;border-top:1px dashed #7C8984;display:flex;flex-direction:column;gap:12px}
+.annex h2{margin:0;font-size:13px;line-height:18px;font-weight:600;color:#55635E}
+.fct{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 16px}
+.fct+.fct{border-top:1px solid #E9EFEC}
+.fct .kv{font-size:20px;line-height:26px;font-weight:700;white-space:nowrap;text-align:right}
+.fct .kv small{font-size:14px;font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:16px;color:#55635E}
+.lg span{display:flex;align-items:center;gap:6px}
+svg text{font-family:'Figtree',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.v{font-size:16px;font-weight:700;white-space:nowrap}
+.dh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px 8px;font-size:14px;line-height:20px;font-weight:700}
+.dh span{font-size:13px;font-weight:400;color:#55635E}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;border-top:1px solid #E9EFEC}
+.lrow .tm{width:42px;flex:none;font-size:15px;line-height:20px;font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;border:1px solid rgba(20,33,29,.28);vertical-align:-1px;margin-right:6px}
+.peek{position:absolute;right:0;width:48px;height:48px;border:0;padding:0;background:none;display:flex;align-items:center;justify-content:flex-end}
+.peek span{width:20px;height:44px;border-radius:12px 0 0 12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center}
+.peek .i{width:16px;height:16px;stroke-width:2.2}
+.quiet{min-height:48px;border:0;background:none;font-size:15px;font-weight:600;color:#55635E;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 967px">
+
+  <div class="tabhead" style="background: #0B6B58; color: #fff; border-radius: 0 0 28px 28px; padding-bottom: 20px; margin-bottom: 4px">
+  <header class="bar" style="padding: 0 4px 0 16px">
+    <a href="MenuProfil.dc.html" style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0; flex: 1; text-align: left" aria-label="Changer de profil, Zoé Martin">
+      <span class="av">ZM</span>
+      <span style="display: flex; flex-direction: column">
+        <span style="font-size: 15px; font-weight: 600; line-height: 20px; display: flex; align-items: center; gap: 4px">Zoé Martin
+          <svg class="i" style="width: 16px; height: 16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+        <span class="d" style="color: #BFE9DD">4 mois</span>
+      </span>
+    </a>
+    <a class="ib" href="Recherche.dc.html" aria-label="Rechercher dans le carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a>
+    <a href="Exporter.dc.html" class="ib" aria-label="Exporter le carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg></a>
+    <button class="ib" aria-label="Verrouiller le carnet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+  </header>
+
+  <div style="padding: 4px 24px 4px">
+    <h1 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em">Aujourd'hui pour Zoé</h1>
+    <div class="d" style="font-size: 15px; line-height: 22px; color: #BFE9DD">Mardi 15 décembre</div>
+  </div>
+  </div>
+
+  <section class="run" aria-label="Biberon en cours">
+    <a href="BiberonEnCours.dc.html" style="display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 0 0 8px" aria-label="Biberon en cours depuis 12 minutes 18 secondes. Ouvrir le chrono">
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; line-height: 22px; font-weight: 700">Biberon en cours</span><span class="d" style="display: block; font-size: 14px; line-height: 20px">Commencé à 14:35</span></span>
+      <span class="big" style="font-size: 32px; line-height: 40px">12:18</span>
+      <svg class="i" style="color: #0A4A3D" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <div style="display: flex; gap: 8px; margin-top: 10px">
+      <button class="rb"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>Pause</button>
+      <a class="rb main" href="SaisieRepasChrono.dc.html" style="margin-left: auto">Terminer</a>
+    </div>
+  </section>
+
+  <h2 class="sec">Aujourd'hui</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Aujourd'hui">
+    <a class="row" href="Repas.dc.html" style="min-height: 88px; padding: 10px 12px 10px 12px">
+      <span class="chipi" style="background: #048E7A; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="d" style="display: block">Dernier repas · biberon en cours</span><span class="lv">il y a 12 min</span><span class="d" style="display: block">7 repas, dont 2 biberons (240 mL)</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <a class="row" href="Couches.dc.html" style="min-height: 88px; padding: 10px 12px 10px 12px">
+      <span class="chipi" style="background: #127EEE; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a9 9 0 0 1-18 0Z"/><path d="M8 6v3"/><path d="M16 6v3"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="d" style="display: block">Dernière couche · pipi</span><span class="lv">il y a 45 min</span><span class="d" style="display: block">5 couches, dont 2 avec selles</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; border-top: 1px solid #E9EFEC" role="group" aria-label="Noter d'un toucher">
+    <a class="card add" style="border: 0; background: #ECF1EE" href="SaisieTetee.dc.html" aria-label="Tétée, sein droit à proposer"><span class="c"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span>Tétée<span class="u">sein droit</span></a>
+    <a class="card add" style="border: 0; background: #ECF1EE" href="BiberonEnCours.dc.html" aria-label="Biberon en cours, ouvrir le chrono"><span class="c"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8"/><path d="M9 2v2.8a4 4 0 0 1-1 2.6L7 8.6a4 4 0 0 0-1 2.6V20a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8.8a4 4 0 0 0-1-2.6L16 7.4a4 4 0 0 1-1-2.6V2"/><path d="M6 14h12"/></svg></span>Biberon<span class="u">en cours</span></a>
+    <a class="card add" style="border: 0; background: #ECF1EE" href="SaisieCouche.dc.html"><span class="c"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a9 9 0 0 1-18 0Z"/><path d="M8 6v3"/><path d="M16 6v3"/></svg></span>Couche</a>
+    </div>
+  </section>
+
+  <h2 class="sec">À venir</h2>
+  <section class="card" style="margin: 0 16px" aria-label="Rendez-vous à venir">
+    <a class="row" href="RendezVous.dc.html" style="min-height: 76px">
+      <span class="dp" aria-hidden="true"><small>lun.</small><b>4</b></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Pédiatre · Dr Lefèvre</span><span class="d" style="display: block">4 janv. à 9:30 · dans 20 jours</span><span class="d" style="display: block">Examen du 5e mois</span></span>
+      <svg class="i" style="color: #55635E" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+  </section>
+
+  <div style="height: 96px" aria-hidden="true"></div>
+
+  <a href="Ajouter.dc.html" aria-label="Ajouter" style="position: absolute; right: 16px; bottom: 96px; height: 56px; padding: 0 20px 0 16px; border-radius: 16px; background: #0B6B58; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 16px rgba(11,107,88,.28)">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter
+  </a>
+
+  <nav class="nav" aria-label="Navigation principale" style="margin-top: auto; height: 80px; display: flex; background: #fff; border-top: 1px solid #DCE4E0; flex: none">
+    <a href="AccueilBebe.dc.html" aria-current="page" style="color: #0A4A3D; font-weight: 700"><span style="background: #0B6B58; color: #fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>Accueil</a>
+    <a href="SuiviBebe.dc.html"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>Suivi</a>
+    <a href="Carnet.dc.html"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M12 7v6M9 10h6"/></svg></span>Carnet</a>
+  </nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":967}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

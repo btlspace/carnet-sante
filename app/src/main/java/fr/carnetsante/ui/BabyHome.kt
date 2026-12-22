@@ -46,9 +46,9 @@ object BabyHomeData {
     /** « Carnet de Zoé »: a baby's Accueil names whose carnet it is rather than greeting them. */
     fun title(name: String): String = name.trim().split(Regex("\\s+")).firstOrNull { it.isNotEmpty() }?.let { "Carnet de $it" } ?: "Carnet"
 
-    /** « tétée », « biberon », « tétée en cours »: the kind of the last meal, in the overline of its row. */
-    fun mealKind(f: BabyLog.Feeding?, running: Boolean): String = when {
-        running -> "tétée en cours"
+    /** « tétée », « biberon », « tétée en cours », « biberon en cours »: the kind of the last meal, in the overline of its row. */
+    fun mealKind(f: BabyLog.Feeding?, running: Boolean, bottle: Boolean = false): String = when {
+        running -> if (bottle) "biberon en cours" else "tétée en cours"
         f == null -> ""
         f.breast -> "tétée"
         else -> "biberon"
@@ -76,7 +76,7 @@ object BabyHomeData {
     val zone = now.zone
     val startOfRun = running?.let { java.time.Instant.ofEpochMilli(it.timer.startedAt).atZone(zone).toOffsetDateTime() }
     val mealStart = startOfRun ?: baby.lastFeeding?.start
-    ListRow(mealStart?.let { BabyUi.since(it, now) } ?: "Aucun repas noté", overline = listOf("Dernier repas", BabyHomeData.mealKind(baby.lastFeeding, running != null)).filter { it.isNotEmpty() }.joinToString(" · "),
+    ListRow(mealStart?.let { BabyUi.since(it, now) } ?: "Aucun repas noté", overline = listOf("Dernier repas", BabyHomeData.mealKind(baby.lastFeeding, running != null, running?.timer?.bottle == true)).filter { it.isNotEmpty() }.joinToString(" · "),
         supporting = BabyHomeData.mealsToday(baby), onClick = actions.onMeals, leading = { IconBadge(BabyGlyphs.Drop, Category.FEEDING.tone()) })
     RowDivider()
     ListRow(baby.lastDiaper?.let { BabyUi.since(it.at, now) } ?: "Aucune couche notée", overline = listOf("Dernière couche", BabyHomeData.diaperKind(baby.lastDiaper)).filter { it.isNotEmpty() }.joinToString(" · "),
