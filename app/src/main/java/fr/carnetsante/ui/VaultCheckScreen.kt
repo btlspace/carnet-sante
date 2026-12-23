@@ -175,7 +175,8 @@ internal fun previousCheckLabel(before: VaultCheckMark?, zone: ZoneId = ZoneId.s
                     leading = { Icon(Icons.Outlined.Description, null, tint = MaterialTheme.colorScheme.error) })
             }
         }
-        Text("Les notes elles-mêmes sont intactes : seul le fichier joint est abîmé. Ouvrez l'élément pour remplacer le fichier.",
+        Text(if (unreadable.any { it.paper.isNotEmpty() }) "Les notes elles-mêmes sont intactes : seul le fichier joint est abîmé. Ouvrez l'élément pour remplacer le fichier ; un papier se remplace depuis la page Profil."
+            else "Les notes elles-mêmes sont intactes : seul le fichier joint est abîmé. Ouvrez l'élément pour remplacer le fichier.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
     }
     if (result.aside > 0) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

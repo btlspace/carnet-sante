@@ -75,9 +75,10 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
             }
             // Refused (rule 57, mockup board PapierPhotoRefuse): photos of the phone, or the recto alone (without one, back to the form).
             if (camera.refused && !allowed) {
-                CameraRefused(camera, "Carnet santé s'en sert seulement pour photographier ce papier. La photo reste chiffrée dans votre carnet.", listOf(
+                // « Continuer sans photo » keeps the recto alone: before the recto there is nothing to continue with.
+                CameraRefused(camera, "Carnet santé s'en sert seulement pour photographier ce papier. La photo reste chiffrée dans votre carnet.", listOfNotNull(
                     pickImageWay("Choisir une photo du téléphone") { vm.paperFromPhotos(); onPickPhotos() },
-                    CameraOtherWay("Continuer sans photo", null) { if (shots.isEmpty()) cancel() else finish() },
+                    if (shots.isEmpty()) null else CameraOtherWay("Continuer sans photo", null) { finish() },
                 ), Modifier.weight(1f))
                 return@Column
             }

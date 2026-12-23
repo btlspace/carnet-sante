@@ -734,7 +734,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** « Supprimer ces fichiers » of a vault check: only files no record or paper uses; the check's list follows. */
     fun dropOrphans(ids: Set<String>) = runTask("Suppression…", { if (ids.size == 1) "Fichier supprimé" else "Fichiers supprimés" }) { repo ->
         repo.dropOrphans(ids); markChanged()
-        mutableUi.update { it.copy(vaultCheck = it.vaultCheck?.let { c -> c.copy(orphans = c.orphans - ids) }) }
+        // A file both unused and unreadable leaves both lists: nothing is left to act on.
+        mutableUi.update { it.copy(vaultCheck = it.vaultCheck?.let { c ->
+            c.copy(orphans = c.orphans - ids, unreadable = c.unreadable - ids, documents = c.documents - c.orphans.count { o -> o in ids })
+        }) }
         ui.value.vaultCheck?.let(::recountCheck)
     }
     /** « Garder » a file without a record: it becomes a « Document » record of its profile, dated today. */
