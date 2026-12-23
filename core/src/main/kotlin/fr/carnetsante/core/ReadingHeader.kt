@@ -32,44 +32,50 @@ object ReadingHeader {
         listOf("jan", "fe", "mar", "av", "mai", "juin", "juil", "ao", "se", "oc", "no", "de").indexOfFirst { k.startsWith(it) } + 1
     }
 
-    // Libellés lus sur la clé du texte qui précède la date dans la rangée. [place] : « à Lyon », « à Saint-Étienne »…
-    private const val place = "( a( [a-z0-9]+){1,4})?"
-    private val birth = Regex("(^| )((ne|nee|ne e)$place( le)?|date (et lieu )?de naissance|ddn)$")
-    private val labLabel = Regex("(^| )(preleve|prelevement|date de prelevement)( le| du)?$")
-    private val prescriptionLabel = Regex("(^| )(fait le|date)$|^le$")
-    private val cityLabel = Regex("\\p{L}[\\p{L}' -]*,\\s*le\\s*$", RegexOption.IGNORE_CASE)
-    private val printLabel = Regex("(^| )(edite|imprime|valide)$place( le)?$")
+    /*
+     * Libellé d'une date : le dernier mot repère du texte qui la précède sur sa rangée, depuis la date précédente.
+     * Le plus proche l'emporte ; un lieu entre le libellé et la date (« Née à L'Isle-sur-la-Sorgue, le ») n'y change rien.
+     */
+    private val birthWords = setOf("ne", "nee", "naissance", "ddn")   // « Né(e) » donne « ne e » : « ne » suffit
+    private val printWords = setOf("edite", "imprime", "valide", "edition", "impression")
+    private val labWordsForDate = setOf("preleve", "prelevement")
+    private val prescriptionWordsForDate = setOf("fait", "date")
+    // Sans autre mot repère, un « le » final suffit à une ordonnance : « Le 12/11 », « Paris, le 12/11 ».
+    private val finalLe = Regex("(^|,)\\s*le\\s*$", RegexOption.IGNORE_CASE)
 
     private enum class Label { GOOD, NONE, PRINT, BIRTH }
     private class Found(val at: Int, val date: LocalDate, val label: Label, val evidence: Evidence)
 
-    private fun label(prefix: String, kind: ReadKind): Label {
-        val k = Vocabulary.key(prefix)
-        val lab = labLabel.containsMatchIn(k)
-        val rx = prescriptionLabel.containsMatchIn(k) || cityLabel.containsMatchIn(prefix)
+    private fun label(before: String, kind: ReadKind): Label {
+        val lab = kind != ReadKind.PRESCRIPTION; val rx = kind != ReadKind.LAB
+        val word = Vocabulary.key(before).split(' ').lastOrNull { it in birthWords || it in printWords || it in labWordsForDate || it in prescriptionWordsForDate }
         return when {
-            birth.containsMatchIn(k) -> Label.BIRTH
-            printLabel.containsMatchIn(k) -> Label.PRINT   // avant le libellé de ville : « Imprimé à Paris, le »
-            (kind != ReadKind.PRESCRIPTION && lab) || (kind != ReadKind.LAB && rx) -> Label.GOOD
+            word in birthWords -> Label.BIRTH
+            word in printWords -> Label.PRINT
+            word in labWordsForDate -> if (lab) Label.GOOD else Label.NONE
+            word in prescriptionWordsForDate -> if (rx) Label.GOOD else Label.NONE
+            rx && finalLe.containsMatchIn(before) -> Label.GOOD
             else -> Label.NONE
         }
     }
 
-    /** Le segment qui contient tout l'intervalle [range] du texte de la rangée, ou nul s'il en couvre plusieurs. */
-    private fun cellOf(row: ReadRow, range: IntRange): ReadLine? {
-        var start = 0
-        for (cell in row.cells) {
-            if (range.first >= start && range.last < start + cell.text.length) return cell
-            start += cell.text.length + 1
-        }
-        return null
-    }
+    /** Début de chaque segment dans le texte de la rangée. */
+    private fun starts(row: ReadRow): List<Int> = row.cells.runningFold(0) { at, c -> at + c.text.length + 1 }.dropLast(1)
 
-    private fun found(row: ReadRow, match: MatchResult, date: LocalDate?, kind: ReadKind): Found? {
-        date ?: return null
-        val cell = cellOf(row, match.range)
-        val doubt = (cell?.confidence ?: row.confidence) < ReadingLayout.CONFIDENCE_FLOOR
-        return Found(match.range.first, date, label(row.text.substring(0, match.range.first), kind), Evidence(row.page, match.value, cell?.box, doubt))
+    /** Le segment qui contient tout l'intervalle [range] du texte de la rangée, ou nul s'il en couvre plusieurs. */
+    private fun cellOf(row: ReadRow, range: IntRange): Int? =
+        starts(row).withIndex().firstOrNull { (i, at) -> range.first >= at && range.last < at + row.cells[i].text.length }?.index
+
+    /**
+     * Texte qui précède la date [range], depuis la fin de la date précédente [after] : dans le segment de la date ;
+     * dans le segment précédent si la date ouvre le sien ; dans la rangée si la date couvre plusieurs segments.
+     */
+    private fun before(row: ReadRow, range: IntRange, after: Int): String {
+        val text = row.text; val cell = cellOf(row, range) ?: return text.substring(after, range.first)
+        val at = starts(row)
+        val own = text.substring(maxOf(at[cell], after), range.first)
+        if (Vocabulary.key(own).isNotEmpty() || cell == 0 || after > at[cell]) return own
+        return text.substring(maxOf(at[cell - 1], after), at[cell])
     }
 
     private fun dates(row: ReadRow, kind: ReadKind): List<Found> {
@@ -77,14 +83,19 @@ object ReadingHeader {
         val n = numeric.findAll(text).mapNotNull { m ->
             val (d, _, mo, y) = m.destructured
             val year = if (y.length == 2) 2000 + y.toInt() else y.toInt()
-            found(row, m, runCatching { LocalDate.of(year, mo.toInt(), d.toInt()) }.getOrNull(), kind)
+            runCatching { LocalDate.of(year, mo.toInt(), d.toInt()) }.getOrNull()?.let { m to it }
         }
         val w = written.findAll(text).mapNotNull { m ->
             val (d, mo, y) = m.destructured
             val day = if (d.equals("1er", ignoreCase = true)) 1 else d.toInt()
-            found(row, m, runCatching { LocalDate.of(y.toInt(), month(mo), day) }.getOrNull(), kind)
+            runCatching { LocalDate.of(y.toInt(), month(mo), day) }.getOrNull()?.let { m to it }
         }
-        return (n + w).sortedBy { it.at }.toList()
+        var after = 0
+        return (n + w).sortedBy { it.first.range.first }.map { (m, date) ->
+            val cell = cellOf(row, m.range)?.let { row.cells[it] }
+            val doubt = (cell?.confidence ?: row.confidence) < ReadingLayout.CONFIDENCE_FLOOR
+            Found(m.range.first, date, label(before(row, m.range, after), kind), Evidence(row.page, m.value, cell?.box, doubt)).also { after = m.range.last + 1 }
+        }.toList()
     }
 
     /**

@@ -92,4 +92,27 @@ class ReadingHeaderTest {
         val k = ReadingHeader.practitioner(row("DOCTEUR CAMILLE MARTIN", "Mme Léa Fictive"), ReadKind.PRESCRIPTION, listOf("Dr Camille Martin"))!!
         assertEquals("Dr Camille Martin", k.value); assertEquals("DOCTEUR CAMILLE MARTIN", k.evidence.quote); assertEquals(left, k.evidence.box)
     }
+    // Correctifs de revue (2) : le libellé le plus proche de la date l'emporte, quel que soit le lieu entre les deux.
+    @Test fun birthWithLongPlaceOrMaidenNameIsNeverProposed() {
+        val forms = listOf("Née à L'Isle-sur-la-Sorgue, le 03/02/1988", "Né à Saint-Germain-en-Laye (78), le 03/02/1988", "Née à La Chapelle-sur-Erdre (44) le 03/02/1988", "Mme Léa Durand née Fictive le 03/02/1988")
+        for (kind in ReadKind.values()) for (t in forms) assertNull(ReadingHeader.date(rows(t), kind, today), "$kind : $t")
+        for (t in forms) {
+            val d = ReadingHeader.date(rows(t, "Paris, le 12/11/2026"), ReadKind.PRESCRIPTION, today)!!
+            assertEquals("2026-11-12", d.value, t); assertFalse(d.evidence.doubt, t)
+        }
+    }
+    @Test fun nearestLabelWinsOnARowWithTwoLabels() {
+        for ((t, kind) in listOf("Édité à Lyon Prélevé le 12/11/2026" to ReadKind.LAB, "Né à Lyon Prélevé le 12/11/2026" to ReadKind.LAB, "Née à Lyon Fait le 12/11/2026" to ReadKind.PRESCRIPTION)) {
+            val d = ReadingHeader.date(rows(t), kind, today)!!
+            assertEquals("2026-11-12", d.value, t); assertFalse(d.evidence.doubt, t); assertEquals("12/11/2026", d.evidence.quote, t)
+        }
+    }
+    @Test fun twoCellRowReadsTheLabelOfTheDateCell() {
+        val left = Box(0.08, 0.05, 0.45, 0.08); val right = Box(0.55, 0.05, 0.9, 0.08)
+        fun row(a: String, b: String) = listOf(ReadRow(1, listOf(ReadLine(1, a, left, 0.99), ReadLine(1, b, right, 0.99))))
+        val d = ReadingHeader.date(row("Né à Lyon", "Paris, le 12/11/2026"), ReadKind.PRESCRIPTION, today)!!
+        assertEquals("2026-11-12", d.value); assertFalse(d.evidence.doubt); assertEquals(right, d.evidence.box)
+        // Cellule de la date sans texte devant : le libellé est lu dans la cellule précédente.
+        assertNull(ReadingHeader.date(row("Née à Lyon, le", "03/02/1988"), ReadKind.PRESCRIPTION, today))
+    }
 }
