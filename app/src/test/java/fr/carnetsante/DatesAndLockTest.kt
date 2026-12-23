@@ -43,7 +43,7 @@ class DatesAndLockTest {
         assertEquals("17 novembre 2026", Dates.display("2026-11-17"))
         assertEquals("novembre 2026", Dates.display("2026-11"))
         assertEquals("2026", Dates.display("2026"))
-        assertEquals("17 nov. 2026 · 09:30", Dates.display("2026-11-17T09:30:00+01:00", short = true, zone = paris))
+        assertEquals("17 nov. 2026 · 9:30", Dates.display("2026-11-17T09:30:00+01:00", short = true, zone = paris))
         assertEquals("Date non renseignée", Dates.display(""))
         assertEquals("pas une date", Dates.display("pas une date"))
         assertEquals("Novembre 2026", Dates.monthHeading("2026-11-17T09:30:00+01:00"))

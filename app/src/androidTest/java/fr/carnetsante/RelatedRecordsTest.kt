@@ -22,7 +22,7 @@ class RelatedRecordsTest {
     private val visit = Clinical.create("adult", ClinicalInput(Category.CONSULTATION, "Endocrinologie", "2026-11-12", practitioner = "Dr Martin"), id = "visit")
 
     /**
-     * From a consultation's « Éléments liés », « Ajouter une ordonnance, un examen… » offers the record categories; the
+     * From a consultation's « Liens et documents », « Ajouter un lien ou un document » offers the record categories; the
      * prescription form starts on the consultation's day with its practitioner, and the saved prescription is linked to it.
      */
     @Test fun createsLinkedPrescriptionFromConsultation() {
@@ -35,9 +35,10 @@ class RelatedRecordsTest {
                 else EntryForm(null, c, onDismiss = {}, initialInput = HealthData.linkedInput(visit, c), onSave = { saved = it })
             }
         }
-        compose.onNodeWithText("Éléments liés").assertIsDisplayed()
-        compose.onNodeWithText("Ajouter une ordonnance, un examen…").performClick()
-        compose.onNodeWithText("Autres").assertExists()
+        compose.onNodeWithText("Liens et documents").assertIsDisplayed()
+        compose.onNodeWithText("Ajouter un lien ou un document").performClick()
+        compose.onNodeWithText("Créer un élément lié").assertExists()
+        compose.onNodeWithText("Le nouvel élément est créé déjà lié à cette consultation.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ordonnance").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(Category.PRESCRIPTION, adding) }
         // The practitioner comes from the consultation.
@@ -113,14 +114,13 @@ class RelatedRecordsTest {
             }
         }
         compose.onNodeWithText("Endocrinologie").assertIsDisplayed()
-        compose.onNodeWithText("Ajouter une ordonnance, un examen…").assertDoesNotExist()
-        compose.onNodeWithText("Lier à un élément existant").assertDoesNotExist()
+        compose.onNodeWithText("Ajouter un lien ou un document").assertDoesNotExist()
         compose.onNodeWithText("Endocrinologie").performTouchInput { longClick() }
         compose.onNodeWithText("Retirer le lien").performClick()
         compose.runOnIdle { assertFalse(snapshot.related("glu", "visit")) }
     }
 
-    /** « Lier à un élément existant » finds a record of the same day first; its row reads « Même jour » and its menu removes the link. */
+    /** « Lier à un élément du carnet » finds a record of the same day first; its row reads « Même jour » and its menu removes the link. */
     @Test fun linksExistingAndUnlinks() {
         val prescription = Clinical.create("adult", ClinicalInput(Category.PRESCRIPTION, "Ordonnance · Lévothyrox", "2026-11-12"), id = "rx")
         val report = Clinical.create("adult", ClinicalInput(Category.EXAM, "Échographie thyroïdienne", "2026-11-05"), id = "echo", requireResults = false)
@@ -138,7 +138,8 @@ class RelatedRecordsTest {
                     onDismiss = { linking = false })
             }
         }
-        compose.onNodeWithText("Lier à un élément existant").performClick()
+        compose.onNodeWithText("Ajouter un lien ou un document").performClick()
+        compose.onNodeWithText("Lier à un élément du carnet").performClick()
         // Same day first: the prescription, then the earlier exam.
         compose.onAllNodes(hasClickAction() and (hasText("Ordonnance · Lévothyrox") or hasText("Échographie thyroïdienne")))
             .apply { get(0).assert(hasText("Ordonnance · Lévothyrox")); get(1).assert(hasText("Échographie thyroïdienne")) }
@@ -150,11 +151,11 @@ class RelatedRecordsTest {
         compose.runOnIdle { assertTrue(snapshot.related("visit", "rx")) }
         // The sheet closes; the linked row says it is from the same day.
         compose.onNodeWithText("Chercher dans le carnet").assertDoesNotExist()
-        compose.onNodeWithText("Éléments liés · 1").assertIsDisplayed()
+        compose.onNodeWithText("Liens et documents · 1").assertIsDisplayed()
         compose.onNodeWithText("Même jour").assertIsDisplayed()
         // While the app is busy the link stays: a long press opens no menu.
         compose.runOnIdle { busy = true }
-        compose.onNodeWithText("Lier à un élément existant").assertIsNotEnabled()
+        compose.onNodeWithText("Ajouter un lien ou un document").assertIsNotEnabled()
         compose.onNodeWithText("Ordonnance · Lévothyrox").performTouchInput { longClick() }
         compose.onNodeWithText("Retirer le lien").assertDoesNotExist()
         compose.runOnIdle { busy = false }
@@ -162,6 +163,33 @@ class RelatedRecordsTest {
         compose.onNodeWithText("Retirer le lien").assertIsEnabled().performClick()
         compose.runOnIdle { assertFalse(snapshot.related("visit", "rx")) }
         compose.onNodeWithText("Ordonnance · Lévothyrox").assertDoesNotExist()
-        compose.onNodeWithText("Éléments liés").assertIsDisplayed()
+        compose.onNodeWithText("Liens et documents").assertIsDisplayed()
+    }
+
+    /**
+     * Rule 19 (board Consultation): the PDFs of a record are rows of the same block, after its links, and counted with them; a
+     * tap opens one, its menu removes it, and « Joindre un PDF » is in the sheet of the block's one action.
+     */
+    @Test fun filesShareTheBlockWithLinks() {
+        val prescription = Clinical.create("adult", ClinicalInput(Category.PRESCRIPTION, "Ordonnance · Lévothyrox", "2026-11-12"), id = "rx")
+        var opened = -1; var removed = -1; var attached = 0
+        compose.setContent {
+            CarnetTheme {
+                Column {
+                    RelatedSection(visit, listOf(prescription), onOpen = {}, onUnlink = {}, onAddNew = {}, onLinkExisting = {},
+                        files = listOf("courrier-endocrino.pdf" to 12_000L), onOpenFile = { opened = it }, onRemoveFile = { removed = it }, onAttach = { attached++ })
+                }
+            }
+        }
+        compose.onNodeWithText("Liens et documents · 2").assertIsDisplayed()
+        compose.onNodeWithText("PDF joint").assertIsDisplayed()
+        compose.onNodeWithText("courrier-endocrino.pdf").performClick()
+        compose.runOnIdle { assertEquals(0, opened) }
+        compose.onNodeWithContentDescription("Options de courrier-endocrino.pdf").performClick()
+        compose.onNodeWithText("Retirer le PDF").performClick()
+        compose.runOnIdle { assertEquals(0, removed) }
+        compose.onNodeWithText("Ajouter un lien ou un document").performClick()
+        compose.onNodeWithText("Joindre un PDF").performClick()
+        compose.runOnIdle { assertEquals(1, attached) }
     }
 }

@@ -83,11 +83,11 @@ private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LA
 private val exportFormats = listOf(
     Triple("pdf", "Carnet détaillé (PDF)", "Les éléments choisis, rubrique par rubrique, pour un soignant."),
     Triple("zip", "Archive complète (ZIP)", "FHIR, tableaux et documents PDF d'origine."),
-    Triple("json", "FHIR R4 (JSON)", "Le format d'échange des logiciels de santé."),
+    Triple("json", "Fichier d'échange de santé", "Format FHIR, lu par les autres logiciels de santé."),
     Triple("csv", "Tableaux CSV", "Pour un tableur ; une archive si plusieurs rubriques."),
     Triple("backup", "Sauvegarde chiffrée (.csbk)", "Tout le coffre, pour restaurer sur un autre téléphone."),
 )
-private val exportTitles = mapOf("pdf" to "Carnet détaillé", "zip" to "Archive complète", "json" to "FHIR R4 (JSON)", "csv" to "Tableaux CSV", "backup" to "Sauvegarde chiffrée")
+private val exportTitles = mapOf("pdf" to "Carnet détaillé", "zip" to "Archive complète", "json" to "Fichier d'échange de santé", "csv" to "Tableaux CSV", "backup" to "Sauvegarde chiffrée")
 private const val READABLE = "Ce fichier sera lisible hors du coffre. Choisissez une destination et des destinataires de confiance."
 
 private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément${if (n > 1) "s" else ""}"
@@ -127,7 +127,7 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
                 ExportRow(Icons.Outlined.Bedtime, "Carnet du sommeil", "PDF pour une consultation du sommeil : agenda et moyennes", profile != null) { step = "sleep" }
             }
             Section("Pour un autre logiciel") {
-                ExportRow(Icons.Outlined.DataObject, "FHIR R4 (JSON)", "Le format d'échange des logiciels de santé", profile != null) { step = "json" }
+                ExportRow(Icons.Outlined.DataObject, "Fichier d'échange de santé", "Format FHIR, lu par les autres logiciels de santé", profile != null) { step = "json" }
                 ExportRow(Icons.Outlined.TableChart, "Tableaux CSV", "Pour un tableur", profile != null) { step = "csv" }
                 ExportRow(Icons.Outlined.FolderZip, "Archive complète (ZIP)", "FHIR, tableaux et documents PDF d'origine", profile != null) { step = "zip" }
             }

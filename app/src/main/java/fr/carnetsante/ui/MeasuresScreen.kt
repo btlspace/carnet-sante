@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -159,91 +160,94 @@ private val periods = listOf(30L to "30 j", 182L to "6 mois", 365L to "1 an", 0L
             item("label") { SectionLabel("Mesures du jour") }
             items(readings, key = { it.id }) { e -> ReadingRow(e) { detailId = e.id } }
         }
-    } else Column(Modifier.fillMaxSize()) {
-        SubHeader(title, onBack, subtitle = if (entries.isEmpty()) null else "$count $noun${if (count > 1) "s" else ""}") {
-            if (measureType != null) IconButton(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Ajouter : $title") }
-        }
-        // Scrolls: in landscape or with a large font, the text and its button are taller than what is left of the screen.
-        if (entries.isEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            EmptyState("Aucune mesure", "Saisissez une valeur ou autorisez la lecture de ce type dans Health Connect : touchez votre nom en haut de l'écran, puis Réglages, puis Health Connect.", icon) {
-                if (measureType != null) Button(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter une mesure") }
-            }
-        } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item("last") { LastValueCard(entries, measureType, unit, icon, tone, latest(measureType, entries, allPoints, linkedTotals(ui, measureType.orEmpty()))) }
-            if (measureType == "Steps" || measureType == "SleepSession") {
-                val totals = linkedTotals(ui, measureType)
-                if (totals.isNotEmpty()) item("totals") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("day" to "Cette nuit", "week" to "7 jours", "month" to "30 jours").filter { measureType == "SleepSession" || it.first != "day" }.forEach { (key, label) ->
-                            totals[key]?.let { v -> StatTile(if (measureType == "SleepSession" && key != "day") "Moy. $label" else label, bare(if (measureType == "SleepSession" && key != "day") v / if (key == "week") 7 else 30 else v), Modifier.weight(1f)) }
-                        }
-                    }
+    } else Box(Modifier.fillMaxSize()) {
+        val listState = rememberLazyListState()
+        Column(Modifier.fillMaxSize()) {
+            // Rule 14: « Ajouter » floats at the bottom right, as on the pages of Suivi; no « + » in the bar.
+            SubHeader(title, onBack, subtitle = if (entries.isEmpty()) null else "$count $noun${if (count > 1) "s" else ""}")
+            // Scrolls: in landscape or with a large font, the text and its button are taller than what is left of the screen.
+            if (entries.isEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                EmptyState("Aucune mesure", "Saisissez une valeur ou autorisez la lecture de ce type dans Health Connect : touchez votre nom en haut de l'écran, puis Réglages, puis Health Connect.", icon) {
+                    if (measureType != null) Button(onClick = { adding = true }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Ajouter une mesure") }
                 }
-            }
-            item("periods") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    periods.forEachIndexed { index, (days, label) ->
-                        SegmentedButton(selected = period == days, onClick = { period = days }, shape = SegmentedButtonDefaults.itemShape(index, periods.size)) { Text(label) }
-                    }
-                }
-            }
-            if (measureType == "ExerciseSession" && inPeriod.isNotEmpty()) item("exercise-stats") {
-                // A fixed period counts its first day too (`from` is inclusive); « Tout » runs from the oldest session of the list to today.
-                val days = if (period > 0) period + 1 else inPeriod.mapNotNull { HealthData.instant(it)?.atZone(zone)?.toLocalDate() }.minOrNull()
-                    ?.let { ChronoUnit.DAYS.between(it, today) + 1 }?.coerceAtLeast(1L) ?: 1L
-                ExerciseStatsCard(Exercise.stats(inPeriod, days))
-            }
-            item("chart") {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else {
-                            Text(if (measureType == "SleepSession") "Durée par nuit" else if (measureType == "ExerciseSession") "Durée par jour" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            LineChart(points, if (measureType == "Steps") "pas" else MeasureUnits.unit(measureType, unit), format = { bare(it, 1) })
-                            if (points.first().second.size == 2) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Legend("Systolique", MaterialTheme.colorScheme.primary); Legend("Diastolique", MaterialTheme.colorScheme.tertiary)
+            } else LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item("last") { LastValueCard(entries, measureType, unit, icon, tone, latest(measureType, entries, allPoints, linkedTotals(ui, measureType.orEmpty()))) }
+                if (measureType == "Steps" || measureType == "SleepSession") {
+                    val totals = linkedTotals(ui, measureType)
+                    if (totals.isNotEmpty()) item("totals") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf("day" to "Cette nuit", "week" to "7 jours", "month" to "30 jours").filter { measureType == "SleepSession" || it.first != "day" }.forEach { (key, label) ->
+                                totals[key]?.let { v -> StatTile(if (measureType == "SleepSession" && key != "day") "Moy. $label" else label, bare(if (measureType == "SleepSession" && key != "day") v / if (key == "week") 7 else 30 else v), Modifier.weight(1f)) }
                             }
                         }
-                        unplotted?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
-            }
-            if (sleep && nightsInPeriod.isNotEmpty()) item("sleep-stats") { SleepStatsRow(Sleep.stats(nightsInPeriod, zone)) }
-            if (points.isNotEmpty() && measureType != "ExerciseSession" && !sleep) item("stats") {
-                val width = points.first().second.size
-                fun stat(f: (List<Double>) -> Double) = (0 until width).joinToString(" / ") { i -> bare(f(points.map { it.second[i] }), 1) }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("Min.", stat { it.min() }, Modifier.weight(1f))
-                    StatTile(if (sum) "Moy. / jour" else "Moyenne", stat { it.average() }, Modifier.weight(1f))
-                    StatTile("Max.", stat { it.max() }, Modifier.weight(1f))
-                }
-            }
-            item("history") { SectionLabel("Historique") }
-            if (daily) items(points.reversed(), key = { "d-" + it.first }) { (day, values) ->
-                DayRow(day, HealthData.display(measureType, values.first()), onClick = if (day in editableDays) { { openedDay = day.toString() } } else null)
-            }
-            else if (sleep) {
-                val rows = nightsInPeriod.take(shown)
-                items(rows, key = { "n-" + it.wakeDate }) { n -> NightRow(n) { openedNight = n.wakeDate.toString() } }
-                if (nightsInPeriod.size > rows.size) item("more") {
-                    TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${nightsInPeriod.size - rows.size} restantes)") }
-                }
-            }
-            else {
-                val rows = inPeriod.take(shown)
-                items(rows, key = { it.id }) { e ->
-                    val summaryDay = if (measureType == "HeartRate" && e.sourceKey.startsWith(HEART_DAILY)) runCatching { LocalDate.parse(e.sourceKey.removePrefix(HEART_DAILY)) }.getOrNull() else null
-                    when {
-                        measureType == "ExerciseSession" -> ExerciseRow(e) { detailId = e.id }
-                        summaryDay != null -> ReadingRow(e, Dates.display(summaryDay.toString(), short = true), HealthData.heartDayText(e)) { openedHeart = summaryDay.toString() }
-                        else -> ReadingRow(e) { detailId = e.id }
+                item("periods") {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        periods.forEachIndexed { index, (days, label) ->
+                            SegmentedButton(selected = period == days, onClick = { period = days }, shape = SegmentedButtonDefaults.itemShape(index, periods.size)) { Text(label) }
+                        }
                     }
                 }
-                if (inPeriod.size > rows.size) item("more") {
-                    TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${inPeriod.size - rows.size} restantes)") }
+                if (measureType == "ExerciseSession" && inPeriod.isNotEmpty()) item("exercise-stats") {
+                    // A fixed period counts its first day too (`from` is inclusive); « Tout » runs from the oldest session of the list to today.
+                    val days = if (period > 0) period + 1 else inPeriod.mapNotNull { HealthData.instant(it)?.atZone(zone)?.toLocalDate() }.minOrNull()
+                        ?.let { ChronoUnit.DAYS.between(it, today) + 1 }?.coerceAtLeast(1L) ?: 1L
+                    ExerciseStatsCard(Exercise.stats(inPeriod, days))
+                }
+                item("chart") {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder(), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (points.isEmpty()) Text("Aucune mesure sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            else {
+                                Text(if (measureType == "SleepSession") "Durée par nuit" else if (measureType == "ExerciseSession") "Durée par jour" else if (sum) "Total par jour" else if (points.size < inPeriod.count { HealthData.values(it).isNotEmpty() }) "Moyenne par jour" else "Valeurs", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                LineChart(points, if (measureType == "Steps") "pas" else MeasureUnits.unit(measureType, unit), format = { bare(it, 1) })
+                                if (points.first().second.size == 2) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    Legend("Systolique", MaterialTheme.colorScheme.primary); Legend("Diastolique", MaterialTheme.colorScheme.tertiary)
+                                }
+                            }
+                            unplotted?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                }
+                if (sleep && nightsInPeriod.isNotEmpty()) item("sleep-stats") { SleepStatsRow(Sleep.stats(nightsInPeriod, zone)) }
+                if (points.isNotEmpty() && measureType != "ExerciseSession" && !sleep) item("stats") {
+                    val width = points.first().second.size
+                    fun stat(f: (List<Double>) -> Double) = (0 until width).joinToString(" / ") { i -> bare(f(points.map { it.second[i] }), 1) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatTile("Min.", stat { it.min() }, Modifier.weight(1f))
+                        StatTile(if (sum) "Moy. / jour" else "Moyenne", stat { it.average() }, Modifier.weight(1f))
+                        StatTile("Max.", stat { it.max() }, Modifier.weight(1f))
+                    }
+                }
+                item("history") { SectionLabel("Historique") }
+                if (daily) items(points.reversed(), key = { "d-" + it.first }) { (day, values) ->
+                    DayRow(day, HealthData.display(measureType, values.first()), onClick = if (day in editableDays) { { openedDay = day.toString() } } else null)
+                }
+                else if (sleep) {
+                    val rows = nightsInPeriod.take(shown)
+                    items(rows, key = { "n-" + it.wakeDate }) { n -> NightRow(n) { openedNight = n.wakeDate.toString() } }
+                    if (nightsInPeriod.size > rows.size) item("more") {
+                        TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${nightsInPeriod.size - rows.size} restantes)") }
+                    }
+                }
+                else {
+                    val rows = inPeriod.take(shown)
+                    items(rows, key = { it.id }) { e ->
+                        val summaryDay = if (measureType == "HeartRate" && e.sourceKey.startsWith(HEART_DAILY)) runCatching { LocalDate.parse(e.sourceKey.removePrefix(HEART_DAILY)) }.getOrNull() else null
+                        when {
+                            measureType == "ExerciseSession" -> ExerciseRow(e) { detailId = e.id }
+                            summaryDay != null -> ReadingRow(e, Dates.display(summaryDay.toString(), short = true), HealthData.heartDayText(e)) { openedHeart = summaryDay.toString() }
+                            else -> ReadingRow(e) { detailId = e.id }
+                        }
+                    }
+                    if (inPeriod.size > rows.size) item("more") {
+                        TextButton(onClick = { shown += 100 }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus (${inPeriod.size - rows.size} restantes)") }
+                    }
                 }
             }
         }
+        if (measureType != null && entries.isNotEmpty()) HidingAddFab({ adding = true }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }) } }
     editing?.let { e -> EntryForm(e, onDismiss = { editing = null }) { if (vm.saveEntry(it, e)) editing = null } }

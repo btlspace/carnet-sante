@@ -31,7 +31,7 @@ const val ACTION_OPEN_REMINDER = "fr.carnetsante.OPEN_REMINDER"
  */
 object ReminderNotifications {
     const val CHANNEL = "rappels-medicaments"
-    private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+    private val TIME = DateTimeFormatter.ofPattern("H:mm")
 
     fun ensureChannel(context: Context) {
         val channel = NotificationChannel(CHANNEL, "Rappels de médicaments", NotificationManager.IMPORTANCE_HIGH)

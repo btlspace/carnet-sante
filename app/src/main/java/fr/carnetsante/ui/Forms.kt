@@ -564,7 +564,7 @@ private fun practitionerLabel(c: Category) = when (c) {
 
 @Composable fun DossierForm(prior: Dossier?, profileId: String, onDismiss: () -> Unit, onSave: (Dossier) -> Unit) {
     var title by rememberDraft { mutableStateOf(prior?.title.orEmpty()) }; var notes by rememberDraft { mutableStateOf(prior?.notes.orEmpty()) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (prior == null) "Nouveau dossier de suivi" else "Modifier le dossier") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (prior == null) "Nouveau dossier" else "Modifier le dossier") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Field("Titre", title, { title = it }, supporting = "Par exemple : Genou droit, Bilan annuel")
             Field("Contexte et notes", notes, { notes = it }, 3)

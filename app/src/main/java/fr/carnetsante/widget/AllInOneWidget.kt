@@ -79,7 +79,7 @@ class AllInOneWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = AllInOneWidget()
 }
 
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+private val TIME = DateTimeFormatter.ofPattern("H:mm")
 private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)
 
 /** The band of the dose (mockup: Widgets et raccourcis, 17 déc. 2026): its ground, its ink, and its detail's ink. */

@@ -23,7 +23,7 @@ data class FieldSpec(
     fun display(value: String): String = when (kind) {
         FieldKind.CHOICE -> options.find { it.code == value }?.label ?: value
         FieldKind.SCALE -> "$value/10"
-        FieldKind.TIMES -> value.split(",").filter { it.isNotBlank() }.joinToString(" · ") { it.trim() }
+        FieldKind.TIMES -> value.split(",").filter { it.isNotBlank() }.joinToString(" · ") { Hours.text(it.trim()) }
         FieldKind.NAMES -> value.lines().filter { it.isNotBlank() }.joinToString(" · ") { it.trim() }
         FieldKind.DATE -> frenchDate(value)
         else -> value
@@ -235,7 +235,7 @@ object Vocabulary {
             FieldSpec("frequency", "Fréquence", FieldKind.SUGGEST, frequencies),
             FieldSpec("route", "Voie", FieldKind.SUGGEST, routes),
             FieldSpec("endDate", "Date de fin", FieldKind.DATE),
-            FieldSpec("times", "Heures de prise", FieldKind.TIMES, supporting = "Par exemple 08:00 et 20:00"),
+            FieldSpec("times", "Heures de prise", FieldKind.TIMES, supporting = "Par exemple 8:00 et 20:00"),
             FieldSpec("reminder", "Rappel quotidien", FieldKind.CHOICE, reminderModes, "off"),
             FieldSpec(Reminders.SINCE, "Rappel depuis", FieldKind.HIDDEN),
         )

@@ -32,7 +32,7 @@ import java.util.Locale
 
 /** « mercredi 23 déc. à 14:05 »: when a phone closed the share. */
 internal fun endedAt(at: Long): String =
-    Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEEE d MMM 'à' HH:mm", Locale.FRENCH))
+    Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEEE d MMM 'à' H:mm", Locale.FRENCH))
 
 /** The tinted band under the bar of these boards (`.hero2`): a full disc, the title, a line under it. */
 @Composable private fun Hero(icon: ImageVector, disc: Color, background: Color, title: String, line: String, lineColor: Color) {

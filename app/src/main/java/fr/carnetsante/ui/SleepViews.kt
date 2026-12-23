@@ -4,9 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material3.*
@@ -103,36 +103,40 @@ fun sleepSourceNotice(snapshot: Snapshot, profileId: String): String? = when (Sl
     val agenda = remember(ui.snapshot, ui.selectedProfile, today) { SleepDiaryReport.nights(ui.snapshot, ui.selectedProfile, today.minusDays(6), today, zone) }
     val notice = remember(ui.snapshot, ui.selectedProfile) { sleepSourceNotice(ui.snapshot, ui.selectedProfile) }
     fun open(day: LocalDate, night: Night?) { val note = night?.note; if (note != null) detail = day to note.id else target = day to night }
-    Column(Modifier.fillMaxSize()) {
-        SubHeader("Sommeil", onBack, subtitle = if (from == start) "30 dernières nuits" else "Depuis le ${Dates.display(from.toString())}") {
-            IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet du sommeil en PDF") }
-            IconButton(onClick = { open(today, nights.find { it.wakeDate == today }) }, enabled = !ui.busy) { Icon(Icons.Outlined.Add, "Noter une nuit") }
-        }
-        notice?.let { text -> Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) { Notice(text) } }
-        val empty = nights.isEmpty() && window.older == null
-        val emptyState: @Composable () -> Unit = {
-            EmptyState("Aucune nuit pour l'instant", "Notez votre nuit depuis l'Accueil ou associez ce profil à Health Connect pour retrouver les nuits de votre téléphone.", Icons.Outlined.Bedtime)
-        }
-        if (empty && onDurations == null) emptyState()
-        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            onDurations?.let { onClick -> item("durations") { NavCard("Durées et moyennes", "Courbe des nuits mesurées", onClick = onClick, leading = { CategoryBadge(Category.SLEEP) }) } }
-            if (agenda.any { it.diary != null || it.measured != null }) item("agenda") { SleepAgendaCard(agenda) }
-            if (empty) item("empty") { emptyState() }
-            else item("nights") {
-                CarnetCard {
-                    nights.forEachIndexed { index, night ->
-                        if (index > 0) RowDivider()
-                        val supporting = listOf(sleepDiaryLine(SleepDiaries.of(night.note), zone), quality(night.note), night.note?.notes.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Aucune note" }
-                        ListRow(JournalData.nightLabel(night.wakeDate), supporting = supporting, onClick = { open(night.wakeDate, night) },
-                            trailing = if (night.sessions.isEmpty()) null else { { ValueText(Sleep.duration(night.asleepMinutes)) } })
-                    }
-                    window.older?.let { older ->
-                        if (nights.isNotEmpty()) RowDivider()
-                        ListRow("Voir les nuits plus anciennes", supporting = "Jusqu'au ${Dates.display(older.toString())}", strong = false, onClick = { fromText = older.toString() })
+    val listState = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            SubHeader("Sommeil", onBack, subtitle = if (from == start) "30 dernières nuits" else "Depuis le ${Dates.display(from.toString())}") {
+                IconButton(onClick = { exporting = true }, enabled = !ui.busy) { Icon(Icons.Outlined.IosShare, "Exporter le carnet du sommeil en PDF") }
+            }
+            notice?.let { text -> Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) { Notice(text) } }
+            val empty = nights.isEmpty() && window.older == null
+            val emptyState: @Composable () -> Unit = {
+                EmptyState("Aucune nuit pour l'instant", "Notez votre nuit depuis l'Accueil ou associez ce profil à Health Connect pour retrouver les nuits de votre téléphone.", Icons.Outlined.Bedtime)
+            }
+            if (empty && onDurations == null) emptyState()
+            else LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                onDurations?.let { onClick -> item("durations") { NavCard("Durées et moyennes", "Courbe des nuits mesurées", onClick = onClick, leading = { CategoryBadge(Category.SLEEP) }) } }
+                if (agenda.any { it.diary != null || it.measured != null }) item("agenda") { SleepAgendaCard(agenda) }
+                if (empty) item("empty") { emptyState() }
+                else item("nights") {
+                    CarnetCard {
+                        nights.forEachIndexed { index, night ->
+                            if (index > 0) RowDivider()
+                            val supporting = listOf(sleepDiaryLine(SleepDiaries.of(night.note), zone), quality(night.note), night.note?.notes.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Aucune note" }
+                            ListRow(JournalData.nightLabel(night.wakeDate), supporting = supporting, onClick = { open(night.wakeDate, night) },
+                                trailing = if (night.sessions.isEmpty()) null else { { ValueText(Sleep.duration(night.asleepMinutes)) } })
+                        }
+                        window.older?.let { older ->
+                            if (nights.isNotEmpty()) RowDivider()
+                            ListRow("Voir les nuits plus anciennes", supporting = "Jusqu'au ${Dates.display(older.toString())}", strong = false, onClick = { fromText = older.toString() })
+                        }
                     }
                 }
             }
         }
+        // Rule 14 (board Sommeil): « Ajouter » floats at the bottom right and notes the night just ended; no « + » in the bar.
+        HidingAddFab({ open(today, nights.find { it.wakeDate == today }) }, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
     }
     if (exporting) {
         // B21: open until the file is handed over; a failure stays here with « Réessayer ».

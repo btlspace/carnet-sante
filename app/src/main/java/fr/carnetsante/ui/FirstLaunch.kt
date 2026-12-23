@@ -47,6 +47,8 @@ import fr.carnetsante.core.Profile
     // The scanner open, and for what: « join » (an invitation) or « key » (a recovery key).
     var scanFor by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(ui.invite != null, ui.recovery != null) { if (ui.invite != null || ui.recovery != null) scanFor = "" }
+    // « Utiliser ma clé de secours » on the lost-key screen: the new carnet opens on the scanner of the recovery key.
+    LaunchedEffect(ui.keyRecovery) { if (ui.keyRecovery) { vm.keyRecoveryShown(); vm.message(null); scanFor = "key" } }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {

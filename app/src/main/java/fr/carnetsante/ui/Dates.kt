@@ -27,7 +27,8 @@ object Dates {
     private val day = DateTimeFormatter.ofPattern("d MMMM yyyy", french)
     private val shortDay = DateTimeFormatter.ofPattern("d MMM yyyy", french)
     private val month = DateTimeFormatter.ofPattern("MMMM yyyy", french)
-    private val time = DateTimeFormatter.ofPattern("HH:mm", french)
+    // Rule 45: « 8:00 », the hour without a leading zero.
+    private val time = DateTimeFormatter.ofPattern("H:mm", french)
 
     /** Material date pickers work with UTC midnight milliseconds. */
     fun toPickerMillis(date: LocalDate): Long = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -70,7 +71,7 @@ object Dates {
         runCatching { OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDateTime() }.getOrNull()
             ?: parseDay(value)?.atStartOfDay()
 
-    /** "17 novembre 2026", "novembre 2026", "2026" or "17 nov. 2026 · 09:30", depending on precision. */
+    /** "17 novembre 2026", "novembre 2026", "2026" or "17 nov. 2026 · 9:30", depending on precision. */
     fun display(value: String, short: Boolean = false, zone: ZoneId = ZoneId.systemDefault()): String {
         if (value.isBlank()) return "Date non renseignée"
         val dayFormat = if (short) shortDay else day

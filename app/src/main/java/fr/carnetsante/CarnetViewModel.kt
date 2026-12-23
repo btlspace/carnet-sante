@@ -72,6 +72,8 @@ data class UiState(
     val lockFailure: String? = null,
     /** The vault key was erased by Android (lock screen removed): the carnet cannot be opened here any more (review B3). */
     val keyLost: Boolean = false,
+    /** « Utiliser ma clé de secours » chose a new carnet (rule 51): once open, « Votre carnet » opens its key scanner. */
+    val keyRecovery: Boolean = false,
     /**
      * The document that stopped the last backup (board ReglagesSauvegardeDocument), until a backup is made or the vault locks: the
      * backup page and Réglages name it and offer « Sauvegarder sans ce document ». Never kept outside memory (it names a file).
@@ -222,6 +224,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var input: Triple<Uri, String, String>? = null
     private var prompt: ReminderPrompt? = null
     private var quick: Pair<QuickAction, String>? = null
+    /** « Utiliser ma clé de secours » prepared a new carnet: the unlock that follows asks for the key ([UiState.keyRecovery]). */
+    private var keyAfterUnlock = false
     private var pendingOutput: OutputFile? = null
     private var viewerClosed: CompletableDeferred<Unit>? = null
     /**
@@ -247,7 +251,21 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * « Restaurer une sauvegarde » on the lost-key screen, once [uri], the backup, is chosen: the old vault is set aside, an empty
      * one takes its place and the backup waits for the unlock that follows (which creates the new key); [then] starts that unlock.
      */
-    fun restoreLost(uri: Uri, then: () -> Unit) {
+    fun restoreLost(uri: Uri, then: () -> Unit) = withNewCarnet { receiveInput(uri, "restore"); then() }
+    /**
+     * « Utiliser ma clé de secours » on the lost-key screen (rules 48 and 51, board VerrouillageCleEffacee): the old vault is set
+     * aside, an empty one takes its place, and [then] starts the unlock that creates its key; once open, « Votre carnet » opens
+     * the scanner of the recovery key, which brings the protected profiles back through « Retrouver mon carnet ».
+     */
+    fun recoverLost(then: () -> Unit) = withNewCarnet {
+        keyAfterUnlock = true
+        // An empty carnet: the tour opens on « Votre carnet », where the key is read and its profiles joined.
+        onboarding.restart()
+        then()
+    }
+    fun keyRecoveryShown() = mutableUi.update { it.copy(keyRecovery = false) }
+    /** Sets the lost vault aside for an empty one, then runs [next]; a failure says so on the lock screen. */
+    private fun withNewCarnet(next: () -> Unit) {
         // Not [UiState.keyLost]: after the process was recreated behind the picker it is false again. [VaultKeys.forgetLostKey]
         // checks the key itself and refuses a key that is not lost.
         if (ui.value.unlocked || ui.value.busy) return
@@ -259,8 +277,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 finally { mutableUi.update { it.copy(busy = false) } }
             if (!ready) return@launch
             mutableUi.update { it.copy(keyLost = false, message = null) }
-            receiveInput(uri, "restore")
-            then()
+            next()
         }
     }
     /** An unlock is still opening the vault: [lock] cancels it. */
@@ -292,7 +309,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     val known = repo.state.value.profiles.map { it.id }
                     val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
                     // B1: the PDFs of a changed form kept by the lock go back to it.
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs)
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs,
+                        keyRecovery = keyAfterUnlock && !demoOn)
+                    keyAfterUnlock = false
                     observe(repo)
                     startShares(repo)
                     withContext(Dispatchers.IO) { keys.cleanStaging(); File(context.cacheDir, "restore").deleteRecursively(); if (!demoOn) dropDemo() }

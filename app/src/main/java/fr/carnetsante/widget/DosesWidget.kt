@@ -92,7 +92,7 @@ internal data class DosesModel(val doses: List<WidgetDose>, val next: ZonedDateT
     }
 }
 
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+private val TIME = DateTimeFormatter.ofPattern("H:mm")
 private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)
 
 @Composable

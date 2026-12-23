@@ -108,7 +108,9 @@ class MainActivity : FragmentActivity() {
         setContent {
             val theme by vm.themeSettings.mode.collectAsStateWithLifecycle()
             CarnetTheme(theme) {
-                CarnetApp(vm, onUnlock = { authenticate() }, onUnlockWithCode = { authenticate(codeOnly = true) }, onPick = { type ->
+                CarnetApp(vm, onUnlock = { authenticate() }, onUnlockWithCode = { authenticate(codeOnly = true) },
+                    // Board VerrouillageCleEffacee: a new carnet, then the usual unlock creates its key and opens the key scanner.
+                    onRecoverLost = { vm.recoverLost { authenticate() } }, onPick = { type ->
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true
                     if (type == "paperphotos") { photosPicker.launch(arrayOf("image/*")); return@CarnetApp }

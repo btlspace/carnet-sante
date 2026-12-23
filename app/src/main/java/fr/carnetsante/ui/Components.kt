@@ -62,6 +62,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import fr.carnetsante.core.Category
 import fr.carnetsante.core.Clinical
+import fr.carnetsante.core.Hours
 import fr.carnetsante.core.Profile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -397,9 +398,9 @@ private object PastOrToday : SelectableDates {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             times.forEach { t ->
                 InputChip(
-                    selected = false, onClick = { changed(); onChange((times - t).joinToString(",")) }, label = { Text(t) },
+                    selected = false, onClick = { changed(); onChange((times - t).joinToString(",")) }, label = { Text(Hours.text(t)) },
                     trailingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
-                    modifier = Modifier.semantics { contentDescription = "Retirer $t" },
+                    modifier = Modifier.semantics { contentDescription = "Retirer ${Hours.text(t)}" },
                 )
             }
             if (times.size < Clinical.MAX_TIMES) AssistChip(onClick = { adding = true }, label = { Text("Ajouter une heure") }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) })
@@ -407,7 +408,7 @@ private object PastOrToday : SelectableDates {
         supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (adding) TimePickerDialog(label, LocalTime.of(8, 0), { adding = false }) { picked ->
-        changed(); onChange((times + Dates.time(picked)).distinct().sorted().joinToString(",")); adding = false
+        changed(); onChange((times + picked.withSecond(0).withNano(0).toString()).distinct().sorted().joinToString(",")); adding = false
     }
 }
 
