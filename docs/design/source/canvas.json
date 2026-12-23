@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 9260,
+   "h": 10330,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -392,7 +392,7 @@
    "x": 1410,
    "y": 0,
    "w": 390,
-   "h": 1948,
+   "h": 2155,
    "title": "Réglages",
    "is_interactive": true,
    "radius": 28,
@@ -718,7 +718,7 @@
    "x": 0,
    "y": 0,
    "w": 390,
-   "h": 1958,
+   "h": 2165,
    "title": "Réglages : partage désactivé",
    "is_interactive": true,
    "radius": 28,
@@ -1068,7 +1068,7 @@
    "x": 1410,
    "y": 6589,
    "w": 390,
-   "h": 2076,
+   "h": 2283,
    "title": "Réglages : sauvegarde en échec",
    "is_interactive": true,
    "radius": 28,
@@ -1208,7 +1208,7 @@
    "x": 0,
    "y": 5448,
    "w": 390,
-   "h": 1010,
+   "h": 1052,
    "title": "Réglages : protection du carnet",
    "is_interactive": true,
    "radius": 28,
@@ -1328,7 +1328,7 @@
    "x": 2820,
    "y": 6589,
    "w": 390,
-   "h": 2172,
+   "h": 2379,
    "title": "Réglages : un document bloque la sauvegarde",
    "is_interactive": true,
    "radius": 28,
@@ -1393,6 +1393,46 @@
    "is_interactive": true,
    "radius": 28,
    "page": "bebe"
+  },
+  "QrScannerRefuse.dc.html": {
+   "x": 0,
+   "y": 3130,
+   "w": 390,
+   "h": 844,
+   "title": "Scanner un QR code : appareil photo refusé",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "export"
+  },
+  "PapierPhotoRefuse.dc.html": {
+   "x": 470,
+   "y": 3130,
+   "w": 390,
+   "h": 844,
+   "title": "Photo d'un papier : appareil photo refusé",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "export"
+  },
+  "VerifierCoffre.dc.html": {
+   "x": 0,
+   "y": 9388,
+   "w": 390,
+   "h": 844,
+   "title": "Vérifier le coffre : tout se lit",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "VerifierCoffreProbleme.dc.html": {
+   "x": 470,
+   "y": 9388,
+   "w": 390,
+   "h": 892,
+   "title": "Vérifier le coffre : documents illisibles, fichiers sans élément",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
   }
  },
  "order": [
@@ -1529,7 +1569,11 @@
   "CroissanceZoom.dc.html",
   "BiberonEnCours.dc.html",
   "SaisieRepasChrono.dc.html",
-  "AccueilBebeBiberon.dc.html"
+  "AccueilBebeBiberon.dc.html",
+  "QrScannerRefuse.dc.html",
+  "PapierPhotoRefuse.dc.html",
+  "VerifierCoffre.dc.html",
+  "VerifierCoffreProbleme.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -2247,6 +2291,40 @@
    "size": "m",
    "page": "bebe",
    "text": "20 déc. 2026, demande du mainteneur : pour les biberons, une heure de début et une heure de fin avec un chrono comme pour les tétées, sans rien d'obligatoire, pour continuer à noter en un toucher. La saisie du biberon ne change pas : contenu et volume repris du dernier biberon, « Enregistrer ». Sous « Maintenant », la ligne « Chronométrer ce biberon » lance le chrono : écran « Biberon en cours », carte verte sur l'Accueil, notification sans nom, Pause et Terminer. « Terminer » revient à la saisie avec le début et la fin remplis ; il reste le volume bu. Sans chrono, « Plus tôt » propose Début et Fin (facultatif). Choix de conception à valider : un seul chrono à la fois (tétée ou biberon) ; « Annuler ce chrono » garde le biberon et revient à la saisie ; la durée s'écrit dans la liste des repas, après le nom du lait ; pas de statistique de durée des biberons pour l'instant. Règle 40."
+  },
+  "n-camera-refusee": {
+   "x": 940,
+   "y": 3130,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "export",
+   "text": "23 déc. 2026, suite de la revue complète. Quand l'appareil photo est refusé, le scanner restait noir, sans explication. L'écran dit maintenant ce qui manque, à quoi sert l'appareil photo ici, et ouvre les réglages du téléphone ; l'autre voie (choisir une image, continuer sans photo) reste proposée. Vaut pour tous les écrans qui photographient : QR code, papiers du profil, documents, photos du suivi bébé. Règle 57."
+  },
+  "n-verifier-coffre": {
+   "x": 940,
+   "y": 9388,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "accueil",
+   "text": "23 déc. 2026, suite de la revue complète (F15). L'app sait déjà repérer une ligne illisible quand elle tombe dessus ; il manquait un contrôle qu'on lance soi-même. Réglages › Sauvegarde › « Vérifier le coffre » relit tout, sur le téléphone, et dit en clair ce qui va et ce qui ne va pas, avec une issue pour chaque cas. Rien n'est supprimé ni réparé tout seul. Planches touchées ailleurs : les cinq planches Réglages gagnent la ligne « Vérifier le coffre ». Choix de conception à valider : contrôle lancé à la main seulement ; reprise de deux fichiers dans une sauvegarde sans remplacer le carnet. Règle 58."
+  },
+  "t-accueil-coffre": {
+   "x": 0,
+   "y": 9088,
+   "text": "Vérifier le coffre",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "accueil"
+  },
+  "t-export-camera": {
+   "x": 0,
+   "y": 2830,
+   "text": "Appareil photo refusé",
+   "kind": "title1",
+   "maxW": 1535,
+   "page": "export"
   }
  },
  "designSystems": []

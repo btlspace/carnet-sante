@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
     var blockedRecord by rememberDraft { mutableStateOf<String?>(null) }
     var blockedEdit by rememberDraft { mutableStateOf<fr.carnetsante.core.Entry?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
+    var checking by rememberSaveable { mutableStateOf(false) }
     var share by rememberSaveable { mutableStateOf(openShare) }
     // A scanned share invitation, from any scanner, is answered on « Partage du profil ».
     LaunchedEffect(ui.invite != null) { if (ui.invite != null) share = true }
@@ -57,7 +58,9 @@ import androidx.compose.ui.semantics.semantics
     if (share) { ShareSettings(ui, vm, onSystemFlow, onBack = { share = false; shareStart = null; shareStorage = false }, startProfile = shareStart, startStorage = shareStorage); return }
     if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize()) {
+    // « Vérifier le coffre » (rule 58): its own page; an unreadable document opens its record as the backup alert does.
+    if (checking) VaultCheckScreen(ui, vm, onBack = { checking = false }, onOpen = { blockedRecord = it.id })
+    else Column(Modifier.fillMaxSize()) {
         SubHeader("Réglages", onBack)
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 
@@ -96,6 +99,7 @@ import androidx.compose.ui.semantics.semantics
                 RowDivider()
                 ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer un fichier", "Remplace le contenu du coffre", enabled = !ui.busy) { onPick("restore") }
                 ActionItem(Icons.Outlined.FileOpen, "Importer d'un autre logiciel", "Fichier d'échange de santé (FHIR)", enabled = !ui.busy) { onPick("fhir") }
+                ActionItem(Icons.Outlined.VerifiedUser, "Vérifier le coffre", "Relit chaque note et chaque document", enabled = !ui.busy) { checking = true }
                 ActionItem(Icons.Outlined.IosShare, "Exporter", "Résumé de santé, carnet détaillé, FHIR, CSV ou ZIP", enabled = !ui.busy) { exportSkip = emptySet(); export = "" }
             }
 
