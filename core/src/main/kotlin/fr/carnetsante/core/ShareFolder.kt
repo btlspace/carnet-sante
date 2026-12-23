@@ -29,7 +29,7 @@ interface ShareFolderTree {
     /** Replaces the content of the existing file [name] of [dir] (truncating write). */
     fun overwrite(dir: List<String>, name: String, bytes: ByteArray)
 
-    /** Deletes [name] from [dir]. */
+    /** Deletes the file or the folder (with what it holds) [name] from [dir]. */
     fun delete(dir: List<String>, name: String)
 }
 
@@ -37,6 +37,8 @@ interface ShareFolderTree {
 object ShareFolder {
     const val TRANSPORT = "dossier"
     const val TEMP_PREFIX = ".carnet-tmp-"
+    /** The name a file is set aside under while it is replaced (`.carnet-old-journal-…`): read instead of it if the swap was cut. */
+    const val OLD_PREFIX = ".carnet-old-"
     /** A temp file older than this was left by a crash between create and rename: it is deleted when its folder is listed. */
     const val STALE_TEMP_MS = 86_400_000L
     const val REVOKED = "Carnet Santé n'a plus accès au dossier du partage : choisissez-le de nouveau dans le partage du profil."
@@ -118,7 +120,8 @@ class ShareFolderTransport(
 
     override fun get(path: String): ByteArray? = guarded {
         val (dir, name) = locateFile(path)
-        read(dir, name)
+        // A replace cut between setting the old file aside and naming the new one: the old one is still the file.
+        read(dir, name) ?: read(dir, ShareFolder.OLD_PREFIX + name)?.also { putBack(dir, ShareFolder.OLD_PREFIX + name, name) }
     }
 
     override fun put(path: String, bytes: ByteArray, overwrite: Boolean) = guarded {
@@ -173,15 +176,29 @@ class ShareFolderTransport(
     }
 
     /** Replaces the present file [name] with [bytes]. */
+    /**
+     * Replaces the present file [name] with [bytes]. The old file is set aside as [ShareFolder.OLD_PREFIX] + [name] (never deleted
+     * first) until the new one has its name: a cut swap leaves it there, and [get] reads it back. A tree that cannot set it aside
+     * gets the file overwritten in place.
+     */
     private fun replace(dir: List<String>, name: String, bytes: ByteArray) {
         if (renames == false) return overwriteInPlace(dir, name, bytes)
         val temp = writeTemp(dir, bytes)
-        tree.delete(dir, name)
-        when (val given = renameTemp(dir, temp, name)) {
-            name -> {}
-            null -> { discard(dir, temp); if (!writeInPlace(dir, name, bytes)) overwriteInPlace(dir, name, bytes) }
-            else -> { discard(dir, given); overwriteInPlace(dir, name, bytes) }   // the name came back meanwhile
+        val old = ShareFolder.OLD_PREFIX + name
+        discard(dir, old)   // a leftover of an older cut swap: the present file is newer
+        val aside = try { tree.rename(dir, name, old) } catch (e: SecurityException) { throw e } catch (e: Exception) { null }
+        if (aside == null) { discard(dir, temp); return overwriteInPlace(dir, name, bytes) }
+        val given = try { renameTemp(dir, temp, name) } catch (e: Exception) { putBack(dir, aside, name); throw e }
+        when (given) {
+            name -> discard(dir, aside)
+            null -> { discard(dir, temp); putBack(dir, aside, name); overwriteInPlace(dir, name, bytes) }
+            else -> { discard(dir, given); discard(dir, aside); overwriteInPlace(dir, name, bytes) }   // the name came back meanwhile
         }
+    }
+
+    /** Gives [aside] its name [name] back after a failed swap; a failure leaves it aside, where [get] still finds it. */
+    private fun putBack(dir: List<String>, aside: String, name: String) {
+        try { tree.rename(dir, aside, name) } catch (e: SecurityException) { throw e } catch (e: Exception) {}
     }
 
     private fun overwriteInPlace(dir: List<String>, name: String, bytes: ByteArray) {
@@ -203,6 +220,19 @@ class ShareFolderTransport(
         return given
     }
 
+    /** Deletes the file [path], or the folder [path] (ending with '/') with what it holds; an absent one is not an error. */
+    override fun delete(path: String) = guarded {
+        val folder = path.endsWith('/')
+        val (dir, name) = ShareFolder.locate(space, path)
+        if (folder) {
+            require(dir.size > 1) { "Chemin de partage invalide." }   // never the space folder itself
+            tree.delete(dir.dropLast(1), dir.last())
+        } else {
+            require(name.isNotEmpty()) { "Chemin de partage invalide." }
+            tree.delete(dir, name)
+        }
+    }
+
     override fun list(prefix: String): List<String> = guarded {
         require(prefix.isEmpty() || prefix.endsWith('/')) { "Chemin de partage invalide." }
         val (dir, _) = ShareFolder.locate(space, prefix)
@@ -211,6 +241,13 @@ class ShareFolderTransport(
         for (e in entries) {
             if (!e.folder && ShareFolder.isTempName(e.name) && e.modified > 0 && time - e.modified > ShareFolder.STALE_TEMP_MS) discard(dir, e.name)
         }
-        entries.filter { ShareFolder.isShareName(it.name) }.map { prefix + it.name + if (it.folder) "/" else "" }.distinct().sorted()
+        // A file set aside by a cut replace, whose name is free: given its name back, and listed under it.
+        val names = entries.mapTo(HashSet()) { it.name }
+        val restored = entries.filter { !it.folder && it.name.startsWith(ShareFolder.OLD_PREFIX) }
+            .map { it.name.removePrefix(ShareFolder.OLD_PREFIX) }
+            .filter { ShareFolder.isShareName(it) && it !in names }
+            .onEach { putBack(dir, ShareFolder.OLD_PREFIX + it, it) }
+        (entries.filter { ShareFolder.isShareName(it.name) }.map { prefix + it.name + if (it.folder) "/" else "" } + restored.map { prefix + it })
+            .distinct().sorted()
     }
 }
