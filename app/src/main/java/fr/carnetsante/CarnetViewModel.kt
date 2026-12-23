@@ -1424,8 +1424,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) { throw e } catch (e: Exception) { failed[id] = e }
         }
         mutableUi.update { state ->
+            // Only what resumed leaves the « Carnet restauré » list: a profile not tried (one resumed from its own page) stays.
+            val done = profileIds.filterTo(HashSet()) { it !in failed }
             state.copy(resuming = if (failed.isEmpty()) null else state.resuming,
-                restored = state.restored?.let { r -> r.copy(paused = r.paused.filter { it.profileId in failed }) }?.takeIf { failed.isNotEmpty() })
+                restored = state.restored?.let { r -> r.copy(paused = r.paused.filter { it.profileId !in done }) }?.takeIf { it.paused.isNotEmpty() })
         }
         val who = failed.keys.map { names[it] ?: it }
         when (failed.size) {

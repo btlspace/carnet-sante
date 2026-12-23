@@ -432,6 +432,19 @@ class ShareRunnerTest {
         assertFailsWith<IllegalArgumentException> { rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB) }
     }
 
+    @Test fun joinAttachesTheLocalRecordsWithTheirDocumentsWhenAnotherIsRefused() {
+        val a = vaultA()
+        val shareA = runner(a).create("a", own, "Téléphone de Léa")
+        val pdf9 = "%PDF-9".toByteArray()
+        val d9 = Document("d9", "a", "ordonnance.pdf", Crypto.sha256(pdf9), pdf9.size.toLong())
+        // e7 cites a document that is nowhere: refused, the batch with it fails; e8 and its document come along all the same.
+        val b = MemoryVault(Snapshot(profiles = listOf(Profile("a", "Sam")), documents = listOf(d9),
+            entries = listOf(record("e8", "Avec ordonnance", listOf("d9")), record("e7", "Sans pièce", listOf("d404")))))
+        runner(b).join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
+        assertEquals(listOf("d9"), b.state.entries.single { it.id == "e8" }.attachmentIds)
+        assertNotNull(b.state.documents.find { it.id == "d9" })
+    }
+
     /** B joins A's share, sends e5, then restores an older file: its share is kept paused, as the app does (rule 60). */
     private fun restoredOnB(): Triple<MemoryVault, MemoryVault, Pair<ShareRunner, ShareRunner>> {
         val a = vaultA()
