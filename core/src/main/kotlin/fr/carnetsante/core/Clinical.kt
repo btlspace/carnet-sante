@@ -604,5 +604,7 @@ object Clinical {
     fun format(value: Double): String = java.math.BigDecimal.valueOf(value).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 
     /** Text searched by the record search: title, notes, professional, details and result names. */
-    fun searchText(entry: Entry): String = (listOf(entry.title, entry.notes, entry.practitioner, entry.sourceLabel) + detailLines(entry).map { it.second } + results(entry).map { it.name } + (if (prescribed(entry)) Prescriptions.lines(entry).flatMap { listOf(it.medication, Prescriptions.summary(it)) } else emptyList())).joinToString(" ")
+    fun searchText(entry: Entry): String = (listOf(entry.title, entry.notes, entry.practitioner, entry.sourceLabel) + detailLines(entry).map { it.second } +
+        // A meal or a diaper has no field in the vocabulary: its summary is what the form noted (« beige », « molles », rule 59).
+        listOfNotNull(BabyLog.summary(entry).takeIf { entry.category in BabyLog.categories }) + results(entry).map { it.name } + (if (prescribed(entry)) Prescriptions.lines(entry).flatMap { listOf(it.medication, Prescriptions.summary(it)) } else emptyList())).joinToString(" ")
 }

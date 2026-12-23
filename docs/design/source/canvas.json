@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 10330,
+   "h": 10460,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -708,7 +708,7 @@
    "x": 4230,
    "y": 0,
    "w": 390,
-   "h": 1780,
+   "h": 1849,
    "title": "Suivi › Couches (semaine)",
    "is_interactive": true,
    "radius": 28,
@@ -1493,6 +1493,36 @@
    "is_interactive": true,
    "radius": 28,
    "page": "carnet"
+  },
+  "Couche.dc.html": {
+   "x": 0,
+   "y": 4130,
+   "w": 390,
+   "h": 932,
+   "title": "Couche enregistrée (tout ce qui a été noté)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "CoucheDecoloree.dc.html": {
+   "x": 470,
+   "y": 4130,
+   "w": 390,
+   "h": 844,
+   "title": "Couche enregistrée (selles décolorées)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "CoucheSimple.dc.html": {
+   "x": 940,
+   "y": 4130,
+   "w": 390,
+   "h": 844,
+   "title": "Couche enregistrée (notée d'un toucher, sans détail)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
   }
  },
  "order": [
@@ -1589,6 +1619,9 @@
   "SaisieCoucheDetails.dc.html",
   "Repas.dc.html",
   "Couches.dc.html",
+  "Couche.dc.html",
+  "CoucheDecoloree.dc.html",
+  "CoucheSimple.dc.html",
   "Croissance.dc.html",
   "CroissanceTaille.dc.html",
   "CroissanceTete.dc.html",
@@ -2442,6 +2475,23 @@
    "kind": "title1",
    "maxW": 2270,
    "page": "carnet"
+  },
+  "t-bebe-2": {
+   "x": 0,
+   "y": 3830,
+   "text": "Relire une couche enregistrée",
+   "kind": "title1",
+   "maxW": 3200,
+   "page": "bebe"
+  },
+  "n-couche-details": {
+   "x": 1410,
+   "y": 4130,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "23 déc. 2026, remarque du mainteneur : la saisie d'une couche permet de noter la quantité, la couleur et la consistance des selles, la quantité de pipi, une note et des photos, mais presque rien n'en ressortait une fois la couche enregistrée. La liste « Couches » écrit désormais tout ce qui a été noté : couleur, consistance et quantité des selles, quantité de pipi même quand il y a des selles, début de la note. Un toucher sur une ligne ouvre la page de la couche, dessinée ici : une carte par partie du formulaire (Pipi, Selles, Note, Photos), le crayon pour modifier. Retouche demandée par le mainteneur le jour même : reprendre les illustrations du formulaire de saisie. Chaque valeur est donc une tuile teintée avec sa pastille (gouttes de la quantité, forme de la consistance, couleur des selles) : bleu pâle pour le pipi, orangé pâle pour les selles, les tuiles remplissant la largeur de la carte (seconde retouche : les pastilles seules paraissaient posées là) ; et la pastille d'une ligne de la liste dit le contenu de la couche. Choix de conception à valider : un champ vide n'apparaît pas ; une couche sans détail le dit et propose « Ajouter des détails » ; la phrase du carnet sur les selles décolorées et ses deux gestes figurent aussi sur la page. Règle 59."
   }
  },
  "designSystems": []

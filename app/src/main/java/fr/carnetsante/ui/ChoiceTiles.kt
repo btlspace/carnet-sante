@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -100,23 +101,27 @@ data class TileOption(
     }
 }
 
-/** The 40 dp disc of a tile (rule 43): its light icon on the vivid tone of its tint, two icons on two halves, or a dashed outline for what is still to do. */
-@Composable private fun TileDisc(option: TileOption) {
+/**
+ * The disc of a tile, 40 dp in a form (rule 43): its light icon on the vivid tone of its tint, two icons on two halves, or a dashed
+ * outline for what is still to do. Read pages and lists show the same disc for what was chosen (rule 59), at their own [size].
+ */
+@Composable internal fun TileDisc(option: TileOption, size: Dp = 40.dp) {
     val avatar = option.avatar
-    if (avatar != null) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { avatar() }; return }
+    if (avatar != null) { Box(Modifier.size(size), contentAlignment = Alignment.Center) { avatar() }; return }
     val tone = option.scale?.let { moodTone(it) } ?: option.tint.tone()
     val second = option.secondIcon
     if (option.dashed) {
-        DashedBadge(option.icon, tone.line)
+        DashedBadge(option.icon, tone.line, size)
     } else if (second == null) {
-        IconBadge(option.icon, tone)
+        IconBadge(option.icon, tone, size)
     } else {
         val other = (option.secondTint ?: option.tint).tone()
-        Row(Modifier.size(40.dp).clip(CircleShape).background(Brush.horizontalGradient(0f to tone.vivid, 0.5f to tone.vivid, 0.5f to other.vivid, 1f to other.vivid)),
+        val half = size * 0.375f
+        Row(Modifier.size(size).clip(CircleShape).background(Brush.horizontalGradient(0f to tone.vivid, 0.5f to tone.vivid, 0.5f to other.vivid, 1f to other.vivid)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(option.icon, null, Modifier.size(15.dp), tint = tone.onVivid)
+            Icon(option.icon, null, Modifier.size(half), tint = tone.onVivid)
             Spacer(Modifier.width(2.dp))
-            Icon(second, null, Modifier.size(15.dp), tint = other.onVivid)
+            Icon(second, null, Modifier.size(half), tint = other.onVivid)
         }
     }
 }
