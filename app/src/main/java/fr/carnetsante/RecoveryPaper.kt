@@ -11,6 +11,9 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
@@ -94,12 +97,53 @@ object RecoveryPaper {
         }, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
     }
 
-    /** Copies the code, marked sensitive (the clipboard preview does not show it). */
+    /** How long the copied code stays in the clipboard (review B30): time to paste it in a password manager. */
+    const val CLIPBOARD_MILLIS = 60_000L
+    private const val CLIP_LABEL = "Clé de secours Carnet Santé"
+    private val clipboardTimer = Handler(Looper.getMainLooper())
+    private val clearToken = Any()
+
+    /**
+     * Copies the code, marked sensitive (the clipboard preview does not show it), and empties the clipboard after
+     * [CLIPBOARD_MILLIS]: this code opens every protected profile, a keyboard's clipboard history must not keep it.
+     */
     fun copy(context: Context, key: ShareRecovery) {
-        val clip = ClipData.newPlainText("Clé de secours Carnet Santé", key.encode())
+        val app = context.applicationContext
+        val clip = ClipData.newPlainText(CLIP_LABEL, key.encode())
         clip.description.extras = android.os.PersistableBundle().apply {
             if (Build.VERSION.SDK_INT >= 33) putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) else putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
-        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+        (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+        copied = key.encode()
+        clipboardTimer.removeCallbacksAndMessages(clearToken)
+        clipboardTimer.postAtTime({ clear(app) }, clearToken, SystemClock.uptimeMillis() + CLIPBOARD_MILLIS)
+    }
+
+    /**
+     * The code copied and not cleared since: only then is the clipboard looked at. Kept here, not taken from the page, which
+     * makes a new key (another date) when it is recreated (a rotation): the copied one is what must go.
+     */
+    @Volatile private var copied: String? = null
+
+    /**
+     * Empties the clipboard if it still holds the code copied by [copy] (the page closes, or [CLIPBOARD_MILLIS] passed), and only after
+     * « Copier le code »: the clipboard is never read otherwise. Its label is read first (no « collé » notice from Android), its
+     * text only when the label is ours. In the background Android hides the clipboard from the app: it is emptied then too, as a
+     * password manager does, since the code may still be there.
+     */
+    fun clear(context: Context) {
+        val code = copied ?: return
+        clipboardTimer.removeCallbacksAndMessages(clearToken)
+        copied = null
+        val manager = context.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        runCatching {
+            val description = manager.primaryClipDescription
+            val ours = when {
+                description == null -> true
+                description.label != CLIP_LABEL -> false
+                else -> manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.let { it == code } ?: true
+            }
+            if (ours) manager.clearPrimaryClip()
+        }
     }
 }
