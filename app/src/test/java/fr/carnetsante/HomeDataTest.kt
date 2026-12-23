@@ -81,7 +81,8 @@ class HomeDataTest {
         assertEquals(listOf(ZonedDateTime.of(LocalDate.parse("2026-12-01").atTime(8, 0), paris)), open.map { it.dose.scheduled })
         assertTrue(alerts(snapshot(t, answered)).none { it is HomeAlert.UnansweredDose })
         // The day before yesterday is left to Suivi › Prises.
-        assertTrue(alerts(snapshot(t, answered), on = today.plusDays(1)).none { it is HomeAlert.UnansweredDose })
+        assertEquals(listOf(ZonedDateTime.of(LocalDate.parse("2026-12-02").atTime(8, 0), paris)),
+            alerts(snapshot(t), on = today.plusDays(1)).filterIsInstance<HomeAlert.UnansweredDose>().map { it.dose.scheduled })
     }
 
     @Test fun lowStocksFollowTheStockAlertEmptyFirst() {
