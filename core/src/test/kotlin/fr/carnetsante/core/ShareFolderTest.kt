@@ -128,6 +128,11 @@ class ShareFolderTest {
         tree.beforeRename = null
         assertContentEquals(byteArrayOf(2), t.get("journal-0123456789abcdef"))
         assertTrue(tree.nodes.keys.none { ShareFolder.OLD_PREFIX in it })   // given its name back
+        // Cut after setting aside (the app stopped): the listing gives the file its name back.
+        val (dir, _) = ShareFolder.locate(space, "")
+        tree.rename(dir, "journal-0123456789abcdef", ShareFolder.OLD_PREFIX + "journal-0123456789abcdef")
+        assertEquals(listOf("journal-0123456789abcdef"), t.list(""))
+        assertContentEquals(byteArrayOf(2), tree.read(dir, "journal-0123456789abcdef"))
     }
 
     // --- The transport over one tree ---

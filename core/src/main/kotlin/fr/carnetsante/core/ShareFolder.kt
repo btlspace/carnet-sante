@@ -241,6 +241,13 @@ class ShareFolderTransport(
         for (e in entries) {
             if (!e.folder && ShareFolder.isTempName(e.name) && e.modified > 0 && time - e.modified > ShareFolder.STALE_TEMP_MS) discard(dir, e.name)
         }
-        entries.filter { ShareFolder.isShareName(it.name) }.map { prefix + it.name + if (it.folder) "/" else "" }.distinct().sorted()
+        // A file set aside by a cut replace, whose name is free: given its name back, and listed under it.
+        val names = entries.mapTo(HashSet()) { it.name }
+        val restored = entries.filter { !it.folder && it.name.startsWith(ShareFolder.OLD_PREFIX) }
+            .map { it.name.removePrefix(ShareFolder.OLD_PREFIX) }
+            .filter { ShareFolder.isShareName(it) && it !in names }
+            .onEach { putBack(dir, ShareFolder.OLD_PREFIX + it, it) }
+        (entries.filter { ShareFolder.isShareName(it.name) }.map { prefix + it.name + if (it.folder) "/" else "" } + restored.map { prefix + it })
+            .distinct().sorted()
     }
 }
