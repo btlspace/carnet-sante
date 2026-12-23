@@ -204,7 +204,7 @@ internal object BabyPagesData {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(at?.let(Dates::time).orEmpty(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(48.dp))
         if (diaper != null) DiaperDisc(diaper.content, 36.dp)
-        else IconBadge(if (feeding?.breast == true) BabyGlyphs.Drop else BabyGlyphs.Bottle, entry.category.tone(), 36.dp)
+        else IconBadge(when { feeding == null -> BabyGlyphs.Diaper; feeding.breast -> BabyGlyphs.Drop; else -> BabyGlyphs.Bottle }, entry.category.tone(), 36.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             lines.forEachIndexed { i, line ->

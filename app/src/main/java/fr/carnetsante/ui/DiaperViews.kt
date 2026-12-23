@@ -77,7 +77,7 @@ internal object DiaperRead {
     val stool = DiaperRead.stoolValues(diaper)
     if (stool.isNotEmpty()) PartCard("Selles") {
         ReadTiles(stool, Tint.AMBER)
-        if (diaper.pale) PaleNotice(seen = diaper.seen != null, enabled = !ui.busy, onBook = { booking = true }, onSeen = { vm.markPaleSeen(entry.id) })
+        if (diaper.pale) PaleNotice(seen = diaper.seen != null || !entry.active, enabled = !ui.busy, onBook = { booking = true }, onSeen = { vm.markPaleSeen(entry.id) })
     }
     if (entry.notes.isNotBlank()) PartCard("Note") {
         Text(entry.notes.trim(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp))
