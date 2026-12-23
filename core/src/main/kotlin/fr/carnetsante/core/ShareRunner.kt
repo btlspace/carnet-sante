@@ -174,11 +174,17 @@ class ShareRunner(
             // Each PDF is set aside as soon as it is read: never all in memory, and not downloaded again when a local write forces a retry.
             val pulled = engine.join(state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
             val meta = pulled.result.meta.let { it.copy(devices = it.devices + legacyNames(transport, key, it) + engine.names + (device to deviceName)) }
-            engine.publish(meta)
-            val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
+            // The journal is written once the join is stored (never one for a phone that did not join); failing, the first sync writes it.
+            val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = false,
                 clockAhead = clockAhead(meta), packedPieces = engine.checked.toSet())
             val share = ShareState(meta, encodeKey(key), target, status)
-            if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) { changed(invite.profileId); return share }
+            if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) {
+                changed(invite.profileId)
+                val published = runCatching { engine.publish(meta) }.isSuccess
+                if (!published) return share
+                vault.updateShare(invite.profileId) { it.copy(status = it.status.copy(namePublished = true)) }
+                return vault.view(invite.profileId)?.share ?: share.copy(status = status.copy(namePublished = true))
+            }
         }
         throw IllegalStateException(CHANGED)
     }
@@ -253,7 +259,8 @@ class ShareRunner(
             // A space still in format 1 gets its archive (and its PDFs packed) at the first sync in format 2.
             val checkpoint = ShareLocal.checkpointDue(after.share.meta, after.share.status, time) || ShareEngine.ARCHIVE !in root
             if (checkpoint) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
-            else if (listOf(ShareEngine.NAMES, ShareEngine.PACKETS, ShareEngine.PIECES, ShareEngine.CHECKPOINT_V1).any { it in root }) engine.tidy(after.state, after.share.meta)
+            else if (listOf(ShareEngine.NAMES, ShareEngine.PACKETS, ShareEngine.PIECES, ShareEngine.CHECKPOINT_V1).any { it in root } &&
+                engine.tidy(after.state, after.share.meta)) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
             val packet = after.share.meta.nextPacket - 1
             var result = ShareStatus()
             // Only the pieces of documents still in the profile: a removed PDF does not stay listed for ever.

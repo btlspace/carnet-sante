@@ -455,7 +455,7 @@ class ShareRunnerTest {
         val a = vaultA(); val b = vaultB()
         val shareA = runner(a).create("a", own, "Téléphone de Léa")
         var writes = 0
-        store.beforePut = { path -> if (path.startsWith("journal-") && path != "journal-${shareA.meta.device}" && writes++ == 0) b.write { it.copy(profiles = it.profiles + Profile("y", "Autre")) } }
+        store.beforeGet = { path -> if (path == "journal-${shareA.meta.device}" && writes++ == 0) b.write { it.copy(profiles = it.profiles + Profile("y", "Autre")) } }
         store.reads.clear()
         runner(b).join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
         assertEquals(2, writes)   // the first commit failed on the local write: a second attempt

@@ -1,5 +1,7 @@
 package fr.carnetsante.core
 
+import java.io.IOException
+
 /** The file store a space lives in (WebDAV, a folder…): three blocking calls on paths relative to the space's root. */
 interface ShareTransport {
     /** Stores [bytes] at [path]; without [overwrite], an existing path with other bytes throws `IllegalStateException("Ce paquet existe déjà sur le stockage.")` and the same bytes are a no-op. */
@@ -49,6 +51,8 @@ class ShareEngine(
         private const val PIECE_MISSING = "Pièce jointe absente du stockage."
         private const val PACKET_REFUSED = "Paquet de synchronisation illisible."
         private const val EXISTS = "Ce paquet existe déjà sur le stockage."
+        /** This phone's journal does not open, or is older than what this phone sent: never replaced (a sync app may still be copying it). */
+        const val OWN_JOURNAL = "Le journal de ce téléphone est illisible sur le stockage : rien n'a été envoyé. Nouvel essai à la prochaine synchronisation."
         private val DEVICE = Regex("[0-9a-f]{16}")
         private val DEVICE_FOLDER = Regex("""paquets/([0-9a-f]{16})/""")
         private val JOURNAL_FILE = Regex("""journal-([0-9a-f]{16})""")
@@ -79,7 +83,13 @@ class ShareEngine(
     /** This device's journal: the one this engine holds, else the one on the store, else a fresh one starting at [ShareMeta.nextPacket]. */
     private fun ownJournal(meta: ShareMeta): ShareJournal {
         own?.let { return it }
-        val stored = transport.get(JOURNAL + meta.device)?.let { runCatching { ShareCrypto.openJournal(key, meta.space, meta.device, it) }.getOrNull() }
+        val bytes = transport.get(JOURNAL + meta.device)
+        val stored = bytes?.let { runCatching { ShareCrypto.openJournal(key, meta.space, meta.device, it) }.getOrNull() ?: throw IOException(OWN_JOURNAL) }
+        // A journal that knows fewer sends than this phone made (an old copy brought back), or none while this phone already sent in
+        // format 2 (its last send is not in `paquets/`), would lose sends the others still need if it were rewritten: refused.
+        if (stored != null && stored.next < meta.nextPacket && stored.packets.none { it.number == meta.nextPacket - 1 } &&
+            transport.get(packetPath(meta.device, meta.nextPacket - 1)) == null) throw IOException(OWN_JOURNAL)
+        if (stored == null && meta.nextPacket > 1 && transport.get(packetPath(meta.device, meta.nextPacket - 1)) == null) throw IOException(OWN_JOURNAL)
         val journal = stored ?: ShareJournal(space = meta.space, device = meta.device, since = meta.nextPacket, next = meta.nextPacket)
         journal.packs.forEach { sound += it.pieces }
         own = journal
@@ -307,15 +317,9 @@ class ShareEngine(
      */
     fun checkpoint(state: Snapshot, meta: ShareMeta, readDocument: (Document) -> ByteArray) {
         val docs = state.documents.filter { it.profileId == meta.profileId }
-        // A piece known packed whose documents file is gone (a cleaned folder) is packed again.
+        // A piece whose documents file is gone (a cleaned folder), this phone's or another's, is packed again.
         val root = transport.list("")
-        val journal = ownJournal(meta)
-        val gone = journal.packs.filter { it.name !in root }
-        if (gone.isNotEmpty()) {
-            val kept = (journal.packs - gone.toSet())
-            sound.clear(); (kept + others.values.flatMap { it.packs }).forEach { sound += it.pieces }
-            own = journal.copy(packs = kept)
-        }
+        resound(meta, root)
         var current = pack(meta, docs, docs, readDocument)
         val applied = if (meta.nextPacket > 1) meta.applied + (meta.device to meta.nextPacket - 1) else meta.applied
         val stored = if (ARCHIVE in root) transport.get(ARCHIVE)?.let { runCatching { ShareCrypto.openArchive(key, meta.space, it) }.getOrNull() } else null
@@ -328,8 +332,22 @@ class ShareEngine(
             transport.put(ARCHIVE, ShareCrypto.sealArchive(key, archive), overwrite = true)
             applied
         }
-        writeJournal(meta, current, floor(meta, root, archived[meta.device] ?: 0))
+        // The previous archive bounds the trimming too: a phone joining meanwhile may have read it (or a sync app brought it back).
+        val previous = if (stored == null) 0 else stored.applied[meta.device] ?: 0
+        writeJournal(meta, current, minOf(previous, floor(meta, root, archived[meta.device] ?: 0)))
         tidy(state, meta)
+    }
+
+    /**
+     * Sets the known packed pieces to those listed by the journals read (this phone's, and the others' at the last [pull]) in a
+     * documents file still on the store ([root]); this phone's journal forgets its files that are gone.
+     */
+    private fun resound(meta: ShareMeta, root: List<String>) {
+        val journal = ownJournal(meta)
+        val kept = journal.packs.filter { it.name in root }
+        if (kept.size != journal.packs.size) own = journal.copy(packs = kept)
+        sound.clear()
+        (kept + others.values.flatMap { it.packs }.filter { it.name in root }).forEach { sound += it.pieces }
     }
 
     /**
@@ -357,21 +375,27 @@ class ShareEngine(
     /**
      * Deletes format 1 (`paquets/`, `pieces/`, `appareils/`, `instantane`) once the archive is written, every device of the space has
      * a journal (read at the last [pull]), every one of them, this device included, has merged every format 1 send of the others
-     * (those below their journal's start), and every piece of the profile in [state] is in a documents file. Does nothing otherwise,
-     * and nothing when the space has no format 1 left. A failed delete is retried at the next call.
+     * (those below their journal's start), every piece of the profile in [state] is in a documents file, and the archive holds every
+     * format 1 send. Does nothing otherwise, and nothing when the space has no format 1 left. A failed delete is retried at the next
+     * call. True when only the archive is behind: a [checkpoint] then rewrites it (and tidies again).
      */
-    fun tidy(state: Snapshot, meta: ShareMeta) {
+    fun tidy(state: Snapshot, meta: ShareMeta): Boolean {
         val root = transport.list("")
         val legacy = listOf(PACKETS, PIECES, NAMES, CHECKPOINT_V1).filter { it in root }
-        if (legacy.isEmpty() || ARCHIVE !in root || JOURNAL + meta.device !in root) return
-        if (state.documents.any { it.profileId == meta.profileId && it.sha256 !in sound }) return
-        if (legacyOnly(meta, root).isNotEmpty()) return
+        if (legacy.isEmpty() || ARCHIVE !in root || JOURNAL + meta.device !in root) return false
+        resound(meta, root)
+        if (state.documents.any { it.profileId == meta.profileId && it.sha256 !in sound }) return false
+        if (legacyOnly(meta, root).isNotEmpty()) return false
         val journal = ownJournal(meta)
-        if (root.any { p -> JOURNAL_FILE.matchEntire(p)?.groupValues?.get(1)?.let { it != meta.device && it !in others } == true }) return
+        if (root.any { p -> JOURNAL_FILE.matchEntire(p)?.groupValues?.get(1)?.let { it != meta.device && it !in others } == true }) return false
         val journals = others.values + journal
         val all = journals.all { reader -> journals.all { writer -> writer === reader || (reader.applied[writer.device] ?: 0) >= writer.since - 1 } }
-        if (!all) return
+        if (!all) return false
+        // A phone that joins starts from the archive: it must hold every format 1 send too, else it is written again first.
+        val archive = transport.get(ARCHIVE)?.let { runCatching { ShareCrypto.openArchive(key, meta.space, it) }.getOrNull() } ?: return true
+        if (journals.any { writer -> (archive.applied[writer.device] ?: 0) < writer.since - 1 }) return true
         for (path in legacy) runCatching { transport.delete(path) }
+        return false
     }
 
     /**
@@ -382,6 +406,14 @@ class ShareEngine(
      * refuses, throws `IllegalArgumentException("Paquet de synchronisation illisible.")`.
      */
     fun join(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock, keep: ((String, ByteArray) -> Unit)? = null, hasPiece: (String) -> Boolean = { false }): Pulled {
+        val first = joinOnce(state, space, profileId, device, clock, keep, hasPiece)
+        // A gap in a journal right after joining: another phone rewrote the archive and trimmed its journal between the two reads.
+        // The newer archive holds what was trimmed: joined again from it once.
+        if (first.unreadable.none { it.startsWith(JOURNAL) }) return first
+        return joinOnce(state, space, profileId, device, clock, keep, hasPiece)
+    }
+
+    private fun joinOnce(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock, keep: ((String, ByteArray) -> Unit)?, hasPiece: (String) -> Boolean): Pulled {
         val checkpoint = transport.get(ARCHIVE)?.let { ShareCrypto.openArchive(key, space, it) }
             ?: transport.get(CHECKPOINT_V1)?.let { ShareCrypto.openCheckpoint(key, space, it) }
         var meta = ShareMeta(space, profileId, device)

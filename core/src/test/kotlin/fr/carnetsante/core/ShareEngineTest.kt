@@ -402,18 +402,22 @@ class ShareEngineTest {
         assertEquals(2L, b.meta.applied["aaaaaaaaaaaaaaaa"])
     }
 
-    @Test fun pushReplacesItsOwnUnreadableJournal() {
+    @Test fun pushNeverReplacesItsOwnUnreadableJournal() {
         val a = phoneA()
         a.start()
-        store.files["journal-aaaaaaaaaaaaaaaa"] = byteArrayOf(9, 9, 9)          // a broken copy
+        a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }; a.push()
+        // A broken copy (a sync app still copying it): rewriting it would lose the sends the others have not read yet.
+        store.files["journal-aaaaaaaaaaaaaaaa"] = byteArrayOf(9, 9, 9)
         val again = Phone("aaaaaaaaaaaaaaaa", a.state).also { it.pdfs.putAll(a.pdfs); it.meta = a.meta }
-        again.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
-        val pending = again.meta.pending
-        again.push()
-        assertTrue(again.meta.pending.isEmpty()); assertEquals(2, again.meta.nextPacket)
-        assertEquals(pending, journal("aaaaaaaaaaaaaaaa", a.meta.space).packets.single().ops)
-        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
-        assertEquals(listOf("e1"), b.state.entries.map { it.id })
+        again.edit { it.copy(entries = it.entries + record("e2", "Bilan")) }
+        val pending = again.meta
+        assertEquals(ShareEngine.OWN_JOURNAL, assertFailsWith<java.io.IOException> { again.push() }.message)
+        assertEquals(pending, again.meta)
+        assertContentEquals(byteArrayOf(9, 9, 9), store.files.getValue("journal-aaaaaaaaaaaaaaaa"))
+        // Gone, or an old copy that misses a send this phone made: refused too.
+        store.files.remove("journal-aaaaaaaaaaaaaaaa")
+        assertFailsWith<java.io.IOException> { Phone("aaaaaaaaaaaaaaaa", again.state).also { it.pdfs.putAll(a.pdfs); it.meta = pending }.push() }
+        assertFalse("journal-aaaaaaaaaaaaaaaa" in store.files)
     }
 
     @Test fun joinRefusesACheckpointTheVaultRefuses() {

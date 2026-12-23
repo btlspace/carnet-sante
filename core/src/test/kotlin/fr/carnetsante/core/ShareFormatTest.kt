@@ -122,6 +122,8 @@ class ShareFormatTest {
         a.edit { it.copy(entries = it.entries + record("e5", "Bilan")) }; a.push()
         b.pull(); b.engine.publish(b.meta)
         a.pull(); a.checkpoint()
+        // The previous archive bounds the trimming too (a phone may be joining from it): the next checkpoint finishes it.
+        a.checkpoint()
         assertEquals(emptyList(), journal().packets)   // C (silent) held 4 and 5 back before; B has both
     }
 
@@ -161,5 +163,35 @@ class ShareFormatTest {
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
         b.pull()
         assertEquals(mapOf("aaaaaaaaaaaaaaaa" to "Téléphone de Léa"), b.engine.names)
+    }
+
+    @Test fun formatOneStaysUntilTheArchiveHoldsIt() {
+        val a = Phone("aaaaaaaaaaaaaaaa", base, legacy = true); a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot(), legacy = true); b.join(a.meta.space)
+        a.upgrade(); a.sync()   // archive and journal of A, nothing from B yet
+        listOf("e1", "e2").forEach { id -> b.edit { it.copy(entries = it.entries + record(id, "Visite $id")) }; b.push() }
+        a.pull(); a.push(); a.engine.publish(a.meta)
+        b.upgrade(); b.edit { it.copy(entries = it.entries + record("e3", "Radio")) }; b.push(); b.pull(); b.engine.publish(b.meta)
+        // Every journal has B's format 1 sends, but the archive does not: format 1 stays, and a checkpoint is asked for.
+        a.pull()
+        assertTrue(a.engine.tidy(a.state, a.meta))
+        assertTrue(legacyFiles().isNotEmpty())
+        a.checkpoint()
+        assertEquals(emptyList(), legacyFiles())
+        val c = Phone("cccccccccccccccc", Snapshot()); c.join(a.meta.space)
+        assertEquals(setOf("e1", "e2", "e3"), c.state.entries.map { it.id }.toSet())
+        assertEquals(a.rows(), c.rows())
+    }
+
+    @Test fun aPdfWhoseDocumentsFileIsGoneIsPackedAgainByAnotherPhone() {
+        val d1 = pdf("d1", "%PDF compte-rendu")
+        val a = Phone("aaaaaaaaaaaaaaaa", base); a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        b.edit { it.copy(documents = it.documents + d1, entries = it.entries + record("e1", "Visite", listOf("d1"))) }; b.push()
+        a.pull(); a.checkpoint()
+        store.files.keys.removeAll { it.startsWith("documents-bbbbbbbbbbbbbbbb-") }   // someone cleaned the folder
+        a.pull(); a.checkpoint()
+        val c = Phone("cccccccccccccccc", Snapshot()); c.join(a.meta.space)
+        assertContentEquals(pdfs.getValue(d1.sha256), c.held.getValue(d1.sha256))
     }
 }
