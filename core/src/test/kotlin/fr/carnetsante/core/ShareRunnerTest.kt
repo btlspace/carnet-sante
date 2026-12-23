@@ -116,6 +116,50 @@ class ShareRunnerTest {
         assertEquals(1, a.shares.getValue("a").meta.pending.map { it.row }.distinct().size.coerceAtMost(1), "the edit stays to send")
     }
 
+    @Test fun unsentNamesTheProfilesWithAWriteNotSentYet() {
+        val (a, _, runners) = pair()
+        val ra = runners.first
+        ra.sync("a")
+        assertEquals(emptyList(), ra.unsent())
+        a.add("e1")
+        // B26: what the lock must send before the vault closes.
+        assertEquals(listOf("a"), ra.unsent())
+        ra.sync("a")
+        assertEquals(emptyList(), ra.unsent())
+        // An ended share (rule 55) sends nothing any more: it is not waited for.
+        a.add("e2")
+        a.updateShare("a") { it.copy(status = it.status.copy(ended = ShareEnded(removed = true, by = "Sam", at = 1L))) }
+        assertEquals(emptyList(), ra.unsent())
+    }
+
+    @Test fun aStoppedRunnerSendsNothingAndKeepsTheWrite() {
+        val (a, _, runners) = pair()
+        val ra = runners.first
+        ra.sync("a")
+        val before = a.shares.getValue("a").status
+        a.add("e1")
+        val files = store.files.keys.toSet()
+        ra.stop()
+        val status = ra.sync("a")
+        assertEquals(before.error, status.error, "a stop is not a failure")
+        assertEquals(files, store.files.keys.toSet())
+        assertEquals(listOf("a"), ra.unsent(), "the write is sent at the next unlock")
+    }
+
+    @Test fun stopCutsTheSyncInProgressBeforeItsNextRequest() {
+        val (a, _, runners) = pair()
+        val ra = runners.first
+        ra.sync("a")
+        a.add("e1")
+        var puts = 0
+        store.beforeList = { ra.stop() }
+        store.beforePut = { puts++ }
+        ra.sync("a")
+        store.beforeList = null; store.beforePut = null
+        assertEquals(0, puts)
+        assertEquals(listOf("a"), ra.unsent())
+    }
+
     @Test fun syncExchangesWritesBothWays() {
         val (a, b, runners) = pair()
         val (ra, rb) = runners

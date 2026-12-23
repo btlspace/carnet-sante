@@ -243,6 +243,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      */
     private var shareRunner: ShareRunner? = null
     private var shareSync: ShareSync? = null
+    /** B26: the send of what was not sent when the vault last locked; may outlive the lock by one request ([sendBeforeClose]). */
+    private var lockSend: Job? = null
     private var shareScope: CoroutineScope? = null
     /** One HTTP client for every WebDAV and Nextcloud call (redirects never followed). */
     private val shareHttp by lazy { ShareWebDav.client() }
@@ -400,6 +402,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Rule 56: the app put away validates a deletion still waiting for « Annuler ».
         commitRemoval()
         shareSync?.pause()
+        // B26: a write of the last seconds leaves now, not 10 s later: Android may close the app in the background before then.
+        shareSync?.flush()
         val shown = ui.value.selectedProfile
         mutableUi.update { it.copy(shareFresh = it.shareFresh - shown) }
     }
@@ -565,6 +569,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun lock() {
         epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
+        // B26: the schedule stops, but what was written and not sent yet leaves before the vault closes (below).
+        val sender = shareRunner
         dropShares()
         // Rule 56: locking validates a deletion still waiting for « Annuler »; it is written before the vault closes.
         removalTimer?.cancel(); removalTimer = null
@@ -582,6 +588,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 // The collector is already stopped: the reminders of a deleted treatment are taken off here, before closing.
                 if (!prior.demo) applyOutside(prior.state.value)
             } catch (e: Exception) { /* the entry stays: nothing is lost */ }
+            if (prior != null && sender != null && !prior.demo) {
+                val before = prior.state.value
+                lockSend = viewModelScope.launch(Dispatchers.IO) { sender.sendAll() }.also { sendBeforeClose(sender, it) }
+                // What the send pulled from the other phones counts towards the backup reminder, and its reminders are set now.
+                if (prior.state.value !== before) {
+                    if (prior.lastWriteUnprotected) backups.update(BackupPolicy::changed)
+                    try { applyOutside(prior.state.value) } catch (e: Exception) { /* set again at the next unlock */ }
+                }
+            }
             prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively(); ExportFiles.sweep(ExportFiles.root(context), System.currentTimeMillis()) } } }
     }
     fun notice(text: String?) { mutableUi.update { it.copy(notice = text) } }
@@ -1494,15 +1509,34 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
         val sync = ShareSync(scope, { repo.sharedProfiles() }, { runner.sync(it) }, repo.shareWrites)
         shareRunner = runner; shareSync = sync; shareScope = scope
+        // B26: a send of the last lock may still have a request in flight on the same folder: the schedule starts once it has ended.
+        val previous = lockSend
         scope.launch { sync.status.collect { statuses -> if (repository === repo) mutableUi.update { it.copy(shares = statuses) } } }
         scope.launch { sync.running.collect { id -> if (repository === repo) mutableUi.update { it.copy(shareSyncing = id) } } }
         // Rule 50: the profile on screen every minute (and at once when it changes), the others every 5 minutes.
         scope.launch { ui.map { it.selectedProfile }.distinctUntilChanged().collect { sync.show(it) } }
-        sync.start()
+        scope.launch { previous?.join(); sync.start() }
         scope.launch {
             val stored = repo.sharedProfiles().mapNotNull { id -> (try { repo.shareView(id)?.share?.status } catch (e: IllegalStateException) { null })?.let { id to it } }.toMap()
             if (repository === repo) sync.seed(stored)
         }
+    }
+    /**
+     * B26: sends what [runner] has not sent yet (a write of the last seconds, the deletion [lock] just validated), before the vault
+     * closes, within [SEND_BEFORE_LOCK]; past it the sync stops before its next request ([ShareRunner.stop]) and the vault closes
+     * anyway: what is left leaves at the next unlock. On IO, apart from the caller: a blocked request never holds the lock up.
+     */
+    private suspend fun sendBeforeClose(runner: ShareRunner, job: Job) {
+        val sent = withTimeoutOrNull(SEND_BEFORE_LOCK) { job.join() } != null
+        // Stopped in any case: this runner is dropped, nothing else may start on it.
+        runner.stop()
+        // The request in flight ends on its own (or on its timeout): a short wait so that its commit is not cut by the close.
+        if (!sent) withTimeoutOrNull(SEND_STOP_WAIT) { job.join() }
+    }
+    /** B26: the profiles of [this] runner with ops not sent yet, synced in turn (blocking). */
+    private fun ShareRunner.sendAll() {
+        val ids = try { unsent() } catch (e: Exception) { emptyList() }
+        ids.forEach { sync(it) }
     }
     /**
      * Stops the schedule and drops the runner and the Nextcloud sign-in. A sync already inside a blocking call ends on its own (its
@@ -1516,7 +1550,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * [dropShares], waits until the schedule's in-flight run has ended (suspends, never blocks the caller's thread: the run is on IO),
      * and the screens forget the statuses, the scanned invitation and the sign-in. One repository has at most one runner: a runner is
      * only built ([startShares]) once the previous one no longer touches the vault, otherwise two [ShareLocal.afterPush] could drop
-     * the same pending operations twice. Not for [lock], which must not wait.
+     * the same pending operations twice. Not for [lock], whose screen locks at once (its last sends are bounded: [sendBeforeClose]).
      */
     private suspend fun stopShares() {
         val job = shareScope?.coroutineContext?.get(Job)
@@ -1988,6 +2022,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         else -> "L'opération n'a pas pu aboutir. Vérifiez le fichier, l'espace disponible et les autorisations."
     }
     private companion object {
+        /** B26: how long the lock waits for the last sends before the vault closes, then for the request in flight to end. */
+        const val SEND_BEFORE_LOCK = 8_000L
+        const val SEND_STOP_WAIT = 2_000L
         const val VAULT_CHECK_AT = "vault_check_at"
         const val VAULT_CHECK_PROBLEMS = "vault_check_problems"
         const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées."
