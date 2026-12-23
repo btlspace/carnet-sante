@@ -47,6 +47,11 @@ data class OutputFile(val file: File, val mime: String, val backup: Boolean = fa
 /** The document whose unreadable file stopped the last backup (review B9, mockup board ReglagesSauvegardeDocument). */
 data class BackupBlock(val documentId: String, val name: String)
 /** What is kept of a vault check outside the vault (rule 58): when it ran and how many problems it found, nothing that names a file. */
+/**
+ * A deletion waiting for « Annuler » (rule 56): [title] and [detail] are what the bar says (« Consultation supprimée », « Avec
+ * son PDF et ses 3 liens »). [key] tells two deletions of the same entry apart, so that the bar of the first never closes the second.
+ */
+data class PendingRemoval(val entryId: String, val title: String, val detail: String?, val key: Long, internal val deletePublished: Boolean)
 data class VaultCheckMark(val at: Long, val problems: Int)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
@@ -77,6 +82,8 @@ data class UiState(
      * its day and its count of problems are kept outside the vault). Gone with the lock, like everything that names a file.
      */
     val vaultCheck: VaultCheck.Result? = null, val vaultCheckBefore: VaultCheckMark? = null,
+    /** An entry just deleted, hidden from the screens, whose deletion « Annuler » can still undo (rule 56). */
+    val removal: PendingRemoval? = null,
     /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
     val notice: String? = null,
     /** The open vault is the demo one (mockup rule 29): fictive data, apart from the real carnet. */
@@ -187,6 +194,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var repository: VaultRepository? = null
     private var master: ByteArray? = null
     private var collector: Job? = null
+    private var removalTimer: Job? = null; private var removalKey = 0L
+    /** Entries whose deletion is being written: still hidden, so that none flashes back before the write ends. */
+    private val removalsWriting = mutableSetOf<String>()
+    /** The writes of those deletions: a vault is closed only once they have ended ([awaitRemovals]). */
+    private val removalWrites = mutableListOf<Job>()
+    /** Entries deleted from their « ⋮ » menu this session: a form opened during « Annuler » may still name one in its links. */
+    private val removedEntries = mutableSetOf<String>()
     private var operation: Job? = null
     private var unlocking: Job? = null
     private var syncJob: Job? = null
@@ -297,19 +311,23 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         collector?.cancel()
         collector = viewModelScope.launch { repo.state.collect { snapshot -> if (repository === repo && ui.value.unlocked) {
             mutableUi.update { current ->
-                current.copy(snapshot = snapshot, selectedProfile = current.selectedProfile.takeIf { id -> snapshot.profiles.any { it.id == id } } ?: snapshot.profiles.firstOrNull()?.id.orEmpty())
+                current.copy(snapshot = shown(snapshot, current), selectedProfile = current.selectedProfile.takeIf { id -> snapshot.profiles.any { it.id == id } } ?: snapshot.profiles.firstOrNull()?.id.orEmpty())
             }
-            // In order and to the end: the stored schedules and the alarms must not part. The demo carnet sets no reminder,
-            // no alert and nothing for the widgets: those of the real carnet stay as they were (rules 27 and 29).
-            if (!repo.demo) withContext(Dispatchers.Default + NonCancellable) {
-                var schedulesChanged = false
-                try { if (reminders.replace(Reminders.schedules(snapshot))) { schedulesChanged = true; scheduler.apply() } } catch (e: Exception) { /* kept until the next change */ }
-                try { StockAlerts.replace(context, Directory.alertDays(snapshot, LocalDate.now())) } catch (e: Exception) { /* kept until the next change */ }
-                try { appointmentWrites.withLock { fr.carnetsante.reminders.AppointmentAlarms.replace(context, appointmentSchedules(snapshot)) } } catch (e: Exception) { /* kept until the next change */ }
-                try { VaccineAlerts.replace(context, Vaccines.alertDays(snapshot)) } catch (e: Exception) { /* kept until the next change */ }
-                try { publishWidgets(snapshot, schedulesChanged) } catch (e: Exception) { /* kept until the next change */ }
-            }
+            if (!repo.demo) applyOutside(snapshot)
         } } }
+    }
+    /**
+     * What the vault's content sets outside it: reminders, stock and vaccine alerts, widgets. In order and to the end: the
+     * stored schedules and the alarms must not part. The demo carnet sets none of them: those of the real carnet stay as
+     * they were (rules 27 and 29).
+     */
+    private suspend fun applyOutside(snapshot: Snapshot) = withContext(Dispatchers.Default + NonCancellable) {
+        var schedulesChanged = false
+        try { if (reminders.replace(Reminders.schedules(snapshot))) { schedulesChanged = true; scheduler.apply() } } catch (e: Exception) { /* kept until the next change */ }
+        try { StockAlerts.replace(context, Directory.alertDays(snapshot, LocalDate.now())) } catch (e: Exception) { /* kept until the next change */ }
+        try { appointmentWrites.withLock { fr.carnetsante.reminders.AppointmentAlarms.replace(context, appointmentSchedules(snapshot)) } } catch (e: Exception) { /* kept until the next change */ }
+        try { VaccineAlerts.replace(context, Vaccines.alertDays(snapshot)) } catch (e: Exception) { /* kept until the next change */ }
+        try { publishWidgets(snapshot, schedulesChanged) } catch (e: Exception) { /* kept until the next change */ }
     }
     /**
      * Adds the answers given from notifications or the « Prises du jour » widget while locked, and the moods noted from the
@@ -354,6 +372,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      * for the profile on screen counts as seen (its « Nouveau » tags go).
      */
     fun stopped() {
+        // Rule 56: the app put away validates a deletion still waiting for « Annuler ».
+        commitRemoval()
         shareSync?.pause()
         val shown = ui.value.selectedProfile
         mutableUi.update { it.copy(shareFresh = it.shareFresh - shown) }
@@ -468,6 +488,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val state = ui.value
         if (!state.unlocked || state.busy || state.demo == demoOn) return
         val expected = epoch
+        commitRemoval()
         mutableUi.update { it.copy(busy = true, task = if (demoOn) "Préparation de la démo…" else "Fermeture de la démo…", message = null, notice = null) }
         operation = viewModelScope.launch {
             var opened: VaultRepository? = null
@@ -480,6 +501,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     try {
                         withContext(NonCancellable) {
                             collector?.cancel()
+                            awaitRemovals()
                             val prior = repository; repository = null; prior?.close()
                             // A demo starts afresh, and quitting leaves nothing of it behind.
                             withContext(Dispatchers.IO) { dropDemo(); demo.set(demoOn) }
@@ -519,12 +541,23 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun lock() {
         epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         dropShares()
+        // Rule 56: locking validates a deletion still waiting for « Annuler »; it is written before the vault closes.
+        removalTimer?.cancel(); removalTimer = null
+        val waiting = ui.value.removal
         val prior = repository; repository = null; master?.fill(0); master = null
         // B1: a changed form is found again after unlocking, with the PDFs joined to it; otherwise they are wiped.
         val keptPdfs = if (drafts.onLock()) ui.value.formPdfs else emptyList()
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.filterNot { p -> keptPdfs.any { it === p } }.forEach { it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = keptPdfs)
-        viewModelScope.launch(NonCancellable) { sessionMutex.withLock { prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively(); ExportFiles.sweep(ExportFiles.root(context), System.currentTimeMillis()) } } }
+        viewModelScope.launch(NonCancellable) { sessionMutex.withLock {
+            awaitRemovals()
+            if (prior != null && waiting != null) try {
+                prior.update { Removal.apply(it, waiting.entryId, waiting.deletePublished) }
+                if (!prior.demo && prior.lastWriteUnprotected) backups.update(BackupPolicy::changed)
+                // The collector is already stopped: the reminders of a deleted treatment are taken off here, before closing.
+                if (!prior.demo) applyOutside(prior.state.value)
+            } catch (e: Exception) { /* the entry stays: nothing is lost */ }
+            prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively(); ExportFiles.sweep(ExportFiles.root(context), System.currentTimeMillis()) } } }
     }
     fun notice(text: String?) { mutableUi.update { it.copy(notice = text) } }
     /** [runTask], then true: for a save whose caller closes its form once the save has started. */
@@ -539,9 +572,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val repo = repository ?: return
         if (ui.value.busy) return
         val expected = epoch
+        // Any other operation validates a deletion still waiting for « Annuler » (rule 56): an export, a sync or a save
+        // never sees an entry that the screens no longer show.
+        commitRemoval()
         mutableUi.update { it.copy(busy = true, task = task, message = null, notice = null) }
         operation = viewModelScope.launch {
             try {
+                // An export reads the vault's state directly: the deletion it validated is written first.
+                awaitRemovals()
                 block(repo)
                 val text = done?.invoke()
                 if (text != null && expected == epoch) notice(text)
@@ -610,7 +648,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             val state = repo.state.value
             val added = extras.links.filter { id -> id != created.id && id != extras.relatedTo && id !in created.related && !state.related(created.id, id) &&
                 state.entries.any { it.id == id && it.profileId == created.profileId && relatable(it) } }
-            val revised = if (added.isEmpty()) created else created.copy(related = created.related + added)
+            // A form opened while a linked record waited for « Annuler » still names it once its deletion is written: that
+            // link goes with the record (rule 56), instead of the save being refused.
+            val linked = created.related.filterNot { it in removedEntries && state.entries.none { e -> e.id == it } }
+            val revised = if (added.isEmpty() && linked.size == created.related.size) created else created.copy(related = linked + added)
             repo.saveEntry(revised, extras.pdfs.map { it.name to it.bytes }, extras.dossierIds, extras.relatedTo)
             // A photo removed then taken again (same file) was joined again under its old document: it stays.
             val again = extras.pdfs.mapTo(HashSet()) { Crypto.sha256(it.bytes) }
@@ -826,6 +867,62 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** Removes a PDF from an entry; its encrypted file is deleted when no other entry uses it. */
     fun detach(entryId: String, documentId: String) = runTask("Suppression…", { "PDF retiré" }) { repo -> repo.update { it.detach(entryId, documentId) }; markChanged() }
     fun deleteEntry(id: String, published: Boolean) = runTask("Suppression…", { "Élément supprimé" }) { repo -> repo.update { s -> s.deleteEntry(id, published) }; markChanged() }
+    /**
+     * Rule 56: deletes an entry from its « ⋮ » menu with no question. The entry leaves the screens at once and the bar offers
+     * « Annuler » for ten seconds; the vault is only written once that time is over, or sooner when the bar goes (another
+     * deletion, the tab or the profile left, the app put away, the carnet locked). So a shared profile only sends it then.
+     */
+    fun removeEntry(id: String, deletePublished: Boolean) {
+        if (repository == null) return
+        val entry = ui.value.snapshot.entries.find { it.id == id } ?: return
+        commitRemoval()
+        val zone = ZoneId.systemDefault(); val now = java.time.ZonedDateTime.now(zone)
+        val appointment = entry.category == Category.CONSULTATION && Appointments.isUpcoming(entry, now.toLocalDate(), zone, now)
+        // A record read from Health Connect stays there: a full read could bring it back, so the bar says so.
+        val detail = if (entry.source == Source.HEALTH_CONNECT) "Toujours dans Health Connect" else Removal.detail(Removal.reach(ui.value.snapshot, id))
+        val pending = PendingRemoval(id, Feedback.removed(entry.category, appointment), detail, ++removalKey, deletePublished)
+        mutableUi.update { it.copy(removal = pending, snapshot = Removal.hide(it.snapshot, id), notice = null) }
+        removalTimer?.cancel()
+        removalTimer = viewModelScope.launch { delay(Removal.MILLIS); commitRemoval(pending.key) }
+    }
+    /** « Annuler » (rule 56): the entry comes back as it was, with its PDFs and links; nothing had been written. */
+    fun undoRemoval(key: Long) {
+        val pending = ui.value.removal?.takeIf { it.key == key } ?: return
+        removalTimer?.cancel(); removalTimer = null
+        val stored = repository?.state?.value ?: return
+        mutableUi.update { it.copy(removal = null, snapshot = shown(stored, it.copy(removal = null))) }
+        if (stored.entries.none { it.id == pending.entryId }) message("Cet élément a déjà été supprimé sur un autre téléphone.")
+    }
+    /**
+     * Writes the waiting deletion ([key]: only that one; null: whichever waits). The repository serialises it with any task
+     * running, so it is never refused for being busy; a failure brings the entry back and says so.
+     */
+    fun commitRemoval(key: Long? = null) {
+        val pending = ui.value.removal?.takeIf { key == null || it.key == key } ?: return
+        val repo = repository ?: return
+        removalTimer?.cancel(); removalTimer = null
+        // Hidden until written, so that the entry never flashes back between the bar going and the write.
+        removalsWriting += pending.entryId
+        mutableUi.update { it.copy(removal = null) }
+        removalWrites.removeAll { it.isCompleted }
+        removalWrites += viewModelScope.launch(NonCancellable) { writeRemoval(repo, pending) }
+    }
+    /** [stored] as the screens show it: without the entries whose deletion waits or is being written (rule 56). */
+    private fun shown(stored: Snapshot, state: UiState = ui.value): Snapshot =
+        (removalsWriting + listOfNotNull(state.removal?.entryId)).fold(stored) { s, id -> Removal.hide(s, id) }
+    /** Waits for the deletions being written, before their vault closes. */
+    private suspend fun awaitRemovals() = removalWrites.toList().joinAll()
+    private suspend fun writeRemoval(repo: VaultRepository, pending: PendingRemoval) {
+        try {
+            repo.update { Removal.apply(it, pending.entryId, pending.deletePublished) }
+            removedEntries += pending.entryId
+            // Counted for the vault it was written to, even if another one (the demo) has opened since.
+            if (!repo.demo && repo.lastWriteUnprotected) backups.update(BackupPolicy::changed)
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            removalsWriting -= pending.entryId
+            if (repository === repo) mutableUi.update { it.copy(snapshot = shown(repo.state.value, it), message = "La suppression n'a pas pu être enregistrée : l'élément est toujours là.") }
+        } finally { removalsWriting -= pending.entryId }
+    }
     /** Stores the details of a directory card; [formerName] is the name it had, kept as an alias when it changes. */
     fun saveDirectoryItem(item: DirectoryItem, formerName: String = ""): Boolean = !refusedWhileBusy() && launchedTask(done = { "Fiche enregistrée" }) { it.update { s -> Directory.save(s, item, formerName) }; markChanged() }
     fun deleteDirectoryItem(id: String) = runTask("Suppression…", { "Fiche supprimée" }) { it.update { s -> Directory.delete(s, id) }; markChanged() }
@@ -1160,7 +1257,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     currentCoroutineContext().ensureActive()
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {
-                        keys.activate(stage!!); collector?.cancel(); old.close()
+                        keys.activate(stage!!); collector?.cancel(); awaitRemovals(); old.close()
                         // A carnet whose key Android erased was kept aside until now (B3): the backup replaces it.
                         withContext(Dispatchers.IO) { runCatching { keys.dropLost() } }
                         if (restoreEpoch == epoch && ui.value.unlocked) {
