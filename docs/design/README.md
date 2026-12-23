@@ -9,7 +9,7 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bé
 
 | Page | Écrans |
 | --- | --- |
-| [Accueil et navigation](pages/accueil.png) | Accueil, feuille « Ajouter », Suivi, Carnet, recherche, thème sombre, widgets et raccourcis ; écran de verrouillage, premier lancement et états vides, saisie d'une mesure ; pages de détail du Suivi (humeur, tension, prises, pas, séances) ; états d'erreur (champ à corriger, import, verrouillage, sauvegarde, document illisible qui bloque la sauvegarde) |
+| [Accueil et navigation](pages/accueil.png) | Accueil, feuille « Ajouter », Suivi, Carnet, recherche, thème sombre, widgets et raccourcis ; écran de verrouillage, premier lancement et états vides, saisie d'une mesure ; pages de détail du Suivi (humeur, tension, prises, pas, séances) ; états d'erreur (champ à corriger, import, verrouillage, sauvegarde, document illisible qui bloque la sauvegarde) ; vérifier le coffre (tout se lit, documents illisibles et fichiers sans élément) |
 | [Profils et réglages](pages/profils.png) | Profil animal et icône, menu du profil (clair et sombre), page Profil, Réglages, cartes et papiers (ajout, photo, envoi, deux cartes du même type) |
 | [Découverte et mode démo](pages/demo.png) | Présentation, Accueil en mode démo, quitter la démo, premier lancement (créer, restaurer, rejoindre) |
 | [Carnet : consulter et saisir](pages/carnet.png) | Biologie, bilans, consultations, historique, ordonnances, examens, liens et documents, formulaires de saisie et leur volet « Plus de détails », fiches d'un vaccin, d'un document, d'un dossier et d'un antécédent |
@@ -18,7 +18,7 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bé
 | [Sommeil](pages/sommeil.png) | Suivi du sommeil, « Ma nuit », export et PDF du carnet du sommeil |
 | [Grossesse](pages/grossesse.png) | Accueil pendant une grossesse, suivi, étapes, saisie |
 | [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, biberon chronométré (facultatif), saisie d'une tétée, d'un biberon et d'une couche, onglet Suivi du bébé, pages Repas et Couches, courbes de croissance (poids, taille, tour de tête) et courbe agrandie au pincement |
-| [Exporter et partager](pages/export.png) | Page Exporter, résumé de santé (options et PDF), QR code |
+| [Exporter et partager](pages/export.png) | Page Exporter, résumé de santé (options et PDF), QR code ; appareil photo refusé (scanner et photo d'un papier) |
 | [Partage d'un profil](pages/partage.png) | Partage d'un profil entre deux téléphones : stockage, invitation par QR code, état du partage, conflits (tous les champs qui diffèrent, élément modifié depuis) ; rester à jour (pastille de fraîcheur, tirer pour rafraîchir, nouveautés reçues, hors ligne) ; la synchro comme sauvegarde (protection par profil, clé de secours, retrouver son carnet) ; qui a fait quoi (auteur, modifications d'un élément, activité du profil) |
 | [Système de design](pages/systeme.png) | Couleurs, typographie, composants et règles numérotées |
 

@@ -55,7 +55,10 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (!ui.unlocked) { LockScreen(ui, onUnlock, onUnlockWithCode, onRestoreLost = { onPick("lostrestore") }); return }
     // B1: what the forms hold outlives a rebuilt screen, and a lock while a changed form is open.
     KeepDrafts(vm.drafts, keepAll = { vm.ui.value.unlocked }) {
-        UnlockedCarnet(vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onSystemFlow)
+        // A trip to the phone's settings from a refused camera (rule 57) is not leaving the app.
+        CompositionLocalProvider(LocalSystemFlow provides onSystemFlow) {
+            UnlockedCarnet(vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onSystemFlow)
+        }
     }
 }
 
@@ -252,7 +255,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir, qr = ui.previewQr) }
     if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
-    if (ui.paperDraft?.camera == true) PaperCameraDialog(ui, vm)
+    if (ui.paperDraft?.camera == true) PaperCameraDialog(ui, vm, onPickPhotos = { pick("paperphotos") })
     PaperShareEffect(ui, vm)
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }

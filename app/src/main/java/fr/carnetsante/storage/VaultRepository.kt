@@ -257,6 +257,31 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
             } finally { cleanOrphans() }
             true
         } }
+    /**
+     * « Vérifier le coffre » (rule 58): reads every row of the vault again, and decrypts every document in full against its
+     * hash, one at a time. Changes nothing and sends nothing; a document that does not open is listed, not repaired.
+     */
+    suspend fun check(now: Long = System.currentTimeMillis()): VaultCheck.Result = withContext(Dispatchers.IO) { mutex.withLock {
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        val start = android.os.SystemClock.elapsedRealtime()
+        val read = db.readTolerant()
+        val state = mutableState.value
+        val unreadable = ArrayList<String>()
+        var bytes = 0L
+        for (doc in state.documents) {
+            try { val clear = decryptDocument(doc); bytes += clear.size; clear.fill(0) }
+            catch (e: Exception) { unreadable += doc.id }   // missing file, failed decryption, wrong size or hash
+        }
+        VaultCheck.Result(
+            at = now, millis = android.os.SystemClock.elapsedRealtime() - start, profiles = state.profiles.size, entries = read.snapshot.entries.size,
+            aside = read.setAside, documents = state.documents.size, bytes = bytes, unreadable = unreadable,
+            orphans = VaultCheck.orphans(state, reserved).map { it.id },
+        )
+    } }
+    /** Deletes the documents of [ids] that no record or paper uses (« Supprimer ces fichiers », rule 58); others are left. */
+    suspend fun dropOrphans(ids: Set<String>) = update { VaultCheck.dropOrphans(it, ids, reserved) }
+    /** Keeps the unused document [id] as a « Document » record of its profile (« Garder », rule 58). */
+    suspend fun keepOrphan(id: String, today: String) = update { VaultCheck.keepOrphan(it, id, today, reserved) }
     /** Replaces the share of [profileId] by [update] of it, if there is one. */
     suspend fun updateShare(profileId: String, update: (ShareState) -> ShareState) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }

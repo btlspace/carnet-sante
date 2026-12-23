@@ -1,16 +1,12 @@
 package fr.carnetsante.ui
 
-import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.view.WindowManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -147,11 +143,8 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
     hint: String = "Certificat SMART Health Card ou QR code exporté par Carnet santé",
     onScanned: (String) -> Boolean = vm::scannedQr, onClose: () -> Unit = vm::closeScanner,
 ) {
-    val context = LocalContext.current
-    var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    var refused by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> allowed = granted; refused = !granted }
-    LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
+    val camera = rememberCameraAccess()
+    val allowed = camera.allowed
     var torch by remember { mutableStateOf(false) }
     var last by remember { mutableStateOf("") }
     // A code is remembered only once the view model has taken it: one seen while busy is tried again on the next frame.
@@ -165,11 +158,16 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
                     Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f))
                     if (allowed) IconButton(onClick = { torch = !torch }) { Icon(if (torch) Icons.Outlined.FlashlightOff else Icons.Outlined.FlashlightOn, if (torch) "Éteindre la lampe" else "Allumer la lampe", tint = Color.White) }
                 }
+                // Refused (rule 57, mockup board QrScannerRefuse): what the camera is for, the phone's settings, and the image kept.
+                if (camera.refused && !allowed) {
+                    CameraRefused(camera, "Carnet santé s'en sert seulement pour lire le QR code. Aucune photo n'est gardée, rien n'est envoyé.",
+                        listOfNotNull(onPickImage?.let { pickImageWay(onClick = it) }), Modifier.weight(1f))
+                    return@Column
+                }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Box(Modifier.size(264.dp).border(4.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(16.dp)))
                     Spacer(Modifier.height(24.dp))
                     val help = when {
-                        refused -> "L'accès à l'appareil photo a été refusé. Autorisez-le dans les réglages Android, ou choisissez une image."
                         ui.busy -> "Lecture du QR code…"
                         else -> "Placez le QR code dans le cadre"
                     }

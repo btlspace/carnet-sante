@@ -1,11 +1,7 @@
 package fr.carnetsante.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -56,13 +52,11 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
  * card, the recto then the verso (« Passer » keeps the recto alone). Photos are taken in memory and cropped to the
  * frame: they never reach the gallery. Each one goes to [CarnetViewModel.addPaperShot], which saves the card after the verso.
  */
-@Composable fun PaperCameraDialog(ui: UiState, vm: CarnetViewModel) {
+@Composable fun PaperCameraDialog(ui: UiState, vm: CarnetViewModel, onPickPhotos: () -> Unit) {
     val draft = ui.paperDraft ?: return
     val context = LocalContext.current
-    var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    var refused by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> allowed = granted; refused = !granted }
-    LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
+    val camera = rememberCameraAccess()
+    val allowed = camera.allowed
     // Kept in the view model, so that a rotation does not lose the recto; a lock or « Annuler » drops them.
     val shots = draft.shots
     var taking by remember { mutableStateOf(false) }
@@ -79,13 +73,20 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
                 IconButton(onClick = cancel) { Icon(Icons.Outlined.Close, "Annuler", tint = Color.White) }
                 Text("${draft.label} · $side", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
             }
+            // Refused (rule 57, mockup board PapierPhotoRefuse): photos of the phone, or the recto alone (without one, back to the form).
+            if (camera.refused && !allowed) {
+                CameraRefused(camera, "Carnet santé s'en sert seulement pour photographier ce papier. La photo reste chiffrée dans votre carnet.", listOf(
+                    pickImageWay("Choisir une photo du téléphone") { vm.paperFromPhotos(); onPickPhotos() },
+                    CameraOtherWay("Continuer sans photo", null) { if (shots.isEmpty()) cancel() else finish() },
+                ), Modifier.weight(1f))
+                return@Column
+            }
             Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF1F2A26)).onSizeChanged { area = it }, contentAlignment = Alignment.Center) {
                 if (allowed) CardPreview(capture, Modifier.fillMaxSize())
                 // The frame the card is placed in.
                 Box(Modifier.fillMaxWidth(FRAME_WIDTH).aspectRatio(CARD_RATIO).border(2.dp, Color.White, RoundedCornerShape(14.dp)))
                 Text(
                     when {
-                        refused -> "L’accès à l’appareil photo a été refusé. Autorisez-le dans les réglages Android, ou choisissez des photos."
                         failed -> "La photo n’a pas pu être prise. Réessayez."
                         else -> "Placez le $side dans le cadre, bien à plat et sans reflet."
                     },

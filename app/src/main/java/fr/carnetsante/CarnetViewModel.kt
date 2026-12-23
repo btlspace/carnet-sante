@@ -46,6 +46,8 @@ fun entryProfile(prior: Entry?, extras: EntryExtras, selected: String): String =
 data class OutputFile(val file: File, val mime: String, val backup: Boolean = false, val changes: Int = 0, val skipped: Int = 0)
 /** The document whose unreadable file stopped the last backup (review B9, mockup board ReglagesSauvegardeDocument). */
 data class BackupBlock(val documentId: String, val name: String)
+/** What is kept of a vault check outside the vault (rule 58): when it ran and how many problems it found, nothing that names a file. */
+data class VaultCheckMark(val at: Long, val problems: Int)
 /** A reminder notification the user touched: the dose to answer, once the vault is open. [occurrence] is ISO with offset. */
 data class ReminderPrompt(val treatmentId: String, val occurrence: String)
 /** What Android allows for reminders, read by the view model: the screens never read permissions themselves. */
@@ -70,6 +72,11 @@ data class UiState(
      * backup page and Réglages name it and offer « Sauvegarder sans ce document ». Never kept outside memory (it names a file).
      */
     val backupBlock: BackupBlock? = null,
+    /**
+     * The last « Vérifier le coffre » of this session (rule 58), and the one before it on this phone ([vaultCheckBefore], only
+     * its day and its count of problems are kept outside the vault). Gone with the lock, like everything that names a file.
+     */
+    val vaultCheck: VaultCheck.Result? = null, val vaultCheckBefore: VaultCheckMark? = null,
     /** A short confirmation once a task has succeeded, shown with a check and then cleared by the screen ([notice]). */
     val notice: String? = null,
     /** The open vault is the demo one (mockup rule 29): fictive data, apart from the real carnet. */
@@ -648,6 +655,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(paperDraft = draft) }
     }
     fun cancelPaper() = mutableUi.update { it.copy(paperDraft = null) }
+    /** The camera was refused (rule 57): the open draft takes photos of the phone instead; the screen then opens the picker. */
+    fun paperFromPhotos() = mutableUi.update { it.copy(paperDraft = it.paperDraft?.copy(camera = false, shots = emptyList())) }
     /** Stores the PDF at [uri] as the paper of the open draft. */
     fun addPaperPdf(uri: Uri) {
         val draft = ui.value.paperDraft ?: return
@@ -704,6 +713,23 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** Changes the kind, the name (empty: none) or the « valable jusqu'au » day of the paper [id]. */
     fun updatePaper(id: String, label: String, name: String, validUntil: String) = runTask(done = { "Papier enregistré" }) { repo ->
         repo.update { s -> s.putPaper(s.documents.single { it.id == id }, label, validUntil, LocalDate.now().toString(), name) }; markChanged()
+    }
+    /** « Vérifier le coffre » (rule 58): reads the whole vault again; changes nothing. The demo vault keeps no mark. */
+    fun checkVault() = runTask("Vérification du coffre…") { repo ->
+        val before = lastProfile.getLong(VAULT_CHECK_AT, 0L).takeIf { it > 0 }?.let { VaultCheckMark(it, lastProfile.getInt(VAULT_CHECK_PROBLEMS, 0)) }
+        val result = repo.check()
+        if (!repo.demo) lastProfile.edit().putLong(VAULT_CHECK_AT, result.at).putInt(VAULT_CHECK_PROBLEMS, result.problems).apply()
+        mutableUi.update { it.copy(vaultCheck = result, vaultCheckBefore = before) }
+    }
+    /** « Supprimer ces fichiers » of a vault check: only files no record or paper uses; the check's list follows. */
+    fun dropOrphans(ids: Set<String>) = runTask("Suppression…", { if (ids.size == 1) "Fichier supprimé" else "Fichiers supprimés" }) { repo ->
+        repo.dropOrphans(ids); markChanged()
+        mutableUi.update { it.copy(vaultCheck = it.vaultCheck?.let { c -> c.copy(orphans = c.orphans - ids) }) }
+    }
+    /** « Garder » a file without a record: it becomes a « Document » record of its profile, dated today. */
+    fun keepOrphan(id: String) = runTask(done = { "Gardé dans les documents" }) { repo ->
+        repo.keepOrphan(id, LocalDate.now().toString()); markChanged()
+        mutableUi.update { it.copy(vaultCheck = it.vaultCheck?.let { c -> c.copy(orphans = c.orphans - id) }) }
     }
     fun removePaper(id: String) = runTask("Suppression…", { "Papier supprimé" }) { repo -> repo.update { it.removePaper(id) }; markChanged() }
     /**
@@ -1666,6 +1692,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         else -> "L'opération n'a pas pu aboutir. Vérifiez le fichier, l'espace disponible et les autorisations."
     }
     private companion object {
+        const val VAULT_CHECK_AT = "vault_check_at"
+        const val VAULT_CHECK_PROBLEMS = "vault_check_problems"
         const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées."
         const val TOO_LARGE = "Mémoire insuffisante : ce fichier est trop volumineux pour ce téléphone."
         /** The start of every share invitation QR text, whatever its version ([ShareInvite.decode] tells them apart). */
