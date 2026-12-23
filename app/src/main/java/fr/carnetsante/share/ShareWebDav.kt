@@ -125,6 +125,13 @@ class ShareWebDav(target: ShareTarget, space: String, private val client: OkHttp
         }
     }
 
+    /** DELETE of the file or folder [path] (a folder goes with what it holds); 404 (already gone) is not an error. */
+    override fun delete(path: String) {
+        require(path.isNotEmpty()) { "Chemin de partage invalide." }   // never the space root itself
+        val code = call(request(path).delete().build()) { it.code }
+        if (code !in 200..299 && code != 404) throw failure(code)
+    }
+
     override fun list(prefix: String): List<String> {
         val propfind = request(prefix).header("Depth", "1").method("PROPFIND", ShareDav.propfindBody().toRequestBody(XML)).build()
         val body = call(propfind) { response ->

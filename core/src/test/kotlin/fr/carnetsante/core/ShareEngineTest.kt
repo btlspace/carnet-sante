@@ -24,6 +24,9 @@ open class MemoryTransport : ShareTransport {
             if ('/' in rest) prefix + rest.substringBefore('/') + "/" else path
         }.distinct().sorted()
     }
+    override fun delete(path: String) {
+        if (path.endsWith('/')) files.keys.removeAll { it.startsWith(path) } else files.remove(path)
+    }
 }
 
 class ShareEngineTest {
@@ -46,7 +49,8 @@ class ShareEngineTest {
         val pdfs = HashMap<String, ByteArray>()
         lateinit var meta: ShareMeta
         fun start() { meta = engine.start(state, "a", clock.device, clock) { pdfs.getValue(it.sha256) } }
-        fun join(space: String) = keep(engine.join(state, space, "a", clock.device, clock))
+        // As the runner does: the joined phone writes its journal at once.
+        fun join(space: String) = keep(engine.join(state, space, "a", clock.device, clock)).also { engine.publish(meta) }
         fun edit(change: (Snapshot) -> Snapshot) { val next = change(state).validate(); meta = ShareDiff.record(state, next, meta, clock); state = next }
         fun push() { meta = engine.push(meta, state) { pdfs.getValue(it.sha256) } }
         fun pull() = keep(engine.pull(state, meta, clock) { it in pdfs })
@@ -56,6 +60,10 @@ class ShareEngineTest {
 
     private fun phoneA(state: Snapshot = base) = Phone("aaaaaaaaaaaaaaaa", state).also { it.pdfs[d1.sha256] = pdf1; it.pdfs[d2.sha256] = pdf2 }
     private fun packet(device: String, n: Long) = "paquets/$device/" + n.toString().padStart(12, '0')
+    private fun journal(device: String, space: String) = ShareCrypto.openJournal(key, space, device, store.files.getValue("journal-$device"))
+    private fun rewriteJournal(device: String, space: String, change: (ShareJournal) -> ShareJournal) {
+        store.files["journal-$device"] = ShareCrypto.sealJournal(key, change(journal(device, space)))
+    }
 
     @Test fun twoPhonesExchangeAnEntryAndItsPdf() {
         val a = phoneA(base.copy(documents = listOf(d1)))
@@ -63,7 +71,7 @@ class ShareEngineTest {
         a.edit { it.copy(documents = it.documents + d2, entries = it.entries + record("e1", "Radio", listOf("d2"))) }
         a.push()
         assertTrue(a.meta.pending.isEmpty()); assertEquals(2, a.meta.nextPacket)
-        assertNotNull(store.files[packet("aaaaaaaaaaaaaaaa", 1)])
+        assertEquals(listOf(1L), journal("aaaaaaaaaaaaaaaa", a.meta.space).packets.map { it.number })
 
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot(profiles = listOf(Profile("z", "Moi"))))
         val joined = b.join(a.meta.space)
@@ -87,9 +95,10 @@ class ShareEngineTest {
         assertEquals(rows.keys.map { it.toString() }.associateWith { "aaaaaaaaaaaaaaaa" }, a.meta.creators)
         assertTrue(a.meta.pending.isEmpty()); assertEquals(1, a.meta.nextPacket)
         assertEquals(a.clock.latest.toString(), a.meta.clock)
-        assertEquals(setOf("instantane", "pieces/${d1.sha256}"), store.files.keys)
-        val checkpoint = ShareCrypto.openCheckpoint(key, a.meta.space, store.files.getValue("instantane"))
+        assertEquals(setOf("archive", "journal-aaaaaaaaaaaaaaaa", "documents-aaaaaaaaaaaaaaaa-1"), store.files.keys)
+        val checkpoint = ShareCrypto.openArchive(key, a.meta.space, store.files.getValue("archive"))
         assertEquals("a", checkpoint.profileId); assertEquals(a.meta.stamps, checkpoint.stamps)
+        assertEquals(setOf(d1.sha256), ShareCrypto.openDocuments(key, a.meta.space, "documents-aaaaaaaaaaaaaaaa-1", store.files.getValue("documents-aaaaaaaaaaaaaaaa-1")).keys)
     }
 
     @Test fun joinWithoutCheckpointStartsEmpty() {
@@ -105,17 +114,18 @@ class ShareEngineTest {
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot())
         b.join(a.meta.space)
         listOf("e1", "e2", "e3").forEach { id -> a.edit { it.copy(entries = it.entries + record(id, "Visite $id")) }; a.push() }
-        val second = store.files.remove(packet("aaaaaaaaaaaaaaaa", 2))!!
+        val whole = store.files.getValue("journal-aaaaaaaaaaaaaaaa")
+        rewriteJournal("aaaaaaaaaaaaaaaa", a.meta.space) { j -> j.copy(packets = j.packets.filter { it.number != 2L }) }
 
-        b.pull()
+        assertEquals(listOf("journal-aaaaaaaaaaaaaaaa"), b.pull().unreadable)
         assertEquals(listOf("e1"), b.state.entries.map { it.id })
         assertEquals(1L, b.meta.applied["aaaaaaaaaaaaaaaa"])
         val (state, meta) = b.state to b.meta
         b.pull()
         assertEquals(state, b.state); assertEquals(meta, b.meta)
 
-        store.files[packet("aaaaaaaaaaaaaaaa", 2)] = second
-        b.pull()
+        store.files["journal-aaaaaaaaaaaaaaaa"] = whole
+        assertTrue(b.pull().unreadable.isEmpty())
         assertEquals(listOf("e1", "e2", "e3"), b.state.entries.map { it.id })
         assertEquals(3L, b.meta.applied["aaaaaaaaaaaaaaaa"])
         assertEquals(a.rows(), b.rows())
@@ -166,20 +176,23 @@ class ShareEngineTest {
     }
 
     @Test fun piecesAreUploadedBeforeThePacket() {
+        var down = false
         val failing = object : MemoryTransport() {
             override fun put(path: String, bytes: ByteArray, overwrite: Boolean) {
-                check(!path.startsWith("paquets/")) { "Réseau indisponible." }
+                check(!(down && path.startsWith("journal-"))) { "Réseau indisponible." }
                 super.put(path, bytes, overwrite)
             }
         }
         val a = Phone("aaaaaaaaaaaaaaaa", base, failing).also { it.pdfs[d2.sha256] = pdf2 }
         a.start()
+        val before = failing.files.getValue("journal-aaaaaaaaaaaaaaaa")
+        down = true
         a.edit { it.copy(documents = it.documents + d2) }
         val pending = a.meta
         assertFailsWith<IllegalStateException> { a.push() }
         assertEquals(pending, a.meta)
-        assertNotNull(failing.files["pieces/${d2.sha256}"])
-        assertTrue(failing.files.keys.none { it.startsWith("paquets/") })
+        assertNotNull(failing.files["documents-aaaaaaaaaaaaaaaa-1"])
+        assertContentEquals(before, failing.files.getValue("journal-aaaaaaaaaaaaaaaa"))
     }
 
     @Test fun pushWithNothingPendingChangesNothing() {
@@ -198,7 +211,8 @@ class ShareEngineTest {
         b.pdfs[d1.sha256] = pdf1
         store.reads.clear()
         val pulled = b.pull()
-        assertEquals(listOf("pieces/${d2.sha256}"), store.reads.filter { it.startsWith("pieces/") })
+        // Both PDFs sit in one documents file, read once.
+        assertEquals(listOf("documents-aaaaaaaaaaaaaaaa-1"), store.reads.filter { it.startsWith("documents-") || it.startsWith("pieces/") })
         assertEquals(setOf("d2"), pulled.pieces.keys); assertContentEquals(pdf2, pulled.pieces.getValue("d2"))
     }
 
@@ -220,7 +234,7 @@ class ShareEngineTest {
         a.start()
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
         a.edit { it.copy(documents = it.documents + d2) }; a.push()
-        store.files.remove("pieces/${d2.sha256}")
+        store.files.remove("documents-aaaaaaaaaaaaaaaa-1")
         val (state, meta) = b.state to b.meta
         assertEquals("Pièce jointe absente du stockage.", assertFailsWith<IllegalStateException> { b.pull() }.message)
         assertEquals(state, b.state); assertEquals(meta, b.meta)
@@ -265,11 +279,12 @@ class ShareEngineTest {
 
         val a = phoneA()
         a.start()
-        store.files[packet("aaaaaaaaaaaaaaaa", 1)] = ShareCrypto.seal(key, SharePacket(space = a.meta.space, device = "aaaaaaaaaaaaaaaa", number = 1, ops = emptyList()))
-        a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
-        val pending = a.meta
-        assertEquals("Ce paquet existe déjà sur le stockage.", assertFailsWith<IllegalStateException> { a.push() }.message)
-        assertEquals(pending, a.meta)
+        rewriteJournal("aaaaaaaaaaaaaaaa", a.meta.space) { it.copy(packets = listOf(JournalPacket(1, emptyList())), next = 2) }
+        val again = Phone("aaaaaaaaaaaaaaaa", a.state).also { it.pdfs.putAll(a.pdfs); it.meta = a.meta }
+        again.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
+        val pending = again.meta
+        assertEquals("Ce paquet existe déjà sur le stockage.", assertFailsWith<IllegalStateException> { again.push() }.message)
+        assertEquals(pending, again.meta)
     }
 
     @Test fun retryAfterALostReplyIsAccepted() {
@@ -278,11 +293,12 @@ class ShareEngineTest {
         a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
         val pending = a.meta
         a.push()
-        val stored = store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1))
-        a.meta = pending   // the reply was lost: the app still holds the pending ops and pushes them again
-        a.push()
-        assertEquals(2, a.meta.nextPacket)
-        assertContentEquals(stored, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1)))
+        val sent = journal("aaaaaaaaaaaaaaaa", a.meta.space).packets
+        // The reply was lost: the app, started again, still holds the pending ops and pushes them again.
+        val again = Phone("aaaaaaaaaaaaaaaa", a.state).also { it.pdfs.putAll(a.pdfs); it.meta = pending }
+        again.push()
+        assertEquals(2, again.meta.nextPacket)
+        assertEquals(sent, journal("aaaaaaaaaaaaaaaa", a.meta.space).packets)
     }
 
     @Test fun retryAfterALostReplyAndANewEditIsAccepted() {
@@ -291,55 +307,59 @@ class ShareEngineTest {
         a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
         val lost = a.meta
         a.push()
-        val first = store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1))
+        val first = journal("aaaaaaaaaaaaaaaa", a.meta.space).packets.single()
         a.meta = lost   // the reply was lost, then the user edits again before the next push
         a.edit { it.copy(entries = it.entries + record("e2", "Bilan")) }
         a.push()
         assertTrue(a.meta.pending.isEmpty()); assertEquals(3, a.meta.nextPacket)
-        assertContentEquals(first, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1)))
-        val second = ShareCrypto.open(key, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 2)), a.meta.space, "aaaaaaaaaaaaaaaa", 2)
-        assertTrue(second.ops.all { it.row == "ENTRY/e2" })
+        val sent = journal("aaaaaaaaaaaaaaaa", a.meta.space).packets
+        assertEquals(first, sent[0])
+        assertEquals(2L, sent[1].number); assertTrue(sent[1].ops.all { it.row == "ENTRY/e2" })
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
         assertEquals(listOf("e1", "e2"), b.state.entries.map { it.id })
         assertEquals(a.rows(), b.rows())
     }
 
-    @Test fun brokenPieceOnTheStoreIsUploadedAgain() {
+    @Test fun brokenDocumentsFileIsPackedAgain() {
         val a = phoneA(base.copy(documents = listOf(d1), entries = listOf(record("e1", "Visite", listOf("d1")))))
         a.start()
-        val path = "pieces/${d1.sha256}"
-        store.files[path] = store.files.getValue(path).copyOf(10)                 // a cut upload
+        val path = "documents-aaaaaaaaaaaaaaaa-1"
+        store.files[path] = store.files.getValue(path).copyOf(10)                 // a cut copy
+        // The next PDF added rewrites the last documents file: a broken one is written again with what it listed.
         val again = Phone("aaaaaaaaaaaaaaaa", a.state).also { it.pdfs.putAll(a.pdfs); it.meta = a.meta }
-        again.engine.checkpoint(again.state, again.meta) { again.pdfs.getValue(it.sha256) }
-        assertContentEquals(pdf1, ShareCrypto.openPiece(key, a.meta.space, d1.sha256, store.files.getValue(path)))
-        store.files[path] = "garbage".toByteArray()
-        again.edit { it.copy(documents = it.documents.map { d -> d.copy(name = "cr.pdf") }) }
-        Phone("aaaaaaaaaaaaaaaa", again.state).also { it.pdfs.putAll(a.pdfs); it.meta = again.meta }.push()
-        assertContentEquals(pdf1, ShareCrypto.openPiece(key, a.meta.space, d1.sha256, store.files.getValue(path)))
+        again.edit { it.copy(documents = it.documents + d2) }
+        again.push()
+        val packed = ShareCrypto.openDocuments(key, a.meta.space, path, store.files.getValue(path))
+        assertContentEquals(pdf1, packed.getValue(d1.sha256)); assertContentEquals(pdf2, packed.getValue(d2.sha256))
+        // A documents file gone from the store is packed again at the next checkpoint.
+        store.files.remove(path)
+        Phone("aaaaaaaaaaaaaaaa", again.state).also { it.pdfs.putAll(a.pdfs); it.meta = again.meta }.let { it.engine.checkpoint(it.state, it.meta) { d -> a.pdfs.getValue(d.sha256) } }
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot())
+        val joined = b.join(a.meta.space)
+        assertContentEquals(pdf1, joined.pieces.getValue("d1")); assertContentEquals(pdf2, joined.pieces.getValue("d2"))
     }
 
     @Test fun checkpointUploadsMissingPieces() {
         val a = phoneA(base.copy(documents = listOf(d1)))
         a.start()
-        val sealed = store.files.getValue("pieces/${d1.sha256}")
         a.edit { it.copy(documents = it.documents + d2) }   // not pushed yet
         a.engine.checkpoint(a.state, a.meta) { a.pdfs.getValue(it.sha256) }
-        assertContentEquals(sealed, store.files.getValue("pieces/${d1.sha256}"))
+        val packed = ShareCrypto.openDocuments(key, a.meta.space, "documents-aaaaaaaaaaaaaaaa-1", store.files.getValue("documents-aaaaaaaaaaaaaaaa-1"))
+        assertEquals(setOf(d1.sha256, d2.sha256), packed.keys)
         val joined = Phone("bbbbbbbbbbbbbbbb", Snapshot()).join(a.meta.space)
         assertContentEquals(pdf2, joined.pieces.getValue("d2"))
     }
 
-    @Test fun listingIsDepthOneAndPullReadsPacketsInSequence() {
+    @Test fun pullListsTheRootOnceAndReadsEachJournalOnce() {
         val a = phoneA()
         a.start()
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
         listOf("e1", "e2").forEach { id -> a.edit { it.copy(entries = it.entries + record(id, "Visite $id")) }; a.push() }
-        assertEquals(listOf("paquets/aaaaaaaaaaaaaaaa/"), store.list("paquets/"))
+        assertTrue(store.list("").none { it.endsWith("/") })   // no folder in format 2
         store.reads.clear(); store.listings.clear()
         b.pull()
-        // The device folder is listed once, at the first missing number, to tell the end from a gap.
-        assertEquals(listOf("paquets/", "paquets/aaaaaaaaaaaaaaaa/"), store.listings)
-        assertEquals((1L..3L).map { packet("aaaaaaaaaaaaaaaa", it) }, store.reads.filter { it.startsWith("paquets/") })
+        assertEquals(listOf(""), store.listings)
+        assertEquals(listOf("journal-aaaaaaaaaaaaaaaa"), store.reads)
         assertEquals(listOf("e1", "e2"), b.state.entries.map { it.id })
     }
 
@@ -362,35 +382,36 @@ class ShareEngineTest {
         assertContentEquals(pdf1, a.pdfs[d1.sha256])                               // downloaded again
     }
 
-    @Test fun unreadablePacketIsAGapForThatDeviceOnly() {
+    @Test fun unreadableJournalIsAGapForThatDeviceOnly() {
         val a = phoneA()
         a.start()
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
         val c = Phone("cccccccccccccccc", Snapshot()); c.join(a.meta.space)
         listOf("e1", "e2").forEach { id -> a.edit { it.copy(entries = it.entries + record(id, "Visite $id")) }; a.push() }
         c.edit { it.copy(entries = it.entries + record("e3", "Radio")) }; c.push()
-        val good = store.files.getValue(packet("aaaaaaaaaaaaaaaa", 2))
-        store.files[packet("aaaaaaaaaaaaaaaa", 2)] = good.copyOf().also { it[it.size / 2] = (it[it.size / 2].toInt() xor 1).toByte() }
+        val good = store.files.getValue("journal-aaaaaaaaaaaaaaaa")
+        store.files["journal-aaaaaaaaaaaaaaaa"] = good.copyOf().also { it[it.size / 2] = (it[it.size / 2].toInt() xor 1).toByte() }
         val pulled = b.pull()
-        assertEquals(listOf(packet("aaaaaaaaaaaaaaaa", 2)), pulled.unreadable)
-        assertEquals(listOf("e1", "e3"), b.state.entries.map { it.id })
-        assertEquals(mapOf("aaaaaaaaaaaaaaaa" to 1L, "cccccccccccccccc" to 1L), b.meta.applied)
+        assertEquals(listOf("journal-aaaaaaaaaaaaaaaa"), pulled.unreadable)
+        assertEquals(listOf("e3"), b.state.entries.map { it.id })
+        assertEquals(mapOf("cccccccccccccccc" to 1L), b.meta.applied)
         assertTrue(b.meta.quarantine.isEmpty())
-        store.files[packet("aaaaaaaaaaaaaaaa", 2)] = good
+        store.files["journal-aaaaaaaaaaaaaaaa"] = good
         assertTrue(b.pull().unreadable.isEmpty())
         assertEquals(setOf("e1", "e2", "e3"), b.state.entries.map { it.id }.toSet())
         assertEquals(2L, b.meta.applied["aaaaaaaaaaaaaaaa"])
     }
 
-    @Test fun pushOverwritesItsOwnUnreadablePacket() {
+    @Test fun pushReplacesItsOwnUnreadableJournal() {
         val a = phoneA()
         a.start()
-        store.files[packet("aaaaaaaaaaaaaaaa", 1)] = byteArrayOf(9, 9, 9)          // a truncated upload
-        a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
-        val pending = a.meta.pending
-        a.push()
-        assertTrue(a.meta.pending.isEmpty()); assertEquals(2, a.meta.nextPacket)
-        assertEquals(pending, ShareCrypto.open(key, store.files.getValue(packet("aaaaaaaaaaaaaaaa", 1)), a.meta.space, "aaaaaaaaaaaaaaaa", 1).ops)
+        store.files["journal-aaaaaaaaaaaaaaaa"] = byteArrayOf(9, 9, 9)          // a broken copy
+        val again = Phone("aaaaaaaaaaaaaaaa", a.state).also { it.pdfs.putAll(a.pdfs); it.meta = a.meta }
+        again.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
+        val pending = again.meta.pending
+        again.push()
+        assertTrue(again.meta.pending.isEmpty()); assertEquals(2, again.meta.nextPacket)
+        assertEquals(pending, journal("aaaaaaaaaaaaaaaa", a.meta.space).packets.single().ops)
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
         assertEquals(listOf("e1"), b.state.entries.map { it.id })
     }
@@ -399,7 +420,7 @@ class ShareEngineTest {
         val a = phoneA()
         a.start()
         val rows = ShareRows.of(base.copy(entries = listOf(record("e1", "Visite", listOf("absent")))), "a").entries.associate { (k, v) -> k.toString() to v }
-        store.files["instantane"] = ShareCrypto.sealCheckpoint(key, ShareCheckpoint(space = a.meta.space, profileId = "a", rows = rows, stamps = emptyMap(),
+        store.files["archive"] = ShareCrypto.sealArchive(key, ShareCheckpoint(space = a.meta.space, profileId = "a", rows = rows, stamps = emptyMap(),
             tombstones = emptyMap(), applied = emptyMap(), creators = emptyMap(), devices = emptyMap()))
         val b = Phone("bbbbbbbbbbbbbbbb", Snapshot())
         assertEquals("Paquet de synchronisation illisible.", assertFailsWith<IllegalArgumentException> { b.join(a.meta.space) }.message)

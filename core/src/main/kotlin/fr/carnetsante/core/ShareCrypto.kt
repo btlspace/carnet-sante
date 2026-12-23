@@ -32,6 +32,34 @@ data class ShareCheckpoint(
     val quarantine: List<ShareOp> = emptyList(),
 )
 
+/** One send of a device inside its journal (format 2): the same number and ops as a [SharePacket]. */
+@Serializable
+data class JournalPacket(val number: Long, val ops: List<ShareOp>)
+
+/** A documents file of a device (format 2) as its journal lists it: its name, the hashes it holds, its sealed size. */
+@Serializable
+data class JournalPack(val name: String, val pieces: List<String>, val size: Long)
+
+/**
+ * The journal of one device (format 2, file `journal-{device}`), the only file it rewrites at each send: its name, the packets of the
+ * other devices it has merged ([applied]), its sends still needed ([packets], numbered as in format 1; [since] is the first number it
+ * wrote in this format, the ones below are in `paquets/`), the number of its next send ([next]) and its documents files ([packs]).
+ */
+@Serializable
+data class ShareJournal(
+    val format: Int = 2,
+    val space: String,
+    val device: String,
+    val name: String = "",
+    val since: Long = 1,
+    val next: Long = 1,
+    val applied: Map<String, Long> = emptyMap(),
+    val packets: List<JournalPacket> = emptyList(),
+    val packs: List<JournalPack> = emptyList(),
+    /** When the device last wrote it (its wall clock): a journal left alone for long no longer holds back the others' trimming. */
+    val written: Long = 0,
+)
+
 /** Seals and opens what goes to the file store: gzip, then AES-256-GCM bound to the object's name, so a renamed or foreign object is refused. */
 object ShareCrypto {
     private const val PACKET_REFUSED = "Paquet de synchronisation illisible."
@@ -63,6 +91,61 @@ object ShareCrypto {
         checkpoint
     }
 
+    fun sealJournal(key: ByteArray, journal: ShareJournal): ByteArray =
+        Crypto.encrypt(key, gzip(shareJson.encodeToString(ShareJournal.serializer(), journal).toByteArray(Charsets.UTF_8)), journalContext(journal.space, journal.device))
+
+    fun openJournal(key: ByteArray, space: String, device: String, bytes: ByteArray): ShareJournal = refuse(PACKET_REFUSED) {
+        val journal = shareJson.decodeFromString(ShareJournal.serializer(), String(gunzip(Crypto.decrypt(key, bytes, journalContext(space, device))), Charsets.UTF_8))
+        require(journal.format == 2 && journal.space == space && journal.device == device)
+        journal
+    }
+
+    /** The archive (format 2): a [ShareCheckpoint] of format 2, under its own name. */
+    fun sealArchive(key: ByteArray, archive: ShareCheckpoint): ByteArray =
+        Crypto.encrypt(key, gzip(shareJson.encodeToString(ShareCheckpoint.serializer(), archive.copy(format = 2)).toByteArray(Charsets.UTF_8)), archiveContext(archive.space))
+
+    fun openArchive(key: ByteArray, space: String, bytes: ByteArray): ShareCheckpoint = refuse(PACKET_REFUSED) {
+        val archive = shareJson.decodeFromString(ShareCheckpoint.serializer(), String(gunzip(Crypto.decrypt(key, bytes, archiveContext(space))), Charsets.UTF_8))
+        require(archive.format == 2 && archive.space == space)
+        archive
+    }
+
+    /**
+     * A documents file (format 2) named [name]: the clear bytes of each piece by hash, framed (`CSD2`, count, then hash, length and
+     * bytes for each), gzipped and sealed under its name.
+     */
+    fun sealDocuments(key: ByteArray, space: String, name: String, pieces: Map<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        java.io.DataOutputStream(GZIPOutputStream(out)).use { data ->
+            data.writeInt(DOCUMENTS_MAGIC)
+            data.writeInt(pieces.size)
+            for ((sha, bytes) in pieces) { data.writeUTF(sha); data.writeInt(bytes.size); data.write(bytes) }
+        }
+        return Crypto.encrypt(key, out.toByteArray(), documentsContext(space, name))
+    }
+
+    /** Opens what [sealDocuments] sealed as [name] of [space]; every piece is checked against its hash. */
+    fun openDocuments(key: ByteArray, space: String, name: String, bytes: ByteArray): Map<String, ByteArray> = refuse(PIECE_REFUSED) {
+        val pieces = LinkedHashMap<String, ByteArray>()
+        java.io.DataInputStream(GZIPInputStream(Crypto.decrypt(key, bytes, documentsContext(space, name)).inputStream())).use { data ->
+            require(data.readInt() == DOCUMENTS_MAGIC)
+            repeat(data.readInt()) {
+                val sha = data.readUTF()
+                val size = data.readInt()
+                require(size >= 0)
+                val clear = ByteArray(size).also { data.readFully(it) }
+                require(Crypto.sha256(clear) == sha)
+                pieces[sha] = clear
+            }
+        }
+        pieces
+    }
+
+    private const val DOCUMENTS_MAGIC = 0x43534432   // "CSD2"
+
+    private fun journalContext(space: String, device: String) = "share/v2/$space/journal/$device"
+    private fun archiveContext(space: String) = "share/v2/$space/archive"
+    private fun documentsContext(space: String, name: String) = "share/v2/$space/documents/$name"
     private fun packetContext(space: String, device: String, number: Long) = "share/v1/$space/paquet/$device/$number"
     private fun pieceContext(space: String, sha256: String) = "share/v1/$space/piece/$sha256"
     private fun checkpointContext(space: String) = "share/v1/$space/instantane"

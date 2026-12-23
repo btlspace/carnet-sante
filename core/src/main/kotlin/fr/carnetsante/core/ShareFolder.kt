@@ -29,7 +29,7 @@ interface ShareFolderTree {
     /** Replaces the content of the existing file [name] of [dir] (truncating write). */
     fun overwrite(dir: List<String>, name: String, bytes: ByteArray)
 
-    /** Deletes [name] from [dir]. */
+    /** Deletes the file or the folder (with what it holds) [name] from [dir]. */
     fun delete(dir: List<String>, name: String)
 }
 
@@ -201,6 +201,19 @@ class ShareFolderTransport(
         }
         renames = given != null
         return given
+    }
+
+    /** Deletes the file [path], or the folder [path] (ending with '/') with what it holds; an absent one is not an error. */
+    override fun delete(path: String) = guarded {
+        val folder = path.endsWith('/')
+        val (dir, name) = ShareFolder.locate(space, path)
+        if (folder) {
+            require(dir.size > 1) { "Chemin de partage invalide." }   // never the space folder itself
+            tree.delete(dir.dropLast(1), dir.last())
+        } else {
+            require(name.isNotEmpty()) { "Chemin de partage invalide." }
+            tree.delete(dir, name)
+        }
     }
 
     override fun list(prefix: String): List<String> = guarded {
