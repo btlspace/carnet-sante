@@ -35,5 +35,6 @@ object DemoLimits {
     const val EXPORT = "En démo, l'export et la sauvegarde sont désactivés : ces données fictives ne quittent pas l'application."
     const val IMPORT = "En démo, l'import est désactivé. Quittez la démo pour ajouter vos propres documents."
     const val HEALTH = "En démo, Health Connect est désactivé : rien n'est lu ni écrit."
+    const val REMINDERS = "En démo, les réglages des rappels sont désactivés : ils sont ceux du vrai carnet."
     const val SHARE = "En démo, le partage est désactivé : ces données fictives ne quittent pas l'application."
 }

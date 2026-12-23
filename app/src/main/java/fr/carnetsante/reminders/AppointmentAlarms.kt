@@ -76,6 +76,12 @@ object AppointmentAlarms {
         if (AppointmentReminderStore(context).replace(schedules)) apply(context)
     }
 
+    /** « Afficher le soignant et l'objet » switched off: the labels go from outside the vault at once, whichever carnet is open. */
+    fun dropLabels(context: Context) {
+        val store = AppointmentReminderStore(context)
+        synchronized(LOCK) { store.replace(store.schedules().map { it.copy(label = "") }) }
+    }
+
     /** Sets the alarm of every reminder due, cancels the others, and removes the notifications of appointments gone. */
     fun apply(context: Context, now: ZonedDateTime = ZonedDateTime.now()) {
         val app = context.applicationContext
@@ -128,7 +134,9 @@ object AppointmentAlarms {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         ensureChannel(context)
-        val words = AppointmentReminders.words(schedule, kind, now)
+        // A label left behind is never shown once the setting is off.
+        val labelled = if (ReminderSettings(context).appointments.value.details) schedule else schedule.copy(label = "")
+        val words = AppointmentReminders.words(labelled, kind, now)
         val open = quickIntent(context, QuickAction.APPOINTMENT, schedule.id)
         val lockScreen = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Carnet Santé · Rappel de rendez-vous").build()

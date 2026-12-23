@@ -99,10 +99,13 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         synchronized(LOCK) {
             val stored = store.alarms()[id] ?: return false
             val f = Reminders.followUpOf(stored, occurrence) ?: return false
-            store.setAlarm(Reminders.withoutFollowUp(stored, occurrence))
-            val schedule = store.schedules().find { it.id == id } ?: return false
+            val schedule = store.schedules().find { it.id == id }
             // A few seconds of slack: an alarm delivered right on time is not taken for an early one.
-            return ReminderSettings(context).followUp.value && Reminders.followUpStep(f, stored, schedule, store.pending(), ZonedDateTime.now().plusSeconds(30)).show
+            val step = schedule?.let { Reminders.followUpStep(f, stored, it, store.pending(), ZonedDateTime.now().plusSeconds(30)) }
+            // Delivered early (the clock was set back): kept, and set again for its time.
+            step?.armAt?.let { at -> set(at.toEpochMilli(), followUpIntent(id, occurrence)); return false }
+            store.setAlarm(Reminders.withoutFollowUp(stored, occurrence))
+            return ReminderSettings(context).followUp.value && step?.show == true
         }
     }
 

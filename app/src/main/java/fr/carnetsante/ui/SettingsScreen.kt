@@ -149,8 +149,8 @@ import androidx.compose.ui.semantics.semantics
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 4.dp))
                 RowDivider()
                 ListRow("Relancer une prise sans réponse", strong = false, leading = { SettingIcon(Icons.Outlined.NotificationsActive) },
-                    supporting = "Une seule fois, ${Reminders.FOLLOW_UP_MINUTES / 60} h après le rappel", onClick = { vm.reminderSettings.setFollowUp(!followUp) }, chevron = false,
-                    trailing = { Switch(followUp, onCheckedChange = vm.reminderSettings::setFollowUp) })
+                    supporting = "Une seule fois, ${Reminders.FOLLOW_UP_MINUTES / 60} h après le rappel", onClick = { vm.setFollowUp(!followUp) }, chevron = false,
+                    trailing = { Switch(followUp, onCheckedChange = vm::setFollowUp) })
                 RowDivider()
                 ListRow("Rendez-vous", strong = false, leading = { SettingIcon(Icons.Outlined.Event) },
                     supporting = AppointmentReminders.planned(appointmentSettings), onClick = { appointmentReminders = true })

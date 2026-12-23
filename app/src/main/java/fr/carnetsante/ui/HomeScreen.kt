@@ -160,8 +160,11 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
     val notificationsOn = ui.reminderAccess.notifications
     // Alerts and tiles change with the day; the doses, the moods and the night with the minute.
     val today = now.toLocalDate()
-    val alerts = remember(ui.snapshot, ui.selectedProfile, today, backup, notificationsOn, ui.shares.keys, ui.demo) {
-        HomeData.alerts(ui.snapshot, ui.selectedProfile, today, zone, notificationsOn, BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { it.id !in ui.shares } && !ui.demo))
+    // Rule 54: just after midnight, a late dose of yesterday joins « À surveiller » only once it is « Sans réponse ».
+    val early = if (now.hour < Reminders.LATE_HOURS + 1) now else null
+    val alerts = remember(ui.snapshot, ui.selectedProfile, today, backup, notificationsOn, ui.shares.keys, ui.demo, early) {
+        HomeData.alerts(ui.snapshot, ui.selectedProfile, today, zone, notificationsOn, BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { it.id !in ui.shares } && !ui.demo),
+            early ?: today.atStartOfDay(zone).plusHours(Reminders.LATE_HOURS))
     }
     val tiles = remember(ui.snapshot, ui.selectedProfile, today) { HomeData.tiles(ui.snapshot, ui.selectedProfile, today, zone) }
     // The note saved by the last face, once the vault has it (a replacing face revises it under the same id).
