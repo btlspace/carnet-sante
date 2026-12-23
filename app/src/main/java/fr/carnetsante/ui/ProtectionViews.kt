@@ -206,7 +206,9 @@ private fun names(list: List<String>): String = when (list.size) {
             vm.message("Clé de secours enregistrée en PDF.")
         }
     }
-    FullScreenDialog("Clé de secours", onDone, secure = true, confirmLeave = false) {
+    // Leaving the page empties the clipboard if it still holds the code (review B30), as « Terminé » does.
+    val close = { k?.let { RecoveryPaper.clear(context, it) }; onDone() }
+    FullScreenDialog("Clé de secours", close, secure = true, confirmLeave = false) {
         if (k == null) {
             if (none) Notice("Aucun profil protégé ne peut être lu pour l'instant : rouvrez le carnet, puis réessayez.", error = true)
             else Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -235,7 +237,7 @@ private fun names(list: List<String>): String = when (list.size) {
             Checkbox(checked = stored, onCheckedChange = { stored = it })
             Text("J'ai rangé ma clé de secours", style = MaterialTheme.typography.bodyLarge)
         }
-        SharePrimaryButton("Terminé", enabled = stored) { vm.recoverySaved(k); onDone() }
+        SharePrimaryButton("Terminé", enabled = stored) { vm.recoverySaved(k); close() }
     }
 }
 

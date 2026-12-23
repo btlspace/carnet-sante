@@ -538,8 +538,9 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
     // Rule 40: one timer at a time; while one runs (or a real one, from the demo), the row is not offered.
     val free = remember(running, ui.demo, profiles) { timers.free(context, ui.demo, profiles) }
     val chrono: ((String, Map<String, String>, String) -> Unit)? = if (prior == null && free) { content, draft, note ->
-        if (timers.start(context, owner, ui.demo, NursingTimer.BOTTLE, profiles, content)) {
-            // What was typed stays in memory only (never in the preferences), for the form that ends the timer.
+        // The volumes are kept with the timer too (numbers only, review B31): they come back if Android closes the app meanwhile.
+        if (timers.start(context, owner, ui.demo, NursingTimer.BOTTLE, profiles, content, timers.bottleVolumes(draft))) {
+            // The milk name and the note stay in memory only (never in the preferences), for the form that ends the timer.
             timers.current(context)?.let { timers.bottleDraft = fr.carnetsante.nursing.BottleDraft(it.timer.startedAt, draft, note) }
             onClose()
             // Outside Accueil, the timer is not opened over the page: it waits on Accueil and in the notification.

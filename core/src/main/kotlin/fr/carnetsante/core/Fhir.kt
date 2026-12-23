@@ -92,11 +92,11 @@ object Fhir {
         val binaries = mutableMapOf<String, ByteArray>()
         resources.filterValues { it.text("resourceType") == "Binary" }.forEach { (key, r) ->
             if (becomesDocument(r)) {
-                val bytes = Base64.getDecoder().decode(r.text("data")); checkPdf(bytes); binaries[key] = bytes
+                val bytes = pdfData(r.text("data"), key); checkPdf(bytes); binaries[key] = bytes
                 aliases.filterValues { it == key }.keys.forEach { binaries[it] = bytes }
             }
         }
-        val processed = resources.map { (key, original) ->
+        val processed = resources.mapNotNull { (key, original) ->
             var r = original
             if (r.text("resourceType") !in known) warnings += "${r.text("resourceType")} : conservé sans interprétation."
             if (r.text("resourceType") == "DocumentReference") {
@@ -104,7 +104,7 @@ object Fhir {
                     val item = c.jsonObject; val attachment = item.obj("attachment")
                     val data = attachment.text("data")
                     if (data.isNotEmpty() && attachment.text("contentType") == "application/pdf") {
-                        val bytes = Base64.getDecoder().decode(data); checkPdf(bytes)
+                        val bytes = pdfData(data, key); checkPdf(bytes)
                         val binaryKey = "$key/attachment-$index"; binaries[binaryKey] = bytes
                         JsonObject(item + ("attachment" to JsonObject((attachment - "data") + ("url" to JsonPrimitive(binaryKey)))))
                     } else {
@@ -118,7 +118,7 @@ object Fhir {
                 val forms = r.array("presentedForm").mapIndexed { index, f ->
                     val attachment = f.jsonObject; val data = attachment.text("data")
                     if (data.isNotEmpty() && attachment.text("contentType") == "application/pdf") {
-                        val bytes = Base64.getDecoder().decode(data); checkPdf(bytes)
+                        val bytes = pdfData(data, key); checkPdf(bytes)
                         val binaryKey = "$key/presented-form-$index"; binaries[binaryKey] = bytes
                         JsonObject((attachment - "data") + ("url" to JsonPrimitive(binaryKey)))
                     } else attachment
@@ -126,6 +126,12 @@ object Fhir {
                 r = JsonObject(r + ("presentedForm" to JsonArray(forms)))
             }
             val patient = owners.getValue(key).singleOrNull() ?: linkOwners[key]?.singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
+            // A dossier (List) naming no patient of a file of several is left out, the rest imported (review B29): it lists
+            // nothing of anyone's, or records of several, and has no profile to go to.
+            if (patient.isEmpty() && r.text("resourceType") == "List") {
+                warnings += "Dossier « ${r.text("title").ifBlank { key }} » sans patient : non importé."
+                return@mapNotNull null
+            }
             require(patient.isNotEmpty() || r.text("resourceType") in shared || r.text("resourceType") == "Binary") { "Patient indéterminé pour $key dans ce dossier multipatient." }
             ImportResource(key, rewrite(r) { aliases[it] ?: it }, patient)
         }
@@ -178,10 +184,13 @@ object Fhir {
             if (pdfs.isEmpty() || pdfs.any { it.text("url") !in preview.binaries }) return@forEach
             carried[target.key] = carried[target.key].orEmpty() + pdfs; absorbed += item.key
         }
+        // Each PDF of the file is hashed once (review B32), however many records and profiles it is stored for.
+        val hashes = HashMap<String, String>()
+        fun hashOf(url: String): String? = hashes[url] ?: preview.binaries[url]?.let { Crypto.sha256(it) }?.also { hashes[url] = it }
         // A PDF already stored in this profile (same content) is reused, never stored twice.
         fun stored(a: JsonObject, profile: String): String? {
             val bytes = preview.binaries[a.text("url")] ?: return null
-            val hash = Crypto.sha256(bytes)
+            val hash = hashOf(a.text("url"))!!
             val existing = documents.find { it.profileId == profile && it.sha256 == hash && it.paper.isEmpty() }
             return (existing ?: Document(profileId = profile, name = a.text("title").ifBlank { "Document.pdf" }, sha256 = hash, size = bytes.size.toLong()).also { documents += it }).id
         }
@@ -206,7 +215,7 @@ object Fhir {
                     // The record is unchanged, but the file may carry PDFs added to it since: those it lacks (by content)
                     // are attached, none is removed, and the record counts as revised only when one is added.
                     val held = documents.filter { it.id in prior.attachmentIds }.map { it.sha256 }.toSet()
-                    val added = carriedFor(item.key, profile).filter { a -> preview.binaries[a.text("url")]?.let { Crypto.sha256(it) !in held } == true }
+                    val added = carriedFor(item.key, profile).filter { a -> hashOf(a.text("url"))?.let { it !in held } == true }
                         .mapNotNull { stored(it, profile) }.filterNot { it in prior.attachmentIds }.distinct()
                     if (added.isNotEmpty()) entries[entries.indexOfFirst { it.id == prior.id }] = prior.copy(attachmentIds = prior.attachmentIds + added, version = prior.version + 1)
                 }
@@ -252,10 +261,10 @@ object Fhir {
         }
         return state.copy(entries = entries, documents = documents, dossiers = dossiers, links = links.distinct()).validate()
     }
-    fun export(state: Snapshot, selection: Selection, pdfs: Map<String, ByteArray> = emptyMap()): JsonObject =
-        export(state, selection) { id -> Base64.getEncoder().encodeToString(pdfs[id] ?: throw IllegalArgumentException("PDF manquant pour l'export : $id")) }
+    fun export(state: Snapshot, selection: Selection, pdfs: Map<String, ByteArray> = emptyMap(), now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): JsonObject =
+        export(state, selection, now) { id -> Base64.getEncoder().encodeToString(pdfs[id] ?: throw IllegalArgumentException("PDF manquant pour l'export : $id")) }
     /** [export] with the `data` of each Binary given by [data] (from the document id): [Exports.writeFhir] puts a marker there. */
-    internal fun export(state: Snapshot, selection: Selection, data: (String) -> String): JsonObject {
+    internal fun export(state: Snapshot, selection: Selection, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(), data: (String) -> String): JsonObject {
         state.validate()
         val profile = state.profiles.single { it.id == selection.profileId }
         val (selected, aliases) = closure(state, selection)
@@ -292,6 +301,10 @@ object Fhir {
             val type = r.text("resourceType")
             val patientField = if (type in setOf("AllergyIntolerance", "Immunization", "FamilyMemberHistory")) "patient" else "subject"
             if (type in setOf("Observation", "Condition", "FamilyMemberHistory", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "MedicationAdministration", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "List", "Basic")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
+            // An appointment saved « planned » has passed since: the file says « finished », as the app shows it (review B28).
+            // One still to book stays planned, whatever the day it was noted.
+            if (type == "Encounter" && r.text("status") == "planned" && Appointments.booking(r).first != Appointments.TO_BOOK)
+                r = JsonObject(r + ("status" to JsonPrimitive(Appointments.status(e.date, now))))
             if (type == "DocumentReference" && e.attachmentIds.isNotEmpty()) {
                 val represented = mutableSetOf<String>()
                 val content = e.resource.array("content").map { original ->
@@ -567,6 +580,16 @@ object Fhir {
         "DocumentReference" -> r.obj("type").text("text").let { text -> if (text == "Vaccinations") Category.VACCINE else Category.entries.find { it.label == text } } ?: Category.DOCUMENT
         else -> Category.OTHER
     }
+}
+
+/**
+ * The bytes of a PDF's base64 [data] in resource [key]: blanks and line breaks, which FHIR allows in base64Binary, are
+ * skipped (review B27); anything else unreadable is said in French, naming the resource.
+ */
+internal fun pdfData(data: String, key: String): ByteArray = try {
+    java.util.Base64.getDecoder().decode(data.filterNot { it.isWhitespace() })
+} catch (e: IllegalArgumentException) {
+    throw IllegalArgumentException("Le PDF de $key est illisible : son contenu (base64) est abîmé.")
 }
 
 fun checkPdf(bytes: ByteArray) {

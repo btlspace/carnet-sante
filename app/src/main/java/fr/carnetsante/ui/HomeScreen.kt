@@ -656,7 +656,7 @@ private fun finishNursing(context: android.content.Context, zone: ZoneId): Finis
 
 /** A timed bottle's form: what was typed before its timer started (kept in memory), then the timer's content and times. */
 private fun bottleFinishing(r: fr.carnetsante.nursing.RunningNursing, details: Map<String, String>, zone: ZoneId): Finishing {
-    val draft = fr.carnetsante.nursing.NursingTimers.bottleDraftOf(r.timer.startedAt)
+    val draft = fr.carnetsante.nursing.NursingTimers.bottleDraftOf(r.timer.startedAt, r)
     return Finishing(draft?.details.orEmpty() + details, r.timer.start(zone), r.timer.startedAt, draft?.note.orEmpty())
 }
 

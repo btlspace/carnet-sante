@@ -26,16 +26,19 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * A breastfeeding or a bottle being timed: its [timer], the profile it is for (an id, never a name), whether it was started in
  * the demo carnet, [finishedAt], when « Terminer » stopped it (from the notification, before the unlock), and for a bottle its
- * [content] (a tile of the form: « breast-milk », « formula », « water », « other »; never a milk's name).
+ * [content] (a tile of the form: « breast-milk », « formula », « water », « other »; never a milk's name) and the [volumes] typed
+ * before its timer started ([BabyLog.VOLUME], [BabyLog.PREPARED]: numbers of millilitres, nothing that names anyone).
  */
-data class RunningNursing(val timer: NursingTimer, val profileId: String, val demo: Boolean, val finishedAt: Long? = null, val content: String? = null) {
+data class RunningNursing(val timer: NursingTimer, val profileId: String, val demo: Boolean, val finishedAt: Long? = null, val content: String? = null,
+    val volumes: Map<String, String> = emptyMap()) {
     /** When the breastfeeding ends: when « Terminer » was touched, else [now]. */
     fun endAt(now: Long): Long = finishedAt ?: now
 }
 
 /**
  * What was typed in a bottle's form before its timer started ([details]: volume, prepared volume, milk name; and the [note]),
- * for the timer that started at [startedAt]. Kept in memory only, never written outside the vault: lost if the app is closed.
+ * for the timer that started at [startedAt]. Kept in memory only, never written outside the vault: if Android closes the app,
+ * the volumes come back from the timer ([RunningNursing.volumes]), the milk name and the note are lost (review B31).
  */
 data class BottleDraft(val startedAt: Long, val details: Map<String, String>, val note: String)
 
@@ -51,13 +54,21 @@ object NursingTimers {
     private const val DEMO = "demo"
     private const val FINISHED = "finished"
     private const val CONTENT = "content"
+    private const val VOLUME = "volume"
+    private const val PREPARED = "prepared"
+    /** The [RunningNursing.volumes] keys written with the timer, and their pref key. */
+    private val volumeKeys = mapOf(BabyLog.VOLUME to VOLUME, BabyLog.PREPARED to PREPARED)
     private const val TOKEN_PREFS = "nursing_token"
     private const val TOKEN = "token"
     private val mutable = MutableStateFlow<RunningNursing?>(null)
     /** The form typed before the bottle timer started; read with [bottleDraftOf]. */
     @Volatile var bottleDraft: BottleDraft? = null
-    /** The draft of the timer started at [startedAt], if it is still in memory. */
-    fun bottleDraftOf(startedAt: Long): BottleDraft? = bottleDraft?.takeIf { it.startedAt == startedAt }
+    /**
+     * The draft of the timer started at [startedAt]: the one in memory, or after Android closed the app, the volumes kept with
+     * the timer ([running], when it is that timer).
+     */
+    fun bottleDraftOf(startedAt: Long, running: RunningNursing? = null): BottleDraft? = bottleDraft?.takeIf { it.startedAt == startedAt }
+        ?: running?.takeIf { it.timer.startedAt == startedAt && it.volumes.isNotEmpty() }?.let { BottleDraft(startedAt, it.volumes, "") }
     private var loaded = false
 
     /** The timer, read once from the preferences, then kept up to date by every change here. */
@@ -67,7 +78,8 @@ object NursingTimers {
     @Synchronized private fun load(context: Context) {
         if (loaded) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        mutable.value = prefs.getString(TIMER, null)?.let(NursingTimer::decode)?.let { RunningNursing(it, prefs.getString(PROFILE, "").orEmpty(), prefs.getBoolean(DEMO, false), prefs.getLong(FINISHED, 0L).takeIf { t -> t > 0 }, prefs.getString(CONTENT, null)) }
+        mutable.value = prefs.getString(TIMER, null)?.let(NursingTimer::decode)?.let { RunningNursing(it, prefs.getString(PROFILE, "").orEmpty(), prefs.getBoolean(DEMO, false), prefs.getLong(FINISHED, 0L).takeIf { t -> t > 0 }, prefs.getString(CONTENT, null),
+            volumeKeys.mapNotNull { (key, pref) -> prefs.getString(pref, null)?.let { key to it } }.toMap()) }
         loaded = true
     }
 
@@ -76,7 +88,8 @@ object NursingTimers {
         if (running == null) prefs.edit().clear().apply()
         else prefs.edit().putString(TIMER, running.timer.encode()).putString(PROFILE, running.profileId).putBoolean(DEMO, running.demo)
             .apply { if (running.finishedAt != null) putLong(FINISHED, running.finishedAt) else remove(FINISHED) }
-            .apply { if (running.content != null) putString(CONTENT, running.content) else remove(CONTENT) }.apply()
+            .apply { if (running.content != null) putString(CONTENT, running.content) else remove(CONTENT) }
+            .apply { volumeKeys.forEach { (key, pref) -> running.volumes[key]?.let { putString(pref, it) } ?: remove(pref) } }.apply()
         loaded = true
         mutable.value = running
         NursingNotification.update(context, running)
@@ -97,11 +110,17 @@ object NursingTimers {
      * real carnet (and is dropped anyway on leaving the demo); a real one is never replaced from the demo. One of this carnet whose
      * profile is no longer among [profiles] (deleted, or a restored backup) is an orphan nobody can finish: it gives way too.
      */
-    fun start(context: Context, profileId: String, demo: Boolean, side: String, profiles: Set<String>, content: String? = null): Boolean {
+    fun start(context: Context, profileId: String, demo: Boolean, side: String, profiles: Set<String>, content: String? = null, volumes: Map<String, String> = emptyMap()): Boolean {
         if (!free(context, demo, profiles)) return false
-        write(context, RunningNursing(NursingTimer.begin(side, System.currentTimeMillis()), profileId, demo, content = content.takeIf { side == NursingTimer.BOTTLE }))
+        val bottle = side == NursingTimer.BOTTLE
+        write(context, RunningNursing(NursingTimer.begin(side, System.currentTimeMillis()), profileId, demo, content = content.takeIf { bottle },
+            volumes = if (bottle) bottleVolumes(volumes) else emptyMap()))
         return true
     }
+    /** The volumes of a bottle's form that may be kept with its timer: [BabyLog.VOLUME] and [BabyLog.PREPARED], whole millilitres. */
+    fun bottleVolumes(details: Map<String, String>): Map<String, String> = details.filterKeys { it in volumeKeys }
+        .filterValues { v -> v.toIntOrNull()?.let { it in 1..BabyLog.MAX_VOLUME_ML } == true }
+
     /** « Terminer »: the timer stops now and keeps this end time until the meal is saved (or the timer started again). */
     fun finish(context: Context) {
         val running = current(context) ?: return

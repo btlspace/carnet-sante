@@ -83,10 +83,10 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     suspend fun import(preview: ImportPreview, mappings: Map<String, String>, replace: Boolean, newProfiles: List<Profile> = emptyList()) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database)
         val next = Fhir.apply(mutableState.value.copy(profiles = mutableState.value.profiles + newProfiles), preview, mappings, replace)
-        next.documents.filter { d -> mutableState.value.documents.none { it.id == d.id } }.forEach { d ->
-            val bytes = preview.binaries.values.first { Crypto.sha256(it) == d.sha256 }
-            writeDocument(d.id, bytes)
-        }
+        val added = next.documents.filter { d -> mutableState.value.documents.none { it.id == d.id } }
+        // Each PDF of the file is hashed once, not once per document stored (review B32); aliases share one array.
+        val byHash = if (added.isEmpty()) emptyMap() else preview.binaries.values.distinct().associateBy { Crypto.sha256(it) }
+        added.forEach { d -> writeDocument(d.id, byHash.getValue(d.sha256)) }
         commit(db, mutableState.value, next); cleanOrphans()
     } }
     suspend fun addPdf(profileId: String, input: ClinicalInput, filename: String, bytes: ByteArray) = withContext(Dispatchers.IO) { mutex.withLock {
