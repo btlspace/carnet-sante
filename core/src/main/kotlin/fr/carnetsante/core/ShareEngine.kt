@@ -10,7 +10,7 @@ interface ShareTransport {
     fun list(prefix: String): List<String>
     /**
      * The store's clock as its last answer gave it (the HTTP `Date` header), with this phone's clock at that moment; null when the
-     * store gives none (a phone folder). Read by [ShareLocal.clockOffset] so that this phone stamps its edits on the store's time.
+     * store gives none (a phone folder). Read by [ShareLocal.learnClock] so that this phone stamps its edits on the store's time.
      */
     fun serverClock(): ServerClock? = null
 }

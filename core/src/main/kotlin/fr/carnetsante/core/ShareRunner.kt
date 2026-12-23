@@ -139,7 +139,8 @@ class ShareRunner(
         // One answer of the store first: the first stamps of the space are already on its time (a phone set ahead would otherwise
         // make its first stamps win over the others' edits until the time catches up).
         transport.list("")
-        val offset = ShareLocal.clockOffset(transport.serverClock(), 0)
+        val learnt = ShareLocal.learnClock(ShareStatus(), transport.serverClock(), now())
+        val offset = ShareLocal.clockOffset(learnt, now())
         repeat(ATTEMPTS) {
             val state = vault.snapshot()
             require(state.profiles.any { it.id == profileId }) { NO_PROFILE }
@@ -147,8 +148,7 @@ class ShareRunner(
             val clock = ShareLocal.clock(device, null, offset, now)
             val meta = engine.start(state, profileId, device, clock, space) { vault.readDocument(it) }.copy(devices = mapOf(device to deviceName))
             transport.put(NAMES + device, name, overwrite = true)
-            val share = ShareState(meta, encodeKey(key), target, ShareStatus(lastCheckpoint = now(), namePublished = true, checkedPieces = engine.checked.toSet(),
-                clockOffset = offset))
+            val share = ShareState(meta, encodeKey(key), target, learnt.copy(lastCheckpoint = now(), namePublished = true, checkedPieces = engine.checked.toSet()))
             if (vault.commit(state, null, state, emptyMap(), share)) return share
         }
         throw IllegalStateException(CHANGED)
@@ -174,7 +174,8 @@ class ShareRunner(
         // `create` always writes a checkpoint: without one this is not the share's store, or not yet.
         require(transport.get(CHECKPOINT) != null) { NOTHING_THERE }
         val engine = ShareEngine(transport, key)
-        val offset = ShareLocal.clockOffset(transport.serverClock(), 0)
+        val learnt = ShareLocal.learnClock(ShareStatus(), transport.serverClock(), now())
+        val offset = ShareLocal.clockOffset(learnt, now())
         repeat(ATTEMPTS) {
             val state = vault.snapshot()
             require(state.profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
@@ -183,8 +184,8 @@ class ShareRunner(
             val pulled = engine.join(state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
             val meta = pulled.result.meta.let { it.copy(devices = it.devices + (device to deviceName)) }
             transport.put(NAMES + device, name, overwrite = true)
-            val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
-                clockAhead = clockAhead(meta, offset), checkedPieces = engine.checked.toSet(), clockOffset = offset)
+            val status = learnt.copy(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
+                clockAhead = clockAhead(meta, offset), checkedPieces = engine.checked.toSet())
             val share = ShareState(meta, encodeKey(key), target, status)
             if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) { changed(invite.profileId); return share }
         }
@@ -230,7 +231,8 @@ class ShareRunner(
         val listed = transport.list(NAMES)
         if (published && NAMES + own.device !in listed) throw IOException(FOLDER_GONE)
         // The store's time, read from its first answer: what this sync stamps, and every local edit until the next sync, uses it.
-        val offset = ShareLocal.clockOffset(transport.serverClock(), first.share.status.clockOffset)
+        val learnt = ShareLocal.learnClock(first.share.status, transport.serverClock(), now())
+        val offset = ShareLocal.clockOffset(learnt, now())
         push(profileId, engine, first)
 
         if (!published) {
@@ -247,7 +249,8 @@ class ShareRunner(
             val merged = pulled.result.meta
             // The store's names win for the other devices (a rename there reaches this phone); this phone's own name stays local.
             val meta = merged.copy(devices = merged.devices + names.filterKeys { it != merged.device })
-            val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta, offset), namePublished = published, clockOffset = offset)
+            val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta, offset), namePublished = published,
+                serverTime = learnt.serverTime, serverBoot = learnt.serverBoot, serverElapsed = learnt.serverElapsed)
             if (!vault.commit(view.state, share.meta, pulled.result.state, pulled.pieces, share.copy(meta = meta, status = status))) return@repeat
             if (pulled.result.state != view.state) changed(profileId)
             ShareNews.between(share.meta, meta).takeUnless { it.isEmpty }?.let { news -> runCatching { received(profileId, news) } }

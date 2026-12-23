@@ -66,12 +66,16 @@ data class ShareStatus(
     val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
     val offline: Boolean = false, val checkedPieces: Set<String> = emptySet(),
     /**
-     * How far the store's clock is from this phone's (milliseconds, store minus phone), learnt at each sync from the store's answers
-     * ([ShareLocal.clockOffset]): this phone stamps its edits on the store's time, so that a phone set to the wrong time does not
-     * order its edits before or after the others' by that error. 0 while unknown or small.
+     * The store's time ([serverTime], epoch ms) last read at a sync, tied to this phone's uptime at that moment ([serverBoot],
+     * [serverElapsed]; 0: never read). This phone stamps its edits on the store's time carried forward by its uptime
+     * ([ShareLocal.clockOffset]), so that a phone set to the wrong time, or whose time is changed between two syncs, does not
+     * order its edits before or after the others' by that error.
      */
-    val clockOffset: Long = 0,
+    val serverTime: Long = 0, val serverBoot: Long = 0, val serverElapsed: Long = 0,
 )
+
+/** A reading of the phone's uptime: which start of the phone [boot] and the milliseconds since it [elapsed], deep sleep included. */
+data class Uptime(val boot: Long, val elapsed: Long)
 
 /** The local state of one shared profile, stored in the vault's `share` table and never in backups or exports. */
 @Serializable
@@ -157,7 +161,7 @@ object ShareLocal {
 
     /**
      * The clock of [meta]'s device, resumed from its saved stamp, on the store's time: this phone's clock moved by [offset]
-     * ([ShareStatus.clockOffset]).
+     * ([clockOffset]).
      */
     fun clock(meta: ShareMeta, offset: Long = 0, now: () -> Long = System::currentTimeMillis): ShareClock =
         clock(meta.device, meta.clock.takeIf { it.isNotEmpty() }?.let(Hlc::parse), offset, now)
@@ -171,17 +175,35 @@ object ShareLocal {
     /** A store time before this (2025-01-01) is not a time: its clock is not set, the phone's own is kept. */
     private const val SERVER_EPOCH = 1_735_689_600_000L
 
+    /** The phone's uptime: set by the app at start (Android: boot count and `SystemClock.elapsedRealtime`); this JVM's otherwise. */
+    @Volatile var uptime: () -> Uptime = { Uptime(JVM_BOOT, System.nanoTime() / 1_000_000) }
+    private val JVM_BOOT = System.currentTimeMillis()
+
     /**
-     * The offset to stamp with ([ShareStatus.clockOffset]) after the store answered [reading]: store minus phone when the gap
-     * reaches [CLOCK_DRIFT], else 0. Without a reading (a phone folder) or with an unset store clock, the [previous] offset stays.
+     * [status] with the store's time of [reading] (its last answer, read at [wall] on this phone's clock) tied to the uptime [up].
+     * Unchanged without a reading (a phone folder) or with an unset store clock: what was learnt before still holds until the
+     * phone restarts.
+     */
+    fun learnClock(status: ShareStatus, reading: ServerClock?, wall: Long, up: Uptime = uptime()): ShareStatus {
+        if (reading == null || reading.server < SERVER_EPOCH) return status
+        // The store's time now: its answer plus the few milliseconds since, on this phone's clock.
+        val server = reading.server + (wall - reading.local).coerceIn(0, CLOCK_DRIFT)
+        return status.copy(serverTime = server, serverBoot = up.boot, serverElapsed = up.elapsed.coerceAtLeast(1))
+    }
+
+    /**
+     * The offset to stamp with at [wall] (this phone's clock) and uptime [up]: the store's time learnt in [status] carried forward
+     * by the uptime, minus [wall], when that gap reaches [CLOCK_DRIFT]; else 0. The uptime does not move when the phone's time is
+     * changed, so a time corrected (or broken) between two syncs is still corrected. 0 when nothing was learnt or the phone
+     * restarted since (its uptime started again: the phone's own clock until the next sync).
      *
      * Received stamps are never bounded or moved: every phone must order the same ops the same way. A phone set to the wrong
      * time is corrected where its stamps are made instead, from its first answer of the store; the hybrid clock never goes back,
      * so stamps it made ahead before that keep their place until the time catches up.
      */
-    fun clockOffset(reading: ServerClock?, previous: Long): Long {
-        if (reading == null || reading.server < SERVER_EPOCH) return previous
-        val gap = reading.server - reading.local
+    fun clockOffset(status: ShareStatus, wall: Long, up: Uptime = uptime()): Long {
+        if (status.serverElapsed <= 0 || up.boot != status.serverBoot || up.elapsed < status.serverElapsed) return 0
+        val gap = status.serverTime + (up.elapsed - status.serverElapsed) - wall
         return if (kotlin.math.abs(gap) < CLOCK_DRIFT) 0 else gap
     }
 
@@ -200,7 +222,7 @@ object ShareLocal {
         for ((id, share) in shares) {
             if (id !in alive) continue
             val meta = try {
-                ShareDiff.record(old, next, share.meta, clock(share.meta, offset = share.status.clockOffset))
+                ShareDiff.record(old, next, share.meta, clock(share.meta, offset = clockOffset(share.status, System.currentTimeMillis())))
             } catch (e: Exception) {
                 if (failed == null) throw e
                 failed += id

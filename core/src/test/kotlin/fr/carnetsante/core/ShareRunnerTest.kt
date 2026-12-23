@@ -158,21 +158,23 @@ class ShareRunnerTest {
         val a = vaultA(); val b = vaultB()
         var behind = false
         val clocked = object : ShareTransport by store {
-            override fun serverClock(): ServerClock? = System.currentTimeMillis().let { ServerClock(it, if (behind) it - day else it) }
+            // The store's time against this phone's clock (the system clock here): a day ahead of it once the phone runs behind.
+            override fun serverClock(): ServerClock? = System.currentTimeMillis().let { ServerClock(if (behind) it + day else it, it) }
         }
         val ra = ShareRunner(a, { _, _ -> clocked }); val rb = ShareRunner(b, { _, _ -> clocked })
         val shareA = ra.create("a", own, "Téléphone de Léa")
         rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
-        assertEquals(0, b.shares.getValue("a").status.clockOffset)
+        fun offset() = ShareLocal.clockOffset(b.shares.getValue("a").status, System.currentTimeMillis())
+        assertEquals(0, offset())
         behind = true
         rb.sync("a")
-        assertEquals(day, b.shares.getValue("a").status.clockOffset)
+        assertTrue(kotlin.math.abs(offset() - day) < 5_000, "${offset()}")
         // Its own error is not blamed on the other phone.
         assertFalse(b.shares.getValue("a").status.clockAhead)
         // A phone folder gives no reading: the offset learnt stays.
         val folder = ShareRunner(b, { _, _ -> store })
         folder.sync("a")
-        assertEquals(day, b.shares.getValue("a").status.clockOffset)
+        assertTrue(kotlin.math.abs(offset() - day) < 5_000, "${offset()}")
         // B's next edit is stamped on the store's time, not a day behind.
         val before = System.currentTimeMillis()
         b.add("e9")
