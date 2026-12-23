@@ -121,10 +121,10 @@ object ShareLabels {
         val error = status?.error.orEmpty()
         val ended = status?.ended
         return when {
-            // Rule 60: paused by the restore of a file, until « Reprendre ».
-            status?.restored != null -> Fresh.PAUSED to "Partage en pause"
             // Rule 55: a share closed by a removal waits for the new QR code (or for the user's choice, on the phone removed).
             ended != null -> Fresh.WAITING to (if (ended.removed) "Retiré du partage" else "Partage en attente")
+            // Rule 60: paused by the restore of a file, until « Reprendre ».
+            status?.restored != null -> Fresh.PAUSED to "Partage en pause"
             syncing -> Fresh.SYNCING to "Synchronisation…"
             error.isNotEmpty() && status?.offline == true -> Fresh.OFFLINE to (if (last > 0) "Hors ligne · à jour ${ago(last, now, zone)}" else "Hors ligne")
             error.isNotEmpty() -> Fresh.FAILED to (if (last > 0) "À vérifier · à jour ${ago(last, now, zone)}" else "À vérifier")

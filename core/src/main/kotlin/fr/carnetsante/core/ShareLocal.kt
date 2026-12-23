@@ -307,8 +307,8 @@ object ShareLocal {
      * A profile already on this phone, without share, attached to a share it joins (rule 60, board RetrouverCarnetDejaIci; « Rejoindre
      * de nouveau » of rule 55 after « Quitter »): [joined] is the profile as the space holds it. The rows of [local] the space never
      * saw (neither stamped nor deleted there) come along, recorded as creates for the others; every row the space knows takes its
-     * version there, the newer one. Nothing of [local] is deleted: a row the vault refuses beside the space's ones stays out of the
-     * merge only (the others still come).
+     * version there (this copy has no stamps to compare: the space, kept up to date, is taken as the newer one). Rows of [local] are
+     * not deleted by the attach itself: a row the vault refuses beside the space's ones only stays out of the merge.
      */
     fun withLocalRows(local: Snapshot, joined: ShareResult, clock: ShareClock): ShareResult {
         val profileId = joined.meta.profileId

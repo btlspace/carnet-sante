@@ -165,12 +165,13 @@ abstract class VaultDatabase : RoomDatabase() {
     }
     /**
      * [write] of a restored [state] into this new vault, and in the same transaction its Health Connect records marked as imported by
-     * this phone ([SyncPolicy.ownImports]; a restored vault holds no share, so all of them): a backup never carries those marks, and
-     * without them the sweep would never deactivate a restored record deleted from Health Connect since.
+     * this phone ([SyncPolicy.ownImports]: all of them but those of the profiles in [shared], whose shares a restore keeps paused
+     * (rule 60): their records may come from another phone): a backup never carries those marks, and without them the sweep would
+     * never deactivate a restored record deleted from Health Connect since.
      */
-    suspend fun writeRestored(state: Snapshot) = withTransaction {
+    suspend fun writeRestored(state: Snapshot, shared: Set<String> = emptySet()) = withTransaction {
         write(state)
-        val imported = SyncPolicy.ownImports(state, emptySet()).map { (profileId, sourceKey) -> HealthImportedRow(profileId, sourceKey) }
+        val imported = SyncPolicy.ownImports(state, shared).map { (profileId, sourceKey) -> HealthImportedRow(profileId, sourceKey) }
         if (imported.isNotEmpty()) dao().addHealthImported(imported)
     }
     /**

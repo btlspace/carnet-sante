@@ -178,8 +178,10 @@ class ShareRunner(
             own
         } else invite.link?.let { ShareNextcloud.linkTarget(invite.transport, it) } ?: null
         // A profile whose share was closed by a removal (rule 55) joins the new space with what it holds.
-        if (vault.snapshot().profiles.any { it.id == invite.profileId } && vault.view(invite.profileId)?.share?.status?.ended != null)
-            return rejoin(invite, target)
+        // Also one a restore paused meanwhile, its profile not in the file included (rule 60).
+        vault.view(invite.profileId)?.share?.status?.takeIf { it.ended != null }?.let { status ->
+            if (status.restored?.absent == true || vault.snapshot().profiles.any { it.id == invite.profileId }) return rejoin(invite, target)
+        }
         // Rule 60: a share a restore paused, scanned again, is resumed (same space) rather than joined twice.
         vault.view(invite.profileId)?.share?.let { paused ->
             require(paused.status.restored != null && paused.meta.space == invite.space) { if (paused.status.restored != null) PAUSED_OTHER else ALREADY_SHARED }
@@ -326,9 +328,11 @@ class ShareRunner(
         val transport = transportFor(start.target, start.meta.space)
         val engine = ShareEngine(transport, key, now = now)
         val root = transport.list("")
+        // Closed meanwhile by a removal (rule 55): « Partage en attente ». The pause stays recorded (the vault holds the file's
+        // state, not what the meta stamps) until the new invitation is joined ([rejoin] then sends only what was noted).
         if (ShareEngine.NOTICE in root) engine.notice(start.meta.space)?.let { notice ->
             val ended = ShareEnded(removed = start.meta.device in notice.removed, by = notice.name, at = notice.at)
-            vault.updateShare(profileId) { it.copy(status = it.status.copy(ended = ended, restored = null, error = "", offline = false)) }
+            vault.updateShare(profileId) { it.copy(status = it.status.copy(ended = ended, error = "", offline = false)) }
             return view(profileId).share
         }
         if (!ShareEngine.hasState(root)) throw IOException(FOLDER_GONE)
@@ -341,6 +345,8 @@ class ShareRunner(
             val clock = ShareLocal.clock(local, offset, now)
             val reloaded = engine.reload(view.state, local.space, profileId, device, clock, vault::stagePiece, vault::hasPiece)
             val pulled = reloaded.pulled
+            // This phone's own sends must all be read: a later pull skips its journal, what was missed would never come back.
+            if (pulled.unreadable.any { it == ShareEngine.JOURNAL + device || it.startsWith(ShareEngine.PACKETS + device + "/") }) throw IOException(ShareEngine.OWN_JOURNAL)
             val changes = local.pending
             val merged = if (changes.isEmpty()) pulled.result else ShareMerge.apply(pulled.result.state, pulled.result.meta, changes, clock)
             val joined = merged.meta
@@ -370,6 +376,9 @@ class ShareRunner(
     private fun rejoin(invite: ShareInvite, given: ShareTarget?): ShareState {
         val existing = view(invite.profileId).share
         require(existing.status.ended != null) { ALREADY_HERE }
+        // Paused by a restore (rule 60): the vault holds the file's state, which the meta's stamps do not describe; only what was
+        // noted and not sent leaves, never the file's older values.
+        val paused = existing.status.restored != null
         require(invite.space != existing.meta.space) { SAME_SPACE }
         val target = given ?: existing.target.takeIf { it.access == ShareAccess.OWN && it.transport == invite.transport }
             ?: throw IllegalArgumentException(NO_ACCESS)
@@ -385,7 +394,7 @@ class ShareRunner(
             val offset = ShareLocal.clockOffset(view.share.status, now())
             val clock = ShareLocal.clock(local, offset, now)
             val pulled = engine.join(view.state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
-            val changes = ShareLocal.localChanges(view.state, local, pulled.result.meta)
+            val changes = if (paused) local.pending else ShareLocal.localChanges(view.state, local, pulled.result.meta)
             val merged = if (changes.isEmpty()) pulled.result else ShareMerge.apply(pulled.result.state, pulled.result.meta, changes, clock)
             val name = local.devices[device].orEmpty()
             val joined = merged.meta

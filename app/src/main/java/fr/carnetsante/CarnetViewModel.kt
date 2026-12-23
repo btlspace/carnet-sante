@@ -1284,7 +1284,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 try {
                     stage = keys.staging(); staged = VaultRepository(context, stage!!, key); staged!!.open()
                     // Read, verified and written one document at a time: a wrong passphrase or an altered file stops before the pointer moves.
-                    staged!!.stageFrom { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onMissing = { m -> missing = m }, onDocument = onDocument)) } }
+                    // The Health Connect records of a paused share may come from another phone: none is marked as this phone's own.
+                    staged!!.stageFrom(kept.mapTo(HashSet()) { it.meta.profileId }) { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onMissing = { m -> missing = m }, onDocument = onDocument)) } }
                     val restoredIds = staged!!.state.value.profiles.mapTo(HashSet()) { it.id }
                     val paused = kept.map { s ->
                         val id = s.meta.profileId
