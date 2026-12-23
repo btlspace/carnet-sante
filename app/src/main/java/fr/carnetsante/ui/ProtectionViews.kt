@@ -207,7 +207,7 @@ private fun names(list: List<String>): String = when (list.size) {
         }
     }
     // Leaving the page empties the clipboard if it still holds the code (review B30), as « Terminé » does.
-    val close = { k?.let { RecoveryPaper.clear(context, it) }; onDone() }
+    val close = { RecoveryPaper.clear(context); onDone() }
     FullScreenDialog("Clé de secours", close, secure = true, confirmLeave = false) {
         if (k == null) {
             if (none) Notice("Aucun profil protégé ne peut être lu pour l'instant : rouvrez le carnet, puis réessayez.", error = true)

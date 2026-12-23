@@ -84,6 +84,10 @@ class FhirReview23Test {
         // An appointment still to book has no date yet: it stays planned.
         assertEquals("planned", status(ZonedDateTime.of(2027, 1, 8, 11, 0, 0, 0, zone), "a-prendre"))
         assertEquals("planned", planned.resource.text("status"))
+        // An encounter imported « planned » without any date: nothing says it took place.
+        val undated = Snapshot(profiles = listOf(p), entries = listOf(planned.copy(id = "sans-date", date = "")))
+        assertEquals("planned", Fhir.export(undated, Selection(p.id), emptyMap(), ZonedDateTime.of(2027, 1, 8, 11, 0, 0, 0, zone)).array("entry")
+            .map { it.jsonObject.obj("resource") }.single { it.text("resourceType") == "Encounter" }.text("status"))
     }
 
     @Test fun onePdfForManyRecordsIsStoredOnce() {

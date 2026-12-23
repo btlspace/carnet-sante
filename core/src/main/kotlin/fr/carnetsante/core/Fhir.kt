@@ -302,8 +302,8 @@ object Fhir {
             val patientField = if (type in setOf("AllergyIntolerance", "Immunization", "FamilyMemberHistory")) "patient" else "subject"
             if (type in setOf("Observation", "Condition", "FamilyMemberHistory", "AllergyIntolerance", "Immunization", "MedicationStatement", "MedicationRequest", "MedicationAdministration", "Encounter", "Procedure", "DiagnosticReport", "DocumentReference", "List", "Basic")) r = JsonObject(r + (patientField to buildJsonObject { put("reference", "Patient/${profile.id}") }))
             // An appointment saved « planned » has passed since: the file says « finished », as the app shows it (review B28).
-            // One still to book stays planned, whatever the day it was noted.
-            if (type == "Encounter" && r.text("status") == "planned" && Appointments.booking(r).first != Appointments.TO_BOOK)
+            // One still to book stays planned, whatever the day it was noted, and so does one without a readable date.
+            if (type == "Encounter" && r.text("status") == "planned" && Appointments.booking(r).first != Appointments.TO_BOOK && Appointments.day(e.date, now.zone) != null)
                 r = JsonObject(r + ("status" to JsonPrimitive(Appointments.status(e.date, now))))
             if (type == "DocumentReference" && e.attachmentIds.isNotEmpty()) {
                 val represented = mutableSetOf<String>()

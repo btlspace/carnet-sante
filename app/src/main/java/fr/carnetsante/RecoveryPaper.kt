@@ -114,31 +114,34 @@ object RecoveryPaper {
             if (Build.VERSION.SDK_INT >= 33) putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) else putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
-        copied = true
+        copied = key.encode()
         clipboardTimer.removeCallbacksAndMessages(clearToken)
-        clipboardTimer.postAtTime({ clear(app, key) }, clearToken, SystemClock.uptimeMillis() + CLIPBOARD_MILLIS)
+        clipboardTimer.postAtTime({ clear(app) }, clearToken, SystemClock.uptimeMillis() + CLIPBOARD_MILLIS)
     }
 
-    /** Whether the code was copied and not cleared since: only then is the clipboard looked at. */
-    @Volatile private var copied = false
+    /**
+     * The code copied and not cleared since: only then is the clipboard looked at. Kept here, not taken from the page, which
+     * makes a new key (another date) when it is recreated (a rotation): the copied one is what must go.
+     */
+    @Volatile private var copied: String? = null
 
     /**
-     * Empties the clipboard if it still holds the code of [key] (the page closes, or [CLIPBOARD_MILLIS] passed), and only after
+     * Empties the clipboard if it still holds the code copied by [copy] (the page closes, or [CLIPBOARD_MILLIS] passed), and only after
      * « Copier le code »: the clipboard is never read otherwise. Its label is read first (no « collé » notice from Android), its
      * text only when the label is ours. In the background Android hides the clipboard from the app: it is emptied then too, as a
      * password manager does, since the code may still be there.
      */
-    fun clear(context: Context, key: ShareRecovery) {
+    fun clear(context: Context) {
+        val code = copied ?: return
         clipboardTimer.removeCallbacksAndMessages(clearToken)
-        if (!copied) return
-        copied = false
+        copied = null
         val manager = context.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         runCatching {
             val description = manager.primaryClipDescription
             val ours = when {
                 description == null -> true
                 description.label != CLIP_LABEL -> false
-                else -> manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.let { it == key.encode() } ?: true
+                else -> manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.let { it == code } ?: true
             }
             if (ours) manager.clearPrimaryClip()
         }
