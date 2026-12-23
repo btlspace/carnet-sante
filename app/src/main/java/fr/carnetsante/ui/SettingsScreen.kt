@@ -59,6 +59,8 @@ import androidx.compose.ui.semantics.semantics
     var shareStorage by rememberSaveable { mutableStateOf(false) }
     // A recovery key read anywhere opens « Retrouver mon carnet » (board RetrouverCarnet), above the join sheet's page.
     if (ui.recovery != null && ui.invite == null) RecoverCarnetDialog(ui, vm)
+    // Rule 60: what the restore of a file did (board RestaurationFaite); « Associer Health Connect » opens its page here.
+    RestoredPage(ui, vm, onHealth = { share = false; health = true })
     if (share) { ShareSettings(ui, vm, onSystemFlow, onBack = { share = false; shareStart = null; shareStorage = false }, startProfile = shareStart, startStorage = shareStorage); return }
     if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
     if (appointmentReminders) { AppointmentRemindersScreen(appointmentSettings, vm::setAppointmentReminders, onBack = { appointmentReminders = false }); return }
@@ -76,7 +78,7 @@ import androidx.compose.ui.semantics.semantics
             // The file backup stays (rule 51): it alone holds the settings, the reminders and the lock.
             Section("Copie complète en fichier") {
                 val today = java.time.LocalDate.now()
-                val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { it.id !in ui.shares })
+                val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { p -> ui.shares[p.id].let { it == null || it.restored != null } })
                 // Board ReglagesSauvegardeDocument (review B9): an unreadable document stopped the backup; it is named first.
                 val block = ui.backupBlock.takeIf { blockStillThere(ui.snapshot, it) }
                 if (block != null) BackupBlockPanel(block, ui.snapshot, ui.busy, modifier = Modifier.padding(8.dp),

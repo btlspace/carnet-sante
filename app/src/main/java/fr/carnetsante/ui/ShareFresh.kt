@@ -38,7 +38,7 @@ import java.time.ZoneId
  */
 
 /** Where the tabs of a shared profile lead (rule 50): « Partage du profil » (the chip) and the Carnet's « Historique » (« Voir »). */
-class ShareNav(val openShare: () -> Unit = {}, val openHistory: () -> Unit = {})
+class ShareNav(val openShare: () -> Unit = {}, val openHistory: () -> Unit = {}, val openResume: (String) -> Unit = {})
 val LocalShareNav = staticCompositionLocalOf { ShareNav() }
 
 /** The entries of the profile on screen received from another phone and not yet seen, by id, with the phone's name (rule 50). */
@@ -66,9 +66,12 @@ fun UiState.shownShared(): Boolean = !demo && selectedProfile in shares
         ShareLabels.Fresh.FAILED -> Icons.Outlined.PriorityHigh
         ShareLabels.Fresh.NEVER -> Icons.Outlined.Schedule
         ShareLabels.Fresh.WAITING -> Icons.Outlined.QrCodeScanner
+        ShareLabels.Fresh.PAUSED -> Icons.Outlined.Pause
     }
+    // Rule 60: « Partage en pause » opens « Reprendre le partage ».
+    val profileId = ui.selectedProfile
     Surface(
-        onClick = nav.openShare, shape = RoundedCornerShape(16.dp), color = Color.White.copy(alpha = 0.16f), contentColor = Color.White,
+        onClick = if (fresh == ShareLabels.Fresh.PAUSED) ({ nav.openResume(profileId) }) else nav.openShare, shape = RoundedCornerShape(16.dp), color = Color.White.copy(alpha = 0.16f), contentColor = Color.White,
         modifier = Modifier.padding(top = 12.dp).heightIn(min = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

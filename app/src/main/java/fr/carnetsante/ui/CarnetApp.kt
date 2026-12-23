@@ -153,6 +153,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     }
     // A share invitation read by the scanner of « Ajouter au carnet » is answered on Réglages › Partage du profil.
     LaunchedEffect(ui.invite != null) { if (ui.invite != null) { profilePage = false; searching = false; settingsPage = true } }
+    LaunchedEffect(ui.restored != null) { if (ui.restored != null) { profilePage = false; searching = false; settingsPage = true } }
     // A recovery key read by the scanner (rule 51) is answered on Réglages: « Retrouver mon carnet ».
     LaunchedEffect(ui.recovery != null) { if (ui.recovery != null) { profilePage = false; searching = false; settingsPage = true } }
     LaunchedEffect(ui.message) {
@@ -213,7 +214,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         val fresh = remember(ui.shareFresh, ui.selectedProfile, ui.snapshot) { ui.shareFresh[ui.selectedProfile]?.entries(ui.snapshot).orEmpty() }
         val shareNav = remember {
             ShareNav(openShare = { profileSheet = false; searching = false; profilePage = false; shareStart = true; settingsPage = true },
-                openHistory = { searching = false; historyRequested = true; tab = ShellTabs.RECORD })
+                openHistory = { searching = false; historyRequested = true; tab = ShellTabs.RECORD }, openResume = vm::openResume)
         }
         CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince, LocalAnimalProfile provides isAnimal(ui.snapshot, ui.selectedProfile), LocalShareNav provides shareNav, LocalFreshEntries provides fresh) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false }, onSystemFlow = onSystemFlow, openShare = shareStart)
@@ -263,7 +264,10 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (ui.scanning) QrScannerDialog(ui, vm, onPickImage = { pick("qrimage") })
     if (ui.qrSummary) QrSummaryDialog(ui, vm)
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir, qr = ui.previewQr) }
-    if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
+    if (ui.restoreFile != null) RestoreFilePage(ui, vm)
+    // Rule 60: « Carnet restauré » opens in Réglages (Health Connect is there); a key read elsewhere opens « Retrouver mon carnet ».
+    if (!settingsPage && ui.recovery != null && ui.invite == null) RecoverCarnetDialog(ui, vm)
+    ResumeSharePage(ui, vm)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
     if (ui.paperDraft?.camera == true) PaperCameraDialog(ui, vm, onPickPhotos = { pick("paperphotos") })
     PaperShareEffect(ui, vm)

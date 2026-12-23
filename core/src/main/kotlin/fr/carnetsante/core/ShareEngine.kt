@@ -22,6 +22,9 @@ interface ShareTransport {
 /** The store's time [server] read at this phone's time [local] (both epoch milliseconds). */
 data class ServerClock(val server: Long, val local: Long)
 
+/** What [ShareEngine.reload] brought: the pull, and the last packet of this phone it holds ([sent]: 0 when none). */
+data class Reloaded(val pulled: Pulled, val sent: Long)
+
 /** What a pull brought: the merge result, the clear bytes of the attachments it downloaded by document id, and the paths of the packets it could not read. */
 data class Pulled(val result: ShareResult, val pieces: Map<String, ByteArray>, val unreadable: List<String> = emptyList())
 
@@ -66,6 +69,8 @@ class ShareEngine(
         /** This phone's journal does not open, or is older than what this phone sent: never replaced (a sync app may still be copying it). */
         const val OWN_JOURNAL = "Le journal de ce téléphone est illisible sur le stockage : rien n'a été envoyé. Nouvel essai à la prochaine synchronisation."
         private val DEVICE = Regex("[0-9a-f]{16}")
+        /** The id [reload] reads a space under: never a phone's ([ShareRunner] draws 8 random bytes), so no journal is skipped. */
+        private const val READER = "0000000000000000"
         private val DEVICE_FOLDER = Regex("""paquets/([0-9a-f]{16})/""")
         private val JOURNAL_FILE = Regex("""journal-([0-9a-f]{16})""")
         private val PACK_NUMBER = Regex("""documents-[0-9a-f]{16}-(\d{1,9})""")
@@ -458,6 +463,21 @@ class ShareEngine(
         // The newer archive holds what was trimmed: joined again from it once.
         if (first.unreadable.none { it.startsWith(JOURNAL) }) return first
         return joinOnce(state, space, profileId, device, clock, keep, hasPiece)
+    }
+
+    /**
+     * Loads [profileId] again from this space for this phone [device] itself (rule 60: a share paused by the restore of a file): the
+     * archive, then every journal, this phone's own included (a [pull] skips it: what it sent after the archive would be missing).
+     * Read as an outsider ([READER]), then given back to [device]: [Reloaded.sent] is the last send of [device] the result holds.
+     */
+    fun reload(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock, keep: ((String, ByteArray) -> Unit)? = null, hasPiece: (String) -> Boolean = { false }): Reloaded {
+        val pulled = join(state, space, profileId, READER, clock, keep, hasPiece)
+        val meta = pulled.result.meta
+        val sent = meta.applied[device] ?: 0
+        val own = meta.copy(device = device, applied = meta.applied - device - READER,
+            creators = meta.creators.mapValues { if (it.value == READER) device else it.value })
+        others.remove(device)
+        return Reloaded(pulled.copy(result = pulled.result.copy(meta = own)), sent)
     }
 
     private fun joinOnce(state: Snapshot, space: String, profileId: String, device: String, clock: ShareClock, keep: ((String, ByteArray) -> Unit)?, hasPiece: (String) -> Boolean): Pulled {

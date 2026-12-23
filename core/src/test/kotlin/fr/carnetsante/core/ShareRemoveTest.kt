@@ -83,6 +83,28 @@ class ShareRemoveTest {
         assertEquals(reads, store(old).reads.size)
     }
 
+    @Test fun aSharePausedByARestoreThenClosedSendsOnlyWhatWasNoted() {
+        // Rule 60 with rule 55: C restores an older file (its share kept paused), A removes B meanwhile.
+        val p = three()
+        p.a.write { s -> s.copy(entries = s.entries.map { if (it.id == "e0") it.copy(title = "Bilan corrigé") else it }) }
+        listOf(p.ra, p.rc).forEach { assertEquals("", it.sync("a").error) }
+        p.c.state = p.c.state.copy(entries = p.c.state.entries.map { if (it.id == "e0") it.copy(title = "Bilan du fichier") else it })
+        p.c.shares["a"] = p.c.shares.getValue("a").let { it.copy(status = it.status.copy(restored = ShareRestored(1L, "Léo"))) }
+        p.ra.remove("a", p.b.device(), ownA, "nouvel-espace")
+        p.c.add("e7")
+        // « Reprendre » finds the space closed: « Partage en attente », the pause still recorded.
+        val waiting = p.rc.resume("a")
+        assertNotNull(waiting.status.ended); assertNotNull(waiting.status.restored)
+        assertEquals(ShareLabels.Fresh.WAITING, ShareLabels.freshness(waiting.status, false, 0L, java.time.ZoneOffset.UTC).first)
+        p.rc.join(inviteOf(p.a), "ignoré", null)
+        assertNull(p.c.shares.getValue("a").status.restored)
+        assertEquals("", p.rc.sync("a").error); assertEquals("", p.ra.sync("a").error)
+        // The file's older value never reaches A; what C noted does.
+        assertEquals("Bilan corrigé", p.a.state.entries.single { it.id == "e0" }.title)
+        assertEquals("Bilan corrigé", p.c.state.entries.single { it.id == "e0" }.title)
+        assertTrue("e7" in p.a.ids())
+    }
+
     @Test fun aPhoneThatStaysJoinsAgainWithItsChangesNotSent() {
         val p = three()
         p.ra.remove("a", p.b.device(), ownA, "nouvel-espace")

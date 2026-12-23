@@ -168,10 +168,10 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
      * Fills this new vault from [load], which hands over each verified document as it is read; each one is written, then wiped. Its
      * Health Connect records are taken as imported by this phone ([VaultDatabase.writeRestored]).
      */
-    suspend fun stageFrom(load: (onDocument: (Document, ByteArray) -> Unit) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
+    suspend fun stageFrom(shared: Set<String> = emptySet(), load: (onDocument: (Document, ByteArray) -> Unit) -> Snapshot) = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database)
         val snapshot = load { d, bytes -> try { writeDocument(d.id, bytes) } finally { bytes.fill(0) } }.validate()
-        database!!.writeRestored(snapshot); mutableState.value = snapshot
+        database!!.writeRestored(snapshot, shared); mutableState.value = snapshot
     } }
     /**
      * The source keys of the Health Connect records of [profileId] that this phone imported itself ([HealthImportedRow]): local to
@@ -218,6 +218,15 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         FileOutputStream(tmp).use { out -> out.write(Crypto.encrypt(fileKey, bytes, stagedContext(sha256))); out.fd.sync() }
         check(tmp.renameTo(file)) { "Écriture de la pièce jointe impossible." }
     } }
+    /**
+     * The clear bytes of a piece of hash [sha256]: the file of a document of that hash here, else a piece set aside ([stagePiece]),
+     * else null. Checked against the hash.
+     */
+    suspend fun readPiece(sha256: String): ByteArray? = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        mutableState.value.documents.filter { it.sha256 == sha256 && documentFile(it.id).exists() }
+            .firstNotNullOfOrNull { runCatching { decryptDocument(it) }.getOrNull() } ?: readStaged(sha256)
+    } }
     /** The clear bytes of [doc]'s PDF, checked against its size and hash. */
     suspend fun readDocument(doc: Document): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }; decryptDocument(doc)
@@ -253,7 +262,7 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
                 unreadableShares = unreadableShares - profileId - goneUnreadable(next).toSet() + failed
                 changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
                 // Rule 51: what a merge brings into a shared profile is protected by that share.
-                lastWriteUnprotected = baseState !== next && try { next.touchesUnprotected(baseState, (recorded.keys + profileId) - failed) } catch (e: Exception) { true }
+                lastWriteUnprotected = baseState !== next && try { next.touchesUnprotected(baseState, (protecting(recorded) + profileId) - failed) } catch (e: Exception) { true }
             } finally { cleanOrphans() }
             true
         } }
@@ -285,6 +294,16 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     suspend fun dropOrphans(ids: Set<String>) = update { VaultCheck.dropOrphans(it, ids, reserved) }
     /** Keeps the unused document [id] as a « Document » record of its profile (« Garder », rule 58). */
     suspend fun keepOrphan(id: String, today: String) = update { VaultCheck.keepOrphan(it, id, today, reserved) }
+    /**
+     * Rule 60: the shares of the vault a restore replaces, kept « en pause » in this staged vault (before it is activated): stored as
+     * they are, nothing recorded, the restored state untouched. Refused in the demo.
+     */
+    suspend fun keepShares(kept: List<ShareState>) = withContext(Dispatchers.IO) { mutex.withLock {
+        if (demo) throw IllegalStateException(DemoLimits.SHARE)
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        if (kept.isEmpty()) return@withLock
+        db.write(mutableState.value, mutableState.value, kept, emptyList()); shares = shares + kept.associateBy { it.meta.profileId }
+    } }
     /** Replaces the share of [profileId] by [update] of it, if there is one. */
     suspend fun updateShare(profileId: String, update: (ShareState) -> ShareState) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
@@ -339,8 +358,10 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         mutableState.value = next; shares = recorded; unreadableShares = unreadableShares - gone.toSet() + failed
         changed.forEach { mutableShareWrites.tryEmit(it.meta.profileId) }
         // Rule 51: what a share keeps a copy of is not counted by the backup reminder.
-        lastWriteUnprotected = old !== next && try { next.touchesUnprotected(old, recorded.keys - failed) } catch (e: Exception) { true }
+        lastWriteUnprotected = old !== next && try { next.touchesUnprotected(old, protecting(recorded) - failed) } catch (e: Exception) { true }
     }
+    /** Rule 60: a share paused by a restore sends nothing, so it protects nothing until it is resumed. */
+    private fun protecting(shares: Map<String, ShareState>): Set<String> = shares.filterValues { it.status.restored == null }.keys
     /** True when the last local write changed something no share keeps (rule 51: the backup reminder counts only that). */
     @Volatile var lastWriteUnprotected: Boolean = true
         private set
@@ -402,7 +423,9 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         File(root, "documents").listFiles()?.filter { it.name !in known }?.forEach { it.delete() }
         // A piece set aside goes once a document of its hash has its file, or after a week (a document deleted before it arrived).
         val stored = mutableState.value.documents.filter { documentFile(it.id).exists() }.mapTo(HashSet()) { "${it.sha256}.enc" }
+        // Rule 60: the PDFs a paused share has still to send stay as long as the pause, however long.
+        val waiting = shares.values.filter { it.status.restored != null }.flatMapTo(HashSet()) { s -> ShareLocal.pendingHashes(s.meta).map { "$it.enc" } }
         val stale = System.currentTimeMillis() - STAGING_DAYS * 86_400_000L
-        File(root, STAGING).listFiles()?.filter { it.name in stored || !it.name.endsWith(".enc") || it.lastModified() < stale }?.forEach { it.delete() }
+        File(root, STAGING).listFiles()?.filter { it.name !in waiting && (it.name in stored || !it.name.endsWith(".enc") || it.lastModified() < stale) }?.forEach { it.delete() }
     }
 }

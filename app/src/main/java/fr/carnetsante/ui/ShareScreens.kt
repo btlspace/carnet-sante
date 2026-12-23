@@ -212,7 +212,7 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
             onShowInvite = { overlay = ShareOverlay.INVITE }, onRename = { vm.renameShareDevice(profileId, it) },
             onLeave = { leaving = true; vm.leaveShare(profileId) }, onBack = back, onOpenConflicts = { conflictsOpen = true },
             syncing = ui.shareSyncing == profileId, onOpenActivity = { activityOpen = true },
-            onOpenPhone = { removing = it.device; pageError = null },
+            onOpenPhone = { removing = it.device; pageError = null }, onResume = { vm.openResume(profileId) },
         )
         if (conflictsOpen) ShareConflictsHost(ui, vm, profileId, onDismiss = { conflictsOpen = false })
         if (overlay == ShareOverlay.INVITE && profile != null) {
@@ -636,7 +636,7 @@ private fun profileTile(p: Profile, label: String): TileOption =
 @Composable fun ShareActiveScreen(
     name: String, status: ShareStatus?, details: ShareDetails?, now: Long, busy: Boolean, onSyncNow: () -> Unit, onChangeFolder: () -> Unit,
     onShowInvite: () -> Unit, onRename: (String) -> Unit, onLeave: () -> Unit, onBack: () -> Unit, onOpenConflicts: () -> Unit = {},
-    syncing: Boolean = false, onOpenActivity: () -> Unit = {}, onOpenPhone: (SharePhone) -> Unit = {},
+    syncing: Boolean = false, onOpenActivity: () -> Unit = {}, onOpenPhone: (SharePhone) -> Unit = {}, onResume: () -> Unit = {},
 ) {
     var confirmLeave by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -661,7 +661,9 @@ private fun profileTile(p: Profile, label: String): TileOption =
                         val synced = (status?.lastSync ?: 0L) > 0
                         // Three states, three marks (rules 42 and 44; rust stays for the double intake): synced (green disc, check),
                         // failed (amber badge, !), not yet (grey disc, clock).
-                        if (error.isNotEmpty()) IconBadge(Icons.Outlined.PriorityHigh, Tint.AMBER.tone(), 28.dp)
+                        // Rule 60: paused by a restore, the amber pause disc.
+                        if (status?.restored != null) PauseDisc(28.dp)
+                        else if (error.isNotEmpty()) IconBadge(Icons.Outlined.PriorityHigh, Tint.AMBER.tone(), 28.dp)
                         else {
                             val (disc, mark) = if (synced) MaterialTheme.colorScheme.primary to Icons.Outlined.Check else MaterialTheme.colorScheme.outline to Icons.Outlined.Schedule
                             Box(Modifier.size(28.dp).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
@@ -691,7 +693,12 @@ private fun profileTile(p: Profile, label: String): TileOption =
                     }
                     if (status?.clockAhead == true) Text("L'horloge d'un autre téléphone du partage est en avance de plus d'un jour : vérifiez sa date et son heure.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = onSyncNow, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp),
+                    if (status?.restored != null) {
+                        Text("En pause depuis la restauration d'un fichier : rien n'est échangé.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button(onClick = onResume, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Reprendre le partage")
+                        }
+                    } else OutlinedButton(onClick = onSyncNow, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
                         Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Synchroniser maintenant")
                     }

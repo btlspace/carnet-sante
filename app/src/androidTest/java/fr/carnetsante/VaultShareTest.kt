@@ -62,6 +62,30 @@ class VaultShareTest {
         return share
     }
 
+    /** Rule 60: a restore keeps the shares « en pause » in the restored vault, that of a profile the file did not hold included. */
+    @Test fun keptSharesSurviveTheRestoredVaultAndItsWrites() = runBlocking {
+        val repo = open()
+        try {
+            repo.update { it.copy(profiles = profiles) }
+            val held = share(repo, "a")
+            val gone = shareOf(Snapshot(profiles = listOf(Profile("x", "Filou"))), "x")
+            val paused = listOf(held, gone).map { s -> s.copy(status = s.status.copy(restored = ShareRestored(1L, if (s === gone) "Filou" else "Sam", absent = s === gone))) }
+            repo.keepShares(paused)
+            repo.update { it.copy(entries = it.entries + record("o", "Visite")) }
+            assertEquals(setOf("a", "x"), repo.sharedProfiles().toSet())
+            assertTrue(repo.shareView("x")!!.share.status.restored!!.absent)
+        } finally { repo.close() }
+        // Read again from the vault: still there, still paused.
+        val again = open()
+        try {
+            assertEquals(setOf("a", "x"), again.sharedProfiles().toSet())
+            assertNotNull(again.shareView("a")!!.share.status.restored)
+            // A paused profile deleted by the user takes its share with it, as any share.
+            again.update { s -> s.copy(profiles = s.profiles.filter { it.id != "a" }) }
+            assertEquals(setOf("x"), again.sharedProfiles().toSet())
+        } finally { again.close() }
+    }
+
     @Test fun writeOfASharedProfileRecordsItsOps() = runBlocking {
         val repo = open()
         try {
