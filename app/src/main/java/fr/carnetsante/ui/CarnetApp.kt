@@ -48,11 +48,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CarnetApp(
-    vm: CarnetViewModel, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit = onUnlock, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
+    vm: CarnetViewModel, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit = onUnlock, onRecoverLost: () -> Unit = {}, onPick: (String) -> Unit, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onPrivacy: () -> Unit,
     onAllowNotifications: () -> Unit, onAllowExactAlarms: () -> Unit, onSystemFlow: (Boolean) -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    if (!ui.unlocked) { LockScreen(ui, onUnlock, onUnlockWithCode, onRestoreLost = { onPick("lostrestore") }); return }
+    if (!ui.unlocked) { LockScreen(ui, onUnlock, onUnlockWithCode, onRestoreLost = { onPick("lostrestore") }, onRecoverLost = onRecoverLost); return }
     // B1: what the forms hold outlives a rebuilt screen, and a lock while a changed form is open.
     KeepDrafts(vm.drafts, keepAll = { vm.ui.value.unlocked }) {
         // A trip to the phone's settings from a refused camera (rule 57) is not leaving the app.
@@ -270,7 +270,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
 
-@Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit, onRestoreLost: () -> Unit = {}) {
+@Composable private fun LockScreen(ui: UiState, onUnlock: () -> Unit, onUnlockWithCode: () -> Unit, onRestoreLost: () -> Unit = {}, onRecoverLost: () -> Unit = {}) {
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
@@ -290,14 +290,19 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 }
             }
             Spacer(Modifier.height(8.dp))
-            // Board VerrouillageCleEffacee (B3): the phone's lock was removed and Android erased the carnet's key. Only a backup
-            // brings the carnet back: « Restaurer une sauvegarde » picks it, then a new key and an empty carnet receive it.
+            // Board VerrouillageCleEffacee (B3, rules 48 and 51): the phone's lock was removed and Android erased the carnet's key.
+            // Only a copy brings the carnet back: « Restaurer une sauvegarde » picks a backup file, then a new key and an empty
+            // carnet receive it; « Utiliser ma clé de secours » opens the new carnet on the scanner of the recovery key.
             if (ui.keyLost) {
                 ErrorPanel("Le carnet ne peut plus s'ouvrir sur ce téléphone",
                     "Le verrouillage du téléphone a été retiré : Android a effacé la clé du carnet. Vos sauvegardes restent lisibles.")
                 Button(onClick = onRestoreLost, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Icon(Icons.Outlined.SettingsBackupRestore, null); Spacer(Modifier.width(10.dp))
                     Text("Restaurer une sauvegarde", style = MaterialTheme.typography.titleMedium)
+                }
+                OutlinedButton(onClick = onRecoverLost, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Icon(Icons.Outlined.Key, null); Spacer(Modifier.width(10.dp))
+                    Text("Utiliser ma clé de secours", style = MaterialTheme.typography.titleMedium)
                 }
                 TaskBanner(ui.busy, ui.task)
                 // The panel above already says what the unlock's own message would.
@@ -452,12 +457,12 @@ private const val RECENT_INTAKES = 5
         val related = remember(ui.snapshot, entry) { ui.snapshot.relatedTo(entry.id) }
         val prescribed = remember(entry) { if (entry.category == Category.PRESCRIPTION && entry.resource.text("resourceType") == "MedicationRequest") Prescriptions.lines(entry) else emptyList() }
         // A record opens on a band tinted with its category (mockup « Consultation », rule 19): its date, its practitioner (which
-        // opens its card), its PDFs and links as pills. A prescription with lines names its prescriber in its own section, below; a PDF one keeps it here.
+        // opens its card), its PDFs and links as pills. A prescription names its prescriber there too (board Ordonnance).
         if (diaper != null) RecordHero(entry, BabyPagesData.diaperTitle(diaper), practitioner = "", onPractitioner = null, pdfs = 0, links = 0, results = 0, abnormal = 0,
             kind = listOfNotNull("Couche", ui.snapshot.profiles.find { it.id == entry.profileId }?.name?.takeIf { it.isNotBlank() }).joinToString(" · "),
             badge = { DiaperDisc(diaper.content) })
-        else if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner.takeUnless { prescribed.isNotEmpty() }.orEmpty(),
-            onPractitioner = practitionerCard?.takeUnless { prescribed.isNotEmpty() }?.let { c -> { opened = c } },
+        else if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner,
+            onPractitioner = practitionerCard?.let { c -> { opened = c } },
             pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0,
             dashed = toBook,
             tag = if (entry.category == Category.CONDITION && Clinical.details(entry)["clinicalStatus"] == "active") "Actuel" else null,
@@ -512,11 +517,6 @@ private const val RECENT_INTAKES = 5
         if (nested.isNotEmpty()) Section("Résultats") { ResultsTable(nested.flatMap { Clinical.results(it).ifEmpty { listOf(ResultInput(it.title, HealthData.summary(it), kind = ResultKind.TEXT)) } }) }
         // Rule 18 of the mockup: a name that has its card opens where it is shown, and no section repeats it as a link.
         val prescription = prescribed.isNotEmpty()
-        // A prescription names its prescriber first (mockup « Détail d'une ordonnance »), then its medications.
-        if (prescription && practitionerCard != null) Section("Prescrite par") {
-            ListRow(practitionerCard.name, supporting = practitionerCard.item?.let { listOf(it.specialty, it.organization).filter(String::isNotBlank).joinToString(" · ") }?.ifBlank { null },
-                onClick = { opened = practitionerCard }, leading = { IconBadge(practitionerCard.kind.icon, practitionerCard.kind.tone()) })
-        }
         if (prescription) Section("Médicaments · ${prescribed.size}") {
             PrescriptionLinesList(prescribed, ui.snapshot, entry, enabled = !ui.busy, onOpen = { opened = it }, onStart = { newTreatment = it })
         }
@@ -549,29 +549,31 @@ private const val RECENT_INTAKES = 5
             if (intakes.size > RECENT_INTAKES) { ActionItem(Icons.Outlined.History, if (allIntakes) "Afficher les $RECENT_INTAKES dernières" else "Voir les ${intakes.size} prises") { allIntakes = !allIntakes }; RowDivider() }
             ActionItem(Icons.Outlined.Add, "Noter une prise", enabled = !ui.busy) { noteIntake = true }
         }
-        // A record links freely to the profile's other records (mockup « Consultation »), read both ways: a new one entered from
-        // here starts on its day with its practitioner; an existing one comes from a search, same day first.
-        // Only a Carnet record adds links; anything else linked to one (an imported measure) shows its links, to open or remove them.
+        // Rule 19 (boards Consultation, LienAjouter): one block « Liens et documents », the linked records then the PDFs, with one
+        // action. A record links freely to the profile's other records, read both ways: a new one entered from here starts on its
+        // day with its practitioner; an existing one comes from a search, same day first. Only a Carnet record adds links; anything
+        // else linked to one (an imported measure) shows its links, to open or remove them. Every record can receive PDFs after
+        // the fact; each one opens in the secure viewer, and is removed after a confirmation.
         val linkable = HealthData.isRecord(entry) && relatable(entry)
-        if (linkable || related.isNotEmpty()) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
-            onUnlink = { vm.unrelate(entry.id, it.id) }, onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy,
-            addable = linkable)
-        // Every record can receive PDFs after the fact; each one opens in the secure viewer, and is removed after a confirmation.
         // A diaper's photos are in its own card, above.
-        if (diaper == null && (HealthData.isRecord(entry) || entry.attachmentIds.isNotEmpty())) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val files = entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
-            // An imported document is its PDF: its only one is not removed, the document itself is deleted instead.
-            val removable = !(entry.resource.text("resourceType") == "DocumentReference" && entry.attachmentIds.size <= 1)
-            // Board Document: a document is its file, shown first as a page with « Ouvrir » and « Envoyer ».
-            val asFile = entry.category == Category.DOCUMENT && files.isNotEmpty()
-            SectionLabel(if (asFile) "Fichier" else "Documents")
-            if (asFile) files.forEachIndexed { i, (name, size) ->
+        val files = if (diaper != null) emptyList() else entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
+        // An imported document is its PDF: its only one is not removed, the document itself is deleted instead.
+        val removable = !(entry.resource.text("resourceType") == "DocumentReference" && entry.attachmentIds.size <= 1)
+        // Board Document: a document is its file, shown first as a page with « Ouvrir » and « Envoyer ».
+        val asFile = entry.category == Category.DOCUMENT && files.isNotEmpty()
+        if (asFile) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel("Fichier")
+            files.forEachIndexed { i, (name, size) ->
                 DocumentFileCard(name, size, enabled = !ui.busy, onOpen = { vm.viewDocument(entry.attachmentIds[i], entry.profileId) },
                     onSend = { vm.shareDocument(entry.attachmentIds[i]) }, onRemove = if (removable) { { removing = entry.attachmentIds[i] } } else null)
             }
-            AttachmentSection(if (asFile) emptyList() else files, onAdd = { pick("attach:${entry.id}") }, onRemove = { removing = entry.attachmentIds[it] }, enabled = !ui.busy,
-                removable = removable, onOpen = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) })
         }
+        val listed = if (asFile) emptyList() else files
+        if (linkable || related.isNotEmpty() || listed.isNotEmpty() || HealthData.isRecord(entry) && diaper == null) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
+            onUnlink = { vm.unrelate(entry.id, it.id) }, onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy,
+            addable = linkable, files = listed, onOpenFile = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) },
+            onRemoveFile = if (removable) { { removing = entry.attachmentIds[it] } } else null,
+            onAttach = if (HealthData.isRecord(entry) && diaper == null) { { pick("attach:${entry.id}") } } else null)
         // A record goes in any dossier of its profile, or in a new one; anything else can only leave those it is in.
         val folders = HealthData.dossierChoices(ui.snapshot, entry)
         if (HealthData.isRecord(entry) || folders.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {

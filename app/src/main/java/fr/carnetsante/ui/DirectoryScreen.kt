@@ -600,7 +600,7 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
         val facts = listOfNotNull(
             "Depuis" to Dates.display(treatment.date, short = true),
             d["endDate"]?.takeIf { it.isNotBlank() }?.let { "Jusqu'au" to Dates.display(it, short = true) },
-            if (d["status"] == "active" && d["reminder"] in Reminders.MODES && times.isNotEmpty()) "Rappel" to times.joinToString(" · ") else null,
+            if (d["status"] == "active" && d["reminder"] in Reminders.MODES && times.isNotEmpty()) "Rappel" to times.joinToString(" · ", transform = Hours::text) else null,
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {

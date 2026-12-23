@@ -168,7 +168,7 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés de la C
 - [ ] Éditeur de résultats d'un bilan avec le clavier HeliBoard (et le clavier Google) : la touche « Suivant » passe du nom à la valeur, puis à l'unité, puis aux normes et au résultat suivant, sans fermer le clavier ni perdre la saisie.
 - [ ] Enregistrer une ordonnance, un bilan et un examen sans PDF : rien n'est refusé. Facultatif : « Joindre un PDF » dans le formulaire puis dans le détail ; ✕ sur un document demande confirmation et le retire ; le PDF s'ouvre après verrouillage et déverrouillage.
 - [ ] Section « Dossiers » du formulaire et du détail : les dossiers en puces avec ✕ ; « Ajouter à un dossier » ouvre la feuille avec recherche ; « Nouveau dossier… » crée le dossier et y range l'élément d'un geste. Un élément créé depuis un dossier y est déjà rangé.
-- [ ] Depuis une consultation, « Ajouter une ordonnance, un examen… » puis « Ordonnance » : date et professionnel repris ; après l'enregistrement, « Éléments liés · 1 » des deux côtés avec « Même jour ». « Lier à un élément existant » propose d'abord les éléments du même jour ; « Retirer le lien » par appui long.
+- [ ] Depuis une consultation, « Ajouter un lien ou un document » puis « Ordonnance » : date et professionnel repris ; après l'enregistrement, « Liens et documents · 1 » des deux côtés avec « Même jour ». « Lier à un élément du carnet » propose d'abord les éléments du même jour ; « Retirer le lien » par appui long.
 - [ ] Carnet → Historique : la consultation et l'ordonnance liées le même jour forment un seul bloc (un badge sur le rail, la consultation en tête, l'ordonnance en rangée dessous) ; chaque rangée ouvre son élément. Deux éléments du même jour non liés restent deux cartes. Le filtre « Ordonnances » montre l'ordonnance seule. Un lien vers un autre jour ne regroupe pas.
 - [ ] Exporter le carnet en FHIR (JSON) puis l'importer dans une installation neuve : ordonnances à plusieurs lignes, résultats, PDF joints et liens entre éléments reviennent à l'identique, sans doublon ; un second import n'ajoute rien.
 
@@ -336,3 +336,10 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Mesure publiée dans Health Connect : la question reste, pour choisir de la retirer aussi de Health Connect ; « Annuler » est ensuite proposé de la même façon.
 - [ ] Profil partagé : l'autre téléphone ne reçoit la suppression qu'après la fin de la barre ; après « Annuler », il ne reçoit rien.
 - [ ] Profil, partage, carnet entier, dossier : la page de confirmation reste.
+
+## Écarts maquette de la revue du 23 décembre (PR 61)
+
+- [ ] Carnet avec un profil protégé et sa clé de secours rangée : retirer le code du téléphone puis le remettre, rouvrir l'app. L'écran « Le carnet ne peut plus s'ouvrir sur ce téléphone » propose « Restaurer une sauvegarde » et « Utiliser ma clé de secours ». Ce second bouton demande le déverrouillage, ouvre « Votre carnet » sur le scanner de la clé, puis « Retrouver mon carnet » ramène le profil protégé.
+- [ ] Listes du Carnet (sauf Traitements), Sommeil et une mesure sans page dédiée : pas de « + » dans la barre, « Ajouter » flotte en bas à droite et s'efface pendant le défilement vers le bas.
+- [ ] Une consultation avec un PDF et deux liens : un seul bloc « Liens et documents · 3 », une seule action ; une ordonnance montre son médecin dans le bandeau.
+- [ ] Heures écrites « 8:00 » : Accueil, Traitements, widget des prises et notification d'un rappel de 8:00.

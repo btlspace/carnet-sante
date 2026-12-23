@@ -13,7 +13,7 @@ class TreatmentReminderTest {
         val repeat = e.resource.array("dosage")[0].jsonObject.obj("timing").obj("repeat")
         assertEquals(listOf("08:00:00", "20:00:00"), repeat.array("timeOfDay").map { it.jsonPrimitive.content })
         assertEquals("08:00,20:00", Clinical.details(e)["times"]); assertEquals("on", Clinical.details(e)["reminder"])
-        assertTrue(Clinical.detailLines(e).contains("Heures de prise" to "08:00 · 20:00"))
+        assertTrue(Clinical.detailLines(e).contains("Heures de prise" to "8:00 · 20:00"))
         assertEquals("1 comprimé", e.resource.array("dosage")[0].jsonObject.text("text"))
     }
     @Test fun aCourseCanEndInTheFutureButNotBeforeItStarts() {

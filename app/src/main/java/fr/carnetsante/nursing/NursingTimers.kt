@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import fr.carnetsante.R
 import fr.carnetsante.core.BabyLog
+import fr.carnetsante.core.Hours
 import fr.carnetsante.core.NursingTimer
 import fr.carnetsante.quick.QuickAction
 import fr.carnetsante.quick.quickIntent
@@ -207,7 +208,7 @@ object NursingNotification {
         val started = java.time.Instant.ofEpochMilli(timer.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentText(when { timer.bottle -> "Commencé à %02d:%02d".format(started.hour, started.minute); timer.side == "left" -> "Sein gauche"; else -> "Sein droit" })
+            .setContentText(when { timer.bottle -> "Commencé à ${Hours.text(started.hour, started.minute)}"; timer.side == "left" -> "Sein gauche"; else -> "Sein droit" })
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)

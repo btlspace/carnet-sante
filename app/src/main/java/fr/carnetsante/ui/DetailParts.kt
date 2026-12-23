@@ -57,7 +57,7 @@ import fr.carnetsante.core.Entry
                 Pill(Icons.Outlined.CalendarToday, dateText)
                 if (practitioner.isNotBlank()) Pill(Icons.Outlined.PersonOutline, practitioner, onPractitioner, if (onPractitioner != null) "Ouvrir la fiche de $practitioner" else null)
                 if (pdfs > 0) Pill(Icons.Outlined.AttachFile, if (pdfs > 1) "$pdfs PDF" else "1 PDF")
-                if (links > 0) Pill(Icons.Outlined.Link, if (links > 1) "$links liés" else "1 lié")
+                if (links > 0) Pill(Icons.Outlined.Link, if (links > 1) "$links liens" else "1 lien")
                 if (results > 0) Pill(Icons.Outlined.Science, if (results > 1) "$results résultats" else "1 résultat")
                 if (abnormal > 0) StatusTag("$abnormal hors normes", TagTone.ALERT, Icons.Outlined.ArrowUpward, Modifier.align(Alignment.CenterVertically))
             }
@@ -96,7 +96,7 @@ import fr.carnetsante.core.Entry
     }
 }
 
-/** A small pill under a row of a list: « PDF », « 2 liés ». */
+/** A small pill under a row of a list: « PDF », « 2 liens ». */
 @Composable fun MiniPill(icon: ImageVector, text: String) {
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

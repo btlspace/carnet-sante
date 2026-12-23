@@ -94,20 +94,20 @@ class SleepTest {
     }
 
     @Test fun clockFormatsMinutesAndInstants() {
-        assertEquals("23:10", Sleep.clock(23 * 60 + 10)); assertEquals("07:05", Sleep.clock(7 * 60 + 5)); assertEquals("00:00", Sleep.clock(1440))
+        assertEquals("23:10", Sleep.clock(23 * 60 + 10)); assertEquals("7:05", Sleep.clock(7 * 60 + 5)); assertEquals("0:00", Sleep.clock(1440))
         assertEquals("23:10", Sleep.clock(java.time.Instant.parse("2026-11-30T22:10:00Z"), paris))
     }
     @Test fun boundsSpanAllSessions() {
         val night = Sleep.nights(state(session("2026-11-30T23:10:00+01:00", 120), session("2026-12-01T02:00:00+01:00", 300, app = "x")), "p1", d("2026-12-01"), d("2026-12-01"), paris).single()
         val (start, end) = Sleep.bounds(night, paris)!!
-        assertEquals("23:10", Sleep.clock(start, paris)); assertEquals("07:00", Sleep.clock(end, paris))
+        assertEquals("23:10", Sleep.clock(start, paris)); assertEquals("7:00", Sleep.clock(end, paris))
         assertNull(Sleep.bounds(Night(d("2026-12-01"), emptyList(), 0, 0, null, null), paris))
     }
     @Test fun aNapLeavesBedtimeAndWakeTimeAlone() {
         val nights = Sleep.nights(state(session("2026-11-30T23:00:00+01:00", 480), session("2026-12-01T14:00:00+01:00", 40, app = "x")), "p1", d("2026-12-01"), d("2026-12-01"), paris)
         val night = nights.single(); assertEquals(2, night.sessions.size)
         val (start, end) = Sleep.bounds(night, paris)!!
-        assertEquals("23:00", Sleep.clock(start, paris)); assertEquals("07:00", Sleep.clock(end, paris))
+        assertEquals("23:00", Sleep.clock(start, paris)); assertEquals("7:00", Sleep.clock(end, paris))
         val st = Sleep.stats(nights, paris)
         assertEquals(23 * 60, st.bedtimeMinute); assertEquals(7 * 60, st.wakeMinute)
         // A nap alone is still a night with its own bounds.
@@ -117,9 +117,9 @@ class SleepTest {
     @Test fun hourTicksAreRoundThinnedAndClearOfTheEnds() {
         fun ticks(a: String, b: String) = Sleep.hourTicks(java.time.Instant.parse(a), java.time.Instant.parse(b), paris).map { Sleep.clock(it, paris) }
         // 23:10 → 07:05: 00:00 … 06:00 qualify (07:00 is too close to the end), thinned to three.
-        assertEquals(listOf("00:00", "03:00", "06:00"), ticks("2026-11-30T22:10:00Z", "2026-12-01T06:05:00Z"))
+        assertEquals(listOf("0:00", "3:00", "6:00"), ticks("2026-11-30T22:10:00Z", "2026-12-01T06:05:00Z"))
         // 23:50 → 02:20: 00:00 is too close to the start.
-        assertEquals(listOf("01:00"), ticks("2026-11-30T22:50:00Z", "2026-12-01T01:20:00Z"))
+        assertEquals(listOf("1:00"), ticks("2026-11-30T22:50:00Z", "2026-12-01T01:20:00Z"))
         assertEquals(emptyList(), ticks("2026-11-30T22:10:00Z", "2026-11-30T22:50:00Z"))
     }
 }

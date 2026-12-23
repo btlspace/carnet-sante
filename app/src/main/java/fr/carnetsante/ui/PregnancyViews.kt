@@ -322,16 +322,13 @@ object PregnancyUi {
             }
         }
 
-        if (editable || related.isNotEmpty()) RelatedSection(entry, related, onOpen = { openedRelated = it.id }, onUnlink = { vm.unrelate(entry.id, it.id) },
-            onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy, addable = editable)
-
-        // As on any record: PDFs can be joined at any time, each opens in the secure viewer and is removed after a confirmation.
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("Documents")
-            val files = entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
-            AttachmentSection(files, onAdd = { pick("attach:${entry.id}") }, onRemove = { removing = entry.attachmentIds[it] }, enabled = !ui.busy,
-                onOpen = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) })
-        }
+        // Rule 19: one block « Liens et documents », the linked records then the PDFs, with one action. As on any record, PDFs can be
+        // joined at any time, each opens in the secure viewer and is removed after a confirmation.
+        val files = entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
+        RelatedSection(entry, related, onOpen = { openedRelated = it.id }, onUnlink = { vm.unrelate(entry.id, it.id) },
+            onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy, addable = editable,
+            files = files, onOpenFile = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) }, onRemoveFile = { removing = entry.attachmentIds[it] },
+            onAttach = { pick("attach:${entry.id}") })
 
         Section("Informations") {
             if (data.basis == PregnancyBasis.LMP) { FactRow("Dernières règles", Dates.display(Pregnancy.lastPeriod(data.start).toString(), short = true)); RowDivider() }

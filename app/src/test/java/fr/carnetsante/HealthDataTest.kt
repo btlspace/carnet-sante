@@ -179,7 +179,7 @@ class HealthDataTest {
 
     @Test fun treatmentSubtitleShowsReminderTimes() {
         val t = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00,20:00", "reminder" to "on")))
-        assertTrue(HealthData.subtitle(t).contains("Rappel 08:00 · 20:00"))
+        assertTrue(HealthData.subtitle(t).contains("Rappel 8:00 · 20:00"))
         val off = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00", "reminder" to "off")))
         assertFalse(HealthData.subtitle(off).contains("Rappel"))
         val paused = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "on-hold", "times" to "08:00", "reminder" to "on")))

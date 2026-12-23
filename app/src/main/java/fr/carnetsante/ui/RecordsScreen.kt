@@ -385,15 +385,14 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
         }
     }
     Column(Modifier.fillMaxSize()) {
-        SubHeader(category.label, onBack, subtitle = subtitle) {
-            IconButton(onClick = onAdd, enabled = !ui.busy) { Icon(Icons.Outlined.Add, if (category == Category.DOCUMENT) "Importer un PDF" else "Ajouter : ${category.addLabel}") }
-        }
+        // Rule 14 (boards ListeRubrique, Biologie): « Ajouter » floats at the bottom right, as on Traitements; no « + » in the bar.
+        SubHeader(category.label, onBack, subtitle = subtitle)
         if (records.isEmpty()) {
             EmptyState("Aucun enregistrement", emptyText(category), category.icon) {
                 Button(onClick = onAdd, enabled = !ui.busy) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (category == Category.DOCUMENT) "Importer un PDF" else "Ajouter") }
             }
         // No spacing between items: the rows of a group touch to form one card; each other item keeps its gap of 10 above it.
-        } else ShareRefresh(ui, vm, Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+        } else ShareRefresh(ui, vm, Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
             if (analytes.isNotEmpty()) item("mode") {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     SegmentedButton(selected = !byReport, onClick = { byReport = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Par analyse") }
@@ -444,7 +443,9 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
                 }
             }
         }
-            DateScrubber(listState, marks)
+            // The track stops above « Ajouter ».
+            DateScrubber(listState, marks, Modifier.padding(bottom = 88.dp))
+            HidingAddFab(onAdd, fabVisible(listState), Modifier.align(Alignment.BottomEnd), enabled = !ui.busy)
         }
     }
     detailId?.let { id -> ui.snapshot.entries.find { it.id == id }?.let { entry -> EntryDetails(entry, ui, vm, { detailId = null }, { editing = entry; detailId = null }, onAllowNotifications = onAllowNotifications) } }
@@ -464,7 +465,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
 
 /**
  * A record in the list of its category (mockup « Liste d'une rubrique »): its date tile, its title, its practitioner (unless
- * the list is grouped by practitioner) and what sets it apart, then « PDF » and « N liés » pills; its value or its alert on
+ * the list is grouped by practitioner) and what sets it apart, then « PDF » and « N liens » pills; its value or its alert on
  * the right, a chevron.
  */
 @Composable private fun RecordRow(entry: Entry, links: Int, showPractitioner: Boolean, showYear: Boolean, onClick: () -> Unit) {
@@ -482,7 +483,7 @@ private fun LazyListScope.historyItems(history: History, onFilter: (Category?) -
             if (supporting.isNotEmpty()) MiddleText(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             if (entry.attachmentIds.isNotEmpty() || links > 0) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (entry.attachmentIds.isNotEmpty()) MiniPill(Icons.Outlined.AttachFile, "PDF")
-                if (links > 0) MiniPill(Icons.Outlined.Link, if (links > 1) "$links liés" else "1 lié")
+                if (links > 0) MiniPill(Icons.Outlined.Link, if (links > 1) "$links liens" else "1 lien")
             }
             freshTag(entry.id)?.invoke()
         }

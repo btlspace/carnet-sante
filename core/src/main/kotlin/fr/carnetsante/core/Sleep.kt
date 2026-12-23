@@ -7,7 +7,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /** Minutes spent in each sleep stage of a night. */
 data class SleepStages(val deep: Long, val light: Long, val rem: Long, val awake: Long, val other: Long)
@@ -136,7 +135,7 @@ object Sleep {
     }
 
     /** "23:10" from minutes after midnight (1390), as [SleepStats.bedtimeMinute] and [SleepStats.wakeMinute] give them. */
-    fun clock(minute: Int): String = String.format(Locale.ROOT, "%02d:%02d", Math.floorMod(minute, 1440) / 60, Math.floorMod(minute, 1440) % 60)
+    fun clock(minute: Int): String = Hours.text(Math.floorMod(minute, 1440) / 60, Math.floorMod(minute, 1440) % 60)
 
     /** "23:10" for an instant, in [zone]. */
     fun clock(instant: Instant, zone: ZoneId): String = instant.atZone(zone).let { clock(it.hour * 60 + it.minute) }

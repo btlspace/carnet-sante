@@ -85,7 +85,7 @@ object SummaryDoc {
         section(Category.TREATMENT, "Aucun traitement en cours dans le carnet.") { list ->
             PdfBlock.Table(columns("Médicament", "Posologie", "Depuis", "Prescrit par"), list.map { e ->
                 val d = Clinical.details(e)
-                listOf(e.title, listOfNotNull(d["dose"], d["frequency"], d["times"]?.split(",")?.filter { it.isNotBlank() }?.joinToString(", ") { it.trim() }?.let { "à $it" })
+                listOf(e.title, listOfNotNull(d["dose"], d["frequency"], d["times"]?.split(",")?.filter { it.isNotBlank() }?.joinToString(", ") { fr.carnetsante.core.Hours.text(it.trim()) }?.let { "à $it" })
                     .filter { it.isNotBlank() }.joinToString(", "), day(e), e.practitioner)
             })
         }

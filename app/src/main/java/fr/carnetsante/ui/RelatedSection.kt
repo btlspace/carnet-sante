@@ -10,9 +10,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,55 +27,99 @@ import androidx.compose.ui.unit.dp
 import fr.carnetsante.core.*
 
 /**
- * « Éléments liés · N » in a record's details (mockup « Consultation »): one row per linked record, with its category, its
- * title, then « Même jour » or its date and what sets it apart; a tap opens it ([onOpen]) and a long press offers « Retirer
- * le lien » ([onUnlink]). Then « Ajouter une ordonnance, un examen… », a sheet of the record categories ([onAddNew]), and
- * « Lier à un élément existant » ([onLinkExisting]). [enabled] is false while another operation runs: nothing changes then.
- * [addable] false (an entry that is not a Carnet record, such as an imported measure linked to a consultation) shows only
- * the rows: its links can be opened and removed, none added from it.
+ * « Liens et documents · N » in a record's details (rule 19, boards Consultation and LienAjouter): one block, one row per linked
+ * record (its category, its title, then « Même jour » or its date and what sets it apart; a tap opens it ([onOpen]), its menu
+ * offers « Retirer le lien » ([onUnlink])), then one row per PDF joined to the record ([files], name and « PDF joint »; a tap opens
+ * it ([onOpenFile]), its menu removes it ([onRemoveFile], null when it cannot be removed)). A single action at the foot,
+ * « Ajouter un lien ou un document », opens a sheet: « Joindre un PDF » ([onAttach], null when the record takes no PDF),
+ * « Lier à un élément du carnet » ([onLinkExisting]) and, under « Créer un élément lié », the record categories ([onAddNew]).
+ * [enabled] is false while another operation runs: nothing changes then. [addable] false (an entry that is not a Carnet record,
+ * such as an imported measure linked to a consultation) offers no new link: its links can be opened and removed, none added from it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun RelatedSection(
     entry: Entry, related: List<Entry>, onOpen: (Entry) -> Unit, onUnlink: (Entry) -> Unit, onAddNew: (Category) -> Unit,
     onLinkExisting: () -> Unit, enabled: Boolean = true, addable: Boolean = true,
+    files: List<Pair<String, Long>> = emptyList(), onOpenFile: (Int) -> Unit = {}, onRemoveFile: ((Int) -> Unit)? = null, onAttach: (() -> Unit)? = null,
 ) {
     var choosing by rememberDraft { mutableStateOf(false) }
-    Section(if (related.isEmpty()) "Éléments liés" else "Éléments liés · ${related.size}") {
-        LimitedRows(related, "éléments liés", shown = 4) { other ->
-            RelatedRow(other, HealthData.sameDay(entry, other), enabled, onOpen = { onOpen(other) }, onUnlink = { onUnlink(other) })
+    val count = related.size + files.size
+    val rows: List<Any> = related + files.indices.map { LinkedFile(it) }
+    val adds = addable || onAttach != null
+    Section(if (count == 0) "Liens et documents" else "Liens et documents · $count") {
+        LimitedRows(rows, "liens et documents", shown = 4) { row ->
+            when (row) {
+                is Entry -> RelatedRow(row, HealthData.sameDay(entry, row), enabled, onOpen = { onOpen(row) }, onUnlink = { onUnlink(row) })
+                is LinkedFile -> FileRow(files[row.index].first, enabled, onOpen = { onOpenFile(row.index) }, onRemove = onRemoveFile?.let { remove -> { remove(row.index) } })
+            }
         }
-        if (addable) {
-            if (related.isNotEmpty()) RowDivider()
-            RelatedAction(Icons.Outlined.Add, "Ajouter une ordonnance, un examen…", enabled) { choosing = true }
-            RowDivider()
-            RelatedAction(Icons.Outlined.Link, "Lier à un élément existant", enabled, onLinkExisting)
+        if (adds) {
+            if (rows.isNotEmpty()) RowDivider()
+            RelatedAction(Icons.Outlined.Add, "Ajouter un lien ou un document", enabled) { choosing = true }
         }
+        if (rows.isEmpty() && !adds) Text("Aucun lien ni document.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp))
     }
-    if (choosing && addable) ModalBottomSheet(onDismissRequest = { choosing = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    if (choosing && adds) ModalBottomSheet(onDismissRequest = { choosing = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Text("Ajouter un élément lié", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            @Composable fun option(c: Category) = ListItem(
-                headlineContent = { Text(c.addLabel) }, leadingContent = { CategoryBadge(c, 36.dp) },
+            Text("Ajouter un lien ou un document", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            @Composable fun option(label: String, leading: @Composable () -> Unit, onClick: () -> Unit) = ListItem(
+                headlineContent = { Text(label) }, leadingContent = leading,
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { choosing = false; onAddNew(c) },
+                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { choosing = false; onClick() },
             )
-            linkedFirst.forEach { option(it) }
-            if (linkedOthers.isNotEmpty()) {
-                RowDivider()
-                SectionLabel("Autres", Modifier.padding(start = 8.dp))
-                linkedOthers.forEach { option(it) }
+            val tone = Tint.TEAL.tone()
+            onAttach?.let { attach -> option("Joindre un PDF", { IconBadge(Icons.Outlined.AttachFile, tone, 36.dp) }, attach) }
+            if (addable) {
+                option("Lier à un élément du carnet", { IconBadge(Icons.Outlined.Link, tone, 36.dp) }, onLinkExisting)
+                SectionLabel("Créer un élément lié", Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
+                linkedKinds.forEach { c -> option(c.addLabel, { CategoryBadge(c, 36.dp) }) { onAddNew(c) } }
+                Text("Le nouvel élément est créé déjà lié à ${if (Pregnancy.data(entry) != null) "cette grossesse" else thisRecord(entry.category)}.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             }
         }
     }
 }
 
+/** A PDF of the record, among its links: by its place in the record's files. */
+private data class LinkedFile(val index: Int)
+
 /**
- * What « Ajouter une ordonnance, un examen… » offers (mockup « Ajouter un élément lié »): what a consultation most often
- * brings first, then, under « Autres », the other kinds the mockup lists, in its order. Only Carnet records are offered.
+ * What « Créer un élément lié » offers (board LienAjouter), in its order: what a consultation most often brings first, then the
+ * other kinds. Only Carnet records are offered.
  */
-private val linkedFirst = listOf(Category.PRESCRIPTION, Category.EXAM, Category.LAB).filter { HealthData.isRecord(it) }
-private val linkedOthers = listOf(Category.CONSULTATION, Category.DOCUMENT, Category.VACCINE, Category.ALLERGY, Category.CONDITION, Category.MEASURE)
-    .filter { HealthData.isRecord(it) }
+private val linkedKinds = listOf(Category.PRESCRIPTION, Category.EXAM, Category.LAB, Category.CONSULTATION, Category.DOCUMENT, Category.VACCINE,
+    Category.ALLERGY, Category.CONDITION, Category.MEASURE).filter { HealthData.isRecord(it) }
+
+/** « cette consultation », « cet examen », « ce vaccin »: the record the new one is linked to. */
+internal fun thisRecord(category: Category): String {
+    val noun = category.addLabel.lowercase()
+    val feminine = category in setOf(Category.PRESCRIPTION, Category.ALLERGY, Category.CONSULTATION, Category.MEASURE, Category.ACTIVITY,
+        Category.MOOD, Category.SLEEP, Category.INTAKE, Category.DIAPER)
+    return when {
+        feminine -> "cette $noun"
+        noun.first() in "aeéèêiîoôuh" -> "cet $noun"
+        else -> "ce $noun"
+    }
+}
+
+/** A PDF joined to the record: it opens on a tap; its menu removes it from the record, when it can be. */
+@Composable private fun FileRow(name: String, enabled: Boolean, onOpen: () -> Unit, onRemove: (() -> Unit)?) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        ListRow(
+            name, supporting = "PDF joint", chevron = false,
+            leading = { IconBadge(Icons.Outlined.PictureAsPdf, Tint.TEAL.tone(), 36.dp) },
+            trailing = if (onRemove == null) null else { { IconButton(onClick = { menu = true }, enabled = enabled) { Icon(Icons.Outlined.MoreVert, "Options de $name") } } },
+            modifier = Modifier.combinedClickable(role = Role.Button, onClickLabel = "Ouvrir le PDF", onLongClickLabel = if (onRemove != null) "Retirer le PDF" else null,
+                onLongClick = if (enabled && onRemove != null) ({ menu = true }) else null, onClick = onOpen),
+        )
+        if (onRemove != null) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Retirer le PDF") }, leadingIcon = { Icon(Icons.Outlined.LinkOff, null) }, enabled = enabled,
+                onClick = { menu = false; onRemove() })
+        }
+    }
+}
 
 /** A linked record: it opens on a tap; its menu, on a long press, takes the link away (not while another operation runs). */
 @Composable private fun RelatedRow(other: Entry, sameDay: Boolean, enabled: Boolean, onOpen: () -> Unit, onUnlink: () -> Unit) {

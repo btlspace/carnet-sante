@@ -12,15 +12,15 @@ class BabyWhenTest {
     private val today = LocalDate.of(2026, 12, 16)
 
     @Test fun theTileSaysTheDayOnlyWhenItIsNotToday() {
-        assertEquals("08:10", BabyUi.earlier(LocalDateTime.of(2026, 12, 16, 8, 10), today))
-        assertEquals("hier, 08:10", BabyUi.earlier(LocalDateTime.of(2026, 12, 15, 8, 10), today))
-        assertEquals("lun. 14 déc., 08:10", BabyUi.earlier(LocalDateTime.of(2026, 12, 14, 8, 10), today))
+        assertEquals("8:10", BabyUi.earlier(LocalDateTime.of(2026, 12, 16, 8, 10), today))
+        assertEquals("hier, 8:10", BabyUi.earlier(LocalDateTime.of(2026, 12, 15, 8, 10), today))
+        assertEquals("lun. 14 déc., 8:10", BabyUi.earlier(LocalDateTime.of(2026, 12, 14, 8, 10), today))
     }
 
     @Test fun theSentenceNamesTheDayInFull() {
-        assertEquals("lundi 14 décembre, à 08:10", BabyUi.filedOn(LocalDateTime.of(2026, 12, 14, 8, 10), today))
+        assertEquals("lundi 14 décembre, à 8:10", BabyUi.filedOn(LocalDateTime.of(2026, 12, 14, 8, 10), today))
         assertEquals("mardi 1er décembre, à 23:05", BabyUi.filedOn(LocalDateTime.of(2026, 12, 1, 23, 5), today))
-        assertEquals("mercredi 31 décembre 2025, à 07:00", BabyUi.filedOn(LocalDateTime.of(2025, 12, 31, 7, 0), today))
+        assertEquals("mercredi 31 décembre 2025, à 7:00", BabyUi.filedOn(LocalDateTime.of(2025, 12, 31, 7, 0), today))
     }
 
     @Test fun aBottleEndsTheSameDayOrPastMidnight() {
@@ -28,6 +28,6 @@ class BabyWhenTest {
         assertEquals(LocalDateTime.of(2026, 12, 16, 14, 47), BabyUi.bottleEnd(start, LocalTime.of(14, 47)))
         assertEquals(LocalDateTime.of(2026, 12, 17, 0, 10), BabyUi.bottleEnd(LocalDateTime.of(2026, 12, 16, 23, 50), LocalTime.of(0, 10)))
         assertEquals("12 min, de 14:35 à 14:47.", BabyUi.bottleSpan(start, LocalTime.of(14, 47)))
-        assertEquals("20 min, de 23:50 à 00:10.", BabyUi.bottleSpan(LocalDateTime.of(2026, 12, 16, 23, 50), LocalTime.of(0, 10)))
+        assertEquals("20 min, de 23:50 à 0:10.", BabyUi.bottleSpan(LocalDateTime.of(2026, 12, 16, 23, 50), LocalTime.of(0, 10)))
     }
 }

@@ -30,7 +30,8 @@ import fr.carnetsante.health.HealthChoices
     // The steps are fixed when the run starts; saved as names so that a rotation after creating the profile keeps the PROFILE step in the list.
     val stepNames = rememberSaveable { OnboardingFlow.steps(hasProfile, vm.health.available()).joinToString(",") { it.name } }
     val steps = remember(stepNames) { stepNames.split(",").map(OnboardingStep::valueOf) }
-    var stepName by rememberSaveable { mutableStateOf(steps.first().name) }
+    // « Utiliser ma clé de secours » (board VerrouillageCleEffacee) opens straight on « Votre carnet », where the key is read.
+    var stepName by rememberSaveable { mutableStateOf(if (ui.keyRecovery && PROFILE in steps) PROFILE.name else steps.first().name) }
     val step = OnboardingStep.valueOf(stepName)
     var healthAsked by rememberSaveable { mutableStateOf(false) }
     var profileForm by rememberSaveable { mutableStateOf(false) }

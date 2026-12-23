@@ -86,7 +86,7 @@ internal data class MoodModel(val shown: PendingMood?, val shownAt: String, val 
     }
 }
 
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+private val TIME = DateTimeFormatter.ofPattern("H:mm")
 
 /** One row of the home screen (72 dp): the five faces, no title; once one is touched, that face and its two actions. */
 @Composable

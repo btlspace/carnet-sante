@@ -135,7 +135,7 @@ object HealthData {
         return "—" to ""
     }
 
-    /** How many records each entry is linked to, either way, for the « N liés » of the lists. */
+    /** How many records each entry is linked to, either way, for the « N liens » of the lists. */
     fun linkCounts(snapshot: Snapshot): Map<String, Int> {
         val pairs = mutableMapOf<String, MutableSet<String>>()
         snapshot.entries.forEach { e -> e.related.forEach { o -> pairs.getOrPut(e.id) { mutableSetOf() } += o; pairs.getOrPut(o) { mutableSetOf() } += e.id } }
@@ -567,10 +567,10 @@ object HealthData {
         else -> null
     }
 
-    /** "Rappel 08:00 · 20:00" for a treatment « En cours » with a reminder and times; null otherwise. */
+    /** "Rappel 8:00 · 20:00" for a treatment « En cours » with a reminder and times; null otherwise. */
     private fun reminderLine(d: Map<String, String>): String? {
         val times = d["times"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.sorted()
-        return if (d["status"] == "active" && d["reminder"] in setOf("on", "named") && times.isNotEmpty()) "Rappel ${times.joinToString(" · ")}" else null
+        return if (d["status"] == "active" && d["reminder"] in setOf("on", "named") && times.isNotEmpty()) "Rappel ${times.joinToString(" · ", transform = Hours::text)}" else null
     }
 
     /** The one or two details worth showing in a list, under the title. */

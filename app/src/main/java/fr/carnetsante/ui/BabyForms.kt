@@ -572,7 +572,7 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         LaunchedEffect(ui.busy, stored) { if (tappedAt != null && !stored && !ui.busy) tappedAt = null }
         val savedAt = tappedAt.takeIf { stored }
         val quick = if (prior == null) DiaperQuick(savedAt, onTap = { input ->
-            if (vm.saveEntry(input, null, extras.copy(id = quickId))) tappedAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+            if (vm.saveEntry(input, null, extras.copy(id = quickId))) tappedAt = Dates.time(java.time.LocalTime.now())
         }, onUndo = { if (!ui.busy) { vm.deleteEntry(quickId, false); tappedAt = null } }, undoEnabled = !ui.busy) else null
         DiaperForm(prior, onClose, existing, owner, onView = { vm.viewDocument(it.id, it.profileId) }, picked = picked, onPickedTaken = { if (vm.pickedPhoto.value?.first == token) vm.pickedPhoto.value = null }, quick = quick) { input, added, removed ->
             val quickSaved = if (tappedAt != null) ui.snapshot.entries.find { it.id == quickId } else null

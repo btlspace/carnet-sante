@@ -60,8 +60,8 @@ class SleepDiaryDocTest {
     @Test fun nightByNightSkipsEmptyNightsAndKeepsPartialOnes() {
         val rows = tables(blocks())[1].rows
         assertEquals(listOf("sam. 05/12", "dim. 06/12"), rows.map { it[0] })
-        assertEquals(listOf("sam. 05/12", "–", "–", "–", "–", "08:00", "–", "–", "–", "–"), rows[0])
-        assertEquals(listOf("dim. 06/12", "23:10", "23:30", "23:50", "03:10 (30 min), 05:40", "07:05", "07:20", "6 h 45", "–", "3/5"), rows[1])
+        assertEquals(listOf("sam. 05/12", "–", "–", "–", "–", "8:00", "–", "–", "–", "–"), rows[0])
+        assertEquals(listOf("dim. 06/12", "23:10", "23:30", "23:50", "3:10 (30 min), 5:40", "7:05", "7:20", "6 h 45", "–", "3/5"), rows[1])
     }
     @Test fun daytimeAndNotesAreListedTogether() {
         assertEquals(listOf(listOf("dim. 06/12", "14:00–14:30, sieste 16:00–16:45", "Réveillée deux fois.")), tables(blocks())[2].rows)
@@ -86,8 +86,8 @@ class SleepDiaryDocTest {
     }
     @Test fun factsOfANightForItsPage() {
         val d = SleepDiaries.of(state.entries[0])!!
-        assertEquals(listOf("Coucher" to "23:10", "Extinction des lumières" to "23:30", "Endormissement" to "23:50", "Réveils dans la nuit" to "03:10 (30 min), 05:40",
-            "Réveil" to "07:05", "Lever" to "07:20", "Temps au lit" to "8 h 10", "Délai d'endormissement" to "20 min", "Sommeil estimé" to "6 h 45",
+        assertEquals(listOf("Coucher" to "23:10", "Extinction des lumières" to "23:30", "Endormissement" to "23:50", "Réveils dans la nuit" to "3:10 (30 min), 5:40",
+            "Réveil" to "7:05", "Lever" to "7:20", "Temps au lit" to "8 h 10", "Délai d'endormissement" to "20 min", "Sommeil estimé" to "6 h 45",
             "Dans la journée" to "14:00–14:30, sieste 16:00–16:45"), SleepDiaryDoc.facts(d, zone))
         assertEquals("Au lit 8 h 10 · endormissement en 20 min · sommeil estimé 6 h 45", SleepDiaryDoc.summary(d))
         assertEquals("", SleepDiaryDoc.summary(SleepDiaries.of(state.entries[1])!!))
