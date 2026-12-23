@@ -29,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -102,7 +104,8 @@ data class CameraOtherWay(val label: String, val icon: ImageVector?, val onClick
  * what the camera is for here ([purpose]), the path in the phone's settings, « Ouvrir les réglages du téléphone » and the
  * other ways, which stay. Drawn on the dark background of the camera screens, under their own top bar.
  */
-@Composable fun CameraRefused(access: CameraAccess, purpose: String, others: List<CameraOtherWay>, modifier: Modifier = Modifier) {
+/** [error]: why the image chosen instead could not be used (« Ce QR code n'est pas… »), shown above the buttons. */
+@Composable fun CameraRefused(access: CameraAccess, purpose: String, others: List<CameraOtherWay>, modifier: Modifier = Modifier, error: String? = null) {
     val soft = Color(0xFFC9D4CF)
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Column(
@@ -119,6 +122,11 @@ data class CameraOtherWay(val label: String, val icon: ImageVector?, val onClick
             Column(Modifier.padding(top = 24.dp).fillMaxWidth().border(1.dp, Color(0xFF3A4A45), RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text("Dans les réglages du téléphone", color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
                 Text("Autorisations, Appareil photo, puis « Pendant l'utilisation ». Revenez ensuite ici : l'écran reprend tout seul.", color = soft, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+            error?.let { m ->
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(m, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+                }
             }
         } }
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

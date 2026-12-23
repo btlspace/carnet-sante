@@ -161,7 +161,7 @@ private fun shareQr(context: Context, bitmap: Bitmap) {
                 // Refused (rule 57, mockup board QrScannerRefuse): what the camera is for, the phone's settings, and the image kept.
                 if (camera.refused && !allowed) {
                     CameraRefused(camera, "Carnet santé s'en sert seulement pour lire le QR code. Aucune photo n'est gardée, rien n'est envoyé.",
-                        listOfNotNull(onPickImage?.let { pickImageWay(onClick = it) }), Modifier.weight(1f))
+                        listOfNotNull(onPickImage?.let { pickImageWay(onClick = it) }), Modifier.weight(1f), error = ui.message)
                     return@Column
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
