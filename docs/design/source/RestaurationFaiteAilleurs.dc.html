@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carnet restauré sur un autre téléphone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#14211D;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:16px;background:#E1EAE6;font-size:14px;line-height:20px;color:#14211D}
+.warn{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:#FCEEE6;font-size:14px;line-height:20px;color:#14211D}
+.prog{height:6px;border-radius:3px;background:#E3EAE7;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:3px;background:#0B6B58}
+.badge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:11px;background:#0B6B58;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center}
+.badge .i{width:12px;height:12px;stroke-width:2.6}
+.err{border-color:#B3400E !important;border-width:2px !important}
+.errm{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:18px;color:#8F320A;font-weight:600}
+.stp{display:flex;gap:14px;align-items:flex-start;padding:14px 16px}
+.stp+.stp{border-top:1px solid #E9EFEC}
+.stp .c{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.stp .c .i{width:22px;height:22px}
+.big1{height:52px;border:0;border-radius:26px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.hero2{margin:4px 16px 0;padding:18px 16px;border-radius:24px;display:flex;align-items:center;gap:14px}
+.hero2 .c{width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.hero2 .c .i{width:28px;height:28px}
+.hero2 b{display:block;font-size:20px;line-height:26px;font-weight:700}
+.stp{display:flex;gap:14px;align-items:flex-start;padding:14px 16px}
+.stp+.stp{border-top:1px solid #E9EFEC}
+.stp .c{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.stp .c .i{width:22px;height:22px}
+.big1{height:52px;border:0;border-radius:26px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.hero2{margin:4px 16px 0;padding:18px 16px;border-radius:24px;display:flex;align-items:center;gap:14px}
+.hero2 .c{width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.hero2 .c .i{width:28px;height:28px}
+.hero2 b{display:block;font-size:20px;line-height:26px;font-weight:700}
+.st{width:28px;height:28px;border-radius:14px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.st .i{width:16px;height:16px;stroke-width:2.6}
+.foot{padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;flex-direction:column;gap:4px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px">
+  <header class="bar"><a class="ib" href="Main.dc.html" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a><h1>Restaurer un fichier</h1></header>
+  <div class="hero2" style="background: #BBEDC1">
+    <span class="c" style="background: #2E9226"><svg class="i" style="stroke-width: 2.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+    <span style="flex: 1; min-width: 0"><b>Carnet restauré</b><span class="d" style="font-size: 14px; line-height: 20px; margin-top: 2px; color: #1D4A22">Copie du samedi 21 nov. à 9:12 · 3 profils, 71 documents</span></span>
+  </div>
+
+  <h2 class="sec">Un profil était partagé ou protégé ?</h2>
+  <section class="card" aria-label="Rattacher un profil à son partage ou à sa sauvegarde continue">
+    <a class="row" href="RetrouverCarnetDejaIci.dc.html"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg><span style="flex: 1; min-width: 0"><span class="t">Scanner ma clé de secours</span><span class="d">Rattache les profils protégés et les remet à jour</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <a class="row" href="PartageRejoindre.dc.html"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg><span style="flex: 1; min-width: 0"><span class="t">Scanner un QR code d'invitation</span><span class="d">Affiché par un téléphone du partage, en personne</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </section>
+  <p class="d" style="margin: 8px 24px 0; font-size: 14px; line-height: 20px">Le fichier ne contient ni partage ni sauvegarde continue. Les profils restaurés ne sont pas supprimés : ils sont rattachés, puis remis à jour.</p>
+
+  <h2 class="sec">À refaire</h2>
+  <section class="card" aria-label="À refaire">
+    <a class="row" href="Reglages.dc.html"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span style="flex: 1; min-width: 0"><span class="t">Associer Health Connect</span><span class="d">Les mesures du téléphone ne sont plus lues</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </section>
+  <div style="flex: 1; min-height: 24px"></div>
+  <div class="foot">
+    <a class="big1" href="Main.dc.html" style="background: #0B6B58; color: #fff">Terminé</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

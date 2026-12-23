@@ -120,7 +120,20 @@ data class UiState(
     val paperShare: List<File>? = null,
     /** A chosen PDF that could not be imported (rule 48, board ErreurImport), until its page is closed ([dismissImportFailure]). */
     val importFailure: fr.carnetsante.ui.ImportFailure? = null,
+    /** The name of the file [restoreFile] was copied from, as its app gives it ("" when unknown), for « Restaurer un fichier ». */
+    val restoreName: String = "",
+    /** What the restore of a file just did (rule 60, board RestaurationFaite), until « Plus tard » or « Terminé ». */
+    val restored: RestoreOutcome? = null,
+    /** The paused share whose « Reprendre le partage » page is open (rule 60, board ReprendrePartage), by profile id. */
+    val resuming: String? = null,
 )
+/**
+ * What a restore did (rule 60): the carnet's [profiles] and [documents] now, the shares kept [paused], the B9 sentence of the
+ * documents the file was made without ([missing], "" when none), and whether sends could not leave before ([unsent]).
+ */
+data class RestoreOutcome(val profiles: Int, val documents: Int, val paused: List<PausedShare>, val missing: String = "", val unsent: Boolean = false)
+/** A share paused by a restore (rule 60): its profile, the names of the other phones (none: « Sauvegarde continue »), since when. */
+data class PausedShare(val profileId: String, val name: String, val phones: List<String>, val since: Long, val absent: Boolean = false)
 /** The Nextcloud sign-in of turnkey sharing (Login Flow v2). */
 sealed interface NextcloudLogin {
     data object Idle : NextcloudLogin
@@ -1003,9 +1016,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             }
             "restore" -> {
                 val file = File(context.cacheDir, "restore/${newId()}.csbk")
-                withContext(Dispatchers.IO) { Documents.copy(context, uri, file, Archives.MAX_FILE) }
+                val name = withContext(Dispatchers.IO) { Documents.copy(context, uri, file, Archives.MAX_FILE); runCatching { Documents.name(context, uri) }.getOrNull() }
                 val prior = ui.value.restoreFile
-                mutableUi.update { it.copy(restoreFile = file) }
+                mutableUi.update { it.copy(restoreFile = file, restoreName = name?.takeUnless { it == "Document.pdf" }.orEmpty()) }
                 if (prior != null) withContext(Dispatchers.IO) { prior.delete() }
             }
         }
@@ -1248,9 +1261,15 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         restoreBackup(password)
     }
     private fun restoreBackup(password: CharArray) = runTask("Restauration…") { old ->
-        // The background exchanges write into the vault being replaced: stopped first, and waited for (one runner per vault).
         stopSync()
+        // Rule 60: what waits to be sent leaves first (best effort: offline, it stays in the paused share and leaves at « Reprendre »).
+        sendBeforeRestore(old)
+        // The background exchanges write into the vault being replaced: stopped first, and waited for (one runner per vault).
         stopShares()
+        // Each share of the vault replaced is kept « en pause » in the restored one (rule 60): key, store, space, phone and name,
+        // and what was not sent. Backups never carry shares; one that cannot be read here is lost, as before.
+        val names = old.state.value.profiles.associate { it.id to it.name }
+        val kept = old.sharedProfiles().mapNotNull { id -> try { old.shareView(id)?.share } catch (e: IllegalStateException) { null } }
         val restoreEpoch = epoch
         var staged: VaultRepository? = null
         var stage: File? = null
@@ -1266,6 +1285,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     stage = keys.staging(); staged = VaultRepository(context, stage!!, key); staged!!.open()
                     // Read, verified and written one document at a time: a wrong passphrase or an altered file stops before the pointer moves.
                     staged!!.stageFrom { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onMissing = { m -> missing = m }, onDocument = onDocument)) } }
+                    val restoredIds = staged!!.state.value.profiles.mapTo(HashSet()) { it.id }
+                    val paused = kept.map { s ->
+                        val id = s.meta.profileId
+                        val before = s.status.restored
+                        s.copy(status = s.status.copy(error = "", offline = false,
+                            restored = ShareRestored(before?.at ?: System.currentTimeMillis(), names[id] ?: before?.name.orEmpty(), absent = id !in restoredIds)))
+                    }
+                    staged!!.keepShares(paused)
                     currentCoroutineContext().ensureActive()
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {
@@ -1274,13 +1301,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                         withContext(Dispatchers.IO) { runCatching { keys.dropLost() } }
                         if (restoreEpoch == epoch && ui.value.unlocked) {
                             repository = staged; observe(staged!!)
-                            // A restored vault holds no share (backups never carry them): nothing syncs until a share is joined again.
+                            // The paused shares exchange nothing until « Reprendre » (rule 60).
                             startShares(staged!!)
-                            // The replaced vault's folder shares are gone: their lasting permissions are given back.
+                            // The folders of the paused shares stay; only those no share uses any more are given back.
                             releaseUnusedFolders(staged!!)
                             // The restored file is a backup of exactly this content.
                             backups.update { BackupPolicy.afterOutput(it, backup = true, saved = true, LocalDate.now()) }
-                            mutableUi.update { it.copy(snapshot = staged!!.state.value, restoreFile = null, selectedProfile = staged!!.state.value.profiles.firstOrNull()?.id.orEmpty(), message = restoredMessage(missing), backupBlock = null) }
+                            val state = staged!!.state.value
+                            val outcome = RestoreOutcome(state.profiles.size, state.documents.size, paused.map(::pausedShare), missingSentence(missing),
+                                unsent = paused.any { it.meta.pending.isNotEmpty() })
+                            mutableUi.update { it.copy(snapshot = state, restoreFile = null, selectedProfile = state.profiles.firstOrNull()?.id.orEmpty(), message = null, restored = outcome, backupBlock = null) }
                         } else staged!!.close()
                     }
                     staged = null; stage = null
@@ -1295,15 +1325,70 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             data?.let { file -> if (ui.value.restoreFile != file) withContext(NonCancellable + Dispatchers.IO) { file.delete() } }
         }
     }
-    /** « Sauvegarde restaurée… », naming the documents the backup was made without (review B9). */
-    private fun restoredMessage(missing: List<MissingDocument>): String {
+    /** The sentence of board RestaurationFaite naming the documents the backup was made without (review B9), or "". */
+    private fun missingSentence(missing: List<MissingDocument>): String {
         val names = missing.joinToString(", ") { m -> "« ${m.name} »" + if (m.place.isNotEmpty()) " (${m.place})" else "" }
-        val without = when (missing.size) {
+        return when (missing.size) {
             0 -> ""
-            1 -> " Il y manque un document, illisible quand elle a été faite : $names."
-            else -> " Il y manque ${missing.size} documents, illisibles quand elle a été faite : $names."
+            1 -> "Il y manque un document, illisible quand elle a été faite : $names."
+            else -> "Il y manque ${missing.size} documents, illisibles quand elle a été faite : $names."
         }
-        return "Sauvegarde restaurée.$without Réassociez Health Connect avant de synchroniser."
+    }
+    /**
+     * Before a restore (rule 60): each share with sends waiting is synced once, so they reach the store before the vault is replaced.
+     * A failure (offline) is not one of the restore: the sends stay in the share kept in pause and leave at « Reprendre ».
+     */
+    private suspend fun sendBeforeRestore(repo: VaultRepository) {
+        val runner = shareRunner ?: return
+        val waiting = repo.sharedProfiles().filter { id ->
+            try { repo.shareView(id)?.share?.let { it.meta.pending.isNotEmpty() && it.status.restored == null && it.status.ended == null } == true }
+            catch (e: IllegalStateException) { false }
+        }
+        if (waiting.isEmpty()) return
+        mutableUi.update { it.copy(task = "Envoi de ce qui attendait…") }
+        withContext(Dispatchers.IO) { waiting.forEach { id -> runCatching { runner.sync(id) } } }
+        mutableUi.update { it.copy(task = "Restauration…") }
+    }
+    private fun pausedShare(s: ShareState): PausedShare = PausedShare(s.meta.profileId, s.status.restored?.name.orEmpty(),
+        s.meta.devices.filterKeys { it != s.meta.device }.values.filter { it.isNotBlank() }, s.status.restored?.at ?: 0L, s.status.restored?.absent == true)
+    /** The shares paused by a restore (rule 60), for Réglages and « Reprendre le partage ». */
+    suspend fun pausedShares(): List<PausedShare> {
+        if (ui.value.demo) return emptyList()
+        val repo = repository ?: return emptyList()
+        return repo.sharedProfiles().mapNotNull { id -> try { repo.shareView(id)?.share } catch (e: IllegalStateException) { null } }
+            .filter { it.status.restored != null }.map(::pausedShare)
+    }
+    /** « Plus tard » or « Terminé » on board RestaurationFaite: the pauses stay, with no time limit. */
+    fun dismissRestored() = mutableUi.update { it.copy(restored = null) }
+    /** Opens « Reprendre le partage » (board ReprendrePartage) for [profileId]. */
+    fun openResume(profileId: String) = mutableUi.update { it.copy(resuming = profileId) }
+    fun closeResume() = mutableUi.update { it.copy(resuming = null) }
+    /**
+     * « Reprendre le partage » / « Tout reprendre » (rule 60): each paused share of [profileIds] is loaded again from its store and
+     * what this phone noted is merged and sent ([ShareRunner.resume]); one that fails stays paused, its reason said.
+     */
+    fun resumeShares(profileIds: List<String>) = shareTask("Reprise du partage…") { _, runner ->
+        val names = pausedShares().associate { it.profileId to it.name }
+        val failed = LinkedHashMap<String, Exception>()
+        for (id in profileIds) {
+            try {
+                val share = withContext(Dispatchers.IO) { runner.resume(id) }
+                shareSync?.report(id, share.status)
+                // What this phone noted leaves at once, and its journal says it holds the space again.
+                syncShareNow(id)
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { failed[id] = e }
+        }
+        mutableUi.update { state ->
+            state.copy(resuming = if (failed.isEmpty()) null else state.resuming,
+                restored = state.restored?.let { r -> r.copy(paused = r.paused.filter { it.profileId in failed }) }?.takeIf { failed.isNotEmpty() })
+        }
+        val who = failed.keys.map { names[it] ?: it }
+        when (failed.size) {
+            0 -> notice(if (profileIds.size > 1) "Partages repris" else "Partage repris")
+            1 -> throw IllegalArgumentException("${who[0]} reste en pause : ${shareError(failed.values.first())}")
+            else -> throw IllegalArgumentException("${failed.size} profils restent en pause (${who.joinToString(", ")}) : ${shareError(failed.values.last())}")
+        }
+    }
     }
     fun healthRequestLaunched() { mutableHealthRequest.value = null }
     /** The permission screen has been answered: exchange right away when the vault is open and linked. */
@@ -1861,8 +1946,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun recoverCarnet(deviceName: String) {
         val key = ui.value.recovery ?: return
-        shareTask("Récupération du carnet…") { _, runner ->
-            val here = ui.value.snapshot.profiles.mapTo(HashSet()) { it.id }
+        shareTask("Récupération du carnet…") { repo, runner ->
+            // A profile here without share (restored from a file) is attached too (rule 60); one already shared is left as it is.
+            val here = repo.sharedProfiles().toHashSet()
             val failed = ArrayList<Pair<String, Exception>>()
             for (invite in key.invites.filter { it.hasAccess() && it.profileId !in here }) {
                 try {

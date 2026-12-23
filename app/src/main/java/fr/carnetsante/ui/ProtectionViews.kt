@@ -63,14 +63,31 @@ import java.util.Locale
     if (profiles.isEmpty() || ui.demo) return
     // The shares read from the vault (space and guests), and the statuses of this session: a profile is protected by either.
     var protection by remember { mutableStateOf<Map<String, fr.carnetsante.Protection>>(emptyMap()) }
-    LaunchedEffect(ui.shares.keys, ui.busy, profiles) { protection = vm.protection() }
-    val protectedIds = profiles.map { it.id }.filter { it in ui.shares || it in protection }.toSet()
+    // Rule 60: the shares a restore paused, those of a profile the file did not hold included.
+    var paused by remember { mutableStateOf<List<fr.carnetsante.PausedShare>>(emptyList()) }
+    LaunchedEffect(ui.shares, ui.busy, profiles) { protection = vm.protection(); paused = vm.pausedShares() }
+    val pausedIds = paused.mapTo(HashSet()) { it.profileId } + ui.shares.filterValues { it.restored != null }.keys
+    // A paused profile is not counted as protected: nothing reaches its copy until « Reprendre ».
+    val protectedIds = profiles.map { it.id }.filter { (it in ui.shares || it in protection) && it !in pausedIds }.toSet()
     val recovery by vm.recoveryKeys.state.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
     val zone = remember { ZoneId.systemDefault() }
     val scheme = MaterialTheme.colorScheme
     Section("Sauvegarde") {
-        Row(Modifier.fillMaxWidth().background(activeCardColor()).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Board ReglagesProtectionPause: the amber band of the pause and « Tout reprendre », in place of the count.
+        if (paused.isNotEmpty()) Column(Modifier.fillMaxWidth().background(Tint.AMBER.tone().container).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val amber = Tint.AMBER.tone()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                PauseDisc(48.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("${paused.size} profil${if (paused.size > 1) "s" else ""} en pause", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = amber.content)
+                    Text("Depuis la restauration du fichier, ${pausedSince(paused.minOf { it.since }, now, zone)}", style = MaterialTheme.typography.bodySmall, color = amber.content)
+                }
+            }
+            Button(onClick = { vm.resumeShares(paused.map { it.profileId }) }, enabled = !ui.busy, modifier = Modifier.padding(start = 62.dp).heightIn(min = 48.dp)) {
+                Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (ui.busy) "Reprise…" else "Tout reprendre")
+            }
+        } else Row(Modifier.fillMaxWidth().background(activeCardColor()).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {
                 Icon(if (protectedIds.isEmpty()) Icons.Outlined.Shield else Icons.Outlined.VerifiedUser, null, Modifier.size(26.dp), tint = scheme.onPrimary)
             }
@@ -88,7 +105,13 @@ import java.util.Locale
         profiles.forEach { profile ->
             RowDivider()
             val shared = profile.id in protectedIds
-            if (shared) {
+            val pause = paused.find { it.profileId == profile.id }
+            if (profile.id in pausedIds) {
+                val guest = pause?.phones?.isNotEmpty() ?: ((protection[profile.id]?.guests ?: 0) > 0)
+                ListRow(profile.name, supporting = if (guest) "Partage en pause · rien n'est échangé" else "Sauvegarde continue en pause",
+                    leading = { SharedMark(shared = guest, size = 40.dp) { ProfileAvatar(profile) } }, trailing = { PauseDisc() },
+                    onClick = { vm.openResume(profile.id) })
+            } else if (shared) {
                 val status = ui.shares[profile.id]
                 val (fresh, _) = ShareLabels.freshness(status, ui.shareSyncing == profile.id, now, zone)
                 val last = status?.lastSync ?: 0L
@@ -98,6 +121,7 @@ import java.util.Locale
                     ShareLabels.Fresh.OFFLINE, ShareLabels.Fresh.FAILED -> "à vérifier${if (last > 0) " · copie ${ShareLabels.ago(last, now, zone)}" else ""}"
                     ShareLabels.Fresh.OK -> "copie à jour ${ShareLabels.ago(last, now, zone)}"
                     ShareLabels.Fresh.WAITING -> if (status?.ended?.removed == true) "retiré du partage" else "partage en attente"
+                    ShareLabels.Fresh.PAUSED -> "en pause"
                 }
                 val guest = (protection[profile.id]?.guests ?: 0) > 0
                 ListRow(profile.name, supporting = "${if (guest) "Partagé" else "Sauvegarde continue"} · $state",
@@ -112,7 +136,14 @@ import java.util.Locale
                 }
             }
         }
-        if (protectedIds.isNotEmpty()) {
+        // A profile the file did not hold, kept paused: « Reprendre » brings it back.
+        paused.filter { p -> profiles.none { it.id == p.profileId } }.forEach { p ->
+            RowDivider()
+            ListRow(p.name, supporting = "Pas dans le fichier · ${if (p.phones.isEmpty()) "sauvegarde continue" else "partage"} en pause",
+                leading = { SharedMark(shared = p.phones.isNotEmpty(), size = 40.dp) { ProfileAvatar(p.name) } }, trailing = { PauseDisc() },
+                onClick = { vm.openResume(p.profileId) })
+        }
+        if (protectedIds.isNotEmpty() || paused.isNotEmpty()) {
             RowDivider()
             val covered = recovery.covers(protection.mapValues { it.value.space })
             val made = recovery.madeAt?.let { Instant.ofEpochMilli(it).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)) }
@@ -257,8 +288,11 @@ private fun kotlinx.coroutines.CoroutineScope.launchCatching(vm: CarnetViewModel
     val defaultDevice = remember { android.os.Build.MODEL.orEmpty().trim().take(DEVICE_NAME_MAX) }
     var device by rememberSaveable { mutableStateOf(defaultDevice) }
     val here = ui.snapshot.profiles.mapTo(HashSet()) { it.id }
-    val missing = key.invites.filter { it.profileId !in here }
+    // Rule 60 (board RetrouverCarnetDejaIci): a profile here without share (restored from a file) is attached, not skipped.
+    val linked = ui.shares.keys
+    val missing = key.invites.filter { it.profileId !in linked }
     val ready = missing.filter { it.hasAccess() }
+    val attach = missing.count { it.profileId in here }
     val host = key.invites.firstNotNullOfOrNull { it.link?.url }?.let { "Nextcloud · ${ShareLabels.host(it)} · " }.orEmpty()
     FullScreenDialog("Retrouver mon carnet", vm::dismissRecovery, back = true, confirmLeave = false) {
         Surface(color = activeCardColor(), shape = RoundedCornerShape(20.dp)) {
@@ -270,29 +304,36 @@ private fun kotlinx.coroutines.CoroutineScope.launchCatching(vm: CarnetViewModel
                 }
             }
         }
-        Section("Profils retrouvés · ${key.invites.size}") {
+        Section("${if (attach > 0 && attach == missing.size) "Profils à rattacher" else "Profils retrouvés"} · ${key.invites.size}") {
             key.invites.forEachIndexed { i, invite ->
                 if (i > 0) RowDivider()
-                val on = invite.profileId in here
+                val on = invite.profileId in linked
+                val present = invite.profileId in here && !on
                 ListRow(invite.profileName, leading = { ProfileAvatar(invite.profileName) }, chevron = false,
                     supporting = when {
                         on -> "Sur ce téléphone"
+                        present && invite.hasAccess() -> "Déjà sur ce téléphone · sera rattaché"
+                        present -> "Déjà sur ce téléphone · ${if (invite.transport == "dossier") "choisissez le dossier" else "identifiants WebDAV à saisir"}"
                         invite.hasAccess() -> "Tout le profil sera téléchargé"
                         invite.transport == "dossier" -> "Dans un dossier du téléphone : choisissez-le"
                         else -> "Sur votre WebDAV : identifiants à saisir"
                     },
                     trailing = when {
                         on -> { { Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) } }
+                        present && invite.hasAccess() -> { { Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Link, "À rattacher", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary) } } }
                         !invite.hasAccess() -> { { TextButton(onClick = { vm.recoverOne(invite) }, enabled = !ui.busy) { Text("Rejoindre") } } }
                         else -> null
                     })
             }
         }
         if (missing.isNotEmpty()) DeviceNameField(device, { device = it }, enabled = !ui.busy)
+        if (attach > 0) ShareNotice(Icons.Outlined.Link, "Rien n'est supprimé. Chaque profil est rattaché à sa copie, puis remis à jour : pour chaque élément, la version la plus récente l'emporte.")
         ShareNotice(Icons.Outlined.Info, "Les réglages, les rappels et le verrouillage ne sont pas dans cette copie : ils se refont ici, ou reviennent avec un fichier de copie complète.")
         ui.message?.let { Notice(it, error = true) }
         if (ready.isNotEmpty()) {
-            SharePrimaryButton(if (ui.busy) "Récupération…" else "Récupérer ${ready.size} profil${if (ready.size > 1) "s" else ""}", Icons.Outlined.Download,
+            val verb = if (ready.all { it.profileId in here }) "Rattacher" else "Récupérer"
+            SharePrimaryButton(if (ui.busy) "Récupération…" else "$verb ${ready.size} profil${if (ready.size > 1) "s" else ""}", if (verb == "Rattacher") Icons.Outlined.Link else Icons.Outlined.Download,
                 enabled = !ui.busy && device.isNotBlank()) { vm.recoverCarnet(device.trim()) }
             Text("Tout est téléchargé sur ce téléphone. Wi-Fi conseillé.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
         } else if (missing.isEmpty()) SharePrimaryButton("Terminé", onClick = vm::dismissRecovery)

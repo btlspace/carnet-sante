@@ -368,15 +368,99 @@ class ShareRunnerTest {
         assertFailsWith<IllegalArgumentException> { ra.rename("a", "x".repeat(61)) }
     }
 
-    @Test fun joinRefusesAProfileAlreadyHere() {
+    @Test fun joinAttachesAProfileAlreadyHere() {
+        // Rule 60 (board RetrouverCarnetDejaIci) and rule 55 after « Quitter »: the copy here is attached, nothing deleted.
         val a = vaultA()
-        val shareA = runner(a).create("a", own, "Téléphone de Léa")
-        val b = MemoryVault(Snapshot(profiles = listOf(Profile("a", "Sam"))))
-        val state = b.state
-        val e = assertFailsWith<IllegalArgumentException> { runner(b).join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB) }
-        assertEquals("Ce profil est déjà sur ce téléphone. Pour rejoindre le partage, supprimez d'abord la copie du profil sur ce téléphone, " +
-            "puis rejoignez : les modifications faites seulement sur cette copie seront perdues.", e.message)
-        assertTrue(b.shares.isEmpty()); assertSame(state, b.state)
+        val ra = runner(a)
+        val shareA = ra.create("a", own, "Téléphone de Léa")
+        val b = MemoryVault(Snapshot(profiles = listOf(Profile("a", "Sam")), entries = listOf(record("e0", "Ancien bilan"), record("e9", "Note d'ici"))))
+        val rb = runner(b)
+        val share = rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
+        // What the space knows takes its version; what it never saw comes along and is sent.
+        assertEquals("Bilan", b.state.entries.single { it.id == "e0" }.title)
+        assertEquals("Note d'ici", b.state.entries.single { it.id == "e9" }.title)
+        assertTrue(share.meta.pending.any { it.row == "${RowKind.ENTRY.name}/e9" })
+        assertEquals(1, b.state.profiles.size)
+        rb.sync("a"); ra.sync("a")
+        assertEquals("Note d'ici", a.state.entries.single { it.id == "e9" }.title)
+        assertEquals("Bilan", a.state.entries.single { it.id == "e0" }.title)
+        // A second join of the same profile is refused.
+        assertFailsWith<IllegalArgumentException> { rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB) }
+    }
+
+    /** B joins A's share, sends e5, then restores an older file: its share is kept paused, as the app does (rule 60). */
+    private fun restoredOnB(): Triple<MemoryVault, MemoryVault, Pair<ShareRunner, ShareRunner>> {
+        val a = vaultA()
+        val ra = runner(a)
+        val shareA = ra.create("a", own, "Téléphone de Léa")
+        val b = vaultB()
+        val rb = runner(b)
+        rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
+        val file = b.state
+        b.add("e5")
+        assertEquals("", rb.sync("a").error)
+        ra.sync("a")
+        // The restore: the vault becomes the file's state, the share stays aside in pause.
+        b.state = file.copy(entries = file.entries.map { if (it.id == "e0") it.copy(title = "Bilan du fichier") else it })
+        b.shares["a"] = b.shares.getValue("a").let { it.copy(status = it.status.copy(restored = ShareRestored(1L, "Sam"))) }
+        return Triple(a, b, ra to rb)
+    }
+
+    @Test fun aPausedShareExchangesNothing() {
+        val (_, b, runners) = restoredOnB()
+        val rb = runners.second
+        val before = b.shares.getValue("a")
+        val writes = store.files.toMap()
+        b.add("e6")
+        assertEquals(before.status, rb.sync("a"))
+        assertEquals(writes.keys, store.files.keys)
+        assertNull(b.state.entries.find { it.id == "e5" })
+        // Recorded meanwhile: it leaves at « Reprendre ».
+        assertTrue(b.shares.getValue("a").meta.pending.isNotEmpty())
+    }
+
+    @Test fun resumeBringsTheProfileBackUpToDateAndSendsWhatWasNoted() {
+        val (a, b, runners) = restoredOnB()
+        val (ra, rb) = runners
+        val devicesA = a.shares.getValue("a").meta.devices.keys
+        val devB = b.shares.getValue("a").meta.device
+        b.add("e6")
+        a.write { s -> s.copy(entries = s.entries.map { if (it.id == "e0") it.copy(title = "Bilan corrigé") else it }) }
+        ra.sync("a")
+        val share = rb.resume("a")
+        assertNull(share.status.restored)
+        // Its own send after the archive (e5) comes back too, the newest version of e0 wins, e6 noted while paused stays.
+        assertNotNull(b.state.entries.find { it.id == "e5" })
+        assertNotNull(b.state.entries.find { it.id == "e6" })
+        assertEquals("Bilan corrigé", b.state.entries.single { it.id == "e0" }.title)
+        // The same phone: same id, no new phone at the others.
+        assertEquals(devB, share.meta.device)
+        assertEquals("", rb.sync("a").error)
+        ra.sync("a")
+        assertNotNull(a.state.entries.find { it.id == "e6" })
+        assertEquals("Bilan corrigé", a.state.entries.single { it.id == "e0" }.title)
+        assertEquals(devicesA, a.shares.getValue("a").meta.devices.keys)
+        assertFailsWith<IllegalArgumentException> { rb.resume("a") }
+    }
+
+    @Test fun resumeBringsBackAProfileTheFileDidNotHold() {
+        val (_, b, runners) = restoredOnB()
+        b.state = Snapshot(profiles = listOf(Profile("z", "Moi")))
+        b.shares["a"] = b.shares.getValue("a").let { it.copy(status = it.status.copy(restored = ShareRestored(1L, "Sam", absent = true))) }
+        // A local write elsewhere keeps the paused share of the missing profile.
+        b.write { it.copy(profiles = it.profiles + Profile("y", "Autre")) }
+        assertTrue("a" in b.shares)
+        runners.second.resume("a")
+        assertEquals("Sam", b.state.profiles.single { it.id == "a" }.name)
+        assertNotNull(b.state.entries.find { it.id == "e5" })
+    }
+
+    @Test fun aScannedInvitationResumesAPausedShare() {
+        val (a, b, runners) = restoredOnB()
+        val invite = ShareInvite.decode(a.shares.getValue("a").invite("Sam").encode())
+        val share = runners.second.join(invite, "Autre nom", ownB)
+        assertNull(share.status.restored)
+        assertNotNull(b.state.entries.find { it.id == "e5" })
     }
 
     @Test fun createUsesTheGivenSpace() {

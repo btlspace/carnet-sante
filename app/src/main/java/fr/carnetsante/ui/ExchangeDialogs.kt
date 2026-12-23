@@ -282,16 +282,3 @@ private fun elements(n: Int) = if (n == 0) "Aucun élément" else "$n élément$
         }
     }
 }
-
-@Composable fun RestoreDialog(busy: Boolean, onDismiss: () -> Unit, onRestore: (CharArray) -> Unit) {
-    var secret by remember { mutableStateOf("") }; var confirmed by rememberDraft { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, icon = { Icon(Icons.Outlined.SettingsBackupRestore, null) }, title = { Text("Restaurer une sauvegarde") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("La sauvegarde remplacera tous les profils de ce coffre. Son intégrité et les pièces jointes seront vérifiées avant remplacement.")
-            SecretField(secret, { secret = it })
-            CheckRow("Je souhaite remplacer le contenu actuel du coffre", confirmed, { confirmed = it })
-            Text("Health Connect devra être associé à nouveau. Les anciennes mesures ne seront pas republiées automatiquement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }, confirmButton = { TextButton(enabled = !busy && confirmed && secret.isNotEmpty(), onClick = { onRestore(secret.toCharArray()); secret = "" }) { Text("Vérifier et restaurer") } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Annuler") } })
-}

@@ -32,9 +32,12 @@ class ShareRunner(
         private const val FAILED = "La synchronisation a échoué."
         private const val NOT_SHARED = "Ce profil n'est pas partagé."
         private const val ALREADY_SHARED = "Ce profil est déjà partagé."
-        /** Rejoining a profile still on the phone (after a restore or « Quitter ») is refused: merging two copies is not supported. */
-        private const val ALREADY_HERE = "Ce profil est déjà sur ce téléphone. Pour rejoindre le partage, supprimez d'abord la copie du profil " +
-            "sur ce téléphone, puis rejoignez : les modifications faites seulement sur cette copie seront perdues."
+        /** The profile turned up on this phone while it was being joined (another join, a restore): nothing stored, tried again. */
+        private const val ALREADY_HERE = "Ce profil vient d'arriver sur ce téléphone : réessayez."
+        /** An invitation of another space for a profile whose share a restore paused (rule 60). */
+        private const val PAUSED_OTHER = "Le partage de ce profil est en pause depuis la restauration : reprenez-le, ou quittez-le d'abord."
+        private const val PAUSED = "Le partage de ce profil est en pause depuis la restauration : reprenez-le d'abord."
+        private const val NOT_PAUSED = "Le partage de ce profil n'est pas en pause."
         private const val NO_PROFILE = "Profil introuvable."
         private const val NO_ACCESS = "Cette invitation ne contient que la clé : choisissez WebDAV ou un dossier du téléphone pour rejoindre."
         private const val NOT_OWN = "Saisissez l'adresse et les identifiants de votre propre stockage."
@@ -177,8 +180,15 @@ class ShareRunner(
         // A profile whose share was closed by a removal (rule 55) joins the new space with what it holds.
         if (vault.snapshot().profiles.any { it.id == invite.profileId } && vault.view(invite.profileId)?.share?.status?.ended != null)
             return rejoin(invite, target)
+        // Rule 60: a share a restore paused, scanned again, is resumed (same space) rather than joined twice.
+        vault.view(invite.profileId)?.share?.let { paused ->
+            require(paused.status.restored != null && paused.meta.space == invite.space) { if (paused.status.restored != null) PAUSED_OTHER else ALREADY_SHARED }
+            return resumeLocked(invite.profileId)
+        }
         if (target == null) throw IllegalArgumentException(NO_ACCESS)
-        require(vault.snapshot().profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
+        // A profile already here without share (after « Quitter », or restored from a file on a phone without the keys) is attached
+        // to the share: what the space knows takes its version there, what it never saw comes along (rule 60, board RetrouverCarnetDejaIci).
+        val present = vault.snapshot().profiles.any { it.id == invite.profileId }
         val key = Base64.getUrlDecoder().decode(invite.key)
         val device = newDevice()
         ShareLocal.sealName(key, invite.space, device, deviceName)   // checks the length
@@ -190,10 +200,12 @@ class ShareRunner(
         val offset = ShareLocal.clockOffset(learnt, now())
         repeat(ATTEMPTS) {
             val state = vault.snapshot()
-            require(state.profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
+            require(state.profiles.any { it.id == invite.profileId } == present) { ALREADY_HERE }
+            require(vault.view(invite.profileId) == null) { ALREADY_SHARED }
             val clock = ShareLocal.clock(device, null, offset, now)
             // Each PDF is set aside as soon as it is read: never all in memory, and not downloaded again when a local write forces a retry.
             val pulled = engine.join(state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
+                .let { if (present) it.copy(result = ShareLocal.withLocalRows(state, it.result, clock)) else it }
             val meta = pulled.result.meta.let { it.copy(devices = it.devices + legacyNames(transport, key, it) + engine.names + (device to deviceName)) }
             // The journal is written once the join is stored (never one for a phone that did not join); failing, the first sync writes it.
             val status = learnt.copy(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = false,
@@ -255,6 +267,7 @@ class ShareRunner(
         require(target.transport == before.target.transport && target.access == before.target.access) { OTHER_STORAGE }
         require(device != before.meta.device && device in before.meta.devices) { NO_DEVICE }
         require(before.status.closing == null) { STILL_CLOSING }
+        require(before.status.restored == null) { PAUSED }
         require(space != before.meta.space) { CHANGED }
         // Every send of the others must be merged here first: the old space, erased next, would take what was not read with it.
         if (run(profileId, stoppable = false).unreadable > 0) throw IllegalStateException(NOT_ALL_READ)
@@ -295,6 +308,57 @@ class ShareRunner(
         val done = runCatching { ShareEngine(transportFor(closing.target, closing.space), closing.keyBytes(), now = now).close(closing.notice) }.getOrDefault(false)
         if (done) runCatching { vault.updateShare(profileId) { if (it.status.closing == closing) it.copy(status = it.status.copy(closing = null)) else it } }
         return done
+    }
+
+    /**
+     * « Reprendre le partage » (rule 60, board ReprendrePartage) of [profileId], paused by the restore of a file: the profile is loaded
+     * again from its space with this phone's own sends ([ShareEngine.reload]), then what this phone noted and did not send (before the
+     * restore when it could not leave, or since) is merged and sent; for each element the newer version wins, so the file's older
+     * state never reaches the other phones. Same space, key, phone id and name: the others see no new phone. A space closed meanwhile
+     * by a removal (rule 55) ends the pause as « Partage en attente ». Throws the store's error (the pause stays then).
+     */
+    fun resume(profileId: String): ShareState = userAction { resumeLocked(profileId) }
+
+    private fun resumeLocked(profileId: String): ShareState {
+        val start = view(profileId).share
+        require(start.status.restored != null) { NOT_PAUSED }
+        val key = start.keyBytes()
+        val transport = transportFor(start.target, start.meta.space)
+        val engine = ShareEngine(transport, key, now = now)
+        val root = transport.list("")
+        if (ShareEngine.NOTICE in root) engine.notice(start.meta.space)?.let { notice ->
+            val ended = ShareEnded(removed = start.meta.device in notice.removed, by = notice.name, at = notice.at)
+            vault.updateShare(profileId) { it.copy(status = it.status.copy(ended = ended, restored = null, error = "", offline = false)) }
+            return view(profileId).share
+        }
+        if (!ShareEngine.hasState(root)) throw IOException(FOLDER_GONE)
+        val learnt = ShareLocal.learnClock(start.status, transport.serverClock(), now())
+        val offset = ShareLocal.clockOffset(learnt, now())
+        repeat(ATTEMPTS) {
+            val view = view(profileId)
+            val local = view.share.meta
+            val device = local.device
+            val clock = ShareLocal.clock(local, offset, now)
+            val reloaded = engine.reload(view.state, local.space, profileId, device, clock, vault::stagePiece, vault::hasPiece)
+            val pulled = reloaded.pulled
+            val changes = local.pending
+            val merged = if (changes.isEmpty()) pulled.result else ShareMerge.apply(pulled.result.state, pulled.result.meta, changes, clock)
+            val joined = merged.meta
+            val name = local.devices[device].orEmpty()
+            val meta = joined.copy(pending = joined.pending + changes, nextPacket = maxOf(local.nextPacket, reloaded.sent + 1),
+                conflicts = (local.conflicts + joined.conflicts).distinct(), quarantine = (joined.quarantine + local.quarantine).distinct(),
+                creators = local.creators + joined.creators,
+                devices = joined.devices + legacyNames(transport, key, joined) + engine.names.filterKeys { it != device } + (if (name.isEmpty()) emptyMap() else mapOf(device to name)))
+            val status = view.share.status.copy(restored = null, error = "", offline = false, unreadable = pulled.unreadable.size,
+                clockAhead = clockAhead(meta, offset), lastCheckpoint = now(), checkpointPacket = meta.nextPacket - 1, packedPieces = engine.checked.toSet(),
+                serverTime = learnt.serverTime, serverBoot = learnt.serverBoot, serverElapsed = learnt.serverElapsed)
+            val share = view.share.copy(meta = meta, status = status)
+            if (vault.commit(view.state, local, merged.state, pulled.pieces, share)) {
+                if (merged.state != view.state) changed(profileId)
+                return share
+            }
+        }
+        throw IllegalStateException(CHANGED)
     }
 
     /**
@@ -346,6 +410,8 @@ class ShareRunner(
         val start = view(profileId)
         // A space closed by another phone (rule 55): nothing more is synced until the user chooses.
         if (start.share.status.ended != null) return start.share.status
+        // Rule 60: paused by a restore, nothing is exchanged until « Reprendre ».
+        if (start.share.status.restored != null) return start.share.status
         // The space this phone left when it removed a phone is closed first: until then the others keep syncing there.
         start.share.status.closing?.let { close(profileId, it) }
         val first = view(profileId)

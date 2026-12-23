@@ -73,7 +73,10 @@ import fr.carnetsante.health.HealthChoices
         onAllowAllHealth = { if (healthProfile.isEmpty()) vm.message("Health Connect s'associe au carnet d'une personne : créez d'abord le vôtre.") else { healthAsked = true; vm.configureHealth(HealthChoices.everything(ui.snapshot.sync, healthProfile, vm.health.historyAvailable()), askPermission = true) } },
     )
     if (profileForm) ProfileForm(null, { profileForm = false }) { if (vm.saveProfile(it)) profileForm = false }
-    if (ui.restoreFile != null) RestoreDialog(ui.busy, vm::discardImport, vm::restore)
+    if (ui.restoreFile != null) RestoreFilePage(ui, vm)
+    // Rule 60, board RestaurationFaiteAilleurs: on a first launch the file brings no share; the recovery key attaches them.
+    RestoredPage(ui, vm, onHealth = null, invite = false)
+    if (step != PROFILE && ui.recovery != null && ui.invite == null) RecoverCarnetDialog(ui, vm)
 }
 
 /** Stateless page of one step. */

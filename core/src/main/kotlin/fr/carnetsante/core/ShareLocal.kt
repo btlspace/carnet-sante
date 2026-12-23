@@ -80,7 +80,16 @@ data class ShareStatus(
      */
     val serverTime: Long = 0, val serverBoot: Long = 0, val serverElapsed: Long = 0,
     val ended: ShareEnded? = null, val closing: ShareClosing? = null,
+    /** Paused by the restore of a file (rule 60, B25): nothing is exchanged until « Reprendre » ([ShareRunner.resume]) or « Quitter ». */
+    val restored: ShareRestored? = null,
 )
+
+/**
+ * A share kept « en pause » by the restore of a file (rule 60): since [at], for the profile named [name] (said even when the file did
+ * not hold it); [absent] when the file did not hold the profile: its share stays until « Reprendre » brings it back.
+ */
+@Serializable
+data class ShareRestored(val at: Long, val name: String, val absent: Boolean = false)
 
 /** A reading of the phone's uptime: which start of the phone [boot] and the milliseconds since it [elapsed], deep sleep included. */
 data class Uptime(val boot: Long, val elapsed: Long)
@@ -239,7 +248,8 @@ object ShareLocal {
         val alive = next.profiles.mapTo(HashSet()) { it.id }
         val out = LinkedHashMap<String, ShareState>()
         for ((id, share) in shares) {
-            if (id !in alive) continue
+            // A profile the restored file did not hold keeps its paused share (rule 60): « Reprendre » brings it back.
+            if (id !in alive) { if (share.status.restored?.absent == true) out[id] = share; continue }
             val meta = try {
                 ShareDiff.record(old, next, share.meta, clock(share.meta, offset = clockOffset(share.status, System.currentTimeMillis())))
             } catch (e: Exception) {
@@ -291,6 +301,29 @@ object ShareLocal {
         val parked = joined.parked.toHashSet()
         localMeta.parked.filterTo(ops) { it !in parked }
         return ops.sortedBy { it.at }
+    }
+
+    /**
+     * A profile already on this phone, without share, attached to a share it joins (rule 60, board RetrouverCarnetDejaIci; « Rejoindre
+     * de nouveau » of rule 55 after « Quitter »): [joined] is the profile as the space holds it. The rows of [local] the space never
+     * saw (neither stamped nor deleted there) come along, recorded as creates for the others; every row the space knows takes its
+     * version there, the newer one. Nothing of [local] is deleted: a row the vault refuses beside the space's ones stays out of the
+     * merge only (the others still come).
+     */
+    fun withLocalRows(local: Snapshot, joined: ShareResult, clock: ShareClock): ShareResult {
+        val profileId = joined.meta.profileId
+        val mine = ShareRows.of(local, profileId)
+        val theirs = ShareRows.of(joined.state, profileId)
+        val known = HashSet<String>().apply { joined.meta.stamps.keys.mapTo(this) { it.substringBeforeLast('#') }; addAll(joined.meta.tombstones.keys) }
+        val extra = mine.filterKeys { it !in theirs && it.toString() !in known }
+        if (extra.isEmpty()) return joined
+        val adopted = runCatching { ShareRows.into(joined.state, profileId, theirs + extra).validate() }.getOrNull()
+            ?: extra.entries.fold(joined.state to theirs) { (state, rows), row ->
+                val next = rows + (row.key to row.value)
+                runCatching { ShareRows.into(state, profileId, next).validate() }.getOrNull()?.let { it to next } ?: (state to rows)
+            }.first
+        if (adopted === joined.state) return joined
+        return joined.copy(state = adopted, meta = ShareDiff.record(joined.state, adopted, joined.meta, clock))
     }
 
     /** True when at least 50 packets were sent since the last checkpoint, or at least one and 7 days passed. */

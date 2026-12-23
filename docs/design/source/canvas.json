@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 10330,
+   "h": 10460,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -708,7 +708,7 @@
    "x": 4230,
    "y": 0,
    "w": 390,
-   "h": 1780,
+   "h": 1849,
    "title": "Suivi › Couches (semaine)",
    "is_interactive": true,
    "radius": 28,
@@ -768,7 +768,7 @@
    "x": 0,
    "y": 2578,
    "w": 390,
-   "h": 1290,
+   "h": 1283,
    "title": "Profil partagé : état et téléphones",
    "is_interactive": true,
    "radius": 28,
@@ -1394,46 +1394,6 @@
    "radius": 28,
    "page": "bebe"
   },
-  "QrScannerRefuse.dc.html": {
-   "x": 0,
-   "y": 3130,
-   "w": 390,
-   "h": 844,
-   "title": "Scanner un QR code : appareil photo refusé",
-   "is_interactive": true,
-   "radius": 28,
-   "page": "export"
-  },
-  "PapierPhotoRefuse.dc.html": {
-   "x": 470,
-   "y": 3130,
-   "w": 390,
-   "h": 844,
-   "title": "Photo d'un papier : appareil photo refusé",
-   "is_interactive": true,
-   "radius": 28,
-   "page": "export"
-  },
-  "VerifierCoffre.dc.html": {
-   "x": 0,
-   "y": 9388,
-   "w": 390,
-   "h": 844,
-   "title": "Vérifier le coffre : tout se lit",
-   "is_interactive": true,
-   "radius": 28,
-   "page": "accueil"
-  },
-  "VerifierCoffreProbleme.dc.html": {
-   "x": 470,
-   "y": 9388,
-   "w": 390,
-   "h": 892,
-   "title": "Vérifier le coffre : documents illisibles, fichiers sans élément",
-   "is_interactive": true,
-   "radius": 28,
-   "page": "accueil"
-  },
   "RappelRendezVous.dc.html": {
    "x": 0,
    "y": 4092,
@@ -1474,6 +1434,46 @@
    "radius": 28,
    "page": "medicaments"
   },
+  "PartageRetirer.dc.html": {
+   "x": 0,
+   "y": 10657,
+   "w": 390,
+   "h": 844,
+   "title": "Retirer un téléphone : ce qui va se passer",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "PartageRetireFait.dc.html": {
+   "x": 470,
+   "y": 10657,
+   "w": 390,
+   "h": 844,
+   "title": "Téléphone retiré : la suite",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "PartageRetireVu.dc.html": {
+   "x": 940,
+   "y": 10657,
+   "w": 390,
+   "h": 844,
+   "title": "Sur le téléphone retiré",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "PartageCleChangee.dc.html": {
+   "x": 1410,
+   "y": 10657,
+   "w": 390,
+   "h": 844,
+   "title": "Sur un téléphone qui reste (partage à trois)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
   "SuppressionMenu.dc.html": {
    "x": 0,
    "y": 8547,
@@ -1493,6 +1493,136 @@
    "is_interactive": true,
    "radius": 28,
    "page": "carnet"
+  },
+  "QrScannerRefuse.dc.html": {
+   "x": 0,
+   "y": 3130,
+   "w": 390,
+   "h": 844,
+   "title": "Scanner un QR code : appareil photo refusé",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "export"
+  },
+  "PapierPhotoRefuse.dc.html": {
+   "x": 470,
+   "y": 3130,
+   "w": 390,
+   "h": 844,
+   "title": "Photo d'un papier : appareil photo refusé",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "export"
+  },
+  "VerifierCoffre.dc.html": {
+   "x": 0,
+   "y": 9388,
+   "w": 390,
+   "h": 844,
+   "title": "Vérifier le coffre : tout se lit",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "VerifierCoffreProbleme.dc.html": {
+   "x": 470,
+   "y": 9388,
+   "w": 390,
+   "h": 892,
+   "title": "Vérifier le coffre : documents illisibles, fichiers sans élément",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "accueil"
+  },
+  "Couche.dc.html": {
+   "x": 0,
+   "y": 4130,
+   "w": 390,
+   "h": 932,
+   "title": "Couche enregistrée (tout ce qui a été noté)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "CoucheDecoloree.dc.html": {
+   "x": 470,
+   "y": 4130,
+   "w": 390,
+   "h": 844,
+   "title": "Couche enregistrée (selles décolorées)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "CoucheSimple.dc.html": {
+   "x": 940,
+   "y": 4130,
+   "w": 390,
+   "h": 844,
+   "title": "Couche enregistrée (notée d'un toucher, sans détail)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "bebe"
+  },
+  "RestaurerFichier.dc.html": {
+   "x": 0,
+   "y": 11921,
+   "w": 390,
+   "h": 844,
+   "title": "Restaurer un fichier : ce qui va se passer",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "RestaurationFaite.dc.html": {
+   "x": 470,
+   "y": 11921,
+   "w": 390,
+   "h": 844,
+   "title": "Carnet restauré : ce qui est en pause",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "ReprendrePartage.dc.html": {
+   "x": 940,
+   "y": 11921,
+   "w": 390,
+   "h": 853,
+   "title": "Reprendre le partage d'un profil",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "ReglagesProtectionPause.dc.html": {
+   "x": 1410,
+   "y": 11921,
+   "w": 390,
+   "h": 1124,
+   "title": "Réglages, si on choisit « Plus tard »",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "RestaurationFaiteAilleurs.dc.html": {
+   "x": 1880,
+   "y": 11921,
+   "w": 390,
+   "h": 844,
+   "title": "Carnet restauré sur un autre téléphone",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
+  },
+  "RetrouverCarnetDejaIci.dc.html": {
+   "x": 2350,
+   "y": 11921,
+   "w": 390,
+   "h": 844,
+   "title": "Clé de secours : profils déjà sur le téléphone",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "partage"
   }
  },
  "order": [
@@ -1634,12 +1764,25 @@
   "ReglagesRappels.dc.html",
   "RappelPrise.dc.html",
   "AccueilPriseSansReponse.dc.html",
+  "PartageRetirer.dc.html",
+  "PartageRetireFait.dc.html",
+  "PartageRetireVu.dc.html",
+  "PartageCleChangee.dc.html",
   "SuppressionMenu.dc.html",
   "SuppressionAnnuler.dc.html",
   "QrScannerRefuse.dc.html",
   "PapierPhotoRefuse.dc.html",
   "VerifierCoffre.dc.html",
-  "VerifierCoffreProbleme.dc.html"
+  "VerifierCoffreProbleme.dc.html",
+  "Couche.dc.html",
+  "CoucheDecoloree.dc.html",
+  "CoucheSimple.dc.html",
+  "RestaurerFichier.dc.html",
+  "RestaurationFaite.dc.html",
+  "ReprendrePartage.dc.html",
+  "ReglagesProtectionPause.dc.html",
+  "RestaurationFaiteAilleurs.dc.html",
+  "RetrouverCarnetDejaIci.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -2358,40 +2501,6 @@
    "page": "bebe",
    "text": "20 déc. 2026, demande du mainteneur : pour les biberons, une heure de début et une heure de fin avec un chrono comme pour les tétées, sans rien d'obligatoire, pour continuer à noter en un toucher. La saisie du biberon ne change pas : contenu et volume repris du dernier biberon, « Enregistrer ». Sous « Maintenant », la ligne « Chronométrer ce biberon » lance le chrono : écran « Biberon en cours », carte verte sur l'Accueil, notification sans nom, Pause et Terminer. « Terminer » revient à la saisie avec le début et la fin remplis ; il reste le volume bu. Sans chrono, « Plus tôt » propose Début et Fin (facultatif). Choix de conception à valider : un seul chrono à la fois (tétée ou biberon) ; « Annuler ce chrono » garde le biberon et revient à la saisie ; la durée s'écrit dans la liste des repas, après le nom du lait ; pas de statistique de durée des biberons pour l'instant. Règle 40."
   },
-  "n-camera-refusee": {
-   "x": 940,
-   "y": 3130,
-   "w": 420,
-   "fill": "teal",
-   "size": "m",
-   "page": "export",
-   "text": "23 déc. 2026, suite de la revue complète. Quand l'appareil photo est refusé, le scanner restait noir, sans explication. L'écran dit maintenant ce qui manque, à quoi sert l'appareil photo ici, et ouvre les réglages du téléphone ; l'autre voie (choisir une image, continuer sans photo) reste proposée. Vaut pour tous les écrans qui photographient : QR code, papiers du profil, documents, photos du suivi bébé. Règle 57."
-  },
-  "n-verifier-coffre": {
-   "x": 940,
-   "y": 9388,
-   "w": 420,
-   "fill": "teal",
-   "size": "m",
-   "page": "accueil",
-   "text": "23 déc. 2026, suite de la revue complète (F15). L'app sait déjà repérer une ligne illisible quand elle tombe dessus ; il manquait un contrôle qu'on lance soi-même. Réglages › Sauvegarde › « Vérifier le coffre » relit tout, sur le téléphone, et dit en clair ce qui va et ce qui ne va pas, avec une issue pour chaque cas. Rien n'est supprimé ni réparé tout seul. Planches touchées ailleurs : les cinq planches Réglages gagnent la ligne « Vérifier le coffre ». Choix de conception à valider : contrôle lancé à la main seulement ; reprise de deux fichiers dans une sauvegarde sans remplacer le carnet. Règle 58."
-  },
-  "t-accueil-coffre": {
-   "x": 0,
-   "y": 9088,
-   "text": "Vérifier le coffre",
-   "kind": "title1",
-   "maxW": 2740,
-   "page": "accueil"
-  },
-  "t-export-camera": {
-   "x": 0,
-   "y": 2830,
-   "text": "Appareil photo refusé",
-   "kind": "title1",
-   "maxW": 1535,
-   "page": "export"
-  },
   "t-rendez-vous-2": {
    "x": 0,
    "y": 3792,
@@ -2426,6 +2535,31 @@
    "page": "medicaments",
    "text": "23 déc. 2026, suite de la revue complète (F6). Aujourd'hui, un rappel resté sans réponse disparaît au bout de 2 h et rien n'invite à répondre ensuite. Désormais : une seule relance, 1 h après, discrète ; puis la prise devient « Sans réponse », un état à part, ni prise ni non prise. Elle se voit sur l'Accueil (celle du jour à sa place, celle de la veille dans « À surveiller »), dans Suivi › Prises et sur la page du médicament, toujours avec « Pris » et « Pas pris ». Planches touchées ailleurs : Suivi › Prises (page Accueil), Page d'un médicament, Réglages. Choix de conception à valider : relance après 1 h, une seule ; « À surveiller » ne remonte que la veille ; le carnet ne range jamais seul une prise en « non prise ». Règle 54."
   },
+  "t-partage-7": {
+   "x": 0,
+   "y": 10357,
+   "text": "Retirer un téléphone du partage",
+   "kind": "title1",
+   "maxW": 4150,
+   "page": "partage"
+  },
+  "n-partage-retirer": {
+   "x": 1880,
+   "y": 10657,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "partage",
+   "text": "23 déc. 2026, suite de la revue complète (F5), accord du mainteneur pour dessiner puis coder. Jusqu'ici, on pouvait seulement quitter un partage soi-même ; pour écarter un autre téléphone, il fallait passer par le stockage. Retirer un téléphone change la clé du partage et efface l'ancien dossier : le téléphone retiré garde ce qu'il a déjà, mais ne reçoit et n'envoie plus rien. Les téléphones qui restent scannent une fois le nouveau QR code ; la clé ne passe jamais par le stockage (règle 42). La clé de secours est à refaire. Planche touchée ailleurs : « Profil partagé : état et téléphones » (un autre téléphone s'ouvre, la phrase sur le stockage disparaît). Choix de conception à valider : nouveau QR code à scanner plutôt qu'un passage automatique de la clé ; tout téléphone peut retirer, sauf les invités d'un Nextcloud clé en main ; pas d'expiration des invitations dans ce lot. Règle 55."
+  },
+  "t-carnet-suppr": {
+   "x": 0,
+   "y": 8247,
+   "text": "Supprimer, puis annuler",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "carnet"
+  },
   "n-suppr-annuler": {
    "x": 940,
    "y": 8547,
@@ -2435,13 +2569,73 @@
    "page": "carnet",
    "text": "23 déc. 2026, suite de la revue complète (F17). « Annuler » existait pour l'humeur et les notes d'un toucher (règle 17) ; il s'étend à toute suppression d'un élément du carnet. Supprimer ne demande plus de confirmation : l'élément disparaît, la barre du bas dit ce qui est parti (pièces jointes et liens compris) et propose « Annuler » pendant dix secondes. Sur un profil partagé, la suppression n'est envoyée qu'ensuite. Les gestes sans retour (profil, partage, carnet entier) gardent leur page de confirmation. Choix de conception à valider : dix secondes ; plus de boîte « Supprimer ? » pour un élément. Règle 56."
   },
-  "t-carnet-suppr": {
+  "t-export-camera": {
    "x": 0,
-   "y": 8247,
-   "text": "Supprimer, puis annuler",
+   "y": 2830,
+   "text": "Appareil photo refusé",
    "kind": "title1",
-   "maxW": 2270,
-   "page": "carnet"
+   "maxW": 1535,
+   "page": "export"
+  },
+  "n-camera-refusee": {
+   "x": 940,
+   "y": 3130,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "export",
+   "text": "23 déc. 2026, suite de la revue complète. Quand l'appareil photo est refusé, le scanner restait noir, sans explication. L'écran dit maintenant ce qui manque, à quoi sert l'appareil photo ici, et ouvre les réglages du téléphone ; l'autre voie (choisir une image, continuer sans photo) reste proposée. Vaut pour tous les écrans qui photographient : QR code, papiers du profil, documents, photos du suivi bébé. Règle 57."
+  },
+  "t-accueil-coffre": {
+   "x": 0,
+   "y": 9088,
+   "text": "Vérifier le coffre",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "accueil"
+  },
+  "n-verifier-coffre": {
+   "x": 940,
+   "y": 9388,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "accueil",
+   "text": "23 déc. 2026, suite de la revue complète (F15). L'app sait déjà repérer une ligne illisible quand elle tombe dessus ; il manquait un contrôle qu'on lance soi-même. Réglages › Sauvegarde › « Vérifier le coffre » relit tout, sur le téléphone, et dit en clair ce qui va et ce qui ne va pas, avec une issue pour chaque cas. Rien n'est supprimé ni réparé tout seul. Planches touchées ailleurs : les cinq planches Réglages gagnent la ligne « Vérifier le coffre ». Choix de conception à valider : contrôle lancé à la main seulement ; reprise de deux fichiers dans une sauvegarde sans remplacer le carnet. Règle 58."
+  },
+  "t-bebe-2": {
+   "x": 0,
+   "y": 3830,
+   "text": "Relire une couche enregistrée",
+   "kind": "title1",
+   "maxW": 3200,
+   "page": "bebe"
+  },
+  "n-couche-details": {
+   "x": 1410,
+   "y": 4130,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "bebe",
+   "text": "23 déc. 2026, remarque du mainteneur : la saisie d'une couche permet de noter la quantité, la couleur et la consistance des selles, la quantité de pipi, une note et des photos, mais presque rien n'en ressortait une fois la couche enregistrée. La liste « Couches » écrit désormais tout ce qui a été noté : couleur, consistance et quantité des selles, quantité de pipi même quand il y a des selles, début de la note. Un toucher sur une ligne ouvre la page de la couche, dessinée ici : une carte par partie du formulaire (Pipi, Selles, Note, Photos), le crayon pour modifier. Retouche demandée par le mainteneur le jour même : reprendre les illustrations du formulaire de saisie. Chaque valeur est donc une tuile teintée avec sa pastille (gouttes de la quantité, forme de la consistance, couleur des selles) : bleu pâle pour le pipi, orangé pâle pour les selles, les tuiles remplissant la largeur de la carte (seconde retouche : les pastilles seules paraissaient posées là) ; et la pastille d'une ligne de la liste dit le contenu de la couche. Choix de conception à valider : un champ vide n'apparaît pas ; une couche sans détail le dit et propose « Ajouter des détails » ; la phrase du carnet sur les selles décolorées et ses deux gestes figurent aussi sur la page. Règle 59."
+  },
+  "t-partage-8": {
+   "x": 0,
+   "y": 11621,
+   "text": "Après une restauration : reprendre le partage",
+   "kind": "title1",
+   "maxW": 4150,
+   "page": "partage"
+  },
+  "n-partage-restauration": {
+   "x": 2820,
+   "y": 11921,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "partage",
+   "text": "23 déc. 2026, revue complète de l'app (points B25 et F19), choix du mainteneur : corriger tous les bugs. Restaurer une copie en fichier détachait sans le dire les profils du partage et de la sauvegarde continue : le message disait seulement « Sauvegarde restaurée », plus rien ne partait, et ni la clé de secours ni un QR code ne pouvaient rattacher un profil déjà sur le téléphone sans le supprimer d'abord. Désormais la page le dit avant, la page d'après liste ce qui est en pause, et « Reprendre » remet tout en route d'un geste : le téléphone garde les clés du partage pendant la restauration. Sur un autre téléphone (ou au premier lancement), les clés ne sont pas là : la clé de secours ou un QR code rattachent les profils restaurés. Le même rattachement sert au téléphone retiré d'un partage qui veut « Rejoindre de nouveau » (règle 55). Planche touchée ailleurs : dans « Réglages : protection du carnet », la ligne « Restaurer un fichier » ouvre la nouvelle page. Choix de conception à valider : en reprenant, c'est la version la plus récente qui l'emporte (on ne renvoie pas l'ancien état du fichier aux autres téléphones) ; la confirmation se fait sur la page, sans case à cocher ; ce qui attendait d'être envoyé part avant la restauration ; « Plus tard » laisse la pause sans limite de durée. Règle 60."
   }
  },
  "designSystems": []

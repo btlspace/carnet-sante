@@ -285,6 +285,16 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
     suspend fun dropOrphans(ids: Set<String>) = update { VaultCheck.dropOrphans(it, ids, reserved) }
     /** Keeps the unused document [id] as a « Document » record of its profile (« Garder », rule 58). */
     suspend fun keepOrphan(id: String, today: String) = update { VaultCheck.keepOrphan(it, id, today, reserved) }
+    /**
+     * Rule 60: the shares of the vault a restore replaces, kept « en pause » in this staged vault (before it is activated): stored as
+     * they are, nothing recorded, the restored state untouched. Refused in the demo.
+     */
+    suspend fun keepShares(kept: List<ShareState>) = withContext(Dispatchers.IO) { mutex.withLock {
+        if (demo) throw IllegalStateException(DemoLimits.SHARE)
+        val db = checkNotNull(database) { "Coffre verrouillé." }
+        if (kept.isEmpty()) return@withLock
+        db.write(mutableState.value, mutableState.value, kept, emptyList()); shares = shares + kept.associateBy { it.meta.profileId }
+    } }
     /** Replaces the share of [profileId] by [update] of it, if there is one. */
     suspend fun updateShare(profileId: String, update: (ShareState) -> ShareState) = withContext(Dispatchers.IO) { mutex.withLock {
         val db = checkNotNull(database) { "Coffre verrouillé." }
