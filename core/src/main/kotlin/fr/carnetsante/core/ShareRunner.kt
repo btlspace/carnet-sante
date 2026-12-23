@@ -136,16 +136,19 @@ class ShareRunner(
         val name = ShareLocal.sealName(key, space, device, deviceName)
         val transport = transportFor(target, space)
         val engine = ShareEngine(transport, key)
+        // One answer of the store first: the first stamps of the space are already on its time (a phone set ahead would otherwise
+        // make its first stamps win over the others' edits until the time catches up).
+        transport.list("")
+        val offset = ShareLocal.clockOffset(transport.serverClock(), 0)
         repeat(ATTEMPTS) {
             val state = vault.snapshot()
             require(state.profiles.any { it.id == profileId }) { NO_PROFILE }
             require(vault.view(profileId) == null) { ALREADY_SHARED }
-            val clock = ShareClock(device, null, now)
+            val clock = ShareLocal.clock(device, null, offset, now)
             val meta = engine.start(state, profileId, device, clock, space) { vault.readDocument(it) }.copy(devices = mapOf(device to deviceName))
             transport.put(NAMES + device, name, overwrite = true)
-            // The store's time is known once it answered: the edits recorded from now on are stamped on it.
             val share = ShareState(meta, encodeKey(key), target, ShareStatus(lastCheckpoint = now(), namePublished = true, checkedPieces = engine.checked.toSet(),
-                clockOffset = ShareLocal.clockOffset(transport.serverClock(), 0)))
+                clockOffset = offset))
             if (vault.commit(state, null, state, emptyMap(), share)) return share
         }
         throw IllegalStateException(CHANGED)
@@ -181,7 +184,7 @@ class ShareRunner(
             val meta = pulled.result.meta.let { it.copy(devices = it.devices + (device to deviceName)) }
             transport.put(NAMES + device, name, overwrite = true)
             val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
-                clockAhead = clockAhead(meta), checkedPieces = engine.checked.toSet(), clockOffset = offset)
+                clockAhead = clockAhead(meta, offset), checkedPieces = engine.checked.toSet(), clockOffset = offset)
             val share = ShareState(meta, encodeKey(key), target, status)
             if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) { changed(invite.profileId); return share }
         }
@@ -244,7 +247,7 @@ class ShareRunner(
             val merged = pulled.result.meta
             // The store's names win for the other devices (a rename there reaches this phone); this phone's own name stays local.
             val meta = merged.copy(devices = merged.devices + names.filterKeys { it != merged.device })
-            val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta), namePublished = published, clockOffset = offset)
+            val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta, offset), namePublished = published, clockOffset = offset)
             if (!vault.commit(view.state, share.meta, pulled.result.state, pulled.pieces, share.copy(meta = meta, status = status))) return@repeat
             if (pulled.result.state != view.state) changed(profileId)
             ShareNews.between(share.meta, meta).takeUnless { it.isEmpty }?.let { news -> runCatching { received(profileId, news) } }
@@ -295,7 +298,8 @@ class ShareRunner(
 
     private fun view(profileId: String): ShareView = vault.view(profileId) ?: throw IllegalArgumentException(NOT_SHARED)
 
-    private fun clockAhead(meta: ShareMeta): Boolean = runCatching { ShareLocal.clockAhead(meta, now()) }.getOrDefault(false)
+    /** Whether the share clock runs ahead of the store's time ([offset]: this phone's own error is not blamed on another phone). */
+    private fun clockAhead(meta: ShareMeta, offset: Long): Boolean = runCatching { ShareLocal.clockAhead(meta, now() + offset) }.getOrDefault(false)
 
     private fun newDevice(): String = Crypto.randomBytes(8).joinToString("") { "%02x".format(it) }
 

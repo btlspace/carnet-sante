@@ -167,6 +167,8 @@ class ShareRunnerTest {
         behind = true
         rb.sync("a")
         assertEquals(day, b.shares.getValue("a").status.clockOffset)
+        // Its own error is not blamed on the other phone.
+        assertFalse(b.shares.getValue("a").status.clockAhead)
         // A phone folder gives no reading: the offset learnt stays.
         val folder = ShareRunner(b, { _, _ -> store })
         folder.sync("a")

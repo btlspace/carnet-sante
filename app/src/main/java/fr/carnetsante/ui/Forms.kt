@@ -310,7 +310,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
         }
         // An error no field holds (a check of the whole record), at the top: long forms (a full blood count) would otherwise hide it below the fold.
-        if (error.isNotEmpty() && errorAt.isEmpty()) Notice(error, error = true)
+        // Also an error of a field folded away (the date of a new allergy, under « Plus de détails »): the fold may be closed.
+        if (error.isNotEmpty() && (errorAt.isEmpty() || (errorAt == "year" && category == Category.ALLERGY && prior == null))) Notice(error, error = true)
         val changed = LocalFormChanged.current
         if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; valueError = ""; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
@@ -361,16 +362,16 @@ private fun practitionerLabel(c: Category) = when (c) {
             } else if (appointmentForm) {
                 // Two fields of the same width: « Heure » stays on one line (its button removes it).
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1f), pastOnly = false, short = true)
+                    DateField(dateLabel(category), day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1f), pastOnly = false, short = true)
                     OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
                 }
             } else if (!partialDate) {
                 Column {
                     // A past consultation may have a time.
                     if (visit) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DateField(dateLabel(category), day, { if (it != null) day = it }, Modifier.weight(1f), pastOnly = false, short = true)
+                        DateField(dateLabel(category), day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1f), pastOnly = false, short = true)
                         OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
-                    } else DateField(dateLabel(category), day, { if (it != null) day = it })
+                    } else DateField(dateLabel(category), day, { if (it != null) { day = it; error = "" } })
                     TextButton(onClick = { partialDate = true }) { Text("Je ne connais que le mois ou l'année") }
                 }
             } else {
@@ -384,7 +385,7 @@ private fun practitionerLabel(c: Category) = when (c) {
                     }
                 }
                 when (precision) {
-                    Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it }, pastOnly = !visit)
+                    Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) { day = it; error = "" } }, pastOnly = !visit)
                     Precision.MONTH -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it; error = "" }
                         Field("Année", year, { year = it.filter(Char::isDigit).take(4); error = "" }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number, wrong = errorOf("year").isNotEmpty())
