@@ -115,4 +115,21 @@ class ReadingHeaderTest {
         // Cellule de la date sans texte devant : le libellé est lu dans la cellule précédente.
         assertNull(ReadingHeader.date(row("Née à Lyon, le", "03/02/1988"), ReadKind.PRESCRIPTION, today))
     }
+    // Correctifs de revue (3) : le libellé est cherché sur toute la rangée, même quand l'OCR la coupe en segments.
+    private fun cells(vararg texts: String) = listOf(ReadRow(1, texts.mapIndexed { i, t -> ReadLine(1, t, Box(0.08 + i * 0.25, 0.05, 0.3 + i * 0.25, 0.08), 0.99) }))
+    @Test fun segmentedBirthLabelIsNeverProposed() {
+        val forms = listOf(listOf("Né à", "Lyon, le 03/02/1988"), listOf("Née à Lyon", "le 03/02/1988"), listOf("Née", "le 03/02/1988"),
+            listOf("Née à", "Saint-Germain, le", "03/02/1988"), listOf("Née le", ":", "03/02/1988"))
+        for (kind in ReadKind.values()) for (f in forms) assertNull(ReadingHeader.date(cells(*f.toTypedArray()), kind, today), "$kind : $f")
+    }
+    @Test fun abbreviatedBirthLabelIsNeverProposed() {
+        for (kind in ReadKind.values()) for (t in listOf("Date naiss. : 03/02/1988", "Date de naiss. 03/02/1988")) assertNull(ReadingHeader.date(rows(t), kind, today), "$kind : $t")
+        val d = ReadingHeader.date(rows("Date naiss. : 03/02/1988", "Paris, le 12/11/2026"), ReadKind.PRESCRIPTION, today)!!
+        assertEquals("2026-11-12", d.value); assertFalse(d.evidence.doubt)
+    }
+    @Test fun segmentedPrescriptionLabelKeepsTheDateCellBox() {
+        val r = cells("Mme Léa Fictive", "Fait le", "12/11/2026")
+        val d = ReadingHeader.date(r, ReadKind.PRESCRIPTION, today)!!
+        assertEquals("2026-11-12", d.value); assertFalse(d.evidence.doubt); assertEquals("12/11/2026", d.evidence.quote); assertEquals(r[0].cells[2].box, d.evidence.box)
+    }
 }
