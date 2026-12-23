@@ -65,6 +65,12 @@ data class ShareStatus(
     val lastSync: Long = 0, val lastCheckpoint: Long = 0, val checkpointPacket: Long = 0, val error: String = "",
     val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
     val offline: Boolean = false, val checkedPieces: Set<String> = emptySet(),
+    /**
+     * How far the store's clock is from this phone's (milliseconds, store minus phone), learnt at each sync from the store's answers
+     * ([ShareLocal.clockOffset]): this phone stamps its edits on the store's time, so that a phone set to the wrong time does not
+     * order its edits before or after the others' by that error. 0 while unknown or small.
+     */
+    val clockOffset: Long = 0,
 )
 
 /** The local state of one shared profile, stored in the vault's `share` table and never in backups or exports. */
@@ -149,9 +155,35 @@ object ShareLocal {
     private const val NAME_MAX = 60
     private const val UNREADABLE = "Paquet de synchronisation illisible."
 
-    /** The clock of [meta]'s device, resumed from its saved stamp. */
-    fun clock(meta: ShareMeta, now: () -> Long = System::currentTimeMillis): ShareClock =
-        ShareClock(meta.device, meta.clock.takeIf { it.isNotEmpty() }?.let(Hlc::parse), now)
+    /**
+     * The clock of [meta]'s device, resumed from its saved stamp, on the store's time: this phone's clock moved by [offset]
+     * ([ShareStatus.clockOffset]).
+     */
+    fun clock(meta: ShareMeta, offset: Long = 0, now: () -> Long = System::currentTimeMillis): ShareClock =
+        clock(meta.device, meta.clock.takeIf { it.isNotEmpty() }?.let(Hlc::parse), offset, now)
+
+    /** A clock for [device] from [last], on this phone's clock moved by [offset]. */
+    fun clock(device: String, last: Hlc?, offset: Long = 0, now: () -> Long = System::currentTimeMillis): ShareClock =
+        ShareClock(device, last, if (offset == 0L) now else { { now() + offset } })
+
+    /** Below this gap the phone's own clock is kept: the store's time is read to the second only, and a small gap orders nothing wrongly. */
+    const val CLOCK_DRIFT = 2 * 60_000L
+    /** A store time before this (2025-01-01) is not a time: its clock is not set, the phone's own is kept. */
+    private const val SERVER_EPOCH = 1_735_689_600_000L
+
+    /**
+     * The offset to stamp with ([ShareStatus.clockOffset]) after the store answered [reading]: store minus phone when the gap
+     * reaches [CLOCK_DRIFT], else 0. Without a reading (a phone folder) or with an unset store clock, the [previous] offset stays.
+     *
+     * Received stamps are never bounded or moved: every phone must order the same ops the same way. A phone set to the wrong
+     * time is corrected where its stamps are made instead, from its first answer of the store; the hybrid clock never goes back,
+     * so stamps it made ahead before that keep their place until the time catches up.
+     */
+    fun clockOffset(reading: ServerClock?, previous: Long): Long {
+        if (reading == null || reading.server < SERVER_EPOCH) return previous
+        val gap = reading.server - reading.local
+        return if (kotlin.math.abs(gap) < CLOCK_DRIFT) 0 else gap
+    }
 
     /**
      * [shares] after the vault write [old] → [next]: each share records its ops ([ShareDiff.record]); a share with no new op is
@@ -168,7 +200,7 @@ object ShareLocal {
         for ((id, share) in shares) {
             if (id !in alive) continue
             val meta = try {
-                ShareDiff.record(old, next, share.meta, clock(share.meta))
+                ShareDiff.record(old, next, share.meta, clock(share.meta, offset = share.status.clockOffset))
             } catch (e: Exception) {
                 if (failed == null) throw e
                 failed += id

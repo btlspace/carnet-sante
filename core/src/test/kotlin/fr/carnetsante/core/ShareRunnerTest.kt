@@ -152,6 +152,31 @@ class ShareRunnerTest {
         assertEquals(1, news.size)
     }
 
+    @Test fun aPhoneSetToTheWrongTimeStampsOnTheStoreTime() {
+        // B's phone runs a day behind: its edit made after A's would otherwise lose to it (the latest stamp wins).
+        val day = 86_400_000L
+        val a = vaultA(); val b = vaultB()
+        var behind = false
+        val clocked = object : ShareTransport by store {
+            override fun serverClock(): ServerClock? = System.currentTimeMillis().let { ServerClock(it, if (behind) it - day else it) }
+        }
+        val ra = ShareRunner(a, { _, _ -> clocked }); val rb = ShareRunner(b, { _, _ -> clocked })
+        val shareA = ra.create("a", own, "Téléphone de Léa")
+        rb.join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
+        assertEquals(0, b.shares.getValue("a").status.clockOffset)
+        behind = true
+        rb.sync("a")
+        assertEquals(day, b.shares.getValue("a").status.clockOffset)
+        // A phone folder gives no reading: the offset learnt stays.
+        val folder = ShareRunner(b, { _, _ -> store })
+        folder.sync("a")
+        assertEquals(day, b.shares.getValue("a").status.clockOffset)
+        // B's next edit is stamped on the store's time, not a day behind.
+        val before = System.currentTimeMillis()
+        b.add("e9")
+        assertTrue(b.shares.getValue("a").meta.pending.all { Hlc.parse(it.at).millis >= before + day - 1_000 })
+    }
+
     @Test fun networkFailuresAreOffline() {
         val (_, b, runners) = pair()
         val (_, rb) = runners

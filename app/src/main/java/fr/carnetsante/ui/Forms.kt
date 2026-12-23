@@ -194,6 +194,10 @@ private fun practitionerLabel(c: Category) = when (c) {
     var details by rememberDraft { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
     var results by rememberDraft { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by rememberDraft { mutableStateOf("") }
+    // Rule 48: the field [error] is about (title, year, nextDose, booking), said under it; "" for an error no field holds,
+    // said at the top.
+    var errorAt by rememberDraft { mutableStateOf("") }
+    fun errorOf(field: String) = if (errorAt == field) error else ""
     var valueError by rememberDraft { mutableStateOf("") }
     var timeError by rememberDraft { mutableStateOf("") }
     // A blood test or a consultation has a known day: the month/year choice stays one tap away instead of on top.
@@ -250,26 +254,27 @@ private fun practitionerLabel(c: Category) = when (c) {
     }
     fun save() {
         val today = LocalDate.now()
+        fun fail(field: String, text: String) { error = text; errorAt = field }
         if (title.isBlank() && defaultTitle().isBlank() && !prescription) {
-            error = when (category) {
+            fail("title", when (category) {
                 Category.ALLERGY -> "Indiquez l'allergène."; Category.VACCINE -> "Indiquez le vaccin."; Category.TREATMENT -> "Indiquez le médicament."
                 Category.CONDITION -> "Indiquez l'antécédent."; Category.FAMILY -> "Indiquez la maladie ou le problème de santé."; Category.EXAM -> "Indiquez l'intitulé de l'examen."; else -> "Indiquez un titre."
-            }
+            })
             return
         }
         // A year or a month typed by hand: four digits, not before 1900, and not in the future for what already happened.
         if (!numeric && !undated && !(visit && toBook) && precision != Precision.DAY) {
             val y = year.trim().toIntOrNull()
-            if (y == null || year.trim().length != 4 || y < 1900) { error = "Indiquez l'année sur quatre chiffres (par exemple ${today.year})."; return }
+            if (y == null || year.trim().length != 4 || y < 1900) { fail("year", "Indiquez l'année sur quatre chiffres (par exemple ${today.year})."); return }
             val ahead = if (precision == Precision.YEAR) y > today.year else java.time.YearMonth.of(y, month.toIntOrNull()?.coerceIn(1, 12) ?: 1) > java.time.YearMonth.from(today)
-            if (ahead && !visit) { error = "Cette date est dans le futur."; return }
+            if (ahead && !visit) { fail("year", "Cette date est dans le futur."); return }
         }
         if (category == Category.VACCINE) Dates.parseDay(details["nextDose"].orEmpty())?.let { next ->
             val injected = if (precision == Precision.DAY) day else null
-            if (injected != null && !next.isAfter(injected)) { error = "Le prochain rappel doit être après la date d'injection."; return }
+            if (injected != null && !next.isAfter(injected)) { fail("nextDose", "Le prochain rappel doit être après la date d'injection."); return }
         }
-        if (visit && toBook && title.isBlank() && professional.isBlank()) { error = "Indiquez le soignant ou l'objet du rendez-vous à prendre."; return }
-        // Rule 48: a wrong value is said under its field, which is outlined; the banner at the top is for the rest.
+        if (visit && toBook && title.isBlank() && professional.isBlank()) { fail("booking", "Indiquez le soignant ou l'objet du rendez-vous à prendre."); return }
+        // Rule 48: a wrong value is said under its field, which is outlined; the banner at the top is only for an error no field holds.
         if (numeric) MeasureEntry.check(measure, value, second, adult = adultSince != null && !day.isBefore(adultSince), animal = animal)?.let { valueError = it; return }
         // A measure is taken, never planned: a time later than now is said under the time.
         if (numeric && (prior == null || dateTouched)) MeasureEntry.checkWhen(java.time.LocalDateTime.of(day, time), java.time.LocalDateTime.now())?.let { timeError = it; return }
@@ -290,7 +295,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, first.replace(',', '.'), other.replace(',', '.'),
             details = if (structured && !prescription) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList(),
             lines = if (prescription) lines else emptyList())
-        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { error = e.message ?: "Vérifiez la saisie."; return }
+        try { if (prior == null) Clinical.create("preview", input) else Clinical.revise(prior, input) } catch (e: IllegalArgumentException) { fail("", e.message ?: "Vérifiez la saisie."); return }
         onSave(input)
         val switchedOn = (category == Category.TREATMENT && input.details["reminder"] in Reminders.MODES && prior?.let { Clinical.details(it)["reminder"] } !in Reminders.MODES) ||
             (category == Category.VACCINE && !input.details["nextDose"].isNullOrEmpty() && prior?.let { Clinical.details(it)["nextDose"] }.isNullOrEmpty())
@@ -304,8 +309,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             CategoryBadge(category, 44.dp)
             Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
         }
-        // Shown at the top: long forms (a full blood count) would otherwise hide it below the fold.
-        if (error.isNotEmpty()) Notice(error, error = true)
+        // An error no field holds (a check of the whole record), at the top: long forms (a full blood count) would otherwise hide it below the fold.
+        if (error.isNotEmpty() && errorAt.isEmpty()) Notice(error, error = true)
         val changed = LocalFormChanged.current
         if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; valueError = ""; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
@@ -320,21 +325,24 @@ private fun practitionerLabel(c: Category) = when (c) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // The practitioner first: their card gives the specialty, which titles the appointment.
             SuggestField(practitionerLabel(category), professional, { name ->
-                professional = name
+                professional = name; error = ""
                 val from = practitionerSpecialty(name)
                 if (from.isNotBlank() && (title.isBlank() || title == titleFrom?.second)) { title = from; titleFrom = name to from }
-            }, names.practitioners)
+            }, names.practitioners, wrong = errorOf("booking").isNotEmpty())
             SuggestField("Spécialité ou objet (facultatif)", title, { title = it; error = "" }, suggestions,
-                supporting = titleFrom?.takeIf { it.second == title }?.let { "Repris de la fiche de ${it.first}. Donne son titre au rendez-vous." })
+                supporting = titleFrom?.takeIf { it.second == title }?.let { "Repris de la fiche de ${it.first}. Donne son titre au rendez-vous." }.takeIf { errorOf("booking").isEmpty() },
+                wrong = errorOf("booking").isNotEmpty())
+            if (errorOf("booking").isNotEmpty()) FieldError(errorOf("booking"))
         } else when {
             // A treatment started or edited from its medication names it already: shown, not asked again (mockup « Saisie d'un traitement »).
             fixedMedication -> MedicationHeader(title, medicationCard(title)?.let(MedicationPage::describe).orEmpty())
             numeric && quick && measure != "ExerciseSession" -> {}
             prescription -> {} // its title is optional and comes after the medications
             numeric -> Field(if (measure == "ExerciseSession" && category == Category.ACTIVITY) "Activité (ex. course, vélo)" else "Titre", title, { title = it })
-            suggestions.isNotEmpty() && !document -> SuggestField(titleLabel(category), title, { title = it; error = "" }, suggestions)
-            else -> Field(if (document) "Titre du document" else titleLabel(category), title, { title = it; error = "" })
+            suggestions.isNotEmpty() && !document -> SuggestField(titleLabel(category), title, { title = it; error = "" }, suggestions, wrong = errorOf("title").isNotEmpty())
+            else -> Field(if (document) "Titre du document" else titleLabel(category), title, { title = it; error = "" }, wrong = errorOf("title").isNotEmpty())
         }
+        if (errorOf("title").isNotEmpty()) FieldError(errorOf("title"))
 
         // The date of an allergy is seldom known: it sits under « Plus de détails » (mockup board SaisieAllergieDetails).
         val dateInFold = category == Category.ALLERGY && prior == null
@@ -378,11 +386,12 @@ private fun practitionerLabel(c: Category) = when (c) {
                 when (precision) {
                     Precision.DAY -> DateField(dateLabel(category), day, { if (it != null) day = it }, pastOnly = !visit)
                     Precision.MONTH -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it }
-                        Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
+                        ChoiceField("Mois", month, monthNames, Modifier.weight(1.4f)) { month = it; error = "" }
+                        Field("Année", year, { year = it.filter(Char::isDigit).take(4); error = "" }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number, wrong = errorOf("year").isNotEmpty())
                     }
-                    Precision.YEAR -> Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, keyboard = KeyboardType.Number)
+                    Precision.YEAR -> Field("Année", year, { year = it.filter(Char::isDigit).take(4); error = "" }, keyboard = KeyboardType.Number, wrong = errorOf("year").isNotEmpty())
                 }
+                if (precision != Precision.DAY && errorOf("year").isNotEmpty()) FieldError(errorOf("year"))
             }
 
         }
@@ -420,7 +429,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             else -> emptySet()
         }
         val allKeys = Vocabulary.fields(category).map { it.key }.toSet()
-        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = hiddenFields + foldKeys) { key, v -> details = details + (key to v); error = "" }
+        if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = hiddenFields + foldKeys,
+            errors = errorOf("nextDose").takeIf { it.isNotEmpty() }?.let { mapOf("nextDose" to it) }.orEmpty()) { key, v -> details = details + (key to v); error = "" }
         // An exam offers the names of the measurements already entered in this profile's exams.
         if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
         // The practitioner of a visit, a report or a prescription is part of the record; that of a treatment, an allergy or a vaccine is a detail.

@@ -79,6 +79,30 @@ class ShareLocalTest {
         assertEquals(Hlc(now, 0, dev), ShareLocal.clock(meta) { now }.tick())
     }
 
+    @Test fun theStoreTimeCorrectsAPhoneSetToTheWrongTime() {
+        val hour = 3_600_000L
+        // A phone a day behind the store stamps on the store's time; one a day ahead too.
+        assertEquals(DAY, ShareLocal.clockOffset(ServerClock(now, now - DAY), 0))
+        assertEquals(-DAY, ShareLocal.clockOffset(ServerClock(now, now + DAY), 0))
+        // A small gap (the header is to the second, the answer travels) keeps the phone's own clock.
+        assertEquals(0, ShareLocal.clockOffset(ServerClock(now, now - ShareLocal.CLOCK_DRIFT + 1), 5 * hour))
+        // No reading (a phone folder) or a store clock that is not set: the previous offset stays.
+        assertEquals(5 * hour, ShareLocal.clockOffset(null, 5 * hour))
+        assertEquals(5 * hour, ShareLocal.clockOffset(ServerClock(86_400_000L, now), 5 * hour))
+        // The clock built with it stamps on the store's time; the saved stamp still never goes back.
+        assertEquals(Hlc(now + DAY, 0, dev), ShareLocal.clock(meta, DAY) { now }.tick())
+        assertEquals(Hlc(now + 5, 4, dev), ShareLocal.clock(meta.copy(clock = Hlc(now + 5, 3, dev).toString()), -DAY) { now }.tick())
+    }
+
+    @Test fun recordAllStampsOnTheStoreTime() {
+        val edited = withA.copy(entries = listOf(visit.copy(notes = "RAS")))
+        val before = System.currentTimeMillis()
+        val ahead = ShareLocal.recordAll(withA, edited, mapOf("a" to shareA.copy(status = ShareStatus(clockOffset = DAY)))).getValue("a")
+        assertTrue(Hlc.parse(ahead.meta.pending.single().at).millis >= before + DAY)
+        val plain = ShareLocal.recordAll(withA, edited, mapOf("a" to shareA)).getValue("a")
+        assertTrue(Hlc.parse(plain.meta.pending.single().at).millis < before + DAY)
+    }
+
     @Test fun deviceNameIsBoundToItsDevice() {
         val sealed = ShareLocal.sealName(key, "esp", "aaaaaaaaaaaaaaaa", "Téléphone de Léa")
         assertEquals("Téléphone de Léa", ShareLocal.openName(key, "esp", "aaaaaaaaaaaaaaaa", sealed))
