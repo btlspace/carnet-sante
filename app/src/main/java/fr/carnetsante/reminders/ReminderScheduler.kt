@@ -164,8 +164,9 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         val step = Reminders.snoozeStep(stored, schedule, store.pending(), now)
         step.armAt?.let { set(it.toEpochMilli(), intent(schedule.id, snooze = true).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, stored.snoozed)); return stored }
         cancel(intent(schedule.id, snooze = true))
-        if (step.show) runCatching { OffsetDateTime.parse(stored.snoozed).atZoneSameInstant(now.zone) }.getOrNull()?.let { ReminderNotifications.show(context, schedule, it) }
-        return stored.copy(snoozeUntil = "")
+        val shown = step.show && runCatching { OffsetDateTime.parse(stored.snoozed).atZoneSameInstant(now.zone) }.getOrNull()?.also { ReminderNotifications.show(context, schedule, it) } != null
+        // Shown here rather than by its alarm: its follow-up is recorded here too, then set by [restoreFollowUps] (rule 54).
+        return stored.copy(snoozeUntil = "").let { if (shown) Reminders.followUp(it, stored.snoozed, now) else it }
     }
 
     /**

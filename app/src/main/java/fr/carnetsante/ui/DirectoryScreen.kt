@@ -306,8 +306,8 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
         }
         // A medication shows its intakes, the prescriptions that name it and its past treatments; other cards, every record that names them.
         if (card.kind == DirectoryKind.MEDICATION) {
-            val now = java.time.ZonedDateTime.now()
-            val waiting = remember(ui.snapshot, card, now.toLocalDate(), now.hour) { MedicationPage.unanswered(ui.snapshot, card, now) }
+            // Recomputed each minute: a dose turns « Sans réponse » as soon as its 2 hours have passed.
+            val waiting = remember(ui.snapshot, card, now) { MedicationPage.unanswered(ui.snapshot, card, now) }
             MedicationHistory(card, waiting, ui.busy, onOpen = { detailId = it.id }) { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) }
         }
         // Other cards: one row per category with its latest record, opening the card's history (mockup « Fiche d'un soignant »).
