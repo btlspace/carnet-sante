@@ -914,7 +914,8 @@ fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String =
  */
 fun sharedRow(status: ShareStatus?, others: List<String>, now: Long): Pair<String, String> {
     val head = if (others.isEmpty()) "Partagé" else "Partagé avec ${others.joinToString(", ")}"
-    val state = if (status == null) "" else if (status.ended != null) (if (status.ended.removed) "Retiré du partage" else "Partage en attente")
+    val ended = status?.ended
+    val state = if (status == null) "" else if (ended != null) (if (ended.removed) "Retiré du partage" else "Partage en attente")
         else if (status.error.isNotEmpty()) "La dernière synchronisation a échoué"
         else ShareLabels.synced(status.lastSync, now, java.time.ZoneId.systemDefault())
     return head to state

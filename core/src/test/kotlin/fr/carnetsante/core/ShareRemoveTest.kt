@@ -204,6 +204,36 @@ class ShareRemoveTest {
         assertEquals(listOf(ShareEngine.NOTICE), old.files.keys.toList())
     }
 
+    @Test fun aRemovalStartedWhileAnotherPhoneClosedTheSpaceStopsAndLeavesNothing() {
+        val p = three()
+        val old = store(p.a.space())
+        // C removes B first, while A's removal of B is between its sync and its commit.
+        old.beforeGet = { path -> if (path == ShareEngine.NOTICE && ShareEngine.NOTICE !in old.files) { old.beforeGet = null; p.rc.remove("a", p.b.device(), ownC, "espace-de-max") } }
+        val e = assertFailsWith<IllegalStateException> { p.ra.remove("a", p.b.device(), ownA, "nouvel-espace") }
+        assertTrue("Un autre téléphone" in e.message.orEmpty())
+        assertTrue(store("nouvel-espace").files.isEmpty(), "the space sealed with a lost key is removed again")
+        assertTrue(p.rb.sync("a").ended!!.removed)
+    }
+
+    @Test fun twoClosesAtOnceKeepEveryRemovedPhone() {
+        val key = Crypto.randomKey()
+        val store = MemoryTransport()
+        val engine = ShareEngine(store, key)
+        engine.close(ShareNotice(space = "s", device = "0123456789abcdef", name = "A", at = 1, removed = setOf("1111111111111111")))
+        engine.close(ShareNotice(space = "s", device = "fedcba9876543210", name = "C", at = 2, removed = setOf("2222222222222222")))
+        assertEquals(setOf("1111111111111111", "2222222222222222"), engine.notice("s")!!.removed)
+    }
+
+    @Test fun leavingClosesARemovalNotYetClosed() {
+        val p = three()
+        val old = store(p.a.space())
+        old.failDelete = { true }
+        p.ra.remove("a", p.b.device(), ownA, "nouvel-espace")
+        old.failDelete = null
+        p.ra.leave("a")
+        assertEquals(listOf(ShareEngine.NOTICE), old.files.keys.toList())
+    }
+
     @Test fun theNoticeOpensOnlyWithItsKeyAndSpace() {
         val key = Crypto.randomKey()
         val notice = ShareNotice(space = "s1", device = "0123456789abcdef", name = "Téléphone de Camille", at = 5, removed = setOf("fedcba9876543210"))

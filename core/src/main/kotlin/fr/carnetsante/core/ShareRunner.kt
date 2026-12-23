@@ -53,6 +53,8 @@ class ShareRunner(
         private const val NOT_REMOVER = "Seul le téléphone qui a créé le partage peut retirer un téléphone : lui seul a l'accès au compte Nextcloud."
         private const val ENDED = "Ce téléphone ne fait plus partie de ce partage."
         private const val NO_DEVICE = "Ce téléphone ne fait pas partie de ce partage."
+        private const val CLOSED_MEANWHILE = "Un autre téléphone vient de changer la clé de ce partage : rien n'a été retiré. Synchronisez ce profil pour voir où il en est."
+        private const val STILL_CLOSING = "Le retrait précédent n'est pas encore terminé : synchronisez d'abord ce profil, puis réessayez."
         private const val SAME_SPACE = "Cette invitation est celle du partage fermé : demandez le nouveau QR code."
         private val DEVICE_ID = Regex("[0-9a-f]{16}")
 
@@ -232,7 +234,11 @@ class ShareRunner(
     }
 
     /** Leaves the share of [profileId]: only the local share is forgotten, the profile stays and nothing goes to the store. */
-    fun leave(profileId: String) = userAction { vault.removeShare(profileId) }
+    fun leave(profileId: String) = userAction {
+        // A removal not yet closed (rule 55) is closed first, best effort: else the others would go on syncing in the old space.
+        runCatching { vault.view(profileId)?.share?.status?.closing }.getOrNull()?.let { runCatching { close(profileId, it) } }
+        vault.removeShare(profileId)
+    }
 
     /**
      * Removes the phone [device] from the share of [profileId] (rule 55): a full sync first (its failure is thrown, nothing done), then
@@ -247,11 +253,13 @@ class ShareRunner(
         require(before.target.access == ShareAccess.OWN || before.target.access == ShareAccess.OWNER) { NOT_REMOVER }
         require(target.transport == before.target.transport && target.access == before.target.access) { OTHER_STORAGE }
         require(device != before.meta.device && device in before.meta.devices) { NO_DEVICE }
-        require(space != before.meta.space && before.status.closing == null) { CHANGED }
+        require(before.status.closing == null) { STILL_CLOSING }
+        require(space != before.meta.space) { CHANGED }
         run(profileId, stoppable = false)
         val key = Crypto.randomKey()
-        val engine = ShareEngine(transportFor(target, space), key, now = now)
-        repeat(ATTEMPTS) {
+        val fresh = transportFor(target, space)
+        val engine = ShareEngine(fresh, key, now = now)
+        try { repeat(ATTEMPTS) {
             val view = view(profileId)
             val old = view.share
             if (old.status.ended != null) throw IllegalStateException(ENDED)
@@ -265,15 +273,25 @@ class ShareRunner(
             val share = ShareState(meta, encodeKey(key), target,
                 ShareStatus(lastSync = time, lastCheckpoint = time, namePublished = true, packedPieces = engine.checked.toSet(), closing = closing,
                     serverTime = old.status.serverTime, serverBoot = old.status.serverBoot, serverElapsed = old.status.serverElapsed))
+            // Closed meanwhile by another phone (it removed this one, or another one): this removal does not go on.
+            if (oldTransport(old).get(ShareEngine.NOTICE) != null) throw IllegalStateException(CLOSED_MEANWHILE)
+            // Once stored, nothing throws: the old space is closed now or at the next sync.
             if (vault.commit(view.state, old.meta, view.state, emptyMap(), share)) return@userAction close(profileId, closing)
+        } } catch (e: Exception) {
+            // Nothing stored: the new space, sealed with a key now lost, is removed again (best effort).
+            runCatching { fresh.list("").forEach { path -> runCatching { fresh.delete(path) } } }
+            throw e
         }
+        runCatching { fresh.list("").forEach { path -> runCatching { fresh.delete(path) } } }
         throw IllegalStateException(CHANGED)
     }
+
+    private fun oldTransport(share: ShareState): ShareTransport = transportFor(share.target, share.meta.space)
 
     /** Closes the old space of [closing] (its notice, then the rest erased); once done, forgets it. True when done. */
     private fun close(profileId: String, closing: ShareClosing): Boolean {
         val done = runCatching { ShareEngine(transportFor(closing.target, closing.space), closing.keyBytes(), now = now).close(closing.notice) }.getOrDefault(false)
-        if (done) vault.updateShare(profileId) { if (it.status.closing == closing) it.copy(status = it.status.copy(closing = null)) else it }
+        if (done) runCatching { vault.updateShare(profileId) { if (it.status.closing == closing) it.copy(status = it.status.copy(closing = null)) else it } }
         return done
     }
 
@@ -306,6 +324,7 @@ class ShareRunner(
             val name = local.devices[device].orEmpty()
             val joined = merged.meta
             val meta = joined.copy(pending = joined.pending + changes, conflicts = (local.conflicts + joined.conflicts).distinct(),
+                quarantine = (joined.quarantine + local.quarantine).distinct(),
                 creators = local.creators + joined.creators,
                 devices = joined.devices + legacyNames(transport, key, joined) + engine.names + (if (name.isEmpty()) emptyMap() else mapOf(device to name)))
             val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = false,
@@ -378,6 +397,8 @@ class ShareRunner(
             val time = now()
             // A space still in format 1 gets its archive (and its PDFs packed) at the first sync in format 2.
             val checkpoint = ShareLocal.checkpointDue(after.share.meta, after.share.status, time) || ShareEngine.ARCHIVE !in root
+            // A space closed while this sync ran (rule 55): the whole profile is not written back there under the old key.
+            if (checkpoint && transport.get(ShareEngine.NOTICE) != null) return this@ShareRunner.view(profileId).share.status
             if (checkpoint) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
             else if (listOf(ShareEngine.NAMES, ShareEngine.PACKETS, ShareEngine.PIECES, ShareEngine.CHECKPOINT_V1).any { it in root } &&
                 engine.tidy(after.state, after.share.meta)) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }

@@ -117,7 +117,10 @@ class ShareEngine(
      * is gone; false when a delete failed (called again later: the notice is written again, the rest retried).
      */
     fun close(notice: ShareNotice): Boolean {
-        transport.put(NOTICE, ShareCrypto.sealNotice(key, notice), overwrite = true)
+        // Another phone closed it too, at the same time: both removals stand, so every removed phone reads that it was removed.
+        val other = notice(notice.space)?.takeIf { it.device != notice.device }
+        val written = if (other == null) notice else notice.copy(removed = notice.removed + other.removed)
+        transport.put(NOTICE, ShareCrypto.sealNotice(key, written), overwrite = true)
         var done = true
         for (path in transport.list("")) {
             if (path == NOTICE) continue

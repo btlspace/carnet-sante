@@ -1333,7 +1333,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun releaseFolder(repo: VaultRepository, url: String) {
         withContext(NonCancellable + Dispatchers.IO) {
             val inUse = try {
-                repo.sharedProfiles().any { id -> repo.shareView(id)?.share?.target?.let { it.transport == ShareFolder.TRANSPORT && it.url == url } == true }
+                // The old folder of a removal not yet closed (rule 55) is still needed too.
+                repo.sharedProfiles().any { id -> repo.shareView(id)?.share?.let { s -> listOfNotNull(s.target, s.status.closing?.target) }.orEmpty()
+                    .any { it.transport == ShareFolder.TRANSPORT && it.url == url } }
             } catch (e: Exception) { true }
             if (!inUse) {
                 try {
@@ -1349,7 +1351,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun releaseUnusedFolders(repo: VaultRepository) {
         withContext(NonCancellable + Dispatchers.IO) {
             try {
-                val used = repo.sharedProfiles().mapNotNull { id -> repo.shareView(id)?.share?.target?.takeIf { it.transport == ShareFolder.TRANSPORT }?.url }.toSet()
+                val used = repo.sharedProfiles().flatMap { id -> repo.shareView(id)?.share?.let { s -> listOfNotNull(s.target, s.status.closing?.target) }.orEmpty() }
+                    .filter { it.transport == ShareFolder.TRANSPORT }.mapTo(HashSet()) { it.url }
                 val resolver = context.contentResolver
                 for (grant in resolver.persistedUriPermissions) {
                     if (grant.uri.toString() in used) continue
@@ -1427,8 +1430,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             if (!stored && login != null) withContext(NonCancellable + Dispatchers.IO) { nextcloud.discard(login, next, space) }
             throw e
         }
-        withContext(Dispatchers.IO) { repository?.shareView(profileId) }?.share?.status?.let { shareSync?.report(profileId, it) }
+        // Board PartageRetireFait first, then the new status: the share's page never shows in between.
         mutableUi.update { it.copy(shareRemoved = ShareRemoved(profileId, name, closed)) }
+        withContext(Dispatchers.IO) { repository?.shareView(profileId) }?.share?.status?.let { shareSync?.report(profileId, it) }
     }
     /** « Terminé » on board PartageRetireFait. */
     fun dismissShareRemoved() = mutableUi.update { it.copy(shareRemoved = null) }
