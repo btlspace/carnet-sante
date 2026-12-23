@@ -31,7 +31,8 @@ import kotlin.time.Duration.Companion.seconds
  * - the profile on screen at once when it changes, and when the app comes back to the front;
  * - a profile [debounce] after the last local write that gave it ops ([writes], profile ids), even just after [pause]: it sends
  *   the user's own entry;
- * - one profile on demand ([syncNow]: « Synchroniser maintenant », pull to refresh, « Réessayer »).
+ * - one profile on demand ([syncNow]: « Synchroniser maintenant », pull to refresh, « Réessayer »);
+ * - what is written and not sent yet, at once ([flush]: the app goes to the background).
  * After a failure a profile is checked again after [backoff] (1, 2, then 5 minutes), never sooner than its usual period.
  * Everything runs in [scope]: cancelling it (lock, change of vault) stops every schedule.
  *
@@ -67,6 +68,10 @@ class ShareSync(
     /** When each profile was last synced (by [now]), and how many syncs in a row failed. */
     private val last = ConcurrentHashMap<String, Long>()
     private val failures = ConcurrentHashMap<String, Int>()
+    /** The profiles written since their last sync started: what [flush] sends. */
+    private val written: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** One debounced job per profile, replaced by each new write (or by [flush]). */
+    private val pending = ConcurrentHashMap<String, Job>()
     @Volatile private var shown: String? = null
     @Volatile private var paused = false
     /** Wakes the schedule up early: a profile shown, the app back in front. */
@@ -87,15 +92,25 @@ class ShareSync(
             }
         }
         scope.launch {
-            // Only touched by this collector: one pending job per profile, replaced by each new write.
-            val pending = HashMap<String, Job>()
             writes.collect { profileId ->
+                written += profileId
                 pending.remove(profileId)?.cancel()
                 pending[profileId] = scope.launch {
                     delay(debounce)
                     syncOne(profileId)
                 }
             }
+        }
+    }
+
+    /**
+     * B26: sends at once what was written and not sent yet, instead of [debounce] later (the app goes to the background: Android may
+     * close it before then). Changes nothing when every write has left.
+     */
+    fun flush() {
+        for (profileId in written.toList()) {
+            pending.remove(profileId)?.cancel()
+            pending[profileId] = scope.launch { syncOne(profileId) }
         }
     }
 
@@ -138,7 +153,7 @@ class ShareSync(
     /** Forgets the status of [profileId] (its share was left). */
     fun forget(profileId: String) {
         mutableStatus.update { it - profileId }
-        last.remove(profileId); failures.remove(profileId)
+        last.remove(profileId); failures.remove(profileId); written.remove(profileId)
     }
 
     /** When [profileId] is next due, by [now]: its period (or its backoff after failures) after its last sync; at once if never synced. */
@@ -164,6 +179,8 @@ class ShareSync(
 
     private suspend fun syncOne(profileId: String): ShareStatus = lock.withLock {
         mutableRunning.value = profileId
+        // Every sync sends all that is pending: a write made from now on marks the profile again.
+        written.remove(profileId)
         val result = try {
             withContext(io) { run(profileId) }
         } catch (e: CancellationException) {

@@ -3,6 +3,7 @@ package fr.carnetsante.core
 import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -93,9 +94,26 @@ class ShareRunner(
         try { return lock.withLock(block) } finally { waiting.decrementAndGet() }
     }
 
-    /** [transport] that throws [ShareInterrupted] before each request while a user action waits ([userAction]). */
+    /** Set by [stop]: every sync, the one in progress included, stops before its next request to the store. */
+    private val stopped = AtomicBoolean(false)
+
+    /**
+     * Stops this runner for good (B26: the vault is about to close and the last sends took too long): the sync in progress stops
+     * before its next request ([ShareInterrupted], its status kept) and every later sync stops before its first one. Does not wait.
+     */
+    fun stop() { stopped.set(true) }
+
+    /**
+     * The shared profiles with ops not sent yet (a write made since the last push), the ended ones aside (rule 55: nothing is sent
+     * there any more); a share that cannot be read is left out. B26: what must leave before the vault closes.
+     */
+    fun unsent(): List<String> = vault.shared().filter { id ->
+        runCatching { vault.view(id)?.share?.let { it.meta.pending.isNotEmpty() && it.status.ended == null } }.getOrNull() == true
+    }
+
+    /** [transport] that throws [ShareInterrupted] before each request while a user action waits ([userAction]) or once [stop]ped. */
     private fun interruptible(transport: ShareTransport): ShareTransport = object : ShareTransport {
-        private fun check() { if (waiting.get() > 0) throw ShareInterrupted() }
+        private fun check() { if (waiting.get() > 0 || stopped.get()) throw ShareInterrupted() }
         override fun put(path: String, bytes: ByteArray, overwrite: Boolean) { check(); transport.put(path, bytes, overwrite) }
         override fun get(path: String): ByteArray? { check(); return transport.get(path) }
         override fun list(prefix: String): List<String> { check(); return transport.list(prefix) }
