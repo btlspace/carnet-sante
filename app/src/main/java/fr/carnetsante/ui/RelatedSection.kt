@@ -74,7 +74,7 @@ import fr.carnetsante.core.*
                 option("Lier à un élément du carnet", { IconBadge(Icons.Outlined.Link, tone, 36.dp) }, onLinkExisting)
                 SectionLabel("Créer un élément lié", Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
                 linkedKinds.forEach { c -> option(c.addLabel, { CategoryBadge(c, 36.dp) }) { onAddNew(c) } }
-                Text("Le nouvel élément est créé déjà lié à ${thisRecord(entry.category)}.", style = MaterialTheme.typography.bodySmall,
+                Text("Le nouvel élément est créé déjà lié à ${if (Pregnancy.data(entry) != null) "cette grossesse" else thisRecord(entry.category)}.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             }
         }

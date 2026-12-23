@@ -23,7 +23,7 @@ import java.time.ZonedDateTime
 /** [UNANSWERED]: due more than [Reminders.LATE_HOURS] ago and still unanswered (rule 54), answered as a due one. */
 enum class DoseState { TAKEN, SKIPPED, ANSWERED, DUE, UNANSWERED, UPCOMING }
 
-/** A dose as the widget shows it; [label] is empty for a discreet reminder (the widget then says « Prise de 08:00 »). */
+/** A dose as the widget shows it; [label] is empty for a discreet reminder (the widget then says « Prise de 8:00 »). */
 data class WidgetDose(val id: String, val at: ZonedDateTime, val label: String, val state: DoseState) {
     val open: Boolean get() = state == DoseState.DUE || state == DoseState.UNANSWERED || state == DoseState.UPCOMING
 }
@@ -72,7 +72,7 @@ object QuickAccess {
         }.sortedWith(compareBy<WidgetDose> { it.at.toInstant() }.thenBy { it.label }.thenBy { it.id })
     }
 
-    /** The first dose after [now] among the next days (up to a week), for « Prochaine prise demain à 08:00 ». */
+    /** The first dose after [now] among the next days (up to a week), for « Prochaine prise demain à 8:00 ». */
     fun nextDose(schedules: List<ReminderSchedule>, now: ZonedDateTime): ZonedDateTime? =
         schedules.mapNotNull { s -> runCatching { Reminders.next(s, now) }.getOrNull() }
             .filter { Duration.between(now, it) <= Duration.ofDays(7) }.minByOrNull { it.toInstant() }
