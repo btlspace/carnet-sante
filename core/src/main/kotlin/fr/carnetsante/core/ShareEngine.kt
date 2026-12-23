@@ -37,6 +37,8 @@ class ShareEngine(
 ) {
     companion object {
         const val ARCHIVE = "archive"
+        /** The notice of a closed space (rule 55): the only file left in it. */
+        const val NOTICE = "avis"
         const val JOURNAL = "journal-"
         const val DOCUMENTS = "documents-"
         /** A documents file is not filled past this size (a single bigger PDF gets one of its own). */
@@ -96,6 +98,24 @@ class ShareEngine(
         journal.packs.forEach { sound += it.pieces }
         own = journal
         return journal
+    }
+
+    /** The notice of [space] when it was closed (rule 55), or null: none, or one that does not open with this key (ignored). */
+    fun notice(space: String): ShareNotice? =
+        transport.get(NOTICE)?.let { bytes -> runCatching { ShareCrypto.openNotice(key, space, bytes) }.getOrNull() }
+
+    /**
+     * Closes the space (rule 55): writes [notice], then deletes every other file and folder at its root. True when everything else
+     * is gone; false when a delete failed (called again later: the notice is written again, the rest retried).
+     */
+    fun close(notice: ShareNotice): Boolean {
+        transport.put(NOTICE, ShareCrypto.sealNotice(key, notice), overwrite = true)
+        var done = true
+        for (path in transport.list("")) {
+            if (path == NOTICE) continue
+            if (runCatching { transport.delete(path) }.isFailure) done = false
+        }
+        return done
     }
 
     /** True when this device's journal is on the store (listed in [root]). */

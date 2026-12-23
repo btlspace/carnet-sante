@@ -2,6 +2,8 @@ package fr.carnetsante.core
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.util.Base64
 
 /** A Nextcloud public link: its WebDAV root `{server}/public.php/dav/files/{token}/` and its password. */
@@ -60,13 +62,29 @@ data class ShareTarget(
  * [checkedPieces]: format 1 only, no longer read (the hashes of the pieces this phone had checked in `pieces/`).
  * [packedPieces]: the hashes of the profile's pieces known to be in a documents file of the space (format 2), so a push does not
  * pack them again.
+ * [ended]: the space was closed by another phone (rule 55, its notice read at a sync): this phone was removed, or the share moved to
+ * a new key; nothing is synced any more until the user keeps the profile alone or joins the new space.
+ * [closing]: the space this phone left when it removed a phone, whose notice is still to write (and the rest to erase): done first
+ * at the next sync.
  */
 @Serializable
 data class ShareStatus(
     val lastSync: Long = 0, val lastCheckpoint: Long = 0, val checkpointPacket: Long = 0, val error: String = "",
     val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
     val offline: Boolean = false, val checkedPieces: Set<String> = emptySet(), val packedPieces: Set<String> = emptySet(),
+    val ended: ShareEnded? = null, val closing: ShareClosing? = null,
 )
+
+/** How the space of a share was closed (rule 55): this phone [removed], or not (the key changed); by the phone named [by], at [at]. */
+@Serializable
+data class ShareEnded(val removed: Boolean, val by: String, val at: Long)
+
+/** A space to close (rule 55): its id, key (base64url) and store, and the [notice] to leave there. [toString] hides the key and secrets. */
+@Serializable
+data class ShareClosing(val space: String, val key: String, val target: ShareTarget, val notice: ShareNotice) {
+    fun keyBytes(): ByteArray = Base64.getUrlDecoder().decode(key)
+    override fun toString(): String = "ShareClosing(space=$space, key=***, target=$target, notice=$notice)"
+}
 
 /** The local state of one shared profile, stored in the vault's `share` table and never in backups or exports. */
 @Serializable
@@ -186,6 +204,38 @@ object ShareLocal {
      */
     fun afterPush(before: ShareMeta, pushed: ShareMeta, current: ShareMeta): ShareMeta =
         current.copy(pending = current.pending.drop(before.pending.size), nextPacket = pushed.nextPacket)
+
+    /**
+     * What this phone holds of the profile that [joined] (the merge state of a space it joins again, rule 55) does not: every field
+     * of [local] whose stamp in [localMeta] is not [joined]'s, as the op that set it (same stamp, same `prev`), every delete of a row
+     * gone here that [joined] does not hold, and the ops parked here that [joined] does not hold. Applied to the joined profile with
+     * [ShareMerge.apply] and sent, they bring back this phone's changes not yet sent (or sent to the closed space and not read
+     * there) with the usual rules, as if they had been sent in time: the newer value wins, an older one that the winner had not
+     * seen is kept as a conflict, one it had seen is dropped.
+     */
+    fun localChanges(local: Snapshot, localMeta: ShareMeta, joined: ShareMeta): List<ShareOp> {
+        val profileId = localMeta.profileId
+        val rows = ShareRows.of(local, profileId)
+        val ops = ArrayList<ShareOp>()
+        for ((key, stamp) in localMeta.stamps) {
+            if (joined.stamps[key]?.at == stamp.at) continue
+            val row = key.substringBeforeLast('#')
+            val field = key.substringAfterLast('#')
+            val rowKey = runCatching { RowKey.parse(row) }.getOrNull() ?: continue
+            // A row gone here is a delete (below); a field cleared here was recorded as null.
+            val fields = rows[rowKey] ?: ShareRows.card(local, profileId, rowKey) ?: continue
+            ops += ShareOp(row, field, fields[field] ?: JsonNull, stamp.at, stamp.prev)
+        }
+        val live = rows.keys.mapTo(HashSet()) { it.toString() }
+        for ((row, tombstone) in localMeta.tombstones) {
+            if (row in live) continue
+            if (joined.tombstones[row]?.at == tombstone.at) continue
+            ops += ShareOp(row, "*", JsonObject(tombstone.seen.mapValues { JsonPrimitive(it.value) }), tombstone.at, "")
+        }
+        val parked = joined.parked.toHashSet()
+        localMeta.parked.filterTo(ops) { it !in parked }
+        return ops.sortedBy { it.at }
+    }
 
     /** True when at least 50 packets were sent since the last checkpoint, or at least one and 7 days passed. */
     fun checkpointDue(meta: ShareMeta, status: ShareStatus, now: Long): Boolean {

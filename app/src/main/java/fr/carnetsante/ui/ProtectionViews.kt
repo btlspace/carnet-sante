@@ -97,6 +97,7 @@ import java.util.Locale
                     ShareLabels.Fresh.NEVER -> "pas encore copié"
                     ShareLabels.Fresh.OFFLINE, ShareLabels.Fresh.FAILED -> "à vérifier${if (last > 0) " · copie ${ShareLabels.ago(last, now, zone)}" else ""}"
                     ShareLabels.Fresh.OK -> "copie à jour ${ShareLabels.ago(last, now, zone)}"
+                    ShareLabels.Fresh.WAITING -> if (status?.ended?.removed == true) "retiré du partage" else "partage en attente"
                 }
                 val guest = (protection[profile.id]?.guests ?: 0) > 0
                 ListRow(profile.name, supporting = "${if (guest) "Partagé" else "Sauvegarde continue"} · $state",

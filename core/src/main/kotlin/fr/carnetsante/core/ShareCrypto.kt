@@ -60,6 +60,14 @@ data class ShareJournal(
     val written: Long = 0,
 )
 
+/**
+ * The notice a phone leaves in a space it closed when it removed a phone (rule 55, file `avis`, sealed with the space's key): who
+ * closed it ([device], named [name]), when ([at], its wall clock) and the devices it removed. Every other file of the space is then
+ * erased; the phones still syncing there read it and stop.
+ */
+@Serializable
+data class ShareNotice(val format: Int = 2, val space: String, val device: String, val name: String, val at: Long, val removed: Set<String>)
+
 /** Seals and opens what goes to the file store: gzip, then AES-256-GCM bound to the object's name, so a renamed or foreign object is refused. */
 object ShareCrypto {
     private const val PACKET_REFUSED = "Paquet de synchronisation illisible."
@@ -141,10 +149,20 @@ object ShareCrypto {
         pieces
     }
 
+    fun sealNotice(key: ByteArray, notice: ShareNotice): ByteArray =
+        Crypto.encrypt(key, gzip(shareJson.encodeToString(ShareNotice.serializer(), notice).toByteArray(Charsets.UTF_8)), noticeContext(notice.space))
+
+    fun openNotice(key: ByteArray, space: String, bytes: ByteArray): ShareNotice = refuse(PACKET_REFUSED) {
+        val notice = shareJson.decodeFromString(ShareNotice.serializer(), String(gunzip(Crypto.decrypt(key, bytes, noticeContext(space))), Charsets.UTF_8))
+        require(notice.format == 2 && notice.space == space)
+        notice
+    }
+
     private const val DOCUMENTS_MAGIC = 0x43534432   // "CSD2"
 
     private fun journalContext(space: String, device: String) = "share/v2/$space/journal/$device"
     private fun archiveContext(space: String) = "share/v2/$space/archive"
+    private fun noticeContext(space: String) = "share/v2/$space/avis"
     private fun documentsContext(space: String, name: String) = "share/v2/$space/documents/$name"
     private fun packetContext(space: String, device: String, number: Long) = "share/v1/$space/paquet/$device/$number"
     private fun pieceContext(space: String, sha256: String) = "share/v1/$space/piece/$sha256"

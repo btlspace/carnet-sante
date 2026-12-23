@@ -109,7 +109,7 @@ object ShareLabels {
         "${if (date.dayOfMonth == 1) "1er" else date.dayOfMonth.toString()} ${MONTHS[date.monthValue - 1]} ${date.year}"
 
     /** The state a freshness chip shows (rule 50): checked, being synced, offline, failed otherwise, or never synced yet. */
-    enum class Fresh { OK, SYNCING, OFFLINE, FAILED, NEVER }
+    enum class Fresh { OK, SYNCING, OFFLINE, FAILED, NEVER, WAITING }
 
     /**
      * The freshness chip of a shared profile (rule 50, boards AccueilPartage*): « À jour · vérifié il y a 1 min », « Synchronisation… »,
@@ -119,7 +119,10 @@ object ShareLabels {
     fun freshness(status: ShareStatus?, syncing: Boolean, now: Long, zone: ZoneId): Pair<Fresh, String> {
         val last = status?.lastSync ?: 0L
         val error = status?.error.orEmpty()
+        val ended = status?.ended
         return when {
+            // Rule 55: a share closed by a removal waits for the new QR code (or for the user's choice, on the phone removed).
+            ended != null -> Fresh.WAITING to (if (ended.removed) "Retiré du partage" else "Partage en attente")
             syncing -> Fresh.SYNCING to "Synchronisation…"
             error.isNotEmpty() && status?.offline == true -> Fresh.OFFLINE to (if (last > 0) "Hors ligne · à jour ${ago(last, now, zone)}" else "Hors ligne")
             error.isNotEmpty() -> Fresh.FAILED to (if (last > 0) "À vérifier · à jour ${ago(last, now, zone)}" else "À vérifier")
