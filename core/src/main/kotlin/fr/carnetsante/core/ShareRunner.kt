@@ -111,11 +111,11 @@ class ShareRunner(
     fun stop() { stopped.set(true) }
 
     /**
-     * The shared profiles with ops not sent yet (a write made since the last push), the ended ones aside (rule 55: nothing is sent
+     * The shared profiles with ops not sent yet (a write made since the last push), the ended and paused ones aside (rules 55, 60: nothing is sent
      * there any more); a share that cannot be read is left out. B26: what must leave before the vault closes.
      */
     fun unsent(): List<String> = vault.shared().filter { id ->
-        runCatching { vault.view(id)?.share?.let { it.meta.pending.isNotEmpty() && it.status.ended == null } }.getOrNull() == true
+        runCatching { vault.view(id)?.share?.let { it.meta.pending.isNotEmpty() && it.status.ended == null && it.status.restored == null } }.getOrNull() == true
     }
 
     /** [transport] that throws [ShareInterrupted] before each request while a user action waits ([userAction]) or once [stop]ped. */
