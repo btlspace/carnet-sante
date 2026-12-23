@@ -309,8 +309,9 @@ class ShareRunner(
     private fun oldTransport(share: ShareState): ShareTransport = transportFor(share.target, share.meta.space)
 
     /** Closes the old space of [closing] (its notice, then the rest erased); once done, forgets it. True when done. */
-    private fun close(profileId: String, closing: ShareClosing): Boolean {
-        val done = runCatching { ShareEngine(transportFor(closing.target, closing.space), closing.keyBytes(), now = now).close(closing.notice) }.getOrDefault(false)
+    private fun close(profileId: String, closing: ShareClosing, stoppable: Boolean = false): Boolean {
+        val transport = transportFor(closing.target, closing.space).let { if (stoppable) interruptible(it) else it }
+        val done = runCatching { ShareEngine(transport, closing.keyBytes(), now = now).close(closing.notice) }.getOrDefault(false)
         if (done) runCatching { vault.updateShare(profileId) { if (it.status.closing == closing) it.copy(status = it.status.copy(closing = null)) else it } }
         return done
     }
@@ -365,7 +366,7 @@ class ShareRunner(
         // A space closed by another phone (rule 55): nothing more is synced until the user chooses.
         if (start.share.status.ended != null) return start.share.status
         // The space this phone left when it removed a phone is closed first: until then the others keep syncing there.
-        start.share.status.closing?.let { close(profileId, it) }
+        start.share.status.closing?.let { close(profileId, it, stoppable) }
         val first = view(profileId)
         val key = first.share.keyBytes()
         val transport = transportFor(first.share.target, first.share.meta.space).let { if (stoppable) interruptible(it) else it }

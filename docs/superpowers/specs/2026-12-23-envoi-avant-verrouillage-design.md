@@ -19,6 +19,10 @@ un téléphone perdu entre-temps les perd.
 - **Délai borné** : 8 secondes au plus. Passé ce délai, la synchronisation s'arrête avant sa requête suivante (`ShareRunner.stop`),
   2 secondes au plus sont laissées à la requête en cours, puis le coffre se ferme. Ce qui reste part à la prochaine ouverture, comme
   aujourd'hui.
+- **Requête encore en vol** : la requête en cours peut finir après la fermeture (délais du réseau de 30 s). Au déverrouillage suivant,
+  le calendrier du nouveau coffre ne démarre qu'une fois cet envoi fini, pour que deux envois ne se croisent pas sur le même dossier.
+- **Ce que l'envoi a reçu** : si la synchronisation du verrouillage rapporte des changements des autres téléphones, ils comptent pour
+  le rappel de sauvegarde et les rappels de prise sont reprogrammés, comme pour un changement local.
 - Un partage fermé par un retrait (règle 55) n'est pas attendu : rien n'y part plus.
 - La démo ne partage jamais : rien ne change pour elle.
 
