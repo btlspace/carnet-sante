@@ -67,7 +67,7 @@ Les widgets d'écran d'accueil et les raccourcis de l'icône sont facultatifs : 
 - **Carnet santé** (tout-en-un) réunit les trois : la prochaine prise avec « Pris », les visages d'humeur et l'accès rapide, avec les mêmes données et les mêmes règles que ci-dessus.
 - **Accès rapide**, **Bébé** (tétée, biberon, couche) et les raccourcis n'affichent aucune donnée, pas même le prénom du bébé : ils ouvrent l'application, qui demande le déverrouillage, puis le formulaire.
 
-L'application garde aussi hors du coffre ses réglages d'affichage (thème, unités de la glycémie et de la tension) et l'identifiant opaque du dernier profil affiché (un identifiant aléatoire, sans nom), pour rouvrir le carnet sur cette personne.
+L'application garde aussi hors du coffre ses réglages d'affichage (thème, unités de la glycémie et de la tension) et l'identifiant opaque du dernier profil affiché (un identifiant aléatoire, sans nom), pour rouvrir le carnet sur cette personne. Après « Vérifier le coffre », elle garde seulement la date de la vérification et le nombre de points relevés, jamais le nom d'un fichier ou d'un élément.
 
 Ces préférences sont privées à l'application et exclues des sauvegardes Android.
 
