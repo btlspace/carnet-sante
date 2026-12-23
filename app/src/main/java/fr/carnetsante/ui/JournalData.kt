@@ -10,9 +10,10 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Where a planned dose stands: answered (taken or not, or [UNKNOWN] for an imported intake with another status), or unanswered
- * and its time passed ([LATE]) or not yet ([UPCOMING]).
+ * and its time passed more than [Reminders.LATE_HOURS] ago ([UNANSWERED], « Sans réponse », rule 54), passed lately
+ * ([LATE], « À confirmer ») or not yet ([UPCOMING]).
  */
-enum class DoseState { TAKEN, SKIPPED, UNKNOWN, LATE, UPCOMING }
+enum class DoseState { TAKEN, SKIPPED, UNKNOWN, UNANSWERED, LATE, UPCOMING }
 
 /** The mood, sleep and intake notes that Accueil and Suivi show, computed from the vault. Pure java.time: unit tested on the JVM. */
 object JournalData {
@@ -73,6 +74,7 @@ object JournalData {
         val intake = dose.intake
         return when {
             intake != null -> when (Journal.details(intake)["intakeStatus"]) { "completed" -> DoseState.TAKEN; "not-done" -> DoseState.SKIPPED; else -> DoseState.UNKNOWN }
+            Reminders.unanswered(dose, now) -> DoseState.UNANSWERED
             now.toInstant() > dose.scheduled.toInstant() -> DoseState.LATE
             else -> DoseState.UPCOMING
         }
@@ -80,14 +82,22 @@ object JournalData {
 
     /**
      * An answer to [dose] given in the app, with the fields of a reminder answer ([Reminders.merge]): taken is dated [at]
-     * (an ISO date-time with offset), not taken is dated when planned.
+     * (an ISO date-time with offset), or when planned once the dose was « Sans réponse » ([Reminders.takenAt]); not taken
+     * is dated when planned.
      */
     fun doseInput(dose: Dose, status: String, at: String): ClinicalInput {
         val scheduled = fhirDateTime(dose.scheduled.toOffsetDateTime())
         val details = mapOf("intakeStatus" to status, "treatment" to dose.treatment.id, "scheduled" to scheduled, "dose" to Clinical.details(dose.treatment)["dose"].orEmpty())
-        val date = if (status == "completed") fhirDateTime(OffsetDateTime.parse(at)) else scheduled
+        val date = if (status == "completed") fhirDateTime(Reminders.takenAt(dose.scheduled.toOffsetDateTime(), OffsetDateTime.parse(at))) else scheduled
         return ClinicalInput(Category.INTAKE, dose.treatment.title, date, details = details)
     }
+
+    /**
+     * The planned doses of [profileId] still « Sans réponse » at [now] (rule 54), on each of the [days] (oldest first), each
+     * day's doses by time.
+     */
+    fun unanswered(snapshot: Snapshot, profileId: String, days: List<LocalDate>, now: ZonedDateTime): List<Dose> =
+        days.flatMap { d -> Reminders.dueOn(snapshot, profileId, d, now.zone).filter { Reminders.unanswered(it, now) } }
 
     /**
      * The doses a reminder prompt is about: the dose of [treatmentId] planned at [occurrence] (compared as an instant), or,

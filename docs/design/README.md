@@ -13,8 +13,8 @@ Les écrans utilisent les données fictives du mode démo (Camille, Léo, le bé
 | [Profils et réglages](pages/profils.png) | Profil animal et icône, menu du profil (clair et sombre), page Profil, Réglages, cartes et papiers (ajout, photo, envoi, deux cartes du même type) |
 | [Découverte et mode démo](pages/demo.png) | Présentation, Accueil en mode démo, quitter la démo, premier lancement (créer, restaurer, rejoindre) |
 | [Carnet : consulter et saisir](pages/carnet.png) | Biologie, bilans, consultations, historique, ordonnances, examens, liens et documents, formulaires de saisie et leur volet « Plus de détails », fiches d'un vaccin, d'un document, d'un dossier et d'un antécédent |
-| [Médicaments et prises](pages/medicaments.png) | Traitements, page d'un médicament, saisie d'un traitement et d'une prise |
-| [Soignants et rendez-vous](pages/rendez-vous.png) | Fiche d'un soignant, rendez-vous à venir et à prendre, saisies |
+| [Médicaments et prises](pages/medicaments.png) | Traitements, page d'un médicament, saisie d'un traitement et d'une prise, rappel d'une prise et prise sans réponse |
+| [Soignants et rendez-vous](pages/rendez-vous.png) | Fiche d'un soignant, rendez-vous à venir et à prendre, saisies, rappels de rendez-vous et leur réglage |
 | [Sommeil](pages/sommeil.png) | Suivi du sommeil, « Ma nuit », export et PDF du carnet du sommeil |
 | [Grossesse](pages/grossesse.png) | Accueil pendant une grossesse, suivi, étapes, saisie |
 | [Suivi bébé](pages/bebe.png) | Accueil d'un bébé (clair et sombre), tétée en cours, biberon chronométré (facultatif), saisie d'une tétée, d'un biberon et d'une couche, onglet Suivi du bébé, pages Repas et Couches, courbes de croissance (poids, taille, tour de tête) et courbe agrandie au pincement |

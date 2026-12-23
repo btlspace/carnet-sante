@@ -144,6 +144,8 @@ private fun DoseRow(dose: WidgetDose) {
     val state = when (dose.state) {
         DoseState.TAKEN, DoseState.ANSWERED, DoseState.SKIPPED -> "Notée"
         DoseState.DUE -> "À prendre"
+        // Rule 54: past the late bound, unanswered; still answered from here.
+        DoseState.UNANSWERED -> "Sans réponse"
         DoseState.UPCOMING -> "À venir"
     }
     Row(GlanceModifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +155,7 @@ private fun DoseRow(dose: WidgetDose) {
             Text(state, style = detailStyle(), maxLines = 1)
         }
         when (dose.state) {
-            DoseState.DUE -> TakeButton(dose, title)
+            DoseState.DUE, DoseState.UNANSWERED -> TakeButton(dose, title)
             // Rule 44: a result is a disc and a word in ink, feminine as the dose (« Prise », « Non prise »), never the look of the « Pris » button.
             DoseState.TAKEN, DoseState.SKIPPED -> Row(GlanceModifier.height(48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 ResultDisc(taken = dose.state == DoseState.TAKEN)

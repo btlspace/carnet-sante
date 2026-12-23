@@ -13,8 +13,9 @@ import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 
 /**
- * One alarm per treatment (`carnet-reminder://<id>`) for the dose chosen by [Reminders.plan], and one more for a
- * « Plus tard » (`carnet-reminder://<id>/snooze`). Exact when the user allows it, otherwise inexact (Android may then
+ * One alarm per treatment (`carnet-reminder://<id>`) for the dose chosen by [Reminders.plan], one more for a
+ * « Plus tard » (`carnet-reminder://<id>/snooze`), and one per dose shown and not answered for its follow-up
+ * (`carnet-reminder://<id>/followup/<epoch seconds of the dose>`, rule 54). Exact when the user allows it, otherwise inexact (Android may then
  * deliver it late). An alarm set in the past fires at once: that is how a deferred or missed dose is shown late.
  */
 class ReminderScheduler(context: Context, private val store: ReminderStore) {
@@ -31,13 +32,15 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
             val ids = schedules.map { it.id }.toSet()
             (armed.keys - ids).forEach { id ->
                 cancel(intent(id, snooze = false)); cancel(intent(id, snooze = true))
+                armed.getValue(id).followUps.forEach { cancel(followUpIntent(id, it.dose)) }
                 ReminderNotifications.cancelAll(context, id)
             }
             // A notification on screen for a dose the schedule no longer has (its time changed) goes: its answer would be dropped.
             schedules.forEach { s -> Reminders.outdated(s, ReminderNotifications.shown(context, s.id), now.zone).forEach { ReminderNotifications.cancel(context, s.id, it) } }
             // A treatment without schedule keeps only its answers given in the app, for a reminder switched on afterwards.
             // A « Plus tard » pending through a restart (which clears alarms) is set again, or shown if its time passed meanwhile.
-            store.setAlarms(schedules.map { arm(it, armed[it.id]?.let { a -> restoreSnooze(it, a, now) }, now) } + (armed - ids).values.mapNotNull { Reminders.unscheduled(it, now) })
+            // A follow-up pending through a restart is set again too, or shown if its time passed meanwhile (rule 54).
+            store.setAlarms(schedules.map { arm(it, armed[it.id]?.let { a -> restoreFollowUps(it, restoreSnooze(it, a, now), now) }, now) } + (armed - ids).values.mapNotNull { Reminders.unscheduled(it, now) })
         }
     }
 
@@ -74,6 +77,43 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
             val schedule = store.schedules().find { it.id == id }
             store.setAlarm(if (schedule == null) answered.copy(armed = "") else arm(schedule, answered, now))
         }
+        cancelFollowUp(id, occurrence)
+    }
+
+    /**
+     * The reminder of [occurrence] was just shown: its follow-up is set [Reminders.FOLLOW_UP_MINUTES] later, unless the
+     * follow-up is switched off in Réglages (rule 54). A « Plus tard » shown again moves it.
+     */
+    fun followUp(id: String, occurrence: String) {
+        if (!ReminderSettings(context).followUp.value) return
+        val now = ZonedDateTime.now()
+        val stored = synchronized(LOCK) { Reminders.followUp(store.alarms()[id] ?: ReminderAlarm(id), occurrence, now).also { store.setAlarm(it) } }
+        Reminders.followUpOf(stored, occurrence)?.let { f -> instant(f.at)?.let { set(it.toEpochMilli(), followUpIntent(id, occurrence)) } }
+    }
+
+    /**
+     * The follow-up of [occurrence] went off: forgotten, and true when it is to be shown, the dose being still a dose of the
+     * schedule, unanswered, and the follow-up no more than [Reminders.LATE_HOURS] late.
+     */
+    fun followUpFired(id: String, occurrence: String): Boolean {
+        synchronized(LOCK) {
+            val stored = store.alarms()[id] ?: return false
+            val f = Reminders.followUpOf(stored, occurrence) ?: return false
+            store.setAlarm(Reminders.withoutFollowUp(stored, occurrence))
+            val schedule = store.schedules().find { it.id == id } ?: return false
+            // A few seconds of slack: an alarm delivered right on time is not taken for an early one.
+            return ReminderSettings(context).followUp.value && Reminders.followUpStep(f, stored, schedule, store.pending(), ZonedDateTime.now().plusSeconds(30)).show
+        }
+    }
+
+    /** Cancels the follow-up of [occurrence], answered (in the app, a widget or a notification) or put off with « Plus tard ». */
+    fun cancelFollowUp(id: String, occurrence: String) {
+        synchronized(LOCK) {
+            val stored = store.alarms()[id] ?: return
+            if (Reminders.followUpOf(stored, occurrence) == null) return
+            store.setAlarm(Reminders.withoutFollowUp(stored, occurrence))
+        }
+        cancel(followUpIntent(id, occurrence))
     }
 
     /**
@@ -125,12 +165,37 @@ class ReminderScheduler(context: Context, private val store: ReminderStore) {
         return stored.copy(snoozeUntil = "")
     }
 
+    /**
+     * Sets the follow-ups of [stored] again, or shows those whose time passed meanwhile, as [Reminders.followUpStep] decides;
+     * returns the state to store, without the follow-ups shown or dropped.
+     */
+    private fun restoreFollowUps(schedule: ReminderSchedule, stored: ReminderAlarm, now: ZonedDateTime): ReminderAlarm {
+        if (stored.followUps.isEmpty()) return stored
+        val on = ReminderSettings(context).followUp.value
+        val kept = stored.followUps.filter { f ->
+            val step = if (on) Reminders.followUpStep(f, stored, schedule, store.pending(), now) else Reminders.SnoozeStep()
+            step.armAt?.let { set(it.toEpochMilli(), followUpIntent(schedule.id, f.dose)); return@filter true }
+            cancel(followUpIntent(schedule.id, f.dose))
+            if (step.show) runCatching { OffsetDateTime.parse(f.dose).atZoneSameInstant(now.zone) }.getOrNull()?.let { ReminderNotifications.showFollowUp(context, schedule, it) }
+            false
+        }
+        return stored.copy(followUps = kept)
+    }
+
     private fun instant(text: String): Instant? = runCatching { OffsetDateTime.parse(text.trim()).toInstant() }.getOrNull()
 
     private fun intent(id: String, snooze: Boolean): Intent =
         Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_FIRE)
             .setData(Uri.parse("carnet-reminder://${Uri.encode(id)}${if (snooze) "/snooze" else ""}"))
             .putExtra(ReminderReceiver.EXTRA_ID, id).putExtra(ReminderReceiver.EXTRA_SNOOZED, snooze)
+
+    /** The follow-up alarm of one dose: its own data, so that two doses close together each keep theirs. */
+    private fun followUpIntent(id: String, occurrence: String): Intent {
+        val seconds = runCatching { OffsetDateTime.parse(occurrence.trim()).toEpochSecond() }.getOrDefault(0L)
+        return Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_FOLLOW_UP)
+            .setData(Uri.parse("carnet-reminder://${Uri.encode(id)}/followup/$seconds"))
+            .putExtra(ReminderReceiver.EXTRA_ID, id).putExtra(ReminderReceiver.EXTRA_OCCURRENCE, occurrence)
+    }
 
     private fun set(at: Long, intent: Intent) {
         val alarms = alarms ?: return

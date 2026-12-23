@@ -289,7 +289,7 @@ object Clinical {
                     putJsonObject("period") { put("start", input.date) }
                     detail("reason").takeIf { it.isNotEmpty() }?.let { r -> putJsonArray("reasonCode") { add(text(r)) } }
                     // The « À préparer » list of an appointment (rule 22).
-                    (listOfNotNull(booking) + Appointments.extensions(detail(Appointments.KEY))).takeIf { it.isNotEmpty() }?.let { items -> putJsonArray("extension") { items.forEach { add(it) } } }
+                    (listOfNotNull(booking, Appointments.reminderExtension(detail(Appointments.REMINDER))) + Appointments.extensions(detail(Appointments.KEY))).takeIf { it.isNotEmpty() }?.let { items -> putJsonArray("extension") { items.forEach { add(it) } } }
                 }
                 "DocumentReference" -> { put("status", "current"); put("description", input.title); put("type", concept) }
                 else -> put("code", concept)
@@ -456,7 +456,8 @@ object Clinical {
         val values = when (r.text("resourceType")) {
             "Encounter" -> mapOf("specialty" to r.obj("serviceType").text("text"), "setting" to r.obj("class").text("code"),
                 "reason" to (r.array("reasonCode").firstOrNull() as? JsonObject)?.text("text").orEmpty(), Appointments.KEY to Appointments.read(r),
-                Appointments.BOOKING to Appointments.booking(r).first, Appointments.DEADLINE to Appointments.booking(r).second)
+                Appointments.BOOKING to Appointments.booking(r).first, Appointments.DEADLINE to Appointments.booking(r).second,
+                Appointments.REMINDER to Appointments.reminder(r))
             "DiagnosticReport" -> if (entry.category == Category.EXAM) mapOf("examType" to (r.array("category").firstOrNull() as? JsonObject)?.text("text").orEmpty().takeUnless { it == "Examen" }.orEmpty(),
                 "conclusion" to r.text("conclusion")) else emptyMap()
             "MedicationStatement" -> {

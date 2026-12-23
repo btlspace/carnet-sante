@@ -17,7 +17,9 @@ enum class QuickAction(val code: String) {
     /** The running breastfeeding's timer, and its « Terminer » (the meal form filled from the timer): from its notification (rule 40). */
     NURSING("nursing"), NURSING_DONE("nursing-done"),
     /** The baby widget (rule 27): the meal form on Tétée or Biberon, the diaper form, for the profile chosen at the unlock. */
-    BABY_BREAST("baby-breast"), BABY_BOTTLE("baby-bottle"), BABY_DIAPER("baby-diaper");
+    BABY_BREAST("baby-breast"), BABY_BOTTLE("baby-bottle"), BABY_DIAPER("baby-diaper"),
+    /** An appointment reminder's notification (rule 54): the appointment's page, on its profile. */
+    APPOINTMENT("appointment");
 
     val baby: Boolean get() = this == BABY_BREAST || this == BABY_BOTTLE || this == BABY_DIAPER
 

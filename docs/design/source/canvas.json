@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 9260,
+   "h": 9510,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -242,7 +242,7 @@
    "x": 470,
    "y": 0,
    "w": 390,
-   "h": 1537,
+   "h": 1596,
    "title": "Page d'un médicament",
    "is_interactive": true,
    "radius": 28,
@@ -322,7 +322,7 @@
    "x": 0,
    "y": 1739,
    "w": 390,
-   "h": 1190,
+   "h": 1242,
    "title": "Rendez-vous à venir",
    "is_interactive": true,
    "radius": 28,
@@ -342,7 +342,7 @@
    "x": 940,
    "y": 1739,
    "w": 390,
-   "h": 897,
+   "h": 1001,
    "title": "Saisie d'un rendez-vous",
    "is_interactive": true,
    "radius": 28,
@@ -392,7 +392,7 @@
    "x": 1410,
    "y": 0,
    "w": 390,
-   "h": 1948,
+   "h": 2091,
    "title": "Réglages",
    "is_interactive": true,
    "radius": 28,
@@ -718,7 +718,7 @@
    "x": 0,
    "y": 0,
    "w": 390,
-   "h": 1958,
+   "h": 2101,
    "title": "Réglages : partage désactivé",
    "is_interactive": true,
    "radius": 28,
@@ -766,7 +766,7 @@
   },
   "PartageActif.dc.html": {
    "x": 0,
-   "y": 2378,
+   "y": 2578,
    "w": 390,
    "h": 1290,
    "title": "Profil partagé : état et téléphones",
@@ -776,7 +776,7 @@
   },
   "PartageConflits.dc.html": {
    "x": 470,
-   "y": 2378,
+   "y": 2578,
    "w": 390,
    "h": 900,
    "title": "Modifications en conflit",
@@ -786,7 +786,7 @@
   },
   "ConsultationConflit.dc.html": {
    "x": 940,
-   "y": 2378,
+   "y": 2578,
    "w": 390,
    "h": 1190,
    "title": "Détail avec bandeau de conflit",
@@ -796,7 +796,7 @@
   },
   "MenuProfilPartage.dc.html": {
    "x": 1410,
-   "y": 2378,
+   "y": 2578,
    "w": 390,
    "h": 844,
    "title": "Menu du profil : profil partagé",
@@ -806,7 +806,7 @@
   },
   "SaisiePriseAlerte.dc.html": {
    "x": 1880,
-   "y": 2378,
+   "y": 2578,
    "w": 390,
    "h": 844,
    "title": "Prise déjà notée sur l'autre téléphone",
@@ -868,7 +868,7 @@
    "x": 1410,
    "y": 1739,
    "w": 390,
-   "h": 1753,
+   "h": 1857,
    "title": "Rendez-vous · plus de détails",
    "is_interactive": true,
    "radius": 28,
@@ -1008,7 +1008,7 @@
    "x": 940,
    "y": 4631,
    "w": 390,
-   "h": 1370,
+   "h": 1455,
    "title": "Suivi › Prises",
    "is_interactive": true,
    "radius": 28,
@@ -1068,7 +1068,7 @@
    "x": 1410,
    "y": 6589,
    "w": 390,
-   "h": 2076,
+   "h": 2219,
    "title": "Réglages : sauvegarde en échec",
    "is_interactive": true,
    "radius": 28,
@@ -1166,7 +1166,7 @@
   },
   "AccueilPartage.dc.html": {
    "x": 0,
-   "y": 4088,
+   "y": 4288,
    "w": 390,
    "h": 844,
    "title": "Accueil d'un profil partagé : à jour",
@@ -1176,7 +1176,7 @@
   },
   "AccueilPartageTirer.dc.html": {
    "x": 470,
-   "y": 4088,
+   "y": 4288,
    "w": 390,
    "h": 844,
    "title": "Tirer vers le bas pour rafraîchir",
@@ -1186,7 +1186,7 @@
   },
   "AccueilPartageNouveau.dc.html": {
    "x": 940,
-   "y": 4088,
+   "y": 4288,
    "w": 390,
    "h": 940,
    "title": "Nouveautés reçues de l'autre téléphone",
@@ -1196,7 +1196,7 @@
   },
   "AccueilPartageHorsLigne.dc.html": {
    "x": 1410,
-   "y": 4088,
+   "y": 4288,
    "w": 390,
    "h": 940,
    "title": "Hors ligne",
@@ -1206,7 +1206,7 @@
   },
   "ReglagesProtection.dc.html": {
    "x": 0,
-   "y": 5448,
+   "y": 5648,
    "w": 390,
    "h": 1010,
    "title": "Réglages : protection du carnet",
@@ -1216,7 +1216,7 @@
   },
   "SauvegardeContinue.dc.html": {
    "x": 470,
-   "y": 5448,
+   "y": 5648,
    "w": 390,
    "h": 844,
    "title": "Protéger un profil sans le partager",
@@ -1226,7 +1226,7 @@
   },
   "CleSecours.dc.html": {
    "x": 940,
-   "y": 5448,
+   "y": 5648,
    "w": 390,
    "h": 844,
    "title": "Clé de secours",
@@ -1236,7 +1236,7 @@
   },
   "ConsultationAuteur.dc.html": {
    "x": 0,
-   "y": 6878,
+   "y": 7078,
    "w": 390,
    "h": 1070,
    "title": "Détail : qui a noté, combien de modifications",
@@ -1246,7 +1246,7 @@
   },
   "ElementModifs.dc.html": {
    "x": 470,
-   "y": 6878,
+   "y": 7078,
    "w": 390,
    "h": 950,
    "title": "Modifications d'un élément",
@@ -1256,7 +1256,7 @@
   },
   "PartageActivite.dc.html": {
    "x": 940,
-   "y": 6878,
+   "y": 7078,
    "w": 390,
    "h": 880,
    "title": "Activité du profil",
@@ -1266,7 +1266,7 @@
   },
   "RetrouverCarnet.dc.html": {
    "x": 1410,
-   "y": 5448,
+   "y": 5648,
    "w": 390,
    "h": 844,
    "title": "Nouveau téléphone : retrouver son carnet",
@@ -1328,7 +1328,7 @@
    "x": 2820,
    "y": 6589,
    "w": 390,
-   "h": 2172,
+   "h": 2315,
    "title": "Réglages : un document bloque la sauvegarde",
    "is_interactive": true,
    "radius": 28,
@@ -1336,7 +1336,7 @@
   },
   "PartageConflitsModifie.dc.html": {
    "x": 0,
-   "y": 8368,
+   "y": 8568,
    "w": 390,
    "h": 1669,
    "title": "Conflits : plusieurs champs, élément modifié depuis",
@@ -1393,6 +1393,46 @@
    "is_interactive": true,
    "radius": 28,
    "page": "bebe"
+  },
+  "RappelRendezVous.dc.html": {
+   "x": 0,
+   "y": 4092,
+   "w": 390,
+   "h": 844,
+   "title": "Rappels d'un rendez-vous (notifications, hors de l'app)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "rendez-vous"
+  },
+  "ReglagesRappels.dc.html": {
+   "x": 470,
+   "y": 4092,
+   "w": 390,
+   "h": 844,
+   "title": "Réglages : rappels de rendez-vous",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "rendez-vous"
+  },
+  "RappelPrise.dc.html": {
+   "x": 0,
+   "y": 2137,
+   "w": 390,
+   "h": 844,
+   "title": "Rappel d'une prise, puis relance (hors de l'app)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "medicaments"
+  },
+  "AccueilPriseSansReponse.dc.html": {
+   "x": 470,
+   "y": 2137,
+   "w": 390,
+   "h": 1694,
+   "title": "Accueil : prises sans réponse (aujourd'hui et hier)",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "medicaments"
   }
  },
  "order": [
@@ -1529,7 +1569,11 @@
   "CroissanceZoom.dc.html",
   "BiberonEnCours.dc.html",
   "SaisieRepasChrono.dc.html",
-  "AccueilBebeBiberon.dc.html"
+  "AccueilBebeBiberon.dc.html",
+  "RappelRendezVous.dc.html",
+  "ReglagesRappels.dc.html",
+  "RappelPrise.dc.html",
+  "AccueilPriseSansReponse.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -1856,7 +1900,7 @@
   },
   "t-partage-2": {
    "x": 0,
-   "y": 2078,
+   "y": 2278,
    "text": "Profil partagé : synchro et conflits",
    "kind": "title1",
    "maxW": 2270,
@@ -1873,7 +1917,7 @@
   },
   "n-partage-2": {
    "x": 2350,
-   "y": 2378,
+   "y": 2578,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2094,7 +2138,7 @@
   },
   "t-partage-3": {
    "x": 0,
-   "y": 3788,
+   "y": 3988,
    "text": "Profil partagé : rester à jour",
    "kind": "title1",
    "maxW": 1800,
@@ -2102,7 +2146,7 @@
   },
   "t-partage-4": {
    "x": 0,
-   "y": 5148,
+   "y": 5348,
    "text": "La synchro comme sauvegarde",
    "kind": "title1",
    "maxW": 1800,
@@ -2110,7 +2154,7 @@
   },
   "n-partage-3": {
    "x": 1880,
-   "y": 4088,
+   "y": 4288,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2119,7 +2163,7 @@
   },
   "n-partage-4": {
    "x": 1880,
-   "y": 5448,
+   "y": 5648,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2128,7 +2172,7 @@
   },
   "t-partage-5": {
    "x": 0,
-   "y": 6578,
+   "y": 6778,
    "text": "Qui a fait quoi : auteur et historique",
    "kind": "title1",
    "maxW": 1330,
@@ -2136,7 +2180,7 @@
   },
   "n-partage-5": {
    "x": 1410,
-   "y": 6878,
+   "y": 7078,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2188,7 +2232,7 @@
   },
   "t-partage-6": {
    "x": 0,
-   "y": 8068,
+   "y": 8268,
    "text": "Conflits : tout ce qui diffère",
    "kind": "title1",
    "maxW": 1800,
@@ -2196,7 +2240,7 @@
   },
   "n-revue-complete-partage": {
    "x": 470,
-   "y": 8368,
+   "y": 8568,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2247,6 +2291,40 @@
    "size": "m",
    "page": "bebe",
    "text": "20 déc. 2026, demande du mainteneur : pour les biberons, une heure de début et une heure de fin avec un chrono comme pour les tétées, sans rien d'obligatoire, pour continuer à noter en un toucher. La saisie du biberon ne change pas : contenu et volume repris du dernier biberon, « Enregistrer ». Sous « Maintenant », la ligne « Chronométrer ce biberon » lance le chrono : écran « Biberon en cours », carte verte sur l'Accueil, notification sans nom, Pause et Terminer. « Terminer » revient à la saisie avec le début et la fin remplis ; il reste le volume bu. Sans chrono, « Plus tôt » propose Début et Fin (facultatif). Choix de conception à valider : un seul chrono à la fois (tétée ou biberon) ; « Annuler ce chrono » garde le biberon et revient à la saisie ; la durée s'écrit dans la liste des repas, après le nom du lait ; pas de statistique de durée des biberons pour l'instant. Règle 40."
+  },
+  "t-rendez-vous-2": {
+   "x": 0,
+   "y": 3792,
+   "text": "Rappels de rendez-vous",
+   "kind": "title1",
+   "maxW": 900,
+   "page": "rendez-vous"
+  },
+  "n-rappels-rdv": {
+   "x": 940,
+   "y": 4092,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "rendez-vous",
+   "text": "23 déc. 2026, suite de la revue complète (F2), accord du mainteneur pour dessiner puis coder. Un rendez-vous pris est rappelé la veille à 18:00 et 2 h avant. Notification discrète par défaut (ni soignant ni spécialité) ; « Afficher le soignant et l'objet » est un réglage, désactivé au départ. La saisie d'un rendez-vous gagne la ligne « Me le rappeler » (activée d'office), la page du rendez-vous la ligne « Rappel », et Réglages › Rappels une entrée « Rendez-vous ». Choix de conception à valider : 18:00 pour la veille ; rien pour un rendez-vous « à prendre » ; pas d'action dans la notification (un toucher ouvre le rendez-vous) ; deux interrupteurs, pas de délai à régler. Règle 54."
+  },
+  "t-medicaments-1": {
+   "x": 0,
+   "y": 1837,
+   "text": "Prise sans réponse",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "medicaments"
+  },
+  "n-prise-sans-reponse": {
+   "x": 940,
+   "y": 2137,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "medicaments",
+   "text": "23 déc. 2026, suite de la revue complète (F6). Aujourd'hui, un rappel resté sans réponse disparaît au bout de 2 h et rien n'invite à répondre ensuite. Désormais : une seule relance, 1 h après, discrète ; puis la prise devient « Sans réponse », un état à part, ni prise ni non prise. Elle se voit sur l'Accueil (celle du jour à sa place, celle de la veille dans « À surveiller »), dans Suivi › Prises et sur la page du médicament, toujours avec « Pris » et « Pas pris ». Planches touchées ailleurs : Suivi › Prises (page Accueil), Page d'un médicament, Réglages. Choix de conception à valider : relance après 1 h, une seule ; « À surveiller » ne remonte que la veille ; le carnet ne range jamais seul une prise en « non prise ». Règle 54."
   }
  },
  "designSystems": []

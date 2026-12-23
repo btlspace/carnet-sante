@@ -190,6 +190,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
         // The timer's notification: wait until the shell has opened the timer's profile (it consumes the action itself when the
         // timer is gone or belongs to the other carnet).
         if ((action == QuickAction.NURSING || action == QuickAction.NURSING_DONE) && nursing == null) return@LaunchedEffect
+        // An appointment reminder: wait until the shell has opened the appointment's profile (it consumes the action when the appointment is gone).
+        if (action == QuickAction.APPOINTMENT && ui.snapshot.entries.none { it.id == ui.quickEntry && it.profileId == ui.selectedProfile }) return@LaunchedEffect
         vm.consumeQuick()
         when (action) {
             QuickAction.MOOD -> {
@@ -207,6 +209,7 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
             QuickAction.BABY_BREAST -> babyForm = Category.FEEDING to "breast"
             QuickAction.BABY_BOTTLE -> babyForm = Category.FEEDING to "bottle"
             QuickAction.BABY_DIAPER -> babyForm = Category.DIAPER to null
+            QuickAction.APPOINTMENT -> detailId = ui.quickEntry
             else -> {}
         }
     }
@@ -219,6 +222,8 @@ private fun homeModel(snapshot: Snapshot, profileId: String, now: ZonedDateTime,
                 HomeAlert.NotificationsOff -> onAllowNotifications()
                 is HomeAlert.Backup -> exportFormat = "backup"
                 is HomeAlert.PaleStool -> detailId = alert.entry.id
+                // Answered from its own buttons.
+                is HomeAlert.UnansweredDose -> {}
             }
         },
         onAllowNotifications = onAllowNotifications, onBackupLater = vm::snoozeBackup,
@@ -431,6 +436,14 @@ private fun alertsIndex(model: HomeModel): Int = 2 + (if (model.nursing != null)
             supporting = "${alert.report.title} · ${day(alert.report)}", onClick = open, chevron = true, leading = { AlertBadge(Icons.Outlined.ArrowUpward) })
         is HomeAlert.Booster -> ListRow(alert.due.entry.title, supporting = boosterText(alert.due, today), onClick = open, chevron = true,
             leading = { AlertBadge(Category.VACCINE.icon) })
+        // Rule 54 (board AccueilPriseSansReponse): yesterday's dose without answer, its disc ringed in rust, « Pris » and « Pas pris » under it.
+        is HomeAlert.UnansweredDose -> Column {
+            val dose = alert.dose
+            val time = Dates.time(dose.scheduled.toLocalTime())
+            ListRow("${dose.treatment.title} : prise sans réponse", supporting = listOfNotNull("Hier à $time", Clinical.details(dose.treatment)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                leading = { UnansweredDisc(ring = MaterialTheme.colorScheme.onErrorContainer, glyph = MaterialTheme.colorScheme.onErrorContainer) })
+            DoseAnswers("${dose.treatment.title} d'hier $time", busy = false) { status -> actions.onAnswer(dose, status) }
+        }
         // Rule 40: the carnet's sentence, then booking a visit or « C'est vu », which ends the alert.
         is HomeAlert.PaleStool -> Column {
             ListRow("Selles décolorées notées", supporting = "${BabyUi.colorLabel(alert.diaper.color.orEmpty())} · ${paleWhen(alert.diaper)}. ${BabyLog.PALE_NOTICE}",
