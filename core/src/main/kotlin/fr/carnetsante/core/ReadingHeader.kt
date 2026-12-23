@@ -32,12 +32,13 @@ object ReadingHeader {
         listOf("jan", "fe", "mar", "av", "mai", "juin", "juil", "ao", "se", "oc", "no", "de").indexOfFirst { k.startsWith(it) } + 1
     }
 
-    // Libellés lus sur la clé du texte qui précède la date dans la rangée.
-    private val birth = Regex("(^| )(ne|nee|ne e|date de naissance|ddn)( le)?$")
+    // Libellés lus sur la clé du texte qui précède la date dans la rangée. [place] : « à Lyon », « à Saint-Étienne »…
+    private const val place = "( a( [a-z0-9]+){1,4})?"
+    private val birth = Regex("(^| )((ne|nee|ne e)$place( le)?|date (et lieu )?de naissance|ddn)$")
     private val labLabel = Regex("(^| )(preleve|prelevement|date de prelevement)( le| du)?$")
     private val prescriptionLabel = Regex("(^| )(fait le|date)$|^le$")
     private val cityLabel = Regex("\\p{L}[\\p{L}' -]*,\\s*le\\s*$", RegexOption.IGNORE_CASE)
-    private val printLabel = Regex("(^| )(edite|imprime|valide)( le)?$")
+    private val printLabel = Regex("(^| )(edite|imprime|valide)$place( le)?$")
 
     private enum class Label { GOOD, NONE, PRINT, BIRTH }
     private class Found(val at: Int, val date: LocalDate, val label: Label, val evidence: Evidence)
@@ -48,8 +49,8 @@ object ReadingHeader {
         val rx = prescriptionLabel.containsMatchIn(k) || cityLabel.containsMatchIn(prefix)
         return when {
             birth.containsMatchIn(k) -> Label.BIRTH
+            printLabel.containsMatchIn(k) -> Label.PRINT   // avant le libellé de ville : « Imprimé à Paris, le »
             (kind != ReadKind.PRESCRIPTION && lab) || (kind != ReadKind.LAB && rx) -> Label.GOOD
-            printLabel.containsMatchIn(k) -> Label.PRINT
             else -> Label.NONE
         }
     }
@@ -105,6 +106,11 @@ object ReadingHeader {
     private val laboratory = Regex("(^| )laboratoire( |$)")
 
     private fun evidence(row: ReadRow, doubt: Boolean) = Evidence(row.page, row.text, row.cells.singleOrNull()?.box, doubt)
+    private fun evidence(row: ReadRow, cell: ReadLine) = Evidence(row.page, cell.text, cell.box, cell.confidence < ReadingLayout.CONFIDENCE_FLOOR)
+
+    // Sur une rangée de plusieurs segments (en-tête sur deux colonnes), le segment qui porte à lui seul le nom.
+    private val doctorCell = Regex("^(dr|docteur|pr) [a-z]")
+    private val laboratoryCell = Regex("(^| )laboratoire [a-z]|[a-z] laboratoire( |$)")
 
     /**
      * [known] : noms du répertoire du profil. Pour un bilan, le laboratoire ; pour une ordonnance, le prescripteur.
@@ -112,17 +118,20 @@ object ReadingHeader {
      */
     fun practitioner(rows: List<ReadRow>, kind: ReadKind, known: List<String>): Proposed<String>? {
         val names = known.map { it to Directory.key(it) }.filter { it.second.length >= 3 }
+        fun found(text: String) = " ${Vocabulary.key(text)} ".let { k -> names.filter { k.contains(" ${it.second} ") }.maxByOrNull { it.second.length } }
         for (row in rows.take(HEADER_ROWS)) {
-            val k = " ${Vocabulary.key(row.text)} "
-            names.filter { k.contains(" ${it.second} ") }.maxByOrNull { it.second.length }?.let { return Proposed(it.first, evidence(row, false)) }
+            if (row.cells.size > 1) row.cells.firstNotNullOfOrNull { c -> found(c.text)?.let { c to it } }?.let { (c, n) -> return Proposed(n.first, evidence(row, c).copy(doubt = false)) }
+            found(row.text)?.let { return Proposed(it.first, evidence(row, false)) }
         }
         val patterns = when (kind) {
-            ReadKind.PRESCRIPTION -> listOf(doctor)
-            ReadKind.LAB -> listOf(laboratory)
-            ReadKind.OTHER -> listOf(doctor, laboratory)
+            ReadKind.PRESCRIPTION -> listOf(doctor to doctorCell)
+            ReadKind.LAB -> listOf(laboratory to laboratoryCell)
+            ReadKind.OTHER -> listOf(doctor to doctorCell, laboratory to laboratoryCell)
         }
-        for (p in patterns) rows.firstOrNull { p.containsMatchIn(Vocabulary.key(it.text)) }?.let {
-            return Proposed(it.text.trim(), evidence(it, it.confidence < ReadingLayout.CONFIDENCE_FLOOR))
+        for ((p, inCell) in patterns) for (row in rows) {
+            // Un segment complet (titre et nom) l'emporte ; sinon la rangée entière, si elle commence par le titre.
+            if (row.cells.size > 1) row.cells.firstOrNull { inCell.containsMatchIn(Vocabulary.key(it.text)) }?.let { return Proposed(it.text.trim(), evidence(row, it)) }
+            if (p.containsMatchIn(Vocabulary.key(row.text))) return Proposed(row.text.trim(), evidence(row, row.confidence < ReadingLayout.CONFIDENCE_FLOOR))
         }
         return null
     }

@@ -66,4 +66,30 @@ class ReadingHeaderTest {
         val p = ReadingHeader.practitioner(rows("Dr Noé Durand", "Remplaçant du Dr Camille Martin", conf = 0.6), ReadKind.PRESCRIPTION, listOf("Dr Camille Martin"))!!
         assertEquals("Dr Camille Martin", p.value); assertEquals("Remplaçant du Dr Camille Martin", p.evidence.quote)
     }
+    // Correctifs de revue : naissance avec lieu, date d'impression avec lieu, en-tête sur deux colonnes.
+    @Test fun birthDateWithPlaceIsNeverProposed() {
+        for (kind in listOf(ReadKind.PRESCRIPTION, ReadKind.LAB)) for (t in listOf("Né à Lyon, le 03/02/1988", "Née à Lyon le 03/02/1988", "Né(e) à Saint-Étienne, le 03/02/1988", "Date de naissance : 03/02/1988", "DDN 03/02/1988"))
+            assertNull(ReadingHeader.date(rows(t), kind, today), "$kind : $t")
+        val d = ReadingHeader.date(rows("Mme Léa Fictive, née à Lyon, le 03/02/1988", "Paris, le 12/11/2026"), ReadKind.PRESCRIPTION, today)!!
+        assertEquals("2026-11-12", d.value); assertFalse(d.evidence.doubt)
+    }
+    @Test fun printDateWithPlaceStaysALastResort() {
+        for (t in listOf("Imprimé à Paris, le 14/11/2026", "Édité à Lyon, le 14/11/2026")) {
+            val d = ReadingHeader.date(rows(t), ReadKind.PRESCRIPTION, today)!!
+            assertEquals("2026-11-14", d.value); assertTrue(d.evidence.doubt, t)
+        }
+        assertEquals("2026-11-10", ReadingHeader.date(rows("Imprimé à Paris, le 14/11/2026", "Le 10/11/2026"), ReadKind.PRESCRIPTION, today)!!.value)
+    }
+    @Test fun twoColumnHeaderProposesTheMatchingCell() {
+        val left = Box(0.08, 0.05, 0.45, 0.08); val right = Box(0.55, 0.05, 0.9, 0.08)
+        fun row(a: String, b: String) = listOf(ReadRow(1, listOf(ReadLine(1, a, left, 0.99), ReadLine(1, b, right, 0.99))))
+        val p = ReadingHeader.practitioner(row("Dr Noé Durand", "Mme Léa Fictive"), ReadKind.PRESCRIPTION, emptyList())!!
+        assertEquals("Dr Noé Durand", p.value); assertEquals("Dr Noé Durand", p.evidence.quote); assertEquals(left, p.evidence.box)
+        val q = ReadingHeader.practitioner(row("Mme Léa Fictive", "Dr Noé Durand"), ReadKind.PRESCRIPTION, emptyList())!!
+        assertEquals("Dr Noé Durand", q.value); assertEquals(right, q.evidence.box)
+        val l = ReadingHeader.practitioner(row("Laboratoire du Parc", "Mme Léa Fictive"), ReadKind.LAB, emptyList())!!
+        assertEquals("Laboratoire du Parc", l.value); assertEquals(left, l.evidence.box)
+        val k = ReadingHeader.practitioner(row("DOCTEUR CAMILLE MARTIN", "Mme Léa Fictive"), ReadKind.PRESCRIPTION, listOf("Dr Camille Martin"))!!
+        assertEquals("Dr Camille Martin", k.value); assertEquals("DOCTEUR CAMILLE MARTIN", k.evidence.quote); assertEquals(left, k.evidence.box)
+    }
 }
