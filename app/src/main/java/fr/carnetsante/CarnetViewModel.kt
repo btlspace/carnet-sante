@@ -715,21 +715,33 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         repo.update { s -> s.putPaper(s.documents.single { it.id == id }, label, validUntil, LocalDate.now().toString(), name) }; markChanged()
     }
     /** « Vérifier le coffre » (rule 58): reads the whole vault again; changes nothing. The demo vault keeps no mark. */
-    fun checkVault() = runTask("Vérification du coffre…") { repo ->
-        val before = lastProfile.getLong(VAULT_CHECK_AT, 0L).takeIf { it > 0 }?.let { VaultCheckMark(it, lastProfile.getInt(VAULT_CHECK_PROBLEMS, 0)) }
-        val result = repo.check()
-        if (!repo.demo) lastProfile.edit().putLong(VAULT_CHECK_AT, result.at).putInt(VAULT_CHECK_PROBLEMS, result.problems).apply()
-        mutableUi.update { it.copy(vaultCheck = result, vaultCheckBefore = before) }
+    /** True when the check started (false while another operation runs). Drops the previous result first: never shown as new. */
+    fun checkVault(): Boolean {
+        if (ui.value.busy || repository == null) return false
+        mutableUi.update { it.copy(vaultCheck = null) }
+        runTask("Vérification du coffre…") { repo ->
+            val before = if (repo.demo) null else lastProfile.getLong(VAULT_CHECK_AT, 0L).takeIf { it > 0 }?.let { VaultCheckMark(it, lastProfile.getInt(VAULT_CHECK_PROBLEMS, 0)) }
+            val result = repo.check()
+            if (!repo.demo) lastProfile.edit().putLong(VAULT_CHECK_AT, result.at).putInt(VAULT_CHECK_PROBLEMS, result.problems).apply()
+            mutableUi.update { it.copy(vaultCheck = result, vaultCheckBefore = before) }
+        }
+        return true
+    }
+    /** The problems still open after the person dealt with some: the mark kept for « Vérification précédente » follows. */
+    private fun recountCheck(result: VaultCheck.Result) {
+        if (repository?.demo == false) lastProfile.edit().putInt(VAULT_CHECK_PROBLEMS, result.problems).apply()
     }
     /** « Supprimer ces fichiers » of a vault check: only files no record or paper uses; the check's list follows. */
     fun dropOrphans(ids: Set<String>) = runTask("Suppression…", { if (ids.size == 1) "Fichier supprimé" else "Fichiers supprimés" }) { repo ->
         repo.dropOrphans(ids); markChanged()
         mutableUi.update { it.copy(vaultCheck = it.vaultCheck?.let { c -> c.copy(orphans = c.orphans - ids) }) }
+        ui.value.vaultCheck?.let(::recountCheck)
     }
     /** « Garder » a file without a record: it becomes a « Document » record of its profile, dated today. */
     fun keepOrphan(id: String) = runTask(done = { "Gardé dans les documents" }) { repo ->
         repo.keepOrphan(id, LocalDate.now().toString()); markChanged()
         mutableUi.update { it.copy(vaultCheck = it.vaultCheck?.let { c -> c.copy(orphans = c.orphans - id) }) }
+        ui.value.vaultCheck?.let(::recountCheck)
     }
     fun removePaper(id: String) = runTask("Suppression…", { "Papier supprimé" }) { repo -> repo.update { it.removePaper(id) }; markChanged() }
     /**

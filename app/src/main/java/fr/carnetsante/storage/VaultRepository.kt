@@ -269,8 +269,11 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         val unreadable = ArrayList<String>()
         var bytes = 0L
         for (doc in state.documents) {
+            // A lock cancels the check between two documents: the keys are not held until the end.
+            currentCoroutineContext().ensureActive()
             try { val clear = decryptDocument(doc); bytes += clear.size; clear.fill(0) }
             catch (e: Exception) { unreadable += doc.id }   // missing file, failed decryption, wrong size or hash
+            catch (e: OutOfMemoryError) { unreadable += doc.id }   // too large to open on this phone: listed, the others still read
         }
         VaultCheck.Result(
             at = now, millis = android.os.SystemClock.elapsedRealtime() - start, profiles = state.profiles.size, entries = read.snapshot.entries.size,

@@ -63,7 +63,9 @@ internal fun previousCheckLabel(before: VaultCheckMark?, zone: ZoneId = ZoneId.s
 @Composable fun VaultCheckScreen(ui: UiState, vm: CarnetViewModel, onBack: () -> Unit, onOpen: (Entry) -> Unit) {
     var orphansPage by rememberSaveable { mutableStateOf(false) }
     var dropping by remember { mutableStateOf<Set<String>?>(null) }
-    LaunchedEffect(Unit) { vm.checkVault() }
+    // Once per opening of the page (not again after a rotation); the view model drops the previous result as it starts.
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!started) { started = vm.checkVault() } }
     val running = ui.busy && ui.task == CHECK_TASK
     val result = ui.vaultCheck
     val snapshot = ui.snapshot
@@ -82,7 +84,8 @@ internal fun previousCheckLabel(before: VaultCheckMark?, zone: ZoneId = ZoneId.s
                         Tint.GREY.tone(), null, if (running) "Vérification en cours" else "Pas encore vérifié",
                         if (running) "Chaque note et chaque document sont relus" else "Une autre opération est en cours : réessayez dans un instant",
                     )
-                    result.ok && unreadable.isEmpty() && orphans.isEmpty() -> CheckFine(result)
+                    // Decided on what is still in the carnet: a file replaced since the check no longer counts.
+                    result.aside == 0 && unreadable.isEmpty() && orphans.isEmpty() -> CheckFine(result)
                     else -> CheckProblems(ui, result, unreadable, orphans, onOpen, onSee = { orphansPage = true }, onDrop = { dropping = it })
                 }
                 if (result != null && !running) Text(previousCheckLabel(ui.vaultCheckBefore), style = MaterialTheme.typography.bodySmall,
