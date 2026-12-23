@@ -54,6 +54,7 @@ class ShareRunner(
         private const val ENDED = "Ce téléphone ne fait plus partie de ce partage."
         private const val NO_DEVICE = "Ce téléphone ne fait pas partie de ce partage."
         private const val CLOSED_MEANWHILE = "Un autre téléphone vient de changer la clé de ce partage : rien n'a été retiré. Synchronisez ce profil pour voir où il en est."
+        private const val NOT_ALL_READ = "Des modifications d'un autre téléphone n'ont pas pu être lues : rien n'a été retiré, pour ne pas les perdre. Réessayez après la prochaine synchronisation."
         private const val STILL_CLOSING = "Le retrait précédent n'est pas encore terminé : synchronisez d'abord ce profil, puis réessayez."
         private const val SAME_SPACE = "Cette invitation est celle du partage fermé : demandez le nouveau QR code."
         private val DEVICE_ID = Regex("[0-9a-f]{16}")
@@ -255,7 +256,8 @@ class ShareRunner(
         require(device != before.meta.device && device in before.meta.devices) { NO_DEVICE }
         require(before.status.closing == null) { STILL_CLOSING }
         require(space != before.meta.space) { CHANGED }
-        run(profileId, stoppable = false)
+        // Every send of the others must be merged here first: the old space, erased next, would take what was not read with it.
+        if (run(profileId, stoppable = false).unreadable > 0) throw IllegalStateException(NOT_ALL_READ)
         val key = Crypto.randomKey()
         val fresh = transportFor(target, space)
         val engine = ShareEngine(fresh, key, now = now)

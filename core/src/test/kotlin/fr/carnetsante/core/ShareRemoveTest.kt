@@ -234,6 +234,32 @@ class ShareRemoveTest {
         assertEquals(listOf(ShareEngine.NOTICE), old.files.keys.toList())
     }
 
+    @Test fun aRecordCreatedThenEditedWhileWaitingReachesTheNewSpace() {
+        val p = three()
+        p.ra.remove("a", p.b.device(), ownA, "nouvel-espace")
+        p.rc.sync("a")
+        p.c.add("e6")
+        Thread.sleep(2)
+        p.c.write { s -> s.copy(entries = s.entries.map { if (it.id == "e6") Clinical.revise(it, ClinicalInput(Category.CONSULTATION, "Visite revue", "2026-11-10")) else it }) }
+        p.rc.join(inviteOf(p.a), "ignoré", null)
+        assertEquals("Visite revue", p.c.state.entries.single { it.id == "e6" }.title, "the record stays here")
+        p.rc.sync("a"); p.ra.sync("a")
+        assertEquals("Visite revue", p.a.state.entries.single { it.id == "e6" }.title)
+    }
+
+    @Test fun aRemovalWaitsUntilEverySendIsRead() {
+        val p = three()
+        p.c.add("e8"); p.rc.sync("a")
+        p.c.add("e9"); p.rc.sync("a")
+        val old = store(p.a.space())
+        // The journal of C cannot be read: its sends would be lost with the old space.
+        old.failGet = { path -> if (path == ShareEngine.JOURNAL + p.c.device()) null.also { old.files[path] = byteArrayOf(1, 2, 3) } else null }
+        val space = p.a.space()
+        val e = assertFailsWith<IllegalStateException> { p.ra.remove("a", p.b.device(), ownA, "nouvel-espace") }
+        assertTrue("pas pu être lues" in e.message.orEmpty(), e.message)
+        assertEquals(space, p.a.space())
+    }
+
     @Test fun theNoticeOpensOnlyWithItsKeyAndSpace() {
         val key = Crypto.randomKey()
         val notice = ShareNotice(space = "s1", device = "0123456789abcdef", name = "Téléphone de Camille", at = 5, removed = setOf("fedcba9876543210"))

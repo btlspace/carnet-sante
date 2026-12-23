@@ -271,6 +271,8 @@ object ShareLocal {
         val profileId = localMeta.profileId
         val rows = ShareRows.of(local, profileId)
         val ops = ArrayList<ShareOp>()
+        // A row [joined] has never seen (created here, maybe edited since) is sent as a create: an edit of it would wait for ever.
+        val known = HashSet<String>().apply { joined.stamps.keys.mapTo(this) { it.substringBeforeLast('#') }; addAll(joined.tombstones.keys) }
         for ((key, stamp) in localMeta.stamps) {
             if (joined.stamps[key]?.at == stamp.at) continue
             val row = key.substringBeforeLast('#')
@@ -278,7 +280,7 @@ object ShareLocal {
             val rowKey = runCatching { RowKey.parse(row) }.getOrNull() ?: continue
             // A row gone here is a delete (below); a field cleared here was recorded as null.
             val fields = rows[rowKey] ?: ShareRows.card(local, profileId, rowKey) ?: continue
-            ops += ShareOp(row, field, fields[field] ?: JsonNull, stamp.at, stamp.prev)
+            ops += ShareOp(row, field, fields[field] ?: JsonNull, stamp.at, if (row in known) stamp.prev else "")
         }
         val live = rows.keys.mapTo(HashSet()) { it.toString() }
         for ((row, tombstone) in localMeta.tombstones) {
