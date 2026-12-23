@@ -92,6 +92,11 @@ class ShareLabelsTest {
         assertEquals(ShareLabels.Fresh.OFFLINE to "Hors ligne", ShareLabels.freshness(ShareStatus(error = "x", offline = true), false, now, zone))
         assertEquals(ShareLabels.Fresh.FAILED to "À vérifier · à jour hier", ShareLabels.freshness(ShareStatus(lastSync = now - 30 * 60 * min, error = "x"), false, now, zone))
         assertEquals(ShareLabels.Fresh.NEVER to "Pas encore synchronisé", ShareLabels.freshness(null, false, now, zone))
+        // Rule 55: a share closed by a removal waits, whatever else the status says.
+        assertEquals(ShareLabels.Fresh.WAITING to "Partage en attente",
+            ShareLabels.freshness(ShareStatus(lastSync = now - min, ended = ShareEnded(removed = false, by = "Téléphone de Camille", at = now)), true, now, zone))
+        assertEquals(ShareLabels.Fresh.WAITING to "Retiré du partage",
+            ShareLabels.freshness(ShareStatus(ended = ShareEnded(removed = true, by = "", at = now)), false, now, zone))
         assertEquals("le 28 nov. 2026", ShareLabels.ago(now - 4 * 24 * 60 * min, now, zone))
     }
 }

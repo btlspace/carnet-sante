@@ -59,6 +59,7 @@ import fr.carnetsante.NextcloudLogin
 import fr.carnetsante.QrCodes
 import fr.carnetsante.ShareAuthors
 import fr.carnetsante.ShareDetails
+import fr.carnetsante.SharePhone
 import fr.carnetsante.UiState
 import fr.carnetsante.core.*
 import kotlinx.coroutines.delay
@@ -120,6 +121,9 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     var conflictsOpen by rememberSaveable { mutableStateOf(false) }
     // Rule 52: « Activité du profil », drawn over the share's page (back returns to it).
     var activityOpen by rememberSaveable { mutableStateOf(false) }
+    // Rule 55: the phone being removed (its id), and the recovery key to make again once it is.
+    var removing by rememberSaveable { mutableStateOf("") }
+    var recoveryOpen by rememberSaveable { mutableStateOf(false) }
     // The folder last picked, and for what: the storage form, the join sheet or « Choisir le dossier » of an active share.
     var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pickFor by rememberSaveable { mutableStateOf("") }
@@ -136,7 +140,7 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
         runCatching { folderPicker.launch(null) }.onFailure { onSystemFlow(false); vm.message("Aucune application de ce téléphone ne permet de choisir un dossier.") }
     }
     LaunchedEffect(picked) { pickedLabel = picked?.let { vm.folderLabel(it) } }
-    LaunchedEffect(ui.message) { val m = ui.message; if (m != null && (overlay != ShareOverlay.NONE || ui.invite != null)) pageError = m }
+    LaunchedEffect(ui.message) { val m = ui.message; if (m != null && (overlay != ShareOverlay.NONE || ui.invite != null || removing.isNotEmpty())) pageError = m }
     LaunchedEffect(overlay, ui.invite == null) { pageError = null }
     // A recovery key read by the join scanner (rule 51): the scanner closes under « Retrouver mon carnet ».
     LaunchedEffect(ui.recovery != null) { if (ui.recovery != null && overlay == ShareOverlay.SCAN) overlay = ShareOverlay.NONE }
@@ -156,9 +160,47 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
     val profile = ui.snapshot.profiles.find { it.id == profileId }
     val defaultDevice = remember { android.os.Build.MODEL.orEmpty().trim().take(DEVICE_NAME_MAX) }
 
+    val removed = ui.shareRemoved?.takeIf { it.profileId == profileId }
+    LaunchedEffect(removed) { if (removed != null) removing = "" }
+    val ended = ui.shares[profileId]?.ended
+    // Joined again with the new QR code: the scanner gives way to the share's page.
+    LaunchedEffect(ended == null) { if (ended == null && overlay == ShareOverlay.SCAN && active) overlay = ShareOverlay.NONE }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var phoneDetails by remember(profileId) { mutableStateOf<ShareDetails?>(null) }
+    LaunchedEffect(profileId, ui.shares[profileId], ui.busy) { phoneDetails = if (shared) vm.shareDetails(profileId) else null }
+
     if (active && shared && activityOpen) {
         BackHandler { activityOpen = false }
         ProfileActivityScreen(ui, vm, profileId, onBack = { activityOpen = false })
+    } else if (active && shared && ended != null) {
+        val back: () -> Unit = { if (fromHome) active = false else onBack() }
+        BackHandler(onBack = back)
+        ShareEndedScreen(
+            profileName = profile?.name ?: "Profil", ended = ended, pending = phoneDetails?.pending ?: 0, busy = ui.busy,
+            onKeep = { leaving = true; vm.leaveShare(profileId) }, onScan = { overlay = ShareOverlay.SCAN },
+            onDelete = { confirmDelete = true }, onBack = back,
+        )
+        if (confirmDelete && profile != null) Confirm("Supprimer ${profile.name} de ce téléphone ?",
+            "Le profil et ses documents sont effacés de ce téléphone seulement. Les autres téléphones gardent leur copie.",
+            onDismiss = { confirmDelete = false }, confirmLabel = "Supprimer", destructive = true) {
+            confirmDelete = false; vm.deleteProfile(profile.id); onBack()
+        }
+    } else if (active && shared && removed != null) {
+        val done: () -> Unit = { vm.dismissShareRemoved() }
+        BackHandler(onBack = done)
+        ShareRemovedScreen(removed.name, removed.closed, phoneDetails, onRecoveryKey = { recoveryOpen = true },
+            onInvite = { overlay = ShareOverlay.INVITE }, onDone = done)
+        if (recoveryOpen) RecoveryKeyDialog(ui, vm, onSystemFlow, onDone = { recoveryOpen = false })
+        if (overlay == ShareOverlay.INVITE && profile != null) {
+            var text by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(profileId) { text = vm.shareInviteText(profileId) }
+            ShareInviteDialog(profile, phoneDetails?.storage.orEmpty(), phoneDetails?.linkInvite ?: false, text) { overlay = ShareOverlay.NONE }
+        }
+    } else if (active && shared && removing.isNotEmpty() && phoneDetails?.phones?.any { it.device == removing } == true) {
+        val phone = phoneDetails!!.phones.first { it.device == removing }
+        BackHandler { removing = "" }
+        ShareRemoveScreen(profile?.name ?: "Profil", phone, others = phoneDetails!!.phones.size - 1, busy = ui.busy, error = pageError,
+            onRemove = { pageError = null; vm.removeShareDevice(profileId, phone.device, phone.name) }, onCancel = { removing = ""; pageError = null })
     } else if (active && shared) {
         var details by remember(profileId) { mutableStateOf<ShareDetails?>(null) }
         LaunchedEffect(profileId, ui.shares[profileId], ui.busy) { details = vm.shareDetails(profileId) }
@@ -170,6 +212,7 @@ private enum class ShareOverlay { NONE, STORAGE, INVITE, SCAN }
             onShowInvite = { overlay = ShareOverlay.INVITE }, onRename = { vm.renameShareDevice(profileId, it) },
             onLeave = { leaving = true; vm.leaveShare(profileId) }, onBack = back, onOpenConflicts = { conflictsOpen = true },
             syncing = ui.shareSyncing == profileId, onOpenActivity = { activityOpen = true },
+            onOpenPhone = { removing = it.device; pageError = null },
         )
         if (conflictsOpen) ShareConflictsHost(ui, vm, profileId, onDismiss = { conflictsOpen = false })
         if (overlay == ShareOverlay.INVITE && profile != null) {
@@ -593,7 +636,7 @@ private fun profileTile(p: Profile, label: String): TileOption =
 @Composable fun ShareActiveScreen(
     name: String, status: ShareStatus?, details: ShareDetails?, now: Long, busy: Boolean, onSyncNow: () -> Unit, onChangeFolder: () -> Unit,
     onShowInvite: () -> Unit, onRename: (String) -> Unit, onLeave: () -> Unit, onBack: () -> Unit, onOpenConflicts: () -> Unit = {},
-    syncing: Boolean = false, onOpenActivity: () -> Unit = {},
+    syncing: Boolean = false, onOpenActivity: () -> Unit = {}, onOpenPhone: (SharePhone) -> Unit = {},
 ) {
     var confirmLeave by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -672,9 +715,12 @@ private fun profileTile(p: Profile, label: String): TileOption =
                 Section("Téléphones du partage · ${1 + others.size}") {
                     ListRow(details.deviceName.ifEmpty { "Ce téléphone" }, supporting = "Ce téléphone", leading = { Icon(Icons.Outlined.Smartphone, null, tint = MaterialTheme.colorScheme.primary) },
                         onClick = if (busy) null else ({ renaming = true }), chevron = false)
-                    others.forEach { other ->
+                    // Rule 55: another phone opens « Retirer un téléphone »; a phone that joined a turnkey share says who can.
+                    details.phones.forEach { phone ->
                         RowDivider()
-                        ListRow(other, leading = { Icon(Icons.Outlined.Smartphone, null, tint = MaterialTheme.colorScheme.primary) })
+                        ListRow(phone.name, supporting = if (details.canRemove) null else "Seul le téléphone qui a créé le partage peut le retirer",
+                            leading = { Icon(Icons.Outlined.Smartphone, null, tint = MaterialTheme.colorScheme.primary) },
+                            onClick = if (details.canRemove && !busy) ({ onOpenPhone(phone) }) else null)
                     }
                     RowDivider()
                     // Rule 52 (board PartageActif): who added or changed what, by day and by phone.
@@ -706,8 +752,9 @@ private fun profileTile(p: Profile, label: String): TileOption =
                     Icon(Icons.AutoMirrored.Outlined.Logout, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Quitter le partage")
                 }
                 Text(leaveText(first, others), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
-                details?.revokeHint?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
+                if (details?.canRemove == true && details.phones.isNotEmpty()) {
+                    Text("Pour retirer un autre téléphone sans quitter vous-même, touchez-le dans « Téléphones du partage ».", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -867,7 +914,9 @@ fun sharedLine(status: ShareStatus?, others: List<String>, now: Long): String =
  */
 fun sharedRow(status: ShareStatus?, others: List<String>, now: Long): Pair<String, String> {
     val head = if (others.isEmpty()) "Partagé" else "Partagé avec ${others.joinToString(", ")}"
-    val state = if (status == null) "" else if (status.error.isNotEmpty()) "La dernière synchronisation a échoué"
+    val ended = status?.ended
+    val state = if (status == null) "" else if (ended != null) (if (ended.removed) "Retiré du partage" else "Partage en attente")
+        else if (status.error.isNotEmpty()) "La dernière synchronisation a échoué"
         else ShareLabels.synced(status.lastSync, now, java.time.ZoneId.systemDefault())
     return head to state
 }

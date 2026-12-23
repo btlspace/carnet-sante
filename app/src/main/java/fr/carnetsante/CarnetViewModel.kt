@@ -108,6 +108,8 @@ data class UiState(
     val shareFresh: Map<String, ShareNews> = emptyMap(),
     /** An invitation to a shared profile read from a scanned QR code, waiting for the user to join ([CarnetViewModel.joinShare]). */
     val invite: ShareInvite? = null,
+    /** The phone just removed from a share (rule 55, board PartageRetireFait), until « Terminé ». */
+    val shareRemoved: ShareRemoved? = null,
     /** A recovery key read from a scanned QR code or a pasted code, waiting for « Retrouver mon carnet » (rule 51). */
     val recovery: ShareRecovery? = null,
     /** Where the Nextcloud sign-in of turnkey sharing stands. Never the app password: that stays in the view model. */
@@ -139,9 +141,19 @@ sealed interface NextcloudLogin {
 /** A protected profile (rule 51): the space of its share, and how many other phones it has (none: « Sauvegarde continue »). */
 data class Protection(val space: String, val guests: Int)
 data class ProtectStore(val profileId: String, val names: List<String>, val label: String)
+/** A phone removed from the share of [profileId] (rule 55): its [name], and whether the old space is already closed. */
+data class ShareRemoved(val profileId: String, val name: String, val closed: Boolean)
+/** Another phone of a share (rule 55): its device id and name. */
+data class SharePhone(val device: String, val name: String)
 data class ShareDetails(
     val kind: String, val storage: String, val storageDetail: String, val revokeHint: String?, val folder: String, val folderUri: String,
     val deviceName: String, val others: List<String>,
+    /** The other phones, by name (rule 55: each opens « Retirer un téléphone »). */
+    val phones: List<SharePhone> = emptyList(),
+    /** This phone can remove another one: false for a phone that joined a turnkey share (it has only the link). */
+    val canRemove: Boolean = false,
+    /** How many changes of this phone wait to be sent (board PartageCleChangee). */
+    val pending: Int = 0,
     /** The invitation carries the access to the store (turnkey Nextcloud); false when the other person brings their own. */
     val linkInvite: Boolean,
     /** How many changes wait in « Modifications en conflit » (mockup board PartageConflits). */
@@ -1455,7 +1467,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun releaseFolder(repo: VaultRepository, url: String) {
         withContext(NonCancellable + Dispatchers.IO) {
             val inUse = try {
-                repo.sharedProfiles().any { id -> repo.shareView(id)?.share?.target?.let { it.transport == ShareFolder.TRANSPORT && it.url == url } == true }
+                // The old folder of a removal not yet closed (rule 55) is still needed too.
+                repo.sharedProfiles().any { id -> repo.shareView(id)?.share?.let { s -> listOfNotNull(s.target, s.status.closing?.target) }.orEmpty()
+                    .any { it.transport == ShareFolder.TRANSPORT && it.url == url } }
             } catch (e: Exception) { true }
             if (!inUse) {
                 try {
@@ -1471,7 +1485,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun releaseUnusedFolders(repo: VaultRepository) {
         withContext(NonCancellable + Dispatchers.IO) {
             try {
-                val used = repo.sharedProfiles().mapNotNull { id -> repo.shareView(id)?.share?.target?.takeIf { it.transport == ShareFolder.TRANSPORT }?.url }.toSet()
+                val used = repo.sharedProfiles().flatMap { id -> repo.shareView(id)?.share?.let { s -> listOfNotNull(s.target, s.status.closing?.target) }.orEmpty() }
+                    .filter { it.transport == ShareFolder.TRANSPORT }.mapTo(HashSet()) { it.url }
                 val resolver = context.contentResolver
                 for (grant in resolver.persistedUriPermissions) {
                     if (grant.uri.toString() in used) continue
@@ -1507,6 +1522,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) { if (folder != null) releaseFolder(repo, folder); throw e }
         shareSync?.report(invite.profileId, share.status)
         mutableUi.update { it.copy(invite = null) }
+        // Joined again after a removal (rule 55): what this phone noted meanwhile leaves at once.
+        if (share.meta.pending.isNotEmpty()) syncShareNow(invite.profileId)
     }
     /** Points the folder share of [profileId] at the folder [treeUri] picked again (« Choisir le dossier »), then syncs it. */
     fun changeShareFolder(profileId: String, treeUri: Uri) = shareTask { repo, runner ->
@@ -1528,6 +1545,31 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (target == null) releaseUnusedFolders(repo)
         else if (target.transport == ShareFolder.TRANSPORT) releaseFolder(repo, target.url)
     }
+    /**
+     * « Retirer ce téléphone » (rule 55, board PartageRetirer): moves the share of [profileId] to a new space and key without the
+     * phone [device] named [name] (on Nextcloud, a new folder and public link with the account of this phone), then closes the old
+     * space. Refused, with its reason, offline (rule 48) and on a phone that joined through a link. Board PartageRetireFait follows.
+     */
+    fun removeShareDevice(profileId: String, device: String, name: String) = shareTask("Retrait du téléphone…") { _, runner ->
+        val share = withContext(Dispatchers.IO) { repository?.shareView(profileId) }?.share ?: throw IllegalArgumentException("Ce profil n'est pas partagé.")
+        val target = share.target
+        val space = newId()
+        val login = if (target.access == ShareAccess.OWNER) ShareNextcloud.LoginResult(target.server, target.user, target.secret) else null
+        val next = if (login != null) withContext(Dispatchers.IO) { nextcloud.createLink(login, space) } else target
+        var stored = false
+        val closed = try {
+            withContext(Dispatchers.IO) { runner.remove(profileId, device, next, space).also { stored = true } }
+        } catch (e: Exception) {
+            // Nothing moved: the new folder and link are not left behind on the user's Nextcloud.
+            if (!stored && login != null) withContext(NonCancellable + Dispatchers.IO) { nextcloud.discard(login, next, space) }
+            throw e
+        }
+        // Board PartageRetireFait first, then the new status: the share's page never shows in between.
+        mutableUi.update { it.copy(shareRemoved = ShareRemoved(profileId, name, closed)) }
+        withContext(Dispatchers.IO) { repository?.shareView(profileId) }?.share?.status?.let { shareSync?.report(profileId, it) }
+    }
+    /** « Terminé » on board PartageRetireFait. */
+    fun dismissShareRemoved() = mutableUi.update { it.copy(shareRemoved = null) }
     /** « Synchroniser maintenant »: syncs [profileId] after the sync in progress, if any; [UiState.shares] shows the outcome. */
     fun syncShareNow(profileId: String): Job? {
         if (shareRefused()) return null
@@ -1598,6 +1640,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (shareRefused()) return true
         try {
             val invite = ShareInvite.decode(text)
+            // A share closed by a removal (rule 55): the new QR code is all it takes, this phone keeps its access and its name.
+            if (ui.value.shares[invite.profileId]?.ended != null) {
+                mutableUi.update { it.copy(scanning = false, message = null) }
+                joinShare(invite, "")
+                return true
+            }
             mutableUi.update { it.copy(scanning = false, invite = invite, message = null) }
         } catch (e: IllegalArgumentException) {
             message(e.message ?: "Ce QR code n'est pas une invitation Carnet Santé.")
@@ -1629,6 +1677,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             kind = ShareLabels.kind(target), storage = ShareLabels.storage(target, short), storageDetail = ShareLabels.storageDetail(target),
             revokeHint = ShareLabels.revokeHint(target), folder = path, folderUri = if (folder) target.url else "",
             deviceName = meta.devices[meta.device].orEmpty(), others = meta.devices.filterKeys { it != meta.device }.values.filter { it.isNotBlank() }.sorted(),
+            phones = meta.devices.filter { (id, name) -> id != meta.device && name.isNotBlank() }.map { (id, name) -> SharePhone(id, name) }.sortedBy { it.name },
+            canRemove = target.access == ShareAccess.OWN || target.access == ShareAccess.OWNER,
+            pending = meta.pending.map { it.row }.distinct().size,
             linkInvite = target.publicLink() != null, conflicts = meta.conflicts.size,
         )
     }

@@ -48,6 +48,15 @@ class ShareRunner(
         private const val OTHER_STORAGE = "Choisissez un stockage du même type que celui du partage."
         private const val FOLDER_GONE = "Le dossier du partage est introuvable sur le stockage : il a peut-être été supprimé ou déplacé. " +
             "Rien n'a été envoyé et votre carnet est intact. Vérifiez le stockage, ou quittez puis partagez à nouveau ce profil."
+        /** An invitation of a space closed by a removal (rule 55): an old QR code, an old recovery key. */
+        private const val REKEYED = "Ce partage a changé de clé : demandez le nouveau QR code."
+        private const val NOT_REMOVER = "Seul le téléphone qui a créé le partage peut retirer un téléphone : lui seul a l'accès au compte Nextcloud."
+        private const val ENDED = "Ce téléphone ne fait plus partie de ce partage."
+        private const val NO_DEVICE = "Ce téléphone ne fait pas partie de ce partage."
+        private const val CLOSED_MEANWHILE = "Un autre téléphone vient de changer la clé de ce partage : rien n'a été retiré. Synchronisez ce profil pour voir où il en est."
+        private const val NOT_ALL_READ = "Des modifications d'un autre téléphone n'ont pas pu être lues : rien n'a été retiré, pour ne pas les perdre. Réessayez après la prochaine synchronisation."
+        private const val STILL_CLOSING = "Le retrait précédent n'est pas encore terminé : synchronisez d'abord ce profil, puis réessayez."
+        private const val SAME_SPACE = "Cette invitation est celle du partage fermé : demandez le nouveau QR code."
         private val DEVICE_ID = Regex("[0-9a-f]{16}")
 
         /** Function words and accents that mark a message written by this app (French); library messages are English. */
@@ -164,14 +173,18 @@ class ShareRunner(
         val target = if (own != null) {
             require(own.access == ShareAccess.OWN) { NOT_OWN }
             own
-        } else invite.link?.let { ShareNextcloud.linkTarget(invite.transport, it) } ?: throw IllegalArgumentException(NO_ACCESS)
+        } else invite.link?.let { ShareNextcloud.linkTarget(invite.transport, it) } ?: null
+        // A profile whose share was closed by a removal (rule 55) joins the new space with what it holds.
+        if (vault.snapshot().profiles.any { it.id == invite.profileId } && vault.view(invite.profileId)?.share?.status?.ended != null)
+            return rejoin(invite, target)
+        if (target == null) throw IllegalArgumentException(NO_ACCESS)
         require(vault.snapshot().profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
         val key = Base64.getUrlDecoder().decode(invite.key)
         val device = newDevice()
         ShareLocal.sealName(key, invite.space, device, deviceName)   // checks the length
         val transport = transportFor(target, invite.space)
         // `create` always writes an archive (format 1: a checkpoint): without one this is not the share's store, or not yet.
-        require(hasState(transport)) { NOTHING_THERE }
+        requireState(transport)
         val engine = ShareEngine(transport, key)
         val learnt = ShareLocal.learnClock(ShareStatus(), transport.serverClock(), now())
         val offset = ShareLocal.clockOffset(learnt, now())
@@ -222,18 +235,134 @@ class ShareRunner(
     }
 
     /** Leaves the share of [profileId]: only the local share is forgotten, the profile stays and nothing goes to the store. */
-    fun leave(profileId: String) = userAction { vault.removeShare(profileId) }
+    fun leave(profileId: String) = userAction {
+        // A removal not yet closed (rule 55) is closed first, best effort: else the others would go on syncing in the old space.
+        runCatching { vault.view(profileId)?.share?.status?.closing }.getOrNull()?.let { runCatching { close(profileId, it) } }
+        vault.removeShare(profileId)
+    }
 
-    private fun run(profileId: String): ShareStatus {
+    /**
+     * Removes the phone [device] from the share of [profileId] (rule 55): a full sync first (its failure is thrown, nothing done), then
+     * the share moves to [space] of [target] (the same store for one's own WebDAV access or a phone folder; a new folder and public
+     * link on Nextcloud, made by the caller) under a new key: its archive is written from this phone's copy with the share's stamps,
+     * every PDF packed, [device] dropped from the phones. Stored, then the old space is closed: its notice written, the rest erased.
+     * Returns true when the old space is closed; false when that failed (the next sync closes it before anything else). Refused for
+     * a phone that joined a turnkey share (it has only the link) and for this phone itself.
+     */
+    fun remove(profileId: String, device: String, target: ShareTarget, space: String): Boolean = userAction {
+        val before = view(profileId).share
+        require(before.target.access == ShareAccess.OWN || before.target.access == ShareAccess.OWNER) { NOT_REMOVER }
+        require(target.transport == before.target.transport && target.access == before.target.access) { OTHER_STORAGE }
+        require(device != before.meta.device && device in before.meta.devices) { NO_DEVICE }
+        require(before.status.closing == null) { STILL_CLOSING }
+        require(space != before.meta.space) { CHANGED }
+        // Every send of the others must be merged here first: the old space, erased next, would take what was not read with it.
+        if (run(profileId, stoppable = false).unreadable > 0) throw IllegalStateException(NOT_ALL_READ)
+        val key = Crypto.randomKey()
+        val fresh = transportFor(target, space)
+        val engine = ShareEngine(fresh, key, now = now)
+        try { repeat(ATTEMPTS) {
+            val view = view(profileId)
+            val old = view.share
+            if (old.status.ended != null) throw IllegalStateException(ENDED)
+            if (old.meta.space != before.meta.space) throw IllegalStateException(CHANGED)
+            // The archive carries the whole profile with its stamps: a phone that joins it again merges what it holds by them.
+            val meta = old.meta.copy(space = space, pending = emptyList(), nextPacket = 1, applied = emptyMap(), devices = old.meta.devices - device)
+            engine.checkpoint(view.state, meta) { vault.readDocument(it) }
+            val time = now()
+            val notice = ShareNotice(space = old.meta.space, device = old.meta.device, name = old.meta.devices[old.meta.device].orEmpty(), at = time, removed = setOf(device))
+            val closing = ShareClosing(old.meta.space, old.key, old.target, notice)
+            val share = ShareState(meta, encodeKey(key), target,
+                ShareStatus(lastSync = time, lastCheckpoint = time, namePublished = true, packedPieces = engine.checked.toSet(), closing = closing,
+                    serverTime = old.status.serverTime, serverBoot = old.status.serverBoot, serverElapsed = old.status.serverElapsed))
+            // Closed meanwhile by another phone (it removed this one, or another one): this removal does not go on.
+            if (oldTransport(old).get(ShareEngine.NOTICE) != null) throw IllegalStateException(CLOSED_MEANWHILE)
+            // Once stored, nothing throws: the old space is closed now or at the next sync.
+            if (vault.commit(view.state, old.meta, view.state, emptyMap(), share)) return@userAction close(profileId, closing)
+        } } catch (e: Exception) {
+            // Nothing stored: the new space, sealed with a key now lost, is removed again (best effort).
+            runCatching { fresh.list("").forEach { path -> runCatching { fresh.delete(path) } } }
+            throw e
+        }
+        runCatching { fresh.list("").forEach { path -> runCatching { fresh.delete(path) } } }
+        throw IllegalStateException(CHANGED)
+    }
+
+    private fun oldTransport(share: ShareState): ShareTransport = transportFor(share.target, share.meta.space)
+
+    /** Closes the old space of [closing] (its notice, then the rest erased); once done, forgets it. True when done. */
+    private fun close(profileId: String, closing: ShareClosing): Boolean {
+        val done = runCatching { ShareEngine(transportFor(closing.target, closing.space), closing.keyBytes(), now = now).close(closing.notice) }.getOrDefault(false)
+        if (done) runCatching { vault.updateShare(profileId) { if (it.status.closing == closing) it.copy(status = it.status.copy(closing = null)) else it } }
+        return done
+    }
+
+    /**
+     * Joins again, from the new space of [invite], the profile here whose share a removal closed (rule 55): this phone keeps its
+     * device id and name, the profile is loaded from the new archive, then what this phone holds and the archive lacks
+     * ([ShareLocal.localChanges]: its changes not sent, or sent to the closed space and not read there) is merged and sent.
+     * [target] is the invitation's link or the access given; else this phone's own access to the same store.
+     */
+    private fun rejoin(invite: ShareInvite, given: ShareTarget?): ShareState {
+        val existing = view(invite.profileId).share
+        require(existing.status.ended != null) { ALREADY_HERE }
+        require(invite.space != existing.meta.space) { SAME_SPACE }
+        val target = given ?: existing.target.takeIf { it.access == ShareAccess.OWN && it.transport == invite.transport }
+            ?: throw IllegalArgumentException(NO_ACCESS)
+        val key = Base64.getUrlDecoder().decode(invite.key)
+        val device = existing.meta.device
+        val transport = transportFor(target, invite.space)
+        requireState(transport)
+        val engine = ShareEngine(transport, key, now = now)
+        repeat(ATTEMPTS) {
+            val view = view(invite.profileId)
+            val local = view.share.meta
+            // The store's time learnt in the closed space still holds: the same store, or this phone's clock as before.
+            val offset = ShareLocal.clockOffset(view.share.status, now())
+            val clock = ShareLocal.clock(local, offset, now)
+            val pulled = engine.join(view.state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
+            val changes = ShareLocal.localChanges(view.state, local, pulled.result.meta)
+            val merged = if (changes.isEmpty()) pulled.result else ShareMerge.apply(pulled.result.state, pulled.result.meta, changes, clock)
+            val name = local.devices[device].orEmpty()
+            val joined = merged.meta
+            val meta = joined.copy(pending = joined.pending + changes, conflicts = (local.conflicts + joined.conflicts).distinct(),
+                quarantine = (joined.quarantine + local.quarantine).distinct(),
+                creators = local.creators + joined.creators,
+                devices = joined.devices + legacyNames(transport, key, joined) + engine.names + (if (name.isEmpty()) emptyMap() else mapOf(device to name)))
+            val status = ShareStatus(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = false,
+                clockAhead = clockAhead(meta, offset), packedPieces = engine.checked.toSet(),
+                serverTime = view.share.status.serverTime, serverBoot = view.share.status.serverBoot, serverElapsed = view.share.status.serverElapsed)
+            val share = ShareState(meta, invite.key, target, status)
+            if (vault.commit(view.state, local, merged.state, pulled.pieces, share)) {
+                changed(invite.profileId)
+                return share
+            }
+        }
+        throw IllegalStateException(CHANGED)
+    }
+
+    /** One sync (see [sync]); [stoppable] false for the sync a user action runs itself ([remove]), which must not stop for it. */
+    private fun run(profileId: String, stoppable: Boolean = true): ShareStatus {
+        val start = view(profileId)
+        // A space closed by another phone (rule 55): nothing more is synced until the user chooses.
+        if (start.share.status.ended != null) return start.share.status
+        // The space this phone left when it removed a phone is closed first: until then the others keep syncing there.
+        start.share.status.closing?.let { close(profileId, it) }
         val first = view(profileId)
         val key = first.share.keyBytes()
-        val transport = interruptible(transportFor(first.share.target, first.share.meta.space))
+        val transport = transportFor(first.share.target, first.share.meta.space).let { if (stoppable) interruptible(it) else it }
         val engine = ShareEngine(transport, key, first.share.status.packedPieces, now)
         val own = first.share.meta
         var published = first.share.status.namePublished
         // This phone's journal (or, before format 2, its name in `appareils/`), once published, stays in the space: gone, the folder
         // was deleted or moved. Said before anything is sent, which would quietly start the space again with this phone's data only.
         val root = transport.list("")
+        if (ShareEngine.NOTICE in root) engine.notice(own.space)?.let { notice ->
+            val ended = ShareEnded(removed = own.device in notice.removed, by = notice.name, at = notice.at)
+            var result = first.share.status
+            vault.updateShare(profileId) { it.copy(status = it.status.copy(ended = ended, error = "", offline = false)).also { s -> result = s.status } }
+            return result
+        }
         val journal = engine.journalWritten(root, own.device)
         val legacy = if (ShareEngine.NAMES in root) transport.list(ShareEngine.NAMES) else emptyList()
         if (published && !journal && ShareEngine.NAMES + own.device !in legacy) throw IOException(FOLDER_GONE)
@@ -270,6 +399,8 @@ class ShareRunner(
             val time = now()
             // A space still in format 1 gets its archive (and its PDFs packed) at the first sync in format 2.
             val checkpoint = ShareLocal.checkpointDue(after.share.meta, after.share.status, time) || ShareEngine.ARCHIVE !in root
+            // A space closed while this sync ran (rule 55): the whole profile is not written back there under the old key.
+            if (checkpoint && transport.get(ShareEngine.NOTICE) != null) return this@ShareRunner.view(profileId).share.status
             if (checkpoint) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
             else if (listOf(ShareEngine.NAMES, ShareEngine.PACKETS, ShareEngine.PIECES, ShareEngine.CHECKPOINT_V1).any { it in root } &&
                 engine.tidy(after.state, after.share.meta)) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
@@ -297,6 +428,13 @@ class ShareRunner(
         if (before.pending.isEmpty()) return
         val pushed = engine.push(before, view.state) { vault.readDocument(it) }
         vault.updateShare(profileId) { it.copy(meta = ShareLocal.afterPush(before, pushed, it.meta)) }
+    }
+
+    /** Throws when the space holds no state to join from: a closed space (rule 55) says so; anything else is not the share's store. */
+    private fun requireState(transport: ShareTransport) {
+        if (hasState(transport)) return
+        require(transport.get(ShareEngine.NOTICE) == null) { REKEYED }
+        throw IllegalArgumentException(NOTHING_THERE)
     }
 
     /** True when the space holds a state to join from: `archive`, or format 1 `instantane`. */

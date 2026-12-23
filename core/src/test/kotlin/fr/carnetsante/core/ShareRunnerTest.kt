@@ -47,7 +47,7 @@ class MemoryVault(var state: Snapshot) : ShareVault {
 }
 
 /** A [MemoryTransport] with hooks: called before a put or a listing, and a failure for reads. */
-class HookTransport : MemoryTransport() {
+open class HookTransport : MemoryTransport() {
     var beforePut: ((String) -> Unit)? = null
     var beforeList: ((String) -> Unit)? = null
     var failGet: ((String) -> Exception?)? = null

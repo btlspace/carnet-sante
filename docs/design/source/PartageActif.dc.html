@@ -42,7 +42,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .errm{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:18px;color:#8F320A;font-weight:600}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 1290px">
+<div class="s" style="width: 390px; height: 1283px">
   <header class="bar"><a class="ib" href="Reglages.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1>Partage du profil</h1></header>
   <section style="margin: 4px 16px 0; padding: 16px; border-radius: 20px; background: #E1EAE6; display: flex; flex-direction: column; gap: 14px" aria-label="État du partage">
     <div style="display: flex; align-items: center; gap: 14px">
@@ -68,7 +68,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   <h2 class="sec">Téléphones du partage · 2</h2>
   <section class="card" aria-label="Téléphones du partage">
     <div class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg><span style="flex: 1; min-width: 0"><span class="t">Téléphone de Camille</span><span class="d">Ce téléphone</span></span></div>
-    <div class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg><span style="flex: 1; min-width: 0"><span class="t">Téléphone de Lou</span><span class="d">Dernier envoi il y a 20 min</span></span></div>
+    <a class="row" href="PartageRetirer.dc.html" aria-label="Téléphone de Lou, dernier envoi il y a 20 minutes. Ouvrir pour le retirer"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg><span style="flex: 1; min-width: 0"><span class="t">Téléphone de Lou</span><span class="d">Dernier envoi il y a 20 min</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
     <a href="PartageActivite.dc.html" class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span style="flex: 1; min-width: 0"><span class="t">Activité du profil</span><span class="d">Qui a ajouté ou modifié quoi</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
     <a href="PartageInvitation.dc.html" class="row"><svg class="i ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M21 14v.01"/><path d="M14 21h.01"/><path d="M17.5 17.5H21V21h-3.5z"/></svg><span style="flex: 1; min-width: 0"><span class="t">Afficher le QR d'invitation</span><span class="d">Pour ajouter un téléphone, en personne</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
   </section>
@@ -89,19 +89,11 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   <div style="padding: 24px 12px 0">
     <a href="ReglagesPartage.dc.html" class="pill" style="border: 0; background: none; color: #8F320A; padding: 0 12px"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Quitter le partage</a>
     <p class="d" style="margin: 4px 12px 0">Léo reste sur ce téléphone tel qu'il est maintenant, PDF compris. Les modifications ne sont plus échangées ; Téléphone de Lou garde sa copie et continue sans vous.</p>
-    <sc-if value="{{ isNc }}" hint-placeholder-val="{{ false }}">
-    <p class="d" style="margin: 8px 12px 24px">Pour couper l'accès de tous les téléphones, supprimez le lien de partage « Carnet de Léo » dans Nextcloud.</p>
-    </sc-if>
-    <sc-if value="{{ isWd }}" hint-placeholder-val="{{ false }}">
-    <p class="d" style="margin: 8px 12px 24px">Pour couper l'accès d'un téléphone, retirez son accès au dossier sur le serveur.</p>
-    </sc-if>
-    <sc-if value="{{ isDo }}" hint-placeholder-val="{{ true }}">
-    <p class="d" style="margin: 8px 12px 24px">Pour couper l'accès d'un téléphone, arrêtez la copie de ce dossier vers lui dans l'autre app.</p>
-    </sc-if>
+    <p class="d" style="margin: 8px 12px 24px">Pour retirer un autre téléphone sans quitter vous-même, touchez-le dans « Téléphones du partage ».</p>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"stockage":{"editor":"enum","options":["Nextcloud","WebDAV","Dossier du téléphone"],"default":"Dossier du téléphone"},"$preview":{"width":390,"height":1290}}'>
+<script type="text/x-dc" data-dc-script data-props='{"stockage":{"editor":"enum","options":["Nextcloud","WebDAV","Dossier du téléphone"],"default":"Dossier du téléphone"},"$preview":{"width":390,"height":1283}}'>
 class Component extends DCLogic {
 renderVals() {
 const m = this.props.stockage ?? 'Dossier du téléphone';

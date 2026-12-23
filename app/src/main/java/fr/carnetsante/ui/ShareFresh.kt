@@ -65,6 +65,7 @@ fun UiState.shownShared(): Boolean = !demo && selectedProfile in shares
         ShareLabels.Fresh.OFFLINE -> Icons.Outlined.CloudOff
         ShareLabels.Fresh.FAILED -> Icons.Outlined.PriorityHigh
         ShareLabels.Fresh.NEVER -> Icons.Outlined.Schedule
+        ShareLabels.Fresh.WAITING -> Icons.Outlined.QrCodeScanner
     }
     Surface(
         onClick = nav.openShare, shape = RoundedCornerShape(16.dp), color = Color.White.copy(alpha = 0.16f), contentColor = Color.White,
