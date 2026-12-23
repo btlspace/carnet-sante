@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.UiState
@@ -116,7 +115,7 @@ internal object BabyPagesData {
         return listOf(stool, pee).filter { it.isNotEmpty() }
     }
 
-    /** The first line of a note, for a row: one line, cut by the row itself. */
+    /** The first line of a note, for a row: one line, cut in the middle by the row when too long (rule 30). */
     fun noteLine(notes: String): String = notes.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
 }
 
@@ -220,7 +219,7 @@ internal object BabyPagesData {
             if (note.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Edit, "Note", Modifier.size(14.dp), tint = subtle)
                 Spacer(Modifier.width(6.dp))
-                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MiddleText(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
         }
         onPhoto?.let { open ->
