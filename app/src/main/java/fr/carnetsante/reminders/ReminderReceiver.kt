@@ -37,13 +37,28 @@ class ReminderReceiver : BroadcastReceiver() {
                 val recent = at != null && Reminders.showsDelivered(occurrence, snoozeUntil, ZonedDateTime.now())
                 // A dose no longer in the schedule (a « Plus tard » whose time was changed meanwhile) shows nothing: its answer would be dropped.
                 val current = schedule?.let { Reminders.isDose(it, occurrence, ZoneId.systemDefault()) } == true
-                if (fresh && !answered && recent && current && schedule != null && at != null) ReminderNotifications.show(context, schedule, at)
+                if (fresh && !answered && recent && current && schedule != null && at != null) {
+                    ReminderNotifications.show(context, schedule, at)
+                    // Rule 54: one follow-up, an hour after it was last shown, if it stays unanswered.
+                    ReminderScheduler(context, store).followUp(id, occurrence)
+                }
+            }
+            ACTION_FOLLOW_UP -> {
+                val at = runCatching { OffsetDateTime.parse(occurrence).atZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
+                val schedule = store.schedules().find { it.id == id }
+                // Read before followUpFired, which forgets it: an answer given meanwhile (widget, app) shows nothing.
+                val answered = Reminders.alreadyAnswered(store.alarms()[id], store.pending(), id, occurrence)
+                if (ReminderScheduler(context, store).followUpFired(id, occurrence) && !answered && schedule != null && at != null)
+                    ReminderNotifications.showFollowUp(context, schedule, at)
             }
             ACTION_TAKEN, ACTION_SKIPPED -> {
                 store.addPending(PendingIntake(id, occurrence, if (intent.action == ACTION_TAKEN) "completed" else "not-done", fhirDateTime(OffsetDateTime.now())))
                 ReminderNotifications.cancel(context, id, occurrence)
+                ReminderScheduler(context, store).cancelFollowUp(id, occurrence)
             }
             ACTION_SNOOZE -> {
+                // The follow-up counts from when the reminder comes back.
+                ReminderScheduler(context, store).cancelFollowUp(id, occurrence)
                 ReminderScheduler(context, store).snooze(id, occurrence)
                 ReminderNotifications.cancel(context, id, occurrence)
             }
@@ -58,6 +73,7 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_TAKEN = "fr.carnetsante.reminder.TAKEN"
         const val ACTION_SKIPPED = "fr.carnetsante.reminder.SKIPPED"
         const val ACTION_SNOOZE = "fr.carnetsante.reminder.SNOOZE"
+        const val ACTION_FOLLOW_UP = "fr.carnetsante.reminder.FOLLOW_UP"
         const val EXTRA_ID = "id"
         const val EXTRA_OCCURRENCE = "occurrence"
         const val EXTRA_SNOOZED = "snoozed"

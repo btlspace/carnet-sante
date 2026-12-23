@@ -162,6 +162,10 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val demo = DemoSettings(application)
     val reminders = ReminderStore(application)
     val scheduler = ReminderScheduler(application, reminders)
+    /** Réglages › Rappels (rule 54): the follow-up of a dose and the appointment reminders. */
+    val reminderSettings = fr.carnetsante.reminders.ReminderSettings(application)
+    /** One writer at a time for the appointment schedules (vault changes and settings), in the order they come. */
+    private val appointmentWrites = Mutex()
     /** What the widgets note and show outside the vault (moods waiting, doses of the day already answered). */
     private val quickStore = QuickStore(application)
     /** The profile shown last, found again after the app was stopped. An identifier drawn at random: it says nothing of the person. */
@@ -301,6 +305,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 var schedulesChanged = false
                 try { if (reminders.replace(Reminders.schedules(snapshot))) { schedulesChanged = true; scheduler.apply() } } catch (e: Exception) { /* kept until the next change */ }
                 try { StockAlerts.replace(context, Directory.alertDays(snapshot, LocalDate.now())) } catch (e: Exception) { /* kept until the next change */ }
+                try { appointmentWrites.withLock { fr.carnetsante.reminders.AppointmentAlarms.replace(context, appointmentSchedules(snapshot)) } } catch (e: Exception) { /* kept until the next change */ }
                 try { VaccineAlerts.replace(context, Vaccines.alertDays(snapshot)) } catch (e: Exception) { /* kept until the next change */ }
                 try { publishWidgets(snapshot, schedulesChanged) } catch (e: Exception) { /* kept until the next change */ }
             }
@@ -371,6 +376,38 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (ui.value.busy) { mergeAfterTask = true; return }
         runTask { repo -> if (!mergeAnswers(repo)) message(ANSWERS_FAILED) }
     }
+    /** The appointment reminders of [snapshot] as they are written outside the vault, with their labels only if asked (rule 54). */
+    private fun appointmentSchedules(snapshot: Snapshot) =
+        AppointmentReminders.schedules(snapshot, LocalDate.now(), ZoneId.systemDefault(), reminderSettings.appointments.value.details)
+
+    /**
+     * Réglages › Rappels › Rendez-vous: stores the settings, writes the schedules again (labels added or erased) and sets the
+     * alarms again. The demo carnet changes nothing of the real one's reminders (rule 29).
+     */
+    fun setAppointmentReminders(value: AppointmentReminderSettings) {
+        if (ui.value.demo || inDemo) { message(DemoLimits.REMINDERS); return }
+        reminderSettings.setAppointments(value)
+        viewModelScope.launch(Dispatchers.Default) {
+            withContext(NonCancellable) {
+                try {
+                    appointmentWrites.withLock {
+                        // Read when written, under the same lock as the vault's own writes: an older snapshot never comes last.
+                        val repo = repository
+                        if (!value.details) fr.carnetsante.reminders.AppointmentAlarms.dropLabels(context)
+                        if (repo != null && !repo.demo && ui.value.unlocked) fr.carnetsante.reminders.AppointmentAlarms.replace(context, appointmentSchedules(repo.state.value))
+                        fr.carnetsante.reminders.AppointmentAlarms.apply(context)
+                    }
+                } catch (e: Exception) { /* set again at the next opening */ }
+            }
+        }
+    }
+
+    /** « Relancer une prise sans réponse »: a setting of the real carnet, not changed from the demo (rule 29). */
+    fun setFollowUp(on: Boolean) {
+        if (ui.value.demo || inDemo) { message(DemoLimits.REMINDERS); return }
+        reminderSettings.setFollowUp(on)
+    }
+
     /** From a reminder notification: shown now if the vault is open, otherwise after the unlock, on the treatment's profile. */
     fun openReminder(treatmentId: String, occurrence: String) {
         if (runCatching { OffsetDateTime.parse(occurrence) }.isFailure) return

@@ -1,14 +1,23 @@
 package fr.carnetsante.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -158,6 +167,7 @@ private fun practitionerLabel(c: Category) = when (c) {
     medicationCard: (String) -> DirectoryCard? = { null },
     bookNow: Boolean = false, practitionerSpecialty: (String) -> String = { "" }, carnet: List<Entry> = emptyList(),
     linked: List<Entry> = emptyList(), onLinks: (Set<String>) -> Unit = {},
+    appointmentReminders: String = "La veille à 18:00 et 2 h avant",
     // The 18th birthday of the person the entry belongs to (by default the profile shown): a weight dated from then has a floor.
     adultSince: LocalDate? = LocalAdultSince.current,
     // An animal's height may be a few centimetres.
@@ -222,6 +232,8 @@ private fun practitionerLabel(c: Category) = when (c) {
     // « Pris » or « À prendre » (rule 22): an appointment to book has only an optional deadline, a day or a month.
     var toBook by rememberDraft { mutableStateOf(visit && !bookNow && details[Appointments.BOOKING] == Appointments.TO_BOOK) }
     var deadline by rememberDraft { mutableStateOf(if (toBook) details[Appointments.DEADLINE].orEmpty() else "") }
+    // Rule 54: each appointment keeps its own « Me le rappeler » switch, on unless turned off.
+    var remind by rememberDraft { mutableStateOf(details[Appointments.REMINDER] != Appointments.REMINDER_OFF) }
     // The form of an appointment (mockup « Saisie d'un rendez-vous »), chosen when it opens: one to book, or a consultation
     // dated today or later. A past consultation keeps the consultation form.
     val appointmentForm = rememberDraft { visit && (toBook || bookNow || (startDate != null && precision == Precision.DAY && !day.isBefore(LocalDate.now()))) }
@@ -290,7 +302,8 @@ private fun practitionerLabel(c: Category) = when (c) {
             else if (category == Category.TREATMENT) MedicationPage.withRoute(details, medicationCard(title.trim()))
             // A point written but not yet added is kept too.
             else if (visit) details + (Appointments.KEY to Appointments.encode(prep + listOfNotNull(prepDraft.trim().takeIf { it.isNotEmpty() }?.let { PrepItem(it) }))) +
-                (Appointments.BOOKING to if (toBook) Appointments.TO_BOOK else "") + (Appointments.DEADLINE to if (toBook) deadline else "")
+                (Appointments.BOOKING to if (toBook) Appointments.TO_BOOK else "") + (Appointments.DEADLINE to if (toBook) deadline else "") +
+                (Appointments.REMINDER to if (toBook || remind) "" else Appointments.REMINDER_OFF)
             else details
         val input = ClinicalInput(category, title.ifBlank { defaultTitle() }, dateValue(), note, professional, measure, first.replace(',', '.'), other.replace(',', '.'),
             details = if (structured && !prescription) kept else emptyMap(), results = if (reportFields) results.filterNot { it.isBlank() } else emptyList(),
@@ -432,6 +445,11 @@ private fun practitionerLabel(c: Category) = when (c) {
         val allKeys = Vocabulary.fields(category).map { it.key }.toSet()
         if (structured && !numeric) DetailFields(category, details, notificationsOff, onAllowNotifications, hidden = hiddenFields + foldKeys,
             errors = errorOf("nextDose").takeIf { it.isNotEmpty() }?.let { mapOf("nextDose" to it) }.orEmpty()) { key, v -> details = details + (key to v); error = "" }
+        if (appointmentForm && !toBook) {
+            AppointmentReminderField(remind, appointmentReminders) { remind = it }
+            if (remind && notificationsOff)
+                Notice("Les notifications sont désactivées : ce rappel ne s'affichera pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
+        }
         // An exam offers the names of the measurements already entered in this profile's exams.
         if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
         // The practitioner of a visit, a report or a prescription is part of the record; that of a treatment, an allergy or a vaccine is a detail.
@@ -564,6 +582,28 @@ private fun practitionerLabel(c: Category) = when (c) {
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 Text(listOf(description, "de la fiche du médicament").filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** « Rappel » of an appointment (rule 54, board SaisieRendezVous): one card, the amber bell of consultations and its switch. */
+@Composable private fun AppointmentReminderField(on: Boolean, words: String, onChange: (Boolean) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Rappel", style = MaterialTheme.typography.labelLarge)
+        val tone = Category.CONSULTATION.tone()
+        Surface(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange)) {
+            Row(Modifier.heightIn(min = 64.dp).padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).background(tone.vivid, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Notifications, null, tint = tone.onVivid, modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Me le rappeler", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(words, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(on, onCheckedChange = null)
             }
         }
     }

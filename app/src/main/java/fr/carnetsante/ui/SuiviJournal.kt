@@ -223,14 +223,20 @@ private fun subtitleOf(ui: UiState, line: String?): String? =
     }
 }
 
-/** The state of one medication on one day of the grid (rule 44: each with its own disc). */
-private enum class DayMark { TAKEN, SKIPPED, PENDING, NONE }
+/**
+ * The state of one medication on one day of the grid (rule 44: each with its own disc). [UNANSWERED]: a dose left « Sans
+ * réponse » (rule 54); [PENDING]: a dose of the last [Reminders.LATE_HOURS] still to confirm.
+ */
+private enum class DayMark { TAKEN, SKIPPED, UNANSWERED, PENDING, NONE }
 
 /** One line of the intake grid: a medication, its dose, its mark per day, and « 7 sur 7 » or « 2 prises ». */
 private data class GridLine(val name: String, val dose: String, val marks: List<DayMark>, val count: String)
 
-/** The planned doses of [window] up to [now], what answered them, and the intakes taken outside the plan. */
-private data class IntakePeriod(val taken: Int, val planned: Int, val extra: Int, val lines: List<GridLine>, val days: Map<LocalDate, List<Entry>>, val plannedByDay: Map<LocalDate, Pair<Int, Int>>)
+/**
+ * The planned doses of [window] up to [now], what answered them, and the intakes taken outside the plan. [days] holds, newest
+ * day first, the day's intakes and its doses still « Sans réponse » (rule 54), answered from the journal.
+ */
+private data class IntakePeriod(val taken: Int, val planned: Int, val extra: Int, val lines: List<GridLine>, val days: Map<LocalDate, Pair<List<Entry>, List<Dose>>>, val plannedByDay: Map<LocalDate, Pair<Int, Int>>)
 
 private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, now: ZonedDateTime): IntakePeriod {
     val zone = now.zone
@@ -251,6 +257,7 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
                 mine.isEmpty() -> DayMark.NONE
                 mine.all { done(it.intake) } -> DayMark.TAKEN
                 mine.any { skipped(it.intake) } -> DayMark.SKIPPED
+                mine.any { Reminders.unanswered(it, now) } -> DayMark.UNANSWERED
                 else -> DayMark.PENDING
             }
         }
@@ -261,8 +268,10 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
         val on = list.mapNotNull { Periods.localDay(it.date, zone) }.toSet()
         GridLine(name, "À la demande", window.days.map { if (it in on) DayMark.TAKEN else DayMark.NONE }, "${list.size} prise${if (list.size > 1) "s" else ""}")
     }
-    return IntakePeriod(all.count { done(it.intake) }, all.size, extras.size, planned + onDemand,
-        intakes.groupBy { Periods.localDay(it.date, zone) ?: today }.toSortedMap(Comparator.reverseOrder<LocalDate>()),
+    val byDay = intakes.groupBy { Periods.localDay(it.date, zone) ?: today }
+    val waiting = all.filter { Reminders.unanswered(it, now) }.groupBy { it.scheduled.toLocalDate() }
+    val journal = (byDay.keys + waiting.keys).associateWith { d -> byDay[d].orEmpty() to waiting[d].orEmpty() }.toSortedMap(Comparator.reverseOrder<LocalDate>())
+    return IntakePeriod(all.count { done(it.intake) }, all.size, extras.size, planned + onDemand, journal,
         doses.mapValues { (_, list) -> list.count { done(it.intake) } to list.size })
 }
 
@@ -271,7 +280,8 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
  * per medication with a disc per day (taken, not taken, nothing planned), the intakes outside the plan apart, then the
  * journal by day. « Noter une prise » floats bottom right.
  */
-@Composable fun IntakeDetailScreen(ui: UiState, now: ZonedDateTime, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit) {
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable fun IntakeDetailScreen(ui: UiState, now: ZonedDateTime, onBack: () -> Unit, onAdd: () -> Unit, onAnswer: (Dose, String) -> Unit = { _, _ -> }, onOpen: (String) -> Unit) {
     val today = now.toLocalDate()
     var span by rememberSaveable { mutableStateOf(Span.WEEK) }
     var offset by rememberSaveable { mutableIntStateOf(0) }
@@ -288,7 +298,7 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
                 item("period") { PeriodPicker(span, offset, window, onSpan = { span = it; offset = 0 }, onOffset = { offset = it.coerceAtLeast(0) }) }
                 item("hero") {
                     val days = window.days.count { !it.isAfter(today) }
-                    val noted = period.days.values.sumOf { it.size }
+                    val noted = period.days.values.sumOf { it.first.size }
                     DetailHero(Category.INTAKE.icon, tone, "$days jour${if (days > 1) "s" else ""}",
                         value = if (period.planned > 0) "${period.taken}" else if (noted > 0) "$noted" else "Aucune prise",
                         unit = if (period.planned > 0) "sur ${period.planned} prévue${if (period.planned > 1) "s" else ""}" else if (noted > 0) "prise${if (noted > 1) "s" else ""} notée${if (noted > 1) "s" else ""}" else "") {
@@ -298,8 +308,9 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
                     }
                 }
                 if (span == Span.WEEK && period.lines.isNotEmpty()) item("legend") {
-                    Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        listOf(DayMark.TAKEN to "Prise", DayMark.SKIPPED to "Non prise", DayMark.NONE to "Rien de prévu").forEach { (mark, label) ->
+                    // Four states: they wrap on a narrow screen (board SuiviPrises).
+                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(DayMark.TAKEN to "Prise", DayMark.SKIPPED to "Non prise", DayMark.UNANSWERED to "Sans réponse", DayMark.NONE to "Rien de prévu").forEach { (mark, label) ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 MarkDisc(mark, 22)
                                 Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -313,15 +324,24 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
                         Text("Aucune prise sur cette période.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     } else CarnetCard {
                         val shown = if (allDays) period.days.entries.toList() else period.days.entries.take(3)
-                        shown.forEachIndexed { index, (day, intakes) ->
+                        shown.forEachIndexed { index, (day, content) ->
+                            val (intakes, waiting) = content
                             if (index > 0) RowDivider()
                             val (taken, planned) = period.plannedByDay[day] ?: (0 to 0)
-                            val count = if (planned > 0 && taken < planned) "$taken prise${if (taken > 1) "s" else ""} sur $planned" else "${intakes.count { Journal.details(it)["intakeStatus"] != "not-done" }} prise${if (intakes.size > 1) "s" else ""}"
+                            val count = if (waiting.isNotEmpty()) "${waiting.size} sans réponse"
+                                else if (planned > 0 && taken < planned) "$taken prise${if (taken > 1) "s" else ""} sur $planned" else "${intakes.count { Journal.details(it)["intakeStatus"] != "not-done" }} prise${if (intakes.size > 1) "s" else ""}"
                             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(dayHead(day, today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                 Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             intakes.forEach { e -> RowDivider(); IntakeRow(e) { onOpen(e.id) } }
+                            // Rule 54: a dose « Sans réponse » is answered here, without time limit.
+                            waiting.forEach { dose ->
+                                RowDivider()
+                                val time = Dates.time(dose.scheduled.toLocalTime())
+                                ListRow(dose.treatment.title, supporting = "Sans réponse · rappel de $time", leading = { UnansweredDisc() })
+                                DoseAnswers("${dose.treatment.title}, ${dayHead(day, today)} $time", ui.busy) { onAnswer(dose, it) }
+                            }
                         }
                         if (period.days.size > shown.size) {
                             RowDivider()
@@ -375,15 +395,19 @@ private fun intakePeriod(snapshot: Snapshot, profileId: String, window: Window, 
     }
 }
 
-private fun markWord(mark: DayMark) = when (mark) { DayMark.TAKEN -> "prise"; DayMark.SKIPPED -> "non prise"; DayMark.PENDING -> "à confirmer"; DayMark.NONE -> "rien de prévu" }
+private fun markWord(mark: DayMark) = when (mark) { DayMark.TAKEN -> "prise"; DayMark.SKIPPED -> "non prise"; DayMark.UNANSWERED -> "sans réponse"; DayMark.PENDING -> "à confirmer"; DayMark.NONE -> "rien de prévu" }
 
-/** A disc of the grid: green with a check (taken), grey with a cross (not taken), a green ring (to confirm), a small dot (nothing planned). */
+/**
+ * A disc of the grid: green with a check (taken), grey with a cross (not taken), white ringed in grey with a question mark
+ * (« Sans réponse »), a green ring (to confirm), a small dot (nothing planned).
+ */
 @Composable private fun MarkDisc(mark: DayMark, sizeDp: Int) {
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
         when (mark) {
             DayMark.TAKEN -> Box(Modifier.fillMaxSize().clip(CircleShape).background(DoneGreen), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Check, null, Modifier.size((sizeDp * 0.62).dp), tint = Color.White) }
             DayMark.SKIPPED -> Box(Modifier.fillMaxSize().clip(CircleShape).background(SkippedGrey), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Close, null, Modifier.size((sizeDp * 0.62).dp), tint = Color.White) }
+            DayMark.UNANSWERED -> UnansweredDisc(sizeDp.dp)
             DayMark.PENDING -> Canvas(Modifier.fillMaxSize()) { drawCircle(DoneGreen, size.minDimension / 2 - 1.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) }
             DayMark.NONE -> Box(Modifier.size(6.dp).clip(CircleShape).background(scheme.outline))
         }

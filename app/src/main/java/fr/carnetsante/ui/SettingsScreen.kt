@@ -37,6 +37,10 @@ import androidx.compose.ui.semantics.semantics
     var blockedRecord by rememberDraft { mutableStateOf<String?>(null) }
     var blockedEdit by rememberDraft { mutableStateOf<fr.carnetsante.core.Entry?>(null) }
     var health by rememberSaveable { mutableStateOf(false) }
+    // Rule 54: Réglages › Rappels › Rendez-vous (board ReglagesRappels).
+    var appointmentReminders by rememberSaveable { mutableStateOf(false) }
+    val followUp by vm.reminderSettings.followUp.collectAsStateWithLifecycle()
+    val appointmentSettings by vm.reminderSettings.appointments.collectAsStateWithLifecycle()
     var checking by rememberSaveable { mutableStateOf(false) }
     var share by rememberSaveable { mutableStateOf(openShare) }
     // A scanned share invitation, from any scanner, is answered on « Partage du profil ».
@@ -57,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
     if (ui.recovery != null && ui.invite == null) RecoverCarnetDialog(ui, vm)
     if (share) { ShareSettings(ui, vm, onSystemFlow, onBack = { share = false; shareStart = null; shareStorage = false }, startProfile = shareStart, startStorage = shareStorage); return }
     if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
+    if (appointmentReminders) { AppointmentRemindersScreen(appointmentSettings, vm::setAppointmentReminders, onBack = { appointmentReminders = false }); return }
     BackHandler(onBack = onBack)
     // « Vérifier le coffre » (rule 58): its own page; an unreadable document opens its record as the backup alert does.
     if (checking) VaultCheckScreen(ui, vm, onBack = { checking = false }, onOpen = { blockedRecord = it.id })
@@ -135,7 +140,8 @@ import androidx.compose.ui.semantics.semantics
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp))
             }
 
-            Section("Rappels de médicaments") {
+            // Rule 54 (board Reglages): the reminders of medications and of appointments in one section.
+            Section("Rappels") {
                 val access = ui.reminderAccess
                 ListRow("Notifications", strong = false, leading = { SettingIcon(Icons.Outlined.Notifications) }, supporting = if (access.notifications) "Autorisées" else "Refusées : les rappels ne s'affichent pas",
                     trailing = if (access.notifications) null else { { TextButton(onClick = onAllowNotifications) { Text("Autoriser") } } })
@@ -145,6 +151,13 @@ import androidx.compose.ui.semantics.semantics
                 // Under the row, aligned with its text: ListRow cuts its supporting text after two lines.
                 if (!access.exactAlarms) Text("Le rappel peut arriver en retard, parfois de plusieurs dizaines de minutes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 4.dp))
+                RowDivider()
+                ListRow("Relancer une prise sans réponse", strong = false, leading = { SettingIcon(Icons.Outlined.NotificationsActive) },
+                    supporting = "Une seule fois, ${Reminders.FOLLOW_UP_MINUTES / 60} h après le rappel", onClick = { vm.setFollowUp(!followUp) }, chevron = false,
+                    trailing = { Switch(followUp, onCheckedChange = vm::setFollowUp) })
+                RowDivider()
+                ListRow("Rendez-vous", strong = false, leading = { SettingIcon(Icons.Outlined.Event) },
+                    supporting = AppointmentReminders.planned(appointmentSettings), onClick = { appointmentReminders = true })
                 Text("Les rappels sont discrets par défaut. Choisissez « Rappel avec le nom du médicament » sur un traitement pour afficher son nom ; ce nom est alors conservé hors du coffre.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
@@ -264,6 +277,52 @@ import androidx.compose.ui.semantics.semantics
                 }
                 ActionItem(Icons.AutoMirrored.Outlined.OpenInNew, if (vm.health.available()) "Ouvrir Health Connect" else "Installer Health Connect", onClick = onHealthSettings)
                         }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * « Rappels de rendez-vous » (rule 54, board ReglagesRappels): what a reminder looks like with the current choices, the eve
+ * and the 2 hours before, and whether the practitioner and the object are shown. Every change applies at once.
+ */
+@Composable fun AppointmentRemindersScreen(settings: AppointmentReminderSettings, onChange: (AppointmentReminderSettings) -> Unit, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        SubHeader("Rappels de rendez-vous", onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Section("Ce que vous recevrez") {
+                // A sample: an appointment tomorrow at 10:30 with 2 of its 3 points still to prepare, seen at 18:00.
+                val zone = java.time.ZoneId.systemDefault()
+                val at = java.time.LocalDate.now().atTime(AppointmentReminders.EVE_TIME).atZone(zone)
+                val sample = AppointmentSchedule("apercu", at.toLocalDate().plusDays(1).atTime(10, 30).atZone(zone).toOffsetDateTime().toString(), todo = 2, total = 3,
+                    label = if (settings.details) "Endocrinologie · Dr Martin" else "")
+                val words = AppointmentReminders.words(sample, if (settings.eve || !settings.before) AppointmentReminders.Kind.EVE else AppointmentReminders.Kind.BEFORE,
+                    if (settings.eve || !settings.before) at else at.plusDays(1).withHour(8).withMinute(30))
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Outlined.Event, null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Carnet santé · ${AppointmentReminders.EVE_TIME.takeIf { settings.eve || !settings.before } ?: java.time.LocalTime.of(8, 30)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(words.title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        words.text?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+                if (!settings.eve && !settings.before) Text("Aucun rappel de rendez-vous ne sera affiché.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            }
+            Section("Quand") {
+                ListRow("La veille à ${AppointmentReminders.EVE_TIME}", strong = false, leading = { SettingIcon(Icons.Outlined.Bedtime) }, supporting = "Avec le nombre de points à préparer", chevron = false,
+                    onClick = { onChange(settings.copy(eve = !settings.eve)) }, trailing = { Switch(settings.eve, onCheckedChange = { onChange(settings.copy(eve = it)) }) })
+                RowDivider()
+                ListRow("${AppointmentReminders.BEFORE_HOURS} h avant", strong = false, leading = { SettingIcon(Icons.Outlined.Schedule) }, supporting = "Seulement si le rendez-vous a une heure", chevron = false,
+                    onClick = { onChange(settings.copy(before = !settings.before)) }, trailing = { Switch(settings.before, onCheckedChange = { onChange(settings.copy(before = it)) }) })
+            }
+            Section("Ce que montre la notification") {
+                ListRow("Afficher le soignant et l'objet", strong = false, leading = { SettingIcon(Icons.Outlined.Visibility) }, supporting = "« Endocrinologie · Dr Martin ». Ces mots sont alors gardés hors du coffre.", chevron = false,
+                    onClick = { onChange(settings.copy(details = !settings.details)) }, trailing = { Switch(settings.details, onCheckedChange = { onChange(settings.copy(details = it)) }) })
+            }
+            Text("Chaque rendez-vous garde son interrupteur « Me le rappeler ». Sur l'écran verrouillé, la notification dit seulement « Rappel de rendez-vous ».",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             Spacer(Modifier.height(16.dp))
         }
     }

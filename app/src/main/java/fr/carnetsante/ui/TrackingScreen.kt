@@ -92,7 +92,8 @@ private val dailyKinds = setOf(Category.MOOD, Category.SLEEP, Category.INTAKE)
             onMood = { level -> vm.saveEntry(ClinicalInput(Category.MOOD, "Humeur", nowDateTime(), value = level.toString())) },
             onDetails = { editing = it }) { detailId = it }
         page == "sleep" -> SleepHistoryScreen(ui, vm, onBack = { opened = null }, onDurations = { opened = "sleep-series" })
-        page == "intake" -> IntakeDetailScreen(ui, now, onBack = { opened = null }, onAdd = { newIntake = true }) { detailId = it }
+        page == "intake" -> IntakeDetailScreen(ui, now, onBack = { opened = null }, onAdd = { newIntake = true },
+            onAnswer = { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) }) { detailId = it }
         page == "sleep-series" -> SeriesScreen(HealthData.label("SleepSession"), measures.firstOrNull { it.type == "SleepSession" }?.unit.orEmpty(),
             HealthData.series(ui.snapshot, ui.selectedProfile, "SleepSession"), ui, vm, onBack = { opened = "sleep" },
             icon = measureIcon("SleepSession"), tone = measureTone("SleepSession"), measureType = "SleepSession")

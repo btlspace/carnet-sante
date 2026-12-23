@@ -64,10 +64,25 @@ class HomeDataTest {
     @Test fun alertsAreOrderedAndCapped() {
         val s = snapshot(treatment("Lévothyroxine 75 µg"), treatment("Metformine 500 mg"), report("2026-11-20"), booster(),
             items = listOf(lowStock("Lévothyroxine 75 µg"), lowStock("Metformine 500 mg")))
-        val list = alerts(s, notificationsOn = false, backup = BackupAdvice.URGE)
+        // Yesterday's four doses come first, never answered (rule 54); the rest follows.
+        val all = alerts(s, notificationsOn = false, backup = BackupAdvice.URGE)
+        assertEquals(4, all.takeWhile { it is HomeAlert.UnansweredDose }.size)
+        val list = all.drop(4)
         assertEquals(listOf("LowStock", "LowStock", "AbnormalReport", "Booster", "NotificationsOff", "Backup"), list.map { it::class.simpleName })
         assertEquals(1, (list[2] as HomeAlert.AbnormalReport).count)
         assertEquals(BackupAdvice.URGE, (list[5] as HomeAlert.Backup).advice)
+    }
+
+    @Test fun yesterdaysUnansweredDosesAreWatchedUntilAnswered() {
+        val t = treatment("Lévothyroxine 75 µg", times = "08:00")
+        val answered = Clinical.create("p1", ClinicalInput(Category.INTAKE, t.title, "2026-12-01T08:05:00+01:00",
+            details = mapOf("intakeStatus" to "completed", "treatment" to t.id, "scheduled" to "2026-12-01T08:00:00+01:00")))
+        val open = alerts(snapshot(t)).filterIsInstance<HomeAlert.UnansweredDose>()
+        assertEquals(listOf(ZonedDateTime.of(LocalDate.parse("2026-12-01").atTime(8, 0), paris)), open.map { it.dose.scheduled })
+        assertTrue(alerts(snapshot(t, answered)).none { it is HomeAlert.UnansweredDose })
+        // The day before yesterday is left to Suivi › Prises.
+        assertEquals(listOf(ZonedDateTime.of(LocalDate.parse("2026-12-02").atTime(8, 0), paris)),
+            alerts(snapshot(t), on = today.plusDays(1)).filterIsInstance<HomeAlert.UnansweredDose>().map { it.dose.scheduled })
     }
 
     @Test fun lowStocksFollowTheStockAlertEmptyFirst() {

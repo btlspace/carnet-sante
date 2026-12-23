@@ -102,6 +102,7 @@ class MainActivity : FragmentActivity() {
         val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (savedInstanceState == null && !replayed) { handleShare(intent); handleReminder(intent); handleQuick(intent) }
         ReminderNotifications.ensureChannel(this)
+        fr.carnetsante.reminders.AppointmentAlarms.ensureChannel(this)
         // Also after a force stop, which cancels every alarm: the reminders, and the stock and vaccine alerts (B7).
         lifecycleScope.launch(Dispatchers.IO) { Alarms.restore(applicationContext) }
         setContent {
