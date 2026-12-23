@@ -327,3 +327,12 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Accès rapide et Bébé : libellés sous les pastilles ; réduits sous 68 dp de haut, les pastilles restent seules.
 - [ ] Tout-en-un 4 × 2 : bandeau vert sapin avec l'heure en grand et « Pris » blanc pour une prise à noter ; bandeau clair sans « Pris » pour une prise à venir ; vert « Tout est noté » ensuite ; bandeau gris sans rappel. Les cinq visages et les quatre accès légendés tiennent sans être coupés.
 - [ ] Les aperçus du sélecteur montrent les nouveaux dessins, en thème clair et sombre.
+
+## « Annuler » après une suppression (23 décembre, règle 56)
+- [ ] Fiche d'un élément, « ⋮ » › « Supprimer » : aucune question ; la fiche se ferme, l'élément disparaît de la liste et la barre sombre dit « Consultation supprimée », « Avec son PDF et ses 3 liens », avec « Annuler » et une ligne qui se vide en dix secondes.
+- [ ] « Annuler » : l'élément revient avec ses PDF, ses liens et ses dossiers. Sans rien toucher, la barre part au bout de dix secondes et l'élément reste supprimé après verrouillage et réouverture.
+- [ ] La barre part aussi (et la suppression est gardée) en changeant d'onglet ou de profil, en mettant l'app en arrière-plan, en verrouillant le carnet, ou en supprimant un deuxième élément.
+- [ ] Élément ouvert depuis une page plein écran (fiche d'un médicament, dossier) : la barre s'affiche au-dessus de cette page.
+- [ ] Mesure publiée dans Health Connect : la question reste, pour choisir de la retirer aussi de Health Connect ; « Annuler » est ensuite proposé de la même façon.
+- [ ] Profil partagé : l'autre téléphone ne reçoit la suppression qu'après la fin de la barre ; après « Annuler », il ne reçoit rien.
+- [ ] Profil, partage, carnet entier, dossier : la page de confirmation reste.

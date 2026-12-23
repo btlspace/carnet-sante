@@ -1474,6 +1474,26 @@
    "radius": 28,
    "page": "medicaments"
   },
+  "SuppressionMenu.dc.html": {
+   "x": 0,
+   "y": 8547,
+   "w": 390,
+   "h": 1318,
+   "title": "Détail : « ⋮ », Supprimer",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "SuppressionAnnuler.dc.html": {
+   "x": 470,
+   "y": 8547,
+   "w": 390,
+   "h": 844,
+   "title": "Liste après une suppression : « Annuler »",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
   "Couche.dc.html": {
    "x": 0,
    "y": 4130,
@@ -1643,14 +1663,16 @@
   "BiberonEnCours.dc.html",
   "SaisieRepasChrono.dc.html",
   "AccueilBebeBiberon.dc.html",
-  "QrScannerRefuse.dc.html",
-  "PapierPhotoRefuse.dc.html",
-  "VerifierCoffre.dc.html",
-  "VerifierCoffreProbleme.dc.html",
   "RappelRendezVous.dc.html",
   "ReglagesRappels.dc.html",
   "RappelPrise.dc.html",
-  "AccueilPriseSansReponse.dc.html"
+  "AccueilPriseSansReponse.dc.html",
+  "SuppressionMenu.dc.html",
+  "SuppressionAnnuler.dc.html",
+  "QrScannerRefuse.dc.html",
+  "PapierPhotoRefuse.dc.html",
+  "VerifierCoffre.dc.html",
+  "VerifierCoffreProbleme.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -2436,6 +2458,23 @@
    "size": "m",
    "page": "medicaments",
    "text": "23 déc. 2026, suite de la revue complète (F6). Aujourd'hui, un rappel resté sans réponse disparaît au bout de 2 h et rien n'invite à répondre ensuite. Désormais : une seule relance, 1 h après, discrète ; puis la prise devient « Sans réponse », un état à part, ni prise ni non prise. Elle se voit sur l'Accueil (celle du jour à sa place, celle de la veille dans « À surveiller »), dans Suivi › Prises et sur la page du médicament, toujours avec « Pris » et « Pas pris ». Planches touchées ailleurs : Suivi › Prises (page Accueil), Page d'un médicament, Réglages. Choix de conception à valider : relance après 1 h, une seule ; « À surveiller » ne remonte que la veille ; le carnet ne range jamais seul une prise en « non prise ». Règle 54."
+  },
+  "n-suppr-annuler": {
+   "x": 940,
+   "y": 8547,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "carnet",
+   "text": "23 déc. 2026, suite de la revue complète (F17). « Annuler » existait pour l'humeur et les notes d'un toucher (règle 17) ; il s'étend à toute suppression d'un élément du carnet. Supprimer ne demande plus de confirmation : l'élément disparaît, la barre du bas dit ce qui est parti (pièces jointes et liens compris) et propose « Annuler » pendant dix secondes. Sur un profil partagé, la suppression n'est envoyée qu'ensuite. Les gestes sans retour (profil, partage, carnet entier) gardent leur page de confirmation. Choix de conception à valider : dix secondes ; plus de boîte « Supprimer ? » pour un élément. Règle 56."
+  },
+  "t-carnet-suppr": {
+   "x": 0,
+   "y": 8247,
+   "text": "Supprimer, puis annuler",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "carnet"
   },
   "t-bebe-2": {
    "x": 0,

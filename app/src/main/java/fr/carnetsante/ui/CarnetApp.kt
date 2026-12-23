@@ -56,7 +56,10 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     // B1: what the forms hold outlives a rebuilt screen, and a lock while a changed form is open.
     KeepDrafts(vm.drafts, keepAll = { vm.ui.value.unlocked }) {
         // A trip to the phone's settings from a refused camera (rule 57) is not leaving the app.
-        CompositionLocalProvider(LocalSystemFlow provides onSystemFlow) {
+        // Rule 56: the « Annuler » bar of a deletion, for the shell and every page or dialog opened over it.
+        val removal = ui.removal
+        val removalBar = remember(removal) { removal?.let { r -> RemovalBarState(r) { vm.undoRemoval(r.key) } } }
+        CompositionLocalProvider(LocalSystemFlow provides onSystemFlow, LocalRemovalBar provides removalBar) {
             UnlockedCarnet(vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onSystemFlow)
         }
     }
@@ -100,7 +103,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val tabStates = rememberSaveableStateHolder()
     val tabKey = "${ui.selectedProfile}/$tab"
     var shownTabKey by rememberSaveable { mutableStateOf(tabKey) }
-    LaunchedEffect(tabKey) { if (shownTabKey != tabKey) { tabStates.removeState(shownTabKey); shownTabKey = tabKey } }
+    // Rule 56: another tab or profile validates a deletion still waiting for « Annuler ».
+    LaunchedEffect(tabKey) { if (shownTabKey != tabKey) { vm.commitRemoval(); tabStates.removeState(shownTabKey); shownTabKey = tabKey } }
     // Every change of profile (sheet, profile page, new profile, reminder) lands on Accueil; the sheet also sets it at once,
     // so the other tab of the new profile never shows. Saved, so neither the first composition nor a rotation counts as a change.
     var shownProfile by rememberSaveable { mutableStateOf(ui.selectedProfile) }
@@ -197,7 +201,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) { data -> CarnetSnackbar(data) } },
+        snackbarHost = { Column { RemovalBar(); SnackbarHost(snackbar) { data -> CarnetSnackbar(data) } } },
     ) { padding ->
         val names = remember(ui.snapshot, ui.selectedProfile) {
             val forms = ui.snapshot.directory.filter { it.kind == DirectoryKind.MEDICATION && it.profileId == ui.selectedProfile && it.form.isNotBlank() }
@@ -384,6 +388,7 @@ private const val RECENT_INTAKES = 5
         if (page != null) { OpenedCard(page, entry.profileId, ui, vm, onDismiss, onAllowNotifications); return }
     }
     var confirm by rememberDraft { mutableStateOf(false) }; var removeHealth by rememberDraft { mutableStateOf(false) }; var raw by rememberDraft { mutableStateOf(false) }
+    val publishedToHealth = entry.source == Source.MANUAL && entry.publishedVersion > 0 && entry.publishedId.isNotBlank()
     var noteIntake by rememberDraft { mutableStateOf(false) }; var allIntakes by rememberDraft { mutableStateOf(false) }
     var opened by rememberDraft { mutableStateOf<DirectoryCard?>(null) }
     var newTreatment by rememberDraft { mutableStateOf<PrescriptionLine?>(null) }
@@ -424,10 +429,16 @@ private const val RECENT_INTAKES = 5
             var menu by remember { mutableStateOf(false) }
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Plus d'actions : supprimer, données techniques") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                // Board SuppressionMenu: « Supprimer » first, then the technical data.
+                DropdownMenuItem(text = { Text("Supprimer", color = MaterialTheme.colorScheme.error) }, enabled = !ui.busy,
+                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, onClick = {
+                        menu = false
+                        // Rule 56: no question, « Annuler » in the bar instead. Only a measure published to Health Connect
+                        // still asks, to choose whether it leaves Health Connect too.
+                        if (publishedToHealth) confirm = true else { vm.removeEntry(entry.id, false); onDismiss() }
+                    })
                 DropdownMenuItem(text = { Text(if (raw) "Masquer les données techniques" else "Voir les données techniques (FHIR)") },
                     leadingIcon = { Icon(Icons.Outlined.Code, null) }, onClick = { menu = false; raw = !raw })
-                DropdownMenuItem(text = { Text("Supprimer du carnet", color = MaterialTheme.colorScheme.error) }, enabled = !ui.busy,
-                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirm = true })
             }
         }
     }) {
@@ -613,10 +624,9 @@ private const val RECENT_INTAKES = 5
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, icon = { Icon(Icons.Outlined.DeleteOutline, null) }, title = { Text("Supprimer cet élément ?") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("L'élément et ses liens seront retirés du carnet.")
-            if (entry.source == Source.MANUAL && entry.publishedVersion > 0 && entry.publishedId.isNotBlank()) CheckRow("Supprimer aussi la mesure publiée dans Health Connect", removeHealth, { removeHealth = it })
-            else if (entry.source == Source.HEALTH_CONNECT) Text("La source Health Connect est conservée ; une lecture complète pourra l'importer à nouveau.", style = MaterialTheme.typography.bodySmall)
+            if (publishedToHealth) CheckRow("Supprimer aussi la mesure publiée dans Health Connect", removeHealth, { removeHealth = it })
         }
-    }, confirmButton = { TextButton(onClick = { vm.deleteEntry(entry.id, removeHealth); onDismiss() }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
+    }, confirmButton = { TextButton(onClick = { vm.removeEntry(entry.id, removeHealth); onDismiss() }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } })
 }
 
