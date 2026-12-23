@@ -424,8 +424,10 @@ private const val RECENT_INTAKES = 5
         else if (type == "ExerciseSession") HealthData.exerciseName(entry) else entry.title
     // A mood note is titled "Humeur" and a sleep note names its night under the "Note de sommeil" bar: the category line would repeat it.
     val overline = type == null && !(journal && (entry.title == entry.category.addLabel || sleep))
+    // A diaper reads everything its form noted (boards Couche, CoucheDecoloree, CoucheSimple, rule 59): its band names it, its cards follow.
+    val diaper = if (entry.category == Category.DIAPER) BabyLog.diaper(entry) else null
     // The page names its kind once: in the line above the title, or in the bar when there is no such line.
-    FullScreenDialog(if (overline) "" else type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, back = true, actions = {
+    FullScreenDialog(if (overline || diaper != null) "" else type?.let(HealthData::label) ?: entry.category.addLabel, onDismiss, back = true, actions = {
         if (entry.source == Source.MANUAL) IconButton(onClick = onEdit, enabled = !ui.busy) { Icon(Icons.Outlined.Edit, "Modifier") }
         // Rule 19: « Supprimer » and the technical data behind « ⋮ ».
         Box {
@@ -456,7 +458,10 @@ private const val RECENT_INTAKES = 5
         val prescribed = remember(entry) { if (entry.category == Category.PRESCRIPTION && entry.resource.text("resourceType") == "MedicationRequest") Prescriptions.lines(entry) else emptyList() }
         // A record opens on a band tinted with its category (mockup « Consultation », rule 19): its date, its practitioner (which
         // opens its card), its PDFs and links as pills. A prescription names its prescriber there too (board Ordonnance).
-        if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner,
+        if (diaper != null) RecordHero(entry, BabyPagesData.diaperTitle(diaper), practitioner = "", onPractitioner = null, pdfs = 0, links = 0, results = 0, abnormal = 0,
+            kind = listOfNotNull("Couche", ui.snapshot.profiles.find { it.id == entry.profileId }?.name?.takeIf { it.isNotBlank() }).joinToString(" · "),
+            badge = { DiaperDisc(diaper.content) })
+        else if (overline && !journal) RecordHero(entry, title, practitioner = entry.practitioner,
             onPractitioner = practitionerCard?.let { c -> { opened = c } },
             pdfs = entry.attachmentIds.size, links = related.size, results = if (report) results.size else 0, abnormal = if (report) out.size else 0,
             dashed = toBook,
@@ -482,7 +487,8 @@ private const val RECENT_INTAKES = 5
         // Rule 52 (board ConsultationAuteur): who noted it, and how often it changed since; a tap opens its « Modifications ».
         EntryAuthorRow(entry, ui, vm)
         val value = if (intake) Vocabulary.intakeStatuses.find { it.code == Clinical.details(entry)["intakeStatus"] }?.label ?: "Statut inconnu" else HealthData.summary(entry)
-        if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
+        if (diaper != null) DiaperDetailCards(entry, diaper, ui, vm, onEdit = if (entry.source == Source.MANUAL) onEdit else null, onAllowNotifications = onAllowNotifications)
+        else if (value.isNotBlank() && results.size <= 1 && nested.isEmpty()) CarnetCard {
             Column(Modifier.padding(16.dp)) {
                 Text(if (mood != null) "Ressenti" else if (sleep) "Qualité de la nuit" else if (intake) "Statut" else "Valeur", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.displaySmall)
@@ -532,7 +538,7 @@ private const val RECENT_INTAKES = 5
             cards.forEachIndexed { index, (label, c) -> if (index > 0) RowDivider(); ListRow(c.name, overline = label, strong = false, onClick = { opened = c }) }
             shown.forEachIndexed { index, (label, text) -> if (index > 0 || cards.isNotEmpty()) RowDivider(); FactRow(label, text) }
         }
-        if (entry.notes.isNotBlank()) Section("Notes") { ReadText(entry.notes) }
+        if (entry.notes.isNotBlank() && diaper == null) Section("Notes") { ReadText(entry.notes) }
         if (upcoming && !toBook) Text("Après le ${Dates.display(entry.date.take(10), short = true)}, ce rendez-vous devient une consultation : vous pourrez y joindre le compte rendu et l'ordonnance.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
         if (entry.category == Category.TREATMENT) Section("Prises") {
@@ -549,7 +555,8 @@ private const val RECENT_INTAKES = 5
         // else linked to one (an imported measure) shows its links, to open or remove them. Every record can receive PDFs after
         // the fact; each one opens in the secure viewer, and is removed after a confirmation.
         val linkable = HealthData.isRecord(entry) && relatable(entry)
-        val files = entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
+        // A diaper's photos are in its own card, above.
+        val files = if (diaper != null) emptyList() else entry.attachmentIds.map { id -> ui.snapshot.documents.find { it.id == id }.let { (it?.name ?: "Document") to (it?.size ?: 0L) } }
         // An imported document is its PDF: its only one is not removed, the document itself is deleted instead.
         val removable = !(entry.resource.text("resourceType") == "DocumentReference" && entry.attachmentIds.size <= 1)
         // Board Document: a document is its file, shown first as a page with « Ouvrir » and « Envoyer ».
@@ -562,11 +569,11 @@ private const val RECENT_INTAKES = 5
             }
         }
         val listed = if (asFile) emptyList() else files
-        if (linkable || related.isNotEmpty() || listed.isNotEmpty() || HealthData.isRecord(entry)) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
+        if (linkable || related.isNotEmpty() || listed.isNotEmpty() || HealthData.isRecord(entry) && diaper == null) RelatedSection(entry, related, onOpen = { openedRelated = it.id },
             onUnlink = { vm.unrelate(entry.id, it.id) }, onAddNew = { newRelated = it }, onLinkExisting = { linking = true }, enabled = !ui.busy,
             addable = linkable, files = listed, onOpenFile = { vm.viewDocument(entry.attachmentIds[it], entry.profileId) },
             onRemoveFile = if (removable) { { removing = entry.attachmentIds[it] } } else null,
-            onAttach = if (HealthData.isRecord(entry)) { { pick("attach:${entry.id}") } } else null)
+            onAttach = if (HealthData.isRecord(entry) && diaper == null) { { pick("attach:${entry.id}") } } else null)
         // A record goes in any dossier of its profile, or in a new one; anything else can only leave those it is in.
         val folders = HealthData.dossierChoices(ui.snapshot, entry)
         if (HealthData.isRecord(entry) || folders.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {

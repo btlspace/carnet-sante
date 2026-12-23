@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -102,14 +103,20 @@ internal object BabyPagesData {
     /** « Pipi et selles », « Pipi », « Selles », « Sèche ». */
     fun diaperTitle(d: BabyLog.Diaper): String = when (d.content) { "pee" -> "Pipi"; "stool" -> "Selles"; "both" -> "Pipi et selles"; else -> "Sèche" }
 
-    /** « Jaune moutarde, molles », or for pee alone « Quantité : normale ». */
-    fun diaperLine(d: BabyLog.Diaper): String = if (d.hasStool) {
-        listOf(d.color?.let(BabyUi::colorLabel).orEmpty(), consistency(d.consistency)).filter { it.isNotEmpty() }.joinToString(", ")
-    } else d.pee?.let { "Quantité : ${BabyLog.label(BabyLog.amounts, it).lowercase()}" }.orEmpty()
-
-    private fun consistency(code: String?): String = when (code) {
-        "liquid" -> "liquides"; "soft" -> "molles"; "seedy" -> "grumeleuses"; "pasty" -> "pâteuses"; "formed" -> "moulées"; "hard" -> "dures"; else -> ""
+    /**
+     * The detail lines of a diaper's row, all that its form noted (board Couches, rule 59): the stool's colour, consistency and amount
+     * (« Jaune moutarde, molles, beaucoup »), then the pee: « Pipi : un peu » beside stool, « Quantité : normale » alone. Empty lines are left out.
+     */
+    fun diaperLines(d: BabyLog.Diaper): List<String> {
+        val stool = if (d.hasStool) listOf(d.color?.let(BabyUi::colorLabel).orEmpty(), BabyLog.consistencyAdjective(d.consistency), BabyLog.stoolAmountWords(d.stoolAmount))
+            .filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() } else ""
+        val amount = if (d.hasPee) BabyLog.label(BabyLog.amounts, d.pee).lowercase() else ""
+        val pee = if (amount.isEmpty()) "" else if (d.hasStool) "Pipi : $amount" else "Quantité : $amount"
+        return listOf(stool, pee).filter { it.isNotEmpty() }
     }
+
+    /** The first line of a note, for a row: one line, cut in the middle by the row when too long (rule 30). */
+    fun noteLine(notes: String): String = notes.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
 }
 
 /**
@@ -180,32 +187,39 @@ internal object BabyPagesData {
 }
 
 /**
- * A row of a baby list: the time, the badge, what it was and its details (a colour dot before a stool's colour); a diaper with
- * photos has a picture button at the end that opens the first one ([onPhoto]).
+ * A row of a baby list: the time, the badge, what it was and its details. A diaper's badge is its content disc and its lines say
+ * all that was noted (board Couches, rule 59): the stool with a dot of its colour, the pee, then the start of the note. A diaper
+ * with photos has a picture button at the end that opens the first one ([onPhoto]).
  */
 @Composable private fun BabyEntryRow(entry: Entry, zone: ZoneId, onPhoto: (() -> Unit)? = null, onClick: () -> Unit) {
     val feeding = BabyLog.feeding(entry)
     val diaper = BabyLog.diaper(entry)
     val at = (feeding?.start ?: diaper?.at)?.atZoneSameInstant(zone)?.toLocalTime()
     val title = feeding?.let(BabyPagesData::mealTitle) ?: diaper?.let(BabyPagesData::diaperTitle) ?: entry.title
-    val line = feeding?.let(BabyPagesData::mealLine) ?: diaper?.let(BabyPagesData::diaperLine).orEmpty()
-    val icon = when {
-        feeding == null -> BabyGlyphs.Diaper
-        feeding.breast -> BabyGlyphs.Drop
-        else -> BabyGlyphs.Bottle
-    }
+    val lines = feeding?.let { listOf(BabyPagesData.mealLine(it)).filter(String::isNotEmpty) } ?: diaper?.let(BabyPagesData::diaperLines).orEmpty()
+    val note = if (diaper != null) BabyPagesData.noteLine(entry.notes) else ""
+    val subtle = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(at?.let(Dates::time).orEmpty(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(48.dp))
-        IconBadge(icon, entry.category.tone(), 36.dp)
+        if (diaper != null) DiaperDisc(diaper.content, 36.dp)
+        else IconBadge(when { feeding == null -> BabyGlyphs.Diaper; feeding.breast -> BabyGlyphs.Drop; else -> BabyGlyphs.Bottle }, entry.category.tone(), 36.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            if (line.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                diaper?.color?.takeIf { diaper.hasStool }?.let { c ->
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(BabyUi.swatch(c)))
-                    Spacer(Modifier.width(6.dp))
+            lines.forEachIndexed { i, line ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The colour's dot goes before the stool's line, the first one.
+                    if (i == 0) diaper?.color?.takeIf { diaper.hasStool }?.let { c ->
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(BabyUi.swatch(c)))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = subtle, maxLines = 2)
                 }
-                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+            if (note.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Edit, "Note", Modifier.size(14.dp), tint = subtle)
+                Spacer(Modifier.width(6.dp))
+                MiddleText(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
         }
         onPhoto?.let { open ->

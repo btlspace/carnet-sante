@@ -193,4 +193,42 @@ class ShareSyncTest {
         assertEquals(listOf(90_000L, 150_000L), runs.map { it.first })
         scope.cancel()
     }
+
+    @Test fun flushSendsAWriteAtOnceAndOnlyOnce() = runTest {
+        val (sync, scope) = sync()
+        sync.start()
+        runCurrent()
+        runs.clear()
+        writes.emit("a")
+        runCurrent()
+        advanceTimeBy(2.seconds)
+        // B26: the app goes to the background 2 s after the write: it leaves now, and the debounced run 8 s later does not happen.
+        sync.flush()
+        runCurrent()
+        assertEquals(listOf(2_000L to "a"), runs)
+        advanceTimeBy(20.seconds)
+        runCurrent()
+        assertEquals(listOf(2_000L to "a"), runs)
+        // Nothing written since: a second flush sends nothing.
+        sync.flush()
+        runCurrent()
+        assertEquals(1, runs.size)
+        scope.cancel()
+    }
+
+    @Test fun flushSkipsAProfileAlreadySynced() = runTest {
+        val (sync, scope) = sync()
+        sync.start()
+        runCurrent()
+        runs.clear()
+        writes.emit("o")
+        runCurrent()
+        advanceTimeBy(11.seconds)
+        runCurrent()
+        assertEquals(listOf(10_000L to "o"), runs)
+        sync.flush()
+        runCurrent()
+        assertEquals(1, runs.size)
+        scope.cancel()
+    }
 }

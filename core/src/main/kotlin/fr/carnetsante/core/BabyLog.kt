@@ -256,7 +256,10 @@ object BabyLog {
         return emptyMap()
     }
 
-    /** One line under the title: « Gauche 10 min, droit 8 min », « 120 mL », « Pipi et selles · beige, molles ». */
+    /**
+     * One line under the title, everything the form noted (rule 59): « Gauche 10 min, droit 8 min », « 120 mL », « Pipi · beaucoup »,
+     * « Pipi et selles · jaune moutarde, molles, beaucoup · pipi : un peu ».
+     */
     fun summary(entry: Entry): String {
         feeding(entry)?.let { f ->
             return if (f.breast) {
@@ -266,13 +269,17 @@ object BabyLog {
         }
         diaper(entry)?.let { d ->
             val what = when (d.content) { "pee" -> "Pipi"; "stool" -> "Selles"; "both" -> "Pipi et selles"; else -> "Sèche" }
-            val stool = listOf(label(colors, d.color).lowercase(), consistencyAdjective(d.consistency)).filter { it.isNotEmpty() }
-            val pee = if (d.content == "pee") label(amounts, d.pee).lowercase() else ""
-            return listOf(what, (stool + listOf(pee).filter { it.isNotEmpty() }).joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" · ")
+            val stool = if (d.hasStool) listOf(label(colors, d.color).lowercase(), consistencyAdjective(d.consistency), stoolAmountWords(d.stoolAmount))
+                .filter { it.isNotEmpty() }.joinToString(", ") else ""
+            val pee = label(amounts, d.pee).lowercase().takeIf { d.hasPee && it.isNotEmpty() }?.let { if (d.hasStool) "pipi : $it" else it }.orEmpty()
+            return listOf(what, stool, pee).filter { it.isNotEmpty() }.joinToString(" · ")
         }
         return ""
     }
-    private fun consistencyAdjective(code: String?): String = when (code) {
+    /** A stool's amount after its colour and consistency: « un peu », « quantité normale » (a bare « normale » would read as its look), « beaucoup ». */
+    fun stoolAmountWords(code: String?): String = when (code) { "little" -> "un peu"; "normal" -> "quantité normale"; "lot" -> "beaucoup"; else -> "" }
+    /** « liquides », « molles »…: a consistency after the stool's colour. */
+    fun consistencyAdjective(code: String?): String = when (code) {
         "liquid" -> "liquides"; "soft" -> "molles"; "seedy" -> "grumeleuses"; "pasty" -> "pâteuses"; "formed" -> "moulées"; "hard" -> "dures"; else -> ""
     }
 

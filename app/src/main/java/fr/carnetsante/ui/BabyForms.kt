@@ -460,8 +460,8 @@ private fun startOf(prior: Entry?, presetStart: String?): Pair<Boolean, LocalDat
         WhenTiles(now, at, onNow = { now = true; at = LocalDateTime.now().withSecond(0).withNano(0); error = "" }, onEarlier = { now = false; at = it; error = "" },
             what = "Cette couche")
         // Rule 40: the content is enough; quantity, colour, consistency, photos and note are folded under « Plus de détails ».
-        MoreDetails("Quantité, couleur et consistance des selles, photos, note",
-            initiallyOpen = prior != null && (start.keys.any { it != BabyLog.CONTENT && it != BabyLog.SEEN } || prior.notes.isNotBlank() || existing.isNotEmpty())) {
+        // A saved diaper opens its form unfolded (board SaisieCoucheDetails): its page's pencil and « Ajouter des détails » lead there.
+        MoreDetails("Quantité, couleur et consistance des selles, photos, note", initiallyOpen = prior != null) {
             if (hasPee) {
                 FormPart("Pipi")
                 FormLabel("Quantité", optional = true)

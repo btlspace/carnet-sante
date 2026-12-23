@@ -33,7 +33,7 @@ import fr.carnetsante.core.Entry
 @Composable fun RecordHero(
     entry: Entry, title: String, practitioner: String, onPractitioner: (() -> Unit)?, pdfs: Int, links: Int, results: Int, abnormal: Int,
     kind: String = entry.category.addLabel, action: (@Composable () -> Unit)? = null, dateText: String = Dates.display(entry.date, short = true),
-    dashed: Boolean = false, tag: String? = null,
+    dashed: Boolean = false, tag: String? = null, badge: (@Composable () -> Unit)? = null,
 ) {
     val tone = entry.category.tone()
     // Rule 44: what is still to do (an appointment to book) wears a paler band with a dashed outline and an empty badge, never the full band of what is done.
@@ -47,7 +47,7 @@ import fr.carnetsante.core.Entry
     } else Modifier)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (dashed) DashedBadge(entry.category.icon, outline) else CategoryBadge(entry.category, 40.dp)
+                if (badge != null) badge() else if (dashed) DashedBadge(entry.category.icon, outline) else CategoryBadge(entry.category, 40.dp)
                 Text(kind, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tone.content, modifier = Modifier.weight(1f))
                 // Board Antecedent: a current condition says so at the top right of its band.
                 if (tag != null) StatusTag(tag, TagTone.ACTIVE)
