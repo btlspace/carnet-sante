@@ -326,10 +326,24 @@ object ShareLocal {
         val extra = mine.filterKeys { it !in theirs && it.toString() !in known }
         if (extra.isEmpty()) return joined
         val adopted = runCatching { ShareRows.into(joined.state, profileId, theirs + extra).validate() }.getOrNull()
-            ?: extra.entries.fold(joined.state to theirs) { (state, rows), row ->
-                val next = rows + (row.key to row.value)
-                runCatching { ShareRows.into(state, profileId, next).validate() }.getOrNull()?.let { it to next } ?: (state to rows)
-            }.first
+            ?: run {
+                // One by one, in passes: a record refused before its document (or a dossier before its records) is tried again once
+                // they are in; it stops when a pass adopts nothing more.
+                var state = joined.state
+                var rows = theirs
+                var left = extra.entries.toList()
+                while (left.isNotEmpty()) {
+                    val refused = left.filter { row ->
+                        val next = rows + (row.key to row.value)
+                        val ok = runCatching { ShareRows.into(state, profileId, next).validate() }.getOrNull()
+                        if (ok != null) { state = ok; rows = next }
+                        ok == null
+                    }
+                    if (refused.size == left.size) break
+                    left = refused
+                }
+                state
+            }
         if (adopted === joined.state) return joined
         return joined.copy(state = adopted, meta = ShareDiff.record(joined.state, adopted, joined.meta, clock))
     }
