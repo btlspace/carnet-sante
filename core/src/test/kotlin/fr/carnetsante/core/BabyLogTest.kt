@@ -71,6 +71,17 @@ class BabyLogTest {
         assertFailsWith<IllegalArgumentException> { diaper("2026-12-15T12:10+01:00", mapOf("content" to "stool", "color" to "violet")) }
     }
 
+    @Test fun aDiaperSummarySaysAllThatWasNoted() {
+        // Rule 59: the stool's amount and the pee beside stool are read too, in the Historique and in the search.
+        val full = diaper("2026-12-13T21:05+01:00", mapOf("content" to "both", "pee" to "little", "color" to "mustard", "consistency" to "soft", "stoolAmount" to "lot"))
+        assertEquals("Pipi et selles · jaune moutarde, molles, beaucoup · pipi : un peu", Clinical.summary(full))
+        val normal = diaper("2026-12-13T15:42+01:00", mapOf("content" to "stool", "stoolAmount" to "normal"))
+        assertEquals("Selles · quantité normale", Clinical.summary(normal))
+        assertEquals("Sèche", Clinical.summary(diaper("2026-12-13T04:15+01:00", mapOf("content" to "dry"))))
+        assertTrue("beaucoup" in Clinical.searchText(full))
+        assertTrue("jaune moutarde" in Clinical.searchText(full))
+    }
+
     @Test fun paleStoolRaisesAnAlertUntilSeen() {
         val pale = diaper("2026-12-15T14:20+01:00", mapOf("content" to "stool", "color" to "beige"))
         val normal = diaper("2026-12-15T16:00+01:00", mapOf("content" to "stool", "color" to "mustard"))
