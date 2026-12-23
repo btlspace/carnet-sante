@@ -126,8 +126,8 @@ object Fhir {
                 r = JsonObject(r + ("presentedForm" to JsonArray(forms)))
             }
             val patient = owners.getValue(key).singleOrNull() ?: linkOwners[key]?.singleOrNull() ?: if (patients.size == 1) patients.keys.single() else ""
-            // A dossier (List) naming no patient of a file of several is left out, the rest imported (review B29): it lists
-            // nothing of anyone's, or records of several, and has no profile to go to.
+            // A dossier (List) naming no patient of a file of several, nor listing any patient's record, is left out with a
+            // warning and the rest imported (review B29): it has no profile to go to.
             if (patient.isEmpty() && r.text("resourceType") == "List") {
                 warnings += "Dossier « ${r.text("title").ifBlank { key }} » sans patient : non importé."
                 return@mapNotNull null
