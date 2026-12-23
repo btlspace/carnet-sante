@@ -1390,7 +1390,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             else -> throw IllegalArgumentException("${failed.size} profils restent en pause (${who.joinToString(", ")}) : ${shareError(failed.values.last())}")
         }
     }
-    }
     fun healthRequestLaunched() { mutableHealthRequest.value = null }
     /** The permission screen has been answered: exchange right away when the vault is open and linked. */
     fun healthPermissionsAnswered() {
