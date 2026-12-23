@@ -209,9 +209,27 @@ class ShareWebDavTest {
                     } + "</d:multistatus>"
                     MockResponse(code = 207, body = xml)
                 }
+                "DELETE" -> when {
+                    path in files -> { files.remove(path); MockResponse(code = 204) }
+                    path in folders -> { folders.removeAll { it.startsWith(path) }; files.keys.removeAll { it.startsWith(path) }; MockResponse(code = 204) }
+                    else -> MockResponse(code = 404)
+                }
                 else -> MockResponse(code = 405)
             }
         }
+    }
+
+    @Test fun deleteRemovesAFileOrAFolderAndIgnoresAMissingOne() {
+        val store = MemoryDav()
+        server.dispatcher = store
+        val dav = ShareWebDav(ShareTarget("webdav", base, "sam", "mot-de-passe"), space)
+        dav.put("paquets/$device/000000000001", byteArrayOf(1), overwrite = false)
+        dav.put("instantane", byteArrayOf(2), overwrite = true)
+        dav.delete("instantane")
+        assertNull(dav.get("instantane"))
+        dav.delete("paquets/")
+        assertEquals(emptyList<String>(), dav.list(""))
+        dav.delete("paquets/")   // already gone: 404, not an error
     }
 
     @Test fun engineRoundTripOverWebDav() {
@@ -233,7 +251,8 @@ class ShareWebDavTest {
         metaA = ShareDiff.record(stateA, next, metaA, clockA); stateA = next
         metaA = engineA.push(metaA, stateA) { pdf }
         assertTrue(metaA.pending.isEmpty())
-        assertTrue(store.files.keys.any { it.startsWith("${rootPath}paquets/aaaaaaaaaaaaaaaa/") })
+        assertTrue("${rootPath}journal-aaaaaaaaaaaaaaaa" in store.files)
+        assertTrue(store.folders.none { it.startsWith(rootPath) && it != rootPath })   // format 2: no folder in the space
 
         // Phone B joins from the same store and gets the record and the PDF.
         val clockB = ShareClock("bbbbbbbbbbbbbbbb", now = { time++ })
@@ -303,7 +322,7 @@ class ShareWebDavTest {
         metaA = ShareDiff.record(stateA, next, metaA, clockA); stateA = next
         metaA = engineA.push(metaA, stateA) { pdf }
         assertTrue(metaA.pending.isEmpty())
-        assertTrue(store.files.keys.any { it.startsWith("${folder}esp1/paquets/aaaaaaaaaaaaaaaa/") })
+        assertTrue("${folder}esp1/journal-aaaaaaaaaaaaaaaa" in store.files)
 
         // Phone B joins with the public link of the invitation only, and gets the record and the PDF.
         val clockB = ShareClock("bbbbbbbbbbbbbbbb", now = { time++ })

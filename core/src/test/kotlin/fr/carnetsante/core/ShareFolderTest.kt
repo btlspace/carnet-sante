@@ -115,6 +115,26 @@ class ShareFolderTest {
 
     private fun leftovers(t: MemoryTree = tree) = t.nodes.keys.filter { '(' in it || ShareFolder.TEMP_PREFIX in it }
 
+    @Test fun aCutReplaceKeepsTheOldFile() {
+        val t = transport()
+        t.put("journal-0123456789abcdef", byteArrayOf(1), overwrite = true)
+        t.put("journal-0123456789abcdef", byteArrayOf(2), overwrite = true)   // a normal replace: the old copy goes
+        assertContentEquals(byteArrayOf(2), t.get("journal-0123456789abcdef"))
+        assertTrue(tree.nodes.keys.none { ShareFolder.OLD_PREFIX in it })
+        // The new file cannot take the name: the old one is never lost.
+        tree.beforeRename = { to -> if (to == "journal-0123456789abcdef") throw IOException("coupé") }
+        assertFailsWith<IOException> { t.put("journal-0123456789abcdef", byteArrayOf(3), overwrite = true) }
+        assertContentEquals(byteArrayOf(2), t.get("journal-0123456789abcdef"))
+        tree.beforeRename = null
+        assertContentEquals(byteArrayOf(2), t.get("journal-0123456789abcdef"))
+        assertTrue(tree.nodes.keys.none { ShareFolder.OLD_PREFIX in it })   // given its name back
+        // Cut after setting aside (the app stopped): the listing gives the file its name back.
+        val (dir, _) = ShareFolder.locate(space, "")
+        tree.rename(dir, "journal-0123456789abcdef", ShareFolder.OLD_PREFIX + "journal-0123456789abcdef")
+        assertEquals(listOf("journal-0123456789abcdef"), t.list(""))
+        assertContentEquals(byteArrayOf(2), tree.read(dir, "journal-0123456789abcdef"))
+    }
+
     // --- The transport over one tree ---
 
     @Test fun conflictCopiesAndTempsAreIgnored() {
@@ -338,9 +358,11 @@ class ShareFolderTest {
         val (a, b, runners) = pair()
         val (ra, rb) = runners
         b.add("e1"); rb.sync("a")
+        copy(treeB, treeA)
+        assertEquals("", ra.sync("a").error)
         b.add("e2"); rb.sync("a")
-        val second = Regex(".*/paquets/[0-9a-f]{16}/000000000002")
-        copy(treeB, treeA, change = { path, bytes -> if (second.matches(path)) bytes.copyOf(bytes.size / 2) else bytes })
+        val journal = Regex(".*/journal-" + b.shares.getValue("a").meta.device)
+        copy(treeB, treeA, change = { path, bytes -> if (journal.matches(path)) bytes.copyOf(bytes.size / 2) else bytes })
         val status = ra.sync("a")
         assertEquals("", status.error)
         assertEquals(1, status.unreadable)
@@ -356,7 +378,7 @@ class ShareFolderTest {
         val (a, b, runners) = pair()
         val (ra, rb) = runners
         b.addWithPdf("e1"); assertEquals("", rb.sync("a").error)
-        copy(treeB, treeA, only = { "/pieces/${d2.sha256}" !in it })
+        copy(treeB, treeA, only = { "/documents-" !in it })
         val state = a.state
         val meta = a.shares.getValue("a").meta
         assertEquals("Pièce jointe absente du stockage.", ra.sync("a").error)
@@ -377,13 +399,13 @@ class ShareFolderTest {
         b.updateShare("a") { it.copy(status = it.status.copy(lastCheckpoint = old)) }
         assertEquals("", ra.sync("a").error); assertEquals("", rb.sync("a").error)
         val space = a.shares.getValue("a").meta.space
-        assertFalse(treeA.files().getValue("$space/instantane").contentEquals(treeB.files().getValue("$space/instantane")))
+        assertFalse(treeA.files().getValue("$space/archive").contentEquals(treeB.files().getValue("$space/archive")))
 
         // The sync app keeps A's checkpoint and B's as a conflict copy, with both phones' packets.
         val treeC = MemoryTree().also { trees["content://c/tree/carnet"] = it }
         copy(treeB, treeC)
-        treeC.file("$space/instantane.sync-conflict-20261216-101010-ABCDEFG", treeB.files().getValue("$space/instantane"))
-        treeC.file("$space/instantane (1)", "illisible".toByteArray())
+        treeC.file("$space/archive.sync-conflict-20261216-101010-ABCDEFG", treeB.files().getValue("$space/archive"))
+        treeC.file("$space/archive (1)", "illisible".toByteArray())
         copy(treeA, treeC)
         val c = MemoryVault(Snapshot(profiles = listOf(Profile("y", "Autre"))))
         runner(c).join(a.shares.getValue("a").invite("Sam"), "Tablette", ShareFolder.target("content://c/tree/carnet"))

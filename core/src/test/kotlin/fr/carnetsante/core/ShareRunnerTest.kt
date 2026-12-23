@@ -51,10 +51,11 @@ class HookTransport : MemoryTransport() {
     var beforePut: ((String) -> Unit)? = null
     var beforeList: ((String) -> Unit)? = null
     var failGet: ((String) -> Exception?)? = null
+    var beforeGet: ((String) -> Unit)? = null
 
     override fun put(path: String, bytes: ByteArray, overwrite: Boolean) { beforePut?.invoke(path); super.put(path, bytes, overwrite) }
     override fun list(prefix: String): List<String> { beforeList?.invoke(prefix); return super.list(prefix) }
-    override fun get(path: String): ByteArray? { failGet?.invoke(path)?.let { throw it }; return super.get(path) }
+    override fun get(path: String): ByteArray? { failGet?.invoke(path)?.let { throw it }; beforeGet?.invoke(path); return super.get(path) }
 }
 
 class ShareRunnerTest {
@@ -220,7 +221,7 @@ class ShareRunnerTest {
         ra.create("a", own, "Téléphone de Léa")
         a.add("e1")
         var once = true
-        store.beforePut = { path -> if (path.startsWith("paquets/") && once) { once = false; a.add("e2") } }
+        store.beforePut = { path -> if (path.startsWith("journal-") && once) { once = false; a.add("e2") } }
         assertEquals("", ra.sync("a").error)
         val meta = a.shares.getValue("a").meta
         assertTrue(meta.pending.isNotEmpty())
@@ -234,7 +235,8 @@ class ShareRunnerTest {
         val (ra, rb) = runners
         b.add("e1"); rb.sync("a")
         var once = true
-        store.beforeList = { prefix -> if (prefix == "paquets/" && once) { once = false; a.add("e2") } }
+        val journalB = "journal-" + b.shares.getValue("a").meta.device
+        store.beforeGet = { path -> if (path == journalB && once) { once = false; a.add("e2") } }
         assertEquals("", ra.sync("a").error)
         assertEquals(setOf("e0", "e1", "e2"), a.state.entries.map { it.id }.toSet())
         val pending = a.shares.getValue("a").meta.pending
@@ -247,13 +249,14 @@ class ShareRunnerTest {
         val (ra, rb) = runners
         b.add("e1"); rb.sync("a")
         var n = 0
-        store.beforeList = { prefix -> if (prefix == "paquets/") a.add("x${n++}") }
+        val journalB = "journal-" + b.shares.getValue("a").meta.device
+        store.beforeGet = { path -> if (path == journalB) a.add("x${n++}") }
         val status = ra.sync("a")
         assertEquals("Le carnet a changé pendant la synchronisation, nouvel essai plus tard.", status.error)
         assertEquals(3, n)
         assertEquals(status, a.shares.getValue("a").status)
         assertFalse(a.state.entries.any { it.id == "e1" })
-        store.beforeList = null
+        store.beforeGet = null
         assertEquals("", ra.sync("a").error)
         assertTrue(a.state.entries.any { it.id == "e1" })
     }
@@ -265,7 +268,8 @@ class ShareRunnerTest {
         b.add("e1"); rb.sync("a")
         val state = a.state
         val before = a.shares.getValue("a")
-        store.failGet = { path -> if (path.startsWith("paquets/")) IOException("Réseau indisponible.") else null }
+        val journalB = "journal-" + b.shares.getValue("a").meta.device
+        store.failGet = { path -> if (path == journalB) IOException("Réseau indisponible.") else null }
         val status = ra.sync("a")
         assertEquals("Réseau indisponible.", status.error)
         assertSame(state, a.state)
@@ -285,6 +289,7 @@ class ShareRunnerTest {
         val (ra, rb) = runners
         ra.sync("a")
         b.add("e1"); rb.sync("a")
+        val journalB = "journal-" + b.shares.getValue("a").meta.device
         val cases = mapOf<Exception, String>(
             java.net.UnknownHostException("Unable to resolve host \"nc.example\"") to "Serveur introuvable. Vérifiez l'adresse et la connexion.",
             java.net.ConnectException("Failed to connect to nc.example") to "Connexion impossible au stockage.",
@@ -297,14 +302,14 @@ class ShareRunnerTest {
             IllegalArgumentException("Illegal base64 character 3f") to "La synchronisation a échoué.",
         )
         for ((thrown, french) in cases) {
-            store.failGet = { path -> if (path.startsWith("paquets/")) thrown else null }
+            store.failGet = { path -> if (path == journalB) thrown else null }
             assertEquals(french, ra.sync("a").error, thrown.toString())
             assertEquals(french, a.shares.getValue("a").status.error)
         }
-        store.failGet = { path -> if (path.startsWith("paquets/")) IllegalStateException("Le dossier du partage est introuvable.") else null }
+        store.failGet = { path -> if (path == journalB) IllegalStateException("Le dossier du partage est introuvable.") else null }
         assertEquals("Le dossier du partage est introuvable.", ra.sync("a").error)
         for (own in listOf("Partage illisible.", "Réponse du stockage illisible.", "Horloge invalide.", "Profil introuvable.", "Nextcloud a répondu 500.")) {
-            store.failGet = { path -> if (path.startsWith("paquets/")) IOException(own) else null }
+            store.failGet = { path -> if (path == journalB) IOException(own) else null }
             assertEquals(own, ra.sync("a").error)
         }
         store.failGet = null
@@ -348,7 +353,7 @@ class ShareRunnerTest {
         assertFalse(a.shares.getValue("a").status.namePublished)
         ra.sync("a")
         assertTrue(a.shares.getValue("a").status.namePublished)
-        assertEquals("Téléphone de Sam", ShareLocal.openName(a.shares.getValue("a").keyBytes(), a.shares.getValue("a").meta.space, devA, store.files.getValue("appareils/$devA")))
+        assertEquals("Téléphone de Sam", ShareCrypto.openJournal(a.shares.getValue("a").keyBytes(), a.shares.getValue("a").meta.space, devA, store.files.getValue("journal-$devA")).name)
         // Phone B already knew A under its old name: the new one reaches it at its next sync.
         rb.sync("a")
         assertEquals("", b.shares.getValue("a").status.error)
@@ -380,7 +385,7 @@ class ShareRunnerTest {
         assertEquals("esp1", share.meta.space)
         assertEquals(share, a.shares.getValue("a"))
         assertEquals(owner to "esp1", targets.last())
-        assertEquals("esp1", ShareCrypto.openCheckpoint(share.keyBytes(), "esp1", store.files.getValue("instantane")).space)
+        assertEquals("esp1", ShareCrypto.openArchive(share.keyBytes(), "esp1", store.files.getValue("archive")).space)
         assertEquals(32, share.keyBytes().size)
         assertEquals(mapOf(share.meta.device to "Téléphone de Léa"), share.meta.devices)
         assertTrue(share.status.namePublished)
@@ -435,20 +440,20 @@ class ShareRunnerTest {
         ra.create("a", own, "Téléphone de Léa")
         val eightDays = System.currentTimeMillis() - 8 * 86_400_000L
         a.updateShare("a") { it.copy(status = it.status.copy(lastCheckpoint = eightDays)) }
-        val before = store.files.getValue("instantane")
+        val before = store.files.getValue("archive")
         a.add("e1")
         val status = ra.sync("a")
         assertEquals("", status.error)
-        assertFalse(before.contentEquals(store.files.getValue("instantane")))
+        assertFalse(before.contentEquals(store.files.getValue("archive")))
         assertEquals(1, status.checkpointPacket)
         assertTrue(status.lastCheckpoint > eightDays)
         assertEquals(status, a.shares.getValue("a").status)
-        val checkpoint = ShareCrypto.openCheckpoint(a.shares.getValue("a").keyBytes(), a.shares.getValue("a").meta.space, store.files.getValue("instantane"))
+        val checkpoint = ShareCrypto.openArchive(a.shares.getValue("a").keyBytes(), a.shares.getValue("a").meta.space, store.files.getValue("archive"))
         assertTrue(checkpoint.rows.keys.any { it == "${RowKind.ENTRY.name}/e1" })
 
-        val again = store.files.getValue("instantane")
+        val again = store.files.getValue("archive")
         a.add("e2"); ra.sync("a")   // one packet since, but the checkpoint is fresh
-        assertContentEquals(again, store.files.getValue("instantane"))
+        assertContentEquals(again, store.files.getValue("archive"))
     }
 
     // B4: a packet missing while later ones of the same phone are there is a gap, not the end: told, then read once it comes back.
@@ -457,14 +462,17 @@ class ShareRunnerTest {
         val (ra, rb) = runners
         b.add("e1"); rb.sync("a"); b.add("e2"); rb.sync("a"); b.add("e3"); rb.sync("a")
         val devB = b.shares.getValue("a").meta.device
-        val second = "paquets/$devB/000000000002"
-        val kept = store.files.remove(second)!!
+        val shareB = b.shares.getValue("a")
+        val path = "journal-$devB"
+        val kept = store.files.getValue(path)
+        val journal = ShareCrypto.openJournal(shareB.keyBytes(), shareB.meta.space, devB, kept)
+        store.files[path] = ShareCrypto.sealJournal(shareB.keyBytes(), journal.copy(packets = journal.packets.filter { it.number != 2L }))
         val status = ra.sync("a")
         assertEquals("", status.error)
         assertEquals(1, status.unreadable)
         assertEquals(setOf("e0", "e1"), a.state.entries.map { it.id }.toSet())
         assertEquals(1L, a.shares.getValue("a").meta.applied[devB])
-        store.files[second] = kept
+        store.files[path] = kept
         assertEquals(0, ra.sync("a").unreadable)
         assertEquals(setOf("e0", "e1", "e2", "e3"), a.state.entries.map { it.id }.toSet())
         // The last packet of a phone is not a gap: nothing after it.
@@ -476,21 +484,22 @@ class ShareRunnerTest {
         val a = vaultA(); val b = vaultB()
         val shareA = runner(a).create("a", own, "Téléphone de Léa")
         var writes = 0
-        store.beforePut = { path -> if (path.startsWith("appareils/") && writes++ == 0) b.write { it.copy(profiles = it.profiles + Profile("y", "Autre")) } }
+        store.beforeGet = { path -> if (path == "journal-${shareA.meta.device}" && writes++ == 0) b.write { it.copy(profiles = it.profiles + Profile("y", "Autre")) } }
         store.reads.clear()
         runner(b).join(ShareInvite.decode(shareA.invite("Sam").encode()), "Téléphone de Sam", ownB)
         assertEquals(2, writes)   // the first commit failed on the local write: a second attempt
-        assertEquals(listOf("pieces/${d1.sha256}"), store.reads.filter { it.startsWith("pieces/") })
+        assertEquals(listOf("documents-${shareA.meta.device}-1"), store.reads.filter { it.startsWith("documents-") || it.startsWith("pieces/") })
         assertContentEquals(pdf1, b.pdfs.getValue(d1.sha256))
         assertTrue(b.staged.isEmpty())
-        assertEquals(setOf(d1.sha256), b.shares.getValue("a").status.checkedPieces)
+        assertEquals(setOf(d1.sha256), b.shares.getValue("a").status.packedPieces)
     }
 
     // B16: the pieces known whole on the store are not downloaded again at each checkpoint, even by a new runner.
     @Test fun checkpointDoesNotDownloadKnownPiecesAgain() {
         val a = vaultA()
         runner(a).create("a", own, "Téléphone de Léa")
-        assertEquals(setOf(d1.sha256), a.shares.getValue("a").status.checkedPieces)
+        assertEquals(setOf(d1.sha256), a.shares.getValue("a").status.packedPieces)
+        val pack = "documents-${a.shares.getValue("a").meta.device}-1"
         val eightDays = System.currentTimeMillis() - 8 * 86_400_000L
         a.updateShare("a") { it.copy(status = it.status.copy(lastCheckpoint = eightDays)) }
         a.add("e1")
@@ -498,16 +507,16 @@ class ShareRunnerTest {
         val status = runner(a).sync("a")
         assertEquals("", status.error)
         assertTrue(status.lastCheckpoint > eightDays)
-        assertEquals(emptyList(), store.reads.filter { it.startsWith("pieces/") })
-        // A known piece gone from the store is uploaded again at the next checkpoint.
-        store.files.remove("pieces/${d1.sha256}")
+        assertEquals(emptyList(), store.reads.filter { it.startsWith("documents-") || it.startsWith("pieces/") })
+        // A documents file gone from the store is packed again at the next checkpoint.
+        store.files.remove(pack)
         a.updateShare("a") { it.copy(status = it.status.copy(lastCheckpoint = eightDays)) }
         a.add("e2")
         assertEquals("", runner(a).sync("a").error)
-        assertTrue("pieces/${d1.sha256}" in store.files)
+        assertTrue(pack in store.files)
         // A removed PDF leaves the list.
         a.write { it.copy(entries = it.entries.map { e -> e.copy(attachmentIds = emptyList()) }, documents = emptyList()) }
-        assertEquals(emptySet(), runner(a).sync("a").checkedPieces)
+        assertEquals(emptySet(), runner(a).sync("a").packedPieces)
     }
 
     // B15: renaming (or leaving) does not wait for the end of a slow sync: it stops before its next request, without an error.
@@ -517,7 +526,8 @@ class ShareRunnerTest {
         val before = ra.sync("a")
         val inList = java.util.concurrent.CountDownLatch(1)
         val release = java.util.concurrent.CountDownLatch(1)
-        store.beforeList = { prefix -> if (prefix == "appareils/") { inList.countDown(); release.await() } }
+        var first = true
+        store.beforeList = { prefix -> if (prefix == "" && first) { first = false; inList.countDown(); release.await() } }
         var result: ShareStatus? = null
         val sync = Thread { result = ra.sync("a") }.apply { start() }
         assertTrue(inList.await(5, java.util.concurrent.TimeUnit.SECONDS))
@@ -583,9 +593,9 @@ class ShareRunnerTest {
         assertEquals(second, after.target)
         assertEquals("", after.status.error)
         assertEquals(before.meta, after.meta); assertEquals(before.key, after.key)
-        // The pieces checked on the old store are checked again on the new one.
-        assertEquals(setOf(d1.sha256), before.status.checkedPieces)
-        assertEquals(before.status.copy(error = "", checkedPieces = emptySet()), after.status)
+        // The pieces packed on the old store are packed again on the new one where missing.
+        assertEquals(setOf(d1.sha256), before.status.packedPieces)
+        assertEquals(before.status.copy(error = "", packedPieces = emptySet()), after.status)
 
         assertFailsWith<IllegalArgumentException> { ra.retarget("a", own) }   // another transport
         assertFailsWith<IllegalArgumentException> { ra.retarget("a", second.copy(access = ShareAccess.LINK)) }

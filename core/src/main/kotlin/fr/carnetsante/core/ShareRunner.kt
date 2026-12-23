@@ -27,7 +27,7 @@ class ShareRunner(
 ) {
     companion object {
         private const val ATTEMPTS = 3
-        private const val NAMES = "appareils/"
+        private const val NAMES = ShareEngine.NAMES
         private const val CHANGED = "Le carnet a changé pendant la synchronisation, nouvel essai plus tard."
         private const val FAILED = "La synchronisation a échoué."
         private const val NOT_SHARED = "Ce profil n'est pas partagé."
@@ -48,7 +48,6 @@ class ShareRunner(
         private const val OTHER_STORAGE = "Choisissez un stockage du même type que celui du partage."
         private const val FOLDER_GONE = "Le dossier du partage est introuvable sur le stockage : il a peut-être été supprimé ou déplacé. " +
             "Rien n'a été envoyé et votre carnet est intact. Vérifiez le stockage, ou quittez puis partagez à nouveau ce profil."
-        private const val CHECKPOINT = "instantane"
         private val DEVICE_ID = Regex("[0-9a-f]{16}")
 
         /** Function words and accents that mark a message written by this app (French); library messages are English. */
@@ -92,6 +91,7 @@ class ShareRunner(
         override fun get(path: String): ByteArray? { check(); return transport.get(path) }
         override fun list(prefix: String): List<String> { check(); return transport.list(prefix) }
         override fun serverClock(): ServerClock? = transport.serverClock()
+        override fun delete(path: String) { check(); transport.delete(path) }
     }
 
     /** Syncs every shared profile in turn; each one's failure (an unreadable share, a network error) is only its own status. */
@@ -133,7 +133,7 @@ class ShareRunner(
         require(target.access == ShareAccess.OWN || target.access == ShareAccess.OWNER) { NOT_CREATOR }
         val key = Crypto.randomKey()
         val device = newDevice()
-        val name = ShareLocal.sealName(key, space, device, deviceName)
+        ShareLocal.sealName(key, space, device, deviceName)   // checks the length
         val transport = transportFor(target, space)
         val engine = ShareEngine(transport, key)
         // One answer of the store first: the first stamps of the space are already on its time (a phone set ahead would otherwise
@@ -146,9 +146,8 @@ class ShareRunner(
             require(state.profiles.any { it.id == profileId }) { NO_PROFILE }
             require(vault.view(profileId) == null) { ALREADY_SHARED }
             val clock = ShareLocal.clock(device, null, offset, now)
-            val meta = engine.start(state, profileId, device, clock, space) { vault.readDocument(it) }.copy(devices = mapOf(device to deviceName))
-            transport.put(NAMES + device, name, overwrite = true)
-            val share = ShareState(meta, encodeKey(key), target, learnt.copy(lastCheckpoint = now(), namePublished = true, checkedPieces = engine.checked.toSet()))
+            val meta = engine.start(state, profileId, device, clock, space, deviceName) { vault.readDocument(it) }
+            val share = ShareState(meta, encodeKey(key), target, learnt.copy(lastCheckpoint = now(), namePublished = true, packedPieces = engine.checked.toSet()))
             if (vault.commit(state, null, state, emptyMap(), share)) return share
         }
         throw IllegalStateException(CHANGED)
@@ -169,10 +168,10 @@ class ShareRunner(
         require(vault.snapshot().profiles.none { it.id == invite.profileId }) { ALREADY_HERE }
         val key = Base64.getUrlDecoder().decode(invite.key)
         val device = newDevice()
-        val name = ShareLocal.sealName(key, invite.space, device, deviceName)
+        ShareLocal.sealName(key, invite.space, device, deviceName)   // checks the length
         val transport = transportFor(target, invite.space)
-        // `create` always writes a checkpoint: without one this is not the share's store, or not yet.
-        require(transport.get(CHECKPOINT) != null) { NOTHING_THERE }
+        // `create` always writes an archive (format 1: a checkpoint): without one this is not the share's store, or not yet.
+        require(hasState(transport)) { NOTHING_THERE }
         val engine = ShareEngine(transport, key)
         val learnt = ShareLocal.learnClock(ShareStatus(), transport.serverClock(), now())
         val offset = ShareLocal.clockOffset(learnt, now())
@@ -182,12 +181,18 @@ class ShareRunner(
             val clock = ShareLocal.clock(device, null, offset, now)
             // Each PDF is set aside as soon as it is read: never all in memory, and not downloaded again when a local write forces a retry.
             val pulled = engine.join(state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
-            val meta = pulled.result.meta.let { it.copy(devices = it.devices + (device to deviceName)) }
-            transport.put(NAMES + device, name, overwrite = true)
-            val status = learnt.copy(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = true,
-                clockAhead = clockAhead(meta, offset), checkedPieces = engine.checked.toSet())
+            val meta = pulled.result.meta.let { it.copy(devices = it.devices + legacyNames(transport, key, it) + engine.names + (device to deviceName)) }
+            // The journal is written once the join is stored (never one for a phone that did not join); failing, the first sync writes it.
+            val status = learnt.copy(lastCheckpoint = now(), unreadable = pulled.unreadable.size, namePublished = false,
+                clockAhead = clockAhead(meta, offset), packedPieces = engine.checked.toSet())
             val share = ShareState(meta, encodeKey(key), target, status)
-            if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) { changed(invite.profileId); return share }
+            if (vault.commit(state, null, pulled.result.state, pulled.pieces, share)) {
+                changed(invite.profileId)
+                val published = runCatching { engine.publish(meta) }.isSuccess
+                if (!published) return share
+                vault.updateShare(invite.profileId) { it.copy(status = it.status.copy(namePublished = true)) }
+                return vault.view(invite.profileId)?.share ?: share.copy(status = status.copy(namePublished = true))
+            }
         }
         throw IllegalStateException(CHANGED)
     }
@@ -211,9 +216,9 @@ class ShareRunner(
         val share = view(profileId).share
         val current = share.target
         require(target.access == ShareAccess.OWN && target.transport == current.transport) { OTHER_STORAGE }
-        require(transportFor(target, share.meta.space).get(CHECKPOINT) != null) { NOTHING_THERE }
-        // The pieces checked on the old store say nothing of the new one: the next checkpoint checks them all again.
-        vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "", checkedPieces = emptySet())) }
+        require(hasState(transportFor(target, share.meta.space))) { NOTHING_THERE }
+        // The pieces packed on the old store say nothing of the new one: the next checkpoint packs them again where missing.
+        vault.updateShare(profileId) { it.copy(target = target, status = it.status.copy(error = "", checkedPieces = emptySet(), packedPieces = emptySet())) }
     }
 
     /** Leaves the share of [profileId]: only the local share is forgotten, the profile stays and nothing goes to the store. */
@@ -223,23 +228,26 @@ class ShareRunner(
         val first = view(profileId)
         val key = first.share.keyBytes()
         val transport = interruptible(transportFor(first.share.target, first.share.meta.space))
-        val engine = ShareEngine(transport, key, first.share.status.checkedPieces)
+        val engine = ShareEngine(transport, key, first.share.status.packedPieces, now)
         val own = first.share.meta
         var published = first.share.status.namePublished
-        // This phone's name, once published, stays in the space: gone, the folder was deleted or moved. Said before
-        // anything is sent, which would quietly start the space again with this phone's data only.
-        val listed = transport.list(NAMES)
-        if (published && NAMES + own.device !in listed) throw IOException(FOLDER_GONE)
+        // This phone's journal (or, before format 2, its name in `appareils/`), once published, stays in the space: gone, the folder
+        // was deleted or moved. Said before anything is sent, which would quietly start the space again with this phone's data only.
+        val root = transport.list("")
+        val journal = engine.journalWritten(root, own.device)
+        val legacy = if (ShareEngine.NAMES in root) transport.list(ShareEngine.NAMES) else emptyList()
+        if (published && !journal && ShareEngine.NAMES + own.device !in legacy) throw IOException(FOLDER_GONE)
         // The store's time, read from its first answer: what this sync stamps, and every local edit until the next sync, uses it.
         val learnt = ShareLocal.learnClock(first.share.status, transport.serverClock(), now())
         val offset = ShareLocal.clockOffset(learnt, now())
         push(profileId, engine, first)
 
-        if (!published) {
-            own.devices[own.device]?.let { transport.put(NAMES + own.device, ShareLocal.sealName(key, own.space, own.device, it), overwrite = true) }
+        // The name goes in the journal: written by the push when something was sent, else here (a rename, the first sync in format 2).
+        if (!published || (!journal && first.share.meta.pending.isEmpty())) {
+            engine.publish(view(profileId).share.meta)
             published = true
         }
-        val names = readNames(transport, key, own, listed)
+        val oldNames = readNames(transport, key, own, legacy)
 
         repeat(ATTEMPTS) {
             val view = view(profileId)
@@ -248,6 +256,8 @@ class ShareRunner(
             val pulled = engine.pull(view.state, share.meta, clock, vault::stagePiece) { vault.hasPiece(it) }
             val merged = pulled.result.meta
             // The store's names win for the other devices (a rename there reaches this phone); this phone's own name stays local.
+            // A journal's name wins over the same device's name of format 1.
+            val names = oldNames + engine.names
             val meta = merged.copy(devices = merged.devices + names.filterKeys { it != merged.device })
             val status = share.status.copy(unreadable = pulled.unreadable.size, clockAhead = clockAhead(meta, offset), namePublished = published,
                 serverTime = learnt.serverTime, serverBoot = learnt.serverBoot, serverElapsed = learnt.serverElapsed)
@@ -258,15 +268,20 @@ class ShareRunner(
 
             val after = view(profileId)
             val time = now()
-            val checkpoint = ShareLocal.checkpointDue(after.share.meta, after.share.status, time)
+            // A space still in format 1 gets its archive (and its PDFs packed) at the first sync in format 2.
+            val checkpoint = ShareLocal.checkpointDue(after.share.meta, after.share.status, time) || ShareEngine.ARCHIVE !in root
             if (checkpoint) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
+            else if (listOf(ShareEngine.NAMES, ShareEngine.PACKETS, ShareEngine.PIECES, ShareEngine.CHECKPOINT_V1).any { it in root } &&
+                engine.tidy(after.state, after.share.meta)) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
+            // What this phone merged reaches the others (they trim their journals), also when it had nothing to send.
+            if (!checkpoint) engine.acknowledge(after.share.meta)
             val packet = after.share.meta.nextPacket - 1
             var result = ShareStatus()
             // Only the pieces of documents still in the profile: a removed PDF does not stay listed for ever.
             val hashes = after.state.documents.filter { it.profileId == profileId }.mapTo(HashSet()) { it.sha256 }
             val checked = engine.checked.filterTo(HashSet()) { it in hashes }
             vault.updateShare(profileId) { current ->
-                val done = current.status.copy(lastSync = time, error = "", offline = false, checkedPieces = checked)
+                val done = current.status.copy(lastSync = time, error = "", offline = false, packedPieces = checked)
                     .let { if (checkpoint) it.copy(lastCheckpoint = time, checkpointPacket = packet) else it }
                 result = done
                 current.copy(status = done)
@@ -284,8 +299,16 @@ class ShareRunner(
         vault.updateShare(profileId) { it.copy(meta = ShareLocal.afterPush(before, pushed, it.meta)) }
     }
 
+    /** True when the space holds a state to join from: `archive`, or format 1 `instantane`. */
+    private fun hasState(transport: ShareTransport): Boolean =
+        transport.get(ShareEngine.ARCHIVE) != null || transport.get(ShareEngine.CHECKPOINT_V1) != null
+
+    /** The names of format 1 (`appareils/`) of the other devices, for a phone that joins a space not yet fully in format 2. */
+    private fun legacyNames(transport: ShareTransport, key: ByteArray, meta: ShareMeta): Map<String, String> =
+        readNames(transport, key, meta, transport.list(ShareEngine.NAMES))
+
     /**
-     * The names the other devices published in `appareils/`, every one read again at each sync so that a rename reaches the phones
+     * The names the other devices published in `appareils/` (format 1), every one read again at each sync so that a rename reaches the phones
      * that already know the device (one small GET per device); this phone's own name and a name that does not open are skipped.
      */
     private fun readNames(transport: ShareTransport, key: ByteArray, meta: ShareMeta, listed: List<String>): Map<String, String> {

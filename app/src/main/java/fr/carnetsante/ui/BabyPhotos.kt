@@ -1,12 +1,8 @@
 package fr.carnetsante.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -135,7 +131,7 @@ internal suspend fun newPhoto(photo: CardPdf.Photo, title: String, fileName: Str
         }
         Text("Gardées chiffrées dans le carnet, jamais dans la galerie. Aucune analyse.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (camera) PhotoCameraDialog(onClose = { camera = false }) { bitmap ->
+    if (camera) PhotoCameraDialog(onClose = { camera = false }, onPickImage = { camera = false; pick("diaperphoto") }) { bitmap ->
         camera = false
         keep { withContext(Dispatchers.Default) { try { Documents.jpeg(bitmap, card = false) } finally { bitmap.recycle() } } }
     }
@@ -162,12 +158,10 @@ internal suspend fun newPhoto(photo: CardPdf.Photo, title: String, fileName: Str
  * The camera of the app for one photo (rule 40, like the cards of rule 39): taken in memory, never in the gallery; [onShot]
  * gets it upright. Closing drops nothing but the camera.
  */
-@Composable internal fun PhotoCameraDialog(onClose: () -> Unit, onShot: (Bitmap) -> Unit) {
+@Composable internal fun PhotoCameraDialog(onClose: () -> Unit, onPickImage: () -> Unit, onShot: (Bitmap) -> Unit) {
     val context = LocalContext.current
-    var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    var refused by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> allowed = granted; refused = !granted }
-    LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
+    val access = rememberCameraAccess()
+    val allowed = access.allowed
     var taking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
@@ -177,10 +171,16 @@ internal suspend fun newPhoto(photo: CardPdf.Photo, title: String, fileName: Str
                 IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Annuler", tint = Color.White) }
                 Text("Photo de la couche", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
             }
+            // Refused (rule 57): the photo of the couche is for the form only; « Choisir une image » stays.
+            if (access.refused && !allowed) {
+                CameraRefused(access, "Carnet santé s'en sert seulement pour photographier la couche. La photo reste chiffrée dans votre carnet.",
+                    listOf(pickImageWay(onClick = onPickImage)), Modifier.weight(1f))
+                return@Column
+            }
             Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF1F2A26)), contentAlignment = Alignment.Center) {
                 if (allowed) CardPreview(capture, Modifier.fillMaxSize())
-                if (refused || failed) Text(
-                    if (refused) "L’accès à l’appareil photo a été refusé. Autorisez-le dans les réglages Android, ou choisissez une image." else "La photo n’a pas pu être prise. Réessayez.",
+                if (failed) Text(
+                    "La photo n’a pas pu être prise. Réessayez.",
                     style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE6EEEA), textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).widthIn(max = 320.dp),
                 )

@@ -57,14 +57,15 @@ data class ShareTarget(
  * record its ops in this share ([ShareLocal.recordAll] with `failed`); the vault then treats the share as unreadable until it is
  * left, since syncing it again would silently miss that write. [offline]: the last failure was the network (no server found, no
  * connection, no answer), told apart so the screens stay neutral (rule 50: « Hors ligne », never rust).
- * [checkedPieces]: the hashes of the profile's pieces known whole
- * on the store (uploaded, downloaded or checked by this phone), so a checkpoint does not download them again to check them.
+ * [checkedPieces]: format 1 only, no longer read (the hashes of the pieces this phone had checked in `pieces/`).
+ * [packedPieces]: the hashes of the profile's pieces known to be in a documents file of the space (format 2), so a push does not
+ * pack them again.
  */
 @Serializable
 data class ShareStatus(
     val lastSync: Long = 0, val lastCheckpoint: Long = 0, val checkpointPacket: Long = 0, val error: String = "",
     val unreadable: Int = 0, val clockAhead: Boolean = false, val namePublished: Boolean = false, val damaged: Boolean = false,
-    val offline: Boolean = false, val checkedPieces: Set<String> = emptySet(),
+    val offline: Boolean = false, val checkedPieces: Set<String> = emptySet(), val packedPieces: Set<String> = emptySet(),
     /**
      * The store's time ([serverTime], epoch ms) last read at a sync, tied to this phone's uptime at that moment ([serverBoot],
      * [serverElapsed]; 0: never read). This phone stamps its edits on the store's time carried forward by its uptime
