@@ -10,9 +10,17 @@ interface ShareTransport {
     fun get(path: String): ByteArray?
     /** The immediate children of the folder [prefix] (ending with '/', or "" for the space root), as full paths; a child folder ends with '/'. Empty when absent. */
     fun list(prefix: String): List<String>
+    /**
+     * The store's clock as its last answer gave it (the HTTP `Date` header), with this phone's clock at that moment; null when the
+     * store gives none (a phone folder). Read by [ShareLocal.learnClock] so that this phone stamps its edits on the store's time.
+     */
+    fun serverClock(): ServerClock? = null
     /** Deletes the file [path], or the folder [path] (ending with '/') and all it holds; absent is not an error. Only the cleanup of format 1 uses it. */
     fun delete(path: String) {}
 }
+
+/** The store's time [server] read at this phone's time [local] (both epoch milliseconds). */
+data class ServerClock(val server: Long, val local: Long)
 
 /** What a pull brought: the merge result, the clear bytes of the attachments it downloaded by document id, and the paths of the packets it could not read. */
 data class Pulled(val result: ShareResult, val pieces: Map<String, ByteArray>, val unreadable: List<String> = emptyList())
