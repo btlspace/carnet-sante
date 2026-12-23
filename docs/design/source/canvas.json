@@ -1433,6 +1433,26 @@
    "is_interactive": true,
    "radius": 28,
    "page": "accueil"
+  },
+  "SuppressionMenu.dc.html": {
+   "x": 0,
+   "y": 8547,
+   "w": 390,
+   "h": 1318,
+   "title": "Détail : « ⋮ », Supprimer",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "SuppressionAnnuler.dc.html": {
+   "x": 470,
+   "y": 8547,
+   "w": 390,
+   "h": 844,
+   "title": "Liste après une suppression : « Annuler »",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
   }
  },
  "order": [
@@ -1570,6 +1590,8 @@
   "BiberonEnCours.dc.html",
   "SaisieRepasChrono.dc.html",
   "AccueilBebeBiberon.dc.html",
+  "SuppressionMenu.dc.html",
+  "SuppressionAnnuler.dc.html",
   "QrScannerRefuse.dc.html",
   "PapierPhotoRefuse.dc.html",
   "VerifierCoffre.dc.html",
@@ -2325,6 +2347,23 @@
    "kind": "title1",
    "maxW": 1535,
    "page": "export"
+  },
+  "n-suppr-annuler": {
+   "x": 940,
+   "y": 8547,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "carnet",
+   "text": "23 déc. 2026, suite de la revue complète (F17). « Annuler » existait pour l'humeur et les notes d'un toucher (règle 17) ; il s'étend à toute suppression d'un élément du carnet. Supprimer ne demande plus de confirmation : l'élément disparaît, la barre du bas dit ce qui est parti (pièces jointes et liens compris) et propose « Annuler » pendant dix secondes. Sur un profil partagé, la suppression n'est envoyée qu'ensuite. Les gestes sans retour (profil, partage, carnet entier) gardent leur page de confirmation. Choix de conception à valider : dix secondes ; plus de boîte « Supprimer ? » pour un élément. Règle 56."
+  },
+  "t-carnet-suppr": {
+   "x": 0,
+   "y": 8247,
+   "text": "Supprimer, puis annuler",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "carnet"
   }
  },
  "designSystems": []

@@ -132,6 +132,8 @@ import java.time.LocalTime
                     }
                 }
             },
+            // Rule 56: the « Annuler » bar of a deletion shows over the page on top.
+            snackbarHost = { RemovalBar() },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
             // The keyboard is part of safeDrawing: the scrolling area ends above it, so the focused field can be scrolled into view.

@@ -28,4 +28,25 @@ object Feedback {
         Category.DIAPER -> "Couche notée"
         Category.OTHER -> "Élément enregistré"
     }
+    /** « Consultation supprimée », « Traitement supprimé »… for the « Annuler » bar of a deleted entry (rule 56). */
+    fun removed(category: Category, appointment: Boolean = false): String = if (appointment) "Rendez-vous supprimé" else when (category) {
+        Category.MEASURE -> "Mesure supprimée"
+        Category.LAB -> "Bilan supprimé"
+        Category.TREATMENT -> "Traitement supprimé"
+        Category.PRESCRIPTION -> "Ordonnance supprimée"
+        Category.ALLERGY -> "Allergie supprimée"
+        Category.VACCINE -> "Vaccin supprimé"
+        Category.CONDITION -> "Antécédent supprimé"
+        Category.FAMILY -> "Antécédent familial supprimé"
+        Category.CONSULTATION -> "Consultation supprimée"
+        Category.EXAM -> "Examen supprimé"
+        Category.DOCUMENT -> "Document supprimé"
+        Category.ACTIVITY -> "Activité supprimée"
+        Category.MOOD -> "Humeur supprimée"
+        Category.SLEEP -> "Note de sommeil supprimée"
+        Category.INTAKE -> "Prise supprimée"
+        Category.FEEDING -> "Repas supprimé"
+        Category.DIAPER -> "Couche supprimée"
+        Category.OTHER -> "Élément supprimé"
+    }
 }
