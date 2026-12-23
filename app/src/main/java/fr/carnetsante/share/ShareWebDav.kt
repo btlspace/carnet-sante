@@ -2,6 +2,7 @@ package fr.carnetsante.share
 
 import fr.carnetsante.core.ShareAccess
 import fr.carnetsante.core.ShareDav
+import fr.carnetsante.core.ServerClock
 import fr.carnetsante.core.ShareTarget
 import fr.carnetsante.core.ShareTransport
 import okhttp3.Credentials
@@ -73,9 +74,22 @@ class ShareWebDav(target: ShareTarget, space: String, private val client: OkHttp
             if (linkMode) header("X-Requested-With", "XMLHttpRequest")
         }
 
+    @Volatile private var clock: ServerClock? = null
+
+    /**
+     * Keeps the store's time from the `Date` header of [response], paired with this phone's time halfway between sending and
+     * receiving (the header is to the second: a few hundred milliseconds of travel do not matter).
+     */
+    private fun noteClock(response: Response) {
+        val server = runCatching { response.headers.getDate("Date")?.time }.getOrNull() ?: return
+        clock = ServerClock(server, (response.sentRequestAtMillis + response.receivedResponseAtMillis) / 2)
+    }
+
+    override fun serverClock(): ServerClock? = clock
+
     /** Runs [request] and hands its response to [read]; maps the refused cleartext call to a French message. */
     private fun <T> call(request: Request, read: (Response) -> T): T = try {
-        client.newCall(request).execute().use(read)
+        client.newCall(request).execute().use { response -> noteClock(response); read(response) }
     } catch (e: UnknownServiceException) {
         if (request.url.isHttps) throw e else throw IOException(CLEARTEXT, e)
     }
@@ -123,6 +137,13 @@ class ShareWebDav(target: ShareTarget, space: String, private val client: OkHttp
             404 -> null
             else -> throw failure(response.code)
         }
+    }
+
+    /** DELETE of the file or folder [path] (a folder goes with what it holds); 404 (already gone) is not an error. */
+    override fun delete(path: String) {
+        require(path.isNotEmpty()) { "Chemin de partage invalide." }   // never the space root itself
+        val code = call(request(path).delete().build()) { it.code }
+        if (code !in 200..299 && code != 404) throw failure(code)
     }
 
     override fun list(prefix: String): List<String> {

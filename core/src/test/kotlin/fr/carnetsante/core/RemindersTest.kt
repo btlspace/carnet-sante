@@ -295,15 +295,14 @@ class RemindersTest {
     @Test fun aSnoozeIsCancelledOnlyByAnAnswerToItsOwnDose() {
         // « Plus tard » on 08:00, then 08:30 answered in the app: the 08:00 snooze stays.
         val snoozed = Reminders.snooze(known(), "2026-12-01T07:00:00Z", at("08:01"))
-        assertEquals("2026-12-01T07:00:00Z", snoozed.snoozed)
+        assertEquals(listOf("2026-12-01T07:00:00Z"), Reminders.snoozes(snoozed).map { it.dose })
         assertFalse(Reminders.cancelsSnooze(snoozed, "2026-12-01T08:30:00+01:00"))
         assertTrue(Reminders.cancelsSnooze(snoozed, eight))
         assertFalse(Reminders.cancelsSnooze(known(), eight))
         assertFalse(Reminders.cancelsSnooze(null, eight))
         assertEquals(known(), Reminders.snooze(known(), "plus tard", at("08:01")))
         // Kept by the next plan, like the answers.
-        assertEquals(snoozed.snoozed, Reminders.plan(day, snoozed, at("07:10")).snoozed)
-        assertEquals(snoozed.snoozeUntil, Reminders.plan(day, snoozed, at("07:10")).snoozeUntil)
+        assertEquals(snoozed.snoozes, Reminders.plan(day, snoozed, at("07:10")).snoozes)
     }
     @Test fun anAnswerGivenBeforeTheReminderIsOnIsKeptUntilItIs() {
         // 08:30 answered at 07:45 while the treatment has no schedule in the store yet; the reminder is switched on at 07:50.
@@ -391,32 +390,72 @@ class RemindersTest {
     @Test fun aSnoozeSurvivesARestart() {
         // « Plus tard » on the 08:00 dose at 08:01: due at 08:11.
         val snoozed = Reminders.snooze(known(), eight, at("08:01"))
-        assertEquals(at("08:11").toInstant(), java.time.OffsetDateTime.parse(snoozed.snoozeUntil).toInstant())
+        val s = snoozed.snoozes.single()
+        assertEquals(at("08:11").toInstant(), java.time.OffsetDateTime.parse(s.until).toInstant())
         // The phone restarts before 08:11: set again for 08:11.
-        assertEquals(Reminders.SnoozeStep(armAt = at("08:11").toInstant()), Reminders.snoozeStep(snoozed, day, emptyList(), at("08:05")))
+        assertEquals(Reminders.SnoozeStep(armAt = at("08:11").toInstant()), Reminders.snoozeStep(snoozed, s, day, emptyList(), at("08:05")))
         // It restarts after 08:11: shown at once while the « Plus tard » (08:11) is within the late bound (B8).
-        assertEquals(Reminders.SnoozeStep(show = true), Reminders.snoozeStep(snoozed, day, emptyList(), at("08:20")))
-        assertEquals(Reminders.SnoozeStep(show = true), Reminders.snoozeStep(snoozed, day, emptyList(), at("10:05")))
-        assertEquals(Reminders.SnoozeStep(), Reminders.snoozeStep(snoozed, day, emptyList(), at("10:12")))
+        assertEquals(Reminders.SnoozeStep(show = true), Reminders.snoozeStep(snoozed, s, day, emptyList(), at("08:20")))
+        assertEquals(Reminders.SnoozeStep(show = true), Reminders.snoozeStep(snoozed, s, day, emptyList(), at("10:05")))
+        assertEquals(Reminders.SnoozeStep(), Reminders.snoozeStep(snoozed, s, day, emptyList(), at("10:12")))
         // Not when the time changed meanwhile, the dose was answered, or the snooze already went off.
-        assertEquals(Reminders.SnoozeStep(), Reminders.snoozeStep(snoozed, schedule(listOf("09:00", "20:00")), emptyList(), at("08:20")))
-        assertEquals(Reminders.SnoozeStep(), Reminders.snoozeStep(snoozed, day, listOf(PendingIntake("t", eight, "completed", "2026-12-01T08:03:00+01:00")), at("08:20")))
-        assertEquals(Reminders.SnoozeStep(), Reminders.snoozeStep(snoozed.copy(snoozeUntil = ""), day, emptyList(), at("08:20")))
+        assertEquals(Reminders.SnoozeStep(), Reminders.snoozeStep(snoozed, s, schedule(listOf("09:00", "20:00")), emptyList(), at("08:20")))
+        assertEquals(Reminders.SnoozeStep(), Reminders.snoozeStep(snoozed, s, day, listOf(PendingIntake("t", eight, "completed", "2026-12-01T08:03:00+01:00")), at("08:20")))
         // A deadline far ahead was written with a wrong clock: set no later than one snooze from now.
-        assertEquals(Reminders.SnoozeStep(armAt = at("08:15").toInstant()), Reminders.snoozeStep(snoozed.copy(snoozeUntil = "2026-12-01T18:00:00+01:00"), day, emptyList(), at("08:05")))
+        assertEquals(Reminders.SnoozeStep(armAt = at("08:15").toInstant()), Reminders.snoozeStep(snoozed, s.copy(until = "2026-12-01T18:00:00+01:00"), day, emptyList(), at("08:05")))
     }
     @Test fun aSnoozeAskedNearTheLateBoundStillComesBack() {
         // B8: the 08:00 dose is put off at 09:55 (« Plus tard »): due at 10:05, more than 2 h after the dose, and still shown.
         val snoozed = Reminders.snooze(known(), eight, at("09:55"))
-        assertTrue(Reminders.showsDelivered(eight, snoozed.snoozeUntil, at("10:05")))
+        assertTrue(Reminders.showsDelivered(eight, Reminders.snoozeUntil(snoozed, eight), at("10:05")))
         // Delivered late by Android, it still counts from 10:05: shown until 12:05, not after.
-        assertTrue(Reminders.showsDelivered(eight, snoozed.snoozeUntil, at("12:05")))
-        assertFalse(Reminders.showsDelivered(eight, snoozed.snoozeUntil, at("12:06")))
+        assertTrue(Reminders.showsDelivered(eight, Reminders.snoozeUntil(snoozed, eight), at("12:05")))
+        assertFalse(Reminders.showsDelivered(eight, Reminders.snoozeUntil(snoozed, eight), at("12:06")))
         // Without a « Plus tard », the bound counts from the dose, as before.
         assertTrue(Reminders.showsDelivered(eight, "", at("10:00")))
         assertFalse(Reminders.showsDelivered(eight, "", at("10:05")))
         // A « Plus tard » time written with a wrong clock (far ahead) is ignored: back to the dose.
         assertFalse(Reminders.showsDelivered(eight, "2026-12-02T08:00:00+01:00", at("10:05")))
-        assertFalse(Reminders.showsDelivered("pas une date", snoozed.snoozeUntil, at("10:05")))
+        assertFalse(Reminders.showsDelivered("pas une date", Reminders.snoozeUntil(snoozed, eight), at("10:05")))
+    }
+    @Test fun eachDoseKeepsItsOwnSnooze() {
+        // 08:00 and 08:05 of one treatment, both put off: the second « Plus tard » no longer moves the first one.
+        val close = schedule(listOf("08:00", "08:05"))
+        val five = "2026-12-01T08:05:00+01:00"
+        val both = Reminders.snooze(Reminders.snooze(known(close), eight, at("08:01")), five, at("08:06"))
+        assertEquals(listOf(eight, five), Reminders.snoozes(both).map { it.dose })
+        assertEquals(at("08:11").toInstant(), java.time.OffsetDateTime.parse(Reminders.snoozeUntil(both, eight)).toInstant())
+        assertEquals(at("08:16").toInstant(), java.time.OffsetDateTime.parse(Reminders.snoozeUntil(both, five)).toInstant())
+        // Each comes back at its own time after a restart.
+        assertEquals(listOf(at("08:11").toInstant(), at("08:16").toInstant()), Reminders.snoozes(both).map { Reminders.snoozeStep(both, it, close, emptyList(), at("08:07")).armAt })
+        // Answering 08:05 cancels its own « Plus tard » only; 08:00 still goes off at 08:11.
+        val answered = Reminders.withoutSnooze(both, "2026-12-01T07:05:00Z")
+        assertEquals(listOf(eight), Reminders.snoozes(answered).map { it.dose })
+        assertTrue(Reminders.cancelsSnooze(both, five)); assertFalse(Reminders.cancelsSnooze(answered, five))
+        // Putting off the same dose again replaces its « Plus tard ».
+        val again = Reminders.snooze(both, eight, at("08:11"))
+        assertEquals(listOf(five, eight), Reminders.snoozes(again).map { it.dose })
+        assertEquals(at("08:21").toInstant(), java.time.OffsetDateTime.parse(Reminders.snoozeUntil(again, eight)).toInstant())
+        assertEquals("", Reminders.snoozeUntil(again, "2026-12-01T20:00:00+01:00"))
+        // Bounded: only the latest ones are kept.
+        val many = (1..12).fold(known()) { acc, d -> Reminders.snooze(acc, "2026-12-%02dT08:00:00+01:00".format(d), at("08:01")) }
+        assertEquals(Reminders.MAX_SNOOZES, Reminders.snoozes(many).size)
+        assertEquals("2026-12-12T08:00:00+01:00", Reminders.snoozes(many).last().dose)
+    }
+    @Test fun anOlderSingleSnoozeIsReadAndMoved() {
+        // Stored by an older version: one « Plus tard » per treatment, in snoozed / snoozeUntil.
+        val legacy = known().copy(snoozed = eight, snoozeUntil = "2026-12-01T08:11:00+01:00")
+        assertEquals(listOf(Snooze(eight, "2026-12-01T08:11:00+01:00")), Reminders.snoozes(legacy))
+        assertTrue(Reminders.cancelsSnooze(legacy, eight))
+        assertEquals("2026-12-01T08:11:00+01:00", Reminders.snoozeUntil(legacy, eight))
+        // Already gone off (no time left): nothing pending.
+        assertEquals(emptyList(), Reminders.snoozes(legacy.copy(snoozeUntil = "")))
+        // A second dose put off: both kept, written in the new list only.
+        val both = Reminders.snooze(legacy, "2026-12-01T20:00:00+01:00", at("20:01"))
+        assertEquals("", both.snoozed); assertEquals("", both.snoozeUntil)
+        assertEquals(listOf(eight, "2026-12-01T20:00:00+01:00"), Reminders.snoozes(both).map { it.dose })
+        // The next plan moves it too.
+        val planned = Reminders.plan(day, legacy, at("08:05"))
+        assertEquals("", planned.snoozed); assertEquals(listOf(eight), planned.snoozes.map { it.dose })
     }
 }

@@ -27,8 +27,8 @@ class ReminderReceiver : BroadcastReceiver() {
                 // Recorded as delivered first, so that an apply() meanwhile cannot set this dose again; a repeated alarm shows nothing.
                 val snoozed = intent.getBooleanExtra(EXTRA_SNOOZED, false)
                 // When this « Plus tard » was due, read before snoozeFired clears it: the late bound counts from it.
-                val snoozeUntil = if (snoozed) store.alarms()[id]?.takeIf { Reminders.sameDose(it.snoozed, occurrence) }?.snoozeUntil.orEmpty() else ""
-                if (snoozed) ReminderScheduler(context, store).snoozeFired(id)
+                val snoozeUntil = if (snoozed) Reminders.snoozeUntil(store.alarms()[id], occurrence) else ""
+                if (snoozed) ReminderScheduler(context, store).snoozeFired(id, occurrence)
                 val fresh = snoozed || ReminderScheduler(context, store).scheduleNext(id, occurrence)
                 val at = runCatching { OffsetDateTime.parse(occurrence).atZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
                 val schedule = store.schedules().find { it.id == id }
