@@ -134,7 +134,7 @@ private fun AllInOneContent(doses: DosesModel, mood: MoodModel) {
 private fun DoseBand(model: DosesModel) {
     val context = LocalContext.current
     val open = actionStartActivity(quickIntent(context, QuickAction.TODAY))
-    val due = model.doses.filter { it.state == DoseState.DUE }.minByOrNull { it.at.toInstant() }
+    val due = model.doses.filter { it.state == DoseState.DUE || it.state == DoseState.UNANSWERED }.minByOrNull { it.at.toInstant() }
     val first = due ?: model.doses.filter { it.state == DoseState.UPCOMING }.minByOrNull { it.at.toInstant() }
     val answered = model.doses.count { !it.open }
     val band = when {

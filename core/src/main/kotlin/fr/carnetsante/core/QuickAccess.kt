@@ -20,11 +20,12 @@ import java.time.ZonedDateTime
  */
 @Serializable data class PendingMood(val level: Int, val recordedAt: String, val id: String = "")
 
-enum class DoseState { TAKEN, SKIPPED, ANSWERED, DUE, UPCOMING }
+/** [UNANSWERED]: due more than [Reminders.LATE_HOURS] ago and still unanswered (rule 54), answered as a due one. */
+enum class DoseState { TAKEN, SKIPPED, ANSWERED, DUE, UNANSWERED, UPCOMING }
 
 /** A dose as the widget shows it; [label] is empty for a discreet reminder (the widget then says « Prise de 08:00 »). */
 data class WidgetDose(val id: String, val at: ZonedDateTime, val label: String, val state: DoseState) {
-    val open: Boolean get() = state == DoseState.DUE || state == DoseState.UPCOMING
+    val open: Boolean get() = state == DoseState.DUE || state == DoseState.UNANSWERED || state == DoseState.UPCOMING
 }
 
 /**
@@ -62,6 +63,7 @@ object QuickAccess {
                     key in waiting -> status(waiting.getValue(key).status)
                     key in vault -> status(vault.getValue(key))
                     key in app -> DoseState.ANSWERED
+                    at.toInstant().plus(Duration.ofHours(Reminders.LATE_HOURS)) < now.toInstant() -> DoseState.UNANSWERED
                     at.toInstant() <= now.toInstant() -> DoseState.DUE
                     else -> DoseState.UPCOMING
                 }

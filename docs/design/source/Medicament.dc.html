@@ -55,13 +55,15 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 .hp .i{width:18px;height:18px}
 .sd{width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
 .sd .i{width:16px;height:16px;stroke-width:2.6}
+.sd.wait{background:#fff;border:2px solid #7C8984;color:#3F4946}
+.sd.wait .i{stroke-width:2.6}
 .span{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid #E9EFEC}
 .span b{font-size:14px;font-weight:600;display:block}
 .span .g{flex:1;height:8px;border-radius:4px;background:#DED8FF;overflow:hidden}
 .span .g i{display:block;height:100%;border-radius:4px;background:#8663E6}
 </style>
 </helmet>
-<div class="s" style="width: 390px; height: 1537px">
+<div class="s" style="width: 390px; height: 1596px">
 
   <header class="bar">
     <a class="ib" href="Traitements.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>
@@ -101,7 +103,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   <div class="card" style="margin: 0 16px">
     <div class="row"><span class="sd" style="background: #2E9226" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1"><span class="t" style="display: block">Aujourd'hui, 8:04</span><span class="d">Prise · 1 comprimé</span></span></div>
     <div class="row"><span class="sd" style="background: #2E9226" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1"><span class="t" style="display: block">Hier, 8:10</span><span class="d">Prise · 1 comprimé</span></span></div>
-    <div class="row"><span class="sd" style="background: #697873" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span style="flex: 1"><span class="t" style="display: block">30 nov., 8:00</span><span class="d">Non prise · rappel sans réponse</span></span></div>
+    <div class="row" style="flex-wrap: wrap; row-gap: 8px; padding-bottom: 12px"><span class="sd wait" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span style="flex: 1"><span class="t" style="display: block">30 nov., 8:00</span><span class="d">Sans réponse au rappel</span></span><span style="flex-basis: 100%; display: flex; gap: 8px; padding-left: 40px" role="group" aria-label="Prise du 30 novembre à 8:00"><button class="pill" style="display: flex; align-items: center; flex: none; font-size: 14px; font-weight: 600; border: 0; background: #0B6B58; color: #fff; padding: 0 20px; height: 48px; border-radius: 24px; gap: 6px"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Pris</button><button class="pill" style="display: flex; align-items: center; flex: none; font-size: 14px; font-weight: 600; border: 1px solid #7C8984; background: #fff; padding: 0 18px; height: 48px; border-radius: 24px; gap: 6px"><svg class="i" style="width: 18px; height: 18px; stroke-width: 2" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Pas pris</button></span></div>
     <div style="border-top: 1px solid #E9EFEC"><button class="act"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Voir les 21 prises</button></div>
   </div>
 
@@ -133,7 +135,7 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   <div style="height: 24px; flex: none"></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1537}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1596}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};

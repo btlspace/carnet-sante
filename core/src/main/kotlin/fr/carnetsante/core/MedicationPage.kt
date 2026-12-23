@@ -31,6 +31,22 @@ object MedicationPage {
     /** The prescriptions that name [card], most recent first. */
     fun prescriptions(card: DirectoryCard): List<Entry> = card.entries.filter { it.category == Category.PRESCRIPTION }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 
+    /** How many days back a medication's page looks for doses left « Sans réponse ». */
+    const val UNANSWERED_DAYS = 30L
+
+    /**
+     * The doses of [card]'s treatments left « Sans réponse » at [now] (rule 54) over the last [UNANSWERED_DAYS] days, most
+     * recent first: its page offers « Pris » and « Pas pris » on each.
+     */
+    fun unanswered(snapshot: Snapshot, card: DirectoryCard, now: java.time.ZonedDateTime): List<Dose> {
+        val ids = card.entries.filter { it.category == Category.TREATMENT }.map { it.id }.toSet()
+        if (ids.isEmpty()) return emptyList()
+        val today = now.toLocalDate()
+        return (0..UNANSWERED_DAYS).map { today.minusDays(it) }.flatMap { d ->
+            Reminders.dueOn(snapshot, card.profileId, d, now.zone).filter { it.treatment.id in ids && Reminders.unanswered(it, now) }.sortedByDescending { it.scheduled.toInstant() }
+        }
+    }
+
     /** The intakes noted for [card], most recent first. */
     fun intakes(card: DirectoryCard): List<Entry> = card.entries.filter { it.category == Category.INTAKE }.sortedWith(compareByDescending<Entry> { it.date }.thenBy { it.id })
 

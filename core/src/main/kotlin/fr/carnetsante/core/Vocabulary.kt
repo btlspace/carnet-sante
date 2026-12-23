@@ -221,6 +221,8 @@ object Vocabulary {
             FieldSpec(Appointments.KEY, "À préparer", FieldKind.HIDDEN),
             FieldSpec(Appointments.BOOKING, "Rendez-vous", FieldKind.HIDDEN),
             FieldSpec(Appointments.DEADLINE, "À prendre avant", FieldKind.HIDDEN),
+            // Rule 54: « Me le rappeler », on unless written off; edited by its own switch.
+            FieldSpec(Appointments.REMINDER, "Rappel", FieldKind.HIDDEN),
         )
         Category.EXAM -> listOf(
             FieldSpec("examType", "Type d'examen", FieldKind.SUGGEST, examTypes.map { Option(it.label, it.label) }),

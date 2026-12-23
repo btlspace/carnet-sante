@@ -57,7 +57,12 @@ class JournalDataTest {
         val taken = Clinical.create("p1", JournalData.doseInput(Dose(t, at, null), "completed", "2026-12-01T08:03:00+01:00"))
         assertEquals(DoseState.UPCOMING, JournalData.doseState(Dose(t, at, null), at.minusMinutes(1)))
         assertEquals(DoseState.LATE, JournalData.doseState(Dose(t, at, null), at.plusMinutes(1)))
+        // Rule 54: more than 2 h late and unanswered, it is « Sans réponse » (computed, nothing written), until answered.
+        assertEquals(DoseState.LATE, JournalData.doseState(Dose(t, at, null), at.plusHours(2)))
+        assertEquals(DoseState.UNANSWERED, JournalData.doseState(Dose(t, at, null), at.plusHours(2).plusMinutes(1)))
+        assertEquals(DoseState.UNANSWERED, JournalData.doseState(Dose(t, at, null), at.plusDays(5)))
         assertEquals(DoseState.TAKEN, JournalData.doseState(Dose(t, at, taken), at.plusHours(1)))
+        assertEquals(DoseState.TAKEN, JournalData.doseState(Dose(t, at, taken), at.plusDays(5)))
         assertEquals(t.id, Clinical.details(taken)["treatment"])
     }
     @Test fun anImportedIntakeWithAnotherStatusIsNeitherTakenNorSkipped() {
@@ -76,6 +81,11 @@ class JournalDataTest {
         assertEquals(DoseState.SKIPPED, JournalData.doseState(Dose(t, at, skipped), at.plusHours(1)))
         val taken = Clinical.create("p1", JournalData.doseInput(Dose(t, at, null), "completed", "2026-12-01T08:03:00+01:00"))
         assertEquals("2026-12-01T08:03:00+01:00", taken.date)
+        // Answered « Pris » once « Sans réponse »: dated at its planned time, not at the answer (rule 54).
+        val late = Clinical.create("p1", JournalData.doseInput(Dose(t, at, null), "completed", "2026-12-02T19:00:00+01:00"))
+        assertEquals("2026-12-01T08:00:00+01:00", late.date)
+        val withinTwoHours = Clinical.create("p1", JournalData.doseInput(Dose(t, at, null), "completed", "2026-12-01T09:50:00+01:00"))
+        assertEquals("2026-12-01T09:50:00+01:00", withinTwoHours.date)
     }
     @Test fun intakesOfATreatmentAreItsOwnMostRecentFirst() {
         val t = Clinical.create("p1", ClinicalInput(Category.TREATMENT, "Lévothyroxine", "2026-11-01", details = mapOf("status" to "active", "times" to "08:00", "reminder" to "on")))

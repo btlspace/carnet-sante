@@ -23,7 +23,7 @@ import java.time.*
     val id: String, val armed: String = "", val delivered: String = "", val schedule: ReminderSchedule? = null, val since: String = "",
     /** Doses answered in the app (instants only), never armed again; pruned once older than [Reminders.LATE_HOURS]. */
     val answered: List<String> = emptyList(),
-    /** The dose of the pending « Plus tard », if any (instant only): only an answer to that dose cancels it. */
+    /** Older stores only, read through [Reminders.snoozes]: the dose of the single « Plus tard » a treatment used to keep. */
     val snoozed: String = "",
     /**
      * The newest "now" this row was planned or answered at: answers are pruned and late doses chosen against it, so that a
@@ -31,9 +31,20 @@ import java.time.*
      * [Reminders.AHEAD_HOURS] ahead of now.
      */
     val seen: String = "",
-    /** When the pending « Plus tard » goes off (ISO with offset), until it does: restored by the scheduler after a restart. */
+    /** Older stores only, read through [Reminders.snoozes]: when that « Plus tard » went off. */
     val snoozeUntil: String = "",
+    /**
+     * The pending « Plus tard », one per dose: putting off one dose never moves another dose of the same treatment. Each is
+     * kept until it goes off, its dose is answered or [Reminders.snoozeStep] drops it; restored by the scheduler after a restart.
+     */
+    val snoozes: List<Snooze> = emptyList(),
+    /** The follow-ups set for doses shown and not answered yet (rule 54), one per dose, until they go off. */
+    val followUps: List<FollowUp> = emptyList(),
 )
+/** The follow-up of the dose [dose], due at [at] (ISO date-times with offset): one notification, once, if the dose is still unanswered. */
+@Serializable data class FollowUp(val dose: String, val at: String)
+/** A pending « Plus tard »: the [dose] put off and when it goes off ([until]), ISO date-times with offset. */
+@Serializable data class Snooze(val dose: String, val until: String)
 /** One planned dose of a day, with the intake that answers it, if any. */
 data class Dose(val treatment: Entry, val scheduled: ZonedDateTime, val intake: Entry?)
 
@@ -44,6 +55,8 @@ data class Dose(val treatment: Entry, val scheduled: ZonedDateTime, val intake: 
  */
 object Reminders {
     const val SNOOZE_MINUTES = 10L
+    /** At most this many « Plus tard » kept per treatment (the latest ones): a bound for a store that is never cleaned. */
+    const val MAX_SNOOZES = 8
     /** How late a missed reminder may still be shown. */
     const val LATE_HOURS = 2L
     /**
@@ -99,7 +112,8 @@ object Reminders {
         val old = stored?.since?.let { trusted(it, now) }
         val since = if (same && old != null) stored.since else if (old != null && old > now.toInstant()) stored.since else fhirDateTime(now.toOffsetDateTime())
         val armed = toArm(schedule, stored?.armed.orEmpty(), stored?.delivered.orEmpty(), since, now, answered + inApp.mapNotNull(::instant), seen)
-        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp, stored?.snoozed.orEmpty(), seen, stored?.snoozeUntil.orEmpty())
+        return ReminderAlarm(schedule.id, armed?.let { fhirDateTime(it.toOffsetDateTime()) }.orEmpty(), stored?.delivered.orEmpty(), schedule.copy(label = ""), since, inApp,
+            seen = seen, snoozes = stored?.let(::snoozes).orEmpty(), followUps = stored?.followUps.orEmpty())
     }
 
     /**
@@ -130,31 +144,53 @@ object Reminders {
         stored?.answered.orEmpty().any { sameDose(it, occurrence) } || pending.any { it.treatmentId == treatmentId && sameDose(it.scheduled, occurrence) }
 
     /**
-     * Records the dose of a « Plus tard » asked at [now] and when it goes off, [SNOOZE_MINUTES] later ([stored] unchanged if
-     * unreadable): one per treatment, as its alarm.
+     * The pending « Plus tard » of [stored], one per dose, the oldest first: [ReminderAlarm.snoozes], plus the single one an
+     * older store kept in [ReminderAlarm.snoozed] / [ReminderAlarm.snoozeUntil] while it had not gone off yet.
      */
-    fun snooze(stored: ReminderAlarm, occurrence: String, now: ZonedDateTime): ReminderAlarm =
-        runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull()?.let {
-            stored.copy(snoozed = fhirDateTime(it), snoozeUntil = fhirDateTime(now.plusMinutes(SNOOZE_MINUTES).toOffsetDateTime()))
-        } ?: stored
+    fun snoozes(stored: ReminderAlarm): List<Snooze> {
+        val legacy = Snooze(stored.snoozed, stored.snoozeUntil).takeIf { it.dose.isNotEmpty() && it.until.isNotEmpty() && stored.snoozes.none { s -> sameDose(s.dose, it.dose) } }
+        return listOfNotNull(legacy) + stored.snoozes
+    }
+
+    /**
+     * Records a « Plus tard » on the dose [occurrence], asked at [now], and when it goes off, [SNOOZE_MINUTES] later: it
+     * replaces an earlier one on the same dose and leaves those of the other doses of the treatment ([stored] unchanged if
+     * unreadable). Written to [ReminderAlarm.snoozes] only; an older single « Plus tard » moves there.
+     */
+    fun snooze(stored: ReminderAlarm, occurrence: String, now: ZonedDateTime): ReminderAlarm {
+        val at = runCatching { OffsetDateTime.parse(occurrence.trim()) }.getOrNull() ?: return stored
+        val added = Snooze(fhirDateTime(at), fhirDateTime(now.plusMinutes(SNOOZE_MINUTES).toOffsetDateTime()))
+        return withSnoozes(stored, (snoozes(stored).filterNot { sameDose(it.dose, added.dose) } + added).takeLast(MAX_SNOOZES))
+    }
+
+    /** When the « Plus tard » of the dose [occurrence] goes off, "" when that dose has none. */
+    fun snoozeUntil(stored: ReminderAlarm?, occurrence: String): String =
+        stored?.let(::snoozes)?.lastOrNull { sameDose(it.dose, occurrence) }?.until.orEmpty()
+
+    /** [stored] without the « Plus tard » of the dose [occurrence] (gone off, or that dose answered); the others stay. */
+    fun withoutSnooze(stored: ReminderAlarm, occurrence: String): ReminderAlarm =
+        if (!cancelsSnooze(stored, occurrence)) stored else withSnoozes(stored, snoozes(stored).filterNot { sameDose(it.dose, occurrence) })
+
+    /** [stored] with [kept] as its « Plus tard », written to [ReminderAlarm.snoozes] only. */
+    fun withSnoozes(stored: ReminderAlarm, kept: List<Snooze>): ReminderAlarm = stored.copy(snoozed = "", snoozeUntil = "", snoozes = kept)
 
     /** What the scheduler does with a pending « Plus tard »: set its alarm again at [armAt], or [show] it now; neither: drop it. */
     data class SnoozeStep(val armAt: Instant? = null, val show: Boolean = false)
 
     /**
-     * A « Plus tard » still pending in [stored] when the alarms are set again (after a restart, which clears them): set again
-     * while its time is ahead (no later than [SNOOZE_MINUTES] from [now], a later time was written with a wrong clock); shown
-     * at once when its time passed meanwhile, as long as its dose is still a dose of [schedule] ([isDose]), not answered
-     * ([alreadyAnswered]) and the « Plus tard » no more than [LATE_HOURS] late, as a delivered one would be ([showsDelivered]).
-     * Otherwise dropped.
+     * The « Plus tard » [snooze], still pending in [stored] when the alarms are set again (after a restart, which clears
+     * them): set again while its time is ahead (no later than [SNOOZE_MINUTES] from [now], a later time was written with a
+     * wrong clock); shown at once when its time passed meanwhile, as long as its dose is still a dose of [schedule]
+     * ([isDose]), not answered ([alreadyAnswered]) and the « Plus tard » no more than [LATE_HOURS] late, as a delivered one
+     * would be ([showsDelivered]). Otherwise dropped.
      */
-    fun snoozeStep(stored: ReminderAlarm, schedule: ReminderSchedule, pending: List<PendingIntake>, now: ZonedDateTime): SnoozeStep {
-        val until = instant(stored.snoozeUntil) ?: return SnoozeStep()
-        val dose = instant(stored.snoozed) ?: return SnoozeStep()
-        if (!isDose(schedule, stored.snoozed, now.zone) || alreadyAnswered(stored, pending, schedule.id, stored.snoozed)) return SnoozeStep()
+    fun snoozeStep(stored: ReminderAlarm, snooze: Snooze, schedule: ReminderSchedule, pending: List<PendingIntake>, now: ZonedDateTime): SnoozeStep {
+        val until = instant(snooze.until) ?: return SnoozeStep()
+        instant(snooze.dose) ?: return SnoozeStep()
+        if (!isDose(schedule, snooze.dose, now.zone) || alreadyAnswered(stored, pending, schedule.id, snooze.dose)) return SnoozeStep()
         val latest = now.toInstant().plus(Duration.ofMinutes(SNOOZE_MINUTES))
         if (until > now.toInstant()) return SnoozeStep(armAt = minOf(until, latest))
-        return if (showsDelivered(stored.snoozed, stored.snoozeUntil, now)) SnoozeStep(show = true) else SnoozeStep()
+        return if (showsDelivered(snooze.dose, snooze.until, now)) SnoozeStep(show = true) else SnoozeStep()
     }
 
     /**
@@ -169,8 +205,56 @@ object Reminders {
         return from >= now.toInstant().minus(Duration.ofHours(LATE_HOURS))
     }
 
-    /** Whether answering [occurrence] cancels the treatment's « Plus tard »: only when it is the snoozed dose. */
-    fun cancelsSnooze(stored: ReminderAlarm?, occurrence: String): Boolean = stored != null && sameDose(stored.snoozed, occurrence)
+    /** How long after a reminder is shown, unanswered, its one follow-up goes off (rule 54). */
+    const val FOLLOW_UP_MINUTES = 60L
+    /** How many follow-ups one treatment keeps at once: more would only come from a clock gone wrong. */
+    const val MAX_FOLLOW_UPS = 8
+
+    /**
+     * Records the follow-up of the dose [occurrence], shown at [now]: due [FOLLOW_UP_MINUTES] later, counted from the last time
+     * the reminder was shown (a « Plus tard » moves it). One per dose; [stored] unchanged if unreadable.
+     */
+    fun followUp(stored: ReminderAlarm, occurrence: String, now: ZonedDateTime): ReminderAlarm {
+        if (instant(occurrence) == null) return stored
+        val kept = stored.followUps.filterNot { sameDose(it.dose, occurrence) }.takeLast(MAX_FOLLOW_UPS - 1)
+        return stored.copy(followUps = kept + FollowUp(occurrence.trim(), fhirDateTime(now.plusMinutes(FOLLOW_UP_MINUTES).toOffsetDateTime())))
+    }
+
+    /** [stored] without the follow-up of [occurrence] (answered, put off with « Plus tard », or gone off). */
+    fun withoutFollowUp(stored: ReminderAlarm, occurrence: String): ReminderAlarm =
+        stored.copy(followUps = stored.followUps.filterNot { sameDose(it.dose, occurrence) })
+
+    /** The follow-up of [occurrence] in [stored], if one is set. */
+    fun followUpOf(stored: ReminderAlarm?, occurrence: String): FollowUp? = stored?.followUps?.find { sameDose(it.dose, occurrence) }
+
+    /**
+     * What to do with the follow-up [f] of [schedule] at [now]: set its alarm again while it is ahead (no later than
+     * [FOLLOW_UP_MINUTES] from now: a later time was written with a wrong clock); show it now when its time passed no more
+     * than [LATE_HOURS] ago, its dose being still a dose of the schedule and unanswered; otherwise drop it.
+     */
+    fun followUpStep(f: FollowUp, stored: ReminderAlarm?, schedule: ReminderSchedule, pending: List<PendingIntake>, now: ZonedDateTime): SnoozeStep {
+        val at = instant(f.at) ?: return SnoozeStep()
+        if (instant(f.dose) == null || !isDose(schedule, f.dose, now.zone) || alreadyAnswered(stored, pending, schedule.id, f.dose)) return SnoozeStep()
+        if (at > now.toInstant()) return SnoozeStep(armAt = minOf(at, now.toInstant().plus(Duration.ofMinutes(FOLLOW_UP_MINUTES))))
+        return if (at >= now.toInstant().minus(Duration.ofHours(LATE_HOURS))) SnoozeStep(show = true) else SnoozeStep()
+    }
+
+    /**
+     * Whether [dose] is « Sans réponse » at [now] (rule 54): planned, not answered, and its time passed more than
+     * [LATE_HOURS] ago. A computed state: nothing is written. Before that it is « À confirmer ».
+     */
+    fun unanswered(dose: Dose, now: ZonedDateTime): Boolean =
+        dose.intake == null && now.toInstant().isAfter(dose.scheduled.toInstant().plus(Duration.ofHours(LATE_HOURS)))
+
+    /**
+     * When an answer given at [answeredAt] to the dose planned at [scheduled] dates an intake « taken »: when answered, or at the
+     * planned time once the dose was « Sans réponse » (more than [LATE_HOURS] late), since it was then surely taken earlier.
+     */
+    fun takenAt(scheduled: OffsetDateTime, answeredAt: OffsetDateTime): OffsetDateTime =
+        if (answeredAt.toInstant().isAfter(scheduled.toInstant().plus(Duration.ofHours(LATE_HOURS)))) scheduled else answeredAt
+
+    /** Whether answering [occurrence] cancels a « Plus tard »: only when that very dose was put off. */
+    fun cancelsSnooze(stored: ReminderAlarm?, occurrence: String): Boolean = stored != null && snoozes(stored).any { sameDose(it.dose, occurrence) }
 
     /**
      * Whether the alarm of the dose [delivered] is a new delivery, strictly after the [previous] one: never backwards, so a
@@ -316,8 +400,8 @@ object Reminders {
     private fun intake(treatment: Entry, a: Answer): Entry {
         val details = mapOf("intakeStatus" to a.status, "treatment" to treatment.id, "scheduled" to fhirDateTime(a.scheduled),
             "dose" to Clinical.details(treatment)["dose"].orEmpty())
-        // Taken: dated when answered; not taken: dated when planned.
-        val date = fhirDateTime(if (a.status == "completed") a.recorded else a.scheduled)
+        // Taken: dated when answered (when planned, once « Sans réponse »); not taken: dated when planned.
+        val date = fhirDateTime(if (a.status == "completed") takenAt(a.scheduled, a.recorded) else a.scheduled)
         return Clinical.create(treatment.profileId, ClinicalInput(Category.INTAKE, treatment.title, date, notes = "Réponse au rappel", details = details))
     }
     /**

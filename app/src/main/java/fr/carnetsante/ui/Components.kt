@@ -194,10 +194,12 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
 @Composable fun Field(
     label: String, value: String, onChange: (String) -> Unit, lines: Int = 1, modifier: Modifier = Modifier,
     keyboard: KeyboardType = KeyboardType.Text, suffix: String? = null, supporting: String? = null,
+    /** Outlined in the error colour (rule 48): its sentence goes under it with [FieldError]. */
+    wrong: Boolean = false,
 ) {
     val changed = LocalFormChanged.current
     OutlinedTextField(
-        value = value, onValueChange = { changed(); onChange(it) }, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
+        value = value, onValueChange = { changed(); onChange(it) }, label = { Text(label) }, singleLine = lines == 1, minLines = lines, isError = wrong,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         suffix = suffix?.let { { Text(it) } }, supportingText = supporting?.let { { Text(it) } },
         shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth(),
@@ -263,7 +265,9 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SuggestField(
     label: String, value: String, onChange: (String) -> Unit, suggestions: List<String>, modifier: Modifier = Modifier,
-    supporting: String? = null, keyboard: KeyboardType = KeyboardType.Text, fieldModifier: Modifier = Modifier, onNext: (() -> Unit)? = null,
+    supporting: String? = null, keyboard: KeyboardType = KeyboardType.Text, fieldModifier: Modifier = Modifier,
+    /** Outlined in the error colour (rule 48): its sentence goes under it with [FieldError]. */
+    wrong: Boolean = false, onNext: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val changed = LocalFormChanged.current
@@ -279,7 +283,7 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
     }
     ExposedDropdownMenuBox(expanded = expanded && shown.isNotEmpty(), onExpandedChange = { expanded = it }, modifier = modifier.bringIntoViewRequester(bringer).onSizeChanged { fieldSize = it }) {
         OutlinedTextField(
-            value = value, onValueChange = { changed(); onChange(it); expanded = true }, singleLine = true, label = { Text(label) },
+            value = value, onValueChange = { changed(); onChange(it); expanded = true }, singleLine = true, label = { Text(label) }, isError = wrong,
             // No arrow when there is nothing to offer: it would open nothing.
             trailingIcon = if (suggestions.isEmpty()) null else { { ExposedDropdownMenuDefaults.TrailingIcon(expanded && shown.isNotEmpty()) } },
             // [onNext] turns the keyboard's action into « Suivant »: a field inside a chain of fields (the results editor).
@@ -304,11 +308,11 @@ private const val KEYBOARD_BACK_GRACE_MS = 400L
 /** A read-only field that opens a field-specific picker; the text field itself does not report clicks. */
 @Composable internal fun PickerField(
     label: String, text: String, placeholder: String, icon: ImageVector, onOpen: () -> Unit, modifier: Modifier = Modifier,
-    onClear: (() -> Unit)? = null, supporting: String? = null,
+    onClear: (() -> Unit)? = null, supporting: String? = null, wrong: Boolean = false,
 ) {
     Box(modifier) {
         OutlinedTextField(
-            value = text, onValueChange = {}, readOnly = true, singleLine = true, label = { Text(label) },
+            value = text, onValueChange = {}, readOnly = true, singleLine = true, label = { Text(label) }, isError = wrong,
             placeholder = { Text(placeholder) }, leadingIcon = { Icon(icon, null) },
             trailingIcon = onClear?.let { clear -> { IconButton(onClick = clear) { Icon(Icons.Outlined.Close, "Effacer : $label") } } },
             supportingText = supporting?.let { { Text(it) } }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth(),
@@ -333,12 +337,14 @@ private object PastOrToday : SelectableDates {
 @Composable fun DateField(
     label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, modifier: Modifier = Modifier,
     allowClear: Boolean = false, pastOnly: Boolean = true, supporting: String? = null, placeholder: String = "Choisir une date", short: Boolean = false,
+    /** Outlined in the error colour (rule 48): its sentence goes under it with [FieldError]. */
+    wrong: Boolean = false,
 ) {
     var open by rememberDraft { mutableStateOf(false) }
     val changed = LocalFormChanged.current
     PickerField(
         label, value?.let { Dates.display(it.toString(), short) }.orEmpty(), placeholder, Icons.Outlined.CalendarMonth, { open = true }, modifier,
-        onClear = if (allowClear && value != null) { { changed(); onChange(null) } } else null, supporting = supporting,
+        onClear = if (allowClear && value != null) { { changed(); onChange(null) } } else null, supporting = supporting, wrong = wrong,
     )
     if (open) {
         val now = LocalDate.now().year

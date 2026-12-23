@@ -305,7 +305,11 @@ private fun supportingOf(card: DirectoryCard, today: LocalDate): String {
             if (item == null) CompleteCard(card.kind, ui.busy) { editing = true }
         }
         // A medication shows its intakes, the prescriptions that name it and its past treatments; other cards, every record that names them.
-        if (card.kind == DirectoryKind.MEDICATION) MedicationHistory(card, onOpen = { detailId = it.id })
+        if (card.kind == DirectoryKind.MEDICATION) {
+            // Recomputed each minute: a dose turns « Sans réponse » as soon as its 2 hours have passed.
+            val waiting = remember(ui.snapshot, card, now) { MedicationPage.unanswered(ui.snapshot, card, now) }
+            MedicationHistory(card, waiting, ui.busy, onOpen = { detailId = it.id }) { dose, status -> vm.saveEntry(JournalData.doseInput(dose, status, nowDateTime())) }
+        }
         // Other cards: one row per category with its latest record, opening the card's history (mockup « Fiche d'un soignant »).
         if (card.kind != DirectoryKind.MEDICATION) {
             val groups = remember(card.entries) { byCategory(card.entries) }
@@ -617,11 +621,22 @@ private data class Coordinate(val label: String, val text: String, val icon: Ima
 }
 
 /** The rest of a medication's page: its last intakes, the prescriptions that name it (« Prescrit sur ») and its past treatments (« Avant »). */
-@Composable private fun MedicationHistory(card: DirectoryCard, onOpen: (Entry) -> Unit) {
+@Composable private fun MedicationHistory(card: DirectoryCard, waiting: List<Dose>, busy: Boolean, onOpen: (Entry) -> Unit, onAnswer: (Dose, String) -> Unit) {
     val intakes = MedicationPage.intakes(card)
-    if (intakes.isNotEmpty()) Section("Dernières prises") {
-        LimitedRows(intakes.take(200), "prises") { e ->
-            ListRow(Dates.display(e.date, short = true), supporting = Journal.details(e)["dose"], strong = false, onClick = { onOpen(e) }, chevron = false, trailing = { IntakeTag(e) })
+    // Rule 54 (board Medicament): a dose « Sans réponse » takes its place among the intakes, by date, with « Pris » and « Pas pris ».
+    val rows: List<Any> = remember(intakes, waiting) {
+        (intakes.map { (HealthData.instant(it) ?: java.time.Instant.EPOCH) to it } + waiting.map { it.scheduled.toInstant() to it }).sortedByDescending { it.first }.map { it.second }
+    }
+    if (rows.isNotEmpty()) Section("Dernières prises") {
+        LimitedRows(rows.take(200), "prises") { row ->
+            when (row) {
+                is Entry -> ListRow(Dates.display(row.date, short = true), supporting = Journal.details(row)["dose"], strong = false, onClick = { onOpen(row) }, chevron = false, trailing = { IntakeTag(row) })
+                is Dose -> Column {
+                    val at = fhirDateTime(row.scheduled.toOffsetDateTime())
+                    ListRow(Dates.display(at, short = true), supporting = "Sans réponse au rappel", strong = false, leading = { UnansweredDisc() })
+                    DoseAnswers("${row.treatment.title} ${Dates.display(at, short = true)}", busy) { onAnswer(row, it) }
+                }
+            }
         }
     }
     val prescriptions = MedicationPage.prescriptions(card)

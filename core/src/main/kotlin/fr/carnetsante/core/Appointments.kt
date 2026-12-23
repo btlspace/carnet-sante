@@ -37,6 +37,14 @@ object Appointments {
     const val TO_BOOK = "to-book"
     /** The details key of the deadline of an appointment to book: « 2027-01-15 », « 2027-01 » or empty. */
     const val DEADLINE = "deadline"
+    const val REMINDER_EXTENSION = "https://carnet.invalid/fhir/StructureDefinition/appointment-reminder"
+    /**
+     * The details key of the « Me le rappeler » switch of a booked appointment (rule 54): [REMINDER_OFF] when switched off,
+     * empty otherwise, so that an appointment saved before the switch existed is reminded. Written in the Encounter as one
+     * [REMINDER_EXTENSION] (`valueBoolean` false), only when off.
+     */
+    const val REMINDER = "appointmentReminder"
+    const val REMINDER_OFF = "off"
     /** How many appointments Accueil shows before « Voir les N autres ». */
     const val HOME_ROWS = 3
     private const val DONE = "[x] "
@@ -106,6 +114,17 @@ object Appointments {
         val state = parts.firstOrNull { it.text("url") == "state" }?.text("valueCode").orEmpty()
         return if (state != TO_BOOK) "" to "" else state to parts.firstOrNull { it.text("url") == "deadline" }?.text("valueString").orEmpty()
     }
+
+    /** The extension of an appointment whose reminder is switched off; null when it is on (the default). */
+    internal fun reminderExtension(value: String): JsonObject? =
+        if (value != REMINDER_OFF) null else buildJsonObject { put("url", REMINDER_EXTENSION); put("valueBoolean", false) }
+
+    /** The reminder switch written in an Encounter: [REMINDER_OFF], or empty when it is on. */
+    internal fun reminder(resource: JsonObject): String =
+        if (resource.array("extension").mapNotNull { it as? JsonObject }.any { it.text("url") == REMINDER_EXTENSION && it["valueBoolean"]?.jsonPrimitive?.booleanOrNull == false }) REMINDER_OFF else ""
+
+    /** Whether [entry] is a booked appointment whose « Me le rappeler » is on (rule 54): one to book is never reminded. */
+    fun reminded(entry: Entry): Boolean = isVisit(entry) && !toBook(entry) && reminder(entry.resource) != REMINDER_OFF
 
     /** Whether [entry] is an appointment still to book: it has no date yet. */
     fun toBook(entry: Entry): Boolean = isVisit(entry) && booking(entry.resource).first == TO_BOOK

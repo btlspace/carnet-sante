@@ -12,6 +12,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.QuestionMark
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -47,6 +49,7 @@ internal fun nowDateTime(): String = Dates.dateTime(LocalDate.now(), LocalTime.n
     DoseState.TAKEN -> StatusTag("Prise à ${timeOf(dose.intake?.date.orEmpty())}", TagTone.DONE, Icons.Outlined.Check)
     DoseState.SKIPPED -> StatusTag("Non prise", TagTone.SKIPPED, Icons.Outlined.Close)
     DoseState.UNKNOWN -> StatusTag("Statut inconnu")
+    DoseState.UNANSWERED -> StatusTag("Sans réponse", icon = Icons.Outlined.QuestionMark)
     DoseState.LATE -> StatusTag("À confirmer", TagTone.ALERT, Icons.Outlined.PriorityHigh)
     DoseState.UPCOMING -> StatusTag("À venir")
 }
@@ -63,8 +66,35 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     DoseState.TAKEN -> "prise à ${timeOf(dose.intake?.date.orEmpty())}"
     DoseState.SKIPPED -> "non prise"
     DoseState.UNKNOWN -> "statut inconnu"
+    DoseState.UNANSWERED -> "sans réponse"
     DoseState.LATE -> "à confirmer"
     DoseState.UPCOMING -> "à venir"
+}
+
+/**
+ * The disc of a dose « Sans réponse » (rule 54, rule 44): white, ringed with [ring] (grey, or rust in « À surveiller »), with
+ * a question mark: never the green of taken nor the grey disc of not taken.
+ */
+@Composable fun UnansweredDisc(size: androidx.compose.ui.unit.Dp = 40.dp, ring: Color = MaterialTheme.colorScheme.outline, glyph: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        .border(androidx.compose.foundation.BorderStroke(2.dp, ring), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.QuestionMark, null, Modifier.size(size * 0.5f), tint = glyph)
+    }
+}
+
+/**
+ * « Pris » and « Pas pris » under a dose's row, aligned with its text ([start]); [what] names the dose for a screen reader,
+ * « Lévothyrox 8:00 ». Offered on a dose to confirm and on one « Sans réponse », without time limit (rule 54).
+ */
+@Composable fun DoseAnswers(what: String, busy: Boolean, start: androidx.compose.ui.unit.Dp = 68.dp, onAnswer: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = start, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { onAnswer("completed") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $what comme pris" }) {
+            Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pris")
+        }
+        OutlinedButton(onClick = { onAnswer("not-done") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $what comme non pris" }) {
+            Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pas pris")
+        }
+    }
 }
 
 /**
@@ -79,6 +109,7 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     when (state) {
         DoseState.TAKEN -> IconBadge(Icons.Outlined.Check, disc(DoneGreen, Color.White))
         DoseState.SKIPPED -> IconBadge(Icons.Outlined.Close, disc(SkippedGrey, Color.White))
+        DoseState.UNANSWERED -> UnansweredDisc()
         DoseState.LATE -> IconBadge(Category.INTAKE.icon, Category.INTAKE.tone())
         DoseState.UPCOMING -> IconBadge(Category.INTAKE.icon, if (LocalDarkTheme.current) disc(scheme.surfaceContainerHigh, scheme.primary) else disc(scheme.primaryContainer, scheme.onPrimaryContainer))
         DoseState.UNKNOWN -> IconBadge(Category.INTAKE.icon, disc(scheme.surfaceContainerHigh, scheme.onSurfaceVariant))
@@ -97,15 +128,7 @@ private fun doseWords(dose: Dose, state: DoseState): String = when (state) {
     Column {
         ListRow(name, supporting = listOfNotNull("$time · ${doseWords(dose, state)}", Clinical.details(dose.treatment)["dose"]?.takeIf { it.isNotBlank() }).joinToString(" · "),
             onClick = dose.intake?.let { { onOpen(it) } }, leading = { DoseBadge(state) }, below = freshTag(dose.intake?.id))
-        if (dose.intake == null && now.plusHours(1).toInstant() >= dose.scheduled.toInstant())
-            Row(Modifier.fillMaxWidth().padding(start = 68.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onAnswer("completed") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme pris" }) {
-                    Icon(Icons.Outlined.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pris")
-                }
-                OutlinedButton(onClick = { onAnswer("not-done") }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Marquer $name $time comme non pris" }) {
-                    Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pas pris")
-                }
-            }
+        if (dose.intake == null && now.plusHours(1).toInstant() >= dose.scheduled.toInstant()) DoseAnswers("$name $time", busy, onAnswer = onAnswer)
     }
 }
 
@@ -355,7 +378,7 @@ private fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, Strin
     }
 }
 
-private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "prise"; DoseState.SKIPPED -> "non prise"; DoseState.UNKNOWN -> "statut inconnu"; DoseState.LATE -> "à confirmer"; DoseState.UPCOMING -> "à venir" }
+private fun stateWord(state: DoseState) = when (state) { DoseState.TAKEN -> "prise"; DoseState.SKIPPED -> "non prise"; DoseState.UNKNOWN -> "statut inconnu"; DoseState.UNANSWERED -> "sans réponse"; DoseState.LATE -> "à confirmer"; DoseState.UPCOMING -> "à venir" }
 
 /** Every intake of the profile, grouped by day, most recent first, with one filter per medication. */
 @Composable fun IntakeHistoryScreen(ui: UiState, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit) {

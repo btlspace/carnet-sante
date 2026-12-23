@@ -134,6 +134,12 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             if (running == null || running.demo != ui.demo || ui.snapshot.profiles.none { it.id == running.profileId }) vm.consumeQuick()
             else if (running.profileId != ui.selectedProfile) vm.selectProfile(running.profileId)
         }
+        // An appointment reminder (rule 54): the appointment opens on its profile's Accueil.
+        if (action == QuickAction.APPOINTMENT) {
+            val entry = ui.snapshot.entries.find { it.id == ui.quickEntry && it.active && fr.carnetsante.core.Appointments.isVisit(it) }
+            if (entry == null) { vm.consumeQuick(); vm.message(if (ui.demo) "Ce rappel concerne votre carnet : quittez la démo pour voir le rendez-vous." else "Ce rendez-vous n'est plus dans le carnet.") }
+            else if (entry.profileId != ui.selectedProfile) vm.selectProfile(entry.profileId)
+        }
         if (action == QuickAction.MOOD) {
             val person = QuickAccess.moodProfile(ui.snapshot, ui.selectedProfile)
             if (person.isEmpty()) vm.consumeQuick() else if (person != ui.selectedProfile) vm.selectProfile(person)
@@ -517,7 +523,11 @@ private const val RECENT_INTAKES = 5
         // An intake's medication and a record's practitioner open their card from their row (rule 18); the other facts are read only.
         val medicationCard = if (intake) Directory.medicationOf(ui.snapshot, entry) else null
         val cards = listOfNotNull(medicationCard?.let { "Médicament" to it }, practitionerCard?.takeUnless { prescription || overline && !journal }?.let { it.kind.label to it })
-        val shown = facts + listOfNotNull(if (entry.source == Source.MANUAL) null else "Source" to listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "))
+        // Rule 54: an appointment to come says which reminders it will get (« Aucun » when its switch is off).
+        val reminderSettings by vm.reminderSettings.appointments.collectAsState()
+        val reminderFact = if (upcoming && Appointments.isVisit(entry) && !Appointments.toBook(entry))
+            "Rappel" to AppointmentReminders.summary(Appointments.reminded(entry), Appointments.time(entry.date, zone) != null, reminderSettings) else null
+        val shown = facts + listOfNotNull(reminderFact, if (entry.source == Source.MANUAL) null else "Source" to listOf(entry.source.label, entry.sourceLabel).filter { it.isNotBlank() }.distinct().joinToString(" · "))
         if (cards.isNotEmpty() || shown.isNotEmpty()) Section("Informations") {
             cards.forEachIndexed { index, (label, c) -> if (index > 0) RowDivider(); ListRow(c.name, overline = label, strong = false, onClick = { opened = c }) }
             shown.forEachIndexed { index, (label, text) -> if (index > 0 || cards.isNotEmpty()) RowDivider(); FactRow(label, text) }
@@ -654,7 +664,8 @@ private const val RECENT_INTAKES = 5
         medicationCard = { name -> MedicationPage.cardOf(ui.snapshot, owner, name) }, bookNow = bookNow, adultSince = adultSince(ui.snapshot, owner), animal = isAnimal(ui.snapshot, owner),
         practitionerSpecialty = { name -> Directory.find(ui.snapshot, DirectoryKind.PRACTITIONER, owner, name)?.item?.specialty.orEmpty() },
         carnet = remember(ui.snapshot, owner, prior) { HealthData.carnetRecords(ui.snapshot, owner, prior?.id) },
-        linked = remember(ui.snapshot, prior) { prior?.let { ui.snapshot.relatedTo(it.id) }.orEmpty() }, onLinks = { formLinks = it }) {
+        linked = remember(ui.snapshot, prior) { prior?.let { ui.snapshot.relatedTo(it.id) }.orEmpty() }, onLinks = { formLinks = it },
+        appointmentReminders = AppointmentReminders.planned(vm.reminderSettings.appointments.collectAsState().value)) {
         // Read when saving, not from the last composition: a PDF picked just before is included. The records the form links
         // (its own, and those its list brings) are linked with it.
         val brought = if (it.category == Category.CONSULTATION) Appointments.refs(Appointments.decode(it.details[Appointments.KEY].orEmpty())) else emptySet()

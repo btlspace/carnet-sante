@@ -22,6 +22,8 @@ sealed interface HomeAlert {
     data class Booster(val due: VaccineDue) : HomeAlert
     data object NotificationsOff : HomeAlert
     data class Backup(val advice: BackupAdvice) : HomeAlert
+    /** A planned dose of yesterday left « Sans réponse » (rule 54): answered from its row, without time limit. */
+    data class UnansweredDose(val dose: Dose) : HomeAlert
     /** A pale stool not marked « C'est vu » (rule 40). */
     data class PaleStool(val entry: Entry, val diaper: BabyLog.Diaper) : HomeAlert
 }
@@ -56,11 +58,14 @@ object HomeData {
     /** Whether [profileId] keeps a mood and sleep diary (on Accueil and in Suivi): a person does, an animal does not. */
     fun daily(snapshot: Snapshot, profileId: String): Boolean = !snapshot.isAnimal(profileId)
 
-    /** The rows of « À surveiller », all of them in display order: low stocks (as [StockAlert.of] sorts them), abnormal report, boosters, notifications, backup. */
-    fun alerts(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, notificationsOn: Boolean, backup: BackupAdvice): List<HomeAlert> {
+    /** The rows of « À surveiller », all of them in display order: pale stools, yesterday's doses without answer, low stocks (as [StockAlert.of] sorts them), abnormal report, boosters, notifications, backup. */
+    fun alerts(snapshot: Snapshot, profileId: String, today: LocalDate, zone: ZoneId, notificationsOn: Boolean, backup: BackupAdvice,
+               now: ZonedDateTime = today.atStartOfDay(zone).plusHours(Reminders.LATE_HOURS)): List<HomeAlert> {
         val out = mutableListOf<HomeAlert>()
         // First: the one the carnet de santé asks to show a doctor.
         BabyLog.paleAlerts(snapshot, profileId).forEach { (entry, diaper) -> out += HomeAlert.PaleStool(entry, diaper) }
+        // Rule 54: yesterday's doses never answered; older ones stay in Suivi › Prises and on the medication's page.
+        Reminders.dueOn(snapshot, profileId, today.minusDays(1), zone).filter { Reminders.unanswered(it, now) }.forEach { out += HomeAlert.UnansweredDose(it) }
         StockAlert.of(snapshot, profileId, today).forEach { (card, stock) -> out += HomeAlert.LowStock(card, stock) }
         HealthData.latestAbnormalReport(snapshot, profileId)?.let { (report, count) ->
             val day = localDay(report.date, zone)

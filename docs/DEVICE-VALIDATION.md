@@ -39,6 +39,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] « Pris » sur la notification, coffre verrouillé, puis déverrouillage : une prise apparaît dans « Aujourd'hui » d'Accueil, une seule même après un second « Pris ».
 - [ ] « Plus tard » : la notification revient 10 minutes après.
 - [ ] Rappels à 08:00 et 08:30 : « Plus tard » sur 08:00, puis prise de 08:30 notée dans « Aujourd'hui » d'Accueil : le rappel de 08:00 revient quand même 10 minutes après ; noter la prise de 08:00 dans Accueil annule son « Plus tard ».
+- [ ] Rappels à 08:00 et 08:05 d'un même traitement : « Plus tard » sur 08:00, puis « Plus tard » sur 08:05 : les deux reviennent, chacun 10 minutes après son « Plus tard » ; noter la prise de 08:05 n'annule pas celui de 08:00.
 - [ ] Redémarrage du téléphone, puis changement manuel de fuseau horaire : le rappel suivant sonne à l'heure locale prévue.
 - [ ] Traitement passé à « Suspendu » ou supprimé : plus de notification.
 - [ ] Notifications refusées : nom en haut de l'écran → Réglages → « Rappels de médicaments » l'indique avec un bouton pour corriger.
@@ -48,7 +49,7 @@ Ces scénarios complètent les tests automatisés ; ils ne sont pas déclarés r
 - [ ] Rappels à 08:00 et 08:30 ; à 07:45, prise de 08:30 notée « Pris » dans « Aujourd'hui » d'Accueil, puis coffre verrouillé : 08:00 sonne, 08:30 ne sonne pas, même après un redémarrage ou un déverrouillage entre les deux.
 - [ ] Autorisation « Alarmes et rappels » retirée : les rappels reprennent (approximatifs) au lancement suivant de l'appli.
 - [ ] Installation neuve sur Android 13+, notifications jamais accordées : dans le Carnet, créer un traitement « Rappel discret » à 08:00. Sous le choix du rappel, l'avis « Les notifications sont désactivées » propose « Autoriser » ; à l'enregistrement, Android demande l'autorisation. Refusée deux fois : l'enregistrement suivant d'un rappel ouvre les réglages de notification de l'appli.
-- [ ] « Plus tard » puis redémarrage du téléphone dans les 10 minutes : noter le comportement (le report n'est pas conservé ; la dose suivante sonne à son heure).
+- [ ] « Plus tard » puis redémarrage du téléphone dans les 10 minutes : le rappel revient à l'heure prévue du report (ou tout de suite si elle est passée pendant le redémarrage).
 - [ ] Redémarrage sans déverrouiller le téléphone (démarrage direct) : aucun plantage ; les rappels sont reprogrammés après le premier déverrouillage du téléphone.
 - [ ] Rappel touché, puis appli rouverte depuis les applications récentes : la fenêtre de prise ne s'affiche pas une seconde fois.
 - [ ] Heure du téléphone avancée d'un jour, un rappel reçu et noté « Pris », puis heure remise à l'heure exacte : les rappels reprennent dès la dose suivante. Heure reculée de moins de 3 heures : aucune dose déjà notée ou déjà notifiée ne revient. Fenêtre silencieuse attendue au pire : aucun rappel pendant 3 heures (`Reminders.AHEAD_HOURS`) après un recul d'un peu moins de 3 heures. Après un recul de plus de 3 heures, une dose déjà notée ou déjà notifiée sous la mauvaise heure peut être rappelée une seconde fois (attendu).
@@ -228,7 +229,7 @@ Maquette « Système », règles 30 à 34.
 - [ ] Paysage, Suivi › une mesure sans donnée : la page défile jusqu'à « Ajouter une mesure ».
 
 ## Cible Android 16 (`targetSdk` 36) et dépendances (6 décembre)
-- [ ] Après la mise à jour, le coffre réel s'ouvre (empreinte puis code) et les données sont toutes là : SQLCipher 4.21 et sqlite 2.7 relisent le fichier existant.
+- [ ] Après la mise à jour, le coffre réel s'ouvre (empreinte puis code) et les données sont toutes là : SQLCipher 4.22 et sqlite 2.7 relisent le fichier existant.
 - [ ] Retour prédictif : sur un formulaire plein écran, glisser depuis le bord affiche l'aperçu de retour ; avec le clavier ouvert, le premier retour ferme seulement le clavier ; un second retour quitte le formulaire avec la demande de confirmation s'il y a des changements.
 - [ ] Sur l'accueil de Suivi ou de Carnet, le retour ramène à Accueil ; sur Accueil, il quitte l'application avec l'animation de retour à l'écran d'accueil.
 - [ ] Barres système : aucun contenu caché sous la barre d'état ni sous la barre de navigation, en thème clair et sombre.

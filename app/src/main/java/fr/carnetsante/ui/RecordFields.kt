@@ -34,7 +34,9 @@ import fr.carnetsante.core.*
  * Category-specific fields, drawn from [Vocabulary.fields]: drop-down lists, suggestions, text and dates. A reminder chosen
  * while notifications are off ([notificationsOff]) is followed by a notice that offers to allow them.
  */
-@Composable fun DetailFields(category: Category, values: Map<String, String>, notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, hidden: Set<String> = emptySet(), onChange: (String, String) -> Unit) {
+/** [errors]: the sentence of a wrong field by its key (rule 48), said under that field, which is outlined. */
+@Composable fun DetailFields(category: Category, values: Map<String, String>, notificationsOff: Boolean = false, onAllowNotifications: () -> Unit = {}, hidden: Set<String> = emptySet(),
+    errors: Map<String, String> = emptyMap(), onChange: (String, String) -> Unit) {
     Vocabulary.fields(category).filterNot { it.key in hidden }.forEach { spec ->
         val value = values[spec.key] ?: spec.default
         // An end date only makes sense once a condition is over.
@@ -67,7 +69,8 @@ import fr.carnetsante.core.*
             FieldKind.DATE -> {
                 val partial = value.takeIf { it.isNotEmpty() && Dates.parseDay(it) == null }
                 DateField(spec.label, Dates.parseDay(value), { onChange(spec.key, it?.toString().orEmpty()) }, allowClear = true, placeholder = "Facultatif",
-                    pastOnly = !Dates.futureAllowed(category, spec.key), supporting = partial?.let { "Date enregistrée : $it" })
+                    pastOnly = !Dates.futureAllowed(category, spec.key), supporting = partial?.let { "Date enregistrée : $it" }, wrong = spec.key in errors)
+                errors[spec.key]?.let { FieldError(it) }
                 if (spec.key == "nextDose" && value.isNotEmpty() && notificationsOff)
                     Notice("Les notifications sont désactivées : ce rappel ne s'affichera pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
             }
