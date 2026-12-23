@@ -78,7 +78,7 @@ import androidx.compose.ui.semantics.semantics
             // The file backup stays (rule 51): it alone holds the settings, the reminders and the lock.
             Section("Copie complète en fichier") {
                 val today = java.time.LocalDate.now()
-                val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { it.id !in ui.shares })
+                val advice = BackupPolicy.advice(backup, today, ui.snapshot.profiles.any { p -> ui.shares[p.id].let { it == null || it.restored != null } })
                 // Board ReglagesSauvegardeDocument (review B9): an unreadable document stopped the backup; it is named first.
                 val block = ui.backupBlock.takeIf { blockStillThere(ui.snapshot, it) }
                 if (block != null) BackupBlockPanel(block, ui.snapshot, ui.busy, modifier = Modifier.padding(8.dp),

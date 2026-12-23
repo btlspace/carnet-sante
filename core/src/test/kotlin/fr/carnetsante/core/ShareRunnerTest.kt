@@ -443,6 +443,19 @@ class ShareRunnerTest {
         assertFailsWith<IllegalArgumentException> { rb.resume("a") }
     }
 
+    @Test fun resumeWaitsForThisPhonesOwnSendsToBeOnTheStore() {
+        val (_, b, runners) = restoredOnB()
+        val path = ShareEngine.JOURNAL + b.shares.getValue("a").meta.device
+        val journal = store.files.getValue(path)
+        store.files.remove(path)
+        val before = b.shares.getValue("a")
+        assertEquals(ShareRunner.OWN_BEHIND, assertFailsWith<java.io.IOException> { runners.second.resume("a") }.message)
+        assertEquals(before, b.shares.getValue("a"))
+        store.files[path] = journal
+        runners.second.resume("a")
+        assertNotNull(b.state.entries.find { it.id == "e5" })
+    }
+
     @Test fun resumeBringsBackAProfileTheFileDidNotHold() {
         val (_, b, runners) = restoredOnB()
         b.state = Snapshot(profiles = listOf(Profile("z", "Moi")))

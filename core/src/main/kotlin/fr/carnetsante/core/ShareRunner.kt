@@ -37,6 +37,7 @@ class ShareRunner(
         /** An invitation of another space for a profile whose share a restore paused (rule 60). */
         private const val PAUSED_OTHER = "Le partage de ce profil est en pause depuis la restauration : reprenez-le, ou quittez-le d'abord."
         private const val PAUSED = "Le partage de ce profil est en pause depuis la restauration : reprenez-le d'abord."
+        const val OWN_BEHIND = "Les derniers envois de ce téléphone ne sont pas encore sur le stockage : le partage reste en pause. Réessayez dans un moment."
         private const val NOT_PAUSED = "Le partage de ce profil n'est pas en pause."
         private const val NO_PROFILE = "Profil introuvable."
         private const val NO_ACCESS = "Cette invitation ne contient que la clé : choisissez WebDAV ou un dossier du téléphone pour rejoindre."
@@ -347,6 +348,8 @@ class ShareRunner(
             val pulled = reloaded.pulled
             // This phone's own sends must all be read: a later pull skips its journal, what was missed would never come back.
             if (pulled.unreadable.any { it == ShareEngine.JOURNAL + device || it.startsWith(ShareEngine.PACKETS + device + "/") }) throw IOException(ShareEngine.OWN_JOURNAL)
+            // Absent or older on the store for now (a folder still syncing): what it held after the file would be lost. Stays paused.
+            if (reloaded.sent < local.nextPacket - 1) throw IOException(OWN_BEHIND)
             val changes = local.pending
             val merged = if (changes.isEmpty()) pulled.result else ShareMerge.apply(pulled.result.state, pulled.result.meta, changes, clock)
             val joined = merged.meta

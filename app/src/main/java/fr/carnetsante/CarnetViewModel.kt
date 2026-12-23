@@ -1294,6 +1294,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                             restored = ShareRestored(before?.at ?: System.currentTimeMillis(), names[id] ?: before?.name.orEmpty(), absent = id !in restoredIds)))
                     }
                     staged!!.keepShares(paused)
+                    // What they have still to send keeps its PDF, which the file may lack (added since, not sent): set aside for « Reprendre ».
+                    val needed = paused.flatMapTo(HashSet()) { ShareLocal.pendingHashes(it.meta) }
+                    for (doc in old.state.value.documents.filter { it.sha256 in needed }.distinctBy { it.sha256 }) {
+                        if (staged!!.hasPiece(doc.sha256)) continue
+                        val bytes = try { old.readDocument(doc) } catch (e: Exception) { continue }   // unreadable here: resume says so
+                        try { staged!!.stagePiece(doc.sha256, bytes) } finally { bytes.fill(0) }
+                    }
                     currentCoroutineContext().ensureActive()
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {

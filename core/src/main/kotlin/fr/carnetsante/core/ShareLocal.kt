@@ -304,6 +304,14 @@ object ShareLocal {
     }
 
     /**
+     * Rule 60: the hashes of the PDFs the ops of [meta] not yet sent bring (a document created, undone or whose file changed): a
+     * restore keeps their files aside for « Reprendre », the restored vault may not hold them.
+     */
+    fun pendingHashes(meta: ShareMeta): Set<String> = meta.pending
+        .filter { it.row.startsWith("${RowKind.DOCUMENT.name}/") && it.field == "sha256" }
+        .mapNotNullTo(HashSet()) { (it.value as? JsonPrimitive)?.takeIf { v -> v.isString }?.content }
+
+    /**
      * A profile already on this phone, without share, attached to a share it joins (rule 60, board RetrouverCarnetDejaIci; « Rejoindre
      * de nouveau » of rule 55 after « Quitter »): [joined] is the profile as the space holds it. The rows of [local] the space never
      * saw (neither stamped nor deleted there) come along, recorded as creates for the others; every row the space knows takes its
