@@ -30,9 +30,18 @@ object Removal {
         return if (parts.isEmpty()) null else "Avec " + parts.joinToString(" et ")
     }
 
-    /** [snapshot] without [id], as the screens show it while its deletion can still be undone; unchanged once it is gone. */
-    fun hide(snapshot: Snapshot, id: String): Snapshot =
-        if (snapshot.entries.none { it.id == id }) snapshot else snapshot.deleteEntry(id, deletePublished = false)
+    /**
+     * [snapshot] without [id], as the screens show it while its deletion can still be undone; unchanged once it is gone. Only
+     * the entry, its dossier links and its own PDFs leave: the other entries stay exactly as stored (their links to it too,
+     * left dangling and skipped by the screens), so that a form opened meanwhile never saves one without its link after « Annuler ».
+     */
+    fun hide(snapshot: Snapshot, id: String): Snapshot {
+        if (snapshot.entries.none { it.id == id }) return snapshot
+        val remaining = snapshot.entries.filterNot { it.id == id }
+        val used = remaining.flatMapTo(HashSet()) { it.attachmentIds }
+        return snapshot.copy(entries = remaining, links = snapshot.links.filterNot { it.entryId == id },
+            documents = snapshot.documents.filter { it.id in used || it.paper.isNotEmpty() })
+    }
 
     /** The deletion written to the vault: tolerant of an entry already gone meanwhile (a share removed it). */
     fun apply(snapshot: Snapshot, id: String, deletePublished: Boolean): Snapshot =

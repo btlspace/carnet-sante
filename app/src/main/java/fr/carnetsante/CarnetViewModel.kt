@@ -193,6 +193,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var removalTimer: Job? = null; private var removalKey = 0L
     /** Entries whose deletion is being written: still hidden, so that none flashes back before the write ends. */
     private val removalsWriting = mutableSetOf<String>()
+    /** The writes of those deletions: a vault is closed only once they have ended ([awaitRemovals]). */
+    private val removalWrites = mutableListOf<Job>()
     private var operation: Job? = null
     private var unlocking: Job? = null
     private var syncJob: Job? = null
@@ -456,6 +458,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     try {
                         withContext(NonCancellable) {
                             collector?.cancel()
+                            awaitRemovals()
                             val prior = repository; repository = null; prior?.close()
                             // A demo starts afresh, and quitting leaves nothing of it behind.
                             withContext(Dispatchers.IO) { dropDemo(); demo.set(demoOn) }
@@ -504,6 +507,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.filterNot { p -> keptPdfs.any { it === p } }.forEach { it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = keptPdfs)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock {
+            awaitRemovals()
             if (prior != null && waiting != null) try {
                 prior.update { Removal.apply(it, waiting.entryId, waiting.deletePublished) }
                 if (!prior.demo && prior.lastWriteUnprotected) backups.update(BackupPolicy::changed)
@@ -850,15 +854,19 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // Hidden until written, so that the entry never flashes back between the bar going and the write.
         removalsWriting += pending.entryId
         mutableUi.update { it.copy(removal = null) }
-        viewModelScope.launch(NonCancellable) { writeRemoval(repo, pending) }
+        removalWrites.removeAll { it.isCompleted }
+        removalWrites += viewModelScope.launch(NonCancellable) { writeRemoval(repo, pending) }
     }
     /** [stored] as the screens show it: without the entries whose deletion waits or is being written (rule 56). */
     private fun shown(stored: Snapshot, state: UiState = ui.value): Snapshot =
         (removalsWriting + listOfNotNull(state.removal?.entryId)).fold(stored) { s, id -> Removal.hide(s, id) }
+    /** Waits for the deletions being written, before their vault closes. */
+    private suspend fun awaitRemovals() = removalWrites.toList().joinAll()
     private suspend fun writeRemoval(repo: VaultRepository, pending: PendingRemoval) {
         try {
             repo.update { Removal.apply(it, pending.entryId, pending.deletePublished) }
-            if (repository === repo) markChanged()
+            // Counted for the vault it was written to, even if another one (the demo) has opened since.
+            if (!repo.demo && repo.lastWriteUnprotected) backups.update(BackupPolicy::changed)
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             removalsWriting -= pending.entryId
             if (repository === repo) mutableUi.update { it.copy(snapshot = shown(repo.state.value, it), message = "La suppression n'a pas pu être enregistrée : l'élément est toujours là.") }
@@ -1198,7 +1206,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     currentCoroutineContext().ensureActive()
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {
-                        keys.activate(stage!!); collector?.cancel(); old.close()
+                        keys.activate(stage!!); collector?.cancel(); awaitRemovals(); old.close()
                         // A carnet whose key Android erased was kept aside until now (B3): the backup replaces it.
                         withContext(Dispatchers.IO) { runCatching { keys.dropLost() } }
                         if (restoreEpoch == epoch && ui.value.unlocked) {

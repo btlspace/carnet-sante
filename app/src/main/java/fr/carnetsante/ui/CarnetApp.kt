@@ -56,7 +56,10 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     // B1: what the forms hold outlives a rebuilt screen, and a lock while a changed form is open.
     KeepDrafts(vm.drafts, keepAll = { vm.ui.value.unlocked }) {
         // A trip to the phone's settings from a refused camera (rule 57) is not leaving the app.
-        CompositionLocalProvider(LocalSystemFlow provides onSystemFlow) {
+        // Rule 56: the « Annuler » bar of a deletion, for the shell and every page or dialog opened over it.
+        val removal = ui.removal
+        val removalBar = remember(removal) { removal?.let { r -> RemovalBarState(r) { vm.undoRemoval(r.key) } } }
+        CompositionLocalProvider(LocalSystemFlow provides onSystemFlow, LocalRemovalBar provides removalBar) {
             UnlockedCarnet(vm, onPick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onSystemFlow)
         }
     }
@@ -161,8 +164,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val band = profile != null && !page && !searching && bar.page == null
     DisposableEffect(band) { bandUnderStatusBar.value = band; onDispose { bandUnderStatusBar.value = false } }
     // The one top bar: the tab's home, or the last page opened (SubHeader registers it through LocalShellBar).
-    val removalBar = remember(ui.removal) { ui.removal?.let { r -> RemovalBarState(r) { vm.undoRemoval(r.key) } } }
-    CompositionLocalProvider(LocalShellBar provides bar, LocalPicker provides pick, LocalDemoRefusal provides if (ui.demo) vm::message else null, LocalRemovalBar provides removalBar) { Scaffold(
+    CompositionLocalProvider(LocalShellBar provides bar, LocalPicker provides pick, LocalDemoRefusal provides if (ui.demo) vm::message else null) { Scaffold(
         topBar = {
             Column(if (band) Modifier.background(tabBandColor()) else Modifier) { CompositionLocalProvider(LocalOnBand provides band) {
                 ShellTopBar(

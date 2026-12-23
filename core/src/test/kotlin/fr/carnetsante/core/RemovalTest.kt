@@ -37,6 +37,9 @@ class RemovalTest {
         assertTrue(state.entries.any { it.id == "c1" })
         assertSame(hidden, Removal.hide(hidden, "c1"))
         assertSame(hidden, Removal.apply(hidden, "c1", deletePublished = true))
-        assertEquals(hidden, Removal.apply(state, "c1", deletePublished = false))
+        // The others are shown as stored: a form opened meanwhile keeps their link to c1 once « Annuler » brings it back.
+        assertEquals(state.entries.filter { it.id != "c1" }, hidden.entries)
+        assertTrue(Removal.apply(state, "c1", deletePublished = false).entries.none { "c1" in it.related })
+        assertEquals(emptyList(), hidden.relatedTo("o1").map { it.id })
     }
 }
