@@ -218,6 +218,15 @@ class VaultRepository(private val context: Context, val root: File, master: Byte
         FileOutputStream(tmp).use { out -> out.write(Crypto.encrypt(fileKey, bytes, stagedContext(sha256))); out.fd.sync() }
         check(tmp.renameTo(file)) { "Écriture de la pièce jointe impossible." }
     } }
+    /**
+     * The clear bytes of a piece of hash [sha256]: the file of a document of that hash here, else a piece set aside ([stagePiece]),
+     * else null. Checked against the hash.
+     */
+    suspend fun readPiece(sha256: String): ByteArray? = withContext(Dispatchers.IO) { mutex.withLock {
+        checkNotNull(database) { "Coffre verrouillé." }
+        mutableState.value.documents.filter { it.sha256 == sha256 && documentFile(it.id).exists() }
+            .firstNotNullOfOrNull { runCatching { decryptDocument(it) }.getOrNull() } ?: readStaged(sha256)
+    } }
     /** The clear bytes of [doc]'s PDF, checked against its size and hash. */
     suspend fun readDocument(doc: Document): ByteArray = withContext(Dispatchers.IO) { mutex.withLock {
         checkNotNull(database) { "Coffre verrouillé." }; decryptDocument(doc)

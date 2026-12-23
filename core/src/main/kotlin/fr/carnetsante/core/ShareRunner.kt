@@ -37,6 +37,9 @@ class ShareRunner(
         /** An invitation of another space for a profile whose share a restore paused (rule 60). */
         private const val PAUSED_OTHER = "Le partage de ce profil est en pause depuis la restauration : reprenez-le, ou quittez-le d'abord."
         private const val PAUSED = "Le partage de ce profil est en pause depuis la restauration : reprenez-le d'abord."
+        // A row the space holds in a journal not read here would be taken for one it never saw, and sent with a newer stamp.
+        const val ATTACH_INCOMPLETE = "Une partie du partage est illisible sur le stockage pour l'instant : rien n'a été rattaché. Réessayez dans un moment."
+        const val PAUSED_CLOSED = "un autre téléphone a fermé ce partage. Scannez sa nouvelle invitation pour le reprendre."
         const val OWN_BEHIND = "Les derniers envois de ce téléphone ne sont pas encore sur le stockage : le partage reste en pause. Réessayez dans un moment."
         private const val NOT_PAUSED = "Le partage de ce profil n'est pas en pause."
         private const val NO_PROFILE = "Profil introuvable."
@@ -208,6 +211,7 @@ class ShareRunner(
             val clock = ShareLocal.clock(device, null, offset, now)
             // Each PDF is set aside as soon as it is read: never all in memory, and not downloaded again when a local write forces a retry.
             val pulled = engine.join(state, invite.space, invite.profileId, device, clock, vault::stagePiece, vault::hasPiece)
+                .also { if (present && it.unreadable.isNotEmpty()) throw IOException(ATTACH_INCOMPLETE) }
                 .let { if (present) it.copy(result = ShareLocal.withLocalRows(state, it.result, clock)) else it }
             val meta = pulled.result.meta.let { it.copy(devices = it.devices + legacyNames(transport, key, it) + engine.names + (device to deviceName)) }
             // The journal is written once the join is stored (never one for a phone that did not join); failing, the first sync writes it.

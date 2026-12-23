@@ -1296,10 +1296,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     staged!!.keepShares(paused)
                     // What they have still to send keeps its PDF, which the file may lack (added since, not sent): set aside for « Reprendre ».
                     val needed = paused.flatMapTo(HashSet()) { ShareLocal.pendingHashes(it.meta) }
-                    for (doc in old.state.value.documents.filter { it.sha256 in needed }.distinctBy { it.sha256 }) {
-                        if (staged!!.hasPiece(doc.sha256)) continue
-                        val bytes = try { old.readDocument(doc) } catch (e: Exception) { continue }   // unreadable here: resume says so
-                        try { staged!!.stagePiece(doc.sha256, bytes) } finally { bytes.fill(0) }
+                    // Taken from a document of the old vault, or from a piece it kept aside itself (a restore before this one, still paused).
+                    for (hash in needed) {
+                        if (staged!!.hasPiece(hash)) continue
+                        val bytes = try { old.readPiece(hash) } catch (e: Exception) { null } ?: continue   // unreadable here: resume says so
+                        try { staged!!.stagePiece(hash, bytes) } finally { bytes.fill(0) }
                     }
                     currentCoroutineContext().ensureActive()
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
@@ -1382,6 +1383,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val share = withContext(Dispatchers.IO) { runner.resume(id) }
                 shareSync?.report(id, share.status)
+                // Closed meanwhile by another phone (rule 55): still paused, a new invitation is needed.
+                if (share.status.ended != null) { failed[id] = IllegalStateException(ShareRunner.PAUSED_CLOSED); continue }
                 // What this phone noted leaves at once, and its journal says it holds the space again.
                 syncShareNow(id)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { failed[id] = e }
