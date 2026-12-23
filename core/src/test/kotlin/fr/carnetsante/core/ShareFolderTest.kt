@@ -115,6 +115,21 @@ class ShareFolderTest {
 
     private fun leftovers(t: MemoryTree = tree) = t.nodes.keys.filter { '(' in it || ShareFolder.TEMP_PREFIX in it }
 
+    @Test fun aCutReplaceKeepsTheOldFile() {
+        val t = transport()
+        t.put("journal-0123456789abcdef", byteArrayOf(1), overwrite = true)
+        t.put("journal-0123456789abcdef", byteArrayOf(2), overwrite = true)   // a normal replace: the old copy goes
+        assertContentEquals(byteArrayOf(2), t.get("journal-0123456789abcdef"))
+        assertTrue(tree.nodes.keys.none { ShareFolder.OLD_PREFIX in it })
+        // The new file cannot take the name: the old one is never lost.
+        tree.beforeRename = { to -> if (to == "journal-0123456789abcdef") throw IOException("coupé") }
+        assertFailsWith<IOException> { t.put("journal-0123456789abcdef", byteArrayOf(3), overwrite = true) }
+        assertContentEquals(byteArrayOf(2), t.get("journal-0123456789abcdef"))
+        tree.beforeRename = null
+        assertContentEquals(byteArrayOf(2), t.get("journal-0123456789abcdef"))
+        assertTrue(tree.nodes.keys.none { ShareFolder.OLD_PREFIX in it })   // given its name back
+    }
+
     // --- The transport over one tree ---
 
     @Test fun conflictCopiesAndTempsAreIgnored() {

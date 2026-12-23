@@ -43,6 +43,8 @@ class ShareEngine(
         const val PACK_MAX = 4L * 1024 * 1024
         /** A journal not written for this long no longer holds back the trimming of the others' journals. */
         const val STALE_MS = 180L * 86_400_000L
+        /** A phone rewrites its journal at least this often while it syncs, even with nothing to send ([acknowledge]). */
+        const val ACK_MS = 30L * 86_400_000L
         /** Format 1, read until every device has a journal. */
         const val CHECKPOINT_V1 = "instantane"
         const val PACKETS = "paquets/"
@@ -116,6 +118,15 @@ class ShareEngine(
     fun publish(meta: ShareMeta) { writeJournal(meta, ownJournal(meta)) }
 
     /**
+     * Writes this device's journal when it no longer tells what [meta] merged, or was written more than [ACK_MS] ago: a phone that
+     * only receives says so (the others then trim their journals), and stays counted as active.
+     */
+    fun acknowledge(meta: ShareMeta) {
+        val journal = ownJournal(meta)
+        if (journal.applied != meta.applied.filterKeys { it != meta.device } || now() - journal.written > ACK_MS) writeJournal(meta, journal)
+    }
+
+    /**
      * Packs the pieces of [docs] (out of the profile's [all]) that no documents file of the space holds yet into this device's last documents file (downloaded
      * and rewritten with them, nothing it holds is dropped) while it stays under [PACK_MAX], then into new ones. Returns the journal
      * listing the new files' content, not yet written: the caller writes it after, so a journal never names a missing piece.
@@ -143,7 +154,7 @@ class ShareEngine(
             val bytes = content ?: return
             val sealed = ShareCrypto.sealDocuments(key, meta.space, pack.name, bytes)
             transport.put(pack.name, sealed, overwrite = true)
-            val done = pack.copy(pieces = bytes.keys.toList(), size = sealed.size.toLong())
+            val done = pack.copy(pieces = bytes.keys.toList(), size = bytes.values.sumOf { it.size.toLong() })
             val at = packs.indexOfFirst { it.name == pack.name }
             if (at >= 0) packs[at] = done else packs += done
             open = done
@@ -185,11 +196,16 @@ class ShareEngine(
         val profile = state.documents.filter { it.profileId == meta.profileId }
         var journal = pack(meta, profile.filter { it.id in touched }, profile, readDocument)
         var next = meta
-        // Format 1 sends of this device stay where they are: a journal starts at the first number it writes.
-        journal.packets.find { it.number == next.nextPacket }?.let { sent ->
-            val ops = sent.ops
-            if (ops.isEmpty() || ops.size > next.pending.size || next.pending.subList(0, ops.size) != ops) throw IllegalStateException(EXISTS)
-            next = next.copy(pending = next.pending.drop(ops.size), nextPacket = next.nextPacket + 1)
+        // A send already stored under this number (a lost reply), in the journal or, for the first send after the move, in format 1.
+        val stored = journal.packets.find { it.number == next.nextPacket }?.ops
+            ?: if (journal.packets.isEmpty() && journal.since == next.nextPacket) transport.get(packetPath(next.device, next.nextPacket))?.let {
+                runCatching { ShareCrypto.open(key, it, next.space, next.device, next.nextPacket) }.getOrNull()?.ops ?: emptyList()
+            } else null
+        if (stored != null) {
+            if (stored.isEmpty() || stored.size > next.pending.size || next.pending.subList(0, stored.size) != stored) throw IllegalStateException(EXISTS)
+            // A format 1 send stays in `paquets/`: the journal starts after it.
+            if (journal.packets.isEmpty() && journal.since == next.nextPacket) journal = journal.copy(since = next.nextPacket + 1)
+            next = next.copy(pending = next.pending.drop(stored.size), nextPacket = next.nextPacket + 1)
         }
         if (next.pending.isNotEmpty()) {
             journal = journal.copy(packets = journal.packets + JournalPacket(next.nextPacket, next.pending))

@@ -11,8 +11,8 @@ class ShareFormatTest {
     private val base = Snapshot(profiles = listOf(Profile("a", "Sam")))
     private val pdfs = HashMap<String, ByteArray>()
 
-    private fun pdf(id: String, text: String, size: Int = 0): Document {
-        val bytes = text.toByteArray() + ByteArray(size).also { java.util.Random(text.hashCode().toLong()).nextBytes(it) }
+    private fun pdf(id: String, text: String, size: Int = 0, compressible: Boolean = false): Document {
+        val bytes = text.toByteArray() + ByteArray(size).also { if (!compressible) java.util.Random(text.hashCode().toLong()).nextBytes(it) }
         pdfs[Crypto.sha256(bytes)] = bytes
         return Document(id, "a", "$id.pdf", Crypto.sha256(bytes), bytes.size.toLong())
     }
@@ -193,5 +193,45 @@ class ShareFormatTest {
         a.pull(); a.checkpoint()
         val c = Phone("cccccccccccccccc", Snapshot()); c.join(a.meta.space)
         assertContentEquals(pdfs.getValue(d1.sha256), c.held.getValue(d1.sha256))
+    }
+
+    @Test fun aLostFormatOneReplyIsNotSentAgainUnderTheSameNumber() {
+        val a = Phone("aaaaaaaaaaaaaaaa", base, legacy = true); a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot(), legacy = true); b.join(a.meta.space)
+        a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }
+        val lost = a.meta
+        a.push()
+        b.pull()   // B already has send 1 of A
+        a.meta = lost   // the reply was lost, then the app is updated and the user adds another entry
+        a.upgrade()
+        a.edit { it.copy(entries = it.entries + record("e2", "Bilan")) }
+        a.push()
+        assertEquals(3, a.meta.nextPacket)
+        val journal = ShareCrypto.openJournal(key, a.meta.space, "aaaaaaaaaaaaaaaa", store.files.getValue("journal-aaaaaaaaaaaaaaaa"))
+        assertEquals(2L, journal.since); assertEquals(listOf(2L), journal.packets.map { it.number })
+        assertTrue(journal.packets.single().ops.all { it.row == "ENTRY/e2" })
+        b.upgrade(); b.pull()
+        assertEquals(setOf("e1", "e2"), b.state.entries.map { it.id }.toSet())
+    }
+
+    @Test fun compressiblePdfsAddedOneByOneStillFillDocumentsFilesOfFourMegabytes() {
+        val a = Phone("aaaaaaaaaaaaaaaa", base); a.start()
+        repeat(3) { n -> a.edit { it.copy(documents = it.documents + pdf("c$n", "%PDF $n", 3 * 1024 * 1024, compressible = true)) }; a.push() }
+        assertEquals(3, store.files.keys.count { it.startsWith("documents-") })
+    }
+
+    @Test fun aPhoneThatOnlyReceivesSaysWhatItMerged() {
+        val a = Phone("aaaaaaaaaaaaaaaa", base); a.start()
+        val b = Phone("bbbbbbbbbbbbbbbb", Snapshot()); b.join(a.meta.space)
+        a.edit { it.copy(entries = it.entries + record("e1", "Visite")) }; a.push()
+        b.pull(); b.engine.acknowledge(b.meta)
+        val journal = { ShareCrypto.openJournal(key, a.meta.space, "bbbbbbbbbbbbbbbb", store.files.getValue("journal-bbbbbbbbbbbbbbbb")) }
+        assertEquals(1L, journal().applied["aaaaaaaaaaaaaaaa"])
+        val bytes = store.files.getValue("journal-bbbbbbbbbbbbbbbb")
+        b.engine.acknowledge(b.meta)   // nothing new: not written again
+        assertContentEquals(bytes, store.files.getValue("journal-bbbbbbbbbbbbbbbb"))
+        time += ShareEngine.ACK_MS + 1
+        b.engine.acknowledge(b.meta)   // a month later: written again, to stay counted as active
+        assertFalse(bytes.contentEquals(store.files.getValue("journal-bbbbbbbbbbbbbbbb")))
     }
 }

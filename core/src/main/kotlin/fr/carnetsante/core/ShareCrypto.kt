@@ -36,7 +36,7 @@ data class ShareCheckpoint(
 @Serializable
 data class JournalPacket(val number: Long, val ops: List<ShareOp>)
 
-/** A documents file of a device (format 2) as its journal lists it: its name, the hashes it holds, its sealed size. */
+/** A documents file of a device (format 2) as its journal lists it: its name, the hashes it holds, the clear size of its pieces. */
 @Serializable
 data class JournalPack(val name: String, val pieces: List<String>, val size: Long)
 

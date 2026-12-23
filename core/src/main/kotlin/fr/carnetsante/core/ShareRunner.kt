@@ -261,6 +261,8 @@ class ShareRunner(
             if (checkpoint) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
             else if (listOf(ShareEngine.NAMES, ShareEngine.PACKETS, ShareEngine.PIECES, ShareEngine.CHECKPOINT_V1).any { it in root } &&
                 engine.tidy(after.state, after.share.meta)) engine.checkpoint(after.state, after.share.meta) { vault.readDocument(it) }
+            // What this phone merged reaches the others (they trim their journals), also when it had nothing to send.
+            if (!checkpoint) engine.acknowledge(after.share.meta)
             val packet = after.share.meta.nextPacket - 1
             var result = ShareStatus()
             // Only the pieces of documents still in the profile: a removed PDF does not stay listed for ever.
