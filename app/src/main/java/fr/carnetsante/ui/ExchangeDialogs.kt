@@ -43,7 +43,9 @@ import java.time.LocalDate
     var error by rememberDraft { mutableStateOf("") }
     var category by rememberDraft { mutableStateOf(Category.DOCUMENT) }
     var practitioner by rememberDraft { mutableStateOf(read?.proposal?.practitioner?.value.orEmpty()) }
-    FullScreenDialog("Classer le document", onDismiss, confirmLabel = "Ajouter au carnet", confirmEnabled = !busy, dismissible = !busy, onConfirm = {
+    // Photos taken in the app exist nowhere else: like a form filled from a reading, this one asks before it is left and a
+    // lock keeps it (with its document), even before a field is touched.
+    FullScreenDialog("Classer le document", onDismiss, confirmLabel = "Ajouter au carnet", confirmEnabled = !busy, dismissible = !busy, startsChanged = photos, onConfirm = {
         val day = date
         if (title.isBlank() || day == null) error = "Indiquez un titre et une date." else onSave(ClinicalInput(category, title.trim(), day.toString(), "", practitioner.trim()))
     }) {

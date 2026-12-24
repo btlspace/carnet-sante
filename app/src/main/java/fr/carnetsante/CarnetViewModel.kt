@@ -82,7 +82,22 @@ object ScanFlow {
     }
     /** Said when a file received is refused because a document or a form is in progress. */
     const val FINISH_FIRST = "Terminez d'abord le document en cours, puis partagez ce fichier à nouveau."
+    /**
+     * What a lock keeps of the documents in progress (rule « Le document n'est jamais perdu »). When [keep] (a changed form is
+     * kept for the unlock), all of them: the PDFs joined to the form, the document to classify ([pendingPdf], photos that exist
+     * nowhere else) and the reading it came from, given back as they were. Otherwise none, and [LockKept.wiped] lists their PDFs.
+     */
+    fun onLock(keep: Boolean, formPdfs: List<PendingPdf>, pendingPdf: PendingPdf?, read: ReadResult?): LockKept =
+        if (keep) LockKept(formPdfs, pendingPdf, read, emptyList())
+        else LockKept(emptyList(), null, null, (formPdfs + listOfNotNull(pendingPdf, read?.pdf)).fold(emptyList<PendingPdf>()) { acc, p -> if (acc.any { it === p }) acc else acc + p })
+    /**
+     * Whether a PDF taken off a form is wiped at once: not the document read ([read]), which its form still shows (the crops of
+     * what was read) and « Changer » still classifies. It is wiped when its reading closes ([CarnetViewModel.closeRead]).
+     */
+    fun wipesOnDrop(pdf: PendingPdf, read: ReadResult?): Boolean = read?.pdf !== pdf
 }
+/** What [ScanFlow.onLock] keeps for the unlock, and the PDFs it lets go ([wiped]). */
+class LockKept(val formPdfs: List<PendingPdf>, val pendingPdf: PendingPdf?, val read: ReadResult?, val wiped: List<PendingPdf>)
 /** Wipes and frees a page photographed, unless it is already freed: the view model and the camera share it. */
 internal fun wipeShot(bitmap: android.graphics.Bitmap) {
     if (bitmap.isRecycled) return
@@ -139,7 +154,8 @@ data class UiState(
     val scan: Scan? = null,
     /**
      * The last document read, until its form or « Classer le document » closes. With [ReadOutcome.READ] its PDF is the first of
-     * [formPdfs]; otherwise it is also [pendingPdf].
+     * [formPdfs] (until taken off the form: it is still kept, for « Changer » and the crops, and wiped as the reading closes);
+     * otherwise it is also [pendingPdf].
      */
     val read: ReadResult? = null,
     /**
@@ -392,7 +408,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     val known = repo.state.value.profiles.map { it.id }
                     val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
                     // B1: the PDFs of a changed form kept by the lock go back to it.
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs, read = ui.value.read,
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs, read = ui.value.read, pendingPdf = ui.value.pendingPdf,
                         keyRecovery = keyAfterUnlock && !demoOn)
                     keyAfterUnlock = false
                     observe(repo)
@@ -676,15 +692,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         removalTimer?.cancel(); removalTimer = null
         val waiting = ui.value.removal
         val prior = repository; repository = null; master?.fill(0); master = null
-        // B1: a changed form is found again after unlocking, with the PDFs joined to it; otherwise they are wiped.
-        val keptPdfs = if (drafts.onLock()) ui.value.formPdfs else emptyList()
-        // A reading in progress stops and its PDF is wiped; a document read stays only with the form kept for the unlock.
+        // B1: a changed form is found again after unlocking, with the PDFs joined to it, the document it classifies and the
+        // reading it came from; otherwise they are wiped.
+        val kept = ScanFlow.onLock(drafts.onLock(), ui.value.formPdfs, ui.value.pendingPdf, ui.value.read)
+        // A reading in progress stops and its PDF is wiped.
         dropReading()
         (ui.value.scan as? Scan.Camera)?.let { releaseShots(it.shots) }
-        val keptRead = ui.value.read?.takeIf { r -> keptPdfs.any { it === r.pdf } }
-        if (keptRead == null) ui.value.read?.pdf?.bytes?.fill(0)
-        ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.filterNot { p -> keptPdfs.any { it === p } }.forEach { it.bytes.fill(0) }
-        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = keptPdfs, read = keptRead)
+        kept.wiped.forEach { it.bytes.fill(0) }
+        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = kept.formPdfs, read = kept.read, pendingPdf = kept.pendingPdf)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock {
             awaitRemovals()
             if (prior != null && waiting != null) try {
@@ -833,7 +848,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun dropAttachment(index: Int) {
         val pdf = ui.value.formPdfs.getOrNull(index) ?: return
         mutableUi.update { s -> s.copy(formPdfs = s.formPdfs.filterNot { it === pdf }) }
-        pdf.bytes.fill(0)
+        if (ScanFlow.wipesOnDrop(pdf, ui.value.read)) pdf.bytes.fill(0)
     }
     /** Wipes the PDFs of a form closed without saving. */
     fun clearAttachments() {
@@ -2443,7 +2458,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         master?.fill(0)
         // Nothing of a reading outlives the view model: its PDF, the document read, the one to classify, the pages photographed.
         readingJob?.cancel(); readingPdf?.bytes?.fill(0); readingPdf = null
-        ui.value.read?.pdf?.bytes?.fill(0); ui.value.pendingPdf?.bytes?.fill(0)
+        ui.value.read?.pdf?.bytes?.fill(0); ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.forEach { it.bytes.fill(0) }
         (ui.value.scan as? Scan.Camera)?.shots?.forEach(::wipeShot)
         super.onCleared()
     }

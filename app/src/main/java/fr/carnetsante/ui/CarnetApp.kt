@@ -720,9 +720,11 @@ private const val RECENT_INTAKES = 5
         // Read when saving, not from the last composition: a PDF picked just before is included. The records the form links
         // (its own, and those its list brings) are linked with it.
         val brought = if (it.category == Category.CONSULTATION) Appointments.refs(Appointments.decode(it.details[Appointments.KEY].orEmpty())) else emptySet()
+        // The document read, unless taken off the form: then the save does not take it, and closing its reading wipes it.
+        val takesRead = vm.ui.value.read?.pdf.let { pdf -> pdf != null && vm.ui.value.formPdfs.any { p -> p === pdf } }
         if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner, links = formLinks + brought, pregnancyStep = pregnancyStep))) {
             // The save owns the document read from here, and wipes it once written.
-            if (read != null) vm.closeRead(saved = true)
+            if (read != null) vm.closeRead(saved = takesRead)
             onClose()
         }
     }
