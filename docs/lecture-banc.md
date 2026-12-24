@@ -4,36 +4,20 @@ Mesures du 24 décembre 2026 sur le jeu de documents fictifs (`core/src/test/res
 fabriqué par `scripts/reading-bench/`, voir son [README](../scripts/reading-bench/README.md)).
 Le banc : `ReadingBenchTest` (`./gradlew :core:test --tests 'fr.carnetsante.core.ReadingBenchTest' -i`).
 
-> **Deux seuils non atteints avec Tesseract.** Les chiffres d'OCR ci-dessous viennent de
-> **Tesseract 5.3.4** (langue `fra`, `--psm 6`), utilisé à la place de **PP-OCRv6 small**
-> (PaddleOCR 3.8.0), dont les modèles n'étaient pas téléchargeables dans l'environnement où le
-> banc a été construit. Avec Tesseract :
->
-> - **valeurs de bilan justes : 83,7 % < 95 %** : les valeurs fausses viennent toutes de
->   mauvaises lectures de l'OCR (virgules perdues, « µ » lu « p », unités perdues), et toutes
->   sont marquées « à vérifier » ;
-> - **part « à vérifier » : 59,6 % > 15 %** : Tesseract donne souvent une confiance sous le
->   plancher de 0,90 à des mots courts pourtant justes (« g/dL » 0,85, « G/L » 0,52), et tout
->   résultat dont une cellule passe sous ce plancher est à vérifier ;
-> - **aucune proposition fausse sans « à vérifier »** (`wrongUnflagged` = 0, bornes et lignes
->   d'ordonnance comprises) ; médicaments justes
->   94,1 % (≥ 80 %) et caractères justes 98,8 % (≥ 97 %) sont atteints.
->
-> Ces deux seuils sont ceux de la spécification pour PP-OCRv6 : `ReadingBenchTest` ne les vérifie
-> que sur les fichiers dont `engine` vaut `paddle` (`labValuesMeetTheSpecWithTheTargetEngine`,
-> `doubtStaysRareWithTheTargetEngine`, ignorés sinon) ; sans eux, il les affiche seulement, « non
-> atteint (Tesseract 5.3.4) ». Les autres seuils valent pour tout moteur. La mesure qui décide demande de relire
-> le jeu avec PP-OCRv6 sur la machine du mainteneur, puis de relancer le banc et de remplacer ce
-> tableau (les règles, le jeu et les valeurs attendues ne changent pas) :
->
-> ```bash
-> python3 -I scripts/reading-bench/ocr.py --engine paddle
-> ./gradlew :core:test --tests 'fr.carnetsante.core.ReadingBenchTest' -i
-> ```
->
-> Sur ce jeu imprimé, 5,9 % seulement des posologies restent mal comprises : le gain d'au moins
-> 15 points attendu de l'IA du plan 3 ne peut pas s'y montrer. Le plan 3 aura besoin de documents
-> plus difficiles (écriture proche du manuscrit, photos).
+Le texte du jeu est lu par **la lecture de l'app elle-même** : `PageReader` (`core`), avec les modèles
+**PP-OCRv6 small** livrés dans l'APK (`app/src/main/assets/ocr/`) exécutés par ONNX Runtime 1.32.0
+pour la JVM, chaque image réduite à un grand côté de 2000 pixels comme les pages rendues par l'app :
+
+```bash
+python3 -I scripts/reading-bench/make_docs.py   # images dans scripts/reading-bench/out/, truthText et expected dans les .json
+./gradlew :core:ocrBench                         # lecture de chaque image, écrit engine, engineVersion et document dans les .json
+./gradlew :core:test --tests 'fr.carnetsante.core.ReadingBenchTest' -i
+```
+
+**Tous les seuils de la spécification sont atteints**, y compris les deux qui ne valent que pour le
+moteur visé (`engine` = `paddle`, `labValuesMeetTheSpecWithTheTargetEngine`,
+`doubtStaysRareWithTheTargetEngine`) : valeurs de bilan justes 100,0 % (≥ 95 %), part « à vérifier »
+4,1 % (≤ 15 %), aucune proposition fausse sans « à vérifier ».
 
 ## Jeu
 
@@ -44,24 +28,24 @@ léger bruit, rotation de 0,5°) et en `photo` (perspective légère, ombre, rot
 
 ## Mesures
 
-Moteur : Tesseract 5.3.4, fra, --psm 6
-Fichiers : 20 (scan 10, photo 10) ; résultats attendus 96, proposés 92 ; lignes d'ordonnance attendues 34 ; champs proposés 166, dont 99 « à vérifier ».
+Moteur : PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app
+Fichiers : 20 (scan 10, photo 10) ; résultats attendus 96, proposés 96 ; lignes d'ordonnance attendues 34 ; champs proposés 170, dont 7 « à vérifier ».
 
 | Mesure | scan | photo | ensemble | seuil |
 | --- | --- | --- | --- | --- |
-| Valeurs de bilan justes (`valuesRight`) | 87,0 % | 80,4 % | 83,7 % | ≥ 95 % |
+| Valeurs de bilan justes (`valuesRight`) | 100,0 % | 100,0 % | 100,0 % | ≥ 95 % |
 | Valeurs fausses sans « à vérifier » (`wrongUnflagged`) | 0 | 0 | 0 | 0 |
-| Part « à vérifier » (`doubtShare`) | 54,2 % | 65,1 % | 59,6 % | ≤ 15 % |
-| Médicaments justes (`medicationsRight`) | 94,1 % | 94,1 % | 94,1 % | ≥ 80 % |
-| Posologies entières justes (`posologyRight`) | 94,1 % | 94,1 % | 94,1 % | mesurée |
-| Caractères justes de l'OCR (`charAccuracy`) | 99,4 % | 98,2 % | 98,8 % | ≥ 97 % |
+| Part « à vérifier » (`doubtShare`) | 5,9 % | 2,4 % | 4,1 % | ≤ 15 % |
+| Médicaments justes (`medicationsRight`) | 100,0 % | 100,0 % | 100,0 % | ≥ 80 % |
+| Posologies entières justes (`posologyRight`) | 100,0 % | 100,0 % | 100,0 % | mesurée |
+| Caractères justes de l'OCR (`charAccuracy`) | 99,9 % | 99,7 % | 99,8 % | ≥ 97 % |
 | Dates justes (information) | 10/10 | 10/10 | 20/20 | — |
 | Soignants justes (information) | 10/10 | 10/10 | 20/20 | — |
 
 Seuils du moteur visé (PP-OCRv6, `engine` = `paddle`) :
 
-- Valeurs de bilan justes ≥ 95 % : 83,7 %, non atteint (Tesseract 5.3.4)
-- Part « à vérifier » ≤ 15 % : 59,6 %, non atteint (Tesseract 5.3.4)
+- Valeurs de bilan justes ≥ 95 % : 100,0 %, atteint (PP-OCRv6, 20 fichiers)
+- Part « à vérifier » ≤ 15 % : 4,1 %, atteint (PP-OCRv6, 20 fichiers)
 
 Définitions (`ReadingBenchTest`) : `valuesRight` = résultats proposés dont nom, valeur et unité
 sont attendus ÷ résultats proposés ; `wrongUnflagged` = propositions fausses sans « à vérifier » :
@@ -73,6 +57,11 @@ justes ÷ lignes attendues (nom seul, puis nom, dose, fréquence et durée) ; `c
 1 − distance d'édition entre le texte lu et le texte imprimé, ÷ longueur du texte imprimé, moyenne
 par fichier. Le texte lu est celui des rangées après regroupement (`ReadingLayout.rows`, rangées
 jointes) : `charAccuracy` mesure donc l'OCR et le regroupement ensemble, pas l'OCR seul.
+
+**Temps de lecture** (processeur de l'environnement de mesure, Intel Xeon 2,3 GHz, 4 cœurs, ONNX
+Runtime pour la JVM, réglages par défaut) : 807 ms par page en moyenne sur les 22 pages du jeu (de
+489 à 1258 ms selon le nombre de lignes), 530 ms pour la page de bilan de `PageReaderTest` réduite
+à 1414 × 2000. La mesure qui compte (moins de 5 secondes par page) se fait sur le Galaxy S24+.
 
 **Liste des médicaments.** `core/src/main/resources/medicaments-fr.txt` est une liste de secours
 de 35 noms : la base publique des médicaments (BDPM) n'était pas joignable depuis l'environnement
@@ -91,27 +80,26 @@ python3 -I scripts/reading-bench/bdpm_names.py CIS_bdpm.txt AAAA-MM-JJ > core/sr
 
 | Fichier | type | résultats justes / proposés / attendus | médicaments justes / attendus | posologies justes | à vérifier / proposés | caractères justes |
 | --- | --- | --- | --- | --- | --- | --- |
-| bilan-a-photo | LAB | 9 / 9 / 9 | 0 / 0 | 0 | 9 / 11 | 99,1 % |
-| bilan-a-scan | LAB | 8 / 9 / 9 | 0 / 0 | 0 | 8 / 11 | 99,5 % |
-| bilan-b-photo | LAB | 9 / 10 / 10 | 0 / 0 | 0 | 9 / 12 | 96,8 % |
-| bilan-b-scan | LAB | 9 / 10 / 10 | 0 / 0 | 0 | 9 / 12 | 99,1 % |
-| bilan-c-photo | LAB | 1 / 4 / 6 | 0 / 0 | 0 | 4 / 6 | 97,6 % |
-| bilan-c-scan | LAB | 3 / 4 / 6 | 0 / 0 | 0 | 4 / 6 | 98,1 % |
-| bilan-d-photo | LAB | 6 / 7 / 7 | 0 / 0 | 0 | 7 / 9 | 96,3 % |
-| bilan-d-scan | LAB | 6 / 7 / 7 | 0 / 0 | 0 | 7 / 9 | 98,9 % |
-| bilan-e-photo | LAB | 12 / 16 / 16 | 0 / 0 | 0 | 16 / 18 | 96,0 % |
-| bilan-e-scan | LAB | 14 / 16 / 16 | 0 / 0 | 0 | 13 / 18 | 98,8 % |
-| ordo-a-photo | PRESCRIPTION | 0 / 0 / 0 | 4 / 4 | 4 | 1 / 6 | 98,8 % |
-| ordo-a-scan | PRESCRIPTION | 0 / 0 / 0 | 4 / 4 | 4 | 0 / 6 | 99,8 % |
-| ordo-b-photo | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 3 / 5 | 99,4 % |
+| bilan-a-photo | LAB | 9 / 9 / 9 | 0 / 0 | 0 | 0 / 11 | 99,5 % |
+| bilan-a-scan | LAB | 9 / 9 / 9 | 0 / 0 | 0 | 1 / 11 | 99,8 % |
+| bilan-b-photo | LAB | 10 / 10 / 10 | 0 / 0 | 0 | 0 / 12 | 99,6 % |
+| bilan-b-scan | LAB | 10 / 10 / 10 | 0 / 0 | 0 | 0 / 12 | 99,6 % |
+| bilan-c-photo | LAB | 6 / 6 / 6 | 0 / 0 | 0 | 0 / 8 | 99,4 % |
+| bilan-c-scan | LAB | 6 / 6 / 6 | 0 / 0 | 0 | 0 / 8 | 99,6 % |
+| bilan-d-photo | LAB | 7 / 7 / 7 | 0 / 0 | 0 | 0 / 9 | 100,0 % |
+| bilan-d-scan | LAB | 7 / 7 / 7 | 0 / 0 | 0 | 0 / 9 | 100,0 % |
+| bilan-e-photo | LAB | 16 / 16 / 16 | 0 / 0 | 0 | 0 / 18 | 99,5 % |
+| bilan-e-scan | LAB | 16 / 16 / 16 | 0 / 0 | 0 | 2 / 18 | 99,8 % |
+| ordo-a-photo | PRESCRIPTION | 0 / 0 / 0 | 4 / 4 | 4 | 0 / 6 | 99,8 % |
+| ordo-a-scan | PRESCRIPTION | 0 / 0 / 0 | 4 / 4 | 4 | 0 / 6 | 100,0 % |
+| ordo-b-photo | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 0 / 5 | 99,4 % |
 | ordo-b-scan | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 0 / 5 | 100,0 % |
-| ordo-c-photo | PRESCRIPTION | 0 / 0 / 0 | 4 / 4 | 4 | 1 / 6 | 99,5 % |
+| ordo-c-photo | PRESCRIPTION | 0 / 0 / 0 | 4 / 4 | 4 | 0 / 6 | 100,0 % |
 | ordo-c-scan | PRESCRIPTION | 0 / 0 / 0 | 4 / 4 | 4 | 0 / 6 | 100,0 % |
-| ordo-d-photo | PRESCRIPTION | 0 / 0 / 0 | 2 / 3 | 2 | 1 / 5 | 98,4 % |
-| ordo-d-scan | PRESCRIPTION | 0 / 0 / 0 | 2 / 3 | 2 | 1 / 5 | 99,5 % |
-| ordo-e-photo | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 3 / 5 | 100,0 % |
-| ordo-e-scan | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 3 / 5 | 100,0 % |
-
+| ordo-d-photo | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 0 / 5 | 99,7 % |
+| ordo-d-scan | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 0 / 5 | 100,0 % |
+| ordo-e-photo | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 2 / 5 | 100,0 % |
+| ordo-e-scan | PRESCRIPTION | 0 / 0 / 0 | 3 / 3 | 3 | 2 / 5 | 100,0 % |
 
 ### Rangées non rangées (`unread`) les plus fréquentes
 
@@ -130,39 +118,51 @@ python3 -I scripts/reading-bench/bdpm_names.py CIS_bdpm.txt AAAA-MM-JJ > core/sr
 - 2 × « Prélèvement du 05/10/2026 Édité le 06/10/2026 » (bilan-b-photo, bilan-b-scan)
 - 2 × « Suite des résultats page 2 Page 1/2 » (bilan-e-photo, bilan-e-scan)
 - 2 × « Tél. 01 00 00 00 00 Prélevé le 12/11/2026 à 08h15 » (bilan-a-photo, bilan-a-scan)
-- 1 × « HbAlc 5,6 % 4,0 -6,0 5,8 (02/04/26) » (bilan-c-photo)
-- 1 × « HbAïc 5,6 % 4,0 - 6,0 5,8 (02/04/26) » (bilan-c-scan)
-- 1 × « TSH 2:31 mUIL 0,40 - 4,00 2,05 (02/04/26) » (bilan-c-scan)
-- 1 × « Vitamine D (25-OH) SL ng/mL 30 - 100 24 (02/04/26) » (bilan-c-photo)
 
+Les seules rangées mises de côté sont des rangées d'en-tête qui portent un chiffre (adresse, date de
+naissance, date de prélèvement, numéro de page) : la date et le laboratoire sont lus à part
+(20 dates et 20 soignants justes). Aucune rangée de résultat n'est perdue.
 
-Les rangées d'en-tête qui portent un chiffre (adresse, date de naissance, date de prélèvement,
-numéro de page) sont mises de côté sans dommage : la date et le laboratoire sont lus à part
-(20 dates et 20 soignants justes). Les seules rangées de résultats perdues sont celles où
-Tesseract a mal lu le nom (« HbAïc », « HbAlc » pour HbA1c), la valeur (« 2:31 », « SL ») ou l'unité.
+## Ce qui reste « à vérifier »
 
-## Ce qui reste faux
+Les 7 champs à vérifier (sur 170) sont :
 
-Toutes les erreurs de valeur restantes viennent de la lecture de Tesseract, et toutes sont
-marquées « à vérifier » (`wrongUnflagged` = 0) :
+- 4 lignes de l'ordonnance de vétérinaire (`ordo-e`, scan et photo) : « Vermitab » et
+  « Dermacalm », médicaments inventés, absents de la liste des noms ; le nom est juste, la ligne
+  est marquée parce qu'il n'est pas reconnu ;
+- 3 résultats dont une cellule est lue avec une confiance sous le plancher de 0,90, valeur
+  pourtant juste : « fL » 0,88 (`bilan-a-scan`), « 3,5 - 5,1 » 0,89 et « 5 - 36 » 0,87
+  (`bilan-e-scan`).
 
-- virgule perdue : « 1,2 » lu « 12 », « 2,31 » lu « 231 », « 12,7 » lu « 127 », « 5,1 » lu « 51 » ;
-- unité mal lue : « µmol/L » lu « pmol/L » (gardée telle que lue : une autre lettre n'est jamais corrigée) ;
-- unité perdue ou illisible (« T/L », « UI/L ») : résultat sans unité, à vérifier.
+**Risque, mesuré.** PP-OCRv6 donne des confiances bien plus hautes que Tesseract : 3 lignes lues
+sur 660 seulement passent sous 0,90. Le plancher de confiance ne marque donc presque plus rien, et
+« aucune valeur fausse sans marque » repose sur les règles (virgule perdue, unité confondue, dosage
+perdu). Sur ce jeu imprimé, PP-OCRv6 ne fait aucune erreur de valeur, ce qui ne met pas ces règles
+à l'épreuve : sur de vraies photos, `wrongUnflagged` reste la mesure à surveiller.
 
-La part « à vérifier » vient surtout des confiances de Tesseract : sur un document propre, il
-donne souvent moins de 0,90 aux mots courts (« g/dL » 0,85, « G/L » 0,52, « fL » 0,84), et tout
-résultat dont une cellule passe sous 0,90 est à vérifier. Ce plancher porte une partie de « aucune
-valeur fausse sans marque » : avant les règles de virgule perdue (valeur entière face à des bornes
-décimales) et de dosage perdu, six valeurs fausses passaient sans marque sans lui. Mesuré sans
-plancher avec les règles actuelles : part « à vérifier » 24,7 % (toujours au-dessus de 15 %), et
-plus aucune proposition fausse sans marque sur ce jeu. Le plancher reste : sur d'autres documents,
-une erreur de lecture que les règles ne voient pas n'est marquée que par lui. **Risque avec
-PP-OCRv6** : si ses confiances sont plus hautes que celles de Tesseract, le plancher marquera moins
-de mots, et « aucune valeur fausse sans marque » reposera davantage sur les règles ; la mesure avec
-PP-OCRv6 doit regarder `wrongUnflagged` autant que la part « à vérifier ».
+## Mesure précédente, avec Tesseract
+
+Avant que les modèles PP-OCRv6 ne soient disponibles, le jeu avait été lu par **Tesseract 5.3.4**
+(langue `fra`, `--psm 6`, `scripts/reading-bench/ocr.py --engine tesseract`), moteur de
+remplacement. Mêmes règles, même jeu, mêmes attentes :
+
+| Mesure | Tesseract 5.3.4 | PP-OCRv6 small (lecture de l'app) | seuil |
+| --- | --- | --- | --- |
+| Valeurs de bilan justes (`valuesRight`) | 83,7 % | 100,0 % | ≥ 95 % |
+| Valeurs fausses sans « à vérifier » (`wrongUnflagged`) | 0 | 0 | 0 |
+| Part « à vérifier » (`doubtShare`) | 59,6 % | 4,1 % | ≤ 15 % |
+| Médicaments justes (`medicationsRight`) | 94,1 % | 100,0 % | ≥ 80 % |
+| Posologies entières justes (`posologyRight`) | 94,1 % | 100,0 % | mesurée |
+| Caractères justes de l'OCR (`charAccuracy`) | 98,8 % | 99,8 % | ≥ 97 % |
+
+Les erreurs de Tesseract tombaient sur les virgules (« 1,2 » lu « 12 »), les unités (« µmol/L »
+lu « pmol/L ») et les noms courts (« HbAïc ») ; ses confiances sous 0,90 sur des mots courts
+justes (« g/dL » 0,85, « G/L » 0,52) faisaient l'essentiel des doutes. PP-OCRv6 ne fait aucune de
+ces erreurs sur ce jeu.
 
 ## Règles corrigées pendant le banc
+
+Corrigées pendant la mesure avec Tesseract, et gardées :
 
 - Rangées (`ReadingLayout`) : une page inclinée au-delà de la pente tolérée (la photo de biais
   atteint 3 % de la hauteur sur la largeur) est redressée avant le regroupement ; sans cela les
@@ -172,7 +172,7 @@ PP-OCRv6 doit regarder `wrongUnflagged` autant que la part « à vérifier ».
 - Ordonnance (`PrescriptionReading`) : « 100 ug » est le dosage « 100 µg ».
 - Ordonnance : un chiffre juste après le nom d'un médicament, non pris comme dosage
   (« LEVOTHYROX 75 pig » pour « 75 µg »), et une posologie qui porte des chiffres sans dose comprise
-  rendent la ligne « à vérifier » (ordo-d : le nom reste juste, le dosage perdu est marqué).
+  rendent la ligne « à vérifier ».
 - Bilan : une valeur entière face à des bornes toutes décimales, au-dessus du haut ou sous le
   dixième du bas (« Potassium 41 mmol/L 3,5 - 5,0 », « CRP 12 mg/L < 5,0 »), est « à vérifier » :
   virgule perdue, même quand la confiance est haute.
@@ -180,8 +180,15 @@ PP-OCRv6 doit regarder `wrongUnflagged` autant que la part « à vérifier ».
   « Née le », « DDN : ») fait de la première date de la rangée suivante une date de naissance,
   jamais proposée.
 
+Aucune règle n'a changé pour la mesure avec PP-OCRv6.
+
 ## Conclusion
 
-1. **OCR** : Tesseract lit 98,8 % des caractères justes (scan 99,4 %, photo 98,2 %), au-dessus de 97 % ; mais ses erreurs tombent sur les virgules et les unités, et PP-OCRv6 reste à mesurer.
-2. **Règles** : médicaments justes 94,1 % (≥ 80 %, contre la liste de secours de 35 noms, pas la BDPM entière) et aucune proposition fausse sans « à vérifier » ; avec Tesseract, valeurs justes 83,7 % (< 95 %) et part « à vérifier » 59,6 % (> 15 %) : seuils non atteints, à remesurer avec PP-OCRv6.
-3. **Posologies** : 1 − `posologyRight` = 5,9 % des posologies restent non comprises sur ce jeu ; l'IA du plan 3 devrait gagner au moins 15 points pour être gardée, ce que ce jeu imprimé ne permet pas de montrer : le plan 3 aura besoin de documents plus difficiles (écriture proche du manuscrit, photos).
+1. **OCR** : la lecture de l'app (PP-OCRv6 small) lit 99,8 % des caractères justes (scan 99,9 %,
+   photo 99,7 %).
+2. **Règles** : valeurs justes 100,0 % (≥ 95 %), part « à vérifier » 4,1 % (≤ 15 %), médicaments
+   justes 100,0 % (≥ 80 %, contre la liste de secours de 35 noms, pas la BDPM entière), aucune
+   proposition fausse sans « à vérifier » : tous les seuils de la spécification sont atteints.
+3. **Posologies** : toutes les posologies du jeu sont comprises ; le gain d'au moins 15 points
+   attendu de l'IA du plan 3 ne peut pas s'y montrer. Le plan 3 aura besoin de documents plus
+   difficiles (écriture proche du manuscrit, vraies photos).

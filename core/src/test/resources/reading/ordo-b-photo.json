@@ -30,8 +30,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -39,166 +39,155 @@
     "page": 1,
     "text": "Dr Noé Exemple",
     "box": {
-     "left": 0.12105,
-     "top": 0.11155,
-     "right": 0.28081,
-     "bottom": 0.12783
+     "left": 0.11584,
+     "top": 0.10784,
+     "right": 0.28499,
+     "bottom": 0.13129
     },
-    "confidence": 0.9555
+    "confidence": 0.9919
    },
    {
     "page": 1,
     "text": "Médecine générale",
     "box": {
-     "left": 0.12159,
-     "top": 0.13815,
-     "right": 0.25409,
-     "bottom": 0.15085
+     "left": 0.11673,
+     "top": 0.13365,
+     "right": 0.25823,
+     "bottom": 0.1547
     },
-    "confidence": 0.9631
+    "confidence": 0.9993
    },
    {
     "page": 1,
     "text": "RPPS 10000000001",
     "box": {
-     "left": 0.12214,
-     "top": 0.15562,
-     "right": 0.2639,
-     "bottom": 0.16832
+     "left": 0.11715,
+     "top": 0.15112,
+     "right": 0.26755,
+     "bottom": 0.17147
     },
-    "confidence": 0.9074
+    "confidence": 0.9996
    },
    {
     "page": 1,
     "text": "3 place de la Mairie, 00000 Ville-Fictive",
     "box": {
-     "left": 0.12214,
-     "top": 0.16713,
-     "right": 0.39531,
-     "bottom": 0.18777
+     "left": 0.11745,
+     "top": 0.16419,
+     "right": 0.3998,
+     "bottom": 0.19056
     },
-    "confidence": 0.9514
+    "confidence": 0.9952
    },
    {
     "page": 1,
     "text": "Ville-Fictive, le 03/12/2026",
     "box": {
-     "left": 0.53272,
-     "top": 0.19373,
-     "right": 0.71974,
-     "bottom": 0.20762
+     "left": 0.52723,
+     "top": 0.18862,
+     "right": 0.72411,
+     "bottom": 0.21197
     },
-    "confidence": 0.8752
+    "confidence": 0.9993
    },
    {
     "page": 1,
     "text": "M. Hugo Fictif",
     "box": {
-     "left": 0.53435,
-     "top": 0.21358,
-     "right": 0.63904,
-     "bottom": 0.22668
+     "left": 0.52813,
+     "top": 0.20917,
+     "right": 0.64442,
+     "bottom": 0.23058
     },
-    "confidence": 0.9283
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "Amoxicilline 1 g",
     "box": {
-     "left": 0.12432,
-     "top": 0.2628,
-     "right": 0.24373,
-     "bottom": 0.27471
+     "left": 0.12019,
+     "top": 0.25881,
+     "right": 0.24833,
+     "bottom": 0.2782
     },
-    "confidence": 0.8784
+    "confidence": 0.9992
    },
    {
     "page": 1,
     "text": "1 comprimé matin et soir pendant 6 jours",
     "box": {
-     "left": 0.16031,
-     "top": 0.27432,
-     "right": 0.44656,
-     "bottom": 0.29218
+     "left": 0.15414,
+     "top": 0.26947,
+     "right": 0.45043,
+     "bottom": 0.2954
     },
-    "confidence": 0.9608
+    "confidence": 0.9997
    },
    {
     "page": 1,
     "text": "Ibuprofène 400 mg",
     "box": {
-     "left": 0.12595,
-     "top": 0.316,
-     "right": 0.26499,
-     "bottom": 0.3295
+     "left": 0.12062,
+     "top": 0.31089,
+     "right": 0.27054,
+     "bottom": 0.33263
     },
-    "confidence": 0.8473
+    "confidence": 0.9996
    },
    {
     "page": 1,
     "text": "1 comprimé 3 fois par jour pendant 5 jours",
     "box": {
-     "left": 0.16194,
-     "top": 0.32751,
-     "right": 0.45802,
-     "bottom": 0.34538
+     "left": 0.15514,
+     "top": 0.32314,
+     "right": 0.46234,
+     "bottom": 0.34914
     },
-    "confidence": 0.9652
+    "confidence": 0.9868
    },
    {
     "page": 1,
     "text": "Smecta",
     "box": {
-     "left": 0.12704,
-     "top": 0.37197,
-     "right": 0.18321,
-     "bottom": 0.3811
+     "left": 0.1218,
+     "top": 0.36726,
+     "right": 0.18767,
+     "bottom": 0.38528
     },
-    "confidence": 0.912
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "1 sachet 3 fois par jour pendant 3 jours",
     "box": {
-     "left": 0.16303,
-     "top": 0.38229,
-     "right": 0.4373,
-     "bottom": 0.39976
+     "left": 0.15742,
+     "top": 0.3778,
+     "right": 0.44171,
+     "bottom": 0.40246
     },
-    "confidence": 0.9675
+    "confidence": 0.9911
    },
    {
     "page": 1,
     "text": "Signature",
     "box": {
-     "left": 0.54253,
-     "top": 0.43152,
-     "right": 0.61069,
-     "bottom": 0.44303
+     "left": 0.53602,
+     "top": 0.42506,
+     "right": 0.61701,
+     "bottom": 0.44722
     },
-    "confidence": 0.9601
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "En cas d'urgence, appeler le 15.",
     "box": {
-     "left": 0.13032,
-     "top": 0.45613,
-     "right": 0.35605,
-     "bottom": 0.47082
+     "left": 0.12395,
+     "top": 0.4515,
+     "right": 0.35898,
+     "bottom": 0.47552
     },
-    "confidence": 0.9561
-   },
-   {
-    "page": 1,
-    "text": ".",
-    "box": {
-     "left": 0.91221,
-     "top": 0.81262,
-     "right": 0.96347,
-     "bottom": 0.83366
-    },
-    "confidence": 0.0521
+    "confidence": 0.994
    }
   ]
  }

@@ -30,8 +30,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -39,133 +39,133 @@
     "page": 1,
     "text": "Dr Camille Martin",
     "box": {
-     "left": 0.07618,
-     "top": 0.07354,
-     "right": 0.27267,
-     "bottom": 0.08722
+     "left": 0.07162,
+     "top": 0.07104,
+     "right": 0.27548,
+     "bottom": 0.09018
     },
-    "confidence": 0.9617
+    "confidence": 0.9717
    },
    {
     "page": 1,
     "text": "Médecine générale",
     "box": {
-     "left": 0.07618,
-     "top": 0.10218,
-     "right": 0.22854,
-     "bottom": 0.11501
+     "left": 0.07187,
+     "top": 0.09937,
+     "right": 0.23172,
+     "bottom": 0.1183
     },
-    "confidence": 0.9562
+    "confidence": 0.9989
    },
    {
     "page": 1,
     "text": "RPPS 10000000001",
     "box": {
-     "left": 0.07678,
-     "top": 0.1227,
-     "right": 0.24002,
-     "bottom": 0.13254
+     "left": 0.07329,
+     "top": 0.11885,
+     "right": 0.24255,
+     "bottom": 0.13663
     },
-    "confidence": 0.9207
+    "confidence": 0.9993
    },
    {
     "page": 1,
     "text": "3 place de la Mairie, 00000 Ville-Fictive",
     "box": {
-     "left": 0.07618,
-     "top": 0.14109,
-     "right": 0.38996,
-     "bottom": 0.15477
+     "left": 0.07224,
+     "top": 0.13829,
+     "right": 0.39318,
+     "bottom": 0.15657
     },
-    "confidence": 0.9451
+    "confidence": 0.9952
    },
    {
     "page": 1,
     "text": "Ville-Fictive, le 08/12/2026",
     "box": {
-     "left": 0.54595,
-     "top": 0.17828,
-     "right": 0.75756,
-     "bottom": 0.18982
+     "left": 0.54431,
+     "top": 0.1748,
+     "right": 0.76039,
+     "bottom": 0.19308
     },
-    "confidence": 0.9428
+    "confidence": 0.9961
    },
    {
     "page": 1,
     "text": "M. Hugo Fictif",
     "box": {
-     "left": 0.54716,
-     "top": 0.19838,
-     "right": 0.66566,
-     "bottom": 0.21077
+     "left": 0.54372,
+     "top": 0.19619,
+     "right": 0.66833,
+     "bottom": 0.21241
     },
-    "confidence": 0.9412
+    "confidence": 0.9881
    },
    {
     "page": 1,
-    "text": "Levothyrox 75 pig : 1 comprimé le matin pendant 3 mois",
+    "text": "Levothyrox 75 µg : 1 comprimé le matin pendant 3 mois",
     "box": {
-     "left": 0.07799,
-     "top": 0.23856,
-     "right": 0.52297,
-     "bottom": 0.25267
+     "left": 0.0741,
+     "top": 0.23588,
+     "right": 0.52524,
+     "bottom": 0.25548
     },
-    "confidence": 0.9155
+    "confidence": 0.981
    },
    {
     "page": 1,
     "text": "Atorvastatine 20 mg : 1 comprimé le soir pendant 3 mois",
     "box": {
-     "left": 0.07678,
-     "top": 0.25823,
-     "right": 0.52963,
-     "bottom": 0.27191
+     "left": 0.07528,
+     "top": 0.25574,
+     "right": 0.53187,
+     "bottom": 0.27462
     },
-    "confidence": 0.9535
+    "confidence": 0.9749
    },
    {
     "page": 1,
     "text": "Metformine 850 mg : 1 comprimé matin et soir pendant 3 mois",
     "box": {
-     "left": 0.0786,
-     "top": 0.27747,
-     "right": 0.57557,
-     "bottom": 0.29158
+     "left": 0.07437,
+     "top": 0.27492,
+     "right": 0.57854,
+     "bottom": 0.29429
     },
-    "confidence": 0.9444
+    "confidence": 0.9878
    },
    {
     "page": 1,
     "text": "À renouveler 2 fois",
     "box": {
-     "left": 0.07799,
-     "top": 0.31766,
-     "right": 0.22793,
-     "bottom": 0.3292
+     "left": 0.0748,
+     "top": 0.3161,
+     "right": 0.23212,
+     "bottom": 0.33285
     },
-    "confidence": 0.9399
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "Signature",
     "box": {
-     "left": 0.54897,
-     "top": 0.3758,
-     "right": 0.62515,
-     "bottom": 0.38777
+     "left": 0.54483,
+     "top": 0.37198,
+     "right": 0.63039,
+     "bottom": 0.39184
     },
-    "confidence": 0.9601
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "En cas d'urgence, appeler le 15.",
     "box": {
-     "left": 0.07981,
-     "top": 0.39718,
-     "right": 0.33676,
-     "bottom": 0.41
+     "left": 0.07642,
+     "top": 0.39414,
+     "right": 0.33877,
+     "bottom": 0.41262
     },
-    "confidence": 0.9659
+    "confidence": 0.9998
    }
   ]
  }

@@ -125,989 +125,945 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 2,
   "lines": [
    {
     "page": 1,
-    "text": "Laboratoire du Parc",
-    "box": {
-     "left": 0.12105,
-     "top": 0.11155,
-     "right": 0.31788,
-     "bottom": 0.12783
-    },
-    "confidence": 0.9563
-   },
-   {
-    "page": 1,
     "text": "Mme Léa Fictive",
     "box": {
-     "left": 0.57361,
-     "top": 0.10044,
-     "right": 0.69575,
-     "bottom": 0.11235
+     "left": 0.56839,
+     "top": 0.09567,
+     "right": 0.69993,
+     "bottom": 0.11615
     },
-    "confidence": 0.9423
+    "confidence": 0.9983
    },
    {
     "page": 1,
-    "text": "Biologie médicale",
+    "text": "Laboratoire du Parc",
     "box": {
-     "left": 0.12159,
-     "top": 0.13815,
-     "right": 0.24373,
-     "bottom": 0.15165
+     "left": 0.11498,
+     "top": 0.10695,
+     "right": 0.32251,
+     "bottom": 0.13124
     },
-    "confidence": 0.963
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "Née le 03/04/1985",
     "box": {
-     "left": 0.5747,
-     "top": 0.12267,
-     "right": 0.70393,
-     "bottom": 0.13537
+     "left": 0.56952,
+     "top": 0.11861,
+     "right": 0.7085,
+     "bottom": 0.13934
     },
-    "confidence": 0.9627
+    "confidence": 0.9855
    },
    {
     "page": 1,
-    "text": "12 rue des Tilleuls, 00000 Ville-Fictive",
+    "text": "Biologie médicale",
     "box": {
-     "left": 0.12214,
-     "top": 0.15165,
-     "right": 0.38495,
-     "bottom": 0.16832
+     "left": 0.11783,
+     "top": 0.13427,
+     "right": 0.24847,
+     "bottom": 0.15513
     },
-    "confidence": 0.9395
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "Prélevé le 30/10/2026",
     "box": {
-     "left": 0.57579,
-     "top": 0.13974,
-     "right": 0.72955,
-     "bottom": 0.15324
+     "left": 0.56956,
+     "top": 0.13561,
+     "right": 0.73337,
+     "bottom": 0.15667
     },
-    "confidence": 0.9515
+    "confidence": 0.9992
    },
    {
     "page": 1,
-    "text": "Analyse",
+    "text": "12 rue des Tilleuls, 00000 Ville-Fictive",
     "box": {
-     "left": 0.12214,
-     "top": 0.19214,
-     "right": 0.17775,
-     "bottom": 0.20683
+     "left": 0.11766,
+     "top": 0.14752,
+     "right": 0.38883,
+     "bottom": 0.17238
     },
-    "confidence": 0.9658
-   },
-   {
-    "page": 1,
-    "text": "Résultat",
-    "box": {
-     "left": 0.44547,
-     "top": 0.18142,
-     "right": 0.50327,
-     "bottom": 0.19651
-    },
-    "confidence": 0.9667
+    "confidence": 0.9982
    },
    {
     "page": 1,
     "text": "Unité",
     "box": {
-     "left": 0.55943,
-     "top": 0.17745,
-     "right": 0.59487,
-     "bottom": 0.19293
+     "left": 0.55341,
+     "top": 0.17437,
+     "right": 0.60065,
+     "bottom": 0.19372
     },
-    "confidence": 0.969
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "Valeurs de référence",
     "box": {
-     "left": 0.68157,
-     "top": 0.17269,
-     "right": 0.82879,
-     "bottom": 0.18539
+     "left": 0.67703,
+     "top": 0.16785,
+     "right": 0.83375,
+     "bottom": 0.18924
     },
-    "confidence": 0.9609
+    "confidence": 0.9946
+   },
+   {
+    "page": 1,
+    "text": "Résultat",
+    "box": {
+     "left": 0.43906,
+     "top": 0.17807,
+     "right": 0.5092,
+     "bottom": 0.19731
+    },
+    "confidence": 0.9999
+   },
+   {
+    "page": 1,
+    "text": "Analyse",
+    "box": {
+     "left": 0.11782,
+     "top": 0.18914,
+     "right": 0.18272,
+     "bottom": 0.20865
+    },
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "HÉMATOLOGIE",
     "box": {
-     "left": 0.12323,
-     "top": 0.20921,
-     "right": 0.23828,
-     "bottom": 0.22152
+     "left": 0.1176,
+     "top": 0.20431,
+     "right": 0.24333,
+     "bottom": 0.22493
     },
-    "confidence": 0.9036
+    "confidence": 0.9999
    },
    {
     "page": 1,
-    "text": "Hématies",
+    "text": "T/L",
     "box": {
-     "left": 0.12377,
-     "top": 0.22707,
-     "right": 0.1892,
-     "bottom": 0.24216
+     "left": 0.55587,
+     "top": 0.2116,
+     "right": 0.58744,
+     "bottom": 0.22902
     },
-    "confidence": 0.9162
-   },
-   {
-    "page": 1,
-    "text": "4,31",
-    "box": {
-     "left": 0.44602,
-     "top": 0.21953,
-     "right": 0.47655,
-     "bottom": 0.22985
-    },
-    "confidence": 0.9494
-   },
-   {
-    "page": 1,
-    "text": "ait",
-    "box": {
-     "left": 0.55998,
-     "top": 0.21596,
-     "right": 0.58288,
-     "bottom": 0.22469
-    },
-    "confidence": 0.0865
+    "confidence": 0.9993
    },
    {
     "page": 1,
     "text": "3,80 - 5,20",
     "box": {
-     "left": 0.68375,
-     "top": 0.2104,
-     "right": 0.75954,
-     "bottom": 0.22191
+     "left": 0.67817,
+     "top": 0.20526,
+     "right": 0.76496,
+     "bottom": 0.22557
     },
-    "confidence": 0.9408
+    "confidence": 0.9554
    },
    {
     "page": 1,
-    "text": "Hémoglobine",
+    "text": "4,31",
     "box": {
-     "left": 0.12432,
-     "top": 0.24414,
-     "right": 0.21592,
-     "bottom": 0.25963
+     "left": 0.44119,
+     "top": 0.21512,
+     "right": 0.4823,
+     "bottom": 0.23254
     },
-    "confidence": 0.9237
+    "confidence": 0.9997
    },
    {
     "page": 1,
-    "text": "127",
+    "text": "Hématies",
     "box": {
-     "left": 0.44766,
-     "top": 0.237,
-     "right": 0.4771,
-     "bottom": 0.24732
+     "left": 0.11799,
+     "top": 0.22424,
+     "right": 0.19442,
+     "bottom": 0.24332
     },
-    "confidence": 0.8208
+    "confidence": 0.9999
+   },
+   {
+    "page": 1,
+    "text": "12,7",
+    "box": {
+     "left": 0.44149,
+     "top": 0.23191,
+     "right": 0.48412,
+     "bottom": 0.25128
+    },
+    "confidence": 0.9996
    },
    {
     "page": 1,
     "text": "g/dL",
     "box": {
-     "left": 0.56107,
-     "top": 0.23343,
-     "right": 0.5916,
-     "bottom": 0.24494
+     "left": 0.55635,
+     "top": 0.22989,
+     "right": 0.59559,
+     "bottom": 0.24822
     },
-    "confidence": 0.0543
+    "confidence": 0.9994
    },
    {
     "page": 1,
     "text": "12,0 - 16,0",
     "box": {
-     "left": 0.68539,
-     "top": 0.22787,
-     "right": 0.76063,
-     "bottom": 0.23978
+     "left": 0.68008,
+     "top": 0.22331,
+     "right": 0.76607,
+     "bottom": 0.24359
     },
-    "confidence": 0.9404
+    "confidence": 0.9562
    },
    {
     "page": 1,
-    "text": "Hématocrite",
+    "text": "Hémoglobine",
     "box": {
-     "left": 0.12486,
-     "top": 0.26201,
-     "right": 0.20883,
-     "bottom": 0.27749
+     "left": 0.11864,
+     "top": 0.24117,
+     "right": 0.22081,
+     "bottom": 0.26152
     },
-    "confidence": 0.9109
-   },
-   {
-    "page": 1,
-    "text": "38,9",
-    "box": {
-     "left": 0.4482,
-     "top": 0.25486,
-     "right": 0.47764,
-     "bottom": 0.26518
-    },
-    "confidence": 0.9683
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "%",
     "box": {
-     "left": 0.56161,
-     "top": 0.25208,
-     "right": 0.57525,
-     "bottom": 0.26042
+     "left": 0.55779,
+     "top": 0.24815,
+     "right": 0.58122,
+     "bottom": 0.26435
     },
-    "confidence": 0.8577
+    "confidence": 0.9958
    },
    {
     "page": 1,
-    "text": "37,0 - 47,0",
+    "text": "37,0 -47,0",
     "box": {
-     "left": 0.68539,
-     "top": 0.24613,
-     "right": 0.76118,
-     "bottom": 0.25764
+     "left": 0.68033,
+     "top": 0.24132,
+     "right": 0.76582,
+     "bottom": 0.2608
     },
-    "confidence": 0.9378
+    "confidence": 0.9121
    },
    {
     "page": 1,
-    "text": "VGM",
+    "text": "Hématocrite",
     "box": {
-     "left": 0.12432,
-     "top": 0.28265,
-     "right": 0.15921,
-     "bottom": 0.29218
+     "left": 0.1191,
+     "top": 0.25943,
+     "right": 0.2139,
+     "bottom": 0.27862
     },
-    "confidence": 0.8883
+    "confidence": 1.0
+   },
+   {
+    "page": 1,
+    "text": "38,9",
+    "box": {
+     "left": 0.44285,
+     "top": 0.25054,
+     "right": 0.48281,
+     "bottom": 0.26947
+    },
+    "confidence": 0.9987
    },
    {
     "page": 1,
     "text": "90",
     "box": {
-     "left": 0.4482,
-     "top": 0.27312,
-     "right": 0.4651,
-     "bottom": 0.28186
+     "left": 0.4431,
+     "top": 0.26891,
+     "right": 0.47069,
+     "bottom": 0.28578
     },
-    "confidence": 0.9674
+    "confidence": 1.0
    },
    {
     "page": 1,
-    "text": "fl",
+    "text": "fL",
     "box": {
-     "left": 0.56216,
-     "top": 0.26955,
-     "right": 0.57525,
-     "bottom": 0.27829
+     "left": 0.55779,
+     "top": 0.26612,
+     "right": 0.58014,
+     "bottom": 0.2831
     },
-    "confidence": 0.6682
+    "confidence": 0.998
    },
    {
     "page": 1,
     "text": "80 - 100",
     "box": {
-     "left": 0.68593,
-     "top": 0.26439,
-     "right": 0.74373,
-     "bottom": 0.27432
+     "left": 0.68059,
+     "top": 0.25983,
+     "right": 0.74842,
+     "bottom": 0.27898
     },
-    "confidence": 0.9315
+    "confidence": 0.9224
    },
    {
     "page": 1,
-    "text": "TCMH",
+    "text": "VGM",
     "box": {
-     "left": 0.12486,
-     "top": 0.30012,
-     "right": 0.16957,
-     "bottom": 0.31004
+     "left": 0.11846,
+     "top": 0.27788,
+     "right": 0.16627,
+     "bottom": 0.29672
     },
-    "confidence": 0.9067
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "29,5",
     "box": {
-     "left": 0.44929,
-     "top": 0.29059,
-     "right": 0.47928,
-     "bottom": 0.30091
+     "left": 0.44381,
+     "top": 0.28586,
+     "right": 0.48513,
+     "bottom": 0.3051
     },
-    "confidence": 0.9666
+    "confidence": 0.9997
    },
    {
     "page": 1,
     "text": "pg",
     "box": {
-     "left": 0.56379,
-     "top": 0.2894,
-     "right": 0.58015,
-     "bottom": 0.29853
+     "left": 0.55733,
+     "top": 0.28531,
+     "right": 0.58491,
+     "bottom": 0.30219
     },
-    "confidence": 0.8972
+    "confidence": 0.9987
    },
    {
     "page": 1,
     "text": "27,0 - 32,0",
     "box": {
-     "left": 0.68702,
-     "top": 0.28186,
-     "right": 0.76336,
-     "bottom": 0.29337
+     "left": 0.68234,
+     "top": 0.27718,
+     "right": 0.7681,
+     "bottom": 0.29721
     },
-    "confidence": 0.9435
+    "confidence": 0.9355
    },
    {
     "page": 1,
-    "text": "CCMH",
+    "text": "TCMH",
     "box": {
-     "left": 0.12595,
-     "top": 0.31798,
-     "right": 0.17176,
-     "bottom": 0.32751
+     "left": 0.12025,
+     "top": 0.29539,
+     "right": 0.17607,
+     "bottom": 0.31435
     },
-    "confidence": 0.8989
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "32,6",
     "box": {
-     "left": 0.44984,
-     "top": 0.30846,
-     "right": 0.47983,
-     "bottom": 0.31878
+     "left": 0.44384,
+     "top": 0.30351,
+     "right": 0.4853,
+     "bottom": 0.32322
     },
-    "confidence": 0.9583
+    "confidence": 0.999
    },
    {
     "page": 1,
-    "text": "g/dl",
+    "text": "g/dL",
     "box": {
-     "left": 0.56434,
-     "top": 0.30488,
-     "right": 0.59487,
-     "bottom": 0.3164
+     "left": 0.5582,
+     "top": 0.30079,
+     "right": 0.59805,
+     "bottom": 0.3203
     },
-    "confidence": 0.1099
+    "confidence": 0.9994
    },
    {
     "page": 1,
     "text": "32,0 - 36,0",
     "box": {
-     "left": 0.68811,
-     "top": 0.29972,
-     "right": 0.7639,
-     "bottom": 0.31123
+     "left": 0.68236,
+     "top": 0.29494,
+     "right": 0.76938,
+     "bottom": 0.31546
     },
-    "confidence": 0.9187
+    "confidence": 0.9659
    },
    {
     "page": 1,
-    "text": "Leucocytes",
+    "text": "CCMH",
     "box": {
-     "left": 0.1265,
-     "top": 0.33386,
-     "right": 0.20556,
-     "bottom": 0.34815
+     "left": 0.12002,
+     "top": 0.31289,
+     "right": 0.17833,
+     "bottom": 0.33253
     },
-    "confidence": 0.9193
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "5,9",
     "box": {
-     "left": 0.45038,
-     "top": 0.32672,
-     "right": 0.47165,
-     "bottom": 0.33704
+     "left": 0.44477,
+     "top": 0.32246,
+     "right": 0.47764,
+     "bottom": 0.34004
     },
-    "confidence": 0.9669
+    "confidence": 0.9962
    },
    {
     "page": 1,
     "text": "G/L",
     "box": {
-     "left": 0.56489,
-     "top": 0.32275,
-     "right": 0.59051,
-     "bottom": 0.33188
+     "left": 0.56105,
+     "top": 0.31848,
+     "right": 0.5952,
+     "bottom": 0.33621
     },
-    "confidence": 0.5761
+    "confidence": 0.9994
    },
    {
     "page": 1,
     "text": "4,0 - 10,0",
     "box": {
-     "left": 0.68811,
-     "top": 0.31798,
-     "right": 0.75573,
-     "bottom": 0.3295
+     "left": 0.68337,
+     "top": 0.31326,
+     "right": 0.76267,
+     "bottom": 0.33342
     },
-    "confidence": 0.9219
+    "confidence": 0.9664
    },
    {
     "page": 1,
-    "text": "Polynucléaires neutrophiles",
+    "text": "Leucocytes",
     "box": {
-     "left": 0.12704,
-     "top": 0.34776,
-     "right": 0.32007,
-     "bottom": 0.36642
+     "left": 0.12135,
+     "top": 0.33145,
+     "right": 0.2105,
+     "bottom": 0.35018
     },
-    "confidence": 0.9113
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "3,42",
     "box": {
-     "left": 0.45093,
-     "top": 0.34418,
-     "right": 0.48146,
-     "bottom": 0.3549
+     "left": 0.44514,
+     "top": 0.33989,
+     "right": 0.48705,
+     "bottom": 0.35868
     },
-    "confidence": 0.9692
+    "confidence": 0.9997
    },
    {
     "page": 1,
-    "text": "GIL",
+    "text": "G/L",
     "box": {
-     "left": 0.56598,
-     "top": 0.34061,
-     "right": 0.59106,
-     "bottom": 0.35014
+     "left": 0.56105,
+     "top": 0.33645,
+     "right": 0.5952,
+     "bottom": 0.35418
     },
-    "confidence": 0.7519
+    "confidence": 0.9966
    },
    {
     "page": 1,
     "text": "1,80 - 7,50",
     "box": {
-     "left": 0.68975,
-     "top": 0.33585,
-     "right": 0.76554,
-     "bottom": 0.34776
+     "left": 0.68331,
+     "top": 0.33082,
+     "right": 0.77038,
+     "bottom": 0.35115
     },
-    "confidence": 0.9356
+    "confidence": 0.9379
    },
    {
     "page": 1,
-    "text": "Lymphocytes",
+    "text": "Polynucléaires neutrophiles",
     "box": {
-     "left": 0.12759,
-     "top": 0.36959,
-     "right": 0.21919,
-     "bottom": 0.38507
+     "left": 0.12171,
+     "top": 0.34508,
+     "right": 0.32438,
+     "bottom": 0.36824
     },
-    "confidence": 0.913
-   },
-   {
-    "page": 1,
-    "text": "1,85",
-    "box": {
-     "left": 0.45256,
-     "top": 0.36205,
-     "right": 0.48201,
-     "bottom": 0.37277
-    },
-    "confidence": 0.967
+    "confidence": 0.9957
    },
    {
     "page": 1,
     "text": "G/L",
     "box": {
-     "left": 0.56652,
-     "top": 0.35887,
-     "right": 0.5916,
-     "bottom": 0.368
+     "left": 0.56213,
+     "top": 0.3552,
+     "right": 0.59628,
+     "bottom": 0.37293
     },
-    "confidence": 0.4948
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "1,00 - 4,00",
     "box": {
-     "left": 0.69084,
-     "top": 0.35371,
-     "right": 0.76663,
-     "bottom": 0.36562
+     "left": 0.68447,
+     "top": 0.34909,
+     "right": 0.77144,
+     "bottom": 0.36931
     },
-    "confidence": 0.9427
+    "confidence": 0.9511
    },
    {
     "page": 1,
-    "text": "Plaquettes",
+    "text": "1,85",
     "box": {
-     "left": 0.12814,
-     "top": 0.38944,
-     "right": 0.20174,
-     "bottom": 0.40056
+     "left": 0.44601,
+     "top": 0.35758,
+     "right": 0.48719,
+     "bottom": 0.37679
     },
-    "confidence": 0.963
+    "confidence": 0.9995
+   },
+   {
+    "page": 1,
+    "text": "Lymphocytes",
+    "box": {
+     "left": 0.12166,
+     "top": 0.36624,
+     "right": 0.22422,
+     "bottom": 0.38713
+    },
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "288",
     "box": {
-     "left": 0.45256,
-     "top": 0.37872,
-     "right": 0.47764,
-     "bottom": 0.39341
+     "left": 0.44664,
+     "top": 0.37616,
+     "right": 0.48332,
+     "bottom": 0.39416
     },
-    "confidence": 0.9701
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "G/L",
     "box": {
-     "left": 0.56707,
-     "top": 0.37674,
-     "right": 0.59269,
-     "bottom": 0.38587
+     "left": 0.56183,
+     "top": 0.37217,
+     "right": 0.59657,
+     "bottom": 0.39111
     },
-    "confidence": 0.2027
+    "confidence": 0.9991
    },
    {
     "page": 1,
     "text": "150 - 400",
     "box": {
-     "left": 0.69138,
-     "top": 0.37197,
-     "right": 0.75845,
-     "bottom": 0.38229
+     "left": 0.68584,
+     "top": 0.36702,
+     "right": 0.76379,
+     "bottom": 0.3869
     },
-    "confidence": 0.9446
+    "confidence": 0.936
    },
    {
     "page": 1,
-    "text": "Suite des résultats page 2",
+    "text": "Plaquettes",
     "box": {
-     "left": 0.12923,
-     "top": 0.4212,
-     "right": 0.31134,
-     "bottom": 0.43509
+     "left": 0.12161,
+     "top": 0.38399,
+     "right": 0.20804,
+     "bottom": 0.40497
     },
-    "confidence": 0.9682
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "Page 1/2",
     "box": {
-     "left": 0.76445,
-     "top": 0.40572,
-     "right": 0.8277,
-     "bottom": 0.41842
+     "left": 0.75708,
+     "top": 0.40045,
+     "right": 0.83373,
+     "bottom": 0.42303
     },
-    "confidence": 0.9686
+    "confidence": 0.9985
    },
    {
     "page": 1,
-    "text": "j",
+    "text": "Suite des résultats page 2",
     "box": {
-     "left": 0.81897,
-     "top": 0.95276,
-     "right": 0.82007,
-     "bottom": 0.95355
+     "left": 0.12397,
+     "top": 0.41733,
+     "right": 0.31675,
+     "bottom": 0.43933
     },
-    "confidence": 0.0
-   },
-   {
-    "page": 1,
-    "text": "ù",
-    "box": {
-     "left": 0.83697,
-     "top": 0.95197,
-     "right": 0.83969,
-     "bottom": 0.95316
-    },
-    "confidence": 0.0
-   },
-   {
-    "page": 1,
-    "text": "DUR",
-    "box": {
-     "left": 0.87186,
-     "top": 0.94879,
-     "right": 0.89913,
-     "bottom": 0.95276
-    },
-    "confidence": 0.0459
-   },
-   {
-    "page": 1,
-    "text": "n ia Ra",
-    "box": {
-     "left": 0.93075,
-     "top": 0.94641,
-     "right": 0.96947,
-     "bottom": 0.95236
-    },
-    "confidence": 0.0427
-   },
-   {
-    "page": 2,
-    "text": "Laboratoire du Parc - Mme Léa Fictive",
-    "box": {
-     "left": 0.12105,
-     "top": 0.11076,
-     "right": 0.38768,
-     "bottom": 0.12783
-    },
-    "confidence": 0.9422
+    "confidence": 0.9999
    },
    {
     "page": 2,
     "text": "Page 2/2",
     "box": {
-     "left": 0.74973,
-     "top": 0.09607,
-     "right": 0.81243,
-     "bottom": 0.10798
+     "left": 0.7424,
+     "top": 0.09035,
+     "right": 0.8183,
+     "bottom": 0.11195
     },
-    "confidence": 0.9664
+    "confidence": 0.9999
    },
    {
     "page": 2,
-    "text": "Analyse",
+    "text": "Laboratoire du Parc - Mme Léa Fictive",
     "box": {
-     "left": 0.12105,
-     "top": 0.15165,
-     "right": 0.17612,
-     "bottom": 0.16634
+     "left": 0.11576,
+     "top": 0.10633,
+     "right": 0.39176,
+     "bottom": 0.13144
     },
-    "confidence": 0.9628
-   },
-   {
-    "page": 2,
-    "text": "Résultat",
-    "box": {
-     "left": 0.44384,
-     "top": 0.14053,
-     "right": 0.50164,
-     "bottom": 0.15562
-    },
-    "confidence": 0.9665
+    "confidence": 0.9811
    },
    {
     "page": 2,
     "text": "Unité",
     "box": {
-     "left": 0.5578,
-     "top": 0.13656,
-     "right": 0.59324,
-     "bottom": 0.15204
+     "left": 0.54984,
+     "top": 0.13322,
+     "right": 0.60017,
+     "bottom": 0.15387
     },
-    "confidence": 0.9691
+    "confidence": 0.9999
    },
    {
     "page": 2,
     "text": "Valeurs de référence",
     "box": {
-     "left": 0.67993,
-     "top": 0.1318,
-     "right": 0.82661,
-     "bottom": 0.1441
+     "left": 0.67392,
+     "top": 0.12666,
+     "right": 0.83169,
+     "bottom": 0.14813
     },
-    "confidence": 0.9673
+    "confidence": 0.9978
+   },
+   {
+    "page": 2,
+    "text": "Résultat",
+    "box": {
+     "left": 0.43827,
+     "top": 0.13746,
+     "right": 0.50689,
+     "bottom": 0.15616
+    },
+    "confidence": 0.9999
+   },
+   {
+    "page": 2,
+    "text": "Analyse",
+    "box": {
+     "left": 0.11563,
+     "top": 0.14829,
+     "right": 0.18178,
+     "bottom": 0.16798
+    },
+    "confidence": 0.9974
    },
    {
     "page": 2,
     "text": "BIOCHIMIE",
     "box": {
-     "left": 0.12214,
-     "top": 0.16951,
-     "right": 0.20393,
-     "bottom": 0.18063
+     "left": 0.1164,
+     "top": 0.16452,
+     "right": 0.21009,
+     "bottom": 0.18504
     },
-    "confidence": 0.9127
-   },
-   {
-    "page": 2,
-    "text": "Sodium",
-    "box": {
-     "left": 0.12268,
-     "top": 0.18857,
-     "right": 0.17448,
-     "bottom": 0.19849
-    },
-    "confidence": 0.9576
+    "confidence": 0.9999
    },
    {
     "page": 2,
     "text": "141",
     "box": {
-     "left": 0.44547,
-     "top": 0.17864,
-     "right": 0.47001,
-     "bottom": 0.18777
+     "left": 0.43909,
+     "top": 0.17381,
+     "right": 0.47578,
+     "bottom": 0.19181
     },
-    "confidence": 0.9697
+    "confidence": 1.0
    },
    {
     "page": 2,
     "text": "mmol/L",
     "box": {
-     "left": 0.55889,
-     "top": 0.17229,
-     "right": 0.61069,
-     "bottom": 0.18738
+     "left": 0.55199,
+     "top": 0.16868,
+     "right": 0.61514,
+     "bottom": 0.18898
     },
-    "confidence": 0.8156
+    "confidence": 0.9998
    },
    {
     "page": 2,
     "text": "136 - 145",
     "box": {
-     "left": 0.68266,
-     "top": 0.16951,
-     "right": 0.74864,
-     "bottom": 0.17983
+     "left": 0.67575,
+     "top": 0.16409,
+     "right": 0.75412,
+     "bottom": 0.18446
     },
-    "confidence": 0.9397
+    "confidence": 0.9069
    },
    {
     "page": 2,
-    "text": "Potassium",
+    "text": "Sodium",
     "box": {
-     "left": 0.12323,
-     "top": 0.20564,
-     "right": 0.1952,
-     "bottom": 0.21596
+     "left": 0.11706,
+     "top": 0.18396,
+     "right": 0.18028,
+     "bottom": 0.20265
     },
-    "confidence": 0.9611
+    "confidence": 1.0
    },
    {
     "page": 2,
     "text": "4,3",
     "box": {
-     "left": 0.44547,
-     "top": 0.19651,
-     "right": 0.46674,
-     "bottom": 0.20643
+     "left": 0.44057,
+     "top": 0.19207,
+     "right": 0.47214,
+     "bottom": 0.20949
     },
-    "confidence": 0.9496
+    "confidence": 0.9985
    },
    {
     "page": 2,
     "text": "mmol/L",
     "box": {
-     "left": 0.55998,
-     "top": 0.19015,
-     "right": 0.61123,
-     "bottom": 0.20524
+     "left": 0.55226,
+     "top": 0.18556,
+     "right": 0.61656,
+     "bottom": 0.20766
     },
-    "confidence": 0.8851
+    "confidence": 0.9908
    },
    {
     "page": 2,
-    "text": "3,5-5,1",
+    "text": "3,5 - 5,1",
     "box": {
-     "left": 0.68266,
-     "top": 0.18738,
-     "right": 0.74046,
-     "bottom": 0.19889
+     "left": 0.6771,
+     "top": 0.18268,
+     "right": 0.74656,
+     "bottom": 0.20259
     },
-    "confidence": 0.8699
+    "confidence": 0.9262
+   },
+   {
+    "page": 2,
+    "text": "Potassium",
+    "box": {
+     "left": 0.11691,
+     "top": 0.2009,
+     "right": 0.20097,
+     "bottom": 0.22011
+    },
+    "confidence": 1.0
+   },
+   {
+    "page": 2,
+    "text": "5,1",
+    "box": {
+     "left": 0.4403,
+     "top": 0.20984,
+     "right": 0.47242,
+     "bottom": 0.22844
+    },
+    "confidence": 0.9993
+   },
+   {
+    "page": 2,
+    "text": "mmol/L",
+    "box": {
+     "left": 0.55402,
+     "top": 0.20407,
+     "right": 0.61731,
+     "bottom": 0.22445
+    },
+    "confidence": 0.9997
+   },
+   {
+    "page": 2,
+    "text": "2,5 - 7,5",
+    "box": {
+     "left": 0.67782,
+     "top": 0.19999,
+     "right": 0.74677,
+     "bottom": 0.2206
+    },
+    "confidence": 0.93
    },
    {
     "page": 2,
     "text": "Urée",
     "box": {
-     "left": 0.12377,
-     "top": 0.2239,
-     "right": 0.15649,
-     "bottom": 0.23343
+     "left": 0.11605,
+     "top": 0.21882,
+     "right": 0.16107,
+     "bottom": 0.23862
     },
-    "confidence": 0.915
-   },
-   {
-    "page": 2,
-    "text": "52",
-    "box": {
-     "left": 0.44656,
-     "top": 0.21437,
-     "right": 0.46728,
-     "bottom": 0.2243
-    },
-    "confidence": 0.3344
-   },
-   {
-    "page": 2,
-    "text": "mmol/L",
-    "box": {
-     "left": 0.56052,
-     "top": 0.20961,
-     "right": 0.61232,
-     "bottom": 0.21953
-    },
-    "confidence": 0.8791
-   },
-   {
-    "page": 2,
-    "text": "2,5-7,5",
-    "box": {
-     "left": 0.68375,
-     "top": 0.20524,
-     "right": 0.741,
-     "bottom": 0.21675
-    },
-    "confidence": 0.8853
-   },
-   {
-    "page": 2,
-    "text": "Créatinine",
-    "box": {
-     "left": 0.12377,
-     "top": 0.23938,
-     "right": 0.19466,
-     "bottom": 0.25407
-    },
-    "confidence": 0.9249
+    "confidence": 0.9986
    },
    {
     "page": 2,
     "text": "72",
     "box": {
-     "left": 0.44711,
-     "top": 0.23224,
-     "right": 0.46347,
-     "bottom": 0.24097
+     "left": 0.44164,
+     "top": 0.22722,
+     "right": 0.47107,
+     "bottom": 0.24543
     },
-    "confidence": 0.9679
+    "confidence": 1.0
    },
    {
     "page": 2,
-    "text": "pmol/L",
+    "text": "μmol/L",
     "box": {
-     "left": 0.56107,
-     "top": 0.22747,
-     "right": 0.60851,
-     "bottom": 0.23938
+     "left": 0.55421,
+     "top": 0.22154,
+     "right": 0.61559,
+     "bottom": 0.24416
     },
-    "confidence": 0.6683
+    "confidence": 0.9144
    },
    {
     "page": 2,
     "text": "45 - 90",
     "box": {
-     "left": 0.68375,
-     "top": 0.2235,
-     "right": 0.73337,
-     "bottom": 0.23303
+     "left": 0.67915,
+     "top": 0.21794,
+     "right": 0.7411,
+     "bottom": 0.23791
     },
-    "confidence": 0.9396
+    "confidence": 0.9309
    },
    {
     "page": 2,
-    "text": "Glycémie à jeun",
+    "text": "Créatinine",
     "box": {
-     "left": 0.12432,
-     "top": 0.25764,
-     "right": 0.2361,
-     "bottom": 0.27074
+     "left": 0.11894,
+     "top": 0.23623,
+     "right": 0.19894,
+     "bottom": 0.25569
     },
-    "confidence": 0.9501
+    "confidence": 1.0
    },
    {
     "page": 2,
     "text": "0,88",
     "box": {
-     "left": 0.44711,
-     "top": 0.2497,
-     "right": 0.47764,
-     "bottom": 0.26002
+     "left": 0.44177,
+     "top": 0.24514,
+     "right": 0.48383,
+     "bottom": 0.26405
     },
-    "confidence": 0.9638
+    "confidence": 0.9996
    },
    {
     "page": 2,
-    "text": "g/l",
+    "text": "g/L",
     "box": {
-     "left": 0.56161,
-     "top": 0.24613,
-     "right": 0.58342,
-     "bottom": 0.25724
+     "left": 0.55642,
+     "top": 0.24169,
+     "right": 0.58905,
+     "bottom": 0.26144
     },
-    "confidence": 0.1213
+    "confidence": 0.9986
    },
    {
     "page": 2,
-    "text": "0,70 -1,10",
+    "text": "0,70 - 1,10",
     "box": {
-     "left": 0.68484,
-     "top": 0.24057,
-     "right": 0.76118,
-     "bottom": 0.25248
+     "left": 0.67961,
+     "top": 0.23517,
+     "right": 0.76649,
+     "bottom": 0.25672
     },
-    "confidence": 0.8672
+    "confidence": 0.9496
    },
    {
     "page": 2,
-    "text": "Gamma-GT",
+    "text": "Glycémie à jeun",
     "box": {
-     "left": 0.12486,
-     "top": 0.2759,
-     "right": 0.2072,
-     "bottom": 0.28662
+     "left": 0.11929,
+     "top": 0.25271,
+     "right": 0.24166,
+     "bottom": 0.27437
     },
-    "confidence": 0.9121
+    "confidence": 0.9998
    },
    {
     "page": 2,
     "text": "18",
     "box": {
-     "left": 0.44875,
-     "top": 0.26796,
-     "right": 0.4651,
-     "bottom": 0.2767
+     "left": 0.44287,
+     "top": 0.26327,
+     "right": 0.47093,
+     "bottom": 0.28127
     },
-    "confidence": 0.9695
+    "confidence": 1.0
    },
    {
     "page": 2,
-    "text": "UVL",
+    "text": "UI/L",
     "box": {
-     "left": 0.5627,
-     "top": 0.2636,
-     "right": 0.59106,
-     "bottom": 0.27273
+     "left": 0.55573,
+     "top": 0.25837,
+     "right": 0.59621,
+     "bottom": 0.27913
     },
-    "confidence": 0.8471
+    "confidence": 0.996
    },
    {
     "page": 2,
-    "text": "5 - 36",
+    "text": "5-36",
     "box": {
-     "left": 0.68593,
-     "top": 0.25963,
-     "right": 0.72574,
-     "bottom": 0.26915
+     "left": 0.67956,
+     "top": 0.25421,
+     "right": 0.73223,
+     "bottom": 0.27361
     },
-    "confidence": 0.9382
+    "confidence": 0.9993
+   },
+   {
+    "page": 2,
+    "text": "Gamma-GT",
+    "box": {
+     "left": 0.11978,
+     "top": 0.27118,
+     "right": 0.21213,
+     "bottom": 0.29153
+    },
+    "confidence": 0.9999
    },
    {
     "page": 2,
     "text": "Biologiste responsable : Dr Paul Exemple",
     "box": {
-     "left": 0.12595,
-     "top": 0.30488,
-     "right": 0.41658,
-     "bottom": 0.32354
+     "left": 0.12049,
+     "top": 0.30072,
+     "right": 0.42043,
+     "bottom": 0.32699
     },
-    "confidence": 0.9472
+    "confidence": 0.9807
    }
   ]
  }

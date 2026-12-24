@@ -61,8 +61,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -70,419 +70,386 @@
     "page": 1,
     "text": "Laboratoire des Coteaux",
     "box": {
-     "left": 0.12105,
-     "top": 0.11076,
-     "right": 0.36587,
-     "bottom": 0.12783
+     "left": 0.11525,
+     "top": 0.10541,
+     "right": 0.36968,
+     "bottom": 0.13087
     },
-    "confidence": 0.9608
+    "confidence": 0.9941
    },
    {
     "page": 1,
     "text": "Biologie médicale - 7 chemin des Vignes, 00000 Ville-Fictive",
     "box": {
-     "left": 0.12159,
-     "top": 0.12862,
-     "right": 0.54198,
-     "bottom": 0.15204
+     "left": 0.11738,
+     "top": 0.12408,
+     "right": 0.54641,
+     "bottom": 0.15545
     },
-    "confidence": 0.9486
+    "confidence": 0.9857
    },
    {
     "page": 1,
     "text": "M. Hugo Fictif né le 14/02/1979",
     "box": {
-     "left": 0.12214,
-     "top": 0.15284,
-     "right": 0.33969,
-     "bottom": 0.16911
+     "left": 0.11756,
+     "top": 0.14835,
+     "right": 0.34361,
+     "bottom": 0.173
     },
-    "confidence": 0.9542
+    "confidence": 0.999
    },
    {
     "page": 1,
     "text": "Date de prélèvement : 21/09/2026",
     "box": {
-     "left": 0.12268,
-     "top": 0.16991,
-     "right": 0.35987,
-     "bottom": 0.18618
+     "left": 0.11778,
+     "top": 0.1659,
+     "right": 0.3639,
+     "bottom": 0.19029
     },
-    "confidence": 0.9541
+    "confidence": 0.9954
    },
    {
     "page": 1,
     "text": "BILAN LIPIDIQUE",
     "box": {
-     "left": 0.12323,
-     "top": 0.20881,
-     "right": 0.25354,
-     "bottom": 0.22152
+     "left": 0.11771,
+     "top": 0.20462,
+     "right": 0.25838,
+     "bottom": 0.22543
     },
-    "confidence": 0.9198
-   },
-   {
-    "page": 1,
-    "text": "Cholestérol total",
-    "box": {
-     "left": 0.12377,
-     "top": 0.22668,
-     "right": 0.2361,
-     "bottom": 0.23898
-    },
-    "confidence": 0.9671
+    "confidence": 0.9979
    },
    {
     "page": 1,
     "text": "2,14",
     "box": {
-     "left": 0.47274,
-     "top": 0.21834,
-     "right": 0.50273,
-     "bottom": 0.22866
+     "left": 0.46655,
+     "top": 0.21387,
+     "right": 0.50869,
+     "bottom": 0.23277
     },
-    "confidence": 0.9688
+    "confidence": 0.9302
    },
    {
     "page": 1,
     "text": "g/L",
     "box": {
-     "left": 0.56052,
-     "top": 0.21596,
-     "right": 0.58233,
-     "bottom": 0.22707
+     "left": 0.55563,
+     "top": 0.21221,
+     "right": 0.58553,
+     "bottom": 0.23154
     },
-    "confidence": 0.7972
+    "confidence": 0.9989
    },
    {
     "page": 1,
     "text": "(1,50 - 2,00)",
     "box": {
-     "left": 0.68375,
-     "top": 0.20961,
-     "right": 0.7699,
-     "bottom": 0.2231
+     "left": 0.67826,
+     "top": 0.20434,
+     "right": 0.7754,
+     "bottom": 0.22681
     },
-    "confidence": 0.9332
+    "confidence": 0.9894
    },
    {
     "page": 1,
-    "text": "Cholestérol HDL",
+    "text": "Cholestérol total",
     "box": {
-     "left": 0.12377,
-     "top": 0.24494,
-     "right": 0.23882,
-     "bottom": 0.25685
+     "left": 0.11909,
+     "top": 0.22283,
+     "right": 0.24198,
+     "bottom": 0.24283
     },
-    "confidence": 0.9306
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "0,58",
     "box": {
-     "left": 0.47274,
-     "top": 0.2362,
-     "right": 0.50327,
-     "bottom": 0.24653
+     "left": 0.46653,
+     "top": 0.23124,
+     "right": 0.50874,
+     "bottom": 0.25027
     },
-    "confidence": 0.9681
-   },
-   {
-    "page": 1,
-    "text": "g/l",
-    "box": {
-     "left": 0.56107,
-     "top": 0.23343,
-     "right": 0.58288,
-     "bottom": 0.24494
-    },
-    "confidence": 0.2465
-   },
-   {
-    "page": 1,
-    "text": "(> 0,40)",
-    "box": {
-     "left": 0.68484,
-     "top": 0.22827,
-     "right": 0.73882,
-     "bottom": 0.24097
-    },
-    "confidence": 0.9307
-   },
-   {
-    "page": 1,
-    "text": "Cholestérol LDL",
-    "box": {
-     "left": 0.12432,
-     "top": 0.2628,
-     "right": 0.23664,
-     "bottom": 0.27432
-    },
-    "confidence": 0.924
-   },
-   {
-    "page": 1,
-    "text": "132",
-    "box": {
-     "left": 0.47437,
-     "top": 0.25407,
-     "right": 0.50382,
-     "bottom": 0.26439
-    },
-    "confidence": 0.8387
+    "confidence": 0.9992
    },
    {
     "page": 1,
     "text": "g/L",
     "box": {
-     "left": 0.56216,
-     "top": 0.25129,
-     "right": 0.58342,
-     "bottom": 0.2628
+     "left": 0.55525,
+     "top": 0.22834,
+     "right": 0.58699,
+     "bottom": 0.24901
     },
-    "confidence": 0.8227
+    "confidence": 0.9967
+   },
+   {
+    "page": 1,
+    "text": "(> 0,40)",
+    "box": {
+     "left": 0.67834,
+     "top": 0.22296,
+     "right": 0.74529,
+     "bottom": 0.24554
+    },
+    "confidence": 0.9829
+   },
+   {
+    "page": 1,
+    "text": "Cholestérol HDL",
+    "box": {
+     "left": 0.12002,
+     "top": 0.24046,
+     "right": 0.24202,
+     "bottom": 0.26061
+    },
+    "confidence": 0.9999
+   },
+   {
+    "page": 1,
+    "text": "1,32",
+    "box": {
+     "left": 0.46669,
+     "top": 0.24865,
+     "right": 0.51068,
+     "bottom": 0.26934
+    },
+    "confidence": 0.9998
+   },
+   {
+    "page": 1,
+    "text": "g/L",
+    "box": {
+     "left": 0.55656,
+     "top": 0.24726,
+     "right": 0.58784,
+     "bottom": 0.26681
+    },
+    "confidence": 0.9989
    },
    {
     "page": 1,
     "text": "(< 1,60)",
     "box": {
-     "left": 0.68539,
-     "top": 0.24613,
-     "right": 0.73991,
-     "bottom": 0.25883
+     "left": 0.67974,
+     "top": 0.24136,
+     "right": 0.74584,
+     "bottom": 0.26256
     },
-    "confidence": 0.9456
+    "confidence": 0.954
    },
    {
     "page": 1,
-    "text": "Triglycérides",
+    "text": "Cholestérol LDL",
     "box": {
-     "left": 0.12432,
-     "top": 0.28106,
-     "right": 0.2132,
-     "bottom": 0.29416
+     "left": 0.11991,
+     "top": 0.25834,
+     "right": 0.24106,
+     "bottom": 0.27873
     },
-    "confidence": 0.9019
+    "confidence": 0.9974
    },
    {
     "page": 1,
     "text": "1,08",
     "box": {
-     "left": 0.47492,
-     "top": 0.27193,
-     "right": 0.50491,
-     "bottom": 0.28225
+     "left": 0.46857,
+     "top": 0.26689,
+     "right": 0.50988,
+     "bottom": 0.28623
     },
-    "confidence": 0.9691
+    "confidence": 0.9996
    },
    {
     "page": 1,
-    "text": "g/l",
+    "text": "g/L",
     "box": {
-     "left": 0.5627,
-     "top": 0.26915,
-     "right": 0.58451,
-     "bottom": 0.28067
+     "left": 0.55642,
+     "top": 0.26512,
+     "right": 0.58905,
+     "bottom": 0.28488
     },
-    "confidence": 0.4517
+    "confidence": 0.9986
    },
    {
     "page": 1,
     "text": "(0,50 - 1,50)",
     "box": {
-     "left": 0.68648,
-     "top": 0.2632,
-     "right": 0.77208,
-     "bottom": 0.2767
+     "left": 0.68065,
+     "top": 0.2585,
+     "right": 0.77831,
+     "bottom": 0.28023
     },
-    "confidence": 0.9417
+    "confidence": 0.9758
+   },
+   {
+    "page": 1,
+    "text": "Triglycérides",
+    "box": {
+     "left": 0.11915,
+     "top": 0.27591,
+     "right": 0.21921,
+     "bottom": 0.29814
+    },
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "BILAN HÉPATIQUE",
     "box": {
-     "left": 0.12595,
-     "top": 0.31481,
-     "right": 0.26827,
-     "bottom": 0.32791
+     "left": 0.12047,
+     "top": 0.31006,
+     "right": 0.27286,
+     "bottom": 0.33234
     },
-    "confidence": 0.9242
+    "confidence": 0.9998
    },
    {
     "page": 1,
-    "text": "ASAT (TGO)",
+    "text": "UI/L",
     "box": {
-     "left": 0.12595,
-     "top": 0.33426,
-     "right": 0.21429,
-     "bottom": 0.34657
+     "left": 0.55835,
+     "top": 0.31862,
+     "right": 0.5979,
+     "bottom": 0.33683
     },
-    "confidence": 0.9267
-   },
-   {
-    "page": 1,
-    "text": "24",
-    "box": {
-     "left": 0.47655,
-     "top": 0.32592,
-     "right": 0.49346,
-     "bottom": 0.33505
-    },
-    "confidence": 0.97
-   },
-   {
-    "page": 1,
-    "text": "UVL",
-    "box": {
-     "left": 0.56543,
-     "top": 0.32275,
-     "right": 0.59324,
-     "bottom": 0.33188
-    },
-    "confidence": 0.5315
+    "confidence": 0.9976
    },
    {
     "page": 1,
     "text": "(< 35)",
     "box": {
-     "left": 0.68866,
-     "top": 0.31838,
-     "right": 0.72955,
-     "bottom": 0.33069
+     "left": 0.68164,
+     "top": 0.31313,
+     "right": 0.73545,
+     "bottom": 0.33537
     },
-    "confidence": 0.9344
+    "confidence": 0.9799
    },
    {
     "page": 1,
-    "text": "ALAT (TGP)",
+    "text": "24",
     "box": {
-     "left": 0.1265,
-     "top": 0.35212,
-     "right": 0.21101,
-     "bottom": 0.36443
+     "left": 0.47112,
+     "top": 0.32203,
+     "right": 0.49871,
+     "bottom": 0.33891
     },
-    "confidence": 0.921
+    "confidence": 1.0
+   },
+   {
+    "page": 1,
+    "text": "ASAT (TGO)",
+    "box": {
+     "left": 0.12096,
+     "top": 0.33014,
+     "right": 0.21843,
+     "bottom": 0.3499
+    },
+    "confidence": 0.9997
    },
    {
     "page": 1,
     "text": "19",
     "box": {
-     "left": 0.47764,
-     "top": 0.34379,
-     "right": 0.494,
-     "bottom": 0.35292
+     "left": 0.47088,
+     "top": 0.33905,
+     "right": 0.49894,
+     "bottom": 0.35705
     },
-    "confidence": 0.9694
+    "confidence": 1.0
    },
    {
     "page": 1,
-    "text": "UVL",
+    "text": "UI/L",
     "box": {
-     "left": 0.56598,
-     "top": 0.34061,
-     "right": 0.59433,
-     "bottom": 0.35014
+     "left": 0.55928,
+     "top": 0.33595,
+     "right": 0.59912,
+     "bottom": 0.35546
     },
-    "confidence": 0.4649
+    "confidence": 0.9977
    },
    {
     "page": 1,
-    "text": "(<45)",
+    "text": "(< 45)",
     "box": {
-     "left": 0.68975,
-     "top": 0.33624,
-     "right": 0.73064,
-     "bottom": 0.34855
+     "left": 0.68378,
+     "top": 0.33237,
+     "right": 0.73647,
+     "bottom": 0.352
     },
-    "confidence": 0.8595
+    "confidence": 0.9866
    },
    {
     "page": 1,
-    "text": "Gamma-GT",
+    "text": "ALAT (TGP)",
     "box": {
-     "left": 0.12704,
-     "top": 0.37039,
-     "right": 0.20992,
-     "bottom": 0.3811
+     "left": 0.12046,
+     "top": 0.34761,
+     "right": 0.21687,
+     "bottom": 0.36895
     },
-    "confidence": 0.9255
+    "confidence": 0.9996
    },
    {
     "page": 1,
     "text": "31",
     "box": {
-     "left": 0.47819,
-     "top": 0.36205,
-     "right": 0.49455,
-     "bottom": 0.37078
+     "left": 0.4732,
+     "top": 0.35713,
+     "right": 0.49987,
+     "bottom": 0.3749
     },
-    "confidence": 0.516
+    "confidence": 1.0
    },
    {
     "page": 1,
-    "text": "UVL",
+    "text": "UI/L",
     "box": {
-     "left": 0.56652,
-     "top": 0.35848,
-     "right": 0.59487,
-     "bottom": 0.368
+     "left": 0.55975,
+     "top": 0.35362,
+     "right": 0.60077,
+     "bottom": 0.37353
     },
-    "confidence": 0.7793
+    "confidence": 0.9448
    },
    {
     "page": 1,
     "text": "(12 - 64)",
     "box": {
-     "left": 0.69029,
-     "top": 0.35371,
-     "right": 0.74973,
-     "bottom": 0.36681
+     "left": 0.68376,
+     "top": 0.34873,
+     "right": 0.75594,
+     "bottom": 0.3708
     },
-    "confidence": 0.9313
+    "confidence": 0.9681
+   },
+   {
+    "page": 1,
+    "text": "Gamma-GT",
+    "box": {
+     "left": 0.12217,
+     "top": 0.36601,
+     "right": 0.21511,
+     "bottom": 0.38554
+    },
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "Les valeurs de référence sont indiquées entre parenthèses.",
     "box": {
-     "left": 0.12868,
-     "top": 0.395,
-     "right": 0.54689,
-     "bottom": 0.41723
+     "left": 0.12263,
+     "top": 0.39193,
+     "right": 0.55089,
+     "bottom": 0.42184
     },
-    "confidence": 0.9664
-   },
-   {
-    "page": 1,
-    "text": "a",
-    "box": {
-     "left": 0.75245,
-     "top": 0.87932,
-     "right": 0.76499,
-     "bottom": 0.88091
-    },
-    "confidence": 0.2591
-   },
-   {
-    "page": 1,
-    "text": "RE",
-    "box": {
-     "left": 0.79117,
-     "top": 0.87376,
-     "right": 0.82824,
-     "bottom": 0.88011
-    },
-    "confidence": 0.0
-   },
-   {
-    "page": 1,
-    "text": "a",
-    "box": {
-     "left": 0.90622,
-     "top": 0.86979,
-     "right": 0.93075,
-     "bottom": 0.87614
-    },
-    "confidence": 0.0
+    "confidence": 0.9979
    }
   ]
  }
