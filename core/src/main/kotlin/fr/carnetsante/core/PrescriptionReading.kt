@@ -7,7 +7,6 @@ package fr.carnetsante.core
 object PrescriptionReading {
     data class Read(val lines: List<Proposed<PrescriptionLine>>, val unread: List<ReadRow>)
 
-    private const val HEADER_ROWS = 12
     /** Rangées de posologie lues après la rangée du nom. */
     private const val POSOLOGY_ROWS = 3
 
@@ -28,6 +27,10 @@ object PrescriptionReading {
         RegexOption.IGNORE_CASE,
     )
 
+    /**
+     * Repères de date d'une rangée d'en-tête, sans lecture de la date (celle-ci est lue par [ReadingHeader.date], aux motifs
+     * plus complets) : [numericDate] sur le texte lu, [writtenDate] sur la clé (sans accents ni points).
+     */
     private val numericDate = Regex("(?<!\\d)\\d{1,2}[/.-]\\d{1,2}[/.-](?:\\d{4}|\\d{2})(?!\\d)")
     private val writtenDate = Regex("(?<![a-z0-9])(?:1er|\\d{1,2}) (?:janv?|janvier|fev|fevr|fevrier|mars?|avr|avril|mai|juin|juil|juillet|aout|sept?|septembre|oct|octobre|nov|novembre|dec|decembre) \\d{4}(?![0-9])")
     /** Repères d'en-tête, sur la clé de la rangée. */
@@ -118,7 +121,7 @@ object PrescriptionReading {
     }
 
     /**
-     * Indice de la première rangée du corps : après la dernière rangée d'en-tête parmi les [HEADER_ROWS] premières.
+     * Indice de la première rangée du corps : après la dernière rangée d'en-tête parmi les [ReadingHeader.HEADER_ROWS] premières.
      * Une rangée administrative (ALD, prise en charge, poids…) avant le premier médicament est un en-tête, même avec
      * un dosage apparent (« Poids : 3 500 g »), et ne clôt pas la recherche.
      * Un en-tête ne suit jamais un médicament ni une rangée de fin : le « RPPS » du pied d'une ordonnance courte
@@ -127,7 +130,7 @@ object PrescriptionReading {
      */
     private fun headerEnd(rows: List<ReadRow>, known: List<String>): Int {
         var end = 0
-        for ((i, row) in rows.take(HEADER_ROWS).withIndex()) {
+        for ((i, row) in rows.take(ReadingHeader.HEADER_ROWS).withIndex()) {
             when {
                 administrative.containsMatchIn(Vocabulary.key(row.text)) && MedicationNames.atStart(row.text.replace(bullet, "").trim(), known) == null -> end = i + 1
                 start(row, known, unknownAllowed = true) != null || strength.containsMatchIn(row.text) -> break

@@ -162,5 +162,9 @@ class LabReadingTest {
         assertFalse(one(0.08 to "Potassium", 0.45 to "4,1", 0.58 to "mmol/L", 0.72 to "3,5 - 5,0").results.single().evidence.doubt)
         assertFalse(one(0.08 to "Potassium", 0.45 to "4", 0.58 to "mmol/L", 0.72 to "3,5 - 5,0").results.single().evidence.doubt)
         assertFalse(one(0.08 to "Ferritine", 0.45 to "380", 0.58 to "µg/L", 0.72 to "30 - 300").results.single().evidence.doubt)
+        // Banc (bilan-c, bilan-d) : une seule borne, décimale.
+        assertTrue(one(0.08 to "CRP", 0.45 to "12", 0.58 to "mg/L", 0.72 to "<5,0").results.single().evidence.doubt)
+        assertTrue(one(0.08 to "Cholestérol LDL", 0.45 to "132", 0.58 to "g/L", 0.72 to "(< 1,60)").results.single().evidence.doubt)
+        assertFalse(one(0.08 to "CRP", 0.45 to "3", 0.58 to "mg/L", 0.72 to "<5,0").results.single().evidence.doubt)
     }
 }

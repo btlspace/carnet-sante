@@ -22,6 +22,7 @@ object ReadingHeader {
     }
 
     // ---- Dates ----
+    // [PrescriptionReading] a ses propres motifs de date, plus simples : il ne lit pas la date, il repère seulement une rangée d'en-tête.
 
     private val numeric = Regex("(?<![\\d/.-])(\\d{1,2})([/.-])(\\d{1,2})\\2(\\d{4}|\\d{2})(?![.\\-/]?\\d)")
     private val written = Regex(
@@ -113,7 +114,8 @@ object ReadingHeader {
 
     // ---- Soignant ----
 
-    private const val HEADER_ROWS = 12
+    /** Rangées lues comme en-tête, ici pour le soignant, et dans [PrescriptionReading] pour la fin de l'en-tête. */
+    internal const val HEADER_ROWS = 12
     private val doctor = Regex("^(dr|docteur|pr)( |$)")
     private val laboratory = Regex("(^| )laboratoire( |$)")
 
@@ -127,6 +129,8 @@ object ReadingHeader {
     /**
      * [known] : noms du répertoire du profil. Pour un bilan, le laboratoire ; pour une ordonnance, le prescripteur.
      * Un nom du répertoire retrouvé dans l'en-tête est rendu tel qu'écrit dans le répertoire ; sinon la rangée est rendue telle que lue.
+     * Un nom du répertoire retrouvé n'est jamais « à vérifier » (même sous le plancher de confiance) : il ne vient pas de
+     * l'OCR mais d'une fiche déjà saisie, et sa clé entière, mots complets, doit se lire dans l'en-tête.
      */
     fun practitioner(rows: List<ReadRow>, kind: ReadKind, known: List<String>): Proposed<String>? {
         val names = known.map { it to Directory.key(it) }.filter { it.second.length >= 3 }
