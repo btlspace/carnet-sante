@@ -113,7 +113,7 @@ class PosologyReadingTest {
         assertEquals("0,5 mL", p("0,5 mL le soir").dose)
     }
     @Test fun aStopOrProhibitionStaysInWords() {
-        listOf("ne pas prendre 1 cp le soir", "arrêter 1 cp le soir", "1 cp le soir, ne plus prendre").forEach { assertEquals(P(rest = it), p(it), it) }
+        listOf("ne pas prendre 1 cp le soir", "arrêter 1 cp le soir", "1 cp le soir, ne plus prendre", "Arrêtez 1 cp le soir", "ne prenez pas 1 cp le soir", "suspendez 1 cp le soir").forEach { assertEquals(P(rest = it), p(it), it) }
         assertEquals(P("1 sachet", "Si besoin", rest = "ne pas dépasser 3 par jour"), p("1 sachet si besoin, ne pas dépasser 3 par jour"))
     }
 }

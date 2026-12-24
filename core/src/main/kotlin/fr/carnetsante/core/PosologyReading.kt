@@ -73,7 +73,7 @@ object PosologyReading {
     )
 
     /** Consigne d'arrêt ou d'interdiction, cherchée dans le texte en clé (mots séparés par une espace). */
-    private val stop = Regex("\\b(?:n ?e (?:pas|plus)|pas de|arreter|arret|arrete|stop|stopper|suspendre|interrompre|supprimer)\\b")
+    private val stop = Regex("\\b(?:n ?e (?:pas|plus)|pas de|ne prenez pas|ne jamais prendre|arreter|arretez|arret|arrete|stop|stopper|suspendre|suspendez|interrompre|interrompez|supprimer)\\b")
     /** « ne pas renouveler » parle du renouvellement, pas de la prise. */
     private val noRenewal = Regex("\\bne pas renouveler\\b")
 
