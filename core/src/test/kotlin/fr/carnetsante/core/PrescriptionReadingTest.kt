@@ -52,5 +52,46 @@ class PrescriptionReadingTest {
         val read = PrescriptionReading.read(rows(*head, "Renouvellement de traitement", "Doliprane 1000 mg 1 cp le soir"), emptyList())
         assertEquals(listOf("Renouvellement de traitement"), read.unread.map { it.text }); assertEquals(1, read.lines.size)
     }
+    // Une date sur une rangée de médicament ou de posologie n'en fait pas un en-tête.
+    @Test fun aDateOnAMedicationRowKeepsTheLine() {
+        val one = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg 1 cp le soir à partir du 15/11/2026"), emptyList())
+        assertEquals(listOf("Doliprane 1000 mg"), one.lines.map { it.value.medication }); assertTrue(one.unread.isEmpty())
+        val two = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg 1 cp le soir jusqu'au 30/11/2026", "Amoxicilline 500 mg 1 gél le soir"), emptyList())
+        assertEquals(listOf("Doliprane 1000 mg", "Amoxicilline 500 mg"), two.lines.map { it.value.medication })
+        val unknown = PrescriptionReading.read(rows(*head, "Zyxomab 40 mg", "1 injection par semaine jusqu'au 30/11/2026"), emptyList())
+        assertEquals("Zyxomab 40 mg", unknown.lines.single().value.medication); assertTrue(unknown.lines.single().evidence.doubt)
+        assertEquals("Zyxomab 40 mg 1 injection par semaine jusqu'au 30/11/2026", unknown.lines.single().evidence.quote)
+    }
+    // Une consigne chiffrée n'est pas un médicament inconnu : elle reste dans la posologie de la ligne précédente.
+    @Test fun proseWithAStrengthIsNotAMedication() {
+        for (prose in listOf("Ne pas dépasser 3 g par jour", "soit 2 g par jour pendant 6 jours", "Prendre 500 mg matin et soir pendant 5 jours")) {
+            val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", prose), emptyList()).lines.single()
+            assertEquals("Doliprane 1000 mg", l.value.medication, prose); assertEquals("Doliprane 1000 mg $prose", l.evidence.quote, prose)
+            assertTrue(listOf(l.value.dose, l.value.frequency, l.value.duration, l.value.instructions).any { it.isNotEmpty() }, prose)
+        }
+        val alone = PrescriptionReading.read(rows(*head, "Ne pas dépasser 3 g par jour"), emptyList())
+        assertTrue(alone.lines.isEmpty()); assertEquals(listOf("Ne pas dépasser 3 g par jour"), alone.unread.map { it.text })
+    }
+    @Test fun thousandsSpaceInAStrength() {
+        assertEquals("Doliprane 1 000 mg", PrescriptionReading.read(rows(*head, "Doliprane 1 000 mg 1 cp le soir"), emptyList()).lines.single().value.medication)
+        val u = PrescriptionReading.read(rows(*head, "Uvedose 100 000 UI 1 ampoule tous les 3 mois"), emptyList())
+        assertEquals("Uvedose 100 000 UI", u.lines.single().value.medication); assertTrue(u.unread.isEmpty())
+        val two = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg 1 cp le soir", "Vitamine D 100 000 UI : 1 ampoule par mois"), emptyList())
+        assertEquals(listOf("Doliprane 1000 mg", "Vitamine D 100 000 UI"), two.lines.map { it.value.medication })
+    }
+    // « En cas d'urgence » après une dose fait partie de la posologie, pas du pied de l'ordonnance.
+    @Test fun inCaseOfEmergencyAfterADoseIsPosology() {
+        val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "1 comprimé en cas d'urgence"), emptyList()).lines.single()
+        assertEquals("Doliprane 1000 mg 1 comprimé en cas d'urgence", l.evidence.quote)
+        assertTrue(l.value.dose.isNotEmpty() || l.value.instructions.isNotEmpty())
+        val footer = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg 1 cp le soir", "En cas d'urgence appeler le 15"), emptyList())
+        assertEquals("Doliprane 1000 mg 1 cp le soir", footer.lines.single().evidence.quote); assertTrue(footer.unread.isEmpty())
+    }
+    // Au plus 3 rangées de posologie après la rangée du nom ; la suivante n'est pas lue.
+    @Test fun posologyIsAtMostThreeRows() {
+        val read = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "1 comprimé", "matin et soir", "pendant 7 jours", "à renouveler"), emptyList())
+        assertEquals("Doliprane 1000 mg 1 comprimé matin et soir pendant 7 jours", read.lines.single().evidence.quote)
+        assertEquals(listOf("à renouveler"), read.unread.map { it.text })
+    }
     @Test fun nothingReadableGivesNothing() { assertEquals(PrescriptionReading.Read(emptyList(), emptyList()), PrescriptionReading.read(emptyList(), emptyList())) }
 }
