@@ -349,3 +349,11 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 
 - [ ] Page Profil d'une personne : plus de bloc « Applications de santé » ; Health Connect s'ouvre depuis Réglages › Health Connect.
 - [ ] Réglages › Copie complète en fichier : plus de ligne « Exporter » ; l'icône d'export de la barre du haut (Accueil, Carnet) ouvre toujours la page Exporter.
+
+## Envoi d'un profil partagé quand l'app est rangée (24 décembre)
+
+Deux téléphones partagent un profil ; l'app de réception est ouverte sur ce profil.
+
+- [ ] Sur le téléphone qui ajoute, ajouter un élément puis revenir aussitôt à l'écran d'accueil d'Android (carnet non verrouillé) : l'élément arrive sur l'autre téléphone en une minute au plus, sans rouvrir l'app qui l'a ajouté.
+- [ ] Même essai avec le verrouillage immédiat en arrière-plan, puis en éteignant l'écran juste après l'ajout.
+- [ ] Ajouter un élément en mode avion, réactiver le réseau avant de ranger l'app : l'élément part au rangement.

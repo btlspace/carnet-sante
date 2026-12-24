@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,14 +33,16 @@ import kotlin.time.Duration.Companion.seconds
  * - a profile [debounce] after the last local write that gave it ops ([writes], profile ids), even just after [pause]: it sends
  *   the user's own entry;
  * - one profile on demand ([syncNow]: « Synchroniser maintenant », pull to refresh, « Réessayer »);
- * - what is written and not sent yet, at once ([flush]: the app goes to the background).
- * After a failure a profile is checked again after [backoff] (1, 2, then 5 minutes), never sooner than its usual period.
+ * - what is written and not sent yet, at once ([flush]: the app goes to the background), whatever kept it from leaving before.
+ * After a failure a profile is checked again after [backoff] (1, 2, then 5 minutes), never sooner than its usual period; a profile
+ * whose own writes did not leave is tried again after its backoff alone (its period may be 5 minutes: the other phones wait for it).
  * Everything runs in [scope]: cancelling it (lock, change of vault) stops every schedule.
  *
  * [run] is the blocking sync of one profile ([fr.carnetsante.core.ShareRunner.sync], which never throws), called on [io]
  * (`Dispatchers.IO`; a test passes its own dispatcher). Runs never overlap: they wait for each other here, and the runner holds its
  * own lock. [status] holds the last status of each shared profile, [running] the profile being synced. [now] is a monotonic clock
- * in milliseconds (a test passes its virtual time).
+ * in milliseconds (a test passes its virtual time). [unsent] lists the shared profiles whose vault still holds ops not sent
+ * ([fr.carnetsante.core.ShareRunner.unsent]): [flush] sends them too, a write whose sync failed or was cut off included.
  */
 class ShareSync(
     private val scope: CoroutineScope,
@@ -52,6 +55,7 @@ class ShareSync(
     private val shownPeriod: Duration = 1.minutes,
     private val backoff: List<Duration> = listOf(1.minutes, 2.minutes, 5.minutes),
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val unsent: suspend () -> List<String> = { emptyList() },
 ) {
     private companion object {
         const val FAILED = "La synchronisation a échoué."
@@ -105,13 +109,17 @@ class ShareSync(
 
     /**
      * B26: sends at once what was written and not sent yet, instead of [debounce] later (the app goes to the background: Android may
-     * close it before then). Changes nothing when every write has left.
+     * close it before then): the profiles written since their last sync, and those whose vault still holds unsent ops ([unsent]: a
+     * send that failed, or was cut off). Changes nothing when every write has left. The returned job ends when these sends have:
+     * the caller keeps the app alive until then ([ShareSendGuard]).
      */
-    fun flush() {
-        for (profileId in written.toList()) {
+    fun flush(): Job = scope.launch {
+        val ids = LinkedHashSet(written)
+        try { ids += unsent() } catch (e: CancellationException) { throw e } catch (e: Exception) { /* the written ones still leave */ }
+        ids.map { profileId ->
             pending.remove(profileId)?.cancel()
-            pending[profileId] = scope.launch { syncOne(profileId) }
-        }
+            scope.launch { syncOne(profileId) }.also { pending[profileId] = it }
+        }.joinAll()
     }
 
     /** The profile on screen is now [profileId] (null: none, or not a shared one): checked at once when it changed. */
@@ -161,7 +169,9 @@ class ShareSync(
         val at = last[profileId] ?: return Long.MIN_VALUE
         val base = if (profileId == shown) shownPeriod else period
         val failed = failures[profileId] ?: 0
-        val wait = if (failed > 0) maxOf(base, backoff[minOf(failed, backoff.size) - 1]) else base
+        val retry = if (failed > 0) backoff[minOf(failed, backoff.size) - 1] else null
+        // Own writes still waiting to leave: their backoff alone, not the 5 minutes of a profile not on screen.
+        val wait = when { retry == null -> base; profileId in written -> retry; else -> maxOf(base, retry) }
         return at + wait.inWholeMilliseconds
     }
 
@@ -180,7 +190,7 @@ class ShareSync(
     private suspend fun syncOne(profileId: String): ShareStatus = lock.withLock {
         mutableRunning.value = profileId
         // Every sync sends all that is pending: a write made from now on marks the profile again.
-        written.remove(profileId)
+        val wasWritten = written.remove(profileId)
         val result = try {
             withContext(io) { run(profileId) }
         } catch (e: CancellationException) {
@@ -195,6 +205,8 @@ class ShareSync(
         if (shared) {
             last[profileId] = now()
             if (result.error.isEmpty()) failures.remove(profileId) else failures.merge(profileId, 1, Int::plus)
+            // A failed send of the user's own writes stays to send: [flush] and the backoff try it again.
+            if (wasWritten && result.error.isNotEmpty()) written += profileId
         }
         mutableStatus.update { if (shared) it + (profileId to result) else it - profileId }
         // The schedule may be waiting with no shared profile, or for a time this run moved: it looks again.

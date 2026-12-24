@@ -231,4 +231,59 @@ class ShareSyncTest {
         assertEquals(1, runs.size)
         scope.cancel()
     }
+
+    @Test fun flushAlsoSendsWhatTheVaultStillHolds() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        var left = listOf("o")
+        val sync = ShareSync(scope, { listOf("a", "o") }, { id -> runs += testScheduler.currentTime to id; ShareStatus(lastSync = 1) },
+            writes, io = dispatcher, now = { testScheduler.currentTime }, unsent = { left })
+        sync.start()
+        runCurrent()
+        runs.clear()
+        // "o" holds ops that an earlier send did not take (cut off): no write marks it in this session, the vault says so.
+        val job = sync.flush()
+        runCurrent()
+        assertEquals(listOf(0L to "o"), runs)
+        assertTrue(job.isCompleted)
+        left = emptyList()
+        sync.flush()
+        runCurrent()
+        assertEquals(1, runs.size)
+        scope.cancel()
+    }
+
+    @Test fun aFailedSendOfAWriteIsTriedAgainSoonAndByFlush() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        var fail = false
+        val sync = ShareSync(scope, { listOf("a", "o") }, { id ->
+            runs += testScheduler.currentTime to id
+            if (fail) ShareStatus(error = "Le stockage ne répond pas.") else ShareStatus(lastSync = 1)
+        }, writes, io = dispatcher, now = { testScheduler.currentTime })
+        sync.show("a")
+        sync.start()
+        runCurrent()
+        runs.clear()
+        fail = true
+        // "o" is not on screen (checked every 5 minutes): its write fails at 10 s, and is tried again 1 minute later, not 5.
+        writes.emit("o")
+        runCurrent()
+        advanceTimeBy(11.seconds)
+        runCurrent()
+        assertEquals(listOf(10_000L to "o"), runs.filter { it.second == "o" })
+        advanceTimeBy(60.seconds)
+        runCurrent()
+        assertEquals(listOf(10_000L, 70_000L), runs.filter { it.second == "o" }.map { it.first })
+        // Still not sent when the app is put away: flush tries it once more.
+        fail = false
+        sync.flush()
+        runCurrent()
+        assertEquals(3, count("o"))
+        // Sent: back to its usual period, and a second flush has nothing to send.
+        sync.flush()
+        runCurrent()
+        assertEquals(3, count("o"))
+        scope.cancel()
+    }
 }
