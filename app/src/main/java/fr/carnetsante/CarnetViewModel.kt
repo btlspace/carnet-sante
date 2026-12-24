@@ -41,6 +41,8 @@ sealed interface Scan {
     data class Reading(override val profileId: String, val page: Int, val pages: Int) : Scan
 }
 enum class ReadOutcome { READ, UNREADABLE, TOO_LONG, STOPPED, UNAVAILABLE }
+/** What becomes of a file received (pick, ACTION_SEND): it opens, waits for the unlock or the task running, or is refused. */
+enum class InputFate { OPEN, WAIT, REFUSED }
 /**
  * A document read on the phone: its [pdf] (made of the [photos] or chosen), its number of [pages], what the reading proposes
  * ([proposal], null when nothing was read) and how it ended. Only [ReadOutcome.READ] opens a filled form; the others lead to
@@ -53,8 +55,8 @@ object ScanFlow {
     /** Whether a document of [pages] pages is read at all; otherwise [outcome] with no kind says why not. */
     fun readable(available: Boolean, pages: Int): Boolean = available && pages in 1..ScanPdf.MAX_PAGES
     /**
-     * Whether a file received now (pick, ACTION_SEND) opens at once: not while a document is being read, scanned or classified
-     * ([reading], [scanning], [read], [classifying]), whose document it would replace. Otherwise it waits for them to close.
+     * Whether a file received now (pick, ACTION_SEND) may open: not while a document is being read, scanned or classified
+     * ([reading], [scanning], [read], [classifying]), whose document it would replace.
      */
     fun opensNow(reading: Boolean, scanning: Boolean, read: Boolean, classifying: Boolean): Boolean = !reading && !scanning && !read && !classifying
     /** How a reading ends: [kind] is what was read, null when nothing was. A document without a page is unreadable. */
@@ -67,6 +69,19 @@ object ScanFlow {
     }
     /** Said when more pages are given than a scan takes (the camera, the photos chosen). */
     val TOO_MANY_PAGES = "${ScanPdf.MAX_PAGES} pages au plus."
+    /**
+     * A file received while the carnet is locked waits for the unlock, and one received during a task for its end. Once
+     * unlocked, a file that may not open now ([opens] false: a document or a form in progress) is refused, not kept: the
+     * person shares it again once that document is done ([FINISH_FIRST]).
+     */
+    fun fate(unlocked: Boolean, busy: Boolean, opens: Boolean): InputFate = when {
+        !unlocked -> InputFate.WAIT
+        !opens -> InputFate.REFUSED
+        busy -> InputFate.WAIT
+        else -> InputFate.OPEN
+    }
+    /** Said when a file received is refused because a document or a form is in progress. */
+    const val FINISH_FIRST = "Terminez d'abord le document en cours, puis partagez ce fichier à nouveau."
 }
 /** Wipes and frees a page photographed, unless it is already freed: the view model and the camera share it. */
 internal fun wipeShot(bitmap: android.graphics.Bitmap) {
@@ -290,15 +305,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var input: Triple<Uri, String, String>? = null
     private var prompt: ReminderPrompt? = null
     private var quick: Pair<QuickAction, String>? = null
-    init {
-        // A file received while an entry form is changed or holds PDFs waits for it (readingAllows): it opens once that form
-        // is closed or saved, its PDFs let go.
-        viewModelScope.launch {
-            combine(androidx.compose.runtime.snapshotFlow { drafts.changed }, mutableUi.map { it.formPdfs.isEmpty() }) { changed, noPdfs -> !changed && noPdfs }
-                .distinctUntilChanged()
-                .collect { free -> if (free && input != null) openQueuedInput() }
-        }
-    }
     /** « Utiliser ma clé de secours » prepared a new carnet: the unlock that follows asks for the key ([UiState.keyRecovery]). */
     private var keyAfterUnlock = false
     private var pendingOutput: OutputFile? = null
@@ -406,8 +412,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 prompt?.let(::showPrompt)
                 quick?.let { (action, entry) -> quick = null; showQuick(action, entry) }
                 val pending = input; input = null
-                // A document read kept with its form for the unlock keeps the screen: the file waits for it to close.
-                if (pending != null) { if (ui.value.demo) message(DemoLimits.IMPORT) else if (readingAllows()) consumeInput(pending) else input = pending }
+                // A document read kept with its form for the unlock keeps the screen: the file is refused, to be shared again.
+                if (pending != null) { if (ui.value.demo) message(DemoLimits.IMPORT) else if (readingAllows()) consumeInput(pending) else message(ScanFlow.FINISH_FIRST) }
                 else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
                 // After the task above starts: runTask clears the message.
                 if (!merged) message(ANSWERS_FAILED)
@@ -725,7 +731,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     mutableUi.update { it.copy(busy = false, task = "") }
                     // Started in the same step, so that the screens never see the app idle with a mood still waiting.
                     if (mergeAfterTask) { mergeAfterTask = false; mergeWaiting() }
-                    // A file received meanwhile (a PDF classified with « Ajouter au carnet », for instance) opens now.
+                    // A file received during the task opens now, or is refused if the task left a document open.
                     openQueuedInput()
                 }
             }
@@ -1084,11 +1090,11 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun receiveInput(uri: Uri, type: String, profile: String = ui.value.selectedProfile) {
         if (ui.value.unlocked && (ui.value.demo || inDemo)) { message(DemoLimits.IMPORT); return }
         val pending = Triple(uri, type, profile)
-        if (ui.value.unlocked && !ui.value.busy && readingAllows()) consumeInput(pending)
-        else {
-            input = pending
-            // A document being read or classified keeps the screen: the file opens once it is closed (openQueuedInput).
-            if (!ui.value.unlocked || ui.value.busy) message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.")
+        when (ScanFlow.fate(ui.value.unlocked, ui.value.busy, readingAllows())) {
+            InputFate.OPEN -> consumeInput(pending)
+            // A document being read, classified or a form in progress keeps the screen: the file is not kept (nothing of it is read yet).
+            InputFate.REFUSED -> message(ScanFlow.FINISH_FIRST)
+            InputFate.WAIT -> { input = pending; message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.") }
         }
     }
     /**
@@ -1098,12 +1104,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private fun readingAllows(): Boolean = ui.value.let { s ->
         ScanFlow.opensNow(readingJob != null, s.scan != null, s.read != null, s.pendingPdf != null) && !drafts.changed && s.formPdfs.isEmpty()
     }
-    /** The file received during a reading or a task, opened once the vault is idle and nothing of a reading is left on screen. */
+    /** The file received during a task, opened once the vault is idle; refused if a document or a form is left in progress. */
     private fun openQueuedInput() {
         val pending = input ?: return
-        if (!ui.value.unlocked || ui.value.busy || repository == null || !readingAllows()) return
+        if (!ui.value.unlocked || ui.value.busy || repository == null) return
         input = null
-        if (ui.value.demo || inDemo) message(DemoLimits.IMPORT) else consumeInput(pending)
+        if (ui.value.demo || inDemo) message(DemoLimits.IMPORT) else if (readingAllows()) consumeInput(pending) else message(ScanFlow.FINISH_FIRST)
     }
     private fun consumeInput(pending: Triple<Uri, String, String>) = runTask("Lecture du fichier…") {
         val (uri, type, profile) = pending
@@ -1166,7 +1172,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         ui.value.pendingPdf?.bytes?.fill(0); val restoreFile = ui.value.restoreFile
         mutableUi.update { it.copy(pendingPdf = null, preview = null, previewQr = null, restoreFile = null, read = it.read.takeUnless { r -> r != null && r.pdf === it.pendingPdf }) }
         if (restoreFile != null) viewModelScope.launch(Dispatchers.IO + NonCancellable) { restoreFile.delete() }
-        openQueuedInput()
     }
     fun savePdf(input: ClinicalInput) = runTask(done = { "Document ajouté au carnet" }) { repo ->
         val pdf = ui.value.pendingPdf ?: return@runTask
@@ -1218,7 +1223,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         preparing?.cancel()
         mutableUi.update { it.copy(scan = null) }
         if (scan is Scan.Camera) releaseShots(scan.shots)
-        openQueuedInput()
     }
     /** « Photographier le document »: the camera opens for the profile of the scan. */
     fun scanFromCamera() = mutableUi.update { s -> s.copy(scan = Scan.Camera(s.scan?.profileId ?: s.selectedProfile)) }
@@ -1321,7 +1325,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val read = ui.value.read ?: return
         mutableUi.update { s -> s.copy(read = null, pendingPdf = s.pendingPdf.takeUnless { it === read.pdf }) }
         if (!saved && ui.value.formPdfs.none { it === read.pdf }) read.pdf.bytes.fill(0)
-        openQueuedInput()
     }
     /** « Changer »: the document read is classified by hand instead, the date and the practitioner read kept. */
     fun classRead() {
