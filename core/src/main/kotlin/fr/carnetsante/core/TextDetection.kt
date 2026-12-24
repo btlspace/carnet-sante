@@ -27,6 +27,8 @@ object TextDetection {
     private const val MAX_REGIONS = 3000
     private const val MIN_SIDE = 3.0
     private const val UNCLIP = 1.4
+    /** Long side over short side of the pushed-out box under which a component is boxed upright (angle 0). */
+    private const val MIN_ELONGATION = 1.5
     private val MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
     private val STD = floatArrayOf(0.229f, 0.224f, 0.225f)
 
@@ -72,7 +74,7 @@ object TextDetection {
     /**
      * The text regions of the model's map ([height] × [width] probabilities), in pixels of [image]: the map cut at 0.2,
      * connected components (8 neighbours, 3000 at most), each one boxed by the rotated rectangle along its principal
-     * axis; dropped when its mean probability is under 0.45 or its short side under 3 map pixels; each side pushed out
+     * axis, or upright (angle 0) when that box, pushed out, is less than 1.5 times as long as it is high; dropped when its mean probability is under 0.45 or its short side under 3 map pixels; each side pushed out
      * by area × 1.4 / perimeter; sorted top to bottom, then left to right within a line.
      */
     fun regions(probabilities: FloatArray, height: Int, width: Int, image: PageImage): List<TextRegion> {
@@ -126,21 +128,14 @@ object TextDetection {
             cxx += dx * dx; cyy += dy * dy; cxy += dx * dy
         }
         val angle = 0.5 * atan2(2 * cxy, cxx - cyy)
-        val ux = cos(angle); val uy = sin(angle)
-        var minU = Double.MAX_VALUE; var maxU = -Double.MAX_VALUE; var minV = Double.MAX_VALUE; var maxV = -Double.MAX_VALUE
-        for (k in 0 until count) {
-            val p = members[k]
-            val dx = p % width + 0.5 - mx; val dy = p / width + 0.5 - my
-            val u = dx * ux + dy * uy; val v = -dx * uy + dy * ux
-            minU = min(minU, u); maxU = max(maxU, u); minV = min(minV, v); maxV = max(maxV, v)
-        }
-        // Each pixel is a unit square: its half extent along either axis is (|cos| + |sin|) / 2.
-        val half = (abs(ux) + abs(uy)) / 2
-        val w = maxU - minU + 2 * half
-        val h = maxV - minV + 2 * half
-        if (min(w, h) < MIN_SIDE) return null
-        val grow = w * h * UNCLIP / (2 * (w + h))
-        val gw = w + 2 * grow; val gh = h + 2 * grow
+        var frame = Frame(members, count, width, mx, my, cos(angle), sin(angle))
+        // A short component (a digit, a short token) has no reliable principal axis: PCA would turn an upright 6 × 10
+        // blob by 90°, a near-square one by about 45°. Box it upright instead; only elongated components keep the axis.
+        if (max(frame.gw, frame.gh) / min(frame.gw, frame.gh) < MIN_ELONGATION) frame = Frame(members, count, width, mx, my, 1.0, 0.0)
+        val ux = frame.ux; val uy = frame.uy
+        val minU = frame.minU; val maxU = frame.maxU; val minV = frame.minV; val maxV = frame.maxV
+        if (min(frame.w, frame.h) < MIN_SIDE) return null
+        val gw = frame.gw; val gh = frame.gh
         val cu = (minU + maxU) / 2; val cv = (minV + maxV) / 2
         val cx = mx + cu * ux - cv * uy
         val cy = my + cu * uy + cv * ux
@@ -148,6 +143,29 @@ object TextDetection {
         val alongX = gw * ux * sx; val alongY = gw * uy * sy
         val acrossX = -gh * uy * sx; val acrossY = gh * ux * sy
         return TextRegion(cx * sx, cy * sy, hypot(alongX, alongY), hypot(acrossX, acrossY), atan2(alongY, alongX), score)
+    }
+
+    /**
+     * The extents of a component's pixels (unit squares) along the axis ([ux], [uy]) and across it, around its centre
+     * ([mx], [my]): [w] × [h], and [gw] × [gh] once each side is pushed out by area × 1.4 / perimeter.
+     */
+    private class Frame(members: IntArray, count: Int, width: Int, mx: Double, my: Double, val ux: Double, val uy: Double) {
+        var minU = Double.MAX_VALUE; var maxU = -Double.MAX_VALUE; var minV = Double.MAX_VALUE; var maxV = -Double.MAX_VALUE
+        val w: Double; val h: Double; val gw: Double; val gh: Double
+        init {
+            for (k in 0 until count) {
+                val p = members[k]
+                val dx = p % width + 0.5 - mx; val dy = p / width + 0.5 - my
+                val u = dx * ux + dy * uy; val v = -dx * uy + dy * ux
+                minU = min(minU, u); maxU = max(maxU, u); minV = min(minV, v); maxV = max(maxV, v)
+            }
+            // Each pixel is a unit square: its half extent along either axis is (|cos| + |sin|) / 2.
+            val half = (abs(ux) + abs(uy)) / 2
+            w = maxU - minU + 2 * half
+            h = maxV - minV + 2 * half
+            val grow = w * h * UNCLIP / (2 * (w + h))
+            gw = w + 2 * grow; gh = h + 2 * grow
+        }
     }
 
     /** Top to bottom; regions whose centres lie within half a line height of a line's first region go left to right. */

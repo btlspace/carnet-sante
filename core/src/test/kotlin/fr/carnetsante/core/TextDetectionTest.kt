@@ -81,6 +81,40 @@ class TextDetectionTest {
         assertTrue(region.angle > 0, "y grows downwards: the band goes down to the right")
     }
 
+    @Test fun uprightNarrowBlobStaysUpright() {
+        // A lone digit: 6 wide, 10 tall on the map. It must not be turned by 90°.
+        val w = 64; val h = 64
+        val probs = map(w, h) { band(it, w, 20, 26, 20, 30, 0.9f) }
+        val region = TextDetection.regions(probs, h, w, page(w, h)).single()
+        assertEquals(0.0, region.angle, 1e-9)
+        val grow = 6 * 10 * 1.4 / (2 * (6 + 10))
+        assertEquals(6 + 2 * grow, region.width, 1e-6) // width along x
+        assertEquals(10 + 2 * grow, region.height, 1e-6)
+        assertEquals(23.0, region.cx, 1e-6)
+        assertEquals(25.0, region.cy, 1e-6)
+    }
+
+    @Test fun nearSquareAsymmetricBlobIsAxisAligned() {
+        // An 8×7 block with a 3×3 knob at its bottom right: PCA alone would tilt it by about 45°.
+        val w = 64; val h = 64
+        val probs = map(w, h) { band(it, w, 10, 18, 10, 17, 0.9f); band(it, w, 18, 21, 17, 20, 0.9f) }
+        val region = TextDetection.regions(probs, h, w, page(w, h)).single()
+        assertEquals(0.0, region.angle, 1e-9)
+        assertEquals(15.5, region.cx, 1e-6) // x 10..21
+        assertEquals(15.0, region.cy, 1e-6) // y 10..20
+        assertTrue(region.width > region.height)
+    }
+
+    @Test fun elongatedVerticalBandStaysSideways() {
+        // Text running down the page (a page turned sideways): the box follows it.
+        val w = 100; val h = 300
+        val probs = map(w, h) { band(it, w, 30, 46, 20, 260, 0.9f) }
+        val region = TextDetection.regions(probs, h, w, page(w, h)).single()
+        assertEquals(90.0, abs(region.angle) * 180 / PI, 0.5)
+        assertTrue(region.width > 240, "width runs along the band: ${region.width}")
+        assertTrue(region.height in 16.0..60.0, "height across the band: ${region.height}")
+    }
+
     @Test fun faintBandIsDropped() {
         val w = 320; val h = 100
         val probs = map(w, h) { band(it, w, 40, 280, 40, 56, 0.3f) }
