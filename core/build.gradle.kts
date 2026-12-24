@@ -5,6 +5,7 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
     testImplementation("ca.uhn.hapi.fhir:hapi-fhir-structures-r4:9.0.1")
     testImplementation("ca.uhn.hapi.fhir:hapi-fhir-validation:9.0.1")
     testImplementation("ca.uhn.hapi.fhir:hapi-fhir-validation-resources-r4:9.0.1")
