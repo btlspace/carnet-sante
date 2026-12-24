@@ -12,22 +12,31 @@ object LabReading {
     /** Marge à gauche d'une colonne « Antériorités », en fraction de la largeur de page. */
     private const val COLUMN_SLACK = 0.01
     private val previousWords = listOf("anteriorite", "resultats anterieurs")
+    /** Autres mots d'en-tête : une rangée qui en porte un est un en-tête de tableau, pas une phrase. */
+    private val headerWords = listOf("resultat", "analyse", "reference", "unite")
+    /** Une cellule d'en-tête est un libellé court. */
+    private const val HEADER_WORDS = 3
 
     /** Un mot d'une rangée (ou demi-rangée) et l'indice de sa cellule. */
     private class Word(val text: String, val cell: Int) { val key = Vocabulary.key(text) }
     private class Segment(val page: Int, val cells: List<ReadLine>, val words: List<Word>)
-    private class Value(val text: String, val comparator: String, val kind: ResultKind, val end: Int)
+    private class Value(val text: String, val comparator: String, val kind: ResultKind, val end: Int, val doubt: Boolean = false)
+    private class Refs(val low: String = "", val high: String = "", val used: Int = 0, val doubt: Boolean = false)
     private class ReadUnit(val unit: String, val expected: Boolean, val start: Int, val end: Int)
 
     private val digit = Regex("\\d")
     private val number = Regex("([<>≤≥]=?)?(\\d+(?:[.,]\\d+)?)\\*?")
     private val plain = Regex("\\d+(?:[.,]\\d+)?")
     private val thousands = Regex("\\d{3}(?:[.,]\\d+)?")
+    private val smallInt = Regex("\\d{1,3}")
+    private val rangeSeparators = setOf("-", "–", "—", "à", "a")
+    private val startsNumber = Regex("^[(<>≤≥]*\\d")
     private val comparators = setOf("<", ">", "<=", ">=", "≤", "≥")
     private val flags = setOf("*", "**", "(*)", "H", "L", "(H)", "(L)", "↑", "↓")
     private val dateWord = Regex("\\(?\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?\\)?")
 
-    private const val NUM = "(\\d+(?:[.,]\\d+)?)(?![\\d/]|[.,]\\d)"
+    /** Un nombre de référence, milliers séparés par une espace admis (« 1 000 », « 150 000 »). */
+    private const val NUM = "(\\d{1,3}(?: \\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)(?![\\d/]|[.,]\\d)"
     private val range = Regex("^\\(?\\s*$NUM\\s*(?:-|–|—|à|a)\\s*$NUM\\s*\\)?", RegexOption.IGNORE_CASE)
     private val upper = Regex("^\\(?\\s*(?:<=?|≤|inf\\.?\\s*(?:à|a)?|inférieure?\\s*(?:à|a)?)\\s*$NUM\\s*\\)?", RegexOption.IGNORE_CASE)
     private val lower = Regex("^\\(?\\s*(?:>=?|≥|sup\\.?\\s*(?:à|a)?|supérieure?\\s*(?:à|a)?)\\s*$NUM\\s*\\)?", RegexOption.IGNORE_CASE)
@@ -55,14 +64,20 @@ object LabReading {
     }
 
     /** Zones des colonnes « Antériorités » d'une rangée d'en-tête, ou null quand ce n'en est pas une. */
-    private fun previousColumns(row: ReadRow): List<Pair<Double, Double>>? = row.cells.mapIndexedNotNull { i, c ->
-        val k = Vocabulary.key(c.text)
-        val at = previousWords.map { k.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: return@mapIndexedNotNull null
-        // Cellule d'une seule pièce (« Analyse Résultat Antériorités ») : position du mot estimée sur sa longueur.
-        val left = c.box.left + (c.box.right - c.box.left) * at / k.length
-        val next = row.cells.getOrNull(i + 1)?.box?.left ?: Double.MAX_VALUE
-        (left - COLUMN_SLACK) to (next - COLUMN_SLACK)
-    }.ifEmpty { null }
+    private fun previousColumns(row: ReadRow): List<Pair<Double, Double>>? {
+        // Une phrase qui parle des résultats antérieurs n'est pas un en-tête : cellule courte, ou autre mot d'en-tête sur la rangée.
+        val rest = previousWords.fold(row.cells.joinToString(" ") { Vocabulary.key(it.text) }) { s, p -> s.replace(p, " ") }
+        val table = headerWords.any { rest.contains(it) }
+        return row.cells.mapIndexedNotNull { i, c ->
+            val k = Vocabulary.key(c.text)
+            val at = previousWords.map { k.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: return@mapIndexedNotNull null
+            if (!table && k.split(" ").size > HEADER_WORDS) return@mapIndexedNotNull null
+            // Cellule d'une seule pièce (« Analyse Résultat Antériorités ») : position du mot estimée sur sa longueur.
+            val left = c.box.left + (c.box.right - c.box.left) * at / k.length
+            val next = row.cells.getOrNull(i + 1)?.box?.left ?: Double.MAX_VALUE
+            (left - COLUMN_SLACK) to (next - COLUMN_SLACK)
+        }.ifEmpty { null }
+    }
 
     /** Le plus long nom d'analyse qui commence au mot [from], et l'indice du mot qui le suit. */
     private fun nameAt(words: List<Word>, from: Int): Pair<Analyte, Int>? {
@@ -96,14 +111,14 @@ object LabReading {
         val unit = adjacent ?: (e until w.size).asSequence().takeWhile { !dateWord.matches(w[it].text) }.firstNotNullOfOrNull { unitAt(w, it, analyte) }
         val refsFrom = adjacent?.end ?: e
         val refs = w.subList(refsFrom, if (adjacent == null && unit != null) unit.start else w.size)
-        val (low, high, refsUsed) = references(refs)
-        val last = maxOf(value.end, unit?.end ?: 0, refsFrom + refsUsed) - 1
+        val r = references(refs); val low = r.low; val high = r.high
+        val last = maxOf(value.end, unit?.end ?: 0, refsFrom + r.used) - 1
 
         val used = s.cells.subList(0, w[last].cell + 1)
         val v = value.text.replace(',', '.').toDoubleOrNull()
         val lo = low.replace(',', '.').toDoubleOrNull(); val hi = high.replace(',', '.').toDoubleOrNull()
         val needsUnit = value.kind == ResultKind.NUMBER && analyte.units.any { it.isNotBlank() }
-        val doubt = used.minOf { it.confidence } < ReadingLayout.CONFIDENCE_FLOOR ||
+        val doubt = value.doubt || r.doubt || used.minOf { it.confidence } < ReadingLayout.CONFIDENCE_FLOOR ||
             (unit == null && needsUnit) || (unit != null && !unit.expected) ||
             (v != null && lo != null && hi != null && (v < lo / 10 || v > hi * 10)) ||
             (lo != null && hi != null && lo > hi)
@@ -114,23 +129,46 @@ object LabReading {
 
     /**
      * Le premier nombre (ou valeur qualitative) à droite du nom. Le premier mot qui porte un chiffre doit être ce nombre :
-     * sinon la rangée n'a pas de valeur lisible, et une valeur de référence n'est jamais prise à sa place.
+     * sinon la rangée n'a pas de valeur lisible, et une valeur de référence n'est jamais prise à sa place. Entre le nom et
+     * la valeur, seuls des mots neutres sont admis : un autre mot (« PSA libre ») désigne une autre analyse, pas de valeur.
      */
     private fun valueAt(w: List<Word>, from: Int): Value? {
-        for (j in from until w.size) {
+        var j = from
+        while (j < w.size) {
             val qualitative = (minOf(2, w.size - j) downTo 1).firstOrNull { n ->
                 val k = Vocabulary.key(w.subList(j, j + n).joinToString(" ") { it.text })
                 Vocabulary.qualitativeValues.any { Vocabulary.key(it) == k }
             }
             if (qualitative != null) return Value(w.subList(j, j + qualitative).joinToString(" ") { it.text }, "", ResultKind.QUALITATIVE, j + qualitative)
             val (comparator, at) = if (w[j].text in comparators && j + 1 < w.size && plain.matches(w[j + 1].text)) w[j].text to j + 1 else "" to j
-            if (!digit.containsMatchIn(w[at].text)) continue
+            if (!digit.containsMatchIn(w[at].text)) { j = neutralEnd(w, j) ?: return null; continue }
             val m = number.matchEntire(w[at].text) ?: return null
-            var digits = m.groupValues[2]; var end = at + 1
-            // « 1 250 » : milliers séparés par une espace, dans la même cellule.
-            if (digits.length <= 3 && end < w.size && w[end].cell == w[at].cell && thousands.matches(w[end].text)) { digits += w[end].text; end++ }
+            var digits = m.groupValues[2]; var end = at + 1; var doubt = false
+            // « 1 250 » : milliers séparés par une espace, dans la même cellule, si rien ne dit que le second groupe est un
+            // autre nombre (« 350 200 - 900 » : valeur 350, référence 200 - 900). Suivi d'un autre nombre : ambigu, à vérifier.
+            val grouped = comparator.isEmpty() && m.groupValues[1].isEmpty() && smallInt.matches(w[at].text)
+            if (grouped && end < w.size && w[end].cell == w[at].cell && thousands.matches(w[end].text)) {
+                val after = w.getOrNull(end + 1)?.text
+                when {
+                    after != null && (after in rangeSeparators || after.startsWith("-") || after.startsWith("–")) -> {}
+                    after != null && startsNumber.containsMatchIn(after) -> doubt = true
+                    else -> { digits += w[end].text; end++ }
+                }
+            }
             val c = comparator.ifEmpty { m.groupValues[1] }.let { when (it) { "≤" -> "<="; "≥" -> ">="; else -> it } }
-            return Value(digits.replace('.', ','), c, ResultKind.NUMBER, end)
+            return Value(digits.replace('.', ','), c, ResultKind.NUMBER, end, doubt)
+        }
+        return null
+    }
+
+    /** Fin du mot neutre qui commence en [j] (ponctuation, points de conduite, drapeau, note entre parenthèses, « à jeun »), ou null. */
+    private fun neutralEnd(w: List<Word>, j: Int): Int? {
+        val t = w[j].text
+        if (t in flags || w[j].key.isEmpty()) return j + 1
+        if (w[j].key == "a" && w.getOrNull(j + 1)?.key == "jeun") return j + 2
+        if (t.startsWith("(")) {
+            val close = (j until w.size).firstOrNull { w[it].text.endsWith(")") } ?: return null
+            return if ((j..close).none { digit.containsMatchIn(w[it].text) }) close + 1 else null
         }
         return null
     }
@@ -148,15 +186,25 @@ object LabReading {
         return null
     }
 
-    /** Valeurs de référence au début de [w] : bas, haut et nombre de mots lus. */
-    private fun references(w: List<Word>): Triple<String, String, Int> {
+    /**
+     * Valeurs de référence au début de [w]. Une borne haute à milliers (« 400 120 ») dont le premier groupe suffit
+     * (400 ≥ bas, bas sans milliers) est lue sans le second groupe, qui est sans doute une antériorité : à vérifier.
+     */
+    private fun references(w: List<Word>): Refs {
         val text = w.joinToString(" ") { it.text }
         fun used(end: Int): Int { var at = 0; return w.count { word -> (at < end).also { at += word.text.length + 1 } } }
         fun ok(m: MatchResult) = !followedByDate.containsMatchIn(text.substring(m.range.last + 1))
-        fun n(s: String) = s.replace('.', ',')
-        range.find(text)?.takeIf(::ok)?.let { return Triple(n(it.groupValues[1]), n(it.groupValues[2]), used(it.range.last + 1)) }
-        upper.find(text)?.takeIf(::ok)?.let { return Triple("", n(it.groupValues[1]), used(it.range.last + 1)) }
-        lower.find(text)?.takeIf(::ok)?.let { return Triple(n(it.groupValues[1]), "", used(it.range.last + 1)) }
-        return Triple("", "", 0)
+        fun n(s: String) = s.replace(" ", "").replace('.', ',')
+        fun d(s: String) = n(s).replace(',', '.').toDoubleOrNull()
+        range.find(text)?.takeIf(::ok)?.let { m ->
+            val low = m.groupValues[1]; val high = m.groupValues[2]; val first = high.substringBefore(' ')
+            val lo = d(low); val hi = d(first)
+            if (' ' in high && ' ' !in low && lo != null && hi != null && hi >= lo)
+                return Refs(n(low), n(first), used(m.groups[2]!!.range.first + first.length), doubt = true)
+            return Refs(n(low), n(high), used(m.range.last + 1))
+        }
+        upper.find(text)?.takeIf(::ok)?.let { return Refs(high = n(it.groupValues[1]), used = used(it.range.last + 1)) }
+        lower.find(text)?.takeIf(::ok)?.let { return Refs(low = n(it.groupValues[1]), used = used(it.range.last + 1)) }
+        return Refs()
     }
 }

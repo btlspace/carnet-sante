@@ -65,4 +65,32 @@ class LabReadingTest {
         val read = one(0.05 to "Hémoglobine", 0.52 to "Hématocrite", 0.70 to "41", 0.78 to "%")
         assertTrue(read.results.isEmpty()); assertEquals(1, read.unread.size)
     }
+    @Test fun thousandsNeverGlueTwoNumbers() {
+        val b12 = one(0.08 to "Vitamine B12 350 200 - 900 pg/mL").results.single()
+        assertEquals(listOf("350", "200", "900"), listOf(b12.value.value, b12.value.low, b12.value.high)); assertFalse(b12.evidence.doubt)
+        val fer = one(0.08 to "Ferritine 38 150 - 300 µg/L").results.single().value
+        assertEquals(listOf("38", "150", "300"), listOf(fer.value, fer.low, fer.high))
+        assertEquals("3,0", one(0.08 to "CRP 3,0 150 mg/L").results.single().value.value)
+        val glued = one(0.08 to "Plaquettes 1 250 300 G/L").results.single()   // second groupe suivi d'un nombre : ambigu
+        assertEquals("1", glued.value.value); assertTrue(glued.evidence.doubt)
+    }
+    @Test fun aWordBetweenNameAndValueIsAnotherAnalyte() {
+        val read = LabReading.read(listOf(row(0.08 to "PSA libre 0,8 ng/mL"), row(0.08 to "Bilirubine conjuguée 3 µmol/L"), row(0.08 to "Glucose urinaire 0,10 g/L")))
+        assertTrue(read.results.isEmpty()); assertEquals(3, read.unread.size)
+        assertEquals("0,95", one(0.08 to "Glycémie à jeun", 0.45 to "0,95", 0.58 to "g/L").results.single().value.value)
+        assertEquals("0,95", one(0.08 to "Glucose", 0.30 to "à jeun", 0.45 to "0,95", 0.58 to "g/L").results.single().value.value)
+        assertEquals("13,8", one(0.08 to "Hémoglobine ....... :", 0.40 to "*", 0.45 to "13,8", 0.58 to "g/dL").results.single().value.value)
+        assertEquals("38", one(0.08 to "Ferritine (sérum)", 0.45 to "↑ 38", 0.58 to "µg/L").results.single().value.value)
+    }
+    @Test fun referenceBoundsKeepTheirThousands() {
+        assertEquals("1000", one(0.08 to "Ferritine", 0.45 to "38", 0.58 to "µg/L", 0.72 to "< 1 000").results.single().value.high)
+        val r = one(0.08 to "Ferritine", 0.45 to "38", 0.58 to "µg/L", 0.72 to "150 - 1 000").results.single().value
+        assertEquals("150" to "1000", r.low to r.high)
+        val p = one(0.08 to "Plaquettes", 0.45 to "250 000", 0.58 to "G/L", 0.72 to "150 000 - 400 000").results.single().value
+        assertEquals("150000" to "400000", p.low to p.high)
+    }
+    @Test fun proseAboutPreviousResultsIsNotAHeader() {
+        val read = LabReading.read(listOf(row(0.08 to "Les résultats antérieurs figurent à droite"), row(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL", 0.86 to "12,9")))
+        assertEquals("13,8", read.results.single().value.value)
+    }
 }
