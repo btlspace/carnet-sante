@@ -698,7 +698,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // A reading in progress stops and its PDF is wiped.
         dropReading()
         (ui.value.scan as? Scan.Camera)?.let { releaseShots(it.shots) }
-        kept.wiped.forEach { it.bytes.fill(0) }
+        // The document being added is still read by its write: [savePdf] wipes it once written.
+        kept.wiped.forEach { if (it !== savingPdf) it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = kept.formPdfs, read = kept.read, pendingPdf = kept.pendingPdf)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock {
             awaitRemovals()
@@ -1199,11 +1200,29 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(pendingPdf = null, preview = null, previewQr = null, restoreFile = null, read = it.read.takeUnless { r -> r != null && r.pdf === it.pendingPdf }) }
         if (restoreFile != null) viewModelScope.launch(Dispatchers.IO + NonCancellable) { restoreFile.delete() }
     }
+    /** The document « Ajouter au carnet » is writing: the lock never wipes it ([savePdf] does, once written). */
+    private var savingPdf: PendingPdf? = null
+    /**
+     * A lock during the write does not stop it ([VaultRepository.close] waits for it): once written, the document leaves
+     * « Classer le document » even if the lock kept it, so that it never comes back to be added twice. A failed write keeps it
+     * where the lock left it, or wipes it if nothing holds it any more.
+     */
     fun savePdf(input: ClinicalInput) = runTask(done = { "Document ajouté au carnet" }) { repo ->
         val pdf = ui.value.pendingPdf ?: return@runTask
-        repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
-        markChanged()
-        pdf.bytes.fill(0); mutableUi.update { it.copy(pendingPdf = null, read = it.read.takeUnless { r -> r != null && r.pdf === pdf }) }
+        savingPdf = pdf
+        withContext(NonCancellable) {
+            try {
+                repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
+                // Not markChanged(): after a lock it no longer sees this vault.
+                if (!repo.demo && repo.lastWriteUnprotected) backups.update(BackupPolicy::changed)
+                pdf.bytes.fill(0)
+                mutableUi.update { it.copy(pendingPdf = it.pendingPdf.takeUnless { p -> p === pdf }, read = it.read.takeUnless { r -> r != null && r.pdf === pdf }) }
+            } finally {
+                if (savingPdf === pdf) savingPdf = null
+                val s = ui.value
+                if (s.pendingPdf !== pdf && s.read?.pdf !== pdf && s.formPdfs.none { it === pdf }) pdf.bytes.fill(0)
+            }
+        }
     }
     fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask("Import en cours…") { repo ->
         val preview = ui.value.preview ?: return@runTask
