@@ -125,4 +125,15 @@ class PosologyReadingTest {
         assertEquals(P("1 comprimé", "Le soir", "10 jours"), p("1 cp le soir durant 10 jours"))
         assertEquals(P("1 comprimé", "Le soir", "10 jours"), p("1 cp le soir, 10 jours"))
     }
+
+    // Correctif de revue : une condition non comprise (« si nécessaire », « au besoin », « si toux ») change le sens du schéma ; rien n'est lu.
+    @Test fun anUnreadConditionStaysInWords() {
+        listOf("1 cp le soir si nécessaire", "1 cp au besoin le soir", "1 cp le matin si toux", "1 sachet le soir si constipation", "1 cp le soir s'il a mal",
+            "1 cp matin et soir en cas d'allergie et si besoin", "1 cp le soir, si nausées")
+            .forEach { assertEquals(P(rest = it), p(it), it) }
+        // Les formes « si besoin » reconnues restent lues comme telles.
+        assertEquals(P("1 comprimé", "Si besoin"), p("1 cp si douleur"))
+        assertEquals(P("1 comprimé", "Si besoin"), p("1 cp en cas de fièvre"))
+        assertEquals(P("1 comprimé", "Si besoin"), p("1 cp si besoin"))
+    }
 }

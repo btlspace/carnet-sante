@@ -196,4 +196,37 @@ class PrescriptionReadingTest {
         val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg 1 cp le soir, contrôle à 3 mois"), emptyList()).lines.single()
         assertEquals("", l.value.duration); assertTrue(l.value.instructions.contains("contrôle à 3 mois"))
     }
+
+    // Correctif de revue : une condition non comprise ne reste pas à côté d'un schéma sûr.
+    @Test fun anUnreadConditionKeepsTheWholePosologyInWords() {
+        val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg : 1 cp le soir si nécessaire"), emptyList()).lines.single()
+        assertEquals(PrescriptionLine("Doliprane 1000 mg", instructions = "1 cp le soir si nécessaire"), l.value); assertTrue(l.evidence.doubt)
+    }
+    // Correctif de revue : la libération prolongée (« LP ») fait partie du nom du médicament.
+    @Test fun aReleaseQualifierStaysInTheName() {
+        for ((row, name) in listOf(
+            "Metformine LP 500 mg : 1 cp le soir" to "Metformine LP 500 mg",
+            "Metformine L.P. 500 mg : 1 cp le soir" to "Metformine L.P. 500 mg",
+            "Metformine 500 mg LP : 1 cp le soir" to "Metformine 500 mg LP",
+            "Metformine libération prolongée 500 mg : 1 cp le soir" to "Metformine libération prolongée 500 mg",
+            "Metformine 500 mg cp gastro-résistant : 1 cp le soir" to "Metformine 500 mg gastro-résistant",
+        )) {
+            val l = PrescriptionReading.read(rows(*head, row), emptyList()).lines.single()
+            assertEquals(PrescriptionLine(name, "1 comprimé", "Le soir"), l.value, row); assertFalse(l.evidence.doubt, row)
+        }
+        // Le répertoire qui porte déjà « LP » ne le répète pas.
+        assertEquals("Metformine LP 500 mg", PrescriptionReading.read(rows(*head, "Metformine LP 500 mg : 1 cp le soir"), listOf("Metformine LP 500 mg")).lines.single().value.medication)
+    }
+    // Correctif de revue : un volume seul est une dose, pas un dosage.
+    @Test fun aBareVolumeIsADoseNotAStrength() {
+        val l = PrescriptionReading.read(rows(*head, "Gaviscon : 10 mL matin et soir"), emptyList()).lines.single()
+        assertEquals(PrescriptionLine("Gaviscon", "10 mL", "Matin et soir"), l.value); assertFalse(l.evidence.doubt)
+        assertEquals(PrescriptionLine("Gaviscon", "10 mL", "Matin et soir"), PrescriptionReading.read(rows(*head, "Gaviscon 10 mL matin et soir"), emptyList()).lines.single().value)
+        // Médicament inconnu : le volume n'entre pas dans le nom, la ligne reste à vérifier.
+        val unknown = PrescriptionReading.read(rows(*head, "Zyxasirop 10 mL matin et soir"), emptyList()).lines.single()
+        assertEquals(PrescriptionLine("Zyxasirop", "10 mL", "Matin et soir"), unknown.value); assertTrue(unknown.evidence.doubt)
+        // Un volume suivi d'une autre dose : rien n'est deviné, la ligne est à vérifier.
+        val two = PrescriptionReading.read(rows(*head, "Gaviscon 10 mL : 1 sachet le soir"), emptyList()).lines.single()
+        assertEquals("", two.value.dose); assertTrue(two.evidence.doubt)
+    }
 }

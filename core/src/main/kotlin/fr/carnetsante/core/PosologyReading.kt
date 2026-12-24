@@ -48,6 +48,12 @@ object PosologyReading {
     /** Garde B : un chiffre, un nombre en lettres ou un mot de rythme laissé hors de toute case et hors des limites ; rien n'est lu. */
     private val leftoverPace = Regex("\\d|½|$B(?:$WORDS|matin|midi|soir|coucher|reveil|jours?|j|fois|prises?|semaines?|sem|mois|heures?|nuit|diner|dejeuner|" +
         "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?|sauf|quinzaines?|hebdomadaires?|alternes?|alternance)$E")
+    /**
+     * Garde C : une condition laissée hors des cases (« si nécessaire », « au besoin », « si toux », « en cas d'allergie ») change
+     * le sens du schéma de prise, que [Prescriptions.treatmentInput] reprend sans les consignes ; rien n'est lu. Les formes
+     * « si besoin » reconnues par [paces] sont déjà rangées dans la fréquence.
+     */
+    private val leftoverCondition = Regex("$B(?:si|s['’]ils?|au besoin)$E|${B}en cas d(?:e$E|['’])")
 
     /** Un nombre suit (« à renouveler sept fois », « AR 99999999999 ») : « à renouveler » seul ne vaut pas 1. */
     private const val NO_COUNT = "(?!\\s*(?:x\\s*)?(?:\\d|(?:$WORDS)$E))"
@@ -148,7 +154,8 @@ object PosologyReading {
             ?.let { durationText = durationOf(it.groupValues[1], it.groupValues[2]); take(it.range) }
 
         // Ce qui n'est ni rangé ni dans une limite (masqués tous deux dans search) ne doit porter ni nombre ni rythme.
-        if (leftoverPace.containsMatchIn(search.map { if (it == '\u0001') ' ' else it }.joinToString(""))) return Posology(rest = original)
+        val leftover = search.map { if (it == '\u0001') ' ' else it }.joinToString("")
+        if (leftoverPace.containsMatchIn(leftover) || leftoverCondition.containsMatchIn(leftover)) return Posology(rest = original)
 
         val rest = original.mapIndexed { i, c -> if (taken[i]) ' ' else c }.joinToString("")
             .replace(Regex("\\s+"), " ").replace(Regex(" ([,;])"), "$1").replace(Regex("([,;])(?:\\s*[,;])+"), "$1")

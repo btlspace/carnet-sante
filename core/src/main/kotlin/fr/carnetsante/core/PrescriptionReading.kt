@@ -21,12 +21,22 @@ object PrescriptionReading {
         "(?<![\\p{L}\\d.,])(\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?![.,]?\\d)|\\d+(?:[.,]\\d+)?)[\\s\\u00A0\\u202F]?(mg|g|[µμu]g|mcg|ml|ui|%)(?:\\s?/\\s?(?:(\\d+(?:[.,]\\d+)?)\\s?)?(ml|l))?(?![\\p{L}\\d])",
         RegexOption.IGNORE_CASE,
     )
+    /** Volume seul (« 10 mL ») : une dose à prendre, lue par [PosologyReading], pas un dosage du médicament. */
+    private fun isVolume(m: MatchResult) = m.groupValues[2].equals("ml", ignoreCase = true)
     /** Barre juste après un dosage, sans dénominateur lu (« 1000 mg/dose ») : le dosage a pu être mal lu. */
     private val unreadPer = Regex("^\\s?/")
     private val units = mapOf("mg" to "mg", "g" to "g", "µg" to "µg", "μg" to "µg", "ug" to "µg", "mcg" to "mcg", "ml" to "mL", "ui" to "UI", "%" to "%", "l" to "L")
     /** Forme galénique ou « : » après le nom et le dosage : ni nom, ni posologie. */
     private val form = Regex(
-        "^\\s*(?::|(?:cpr?|comprim[ée]s?|g[ée]l(?:ules?)?|sachets?|s[ée]c(?:able)?|pellicul[ée]e?s?|lp|sol\\.?\\s?buv|bo[iî]tes?\\s+de\\s+\\d+)\\.?(?![\\p{L}\\d]))",
+        "^\\s*(?::|(?:cpr?|comprim[ée]s?|g[ée]l(?:ules?)?|sachets?|s[ée]c(?:able)?|pellicul[ée]e?s?|sol\\.?\\s?buv|bo[iî]tes?\\s+de\\s+\\d+)\\.?(?![\\p{L}\\d]))",
+        RegexOption.IGNORE_CASE,
+    )
+    /**
+     * Mode de libération (« LP », « L.P. », « SR », « libération prolongée », « gastro-résistant ») : il distingue deux
+     * médicaments de même nom et de même dosage, il reste donc dans le nom.
+     */
+    private val release = Regex(
+        "^\\s*(l\\.?\\s?[pmi]\\.?|sr|xr|xl|lib[ée]ration\\s+(?:prolong[ée]e|modifi[ée]e|imm[ée]diate|retard[ée]e)|gastro[- ]?r[ée]sistante?s?)(?![\\p{L}\\d])",
         RegexOption.IGNORE_CASE,
     )
 
@@ -149,20 +159,24 @@ object PrescriptionReading {
         val match = MedicationNames.atStart(text, known)
         if (match != null) {
             var rest = text.substring(afterWords(text, match.words))
-            // « : » et mots de forme peuvent séparer le nom de son dosage (« Levothyrox : 75 µg »).
-            val after = stripForms(rest)
-            val dose = strength.find(after)?.takeIf { it.range.first == 0 }
-            var name = match.name
+            // « : » et mots de forme peuvent séparer le nom de son dosage (« Levothyrox : 75 µg ») ; le mode de libération est gardé.
+            val releases = mutableListOf<String>()
+            val after = stripForms(rest, releases)
+            // Un volume seul (« Gaviscon : 10 mL ») est la dose, pas le dosage : il reste à la posologie.
+            val dose = strength.find(after)?.takeIf { it.range.first == 0 && !isVolume(it) }
+            var name = withReleases(match.name, releases)
             var unreadPerAfter = false
             if (dose != null) {
                 val read = strengthOf(dose)
                 if (!squash(name).contains(squash(read))) name = "$name $read"
                 rest = after.substring(dose.range.last + 1)
                 unreadPerAfter = unreadPer.containsMatchIn(rest)
-            }
+            } else rest = after
             // Un chiffre après le nom, ni dosage ni début d'une dose lue (« LEVOTHYROX : 75 pig ») : le dosage a pu être mal lu.
             val unreadStrength = dose == null && after.firstOrNull()?.isDigit() == true && PosologyReading.parse(after).dose.isEmpty()
-            return Start(name, stripForms(rest), !match.exact || unreadStrength || unreadPerAfter)
+            val releasesAfter = mutableListOf<String>()
+            rest = stripForms(rest, releasesAfter)
+            return Start(withReleases(name, releasesAfter), rest, !match.exact || unreadStrength || unreadPerAfter)
         }
         if (!unknownAllowed) return null
         // Médicament inconnu : 1 à 3 mots, le premier commence par une lettre et en compte au moins 4, aucun mot de
@@ -173,7 +187,10 @@ object PrescriptionReading {
         val first = before.split(Regex("\\s+")).first()
         if (words.size !in 1..3 || !first.first().isLetter() || first.count { it.isLetter() } < 4 || words.any { it in unknownStopWords }) return null
         if (before.any { it.isDigit() } || posologyLead.containsMatchIn(Vocabulary.key(before))) return null
-        return Start("$before ${strengthOf(dose)}", stripForms(text.substring(dose.range.last + 1)), true)
+        if (isVolume(dose)) return Start(before, text.substring(dose.range.first).trim(), true)
+        val releases = mutableListOf<String>()
+        val rest = stripForms(text.substring(dose.range.last + 1), releases)
+        return Start(withReleases("$before ${strengthOf(dose)}", releases), rest, true)
     }
 
     /** Position dans [text] juste après ses [words] premiers mots, comptés comme [MedicationNames.atStart] les compte. */
@@ -195,9 +212,20 @@ object PrescriptionReading {
     /** Pour comparer un dosage au nom du répertoire : sans espace, sans casse, µ et mc confondus. */
     private fun squash(s: String) = s.lowercase().replace(Regex("\\s+"), "").replace('μ', 'µ').replace("mcg", "µg")
 
-    private fun stripForms(rest: String): String {
+    /** Retire « : » et mots de forme en tête de [rest] ; les modes de libération rencontrés vont dans [releases]. */
+    private fun stripForms(rest: String, releases: MutableList<String>): String {
         var r = rest
-        while (true) { val m = form.find(r) ?: return r.trim(); r = r.substring(m.range.last + 1) }
+        while (true) {
+            val q = release.find(r)
+            if (q != null) { releases += q.groupValues[1].trim(); r = r.substring(q.range.last + 1); continue }
+            val m = form.find(r) ?: return r.trim(); r = r.substring(m.range.last + 1)
+        }
+    }
+
+    /** Ajoute au nom les modes de libération lus qu'il ne porte pas déjà ; un sigle (« lp ») est écrit en capitales. */
+    private fun withReleases(name: String, releases: List<String>): String = releases.fold(name) { n, q ->
+        if (" ${Vocabulary.key(n)} ".contains(" ${Vocabulary.key(q)} ")) n
+        else "$n ${if (q.count { it.isLetter() } <= 2) q.uppercase() else q.lowercase()}"
     }
 
     private fun boxOf(row: ReadRow): Box = row.cells.map { it.box }.reduce { a, b ->
