@@ -38,9 +38,9 @@ class PosologyReadingTest {
         assertEquals("3 fois par jour", p("1 cp matin midi soir").frequency)
         assertEquals("3 fois par jour", p("1 cp matin, midi, soir").frequency)
         assertEquals("3 fois par jour", p("1 cp matin, midi et soir").frequency)
-        // Plusieurs moments sans libellé qui les réunit : rien n'est deviné, le texte reste.
-        assertEquals(P("1 comprimé", rest = "matin et midi"), p("1 cp matin et midi"))
-        assertEquals(P("1 comprimé", rest = "le matin et 1 cp le soir"), p("1 cp le matin et 1 cp le soir"))
+        // Plusieurs moments sans libellé qui les réunit : rien n'est deviné, tout le texte reste (garde du tour 2).
+        assertEquals(P(rest = "1 cp matin et midi"), p("1 cp matin et midi"))
+        assertEquals(P(rest = "1 cp le matin et 1 cp le soir"), p("1 cp le matin et 1 cp le soir"))
     }
     @Test fun aRangeOrAMixedNumberIsNotADose() {
         listOf("1 à 2 comprimés si douleur", "1 1/2 comprimé", "1 cp et demi", "1-2 cp le soir", "1 ou 2 gélules le matin", "un à deux sachets")
@@ -49,7 +49,8 @@ class PosologyReadingTest {
     @Test fun everyFewWeeksOrMonthsIsAPaceNotADuration() {
         assertEquals(P("1 ampoule", "Tous les 3 mois"), p("1 ampoule tous les 3 mois"))
         assertEquals(P("1 injection", "Toutes les 2 semaines"), p("1 injection toutes les 2 semaines"))
-        assertEquals(P("1 comprimé", "Le soir", rest = "revoir dans 3 mois"), p("1 cp le soir, revoir dans 3 mois"))
+        // Un chiffre laissé de côté : tout le texte reste (garde du tour 2).
+        assertEquals(P(rest = "1 cp le soir, revoir dans 3 mois"), p("1 cp le soir, revoir dans 3 mois"))
     }
     @Test fun aMaximumIsNotThePace() {
         assertEquals(P("1 sachet", "Si besoin", rest = "3 par jour maximum"), p("1 sachet si besoin, 3 par jour maximum"))
@@ -64,8 +65,9 @@ class PosologyReadingTest {
         assertEquals("1 fois par jour", p("1 cp 1 par jour").frequency)
     }
     @Test fun hugeNumbersNeverThrow() {
-        assertEquals(P("1 comprimé", rest = "AR 99999999999"), p("1 cp AR 99999999999"))
-        assertEquals(P("1 comprimé", rest = "99999999999 par jour"), p("1 cp 99999999999 par jour"))
+        // Le nombre démesuré n'est pas lu ; il reste un chiffre hors de toute case, donc tout le texte reste (garde du tour 2).
+        assertEquals(P(rest = "1 cp AR 99999999999"), p("1 cp AR 99999999999"))
+        assertEquals(P(rest = "1 cp 99999999999 par jour"), p("1 cp 99999999999 par jour"))
         assertEquals(P(rest = "99999999999 cp"), p("99999999999 cp"))
     }
     @Test fun numbersInWordsUpToTwelve() {
@@ -79,5 +81,32 @@ class PosologyReadingTest {
         assertEquals(P("1 comprimé", "Le soir"), p("1 cp le soir à ne pas renouveler"))
         assertEquals(P("1 comprimé", "Le soir", renewals = 1), p("1 cp le soir à renouveler"))
         assertEquals(P("1 comprimé", "Le soir", renewals = 2), p("1 cp le soir à renouveler 2 fois"))
+    }
+
+    // ---- Revue de la tâche 5, tour 2 : gardes de structure ----
+    @Test fun anyRangeLeavesTheWholeText() {
+        listOf("1 comprimé à 2 comprimés si douleur", "1 ampoule tous les 3 à 6 mois", "1 cp 2 à 3 fois par jour", "1 à 2 fois par jour 1 cp", "1 cp pendant 5 à 7 jours")
+            .forEach { assertEquals(P(rest = it), p(it), it) }
+    }
+    @Test fun aNumberOrAPaceWordLeftOverLeavesTheWholeText() {
+        listOf(
+            "1 cp matin midi soir et au coucher", "1 cp 1/2 le soir", "1 cp le soir, à revoir dans les 3 mois",
+            "3 comprimés par jour en 3 prises", "2 cp par jour en deux fois",
+            // Dose par jour et moments : la dose de chaque prise n'est pas écrite, elle n'est pas devinée.
+            "2 comprimés par jour, matin et soir", "3 cp par jour matin midi et soir",
+        ).forEach { assertEquals(P(rest = it), p(it), it) }
+    }
+    @Test fun harmlessWordsMayBeLeftOver() {
+        assertEquals(P("1 comprimé", "Le soir", rest = "pendant le repas"), p("1 cp le soir pendant le repas"))
+        assertEquals(P("1 comprimé", "Le matin", rest = "au cours du repas"), p("1 cp le matin au cours du repas"))
+        assertEquals(P("1 sachet", "Si besoin", rest = "selon douleur"), p("1 sachet si besoin selon douleur"))
+    }
+    @Test fun moreLimitWords() {
+        assertEquals(P("1 sachet", "Si besoin", rest = "3 par jour maxi"), p("1 sachet si besoin, 3 par jour maxi"))
+        assertEquals(P("1 comprimé", rest = "au plus 3 fois par jour"), p("1 cp au plus 3 fois par jour"))
+    }
+    @Test fun aDoseNeverStartsInsideADecimal() {
+        assertEquals(P(rest = "1,2345 mL"), p("1,2345 mL"))
+        assertEquals("0,5 mL", p("0,5 mL le soir").dose)
     }
 }

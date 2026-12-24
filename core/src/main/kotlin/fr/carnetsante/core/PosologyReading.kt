@@ -33,12 +33,20 @@ object PosologyReading {
         "injections?" to ("injection" to "injections"),
         "ml" to ("mL" to "mL"),
     )
-    private val dose = Regex("$B$NUM\\s*(${forms.joinToString("|") { it.first }})(?![\\p{L}])")
+    private val formWords = forms.joinToString("|") { it.first }
+    /** Jamais dans les décimales d'un nombre (« 1,2345 mL » n'est pas « 2345 mL »). */
+    private val dose = Regex("$B(?<!\\d[.,])$NUM\\s*(${forms.joinToString("|") { it.first }})(?![\\p{L}])")
     /** Fourchette ou nombre composé autour de la dose (« 1 à 2 », « 1 1/2 », « 1 cp et demi ») : la dose serait fausse. */
     private val numberBefore = Regex("(?:\\d|½|$B(?:$WORDS))\\s*(?:(?:a|ou|-)\\s*)?$")
     private val halfAfter = Regex("^\\s*et demie?$E")
     /** « par jour » juste après la dose (« 1 comprimé par jour », « 1 cp/j ») : le nombre est dans la dose. */
     private val perDayAfterDose = Regex("^\\s*(?:par|/)\\s*(?:jour|j)$E")
+
+    /** Garde A : une fourchette n'importe où (« 1 à 2 », « 1 comprimé à 2 comprimés », « 3 à 6 mois », « 1-2 ») ; rien n'est lu. */
+    private const val RANGE_NUM = "(?:\\d+(?:[.,]\\d+)?|½|(?<![\\p{L}])(?:$WORDS)(?![\\p{L}]))"
+    private val range = Regex("(?<![\\d.,])$RANGE_NUM\\s*(?:(?:$formWords)(?![\\p{L}])\\s*)?(?:[-–]|(?<![\\p{L}])(?:a|ou)(?![\\p{L}]))\\s*$RANGE_NUM")
+    /** Garde B : un chiffre, un nombre en lettres ou un mot de rythme laissé hors de toute case et hors des limites ; rien n'est lu. */
+    private val leftoverPace = Regex("\\d|½|$B(?:$WORDS|matin|midi|soir|coucher|reveil|jours?|j|fois|prises?|semaines?|sem|mois|heures?|nuit|diner|dejeuner)$E")
 
     /** Un nombre suit (« à renouveler sept fois », « AR 99999999999 ») : « à renouveler » seul ne vaut pas 1. */
     private const val NO_COUNT = "(?!\\s*(?:x\\s*)?(?:\\d|(?:$WORDS)$E))"
@@ -52,15 +60,15 @@ object PosologyReading {
     private const val UNIT = "(jours?|j|semaines?|sem|mois)"
     private val duration = Regex("${B}(?:pendant|durant|pour|q\\.?s\\.?p\\.?)\\s*$INT\\s*$UNIT$E")
     /** Durée sans préfixe ; jamais après « tous les », « toutes les » (un rythme) ni « dans » (un rendez-vous). */
-    private val bareDuration = Regex("(?<!tous les |toutes les |dans )$B$INT\\s*(jours?|j|semaines?|mois)$E")
+    private val bareDuration = Regex("(?<!tous les |toutes les |dans |dans les )$B$INT\\s*(jours?|j|semaines?|mois)$E")
 
     /** Un rythme chiffré (« 3 par jour », « 6 comprimés par jour ») ; sert à reconnaître les limites. */
-    private val pace = "$INT\\s*(?:(?:fois|x|${forms.joinToString("|") { it.first }})(?![\\p{L}]))?\\s*(?:par|/)\\s*(?:jour|j|24\\s*h|semaine|sem)$E"
+    private val pace = "$INT\\s*(?:(?:fois|x|$formWords)(?![\\p{L}]))?\\s*(?:par|/)\\s*(?:jour|j|24\\s*h|semaine|sem)$E"
     /** Limites de prise (« maximum 3 par jour », « 3 par jour maximum », « jusqu'à 3 fois par jour ») : ni dose, ni fréquence, ni durée ; elles restent dans le reste. */
     private val limits = listOf(
-        Regex("${B}(?:au maximum|maximum|max|pas plus de|sans depasser|ne pas depasser|jusqu\\s*['’]?\\s*a)\\s*$pace"),
-        Regex("$B$pace\\s*(?:au\\s*)?(?:maximum|max)$E"),
-        Regex("${B}(?:au maximum|maximum|max|pas plus de|sans depasser|ne pas depasser)$E[^,;]*?(?=[,;]|$|${B}(?:pendant|durant|pour|qsp)$E)"),
+        Regex("${B}(?:au maximum|maximum|maxi|max|au plus|pas plus de|sans depasser|ne pas depasser|jusqu\\s*['’]?\\s*a)\\s*$pace"),
+        Regex("$B$pace\\s*(?:au\\s*)?(?:maximum|maxi|max)$E"),
+        Regex("${B}(?:au maximum|maximum|maxi|max|au plus|pas plus de|sans depasser|ne pas depasser)$E[^,;]*?(?=[,;]|$|${B}(?:pendant|durant|pour|qsp)$E)"),
     )
 
     private val paces: List<Pair<Regex, (MatchResult) -> String>> = listOf<Pair<String, (MatchResult) -> String>>(
@@ -93,6 +101,7 @@ object PosologyReading {
         if (original.isEmpty()) return Posology()
         // Texte replié caractère par caractère (minuscules, sans accents) : mêmes positions que l'original.
         val folded = StringBuilder(original.map { c -> Vocabulary.key(c.toString()).singleOrNull() ?: c.lowercaseChar() }.joinToString(""))
+        if (range.containsMatchIn(folded)) return Posology(rest = original)
         // Les limites sont protégées dès le départ : ni la dose, ni la fréquence, ni la durée n'y sont cherchées.
         val search = StringBuilder(folded).also { s -> limits.forEach { r -> r.findAll(folded).forEach { m -> m.range.forEach { s[it] = '\u0001' } } } }
         val doseMatch = dose.find(search) ?: return Posology(rest = original)
@@ -123,6 +132,9 @@ object PosologyReading {
         }
 
         if (durationText.isEmpty()) bareDuration.find(search)?.let { durationText = durationOf(it.groupValues[1], it.groupValues[2]); take(it.range) }
+
+        // Ce qui n'est ni rangé ni dans une limite (masqués tous deux dans search) ne doit porter ni nombre ni rythme.
+        if (leftoverPace.containsMatchIn(search.map { if (it == '\u0001') ' ' else it }.joinToString(""))) return Posology(rest = original)
 
         val rest = original.mapIndexed { i, c -> if (taken[i]) ' ' else c }.joinToString("")
             .replace(Regex("\\s+"), " ").replace(Regex(" ([,;])"), "$1").replace(Regex("([,;])(?:\\s*[,;])+"), "$1")
