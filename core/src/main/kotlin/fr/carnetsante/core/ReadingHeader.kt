@@ -33,47 +33,30 @@ object ReadingHeader {
     }
 
     /*
-     * Libellé d'une date : le dernier mot repère du texte qui la précède sur toute sa rangée (segments joints par des
-     * espaces), depuis la date précédente. Le plus proche l'emporte ; un lieu entre le libellé et la date
-     * (« Née à L'Isle-sur-la-Sorgue, le ») n'y change rien, même quand l'OCR coupe la rangée en segments.
+     * Libellé d'une date : le texte qui la précède sur toute sa rangée (segments joints par des espaces), depuis la date
+     * précédente. Le dernier mot repère explicite de ce texte décide ; un lieu entre le libellé et la date
+     * (« Née à L'Isle-sur-la-Sorgue, le ») n'y change rien. « Date de naissance » finit sur « naissance » : naissance.
      */
     private val birthWords = setOf("ne", "nee", "naissance", "naiss", "ddn")   // « Né(e) » donne « ne e » : « ne » suffit
     private val printWords = setOf("edite", "imprime", "valide", "edition", "impression")
     private val labWordsForDate = setOf("preleve", "prelevement")
     private val prescriptionWordsForDate = setOf("fait", "date")
-    // Sans autre mot repère, un « le » final suffit à une ordonnance : « Le 12/11 », « Paris, le 12/11 ».
+    private val labelWords = birthWords + printWords + labWordsForDate + prescriptionWordsForDate
+    // Libellé faible, seulement sans mot repère explicite : « Le 12/11 », « Paris, le 12/11 ».
     private val finalLe = Regex("(^|,)\\s*le\\s*$", RegexOption.IGNORE_CASE)
-    // Mots qui laissent ouverte une mention de naissance : « Né à » | « Lyon, le » la continue.
-    private val openBirth = birthWords + setOf("e", "a", "au", "en", "le")
 
     private enum class Label { GOOD, NONE, PRINT, BIRTH }
     private class Found(val at: Int, val date: LocalDate, val label: Label, val evidence: Evidence)
 
-    /**
-     * [pieces] : le texte qui précède la date, découpé selon les segments de la rangée. Une mention de naissance ne
-     * porte plus sur la date que si elle se ferme sur un mot plein à la fin de son segment et qu'un segment suivant
-     * ouvre un autre texte (« Né à Lyon » | « Paris, le 12/11 ») ; sinon « le » ou « <ville>, le » la continuent
-     * (« Née à Lyon, le 03/02 », « Né à » | « Lyon, le 03/02 », « Née à Lyon » | « le 03/02 »).
-     */
-    private fun label(pieces: List<String>, kind: ReadKind): Label {
+    /** Une mention de naissance n'est jamais levée : « Né à Lyon » | « Paris, le … » reste une date de naissance. */
+    private fun label(before: String, kind: ReadKind): Label {
         val lab = kind != ReadKind.PRESCRIPTION; val rx = kind != ReadKind.LAB
-        val before = pieces.joinToString(" ")
-        fun isLabel(w: String) = w in birthWords || w in printWords || w in labWordsForDate || w in prescriptionWordsForDate
-        val word = Vocabulary.key(before).split(' ').lastOrNull(::isLabel)
-        val le = rx && finalLe.containsMatchIn(before.trimEnd())
-        return when {
-            word in birthWords -> {
-                val keys = pieces.map { Vocabulary.key(it).split(' ').filter(String::isNotEmpty) }
-                val p = keys.indexOfLast { k -> k.any { it in birthWords } }
-                val closed = keys[p].takeLastWhile { !isLabel(it) }.lastOrNull().let { it != null && it !in openBirth } &&
-                    keys.drop(p + 1).flatten().any { it !in openBirth }
-                if (le && closed) Label.GOOD else if (closed) Label.NONE else Label.BIRTH
-            }
-            word in printWords -> Label.PRINT
-            word in labWordsForDate -> if (lab) Label.GOOD else Label.NONE
-            word in prescriptionWordsForDate -> if (rx) Label.GOOD else Label.NONE
-            le -> Label.GOOD
-            else -> Label.NONE
+        return when (Vocabulary.key(before).split(' ').lastOrNull { it in labelWords }) {
+            in birthWords -> Label.BIRTH
+            in printWords -> Label.PRINT
+            in labWordsForDate -> if (lab) Label.GOOD else Label.NONE
+            in prescriptionWordsForDate -> if (rx) Label.GOOD else Label.NONE
+            else -> if (rx && finalLe.containsMatchIn(before.trimEnd())) Label.GOOD else Label.NONE
         }
     }
 
@@ -83,13 +66,6 @@ object ReadingHeader {
     /** Le segment qui contient tout l'intervalle [range] du texte de la rangée, ou nul s'il en couvre plusieurs. */
     private fun cellOf(row: ReadRow, range: IntRange): Int? =
         starts(row).withIndex().firstOrNull { (i, at) -> range.first >= at && range.last < at + row.cells[i].text.length }?.index
-
-    /** Texte de la rangée entre la fin de la date précédente [after] et la date [range], découpé par segment. */
-    private fun before(row: ReadRow, range: IntRange, after: Int): List<String> =
-        starts(row).withIndex().mapNotNull { (i, at) ->
-            val from = maxOf(at, after); val to = minOf(at + row.cells[i].text.length, range.first)
-            if (from < to) row.text.substring(from, to) else null
-        }
 
     private fun dates(row: ReadRow, kind: ReadKind): List<Found> {
         val text = row.text
@@ -107,7 +83,7 @@ object ReadingHeader {
         return (n + w).sortedBy { it.first.range.first }.map { (m, date) ->
             val cell = cellOf(row, m.range)?.let { row.cells[it] }
             val doubt = (cell?.confidence ?: row.confidence) < ReadingLayout.CONFIDENCE_FLOOR
-            Found(m.range.first, date, label(before(row, m.range, after), kind), Evidence(row.page, m.value, cell?.box, doubt)).also { after = m.range.last + 1 }
+            Found(m.range.first, date, label(text.substring(after, m.range.first), kind), Evidence(row.page, m.value, cell?.box, doubt)).also { after = m.range.last + 1 }
         }.toList()
     }
 

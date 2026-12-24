@@ -107,13 +107,17 @@ class ReadingHeaderTest {
             assertEquals("2026-11-12", d.value, t); assertFalse(d.evidence.doubt, t); assertEquals("12/11/2026", d.evidence.quote, t)
         }
     }
-    @Test fun twoCellRowReadsTheLabelOfTheDateCell() {
+    @Test fun twoCellRowWithABirthLabelIsNeverProposed() {
         val left = Box(0.08, 0.05, 0.45, 0.08); val right = Box(0.55, 0.05, 0.9, 0.08)
         fun row(a: String, b: String) = listOf(ReadRow(1, listOf(ReadLine(1, a, left, 0.99), ReadLine(1, b, right, 0.99))))
-        val d = ReadingHeader.date(row("Né à Lyon", "Paris, le 12/11/2026"), ReadKind.PRESCRIPTION, today)!!
-        assertEquals("2026-11-12", d.value); assertFalse(d.evidence.doubt); assertEquals(right, d.evidence.box)
-        // Cellule de la date sans texte devant : le libellé est lu dans la cellule précédente.
-        assertNull(ReadingHeader.date(row("Née à Lyon, le", "03/02/1988"), ReadKind.PRESCRIPTION, today))
+        // Arbitrage : « Né à Lyon » | « Paris, le … » ne se distingue pas de « Née à Lyon » | « Lyon, le 03/02/1988 ».
+        // Un mot de naissance suivi seulement de « …, le » reste une naissance : rien n'est proposé.
+        for (kind in ReadKind.values()) {
+            assertNull(ReadingHeader.date(row("Né à Lyon", "Paris, le 12/11/2026"), kind, today), "$kind")
+            assertNull(ReadingHeader.date(row("Née à Lyon", "Lyon, le 03/02/1988"), kind, today), "$kind")
+            // Cellule de la date sans texte devant : le libellé est lu dans la cellule précédente.
+            assertNull(ReadingHeader.date(row("Née à Lyon, le", "03/02/1988"), kind, today), "$kind")
+        }
     }
     // Correctifs de revue (3) : le libellé est cherché sur toute la rangée, même quand l'OCR la coupe en segments.
     private fun cells(vararg texts: String) = listOf(ReadRow(1, texts.mapIndexed { i, t -> ReadLine(1, t, Box(0.08 + i * 0.25, 0.05, 0.3 + i * 0.25, 0.08), 0.99) }))
