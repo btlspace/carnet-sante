@@ -1360,12 +1360,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                             releaseUnusedFolders(staged!!)
                             // The restored file is a backup of exactly this content.
                             backups.update { BackupPolicy.afterOutput(it, backup = true, saved = true, LocalDate.now()) }
-                            if (settings != null) refreshAppointmentAlarms()
                             val state = staged!!.state.value
                             val outcome = RestoreOutcome(state.profiles.size, state.documents.size, paused.map(::pausedShare), missingSentence(missing),
                                 unsent = paused.any { it.meta.pending.isNotEmpty() })
                             mutableUi.update { it.copy(snapshot = state, restoreFile = null, selectedProfile = state.profiles.firstOrNull()?.id.orEmpty(), message = null, restored = outcome, backupBlock = null) }
                         } else staged!!.close()
+                        // Even if the session ended meanwhile: labels the restored settings no longer allow go now.
+                        if (settings != null) refreshAppointmentAlarms()
                     }
                     staged = null; stage = null
                 } finally { key.fill(0) }
