@@ -3,16 +3,18 @@ package fr.carnetsante.share
 import fr.carnetsante.core.ShareStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -76,6 +78,10 @@ class ShareSync(
     private val written: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** One debounced job per profile, replaced by each new write (or by [flush]). */
     private val pending = ConcurrentHashMap<String, Job>()
+    /** The jobs of [pending] still waiting for their [debounce]: the only ones a new write or [flush] cancels. */
+    private val delaying: MutableSet<Job> = ConcurrentHashMap.newKeySet()
+    /** Set by [start]: [flush] reads the vault's unsent ops only from then on. */
+    @Volatile private var started = false
     @Volatile private var shown: String? = null
     @Volatile private var paused = false
     /** Wakes the schedule up early: a profile shown, the app back in front. */
@@ -98,13 +104,28 @@ class ShareSync(
         scope.launch {
             writes.collect { profileId ->
                 written += profileId
-                pending.remove(profileId)?.cancel()
-                pending[profileId] = scope.launch {
+                cancelWaiting(profileId)
+                val job = scope.launch(start = CoroutineStart.LAZY) {
                     delay(debounce)
+                    delaying -= coroutineContext.job
                     syncOne(profileId)
                 }
+                delaying += job
+                job.invokeOnCompletion { delaying -= job }
+                pending[profileId] = job
+                job.start()
             }
         }
+        started = true
+    }
+
+    /**
+     * Drops the job of [profileId] still waiting for its [debounce]; one already syncing is left to end (cancelled, its status and
+     * its retry would be lost, and the same sync would run twice).
+     */
+    private fun cancelWaiting(profileId: String) {
+        val job = pending.remove(profileId) ?: return
+        if (job in delaying) job.cancel()
     }
 
     /**
@@ -115,11 +136,15 @@ class ShareSync(
      */
     fun flush(): Job = scope.launch {
         val ids = LinkedHashSet(written)
-        try { ids += unsent() } catch (e: CancellationException) { throw e } catch (e: Exception) { /* the written ones still leave */ }
-        ids.map { profileId ->
-            pending.remove(profileId)?.cancel()
-            scope.launch { syncOne(profileId) }.also { pending[profileId] = it }
-        }.joinAll()
+        // Not before [start]: the send of the last lock may still have a request in flight on the same folder.
+        if (started) try { ids += unsent() } catch (e: CancellationException) { throw e } catch (e: Exception) { /* the written ones still leave */ }
+        // Children of this job: it ends with their sends, also when the scope is cancelled meanwhile.
+        coroutineScope {
+            for (profileId in ids) {
+                cancelWaiting(profileId)
+                pending[profileId] = launch { syncOne(profileId) }
+            }
+        }
     }
 
     /** The profile on screen is now [profileId] (null: none, or not a shared one): checked at once when it changed. */

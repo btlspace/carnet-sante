@@ -35,38 +35,42 @@ object ShareSendGuard {
     val LIMIT = 2.minutes
 
     private val held: MutableSet<Job> = ConcurrentHashMap.newKeySet()
+    /** True while [ShareSendService] runs and waits ([awaitAll]): a new send joins it instead of scheduling the job again. */
+    private var active = false
 
     /** Keeps the app alive until [job] (a send) ends. Does nothing for a job already ended. */
     fun hold(context: Context, job: Job) {
         if (job.isCompleted) return
-        held += job
         job.invokeOnCompletion { held -= job }
-        schedule(context.applicationContext)
+        // Scheduling the same id again would stop the job that runs: it is only scheduled when none waits.
+        val schedule = synchronized(this) { if (!job.isCompleted) held += job; !active && job in held }
+        if (schedule) schedule(context.applicationContext)
     }
 
-    /** Suspends until every held send has ended, those held meanwhile included. */
+    /** Called by the job: suspends until every held send has ended, those held meanwhile included. */
     internal suspend fun awaitAll() {
+        synchronized(this) { active = true }
         while (true) {
-            val jobs = held.toList()
+            val jobs = synchronized(this) { held.toList().also { if (it.isEmpty()) active = false } }
             if (jobs.isEmpty()) return
             jobs.joinAll()
             held -= jobs.toSet()
         }
     }
 
+    /** The job was stopped (by Android, or past [LIMIT]): the next send schedules it again. */
+    internal fun released() { synchronized(this) { active = false } }
+
     private fun scheduler(context: Context): JobScheduler? {
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return null
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) scheduler.forNamespace(NAMESPACE) else scheduler
     }
 
-    /**
-     * Schedules the job again each time: a job already running is replaced by one that also waits for the new send (it cannot
-     * have stopped waiting before this one was held, since it reads [held] again until it is empty).
-     */
+    /** Schedules [ShareSendService] at once (expedited). */
     private fun schedule(context: Context) {
         val info = JobInfo.Builder(JOB_ID, ComponentName(context, ShareSendService::class.java))
             .setExpedited(true)
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            // No network constraint: offline, the vault still has to close (keys wiped) before Android freezes the app.
             .build()
         // Refused (quota spent, too many jobs): the send still runs as long as Android lets the app run, as before.
         runCatching { scheduler(context)?.schedule(info) }
@@ -81,15 +85,17 @@ class ShareSendService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         running[params] = scope.launch {
             withTimeoutOrNull(ShareSendGuard.LIMIT) { ShareSendGuard.awaitAll() }
+            ShareSendGuard.released()
             running.remove(params)
             jobFinished(params, false)
         }
         return true
     }
 
-    /** Stopped by Android (time spent, network lost, replaced): the sends go on as long as the app runs; not retried. */
+    /** Stopped by Android (time or quota spent): the sends go on as long as the app runs; not retried. */
     override fun onStopJob(params: JobParameters): Boolean {
         running.remove(params)?.cancel()
+        ShareSendGuard.released()
         return false
     }
 
