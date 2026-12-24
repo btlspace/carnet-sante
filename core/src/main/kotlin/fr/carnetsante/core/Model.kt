@@ -231,7 +231,3 @@ fun coding(system: String, code: String, display: String = ""): JsonObject = bui
     putJsonArray("coding") { add(buildJsonObject { put("system", system); put("code", code); if (display.isNotEmpty()) put("display", display) }) }
     if (display.isNotEmpty()) put("text", display)
 }
-
-/** Future local OCR/LLM boundary. Consumers must explicitly accept each proposal. */
-data class ExtractionProposal(val documentId: String, val page: Int, val quotedText: String, val resource: JsonObject)
-interface LocalDocumentExtractor { suspend fun extract(pdf: ByteArray): List<ExtractionProposal> }

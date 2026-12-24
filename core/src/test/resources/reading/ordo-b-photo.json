@@ -1,0 +1,205 @@
+{
+ "name": "ordo-b-photo",
+ "source": "photo",
+ "images": [
+  "ordo-b-photo-p1.jpg"
+ ],
+ "truthText": "Dr Noé Exemple\nMédecine générale\nRPPS 10000000001\n3 place de la Mairie, 00000 Ville-Fictive\nVille-Fictive, le 03/12/2026\nM. Hugo Fictif\nAmoxicilline 1 g\n1 comprimé matin et soir pendant 6 jours\nIbuprofène 400 mg\n1 comprimé 3 fois par jour pendant 5 jours\nSmecta\n1 sachet 3 fois par jour pendant 3 jours\nSignature\nEn cas d'urgence, appeler le 15.",
+ "expected": {
+  "kind": "PRESCRIPTION",
+  "date": "2026-12-03",
+  "practitioner": "Dr Noé Exemple",
+  "lines": [
+   {
+    "medication": "Amoxicilline 1 g",
+    "dose": "1 comprimé",
+    "frequency": "Matin et soir",
+    "duration": "6 jours"
+   },
+   {
+    "medication": "Ibuprofène 400 mg",
+    "dose": "1 comprimé",
+    "frequency": "3 fois par jour",
+    "duration": "5 jours"
+   },
+   {
+    "medication": "Smecta",
+    "dose": "1 sachet",
+    "frequency": "3 fois par jour",
+    "duration": "3 jours"
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Dr Noé Exemple",
+    "box": {
+     "left": 0.12105,
+     "top": 0.11155,
+     "right": 0.28081,
+     "bottom": 0.12783
+    },
+    "confidence": 0.9555
+   },
+   {
+    "page": 1,
+    "text": "Médecine générale",
+    "box": {
+     "left": 0.12159,
+     "top": 0.13815,
+     "right": 0.25409,
+     "bottom": 0.15085
+    },
+    "confidence": 0.9631
+   },
+   {
+    "page": 1,
+    "text": "RPPS 10000000001",
+    "box": {
+     "left": 0.12214,
+     "top": 0.15562,
+     "right": 0.2639,
+     "bottom": 0.16832
+    },
+    "confidence": 0.9074
+   },
+   {
+    "page": 1,
+    "text": "3 place de la Mairie, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.12214,
+     "top": 0.16713,
+     "right": 0.39531,
+     "bottom": 0.18777
+    },
+    "confidence": 0.9514
+   },
+   {
+    "page": 1,
+    "text": "Ville-Fictive, le 03/12/2026",
+    "box": {
+     "left": 0.53272,
+     "top": 0.19373,
+     "right": 0.71974,
+     "bottom": 0.20762
+    },
+    "confidence": 0.8752
+   },
+   {
+    "page": 1,
+    "text": "M. Hugo Fictif",
+    "box": {
+     "left": 0.53435,
+     "top": 0.21358,
+     "right": 0.63904,
+     "bottom": 0.22668
+    },
+    "confidence": 0.9283
+   },
+   {
+    "page": 1,
+    "text": "Amoxicilline 1 g",
+    "box": {
+     "left": 0.12432,
+     "top": 0.2628,
+     "right": 0.24373,
+     "bottom": 0.27471
+    },
+    "confidence": 0.8784
+   },
+   {
+    "page": 1,
+    "text": "1 comprimé matin et soir pendant 6 jours",
+    "box": {
+     "left": 0.16031,
+     "top": 0.27432,
+     "right": 0.44656,
+     "bottom": 0.29218
+    },
+    "confidence": 0.9608
+   },
+   {
+    "page": 1,
+    "text": "Ibuprofène 400 mg",
+    "box": {
+     "left": 0.12595,
+     "top": 0.316,
+     "right": 0.26499,
+     "bottom": 0.3295
+    },
+    "confidence": 0.8473
+   },
+   {
+    "page": 1,
+    "text": "1 comprimé 3 fois par jour pendant 5 jours",
+    "box": {
+     "left": 0.16194,
+     "top": 0.32751,
+     "right": 0.45802,
+     "bottom": 0.34538
+    },
+    "confidence": 0.9652
+   },
+   {
+    "page": 1,
+    "text": "Smecta",
+    "box": {
+     "left": 0.12704,
+     "top": 0.37197,
+     "right": 0.18321,
+     "bottom": 0.3811
+    },
+    "confidence": 0.912
+   },
+   {
+    "page": 1,
+    "text": "1 sachet 3 fois par jour pendant 3 jours",
+    "box": {
+     "left": 0.16303,
+     "top": 0.38229,
+     "right": 0.4373,
+     "bottom": 0.39976
+    },
+    "confidence": 0.9675
+   },
+   {
+    "page": 1,
+    "text": "Signature",
+    "box": {
+     "left": 0.54253,
+     "top": 0.43152,
+     "right": 0.61069,
+     "bottom": 0.44303
+    },
+    "confidence": 0.9601
+   },
+   {
+    "page": 1,
+    "text": "En cas d'urgence, appeler le 15.",
+    "box": {
+     "left": 0.13032,
+     "top": 0.45613,
+     "right": 0.35605,
+     "bottom": 0.47082
+    },
+    "confidence": 0.9561
+   },
+   {
+    "page": 1,
+    "text": ".",
+    "box": {
+     "left": 0.91221,
+     "top": 0.81262,
+     "right": 0.96347,
+     "bottom": 0.83366
+    },
+    "confidence": 0.0521
+   }
+  ]
+ }
+}

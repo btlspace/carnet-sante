@@ -1,0 +1,194 @@
+{
+ "name": "ordo-b-scan",
+ "source": "scan",
+ "images": [
+  "ordo-b-scan-p1.png"
+ ],
+ "truthText": "Dr Noé Exemple\nMédecine générale\nRPPS 10000000001\n3 place de la Mairie, 00000 Ville-Fictive\nVille-Fictive, le 03/12/2026\nM. Hugo Fictif\nAmoxicilline 1 g\n1 comprimé matin et soir pendant 6 jours\nIbuprofène 400 mg\n1 comprimé 3 fois par jour pendant 5 jours\nSmecta\n1 sachet 3 fois par jour pendant 3 jours\nSignature\nEn cas d'urgence, appeler le 15.",
+ "expected": {
+  "kind": "PRESCRIPTION",
+  "date": "2026-12-03",
+  "practitioner": "Dr Noé Exemple",
+  "lines": [
+   {
+    "medication": "Amoxicilline 1 g",
+    "dose": "1 comprimé",
+    "frequency": "Matin et soir",
+    "duration": "6 jours"
+   },
+   {
+    "medication": "Ibuprofène 400 mg",
+    "dose": "1 comprimé",
+    "frequency": "3 fois par jour",
+    "duration": "5 jours"
+   },
+   {
+    "medication": "Smecta",
+    "dose": "1 sachet",
+    "frequency": "3 fois par jour",
+    "duration": "3 jours"
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Dr Noé Exemple",
+    "box": {
+     "left": 0.07618,
+     "top": 0.07396,
+     "right": 0.25937,
+     "bottom": 0.08978
+    },
+    "confidence": 0.958
+   },
+   {
+    "page": 1,
+    "text": "Médecine générale",
+    "box": {
+     "left": 0.07618,
+     "top": 0.10218,
+     "right": 0.22854,
+     "bottom": 0.11501
+    },
+    "confidence": 0.962
+   },
+   {
+    "page": 1,
+    "text": "RPPS 10000000001",
+    "box": {
+     "left": 0.07678,
+     "top": 0.1227,
+     "right": 0.24002,
+     "bottom": 0.13254
+    },
+    "confidence": 0.9157
+   },
+   {
+    "page": 1,
+    "text": "3 place de la Mairie, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.07618,
+     "top": 0.14109,
+     "right": 0.38996,
+     "bottom": 0.15477
+    },
+    "confidence": 0.9291
+   },
+   {
+    "page": 1,
+    "text": "Ville-Fictive, le 03/12/2026",
+    "box": {
+     "left": 0.54595,
+     "top": 0.17828,
+     "right": 0.75756,
+     "bottom": 0.18982
+    },
+    "confidence": 0.9394
+   },
+   {
+    "page": 1,
+    "text": "M. Hugo Fictif",
+    "box": {
+     "left": 0.54716,
+     "top": 0.19838,
+     "right": 0.66566,
+     "bottom": 0.21077
+    },
+    "confidence": 0.9412
+   },
+   {
+    "page": 1,
+    "text": "Amoxicilline 1 g",
+    "box": {
+     "left": 0.07739,
+     "top": 0.2407,
+     "right": 0.21342,
+     "bottom": 0.25224
+    },
+    "confidence": 0.9247
+   },
+   {
+    "page": 1,
+    "text": "1 comprimé matin et soir pendant 6 jours",
+    "box": {
+     "left": 0.1179,
+     "top": 0.25866,
+     "right": 0.44498,
+     "bottom": 0.27234
+    },
+    "confidence": 0.9549
+   },
+   {
+    "page": 1,
+    "text": "Ibuprofène 400 mg",
+    "box": {
+     "left": 0.0786,
+     "top": 0.29927,
+     "right": 0.237,
+     "bottom": 0.3121
+    },
+    "confidence": 0.936
+   },
+   {
+    "page": 1,
+    "text": "1 comprimé 3 fois par jour pendant 5 jours",
+    "box": {
+     "left": 0.11911,
+     "top": 0.31595,
+     "right": 0.45647,
+     "bottom": 0.33305
+    },
+    "confidence": 0.9649
+   },
+   {
+    "page": 1,
+    "text": "Smecta",
+    "box": {
+     "left": 0.0786,
+     "top": 0.35956,
+     "right": 0.14268,
+     "bottom": 0.36853
+    },
+    "confidence": 0.9059
+   },
+   {
+    "page": 1,
+    "text": "1 sachet 3 fois par jour pendant 3 jours",
+    "box": {
+     "left": 0.11971,
+     "top": 0.37666,
+     "right": 0.43168,
+     "bottom": 0.38991
+    },
+    "confidence": 0.9647
+   },
+   {
+    "page": 1,
+    "text": "Signature",
+    "box": {
+     "left": 0.54958,
+     "top": 0.4348,
+     "right": 0.62576,
+     "bottom": 0.44677
+    },
+    "confidence": 0.966
+   },
+   {
+    "page": 1,
+    "text": "En cas d'urgence, appeler le 15.",
+    "box": {
+     "left": 0.08041,
+     "top": 0.45618,
+     "right": 0.33736,
+     "bottom": 0.469
+    },
+    "confidence": 0.9626
+   }
+  ]
+ }
+}

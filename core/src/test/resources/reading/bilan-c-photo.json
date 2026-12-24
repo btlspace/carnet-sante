@@ -1,0 +1,515 @@
+{
+ "name": "bilan-c-photo",
+ "source": "photo",
+ "images": [
+  "bilan-c-photo-p1.jpg"
+ ],
+ "truthText": "Laboratoire du Parc Mme Léa Fictive\nBiologie médicale Née le 03/04/1985\n12 rue des Tilleuls, 00000 Ville-Fictive\nPrélevé le 18/11/2026\nAnalyse Résultat Unité Références Antériorités\nFerritine 54 µg/L 15 - 150 38 (02/04/26)\nFer sérique 15,2 µmol/L 10,0 - 30,0 11,8 (02/04/26)\nCRP 1,2 mg/L < 5,0 3,4 (02/04/26)\nTSH 2,31 mUI/L 0,40 - 4,00 2,05 (02/04/26)\nVitamine D (25-OH) 31 ng/mL 30 - 100 24 (02/04/26)\nHbA1c 5,6 % 4,0 - 6,0 5,8 (02/04/26)\nBiologiste : Dr Paul Exemple",
+ "expected": {
+  "kind": "LAB",
+  "date": "2026-11-18",
+  "practitioner": "Laboratoire du Parc",
+  "results": [
+   {
+    "name": "Ferritine",
+    "value": "54",
+    "unit": "µg/L",
+    "low": "15",
+    "high": "150"
+   },
+   {
+    "name": "Fer sérique",
+    "value": "15,2",
+    "unit": "µmol/L",
+    "low": "10,0",
+    "high": "30,0"
+   },
+   {
+    "name": "CRP",
+    "value": "1,2",
+    "unit": "mg/L",
+    "low": "",
+    "high": "5,0"
+   },
+   {
+    "name": "TSH",
+    "value": "2,31",
+    "unit": "mUI/L",
+    "low": "0,40",
+    "high": "4,00"
+   },
+   {
+    "name": "Vitamine D (25-OH)",
+    "value": "31",
+    "unit": "ng/mL",
+    "low": "30",
+    "high": "100"
+   },
+   {
+    "name": "Hémoglobine glyquée (HbA1c)",
+    "value": "5,6",
+    "unit": "%",
+    "low": "4,0",
+    "high": "6,0"
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Laboratoire du Parc",
+    "box": {
+     "left": 0.12105,
+     "top": 0.11155,
+     "right": 0.31788,
+     "bottom": 0.12783
+    },
+    "confidence": 0.9579
+   },
+   {
+    "page": 1,
+    "text": "Mme Léa Fictive",
+    "box": {
+     "left": 0.57361,
+     "top": 0.10044,
+     "right": 0.69575,
+     "bottom": 0.11235
+    },
+    "confidence": 0.9431
+   },
+   {
+    "page": 1,
+    "text": "Biologie médicale",
+    "box": {
+     "left": 0.12159,
+     "top": 0.13815,
+     "right": 0.24373,
+     "bottom": 0.15204
+    },
+    "confidence": 0.9611
+   },
+   {
+    "page": 1,
+    "text": "Née le 03/04/1985",
+    "box": {
+     "left": 0.5747,
+     "top": 0.12267,
+     "right": 0.70393,
+     "bottom": 0.13537
+    },
+    "confidence": 0.9648
+   },
+   {
+    "page": 1,
+    "text": "12 rue des Tilleuls, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.12214,
+     "top": 0.15006,
+     "right": 0.38495,
+     "bottom": 0.16832
+    },
+    "confidence": 0.9511
+   },
+   {
+    "page": 1,
+    "text": "Prélevé le 18/11/2026",
+    "box": {
+     "left": 0.12268,
+     "top": 0.17269,
+     "right": 0.27317,
+     "bottom": 0.18579
+    },
+    "confidence": 0.951
+   },
+   {
+    "page": 1,
+    "text": "Analyse",
+    "box": {
+     "left": 0.12268,
+     "top": 0.20961,
+     "right": 0.17775,
+     "bottom": 0.22469
+    },
+    "confidence": 0.9646
+   },
+   {
+    "page": 1,
+    "text": "Résultat Unité",
+    "box": {
+     "left": 0.41985,
+     "top": 0.19849,
+     "right": 0.54308,
+     "bottom": 0.21159
+    },
+    "confidence": 0.928
+   },
+   {
+    "page": 1,
+    "text": "Références",
+    "box": {
+     "left": 0.61287,
+     "top": 0.19333,
+     "right": 0.69302,
+     "bottom": 0.20842
+    },
+    "confidence": 0.9614
+   },
+   {
+    "page": 1,
+    "text": "Antériorités",
+    "box": {
+     "left": 0.75354,
+     "top": 0.18777,
+     "right": 0.83479,
+     "bottom": 0.20365
+    },
+    "confidence": 0.9114
+   },
+   {
+    "page": 1,
+    "text": "Ferritine",
+    "box": {
+     "left": 0.12377,
+     "top": 0.22747,
+     "right": 0.17993,
+     "bottom": 0.24216
+    },
+    "confidence": 0.9258
+   },
+   {
+    "page": 1,
+    "text": "54",
+    "box": {
+     "left": 0.41985,
+     "top": 0.22072,
+     "right": 0.43675,
+     "bottom": 0.22946
+    },
+    "confidence": 0.9696
+   },
+   {
+    "page": 1,
+    "text": "ug/L",
+    "box": {
+     "left": 0.50818,
+     "top": 0.21715,
+     "right": 0.53817,
+     "bottom": 0.22866
+    },
+    "confidence": 0.846
+   },
+   {
+    "page": 1,
+    "text": "15 - 150",
+    "box": {
+     "left": 0.61396,
+     "top": 0.21318,
+     "right": 0.67121,
+     "bottom": 0.2231
+    },
+    "confidence": 0.922
+   },
+   {
+    "page": 1,
+    "text": "38 (02/04/26)",
+    "box": {
+     "left": 0.75518,
+     "top": 0.20683,
+     "right": 0.84896,
+     "bottom": 0.21993
+    },
+    "confidence": 0.9687
+   },
+   {
+    "page": 1,
+    "text": "Fer sérique",
+    "box": {
+     "left": 0.12432,
+     "top": 0.24613,
+     "right": 0.20284,
+     "bottom": 0.25724
+    },
+    "confidence": 0.9247
+   },
+   {
+    "page": 1,
+    "text": "15,2",
+    "box": {
+     "left": 0.42094,
+     "top": 0.23779,
+     "right": 0.45038,
+     "bottom": 0.24811
+    },
+    "confidence": 0.9632
+   },
+   {
+    "page": 1,
+    "text": "pmol/L",
+    "box": {
+     "left": 0.50872,
+     "top": 0.23462,
+     "right": 0.55616,
+     "bottom": 0.24653
+    },
+    "confidence": 0.5335
+   },
+   {
+    "page": 1,
+    "text": "10,0 - 30,0",
+    "box": {
+     "left": 0.6145,
+     "top": 0.23025,
+     "right": 0.68975,
+     "bottom": 0.24176
+    },
+    "confidence": 0.9392
+   },
+   {
+    "page": 1,
+    "text": "11,8 (02/04/26)",
+    "box": {
+     "left": 0.75627,
+     "top": 0.2243,
+     "right": 0.86205,
+     "bottom": 0.2374
+    },
+    "confidence": 0.9636
+   },
+   {
+    "page": 1,
+    "text": "CRP",
+    "box": {
+     "left": 0.12432,
+     "top": 0.26518,
+     "right": 0.15649,
+     "bottom": 0.27432
+    },
+    "confidence": 0.9282
+   },
+   {
+    "page": 1,
+    "text": "12",
+    "box": {
+     "left": 0.42203,
+     "top": 0.25605,
+     "right": 0.4422,
+     "bottom": 0.26638
+    },
+    "confidence": 0.9068
+   },
+   {
+    "page": 1,
+    "text": "mg/L",
+    "box": {
+     "left": 0.50981,
+     "top": 0.25248,
+     "right": 0.54417,
+     "bottom": 0.26399
+    },
+    "confidence": 0.8843
+   },
+   {
+    "page": 1,
+    "text": "<5,0",
+    "box": {
+     "left": 0.61505,
+     "top": 0.24931,
+     "right": 0.64995,
+     "bottom": 0.25963
+    },
+    "confidence": 0.9036
+   },
+   {
+    "page": 1,
+    "text": "3,4 (02/04/26)",
+    "box": {
+     "left": 0.75627,
+     "top": 0.24256,
+     "right": 0.85551,
+     "bottom": 0.25566
+    },
+    "confidence": 0.9646
+   },
+   {
+    "page": 1,
+    "text": "TSH",
+    "box": {
+     "left": 0.12486,
+     "top": 0.28305,
+     "right": 0.15485,
+     "bottom": 0.29218
+    },
+    "confidence": 0.9613
+   },
+   {
+    "page": 1,
+    "text": "231",
+    "box": {
+     "left": 0.42203,
+     "top": 0.27352,
+     "right": 0.45202,
+     "bottom": 0.28424
+    },
+    "confidence": 0.7004
+   },
+   {
+    "page": 1,
+    "text": "mUVL",
+    "box": {
+     "left": 0.51036,
+     "top": 0.27035,
+     "right": 0.5518,
+     "bottom": 0.27987
+    },
+    "confidence": 0.82
+   },
+   {
+    "page": 1,
+    "text": "0,40 - 4,00",
+    "box": {
+     "left": 0.61559,
+     "top": 0.26598,
+     "right": 0.69138,
+     "bottom": 0.27789
+    },
+    "confidence": 0.9413
+   },
+   {
+    "page": 1,
+    "text": "2,05 (02/04/26)",
+    "box": {
+     "left": 0.75736,
+     "top": 0.26002,
+     "right": 0.86532,
+     "bottom": 0.27352
+    },
+    "confidence": 0.9671
+   },
+   {
+    "page": 1,
+    "text": "Vitamine D (25-OH)",
+    "box": {
+     "left": 0.12486,
+     "top": 0.29694,
+     "right": 0.26281,
+     "bottom": 0.31004
+    },
+    "confidence": 0.9087
+   },
+   {
+    "page": 1,
+    "text": "SL",
+    "box": {
+     "left": 0.42257,
+     "top": 0.29178,
+     "right": 0.43948,
+     "bottom": 0.30052
+    },
+    "confidence": 0.3431
+   },
+   {
+    "page": 1,
+    "text": "ng/mL",
+    "box": {
+     "left": 0.51091,
+     "top": 0.28662,
+     "right": 0.55453,
+     "bottom": 0.30131
+    },
+    "confidence": 0.8719
+   },
+   {
+    "page": 1,
+    "text": "30 - 100",
+    "box": {
+     "left": 0.61614,
+     "top": 0.28464,
+     "right": 0.67394,
+     "bottom": 0.29456
+    },
+    "confidence": 0.9354
+   },
+   {
+    "page": 1,
+    "text": "24 (02/04/26)",
+    "box": {
+     "left": 0.75845,
+     "top": 0.27868,
+     "right": 0.85278,
+     "bottom": 0.29178
+    },
+    "confidence": 0.967
+   },
+   {
+    "page": 1,
+    "text": "HbAlc",
+    "box": {
+     "left": 0.12595,
+     "top": 0.31362,
+     "right": 0.1723,
+     "bottom": 0.33148
+    },
+    "confidence": 0.2805
+   },
+   {
+    "page": 1,
+    "text": "5,6",
+    "box": {
+     "left": 0.42312,
+     "top": 0.30965,
+     "right": 0.44438,
+     "bottom": 0.31957
+    },
+    "confidence": 0.9536
+   },
+   {
+    "page": 1,
+    "text": "%",
+    "box": {
+     "left": 0.51091,
+     "top": 0.30726,
+     "right": 0.52508,
+     "bottom": 0.3156
+    },
+    "confidence": 0.9009
+   },
+   {
+    "page": 1,
+    "text": "4,0 -6,0",
+    "box": {
+     "left": 0.61668,
+     "top": 0.3025,
+     "right": 0.67503,
+     "bottom": 0.31362
+    },
+    "confidence": 0.8792
+   },
+   {
+    "page": 1,
+    "text": "5,8 (02/04/26)",
+    "box": {
+     "left": 0.75954,
+     "top": 0.29655,
+     "right": 0.85823,
+     "bottom": 0.30965
+    },
+    "confidence": 0.9644
+   },
+   {
+    "page": 1,
+    "text": "Biologiste : Dr Paul Exemple",
+    "box": {
+     "left": 0.12704,
+     "top": 0.34895,
+     "right": 0.32715,
+     "bottom": 0.36443
+    },
+    "confidence": 0.9451
+   }
+  ]
+ }
+}

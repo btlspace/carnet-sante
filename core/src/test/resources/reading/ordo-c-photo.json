@@ -1,0 +1,178 @@
+{
+ "name": "ordo-c-photo",
+ "source": "photo",
+ "images": [
+  "ordo-c-photo-p1.jpg"
+ ],
+ "truthText": "Dr Camille Martin\nMédecine générale\nRPPS 10000000001\n3 place de la Mairie, 00000 Ville-Fictive\nVille-Fictive, le 20/11/2026\nMme Léa Fictive\n1. Amoxicilline 500 mg : 2 gélules matin et soir pendant 7 jours\n2. Paracétamol 500 mg : 2 comprimés 3 fois par jour pendant 5 jours\n3. Mopral 20 mg : 1 gélule le matin pendant 1 mois\n4. Kardegic 75 mg : 1 sachet par jour\nSignature\nEn cas d'urgence, appeler le 15.",
+ "expected": {
+  "kind": "PRESCRIPTION",
+  "date": "2026-11-20",
+  "practitioner": "Dr Camille Martin",
+  "lines": [
+   {
+    "medication": "Amoxicilline 500 mg",
+    "dose": "2 gélules",
+    "frequency": "Matin et soir",
+    "duration": "7 jours"
+   },
+   {
+    "medication": "Paracétamol 500 mg",
+    "dose": "2 comprimés",
+    "frequency": "3 fois par jour",
+    "duration": "5 jours"
+   },
+   {
+    "medication": "Mopral 20 mg",
+    "dose": "1 gélule",
+    "frequency": "Le matin",
+    "duration": "1 mois"
+   },
+   {
+    "medication": "Kardegic 75 mg",
+    "dose": "1 sachet",
+    "frequency": "1 fois par jour",
+    "duration": ""
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Dr Camille Martin",
+    "box": {
+     "left": 0.12105,
+     "top": 0.11116,
+     "right": 0.29171,
+     "bottom": 0.12783
+    },
+    "confidence": 0.9601
+   },
+   {
+    "page": 1,
+    "text": "Médecine générale",
+    "box": {
+     "left": 0.12159,
+     "top": 0.13815,
+     "right": 0.25463,
+     "bottom": 0.15085
+    },
+    "confidence": 0.9639
+   },
+   {
+    "page": 1,
+    "text": "RPPS 10000000001",
+    "box": {
+     "left": 0.12214,
+     "top": 0.15562,
+     "right": 0.2639,
+     "bottom": 0.16832
+    },
+    "confidence": 0.9138
+   },
+   {
+    "page": 1,
+    "text": "3 place de la Mairie, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.12214,
+     "top": 0.16753,
+     "right": 0.39586,
+     "bottom": 0.18777
+    },
+    "confidence": 0.9499
+   },
+   {
+    "page": 1,
+    "text": "Ville-Fictive, le 20/11/2026",
+    "box": {
+     "left": 0.53272,
+     "top": 0.19373,
+     "right": 0.7181,
+     "bottom": 0.20802
+    },
+    "confidence": 0.8698
+   },
+   {
+    "page": 1,
+    "text": "Mme Léa Fictive",
+    "box": {
+     "left": 0.53435,
+     "top": 0.21358,
+     "right": 0.65649,
+     "bottom": 0.22588
+    },
+    "confidence": 0.9437
+   },
+   {
+    "page": 1,
+    "text": "1. Amoxicilline 500 mg : 2 gélules matin et soir pendant 7 jours",
+    "box": {
+     "left": 0.12486,
+     "top": 0.25288,
+     "right": 0.5627,
+     "bottom": 0.27471
+    },
+    "confidence": 0.9416
+   },
+   {
+    "page": 1,
+    "text": "2. Paracétamol 500 mg : 2 comprimés 3 fois par jour pendant 5 jours",
+    "box": {
+     "left": 0.12486,
+     "top": 0.26915,
+     "right": 0.60742,
+     "bottom": 0.29218
+    },
+    "confidence": 0.9476
+   },
+   {
+    "page": 1,
+    "text": "3. Mopral 20 mg : 1 gélule le matin pendant 1 mois",
+    "box": {
+     "left": 0.12541,
+     "top": 0.29019,
+     "right": 0.48092,
+     "bottom": 0.31123
+    },
+    "confidence": 0.9463
+   },
+   {
+    "page": 1,
+    "text": "4. Kardegic 75 mg:1 sachet par jour",
+    "box": {
+     "left": 0.12541,
+     "top": 0.31163,
+     "right": 0.3855,
+     "bottom": 0.3283
+    },
+    "confidence": 0.9171
+   },
+   {
+    "page": 1,
+    "text": "Signature",
+    "box": {
+     "left": 0.5398,
+     "top": 0.35967,
+     "right": 0.60742,
+     "bottom": 0.37078
+    },
+    "confidence": 0.9562
+   },
+   {
+    "page": 1,
+    "text": "En cas d'urgence, appeler le 15.",
+    "box": {
+     "left": 0.12814,
+     "top": 0.38428,
+     "right": 0.35333,
+     "bottom": 0.39936
+    },
+    "confidence": 0.9624
+   }
+  ]
+ }
+}
