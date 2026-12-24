@@ -48,13 +48,13 @@ object Vocabulary {
 
     val analytes = listOf(
         // Hémogramme
-        Analyte("789-8", "Hématies", "T/L", aliases = listOf("Globules rouges", "Érythrocytes")),
-        Analyte("718-7", "Hémoglobine", "g/dL", listOf("g/dL", "g/L")),
+        Analyte("789-8", "Hématies", "T/L", aliases = listOf("Globules rouges", "Érythrocytes", "GR")),
+        Analyte("718-7", "Hémoglobine", "g/dL", listOf("g/dL", "g/L"), aliases = listOf("Hb")),
         Analyte("4544-3", "Hématocrite", "%"),
         Analyte("787-2", "VGM", "fL", aliases = listOf("Volume globulaire moyen")),
         Analyte("785-6", "TCMH", "pg", aliases = listOf("Teneur corpusculaire moyenne en hémoglobine")),
         Analyte("786-4", "CCMH", "g/dL", listOf("g/dL", "g/L"), aliases = listOf("Concentration corpusculaire moyenne en hémoglobine")),
-        Analyte("6690-2", "Leucocytes", "G/L", aliases = listOf("Globules blancs")),
+        Analyte("6690-2", "Leucocytes", "G/L", aliases = listOf("Globules blancs", "GB")),
         Analyte("751-8", "Polynucléaires neutrophiles", "G/L", aliases = listOf("Neutrophiles")),
         Analyte("731-0", "Lymphocytes", "G/L"),
         Analyte("742-7", "Monocytes", "G/L"),
@@ -63,7 +63,7 @@ object Vocabulary {
         Analyte("777-3", "Plaquettes", "G/L", aliases = listOf("Thrombocytes")),
         Analyte("4537-7", "Vitesse de sédimentation", "mm/h", aliases = listOf("VS")),
         // Glucides
-        Analyte("1558-6", "Glycémie à jeun", "g/L", listOf("g/L", "mg/dL"), aliases = listOf("Glycémie", "Glucose")),
+        Analyte("1558-6", "Glycémie à jeun", "g/L", listOf("g/L", "mg/dL"), aliases = listOf("Glycémie", "Glucose", "Glucose à jeun")),
         Analyte("4548-4", "Hémoglobine glyquée (HbA1c)", "%", aliases = listOf("HbA1c", "Hémoglobine glyquée")),
         // Lipides
         Analyte("2093-3", "Cholestérol total", "g/L", listOf("g/L", "mg/dL")),
@@ -92,7 +92,7 @@ object Vocabulary {
         Analyte("2157-6", "CPK", "UI/L", aliases = listOf("Créatine kinase", "CK")),
         Analyte("3040-3", "Lipase", "UI/L"),
         // Inflammation, fer, vitamines
-        Analyte("1988-5", "CRP", "mg/L", aliases = listOf("Protéine C réactive")),
+        Analyte("1988-5", "CRP", "mg/L", aliases = listOf("Protéine C réactive", "C.R.P.")),
         Analyte("2276-4", "Ferritine", "µg/L", listOf("µg/L", "ng/mL")),
         Analyte("14798-3", "Fer sérique", "µmol/L", aliases = listOf("Fer", "Sidérémie")),
         Analyte("2502-3", "Coefficient de saturation de la transferrine", "%", aliases = listOf("CST", "Saturation de la transferrine")),
@@ -100,7 +100,7 @@ object Vocabulary {
         Analyte("2132-9", "Vitamine B12", "pg/mL", listOf("pg/mL", "ng/L"), aliases = listOf("Cobalamine")),
         Analyte("2284-8", "Folates", "ng/mL", listOf("ng/mL", "µg/L"), aliases = listOf("Vitamine B9", "Acide folique")),
         // Hormones, marqueurs, coagulation
-        Analyte("3016-3", "TSH", "mUI/L", aliases = listOf("TSH us", "Thyréostimuline")),
+        Analyte("3016-3", "TSH", "mUI/L", aliases = listOf("TSH us", "Thyréostimuline", "T.S.H.", "TSH ultrasensible")),
         Analyte("14920-3", "T4 libre", "pmol/L", aliases = listOf("T4L", "Thyroxine libre")),
         Analyte("2857-1", "PSA total", "ng/mL", listOf("ng/mL", "µg/L"), aliases = listOf("PSA")),
         Analyte("33762-6", "NT-proBNP", "pg/mL", listOf("pg/mL", "ng/L")),

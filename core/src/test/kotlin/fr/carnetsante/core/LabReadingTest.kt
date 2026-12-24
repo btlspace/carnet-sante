@@ -1,0 +1,68 @@
+package fr.carnetsante.core
+
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.Test
+
+class LabReadingTest {
+    private var y = 0.20
+    private fun row(vararg cells: Pair<Double, String>, conf: Double = 0.99): ReadRow { y += 0.03
+        return ReadRow(1, cells.map { (x, t) -> ReadLine(1, t, Box(x, y, x + 0.10, y + 0.012), conf) }) }
+    private fun one(vararg cells: Pair<Double, String>, conf: Double = 0.99) = LabReading.read(listOf(row(*cells, conf = conf)))
+
+    @Test fun aPlainRow() {
+        val r = one(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL", 0.72 to "13,0 - 17,0").results.single()
+        assertEquals(ResultInput("Hémoglobine", "13,8", "g/dL", low = "13,0", high = "17,0", code = "718-7"), r.value)
+        assertFalse(r.evidence.doubt); assertEquals("Hémoglobine 13,8 g/dL 13,0 - 17,0", r.evidence.quote)
+    }
+    @Test fun oneCellRowAndDotDecimal() {
+        val r = one(0.08 to "Hémoglobine 13.8 g/dL (13,0-17,0)").results.single().value
+        assertEquals("13,8", r.value); assertEquals("13,0", r.low); assertEquals("17,0", r.high)
+    }
+    @Test fun aliasesAndComparators() {
+        assertEquals("Hématies", one(0.08 to "Globules rouges", 0.45 to "4,85", 0.58 to "T/L").results.single().value.name)
+        val r = one(0.08 to "CRP", 0.45 to "<0,5", 0.58 to "mg/L", 0.72 to "< 5").results.single().value
+        assertEquals("<", r.comparator); assertEquals("0,5", r.value); assertEquals("", r.low); assertEquals("5", r.high)
+    }
+    @Test fun previousResultsColumnIsNeverRead() {   // Review Focus 1
+        val head = row(0.08 to "Analyse", 0.45 to "Résultat", 0.72 to "Valeurs de référence", 0.86 to "Antériorités")
+        val r = LabReading.read(listOf(head, row(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL", 0.72 to "13,0 - 17,0", 0.86 to "12,9"))).results.single().value
+        assertEquals("13,8", r.value); assertEquals("17,0", r.high)
+        val bare = one(0.08 to "Ferritine", 0.45 to "38", 0.58 to "µg/L", 0.72 to "12,9 le 03/05/2026").results.single().value
+        assertEquals("", bare.low); assertEquals("", bare.high)
+    }
+    @Test fun twoAnalytesOnARowNeverSwapValues() {   // Review Focus 3
+        val r = one(0.05 to "Hémoglobine", 0.22 to "13,8", 0.30 to "g/dL", 0.52 to "Hématocrite", 0.70 to "41", 0.78 to "%").results.map { it.value.name to it.value.value }
+        assertEquals(listOf("Hémoglobine" to "13,8", "Hématocrite" to "41"), r)
+    }
+    @Test fun doubtRules() {
+        assertTrue(one(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL", conf = 0.80).results.single().evidence.doubt)          // confiance
+        assertTrue(one(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "mmol/L").results.single().evidence.doubt)                    // unité inattendue
+        assertTrue(one(0.08 to "Hémoglobine", 0.45 to "13,8").results.single().evidence.doubt)                                      // unité absente
+        assertTrue(one(0.08 to "Hémoglobine", 0.45 to "1380", 0.58 to "g/dL", 0.72 to "13,0 - 17,0").results.single().evidence.doubt) // implausible
+    }
+    @Test fun unknownAndValuelessRowsAreKeptAside() {
+        val read = LabReading.read(listOf(row(0.08 to "Analyse inconnue XYZ", 0.45 to "12", 0.58 to "UI/L"), row(0.08 to "Hémoglobine"), row(0.08 to "Biologiste responsable : Dr Fictif")))
+        assertTrue(read.results.isEmpty()); assertEquals(2, read.unread.size)
+    }
+    @Test fun qualitativeValue() {
+        val r = one(0.08 to "CRP", 0.45 to "Négatif").results.single().value
+        assertEquals(ResultKind.QUALITATIVE, r.kind); assertEquals("Négatif", r.value)
+    }
+    @Test fun valueIsAlwaysTextFromTheRow() {
+        val r = one(0.08 to "Plaquettes", 0.45 to "1 250", 0.58 to "G/L").results.single()
+        assertEquals("1250", r.value.value); assertTrue(r.evidence.quote.contains("1 250"))
+    }
+    @Test fun shortAliasesAreWholeWords() {
+        assertEquals("Hémoglobine", one(0.08 to "Hb", 0.45 to "13,8", 0.58 to "g/dL").results.single().value.name)
+        assertEquals("Hémoglobine glyquée (HbA1c)", one(0.08 to "HbA1c", 0.45 to "5,6", 0.58 to "%").results.single().value.name)
+        assertEquals("CRP", one(0.08 to "C.R.P.", 0.45 to "3", 0.58 to "mg/L").results.single().value.name)
+        assertEquals("TSH", one(0.08 to "TSH ultrasensible", 0.45 to "1,9", 0.58 to "mUI/L").results.single().value.name)
+        assertEquals(1, one(0.08 to "GBX", 0.45 to "6,2", 0.58 to "G/L").unread.size)   // « GB » n'est pas un préfixe
+    }
+    @Test fun aHalfRowWithoutValueDropsTheWholeRow() {   // deux résultats justes, ou rien
+        val read = one(0.05 to "Hémoglobine", 0.52 to "Hématocrite", 0.70 to "41", 0.78 to "%")
+        assertTrue(read.results.isEmpty()); assertEquals(1, read.unread.size)
+    }
+}
