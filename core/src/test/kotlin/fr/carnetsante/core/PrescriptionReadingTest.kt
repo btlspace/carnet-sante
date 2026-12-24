@@ -182,4 +182,18 @@ class PrescriptionReadingTest {
         val dose = PrescriptionReading.read(rows(*head, "Doliprane 1 comprimé matin et soir"), emptyList()).lines.single()
         assertEquals("1 comprimé", dose.value.dose); assertFalse(dose.evidence.doubt)
     }
+
+    // Correctif de revue : un dosage en concentration garde son dénominateur.
+    @Test fun aConcentrationKeepsItsDenominator() {
+        val l = PrescriptionReading.read(rows(*head, "Amoxicilline 100 mg/mL : 5 mL matin et soir"), emptyList()).lines.single()
+        assertEquals(PrescriptionLine("Amoxicilline 100 mg/mL", "5 mL", "Matin et soir"), l.value); assertFalse(l.evidence.doubt)
+        assertEquals("Amoxicilline 1 g/L", PrescriptionReading.read(rows(*head, "Amoxicilline 1 g/L : 5 mL matin et soir"), emptyList()).lines.single().value.medication)
+        // Un dénominateur non lu après le dosage : la ligne est « à vérifier ».
+        assertTrue(PrescriptionReading.read(rows(*head, "Doliprane 1000 mg/dose : 1 cp le soir"), emptyList()).lines.single().evidence.doubt)
+    }
+    // Correctif de revue : « contrôle à 3 mois » n'est pas la durée du traitement.
+    @Test fun aFollowUpIsNotTheTreatmentDuration() {
+        val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg 1 cp le soir, contrôle à 3 mois"), emptyList()).lines.single()
+        assertEquals("", l.value.duration); assertTrue(l.value.instructions.contains("contrôle à 3 mois"))
+    }
 }

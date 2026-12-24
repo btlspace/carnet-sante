@@ -14,13 +14,16 @@ object PrescriptionReading {
     private val bullet = Regex("^\\s*(?:[-•*–]\\s*|\\d{1,2}[).\\/]\\s*(?=\\p{L}))")
     /**
      * Dosage : « 1000 mg », « 1 000 mg » (espace, espace insécable ou fine insécable entre les milliers), « 75 µg » (ou « 75 ug »),
-     * « 500 mg/5 mL ». Le nombre est gardé tel que lu, l'unité est écrite d'une seule façon.
+     * « 500 mg/5 mL », et les concentrations « 100 mg/mL », « 1 g/L », « 100 000 UI/mL ». Le nombre est gardé tel que lu,
+     * l'unité est écrite d'une seule façon.
      */
     private val strength = Regex(
-        "(?<![\\p{L}\\d.,])(\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?![.,]?\\d)|\\d+(?:[.,]\\d+)?)[\\s\\u00A0\\u202F]?(mg|g|[µμu]g|mcg|ml|ui|%)(?:\\s?/\\s?(\\d+(?:[.,]\\d+)?)\\s?(ml))?(?![\\p{L}\\d])",
+        "(?<![\\p{L}\\d.,])(\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?![.,]?\\d)|\\d+(?:[.,]\\d+)?)[\\s\\u00A0\\u202F]?(mg|g|[µμu]g|mcg|ml|ui|%)(?:\\s?/\\s?(?:(\\d+(?:[.,]\\d+)?)\\s?)?(ml|l))?(?![\\p{L}\\d])",
         RegexOption.IGNORE_CASE,
     )
-    private val units = mapOf("mg" to "mg", "g" to "g", "µg" to "µg", "μg" to "µg", "ug" to "µg", "mcg" to "mcg", "ml" to "mL", "ui" to "UI", "%" to "%")
+    /** Barre juste après un dosage, sans dénominateur lu (« 1000 mg/dose ») : le dosage a pu être mal lu. */
+    private val unreadPer = Regex("^\\s?/")
+    private val units = mapOf("mg" to "mg", "g" to "g", "µg" to "µg", "μg" to "µg", "ug" to "µg", "mcg" to "mcg", "ml" to "mL", "ui" to "UI", "%" to "%", "l" to "L")
     /** Forme galénique ou « : » après le nom et le dosage : ni nom, ni posologie. */
     private val form = Regex(
         "^\\s*(?::|(?:cpr?|comprim[ée]s?|g[ée]l(?:ules?)?|sachets?|s[ée]c(?:able)?|pellicul[ée]e?s?|lp|sol\\.?\\s?buv|bo[iî]tes?\\s+de\\s+\\d+)\\.?(?![\\p{L}\\d]))",
@@ -150,14 +153,16 @@ object PrescriptionReading {
             val after = stripForms(rest)
             val dose = strength.find(after)?.takeIf { it.range.first == 0 }
             var name = match.name
+            var unreadPerAfter = false
             if (dose != null) {
                 val read = strengthOf(dose)
                 if (!squash(name).contains(squash(read))) name = "$name $read"
                 rest = after.substring(dose.range.last + 1)
+                unreadPerAfter = unreadPer.containsMatchIn(rest)
             }
             // Un chiffre après le nom, ni dosage ni début d'une dose lue (« LEVOTHYROX : 75 pig ») : le dosage a pu être mal lu.
             val unreadStrength = dose == null && after.firstOrNull()?.isDigit() == true && PosologyReading.parse(after).dose.isEmpty()
-            return Start(name, stripForms(rest), !match.exact || unreadStrength)
+            return Start(name, stripForms(rest), !match.exact || unreadStrength || unreadPerAfter)
         }
         if (!unknownAllowed) return null
         // Médicament inconnu : 1 à 3 mots, le premier commence par une lettre et en compte au moins 4, aucun mot de
@@ -184,7 +189,7 @@ object PrescriptionReading {
     private fun strengthOf(m: MatchResult): String {
         val (n, unit, per, perUnit) = m.destructured
         val main = "$n ${units.getValue(unit.lowercase())}"
-        return if (per.isEmpty()) main else "$main/$per ${units.getValue(perUnit.lowercase())}"
+        return when { perUnit.isEmpty() -> main; per.isEmpty() -> "$main/${units.getValue(perUnit.lowercase())}"; else -> "$main/$per ${units.getValue(perUnit.lowercase())}" }
     }
 
     /** Pour comparer un dosage au nom du répertoire : sans espace, sans casse, µ et mc confondus. */
