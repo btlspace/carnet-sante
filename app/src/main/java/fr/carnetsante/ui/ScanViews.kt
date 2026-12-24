@@ -1,6 +1,5 @@
 package fr.carnetsante.ui
 
-import android.graphics.Bitmap
 import androidx.camera.core.ImageCapture
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -43,6 +42,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.Scan
+import fr.carnetsante.ScanFlow
+import fr.carnetsante.wipeShot
 import fr.carnetsante.UiState
 import fr.carnetsante.core.Category
 import fr.carnetsante.core.ScanPdf
@@ -126,7 +127,7 @@ private const val PAGE_LONG_SIDE = 2000
                         .border(2.dp, Color.White, RoundedCornerShape(10.dp)))
                     Text(
                         when {
-                            full -> "10 pages au plus."
+                            full -> ScanFlow.TOO_MANY_PAGES
                             failed -> "La photo n’a pas pu être prise. Réessayez."
                             else -> "Placez la page entière dans le cadre, bien à plat et sans ombre."
                         },
@@ -153,7 +154,7 @@ private const val PAGE_LONG_SIDE = 2000
                             when {
                                 bitmap == null -> failed = true
                                 open[0] && latest < ScanPdf.MAX_PAGES -> vm.addScanShot(bitmap)
-                                else -> wipe(bitmap)
+                                else -> wipeShot(bitmap)
                             }
                         }
                     },
@@ -170,12 +171,6 @@ private const val PAGE_LONG_SIDE = 2000
             }
         }
     }
-}
-
-private fun wipe(bitmap: Bitmap) {
-    if (bitmap.isRecycled) return
-    if (bitmap.isMutable) bitmap.eraseColor(android.graphics.Color.WHITE)
-    bitmap.recycle()
 }
 
 /**

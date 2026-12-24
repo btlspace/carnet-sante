@@ -64,6 +64,14 @@ object ScanFlow {
         kind == ReadKind.LAB || kind == ReadKind.PRESCRIPTION -> ReadOutcome.READ
         else -> ReadOutcome.UNREADABLE
     }
+    /** Said when more pages are given than a scan takes (the camera, the photos chosen). */
+    val TOO_MANY_PAGES = "${ScanPdf.MAX_PAGES} pages au plus."
+}
+/** Wipes and frees a page photographed, unless it is already freed: the view model and the camera share it. */
+internal fun wipeShot(bitmap: android.graphics.Bitmap) {
+    if (bitmap.isRecycled) return
+    if (bitmap.isMutable) bitmap.eraseColor(android.graphics.Color.WHITE)
+    bitmap.recycle()
 }
 /**
  * What a form saves besides its fields: PDFs to attach, and the dossiers of the entry. [dossierIds] null keeps the entry's
@@ -1173,6 +1181,13 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     private var readingPhotos = false
     @Volatile private var readingPages = 0
     @Volatile private var readingRun = 0
+    /**
+     * The PDF of photos being made before a reading ([preparingCamera]: the camera whose pages it is made of, null for photos
+     * of the phone). A stop or a close cancels it; [cameraKept] says that the camera came back with its pages, not to free.
+     */
+    private var preparing: Job? = null
+    private var preparingCamera: Scan.Camera? = null
+    private var cameraKept = false
     /** « Scanner un document » (feuille « Ajouter »), for the selected profile; refused in the demo, like any import. */
     fun openScan() {
         if (ui.value.demo) { message(DemoLimits.IMPORT); return }
@@ -1182,6 +1197,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun closeScan() {
         val scan = ui.value.scan ?: return
         if (scan is Scan.Reading) return
+        // Photos of the phone being made into a PDF: nothing is read, the photos stay in the gallery.
+        preparing?.cancel()
         mutableUi.update { it.copy(scan = null) }
         if (scan is Scan.Camera) releaseShots(scan.shots)
         openQueuedInput()
@@ -1191,7 +1208,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** A page photographed in the app, kept in memory until « Terminer »: ten at most. */
     fun addScanShot(bitmap: android.graphics.Bitmap) {
         val scan = ui.value.scan as? Scan.Camera ?: return
-        if (scan.shots.size >= ScanPdf.MAX_PAGES) { message(SCAN_MAX_PAGES); return }
+        if (scan.shots.size >= ScanPdf.MAX_PAGES) { message(ScanFlow.TOO_MANY_PAGES); return }
         mutableUi.update { it.copy(scan = scan.copy(shots = scan.shots + bitmap)) }
     }
     /** « Terminer »: the pages photographed become one PDF, one photo per page, which is then read. */
@@ -1200,21 +1217,25 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         if (scan.shots.isEmpty()) return
         val expected = epoch
         runTask("Préparation du PDF…") {
+            val job = currentCoroutineContext()[Job]
+            preparing = job; preparingCamera = scan; cameraKept = false
             // The camera screen gives way first, so that it no longer draws the pages while they are freed.
             mutableUi.update { it.copy(scan = Scan.Reading(scan.profileId, 1, scan.shots.size)) }
             val photos = ArrayList<CardPdf.Photo>()
             var built: ByteArray? = null
             try {
-                withContext(Dispatchers.Default) { scan.shots.forEach { photos += Documents.jpeg(it, card = false) } }
+                withContext(Dispatchers.Default) { scan.shots.forEach { ensureActive(); photos += Documents.jpeg(it, card = false) } }
                 withContext(Dispatchers.Default) { built = ScanPdf.build(photos) }
                 val pdf = checkNotNull(built)
                 // The reading owns the PDF from here: it wipes it, or hands it to « Classer le document ».
                 built = null
+                preparing = null; preparingCamera = null
                 startRead(PendingPdf(SCAN_PHOTO, pdf, scan.profileId), photos = true)
                 releaseShots(scan.shots)
             } catch (e: CancellationException) {
-                // The lock let the PDF go: the pages photographed go too.
-                releaseShots(scan.shots); throw e
+                // A stop brought the camera back with its pages (stopPreparing); a lock let the PDF go, and the pages go too.
+                if (!cameraKept) releaseShots(scan.shots)
+                throw e
             } catch (e: Exception) {
                 // Nothing was made: the camera comes back with its pages, to try again.
                 if (expected == epoch) mutableUi.update { it.copy(scan = scan) }
@@ -1222,35 +1243,58 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: OutOfMemoryError) {
                 if (expected == epoch) mutableUi.update { it.copy(scan = scan) }
                 throw e
-            } finally { photos.forEach { it.jpeg.fill(0) }; built?.fill(0) }
+            } finally {
+                if (preparing === job) { preparing = null; preparingCamera = null }
+                cameraKept = false
+                photos.forEach { it.jpeg.fill(0) }; built?.fill(0)
+            }
         }
     }
     /** « Choisir des photos »: one to ten photos of the phone, made into one PDF (one photo per page), then read. */
     fun scanPhotos(uris: List<Uri>) {
         if (uris.isEmpty()) return
         if (ui.value.demo) { message(DemoLimits.IMPORT); return }
-        if (uris.size > ScanPdf.MAX_PAGES) { message(SCAN_MAX_PAGES); return }
+        if (uris.size > ScanPdf.MAX_PAGES) { message(ScanFlow.TOO_MANY_PAGES); return }
         val profile = ui.value.scan?.profileId ?: ui.value.selectedProfile
         runTask("Préparation du PDF…") {
             require(ui.value.snapshot.profiles.any { it.id == profile }) { "Créez ou sélectionnez un profil, puis importez le PDF." }
+            val job = currentCoroutineContext()[Job]
+            // Closing the scan meanwhile (closeScan) cancels this PDF: the photos stay in the gallery, nothing is read.
+            preparing = job; preparingCamera = null
             val photos = ArrayList<CardPdf.Photo>()
             var built: ByteArray? = null
             try {
-                withContext(Dispatchers.IO) { uris.forEach { photos += Documents.photo(context, it) } }
-                // Kept outside the block, so that a PDF built just before a lock is wiped (finally).
+                withContext(Dispatchers.IO) { uris.forEach { ensureActive(); photos += Documents.photo(context, it) } }
+                // Kept outside the block, so that a PDF built just before a lock or a close is wiped (finally).
                 withContext(Dispatchers.Default) { built = ScanPdf.build(photos) }
                 val pdf = checkNotNull(built)
                 // The reading owns the PDF from here.
                 built = null
+                preparing = null
                 startRead(PendingPdf(SCAN_PHOTO, pdf, profile), photos = true)
-            } finally { photos.forEach { it.jpeg.fill(0) }; built?.fill(0) }
+            } finally {
+                if (preparing === job) preparing = null
+                photos.forEach { it.jpeg.fill(0) }; built?.fill(0)
+            }
         }
     }
     /** « Arrêter et classer à la main »: the reading is let go at once and the document goes to « Classer le document ». */
     fun stopReading() {
-        val pdf = readingPdf ?: return
+        val pdf = readingPdf ?: return stopPreparing()
         readingRun++; readingJob?.cancel(); readingJob = null; readingPdf = null
         finishRead(ReadResult(pdf, readingPages, readingPhotos, null, ReadOutcome.STOPPED))
+    }
+    /**
+     * A stop while the PDF of the pages photographed is still being made: it is cancelled (its bytes wiped as it ends) and
+     * the camera comes back at once with its pages, kept, to finish again or to cancel.
+     */
+    private fun stopPreparing() {
+        val camera = preparingCamera ?: return
+        val job = preparing ?: return
+        if (ui.value.scan !is Scan.Reading) return
+        preparingCamera = null; cameraKept = true
+        job.cancel()
+        mutableUi.update { it.copy(scan = camera) }
     }
     /** The form or the page of the document read is closed: its bytes are wiped, unless the open form still holds them. */
     fun closeRead() {
@@ -1352,12 +1396,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
      */
     private fun releaseShots(shots: List<android.graphics.Bitmap>) {
         if (shots.isEmpty()) return
-        viewModelScope.launch(NonCancellable) { delay(SHOT_RELEASE_MS); shots.forEach(::wipeShot) }
-    }
-    private fun wipeShot(bitmap: android.graphics.Bitmap) {
-        if (bitmap.isRecycled) return
-        if (bitmap.isMutable) bitmap.eraseColor(android.graphics.Color.WHITE)
-        bitmap.recycle()
+        // A PDF still being made of them (stopped, not ended yet) reads them until it ends: they are freed after it.
+        val making = preparing
+        viewModelScope.launch(NonCancellable) { making?.join(); delay(SHOT_RELEASE_MS); shots.forEach(::wipeShot) }
     }
     /**
      * The text of a scanned QR code: a SMART Health Card or plain FHIR goes to the usual import preview, with the card
@@ -2347,7 +2388,6 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         const val VAULT_CHECK_PROBLEMS = "vault_check_problems"
         const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées."
         const val TOO_LARGE = "Mémoire insuffisante : ce fichier est trop volumineux pour ce téléphone."
-        const val SCAN_MAX_PAGES = "10 pages au plus."
         /** The name of a PDF made of photos, until it is classified. */
         const val SCAN_PHOTO = "Photo"
         /** How long after the camera screen closes its pages are freed (a few frames). */

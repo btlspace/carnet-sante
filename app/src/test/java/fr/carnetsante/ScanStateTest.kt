@@ -26,4 +26,6 @@ class ScanStateTest {
     }
 
     @Test fun aFileReceivedWithNothingOpenOpens() = assertTrue(ScanFlow.opensNow(reading = false, scanning = false, read = false, classifying = false))
+
+    @Test fun tooManyPagesSaysTheLimit() = assertEquals("10 pages au plus.", ScanFlow.TOO_MANY_PAGES)
 }
