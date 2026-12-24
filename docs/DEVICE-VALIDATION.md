@@ -64,6 +64,7 @@ Cases à cocher après exécution sur appareil ; les tests instrumentés `target
 - [ ] La carte disparaît après une sauvegarde enregistrée ; la date de la dernière sauvegarde figure dans Réglages.
 - [ ] Le sélecteur de fichier est annulé : la carte reste affichée et la date ne change pas.
 - [ ] Sauvegarde puis restauration (installation neuve) d'un carnet contenant plusieurs PDF : tous s'ouvrent, aucune perte.
+- [ ] Restauration d'un `.csbk` sur un téléphone aux réglages différents : thème, verrouillage, captures d'écran, unités, relance des prises et rappels de rendez-vous reprennent ceux de la sauvegarde.
 - [ ] Restauration d'un `.csbk` fait avec une version précédente de l'application (format `CSBK0001`) : le carnet est restauré à l'identique.
 - [ ] Verrouiller l'application (délai « Immédiatement », autre appli au premier plan) pendant la copie d'une sauvegarde ou d'une restauration : aucun plantage, aucun carnet à moitié restauré, copie reprise ou refus clair.
 

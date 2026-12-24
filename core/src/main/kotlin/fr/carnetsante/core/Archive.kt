@@ -106,6 +106,16 @@ data class RestoredArchive(val snapshot: Snapshot, val documents: Map<String, By
  */
 @Serializable data class MissingDocument(val name: String, val place: String = "")
 /**
+ * The settings of the app carried by a full backup, kept outside the vault on the phone: theme, automatic lock, screenshots,
+ * units, the follow-up of a dose and the appointment reminders (rule 54). A missing value (an older backup, or a value this
+ * version does not know) leaves the phone's own setting as it is. Values are names, not health data.
+ */
+@Serializable data class AppSettings(
+    val theme: String? = null, val lockDelaySeconds: Int? = null, val allowScreenshots: Boolean? = null,
+    val glucoseUnit: String? = null, val pressureUnit: String? = null,
+    val followUp: Boolean? = null, val appointmentEve: Boolean? = null, val appointmentBefore: Boolean? = null, val appointmentDetails: Boolean? = null,
+)
+/**
  * Encrypted backups (.csbk).
  *
  * CSBK0002, written and read as a stream so that neither side holds the whole archive in memory:
@@ -113,7 +123,8 @@ data class RestoredArchive(val snapshot: Snapshot, val documents: Map<String, By
  * - then frames: the length of the sealed frame on 4 big-endian bytes, then `Crypto.encrypt(key, plain, "CSBK0002:<salt in hex>:<index>:<last>")`,
  *   `index` in decimal from 0, `last` = 1 for the final frame and 0 otherwise. A frame holds at most [FRAME] plaintext bytes (the final one may be empty),
  *   so a sealed frame is 28 to [FRAME] + 28 bytes long. The final frame must be followed by the end of the file: dropping, reordering or appending frames fails;
- * - the plaintext of all frames, end to end, is a ZIP: `snapshot.json` first, then `documents/<id>.pdf` in the order of `snapshot.documents`, and nothing else.
+ * - the plaintext of all frames, end to end, is a ZIP: `snapshot.json` first (the snapshot, with `missingDocuments` and `appSettings`
+ *   ([AppSettings]) beside its fields when there are any), then `documents/<id>.pdf` in the order of `snapshot.documents`, and nothing else.
  *
  * CSBK0001 (read only): the header, a salt, then the whole ZIP sealed in one block with the context `CSBK0001:<salt in hex>`.
  */
@@ -128,21 +139,23 @@ object Archives {
     internal const val MAX_SNAPSHOT = 64 * 1024 * 1024
     private const val MAX_PDF = 25 * 1024 * 1024
     /** Writes a CSBK0002 backup to [out] (not closed). [document] returns the clear bytes of one document; they are wiped after use. */
-    fun backup(snapshot: Snapshot, document: (Document) -> ByteArray, password: CharArray, out: OutputStream, skip: Set<String> = emptySet()) =
-        backup(snapshot, document, password, out, MAX_SNAPSHOT, skip)
+    fun backup(snapshot: Snapshot, document: (Document) -> ByteArray, password: CharArray, out: OutputStream, skip: Set<String> = emptySet(), settings: AppSettings? = null) =
+        backup(snapshot, document, password, out, MAX_SNAPSHOT, skip, settings)
     /**
      * [maxManifest] is [MAX_SNAPSHOT] outside tests: a manifest the restore would refuse is refused here, before anything is written.
      * The documents of [skip] (« Sauvegarder sans ce document », review B9) are left out with the references to them, and named
-     * in the manifest under `missingDocuments` ([MissingDocument]); an older app ignores that key.
+     * in the manifest under `missingDocuments` ([MissingDocument]); the app's [settings] under `appSettings`. An older app ignores both keys.
      */
-    internal fun backup(snapshot: Snapshot, document: (Document) -> ByteArray, password: CharArray, out: OutputStream, maxManifest: Int, skip: Set<String> = emptySet()) {
+    internal fun backup(snapshot: Snapshot, document: (Document) -> ByteArray, password: CharArray, out: OutputStream, maxManifest: Int, skip: Set<String> = emptySet(),
+                        settings: AppSettings? = null) {
         require(password.size >= 12) { "Utilisez une phrase secrète d'au moins 12 caractères." }
         snapshot.validate()
         val missing = snapshot.documents.filter { it.id in skip }.map { MissingDocument(it.name, BackupDocumentError.place(snapshot, it)) }
         @Suppress("NAME_SHADOWING") val snapshot = withoutDocuments(snapshot, skip)
         require(snapshot.documents.sumOf { it.size } <= MAX_DOCUMENTS) { "Sauvegarde limitée à 4 Gio de pièces jointes." }
-        val manifest = (if (missing.isEmpty()) json.encodeToString(snapshot)
-            else JsonObject(json.encodeToJsonElement(snapshot).jsonObject + (MISSING_KEY to json.encodeToJsonElement(missing))).toString()).toByteArray()
+        val extras = listOfNotNull(if (missing.isEmpty()) null else MISSING_KEY to json.encodeToJsonElement(missing), settings?.let { SETTINGS_KEY to json.encodeToJsonElement(it) })
+        val manifest = (if (extras.isEmpty()) json.encodeToString(snapshot)
+            else JsonObject(json.encodeToJsonElement(snapshot).jsonObject + extras).toString()).toByteArray()
         if (manifest.size > maxManifest) { manifest.fill(0); throw IllegalArgumentException("Sauvegarde impossible : le carnet dépasse 64 Mo hors pièces jointes.") }
         val frames = try { FrameOutputStream(out, password) } catch (e: Throwable) { manifest.fill(0); throw e }
         val zip = ZipOutputStream(frames)
@@ -164,6 +177,8 @@ object Archives {
     }
     /** The key of the manifest that names the documents a backup left out ([MissingDocument]). */
     private const val MISSING_KEY = "missingDocuments"
+    /** The key of the manifest that carries the app's settings ([AppSettings]). */
+    private const val SETTINGS_KEY = "appSettings"
 
     /**
      * [snapshot] without the documents of [ids] and every reference to them: the attachments of its records, with the content or
@@ -185,12 +200,14 @@ object Archives {
     /**
      * Reads CSBK0002 or CSBK0001. [onDocument] receives each verified document once; the caller owns and wipes the bytes.
      * [onMissing] receives the documents the backup left out (review B9), before any document; never called when there are none.
+     * [onSettings] receives the app's settings the backup carries, before any document; never called for a backup without them.
      */
-    fun restore(input: InputStream, password: CharArray, onMissing: (List<MissingDocument>) -> Unit = {}, onDocument: (Document, ByteArray) -> Unit): Snapshot {
+    fun restore(input: InputStream, password: CharArray, onMissing: (List<MissingDocument>) -> Unit = {}, onSettings: (AppSettings) -> Unit = {},
+                onDocument: (Document, ByteArray) -> Unit): Snapshot {
         val head = ByteArray(8)
         require(readFully(input, head) == 8) { "Sauvegarde invalide ou version incompatible." }
         return when {
-            head.contentEquals(streamMagic) -> restoreFrames(input, password, onMissing, onDocument)
+            head.contentEquals(streamMagic) -> restoreFrames(input, password, onMissing, onSettings, onDocument)
             head.contentEquals(magic) -> {
                 val rest = readCapped(input, MAX_ARCHIVE + 44)
                 require(rest != null) { "Sauvegarde invalide ou version incompatible." }
@@ -203,7 +220,8 @@ object Archives {
             else -> throw IllegalArgumentException("Sauvegarde invalide ou version incompatible.")
         }
     }
-    private fun restoreFrames(input: InputStream, password: CharArray, onMissing: (List<MissingDocument>) -> Unit, onDocument: (Document, ByteArray) -> Unit): Snapshot {
+    private fun restoreFrames(input: InputStream, password: CharArray, onMissing: (List<MissingDocument>) -> Unit, onSettings: (AppSettings) -> Unit,
+                              onDocument: (Document, ByteArray) -> Unit): Snapshot {
         val salt = ByteArray(16)
         require(readFully(input, salt) == 16) { "Sauvegarde invalide ou version incompatible." }
         val key = Crypto.passwordKey(password, salt)
@@ -214,12 +232,16 @@ object Archives {
                 require(first != null && !first.isDirectory && first.name == "snapshot.json") { "Archive invalide." }
                 val manifest = readCapped(zip, MAX_SNAPSHOT) ?: throw IllegalArgumentException("Sauvegarde invalide : manifeste trop volumineux.")
                 var missing = emptyList<MissingDocument>()
+                var settings: AppSettings? = null
                 val snapshot = try {
                     val text = manifest.decodeToString()
-                    missing = missingDocuments(text)
+                    val trace = trace(text)
+                    missing = trace.missingDocuments
+                    settings = trace.appSettings
                     decodeSnapshot(text).let(Prescriptions::wholeTitles).validate()
                 } finally { manifest.fill(0) }
                 if (missing.isNotEmpty()) onMissing(missing)
+                settings?.let(onSettings)
                 require(snapshot.documents.sumOf { it.size } <= MAX_DOCUMENTS) { "Sauvegarde limitée à 4 Gio de pièces jointes." }
                 val pending = snapshot.documents.associateByTo(LinkedHashMap()) { "documents/${it.id}.pdf" }
                 while (true) {
@@ -268,13 +290,21 @@ object Archives {
     const val NEWER_VERSION = "Cette sauvegarde contient des données que cette version de Carnet santé ne sait pas lire. Mettez l'application à jour, puis restaurez-la."
     /** The snapshot of a backup; unknown fields are skipped ([json]), an unknown value fails with [NEWER_VERSION] instead of a technical message. */
     /** Only the trace of a manifest: decoded without building the tree of the whole snapshot (up to 64 Mo, review B11). */
-    @Serializable private class Trace(val missingDocuments: List<MissingDocument> = emptyList())
+    @Serializable private class Trace(val missingDocuments: List<MissingDocument> = emptyList(), val appSettings: AppSettings? = null)
 
-    /** The documents a manifest names as left out (empty when none, or when the list cannot be read: it is only a notice). */
-    private fun missingDocuments(text: String): List<MissingDocument> {
-        if (!text.contains(MISSING_KEY)) return emptyList()
-        return runCatching { json.decodeFromString<Trace>(text).missingDocuments }.getOrDefault(emptyList())
+    /**
+     * What a manifest carries beside the snapshot, read in one pass: the documents named as left out and the app's settings.
+     * Empty and null when absent or unreadable: they are only a notice and a convenience.
+     */
+    private fun trace(text: String): Trace {
+        if (!text.contains(MISSING_KEY) && !text.contains(SETTINGS_KEY)) return Trace()
+        // One part unreadable does not lose the other: read apart only then.
+        return runCatching { json.decodeFromString<Trace>(text) }.getOrNull() ?: Trace(
+            runCatching { json.decodeFromString<MissingOnly>(text).missingDocuments }.getOrDefault(emptyList()),
+            runCatching { json.decodeFromString<SettingsOnly>(text).appSettings }.getOrNull())
     }
+    @Serializable private class MissingOnly(val missingDocuments: List<MissingDocument> = emptyList())
+    @Serializable private class SettingsOnly(val appSettings: AppSettings? = null)
     internal fun decodeSnapshot(text: String): Snapshot =
         try { json.decodeFromString<Snapshot>(text) } catch (e: kotlinx.serialization.SerializationException) { throw IllegalArgumentException(NEWER_VERSION, e) }
     internal fun frameContext(salt: ByteArray, index: Int, last: Boolean) = "CSBK0002:${salt.joinToString("") { "%02x".format(it) }}:$index:${if (last) 1 else 0}"

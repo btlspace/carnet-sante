@@ -18,6 +18,9 @@ class UnitSettings(context: Context) {
         MeasureUnits.pressure = PressureUnit.entries.find { it.name == prefs.getString(KEY_PRESSURE, null) } ?: MeasureUnits.defaultPressure(country)
     }
 
+    /** The units chosen in the settings, null while the phone's country decides: a backup carries only a choice. */
+    fun chosenGlucose(): GlucoseUnit? = GlucoseUnit.entries.find { it.name == prefs.getString(KEY_GLUCOSE, null) }
+    fun chosenPressure(): PressureUnit? = PressureUnit.entries.find { it.name == prefs.getString(KEY_PRESSURE, null) }
     fun set(unit: GlucoseUnit) { prefs.edit().putString(KEY_GLUCOSE, unit.name).apply(); MeasureUnits.glucose = unit }
     fun set(unit: PressureUnit) { prefs.edit().putString(KEY_PRESSURE, unit.name).apply(); MeasureUnits.pressure = unit }
 

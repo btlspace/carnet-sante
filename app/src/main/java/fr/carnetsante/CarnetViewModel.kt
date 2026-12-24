@@ -455,13 +455,18 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun setAppointmentReminders(value: AppointmentReminderSettings) {
         if (ui.value.demo || inDemo) { message(DemoLimits.REMINDERS); return }
         reminderSettings.setAppointments(value)
+        refreshAppointmentAlarms()
+    }
+
+    /** Writes the appointment schedules again with the current settings (labels added or erased) and sets their alarms again. */
+    private fun refreshAppointmentAlarms() {
         viewModelScope.launch(Dispatchers.Default) {
             withContext(NonCancellable) {
                 try {
                     appointmentWrites.withLock {
                         // Read when written, under the same lock as the vault's own writes: an older snapshot never comes last.
                         val repo = repository
-                        if (!value.details) fr.carnetsante.reminders.AppointmentAlarms.dropLabels(context)
+                        if (!reminderSettings.appointments.value.details) fr.carnetsante.reminders.AppointmentAlarms.dropLabels(context)
                         if (repo != null && !repo.demo && ui.value.unlocked) fr.carnetsante.reminders.AppointmentAlarms.replace(context, appointmentSchedules(repo.state.value))
                         fr.carnetsante.reminders.AppointmentAlarms.apply(context)
                     }
@@ -1161,7 +1166,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 mutableUi.update { it.copy(backupBlock = null) }
                 try {
                     val skipped = skip.count { id -> state.documents.any { it.id == id } }
-                    publish(filename, mime, backup = true, skipped = skipped) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password, skip) } } }
+                    publish(filename, mime, backup = true, skipped = skipped) { file -> withContext(Dispatchers.IO) { file.outputStream().buffered().use { repo.backupTo(it, password, skip, appSettings()) } } }
                     mutableUi.update { it.copy(backupBlock = null) }
                 } catch (e: BackupDocumentError) {
                     mutableUi.update { it.copy(backupBlock = BackupBlock(e.document.id, e.document.name)) }
@@ -1310,6 +1315,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         var data: File? = null
         // The documents the backup was made without (review B9): said once it is restored.
         var missing = emptyList<MissingDocument>()
+        // The app's settings the backup carries: applied once the carnet is restored, not before (a failed restore keeps the phone's).
+        var settings: AppSettings? = null
         try {
             val source = ui.value.restoreFile ?: return@runTask
             data = source
@@ -1319,7 +1326,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     stage = keys.staging(); staged = VaultRepository(context, stage!!, key); staged!!.open()
                     // Read, verified and written one document at a time: a wrong passphrase or an altered file stops before the pointer moves.
                     // The Health Connect records of a paused share may come from another phone: none is marked as this phone's own.
-                    staged!!.stageFrom(kept.mapTo(HashSet()) { it.meta.profileId }) { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onMissing = { m -> missing = m }, onDocument = onDocument)) } }
+                    staged!!.stageFrom(kept.mapTo(HashSet()) { it.meta.profileId }) { onDocument -> source.inputStream().buffered().use { SyncPolicy.afterRestore(Archives.restore(it, password, onMissing = { m -> missing = m }, onSettings = { s -> settings = s }, onDocument = onDocument)) } }
                     val restoredIds = staged!!.state.value.profiles.mapTo(HashSet()) { it.id }
                     val paused = kept.map { s ->
                         val id = s.meta.profileId
@@ -1340,6 +1347,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     // The pointer commit and adapter replacement cannot be cancelled halfway through.
                     withContext(NonCancellable) {
                         keys.activate(stage!!); collector?.cancel(); awaitRemovals(); old.close()
+                        // The restored carnet is now this phone's: its settings come with it, even if the session ends meanwhile;
+                        // before [observe], which writes the appointment schedules with them.
+                        settings?.let { withContext(Dispatchers.IO) { applyAppSettings(it) } }
                         // A carnet whose key Android erased was kept aside until now (B3): the backup replaces it.
                         withContext(Dispatchers.IO) { runCatching { keys.dropLost() } }
                         if (restoreEpoch == epoch && ui.value.unlocked) {
@@ -1355,6 +1365,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                                 unsent = paused.any { it.meta.pending.isNotEmpty() })
                             mutableUi.update { it.copy(snapshot = state, restoreFile = null, selectedProfile = state.profiles.firstOrNull()?.id.orEmpty(), message = null, restored = outcome, backupBlock = null) }
                         } else staged!!.close()
+                        // Even if the session ended meanwhile: labels the restored settings no longer allow go now.
+                        if (settings != null) refreshAppointmentAlarms()
                     }
                     staged = null; stage = null
                 } finally { key.fill(0) }
@@ -1368,6 +1380,30 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             data?.let { file -> if (ui.value.restoreFile != file) withContext(NonCancellable + Dispatchers.IO) { file.delete() } }
         }
     }
+    /** The app's settings as a full backup carries them (they live outside the vault, on this phone). */
+    private fun appSettings(): AppSettings {
+        val appointments = reminderSettings.appointments.value
+        return AppSettings(theme = themeSettings.mode.value.name, lockDelaySeconds = lockSettings.delaySeconds.value, allowScreenshots = lockSettings.allowScreenshots.value,
+            glucoseUnit = unitSettings.chosenGlucose()?.name, pressureUnit = unitSettings.chosenPressure()?.name, followUp = reminderSettings.followUp.value,
+            appointmentEve = appointments.eve, appointmentBefore = appointments.before, appointmentDetails = appointments.details)
+    }
+
+    /**
+     * Gives back the settings of a restored backup, outside the vault: each value this version knows replaces the phone's own,
+     * the others stay. The appointment alarms are set again afterwards ([refreshAppointmentAlarms]).
+     */
+    private fun applyAppSettings(s: AppSettings) {
+        s.theme?.let { name -> fr.carnetsante.ui.ThemeMode.entries.find { it.name == name } }?.let(themeSettings::set)
+        s.lockDelaySeconds?.takeIf { d -> LockPolicy.choices.any { it.first == d } }?.let(lockSettings::setDelay)
+        s.allowScreenshots?.let(lockSettings::setAllowScreenshots)
+        s.glucoseUnit?.let { name -> fr.carnetsante.ui.GlucoseUnit.entries.find { it.name == name } }?.let { unitSettings.set(it) }
+        s.pressureUnit?.let { name -> fr.carnetsante.ui.PressureUnit.entries.find { it.name == name } }?.let { unitSettings.set(it) }
+        s.followUp?.let(reminderSettings::setFollowUp)
+        val prior = reminderSettings.appointments.value
+        val next = prior.copy(eve = s.appointmentEve ?: prior.eve, before = s.appointmentBefore ?: prior.before, details = s.appointmentDetails ?: prior.details)
+        if (next != prior) reminderSettings.setAppointments(next)
+    }
+
     /** The sentence of board RestaurationFaite naming the documents the backup was made without (review B9), or "". */
     private fun missingSentence(missing: List<MissingDocument>): String {
         val names = missing.joinToString(", ") { m -> "« ${m.name} »" + if (m.place.isNotEmpty()) " (${m.place})" else "" }
