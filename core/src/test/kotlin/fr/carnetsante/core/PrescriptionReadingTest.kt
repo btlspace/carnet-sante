@@ -22,6 +22,16 @@ class PrescriptionReadingTest {
         val l = PrescriptionReading.read(rows(*head, "LEVOTHYROX 75 µg", "1 cp le matin à jeun QSP 3 mois AR 2"), listOf("Lévothyrox 75 µg")).lines.single().value
         assertEquals(PrescriptionLine("Lévothyrox 75 µg", "1 comprimé", "Le matin", "3 mois", 2, "à jeun"), l)
     }
+    // Le répertoire ne corrige jamais une unité lue autrement (« 75 g » pour « 75 µg ») sans la marque « à vérifier ».
+    @Test fun aDirectoryStrengthReadWithAnotherUnitIsDoubtful() {
+        val known = listOf("Lévothyrox 75 µg")
+        val g = PrescriptionReading.read(rows(*head, "LEVOTHYROX 75 g 1 cp le matin"), known).lines.single()
+        assertTrue(g.evidence.doubt); assertEquals("Lévothyrox 75 g", g.value.medication)
+        for (read in listOf("LEVOTHYROX 75 µg 1 cp le matin", "LEVOTHYROX 75 ug 1 cp le matin")) {
+            val l = PrescriptionReading.read(rows(*head, read), known).lines.single()
+            assertEquals("Lévothyrox 75 µg", l.value.medication, read); assertFalse(l.evidence.doubt, read)
+        }
+    }
     @Test fun aPosologyNotUnderstoodStaysAsText() {
         val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "selon schéma remis au patient"), emptyList()).lines.single()
         assertEquals(PrescriptionLine("Doliprane 1000 mg", instructions = "selon schéma remis au patient"), l.value); assertFalse(l.evidence.doubt)

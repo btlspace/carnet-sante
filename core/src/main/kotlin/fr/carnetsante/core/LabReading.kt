@@ -155,6 +155,10 @@ object LabReading {
             val (comparator, at) = if (w[j].text in comparators && j + 1 < w.size && plain.matches(w[j + 1].text)) w[j].text to j + 1 else "" to j
             if (!digit.containsMatchIn(w[at].text)) { j = neutralEnd(w, j) ?: return null; continue }
             val m = number.matchEntire(w[at].text) ?: return null
+            // Valeur perdue : un intervalle (« 0,70 - 1,10 », « 0,70 -1,10 ») juste après le nom n'est pas une valeur.
+            val sep = w.getOrNull(at + 1)?.text
+            if (sep != null && ((sep in rangeSeparators && startsNumber.containsMatchIn(w.getOrNull(at + 2)?.text ?: "")) ||
+                    (sep.first() in "-–—" && startsNumber.containsMatchIn(sep.drop(1))))) return null
             var digits = m.groupValues[2]; var end = at + 1; var doubt = false
             // « 1 250 » : milliers séparés par une espace, dans la même cellule, comparateur (« < 1 000 ») ou drapeau final
             // (« 1 250* ») admis. Un nombre recollé (« 38 150 » peut être 38 suivi d'une antériorité) est toujours à vérifier.

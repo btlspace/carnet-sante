@@ -167,4 +167,21 @@ class LabReadingTest {
         assertTrue(one(0.08 to "Cholestérol LDL", 0.45 to "132", 0.58 to "g/L", 0.72 to "(< 1,60)").results.single().evidence.doubt)
         assertFalse(one(0.08 to "CRP", 0.45 to "3", 0.58 to "mg/L", 0.72 to "<5,0").results.single().evidence.doubt)
     }
+    // Valeur perdue par l'OCR : l'intervalle de référence juste après le nom n'est jamais pris pour la valeur.
+    @Test fun aReferenceIntervalIsNeverTheValue() {
+        for (cells in listOf(
+            arrayOf(0.08 to "Glycémie", 0.72 to "0,70 - 1,10", 0.86 to "g/L"),
+            arrayOf(0.08 to "Glycémie 0,70 - 1,10 g/L"),
+            arrayOf(0.08 to "Glycémie 0,70 à 1,10 g/L"),
+            arrayOf(0.08 to "Glycémie 0,70 -1,10 g/L"),
+            arrayOf(0.08 to "Glycémie (0,70-1,10) g/L"),
+            arrayOf(0.08 to "Glycémie (0,70 - 1,10) g/L"),
+            arrayOf(0.08 to "Glycémie 0,70-1,10 g/L"),
+        )) {
+            val read = one(*cells)
+            assertTrue(read.results.isEmpty(), cells.joinToString { it.second }); assertEquals(1, read.unread.size)
+        }
+        val r = one(0.08 to "Glycémie 0,95 g/L 0,70 - 1,10").results.single().value
+        assertEquals(listOf("0,95", "0,70", "1,10"), listOf(r.value, r.low, r.high))
+    }
 }

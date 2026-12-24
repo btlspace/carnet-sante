@@ -24,16 +24,20 @@ object MedicationNames {
     /** Première ligne de commentaire du fichier, pour l'écran des licences. */
     val source: String get() = bundled.source
 
-    private fun nameOf(display: String) = Name(display, Vocabulary.key(display).split(' ').filter { it.isNotEmpty() })
+    private fun nameOf(display: String) = Name(display, keyOf(display).split(' ').filter { it.isNotEmpty() })
+
+    /** Clé d'un mot ou d'un nom, « ug » et « mcg » écrits comme « µg » (même clé « g » : l'unité se compare à part). */
+    private val microSpelling = Regex("(?<!\\p{L})(?:mc|u)(?=g(?!\\p{L}))", RegexOption.IGNORE_CASE)
+    private fun keyOf(text: String) = Vocabulary.key(microSpelling.replace(text, "µ"))
 
     /** Cherche un nom de médicament au début de [text]. [known] (répertoire du profil) passe avant la liste embarquée. */
     fun atStart(text: String, known: List<String> = emptyList()): Match? {
         // Mots du texte, comptés comme le texte les découpe ; un mot sans lettre ni chiffre (« - ») ne compte pas.
-        val tokens = text.split(Regex("\\s+")).filter { Vocabulary.key(it).isNotEmpty() }
+        val tokens = text.split(Regex("\\s+")).filter { keyOf(it).isNotEmpty() }
         if (tokens.isEmpty()) return null
         // Clé de chaque mot (« Co-Amoxi » donne deux clés) et nombre de mots du texte consommés après chaque clé.
         val keys = ArrayList<String>(); val consumed = ArrayList<Int>()
-        tokens.forEachIndexed { i, t -> Vocabulary.key(t).split(' ').forEach { keys += it; consumed += i + 1 } }
+        tokens.forEachIndexed { i, t -> keyOf(t).split(' ').forEach { keys += it; consumed += i + 1 } }
         // Un nom ne vaut que s'il finit sur une fin de mot du texte.
         fun wordsFor(n: Int) = if (n <= keys.size && (n == keys.size || consumed[n] != consumed[n - 1])) consumed[n - 1] else null
         fun exact(name: Name) = name.words.size <= keys.size && name.words.indices.all { keys[it] == name.words[it] }
@@ -43,9 +47,25 @@ object MedicationNames {
             .firstNotNullOfOrNull { n -> if (test(n)) wordsFor(n.words.size)?.let { Match(n.display, it, isExact) } else null }
 
         val directory = known.map(::nameOf).filter { it.words.isNotEmpty() }
-        return best(directory, ::exact, true) ?: best(bundled.byFirst[keys[0]].orEmpty(), ::exact, true)
+        // La clé confond « µg » et « g » : un nom du répertoire dont l'unité du dosage diffère de celle lue n'est pas exact,
+        // seul son nom (sans dosage) est proposé, à vérifier.
+        fun sameUnits(n: Name) = wordsFor(n.words.size)?.let { unitsOf(tokens.take(it).joinToString(" ")) == unitsOf(n.display) } ?: false
+        val fromDirectory = directory.sortedByDescending { it.words.size }.firstOrNull { exact(it) && wordsFor(it.words.size) != null }
+        if (fromDirectory != null) {
+            if (sameUnits(fromDirectory)) return Match(fromDirectory.display, wordsFor(fromDirectory.words.size)!!, true)
+            val bare = nameOf(fromDirectory.display.split(Regex("\\s+")).takeWhile { !it.first().isDigit() }.joinToString(" "))
+            return bare.takeIf { it.words.isNotEmpty() }?.let { b -> wordsFor(b.words.size)?.let { Match(b.display, it, false) } }
+        }
+        return best(bundled.byFirst[keys[0]].orEmpty(), ::exact, true)
             ?: best(directory, ::near, false) ?: best(bundled.all, ::near, false)
     }
+
+    /** Unités d'un texte, µ / mc / u confondus (« µg », « ug », « mcg ») mais distincts de « mg » et « g ». */
+    private val unit = Regex("(?<!\\p{L})([µμ]|mc|u|m|k|n)?(g|l|ui)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private fun unitsOf(text: String) = unit.findAll(text).map { m ->
+        val prefix = m.groupValues[1].lowercase().let { if (it in setOf("µ", "μ", "mc", "u")) "µ" else it }
+        prefix + m.groupValues[2].lowercase()
+    }.toList()
 
     /** Vrai si [a] et [b] diffèrent d'exactement une lettre ajoutée, ôtée ou changée. */
     private fun oneEditApart(a: String, b: String): Boolean {
