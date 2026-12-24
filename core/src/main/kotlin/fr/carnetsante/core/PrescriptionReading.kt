@@ -79,7 +79,7 @@ object PrescriptionReading {
         return !numberInText.containsMatchIn(before) && !numberWord.containsMatchIn(Vocabulary.key(before)) && !doseWord.containsMatchIn(key)
     }
 
-    /** Le début d'une ligne de médicament : le nom proposé, le reste de la rangée et si le nom est « à vérifier ». */
+    /** Le début d'une ligne de médicament : le nom proposé, le reste de la rangée et si le nom ou son dosage sont « à vérifier ». */
     private class Start(val medication: String, val rest: String, val doubt: Boolean)
 
     /** [known] : noms de médicaments du répertoire du profil. */
@@ -104,8 +104,11 @@ object PrescriptionReading {
             // 3 g ») ne passe pas par la posologie : elle pourrait en effacer ou en inventer la dose. Son texte va dans
             // les consignes et la ligne est « à vérifier ».
             val (aside, posologyRows) = used.drop(1).partition { strength.containsMatchIn(it.text) }
-            val posology = PosologyReading.parse((listOf(start.rest) + posologyRows.map { it.text }).joinToString(" "))
-            val doubt = start.doubt || aside.isNotEmpty() || used.any { it.confidence < ReadingLayout.CONFIDENCE_FLOOR }
+            val posologyText = (listOf(start.rest) + posologyRows.map { it.text }).joinToString(" ")
+            val posology = PosologyReading.parse(posologyText)
+            // Des chiffres dans la posologie sans dose comprise : un dosage ou une dose mal lus (« 75 µg » lu « 75 pig »).
+            val lostDose = posology.dose.isEmpty() && posologyText.any { it.isDigit() }
+            val doubt = start.doubt || lostDose || aside.isNotEmpty() || used.any { it.confidence < ReadingLayout.CONFIDENCE_FLOOR }
             val instructions = (listOf(posology.rest) + aside.map { it.text.trim() }).filter { it.isNotBlank() }.joinToString(" ")
             val value = PrescriptionLine(start.medication, posology.dose, posology.frequency, posology.duration, posology.renewals, instructions)
             lines += Proposed(value, Evidence(row.page, used.joinToString(" ") { it.text }, boxOf(row), doubt))
@@ -147,7 +150,9 @@ object PrescriptionReading {
                 if (!squash(name).contains(squash(read))) name = "$name $read"
                 rest = rest.substring(dose.range.last + 1)
             }
-            return Start(name, stripForms(rest), !match.exact)
+            // Un chiffre juste après le nom, non pris comme dosage (« LEVOTHYROX 75 pig ») : le dosage a pu être mal lu.
+            val unreadStrength = dose == null && rest.trimStart().firstOrNull()?.isDigit() == true
+            return Start(name, stripForms(rest), !match.exact || unreadStrength)
         }
         if (!unknownAllowed) return null
         // Médicament inconnu : 1 à 3 mots, le premier commence par une lettre et en compte au moins 4, aucun mot de

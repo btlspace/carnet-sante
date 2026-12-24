@@ -8,17 +8,24 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class ReadingBenchTest {
-    companion object { const val MIN_FILES = 20 }
-    private val bench = ReadingBench.load()   // classe de test, dans le même fichier : charge /reading/*.json et calcule les six mesures
+    companion object {
+        const val MIN_FILES = 20
+        /** Chargé une fois pour toute la classe : les fichiers .json du dossier « reading » lus par les règles, et les six mesures. */
+        private val loaded by lazy { ReadingBench.load() }
+    }
+    private val bench get() = loaded
 
-    @Test fun theSetIsBigEnoughAndFictional() {
+    @Test fun theSetIsBigEnoughWithBothKinds() {
         assertTrue(bench.files.size >= MIN_FILES, "${bench.files.size} fichiers")
         assertTrue(bench.files.any { it.expected.kind == ReadKind.LAB } && bench.files.any { it.expected.kind == ReadKind.PRESCRIPTION })
     }
-    @Test fun noWrongValueGoesUnflagged() { assertEquals(0, bench.wrongUnflagged, "valeurs fausses sans « à vérifier »") }
+    @Test fun noWrongValueGoesUnflagged() {
+        assertEquals(0, bench.wrongUnflagged, "valeurs fausses sans « à vérifier » : " + bench.files.flatMap { r -> r.wrongUnflaggedQuotes.map { "${r.name} « $it »" } })
+    }
     @Test fun medicationNamesMeetTheSpec() { assertTrue(bench.medicationsRight >= 0.80, "médicaments justes : ${bench.medicationsRight}") }
     @Test fun ocrReadsEnoughCharacters() { assertTrue(bench.charAccuracy >= 0.97, "caractères justes : ${bench.charAccuracy}") }
     @Test fun kindIsRight() { bench.files.forEach { assertEquals(it.expected.kind, it.proposal.kind, it.name) } }
@@ -32,12 +39,14 @@ class ReadingBenchTest {
      * de Tesseract en regard des seuils, « non atteint (Tesseract) ». Les autres seuils valent pour tout moteur.
      */
     @Test fun labValuesMeetTheSpecWithTheTargetEngine() {
-        val target = bench.target ?: return
+        assumeTrue("aucun fichier lu par PP-OCRv6", bench.target != null)
+        val target = bench.target!!
         assertTrue(target.valuesRight >= 0.95, "valeurs justes (PP-OCRv6) : ${target.valuesRight}")
     }
     /** Voir [labValuesMeetTheSpecWithTheTargetEngine]. */
     @Test fun doubtStaysRareWithTheTargetEngine() {
-        val target = bench.target ?: return
+        assumeTrue("aucun fichier lu par PP-OCRv6", bench.target != null)
+        val target = bench.target!!
         assertTrue(target.doubtShare <= 0.15, "part « à vérifier » (PP-OCRv6) : ${target.doubtShare}")
     }
     @Test fun printTheReport() { println(bench.report()) }   // le tableau recopié dans docs/lecture-banc.md
@@ -63,20 +72,35 @@ class BenchRun(file: BenchFile, today: LocalDate) {
     val readText = ReadingLayout.rows(file.document).joinToString("\n") { it.text }
     val charAccuracy = 1.0 - ReadingBench.distance(readText, file.truthText).toDouble() / file.truthText.length
 
-    /** Résultats proposés justes (nom, valeur, unité), et faux sans « à vérifier » ; un résultat sans attendu de ce nom est faux. */
+    /**
+     * Résultats proposés justes (nom, valeur, unité). Faux sans « à vérifier » : un résultat dont la valeur, l'unité ou
+     * les bornes diffèrent de l'attendu (ou sans attendu de ce nom), et une ligne d'ordonnance dont le médicament, la
+     * dose, la fréquence ou la durée diffèrent de la ligne attendue de ce nom (ou sans ligne attendue).
+     */
     val resultsRight: Int; val wrongUnflagged: Int
+    /** Les propositions fausses sans « à vérifier », pour le diagnostic. */
+    val wrongUnflaggedQuotes: List<String>
     /** Lignes attendues retrouvées : par le nom du médicament, puis avec dose, fréquence et durée. */
     val medicationsRight: Int; val posologyRight: Int
     init {
         val pending = expected.results.toMutableList()
-        var right = 0; var wrong = 0
+        var right = 0; val wrong = mutableListOf<String>()
         for (p in proposal.results) {
             val e = pending.firstOrNull { ReadingBench.analyte(it.name) == ReadingBench.analyte(p.value.name) }?.also { pending.remove(it) }
             val ok = e != null && e.value == p.value.value && p.value.comparator.isEmpty() && e.unit == p.value.unit
-            if (ok) right++ else if (!p.evidence.doubt) wrong++
+            if (ok) right++
+            val exact = ok && e!!.low == p.value.low && e.high == p.value.high
+            if (!exact && !p.evidence.doubt) wrong += p.evidence.quote
         }
-        resultsRight = right; wrongUnflagged = wrong
         val n = { s: String -> ReadingBench.norm(s) }
+        val lines = expected.lines.toMutableList()
+        for (p in proposal.lines) {
+            val v = p.value
+            val e = lines.firstOrNull { n(it.medication) == n(v.medication) }?.also { lines.remove(it) }
+            val exact = e != null && n(e.dose) == n(v.dose) && n(e.frequency) == n(v.frequency) && n(e.duration) == n(v.duration)
+            if (!exact && !p.evidence.doubt) wrong += p.evidence.quote
+        }
+        resultsRight = right; wrongUnflagged = wrong.size; wrongUnflaggedQuotes = wrong
         val meds = expected.lines.toMutableList(); val full = expected.lines.toMutableList()
         medicationsRight = proposal.lines.count { p -> meds.firstOrNull { n(it.medication) == n(p.value.medication) }?.let(meds::remove) ?: false }
         posologyRight = proposal.lines.count { p ->
@@ -180,7 +204,7 @@ class ReadingBench(val files: List<BenchRun>) {
                 val t = target
                 val status = when {
                     t != null -> "${pct(value)}, ${if (ok) "atteint" else "non atteint"} (PP-OCRv6, ${t.files} fichiers)"
-                    else -> "${pct(value)}, ${if (ok) "atteint" else "non atteint"} (Tesseract)"
+                    else -> "${pct(value)}, ${if (ok) "atteint" else "non atteint"} (${files.map { it.engineVersion.substringBefore(',').ifEmpty { it.engine } }.distinct().joinToString(", ")})"
                 }
                 appendLine("- $label $threshold : $status")
             }

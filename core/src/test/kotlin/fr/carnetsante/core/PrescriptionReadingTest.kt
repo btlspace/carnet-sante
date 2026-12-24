@@ -146,4 +146,17 @@ class PrescriptionReadingTest {
         val l = PrescriptionReading.read(rows(*head, "Ventoline 100 ug : 2 bouffées si besoin"), emptyList()).lines.single().value
         assertEquals(PrescriptionLine("Ventoline 100 µg", "2 bouffées", "Si besoin"), l)
     }
+    // Banc (ordo-d) : « 75 µg » lu « 75 pig » ; le nom connu perd son dosage, la ligne est à vérifier.
+    @Test fun aDigitAfterTheNameNotTakenAsAStrengthIsDoubtful() {
+        val l = PrescriptionReading.read(rows(*head, "LEVOTHYROX 75 pig : 1 comprimé le matin"), emptyList()).lines.single()
+        assertEquals("Levothyrox", l.value.medication); assertTrue(l.evidence.doubt)
+        val glued = PrescriptionReading.read(rows(*head, "Doliprane 1000mgx 1 comprimé le soir"), emptyList()).lines.single()
+        assertTrue(glued.evidence.doubt, glued.value.toString())
+    }
+    @Test fun digitsInThePosologyWithoutADoseAreDoubtful() {
+        val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "x3 par 24 h"), emptyList()).lines.single()
+        assertEquals("", l.value.dose); assertTrue(l.evidence.doubt, l.value.toString())
+        // Sans chiffre dans la posologie, une ligne sans dose n'est pas à vérifier pour autant.
+        assertFalse(PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "selon schéma remis au patient"), emptyList()).lines.single().evidence.doubt)
+    }
 }
