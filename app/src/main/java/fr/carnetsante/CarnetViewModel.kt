@@ -413,11 +413,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 quick?.let { (action, entry) -> quick = null; showQuick(action, entry) }
                 val pending = input; input = null
                 // A document read kept with its form for the unlock keeps the screen: the file is refused, to be shared again.
-                if (pending != null) { if (ui.value.demo) message(DemoLimits.IMPORT) else if (readingAllows()) consumeInput(pending) else message(ScanFlow.FINISH_FIRST) }
-                else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
+                val opens = pending != null && !ui.value.demo && readingAllows()
+                val refused = if (pending == null || opens) null else if (ui.value.demo) DemoLimits.IMPORT else ScanFlow.FINISH_FIRST
+                if (opens && pending != null) consumeInput(pending) else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
                 // After the task above starts: runTask clears the message.
                 if (!merged) message(ANSWERS_FAILED)
                 repository?.setAside?.takeIf { it > 0 }?.let { n -> message(VaultRead.asideMessage(n)) }
+                // Last: the refusal answers the file just shared, which the person would otherwise share in vain again.
+                refused?.let(::message)
             }
         }
         unlocking = operation
@@ -1094,15 +1097,19 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
             InputFate.OPEN -> consumeInput(pending)
             // A document being read, classified or a form in progress keeps the screen: the file is not kept (nothing of it is read yet).
             InputFate.REFUSED -> message(ScanFlow.FINISH_FIRST)
-            InputFate.WAIT -> { input = pending; message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.") }
+            // Locked: the unlock opens it. Unlocked during a task: it opens when the task ends, with nothing to say.
+            InputFate.WAIT -> { input = pending; if (!ui.value.unlocked) message("Déverrouillez le carnet pour ouvrir le fichier sélectionné.") }
         }
     }
     /**
-     * No document is being read, scanned or classified, and no entry form is changed or holds PDFs: a file received may open
-     * (rule « Le document n'est jamais perdu »). A form filled from it would otherwise let go of the PDFs of the form open.
+     * No document is being read, scanned or classified, no entry form is changed or holds PDFs, and no import preview (FHIR,
+     * QR code) or restore waits for its confirmation: a file received may open (rule « Le document n'est jamais perdu »). A
+     * form filled from it would otherwise let go of the PDFs of the form open, and a second preview or restore would replace
+     * the first (the copy of a restore being deleted).
      */
     private fun readingAllows(): Boolean = ui.value.let { s ->
-        ScanFlow.opensNow(readingJob != null, s.scan != null, s.read != null, s.pendingPdf != null) && !drafts.changed && s.formPdfs.isEmpty()
+        ScanFlow.opensNow(readingJob != null, s.scan != null, s.read != null, s.pendingPdf != null) && !drafts.changed && s.formPdfs.isEmpty() &&
+            s.preview == null && s.restoreFile == null
     }
     /** The file received during a task, opened once the vault is idle; refused if a document or a form is left in progress. */
     private fun openQueuedInput() {
