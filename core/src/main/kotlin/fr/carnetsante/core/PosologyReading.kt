@@ -10,9 +10,11 @@ object PosologyReading {
         val understood: Boolean get() = dose.isNotEmpty() && (frequency.isNotEmpty() || duration.isNotEmpty())
     }
 
-    private const val NUM = "(\\d+\\s*/\\s*\\d+|\\d+(?:[.,]\\d+)?|½|une|un|deux|trois|quatre)"
-    private const val INT = "(\\d+|une|un|deux|trois|quatre|cinq|six)"
-    private val words = mapOf("un" to "1", "une" to "1", "deux" to "2", "trois" to "3", "quatre" to "4", "cinq" to "5", "six" to "6")
+    private const val WORDS = "une|un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze"
+    /** Nombres bornés (au plus 3 ou 4 chiffres) : un nombre démesuré n'est rien, jamais une exception. */
+    private const val NUM = "(\\d{1,3}\\s*/\\s*\\d{1,3}|\\d{1,4}(?:[.,]\\d{1,3})?|½|$WORDS)"
+    private const val INT = "(\\d{1,3}|$WORDS)"
+    private val words = WORDS.split('|').let { w -> w.associateWith { "${maxOf(1, w.indexOf(it))}" } } // une, un -> 1 ; deux -> 2…
     private const val B = "(?<![\\p{L}\\d])" // début de mot
     private const val E = "(?![\\p{L}\\d])"  // fin de mot
 
@@ -32,36 +34,58 @@ object PosologyReading {
         "ml" to ("mL" to "mL"),
     )
     private val dose = Regex("$B$NUM\\s*(${forms.joinToString("|") { it.first }})(?![\\p{L}])")
+    /** Fourchette ou nombre composé autour de la dose (« 1 à 2 », « 1 1/2 », « 1 cp et demi ») : la dose serait fausse. */
+    private val numberBefore = Regex("(?:\\d|½|$B(?:$WORDS))\\s*(?:(?:a|ou|-)\\s*)?$")
+    private val halfAfter = Regex("^\\s*et demie?$E")
+    /** « par jour » juste après la dose (« 1 comprimé par jour », « 1 cp/j ») : le nombre est dans la dose. */
+    private val perDayAfterDose = Regex("^\\s*(?:par|/)\\s*(?:jour|j)$E")
 
+    /** Un nombre suit (« à renouveler sept fois », « AR 99999999999 ») : « à renouveler » seul ne vaut pas 1. */
+    private const val NO_COUNT = "(?!\\s*(?:x\\s*)?(?:\\d|(?:$WORDS)$E))"
     private val renewals = listOf(
-        Regex("${B}(?:ne pas renouveler|non renouvelable|nr)$E") to { _: MatchResult -> 0 },
+        Regex("${B}(?:a )?(?:ne pas renouveler|non renouvelable|nr)$E") to { _: MatchResult -> 0 },
         Regex("${B}(?:a )?(?:renouveler|renouvelable)\\s*(?:x\\s*)?$INT\\s*(?:fois)?$E") to { m: MatchResult -> int(m.groupValues[1]) },
-        Regex("${B}(?:ar|r)\\s*x?\\s*(\\d+)$E") to { m: MatchResult -> int(m.groupValues[1]) },
-        Regex("${B}(?:a renouveler|renouvelable|ar)$E") to { _: MatchResult -> 1 },
+        Regex("${B}(?:ar|r)\\s*x?\\s*(\\d{1,3})$E") to { m: MatchResult -> int(m.groupValues[1]) },
+        Regex("${B}(?:a renouveler|renouvelable|ar)$E$NO_COUNT") to { _: MatchResult -> 1 },
     )
 
     private const val UNIT = "(jours?|j|semaines?|sem|mois)"
     private val duration = Regex("${B}(?:pendant|durant|pour|q\\.?s\\.?p\\.?)\\s*$INT\\s*$UNIT$E")
-    private val bareDuration = Regex("$B$INT\\s*(jours?|j|semaines?|mois)$E")
+    /** Durée sans préfixe ; jamais après « tous les », « toutes les » (un rythme) ni « dans » (un rendez-vous). */
+    private val bareDuration = Regex("(?<!tous les |toutes les |dans )$B$INT\\s*(jours?|j|semaines?|mois)$E")
 
-    /** Limite de prise (« maximum 3 par jour ») : ni une fréquence, ni une durée ; elle reste dans le reste. */
-    private val limit = Regex("${B}(?:au maximum|maximum|max|pas plus de|sans depasser|ne pas depasser)$E[^,;]*?(?=[,;]|$|${B}(?:pendant|durant|pour|qsp)$E)")
+    /** Un rythme chiffré (« 3 par jour », « 6 comprimés par jour ») ; sert à reconnaître les limites. */
+    private val pace = "$INT\\s*(?:(?:fois|x|${forms.joinToString("|") { it.first }})(?![\\p{L}]))?\\s*(?:par|/)\\s*(?:jour|j|24\\s*h|semaine|sem)$E"
+    /** Limites de prise (« maximum 3 par jour », « 3 par jour maximum », « jusqu'à 3 fois par jour ») : ni dose, ni fréquence, ni durée ; elles restent dans le reste. */
+    private val limits = listOf(
+        Regex("${B}(?:au maximum|maximum|max|pas plus de|sans depasser|ne pas depasser|jusqu\\s*['’]?\\s*a)\\s*$pace"),
+        Regex("$B$pace\\s*(?:au\\s*)?(?:maximum|max)$E"),
+        Regex("${B}(?:au maximum|maximum|max|pas plus de|sans depasser|ne pas depasser)$E[^,;]*?(?=[,;]|$|${B}(?:pendant|durant|pour|qsp)$E)"),
+    )
 
-    private val frequencies: List<Pair<Regex, (MatchResult) -> String>> = listOf<Pair<String, (MatchResult) -> String>>(
-        "(?:2 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin et (?:le )?soir" to { _ -> "Matin et soir" },
-        "(?:3 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin,? (?:le )?midi et (?:le )?soir" to { _ -> "3 fois par jour" },
+    private val paces: List<Pair<Regex, (MatchResult) -> String>> = listOf<Pair<String, (MatchResult) -> String>>(
+        "(?:2 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin\\s*(?:,|et)?\\s*(?:le )?soir" to { _ -> "Matin et soir" },
+        "(?:3 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin\\s*,?\\s*(?:et )?(?:le )?midi\\s*,?\\s*(?:et )?(?:le )?soir" to { _ -> "3 fois par jour" },
         "$INT ?(?:fois|x)? ?(?:par|/) ?(?:jour|j|24 ?h)" to { m -> perDay(int(m.groupValues[1])) },
         "(?:1|un) jour sur (?:2|deux)" to { _ -> "1 jour sur 2" },
-        "$INT ?(?:fois|x)? ?(?:par|/) ?(?:semaine|sem)" to { m -> int(m.groupValues[1]).let { if (it == 1) "1 fois par semaine" else "$it fois par semaine" } },
-        "$INT ?(?:fois|x)? ?(?:par|/) ?mois" to { m -> int(m.groupValues[1]).let { if (it == 1) "1 fois par mois" else "$it fois par mois" } },
+        "$INT ?(?:fois|x)? ?(?:par|/) ?(?:semaine|sem)" to { m -> "${int(m.groupValues[1])} fois par semaine" },
+        "$INT ?(?:fois|x)? ?(?:par|/) ?mois" to { m -> "${int(m.groupValues[1])} fois par mois" },
         "tous les jours|chaque jour" to { _ -> "1 fois par jour" },
-        "toutes les (\\d+) ?(heures|h)" to { m -> "Toutes les ${m.groupValues[1]} heures" },
-        "tous les (\\d+) ?(jours|j)" to { m -> "Tous les ${m.groupValues[1]} jours" },
+        "toutes les semaines|chaque semaine" to { _ -> "1 fois par semaine" },
+        "tous les mois|chaque mois" to { _ -> "1 fois par mois" },
+        "toutes les (\\d{1,3}) ?(heures|h)" to { m -> "Toutes les ${int(m.groupValues[1])} heures" },
+        "tous les (\\d{1,3}) ?(jours|j)" to { m -> "Tous les ${int(m.groupValues[1])} jours" },
+        "toutes les (\\d{1,3}) ?(semaines|sem)" to { m -> "Toutes les ${int(m.groupValues[1])} semaines" },
+        "tous les (\\d{1,3}) ?mois" to { m -> "Tous les ${int(m.groupValues[1])} mois" },
         "si besoin|si douleurs?|si fievre|a la demande|en cas de [\\p{L}]+" to { _ -> "Si besoin" },
-        "au coucher" to { _ -> "Au coucher" },
-        "(?:le |au )?(?:soir|diner)" to { _ -> "Le soir" },
-        "(?:le |a )?midi|au dejeuner" to { _ -> "Le midi" },
-        "(?:le |au )?(?:matin|reveil)|au petit dejeuner" to { _ -> "Le matin" },
+    ).map { (p, f) -> Regex("$B(?:$p)$E") to f }
+
+    /** Moments isolés de la journée : un seul est rendu ; plusieurs, sans libellé qui les réunit, ne le sont pas. */
+    private val moments = listOf(
+        "au coucher" to "Au coucher",
+        "(?:le |au )?(?:soir|diner)" to "Le soir",
+        "(?:le |a )?midi|au dejeuner" to "Le midi",
+        "(?:le |au )?(?:matin|reveil)|au petit dejeuner" to "Le matin",
     ).map { (p, f) -> Regex("$B(?:$p)$E") to f }
 
     fun parse(text: String): Posology {
@@ -69,25 +93,34 @@ object PosologyReading {
         if (original.isEmpty()) return Posology()
         // Texte replié caractère par caractère (minuscules, sans accents) : mêmes positions que l'original.
         val folded = StringBuilder(original.map { c -> Vocabulary.key(c.toString()).singleOrNull() ?: c.lowercaseChar() }.joinToString(""))
-        val doseMatch = dose.find(folded) ?: return Posology(rest = original)
+        // Les limites sont protégées dès le départ : ni la dose, ni la fréquence, ni la durée n'y sont cherchées.
+        val search = StringBuilder(folded).also { s -> limits.forEach { r -> r.findAll(folded).forEach { m -> m.range.forEach { s[it] = '\u0001' } } } }
+        val doseMatch = dose.find(search) ?: return Posology(rest = original)
+        if (numberBefore.containsMatchIn(search.substring(0, doseMatch.range.first)) || halfAfter.containsMatchIn(search.substring(doseMatch.range.last + 1)))
+            return Posology(rest = original)
         val taken = BooleanArray(original.length)
-        fun take(r: IntRange) { r.forEach { taken[it] = true; folded[it] = '\u0001' } }
+        fun take(r: IntRange) { r.forEach { taken[it] = true; search[it] = '\u0001' } }
 
         // Les groupes d'un MatchResult se lisent dans le texte : les lire avant de masquer.
         val number = doseNumber(doseMatch.groupValues[1])
         val form = forms.first { Regex("(?:${it.first})").matches(doseMatch.groupValues[2]) }.second
         val doseText = "$number ${if (value(number) >= 2) form.second else form.first}"
+        val perDay = perDayAfterDose.find(search.substring(doseMatch.range.last + 1))?.range?.let { (it.first + doseMatch.range.last + 1)..(it.last + doseMatch.range.last + 1) }
         take(doseMatch.range)
 
-        val renewal = renewals.firstNotNullOfOrNull { (r, f) -> r.find(folded)?.let { f(it).also { _ -> take(it.range) } } } ?: 0
+        val renewal = renewals.firstNotNullOfOrNull { (r, f) -> r.find(search)?.let { f(it).also { _ -> take(it.range) } } } ?: 0
 
         var durationText = ""
-        duration.find(folded)?.let { durationText = durationOf(it.groupValues[1], it.groupValues[2]); take(it.range) }
+        duration.find(search)?.let { durationText = durationOf(it.groupValues[1], it.groupValues[2]); take(it.range) }
 
-        // Les limites sont protégées : masquées pour la recherche, rendues au reste.
-        val blocked = limit.findAll(folded).map { it.range }.toList()
-        val search = StringBuilder(folded).also { s -> blocked.forEach { r -> r.forEach { s[it] = '\u0001' } } }
-        val frequency = frequencies.firstNotNullOfOrNull { (r, f) -> r.find(search)?.let { f(it).also { _ -> take(it.range); it.range.forEach { i -> search[i] = '\u0001' } } } } ?: ""
+        var frequency = paces.firstNotNullOfOrNull { (r, f) -> r.find(search)?.let { f(it).also { _ -> take(it.range) } } } ?: ""
+        if (frequency.isEmpty()) {
+            val found = moments.mapNotNull { (r, f) -> r.find(search)?.let { it to f } }
+            when {
+                found.size == 1 -> { frequency = found[0].second; take(found[0].first.range); perDay?.let { take(it) } }
+                found.isEmpty() && perDay != null -> { frequency = perDay(1); take(perDay) }
+            }
+        }
 
         if (durationText.isEmpty()) bareDuration.find(search)?.let { durationText = durationOf(it.groupValues[1], it.groupValues[2]); take(it.range) }
 
@@ -97,7 +130,7 @@ object PosologyReading {
         return Posology(doseText, frequency, durationText, renewal, rest)
     }
 
-    private fun int(s: String): Int = (words[s] ?: s).toInt()
+    private fun int(s: String): Int = (words[s] ?: s).toIntOrNull() ?: 0
     private fun doseNumber(s: String): String = when {
         s == "½" -> "1/2"
         s in words -> words.getValue(s)
