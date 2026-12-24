@@ -224,7 +224,7 @@
    "x": 0,
    "y": 0,
    "w": 1100,
-   "h": 10460,
+   "h": 10590,
    "title": "Système de design",
    "page": "systeme"
   },
@@ -392,7 +392,7 @@
    "x": 1410,
    "y": 0,
    "w": 390,
-   "h": 2155,
+   "h": 2234,
    "title": "Réglages",
    "is_interactive": true,
    "radius": 28,
@@ -718,7 +718,7 @@
    "x": 0,
    "y": 0,
    "w": 390,
-   "h": 2165,
+   "h": 2244,
    "title": "Réglages : partage désactivé",
    "is_interactive": true,
    "radius": 28,
@@ -1068,7 +1068,7 @@
    "x": 1410,
    "y": 6589,
    "w": 390,
-   "h": 2283,
+   "h": 2362,
    "title": "Réglages : sauvegarde en échec",
    "is_interactive": true,
    "radius": 28,
@@ -1208,7 +1208,7 @@
    "x": 0,
    "y": 5648,
    "w": 390,
-   "h": 1052,
+   "h": 1131,
    "title": "Réglages : protection du carnet",
    "is_interactive": true,
    "radius": 28,
@@ -1236,7 +1236,7 @@
   },
   "ConsultationAuteur.dc.html": {
    "x": 0,
-   "y": 7078,
+   "y": 7178,
    "w": 390,
    "h": 1070,
    "title": "Détail : qui a noté, combien de modifications",
@@ -1246,7 +1246,7 @@
   },
   "ElementModifs.dc.html": {
    "x": 470,
-   "y": 7078,
+   "y": 7178,
    "w": 390,
    "h": 950,
    "title": "Modifications d'un élément",
@@ -1256,7 +1256,7 @@
   },
   "PartageActivite.dc.html": {
    "x": 940,
-   "y": 7078,
+   "y": 7178,
    "w": 390,
    "h": 880,
    "title": "Activité du profil",
@@ -1328,7 +1328,7 @@
    "x": 2820,
    "y": 6589,
    "w": 390,
-   "h": 2379,
+   "h": 2458,
    "title": "Réglages : un document bloque la sauvegarde",
    "is_interactive": true,
    "radius": 28,
@@ -1336,7 +1336,7 @@
   },
   "PartageConflitsModifie.dc.html": {
    "x": 0,
-   "y": 8568,
+   "y": 8668,
    "w": 390,
    "h": 1669,
    "title": "Conflits : plusieurs champs, élément modifié depuis",
@@ -1436,7 +1436,7 @@
   },
   "PartageRetirer.dc.html": {
    "x": 0,
-   "y": 10657,
+   "y": 10757,
    "w": 390,
    "h": 844,
    "title": "Retirer un téléphone : ce qui va se passer",
@@ -1446,7 +1446,7 @@
   },
   "PartageRetireFait.dc.html": {
    "x": 470,
-   "y": 10657,
+   "y": 10757,
    "w": 390,
    "h": 844,
    "title": "Téléphone retiré : la suite",
@@ -1456,7 +1456,7 @@
   },
   "PartageRetireVu.dc.html": {
    "x": 940,
-   "y": 10657,
+   "y": 10757,
    "w": 390,
    "h": 844,
    "title": "Sur le téléphone retiré",
@@ -1466,7 +1466,7 @@
   },
   "PartageCleChangee.dc.html": {
    "x": 1410,
-   "y": 10657,
+   "y": 10757,
    "w": 390,
    "h": 844,
    "title": "Sur un téléphone qui reste (partage à trois)",
@@ -1566,7 +1566,7 @@
   },
   "RestaurerFichier.dc.html": {
    "x": 0,
-   "y": 11921,
+   "y": 12021,
    "w": 390,
    "h": 844,
    "title": "Restaurer un fichier : ce qui va se passer",
@@ -1576,7 +1576,7 @@
   },
   "RestaurationFaite.dc.html": {
    "x": 470,
-   "y": 11921,
+   "y": 12021,
    "w": 390,
    "h": 844,
    "title": "Carnet restauré : ce qui est en pause",
@@ -1586,7 +1586,7 @@
   },
   "ReprendrePartage.dc.html": {
    "x": 940,
-   "y": 11921,
+   "y": 12021,
    "w": 390,
    "h": 853,
    "title": "Reprendre le partage d'un profil",
@@ -1596,9 +1596,9 @@
   },
   "ReglagesProtectionPause.dc.html": {
    "x": 1410,
-   "y": 11921,
+   "y": 12021,
    "w": 390,
-   "h": 1124,
+   "h": 1203,
    "title": "Réglages, si on choisit « Plus tard »",
    "is_interactive": true,
    "radius": 28,
@@ -1606,7 +1606,7 @@
   },
   "RestaurationFaiteAilleurs.dc.html": {
    "x": 1880,
-   "y": 11921,
+   "y": 12021,
    "w": 390,
    "h": 844,
    "title": "Carnet restauré sur un autre téléphone",
@@ -1616,13 +1616,113 @@
   },
   "RetrouverCarnetDejaIci.dc.html": {
    "x": 2350,
-   "y": 11921,
+   "y": 12021,
    "w": 390,
    "h": 844,
    "title": "Clé de secours : profils déjà sur le téléphone",
    "is_interactive": true,
    "radius": 28,
    "page": "partage"
+  },
+  "ScannerSource.dc.html": {
+   "x": 0,
+   "y": 10465,
+   "w": 390,
+   "h": 844,
+   "title": "Scanner un document : d'où vient-il ?",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "ScannerPhoto.dc.html": {
+   "x": 470,
+   "y": 10465,
+   "w": 390,
+   "h": 844,
+   "title": "Photographier une page",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "LectureEnCours.dc.html": {
+   "x": 940,
+   "y": 10465,
+   "w": 390,
+   "h": 844,
+   "title": "Lecture en cours",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "SaisieBilanLu.dc.html": {
+   "x": 1410,
+   "y": 10465,
+   "w": 390,
+   "h": 1562,
+   "title": "Bilan lu : la fiche s'ouvre remplie",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "ExtraitLu.dc.html": {
+   "x": 1880,
+   "y": 10465,
+   "w": 390,
+   "h": 844,
+   "title": "Champ lu : l'extrait, « C'est juste » ou corriger",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "SaisieOrdonnanceLue.dc.html": {
+   "x": 2350,
+   "y": 10465,
+   "w": 390,
+   "h": 1820,
+   "title": "Ordonnance lue : la fiche s'ouvre remplie",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "LectureEchec.dc.html": {
+   "x": 2820,
+   "y": 10465,
+   "w": 390,
+   "h": 929,
+   "title": "Lecture impossible : classer à la main",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "LectureAvancee.dc.html": {
+   "x": 0,
+   "y": 12885,
+   "w": 390,
+   "h": 852,
+   "title": "Lecture avancée : l'accord avant de télécharger",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "LectureAvanceeTelechargement.dc.html": {
+   "x": 470,
+   "y": 12885,
+   "w": 390,
+   "h": 844,
+   "title": "Lecture avancée : téléchargement",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
+  },
+  "LectureAvanceeActive.dc.html": {
+   "x": 940,
+   "y": 12885,
+   "w": 390,
+   "h": 844,
+   "title": "Lecture avancée : activée",
+   "is_interactive": true,
+   "radius": 28,
+   "page": "carnet"
   }
  },
  "order": [
@@ -1782,7 +1882,17 @@
   "ReprendrePartage.dc.html",
   "ReglagesProtectionPause.dc.html",
   "RestaurationFaiteAilleurs.dc.html",
-  "RetrouverCarnetDejaIci.dc.html"
+  "RetrouverCarnetDejaIci.dc.html",
+  "ScannerSource.dc.html",
+  "ScannerPhoto.dc.html",
+  "LectureEnCours.dc.html",
+  "SaisieBilanLu.dc.html",
+  "ExtraitLu.dc.html",
+  "SaisieOrdonnanceLue.dc.html",
+  "LectureEchec.dc.html",
+  "LectureAvancee.dc.html",
+  "LectureAvanceeTelechargement.dc.html",
+  "LectureAvanceeActive.dc.html"
  ],
  "notes": {
   "n-verite": {
@@ -2381,7 +2491,7 @@
   },
   "t-partage-5": {
    "x": 0,
-   "y": 6778,
+   "y": 6878,
    "text": "Qui a fait quoi : auteur et historique",
    "kind": "title1",
    "maxW": 1330,
@@ -2389,7 +2499,7 @@
   },
   "n-partage-5": {
    "x": 1410,
-   "y": 7078,
+   "y": 7178,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2441,7 +2551,7 @@
   },
   "t-partage-6": {
    "x": 0,
-   "y": 8268,
+   "y": 8368,
    "text": "Conflits : tout ce qui diffère",
    "kind": "title1",
    "maxW": 1800,
@@ -2449,7 +2559,7 @@
   },
   "n-revue-complete-partage": {
    "x": 470,
-   "y": 8568,
+   "y": 8668,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2537,7 +2647,7 @@
   },
   "t-partage-7": {
    "x": 0,
-   "y": 10357,
+   "y": 10457,
    "text": "Retirer un téléphone du partage",
    "kind": "title1",
    "maxW": 4150,
@@ -2545,7 +2655,7 @@
   },
   "n-partage-retirer": {
    "x": 1880,
-   "y": 10657,
+   "y": 10757,
    "w": 420,
    "fill": "teal",
    "size": "m",
@@ -2622,7 +2732,7 @@
   },
   "t-partage-8": {
    "x": 0,
-   "y": 11621,
+   "y": 11721,
    "text": "Après une restauration : reprendre le partage",
    "kind": "title1",
    "maxW": 4150,
@@ -2630,12 +2740,46 @@
   },
   "n-partage-restauration": {
    "x": 2820,
-   "y": 11921,
+   "y": 12021,
    "w": 420,
    "fill": "teal",
    "size": "m",
    "page": "partage",
    "text": "23 déc. 2026, revue complète de l'app (points B25 et F19), choix du mainteneur : corriger tous les bugs. Restaurer une copie en fichier détachait sans le dire les profils du partage et de la sauvegarde continue : le message disait seulement « Sauvegarde restaurée », plus rien ne partait, et ni la clé de secours ni un QR code ne pouvaient rattacher un profil déjà sur le téléphone sans le supprimer d'abord. Désormais la page le dit avant, la page d'après liste ce qui est en pause, et « Reprendre » remet tout en route d'un geste : le téléphone garde les clés du partage pendant la restauration. Sur un autre téléphone (ou au premier lancement), les clés ne sont pas là : la clé de secours ou un QR code rattachent les profils restaurés. Le même rattachement sert au téléphone retiré d'un partage qui veut « Rejoindre de nouveau » (règle 55). Planche touchée ailleurs : dans « Réglages : protection du carnet », la ligne « Restaurer un fichier » ouvre la nouvelle page. Choix de conception à valider : en reprenant, c'est la version la plus récente qui l'emporte (on ne renvoie pas l'ancien état du fichier aux autres téléphones) ; la confirmation se fait sur la page, sans case à cocher ; ce qui attendait d'être envoyé part avant la restauration ; « Plus tard » laisse la pause sans limite de durée. Règle 60."
+  },
+  "t-carnet-lecture": {
+   "x": 0,
+   "y": 10165,
+   "text": "Scanner un document : l'app lit, vous validez",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "carnet"
+  },
+  "n-lecture": {
+   "x": 3290,
+   "y": 10465,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "carnet",
+   "text": "23 déc. 2026, demande du mainteneur : lire ordonnances et bilans en photo ou en PDF numérisé, sur le téléphone. « Importer un PDF » devient « Scanner un document » dans la feuille « Ajouter ». La lecture remplit le formulaire habituel ; chaque champ lu porte « Lu », chaque doute « À vérifier », et toucher la marque montre l'extrait du document (règle 61). Rien n'est enregistré sans « Enregistrer ». Le manuscrit n'est pas lu : le document est gardé et se classe à la main.\n\nChoix du concepteur, à confirmer : pas d'écran de validation séparé ; un champ « Laboratoire » dans le bilan ; 10 pages au plus ; un cadre de visée plutôt qu'une détection des bords ; le bouton « Changer » mène au classement à la main.\n\n24 déc. 2026, planches validées par le mainteneur. Textes ajoutés pour le code, sans planche : confirmation « Enregistrer sans vérifier ? » (« Vérifier » / « Enregistrer ») quand il reste un champ à vérifier ; feuille « Lignes non rangées » avec « Ajouter comme analyse » ; bandeaux « Ce document est trop long pour être lu » (plus de 10 pages) et « La lecture n'est pas disponible sur ce téléphone » ; message « 10 pages au plus. ». L'extrait dit « sans en être sûre » et « Page 1 » : la lecture ne sait ni quel caractère est douteux, ni le numéro de ligne.\n\nAprès le code (PR 68) : dans « Classer le document », la tuile « Bilan » est bleue comme « Examen » (couleur de la rubrique) et le document ne se retire pas ; la ligne d'ordonnance dépliée garde le nom du médicament en titre. Écarts acceptés : dans l'app les libellés flottent dans les champs, donc la pastille « Lu » se place sur une rangée au-dessus du champ ; le cadre de la photo n'a pas de voile sombre, comme pour les cartes. Textes : « 1 ligne non rangée » au singulier ; « Valeur » seul quand l'unité est vide ; appareil photo refusé : « Carnet santé s'en sert seulement pour photographier ce document. La photo reste chiffrée dans votre carnet. » ; fichier partagé pendant une lecture ou une fiche ouverte : « Terminez d'abord le document en cours, puis partagez ce fichier à nouveau. »"
+  },
+  "t-carnet-lecture-avancee": {
+   "x": 0,
+   "y": 12585,
+   "text": "Lecture avancée des ordonnances : une IA locale, téléchargée sur accord",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "carnet"
+  },
+  "n-lecture-avancee": {
+   "x": 1410,
+   "y": 12885,
+   "w": 420,
+   "fill": "teal",
+   "size": "m",
+   "page": "carnet",
+   "text": "23 déc. 2026, accord du mainteneur : « on peut télécharger un modèle mais avec le consentement explicite ». Désactivée par défaut, dans Réglages. L'écran d'accord dit la taille, le site d'où vient le modèle, ce que ce site verra (l'adresse internet du téléphone, rien du carnet) et comment le retirer. Wi-Fi uniquement par défaut. L'app la propose une seule fois, dans une ordonnance dont une posologie n'a pas été comprise.\n\nChoix du concepteur, à confirmer : le nom « Lecture avancée des ordonnances » ; le modèle vient de huggingface.co ; un seul modèle, sans liste ; elle ne sert qu'aux ordonnances, jamais aux valeurs d'un bilan."
   }
  },
  "designSystems": []

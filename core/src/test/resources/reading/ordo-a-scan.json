@@ -36,8 +36,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -45,133 +45,133 @@
     "page": 1,
     "text": "Dr Camille Martin",
     "box": {
-     "left": 0.07618,
-     "top": 0.07354,
-     "right": 0.27267,
-     "bottom": 0.08722
+     "left": 0.07207,
+     "top": 0.07184,
+     "right": 0.27504,
+     "bottom": 0.08989
     },
-    "confidence": 0.9606
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "Médecine générale",
     "box": {
-     "left": 0.07618,
-     "top": 0.10218,
-     "right": 0.22854,
-     "bottom": 0.11501
+     "left": 0.0719,
+     "top": 0.09933,
+     "right": 0.23171,
+     "bottom": 0.11831
     },
-    "confidence": 0.9557
+    "confidence": 0.996
    },
    {
     "page": 1,
     "text": "RPPS 10000000001",
     "box": {
-     "left": 0.07678,
-     "top": 0.1227,
-     "right": 0.24002,
-     "bottom": 0.13254
+     "left": 0.07352,
+     "top": 0.11923,
+     "right": 0.24233,
+     "bottom": 0.13629
     },
-    "confidence": 0.9228
+    "confidence": 0.9993
    },
    {
     "page": 1,
     "text": "3 place de la Mairie, 00000 Ville-Fictive",
     "box": {
-     "left": 0.07618,
-     "top": 0.14109,
-     "right": 0.38996,
-     "bottom": 0.15477
+     "left": 0.07221,
+     "top": 0.13825,
+     "right": 0.39321,
+     "bottom": 0.15662
     },
-    "confidence": 0.9429
+    "confidence": 0.9879
    },
    {
     "page": 1,
     "text": "Ville-Fictive, le 12/11/2026",
     "box": {
-     "left": 0.54595,
-     "top": 0.17828,
-     "right": 0.75574,
-     "bottom": 0.18982
+     "left": 0.54362,
+     "top": 0.17533,
+     "right": 0.75888,
+     "bottom": 0.19268
     },
-    "confidence": 0.9425
+    "confidence": 0.9989
    },
    {
     "page": 1,
     "text": "Mme Léa Fictive",
     "box": {
-     "left": 0.54716,
-     "top": 0.19795,
-     "right": 0.68561,
-     "bottom": 0.20821
+     "left": 0.54469,
+     "top": 0.19532,
+     "right": 0.68856,
+     "bottom": 0.21229
     },
-    "confidence": 0.9415
+    "confidence": 0.9993
    },
    {
     "page": 1,
     "text": "Doliprane 1000 mg : 1 comprimé matin et soir pendant 7 jours",
     "box": {
-     "left": 0.07799,
-     "top": 0.23814,
-     "right": 0.57316,
-     "bottom": 0.2531
+     "left": 0.07469,
+     "top": 0.23518,
+     "right": 0.57598,
+     "bottom": 0.25638
     },
-    "confidence": 0.9464
+    "confidence": 0.9988
    },
    {
     "page": 1,
     "text": "Spasfon 80 mg : 2 comprimés 3 fois par jour pendant 5 jours",
     "box": {
-     "left": 0.07799,
-     "top": 0.25652,
-     "right": 0.56227,
-     "bottom": 0.27448
+     "left": 0.07502,
+     "top": 0.25534,
+     "right": 0.56673,
+     "bottom": 0.2757
     },
-    "confidence": 0.9505
+    "confidence": 0.9889
    },
    {
     "page": 1,
     "text": "Gaviscon : 1 sachet 3 fois par jour après les repas pendant 10 jours",
     "box": {
-     "left": 0.07799,
-     "top": 0.27747,
-     "right": 0.62031,
-     "bottom": 0.29115
+     "left": 0.07531,
+     "top": 0.27431,
+     "right": 0.62335,
+     "bottom": 0.2946
     },
-    "confidence": 0.9586
+    "confidence": 0.996
    },
    {
     "page": 1,
-    "text": "Ventoline 100 ug : 2 bouffées si besoin",
+    "text": "Ventoline 100 µg : 2 bouffées si besoin",
     "box": {
-     "left": 0.07739,
-     "top": 0.29842,
-     "right": 0.38815,
-     "bottom": 0.31124
+     "left": 0.07584,
+     "top": 0.29643,
+     "right": 0.39068,
+     "bottom": 0.3134
     },
-    "confidence": 0.9314
+    "confidence": 0.9721
    },
    {
     "page": 1,
     "text": "Signature",
     "box": {
-     "left": 0.54897,
-     "top": 0.35614,
-     "right": 0.62515,
-     "bottom": 0.36811
+     "left": 0.54534,
+     "top": 0.35253,
+     "right": 0.62877,
+     "bottom": 0.37092
     },
-    "confidence": 0.9592
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "En cas d'urgence, appeler le 15.",
     "box": {
-     "left": 0.07981,
-     "top": 0.37751,
-     "right": 0.33615,
-     "bottom": 0.39034
+     "left": 0.07671,
+     "top": 0.37468,
+     "right": 0.33957,
+     "bottom": 0.39285
     },
-    "confidence": 0.966
+    "confidence": 0.987
    }
   ]
  }

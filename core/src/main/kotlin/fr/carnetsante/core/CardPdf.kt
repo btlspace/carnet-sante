@@ -1,6 +1,5 @@
 package fr.carnetsante.core
 
-import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.util.Locale
 
@@ -25,10 +24,7 @@ object CardPdf {
 
     fun build(photos: List<Photo>, title: String): ByteArray {
         require(photos.isNotEmpty() && photos.size <= 4) { "Une à quatre photos sont attendues." }
-        photos.forEach { p ->
-            require(p.width in 1..10000 && p.height in 1..10000) { "Photo invalide." }
-            require(p.jpeg.size >= 4 && p.jpeg[0] == 0xFF.toByte() && p.jpeg[1] == 0xD8.toByte()) { "Photo invalide." }
-        }
+        PdfWriter.checkPhotos(photos)
         val places = layout(photos)
         val content = StringBuilder()
         val heading = title.trim()
@@ -36,28 +32,15 @@ object CardPdf {
         places.forEachIndexed { i, (x, y, w, h) -> content.append("q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(y)} cm /Im$i Do Q\n") }
         val contentBytes = content.toString().toByteArray(Charsets.ISO_8859_1)
 
-        val out = ByteArrayOutputStream()
-        val offsets = mutableListOf<Int>()
-        fun ascii(text: String) = out.write(text.toByteArray(Charsets.ISO_8859_1))
-        fun obj(body: () -> Unit) { offsets += out.size(); ascii("${offsets.size} 0 obj\n"); body(); ascii("\nendobj\n") }
-        ascii("%PDF-1.4\n%âãÏÓ\n")
+        val pdf = PdfWriter()
         val images = photos.indices.joinToString(" ") { "/Im$it ${5 + it} 0 R" }
-        obj { ascii("<< /Type /Catalog /Pages 2 0 R >>") }
-        obj { ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>") }
-        obj { ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PAGE_W)} ${n(PAGE_H)}] /Contents 4 0 R /Resources << /Font << /F1 ${5 + photos.size} 0 R >> /XObject << $images >> >> >>") }
-        obj { ascii("<< /Length ${contentBytes.size} >>\nstream\n"); out.write(contentBytes); ascii("\nendstream") }
-        photos.forEach { p ->
-            obj {
-                ascii("<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.size} >>\nstream\n")
-                out.write(p.jpeg); ascii("\nendstream")
-            }
-        }
-        obj { ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>") }
-        val xref = out.size()
-        ascii("xref\n0 ${offsets.size + 1}\n0000000000 65535 f \n")
-        offsets.forEach { ascii(String.format(Locale.ROOT, "%010d 00000 n \n", it)) }
-        ascii("trailer\n<< /Size ${offsets.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
-        return out.toByteArray()
+        pdf.obj { pdf.ascii("<< /Type /Catalog /Pages 2 0 R >>") }
+        pdf.obj { pdf.ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>") }
+        pdf.obj { pdf.ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PAGE_W)} ${n(PAGE_H)}] /Contents 4 0 R /Resources << /Font << /F1 ${5 + photos.size} 0 R >> /XObject << $images >> >> >>") }
+        pdf.stream(contentBytes)
+        photos.forEach { pdf.image(it) }
+        pdf.obj { pdf.ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>") }
+        return pdf.finish()
     }
 
     /** Where each photo goes: x, y (bottom left, PDF points) and its drawn width and height. */

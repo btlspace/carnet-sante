@@ -30,8 +30,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -39,133 +39,133 @@
     "page": 1,
     "text": "Clinique vétérinaire des Saules",
     "box": {
-     "left": 0.1205,
-     "top": 0.10679,
-     "right": 0.43021,
-     "bottom": 0.12902
+     "left": 0.11522,
+     "top": 0.10169,
+     "right": 0.4344,
+     "bottom": 0.13271
     },
-    "confidence": 0.9403
+    "confidence": 0.9946
    },
    {
     "page": 1,
     "text": "Dr Alix Fictif",
     "box": {
-     "left": 0.12159,
-     "top": 0.13934,
-     "right": 0.20338,
-     "bottom": 0.15085
+     "left": 0.11669,
+     "top": 0.13472,
+     "right": 0.20873,
+     "bottom": 0.1549
     },
-    "confidence": 0.8574
+    "confidence": 0.9967
    },
    {
     "page": 1,
     "text": "Docteur vétérinaire - n° d'ordre 00000",
     "box": {
-     "left": 0.12214,
-     "top": 0.15125,
-     "right": 0.38441,
-     "bottom": 0.16832
+     "left": 0.11692,
+     "top": 0.14713,
+     "right": 0.3886,
+     "bottom": 0.17216
     },
-    "confidence": 0.9525
+    "confidence": 0.9971
    },
    {
     "page": 1,
     "text": "9 allée des Saules, 00000 Ville-Fictive",
     "box": {
-     "left": 0.12214,
-     "top": 0.16911,
-     "right": 0.38768,
-     "bottom": 0.18618
+     "left": 0.11685,
+     "top": 0.1648,
+     "right": 0.39171,
+     "bottom": 0.18964
     },
-    "confidence": 0.9213
+    "confidence": 0.9913
    },
    {
     "page": 1,
     "text": "Ville-Fictive, le 02/12/2026",
     "box": {
-     "left": 0.53272,
-     "top": 0.19373,
-     "right": 0.71974,
-     "bottom": 0.20762
+     "left": 0.52846,
+     "top": 0.18896,
+     "right": 0.72383,
+     "bottom": 0.2118
     },
-    "confidence": 0.948
+    "confidence": 0.9997
    },
    {
     "page": 1,
     "text": "Animal : Pipo, chat européen mâle, 4,2 kg",
     "box": {
-     "left": 0.12323,
-     "top": 0.22152,
-     "right": 0.41603,
-     "bottom": 0.23898
+     "left": 0.11817,
+     "top": 0.21672,
+     "right": 0.42168,
+     "bottom": 0.24396
     },
-    "confidence": 0.8898
+    "confidence": 0.9962
    },
    {
     "page": 1,
     "text": "Propriétaire : Mme Léa Fictive",
     "box": {
-     "left": 0.12432,
-     "top": 0.24176,
-     "right": 0.3337,
-     "bottom": 0.25804
+     "left": 0.11884,
+     "top": 0.23725,
+     "right": 0.33804,
+     "bottom": 0.26093
     },
-    "confidence": 0.9348
+    "confidence": 0.9976
    },
    {
     "page": 1,
     "text": "ORDONNANCE",
     "box": {
-     "left": 0.12432,
-     "top": 0.26241,
-     "right": 0.23828,
-     "bottom": 0.27432
+     "left": 0.12001,
+     "top": 0.25782,
+     "right": 0.24311,
+     "bottom": 0.27854
     },
-    "confidence": 0.8976
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "Amoxicilline 250 mg : 1/2 comprimé matin et soir pendant 7 jours",
     "box": {
-     "left": 0.12486,
-     "top": 0.28781,
-     "right": 0.58015,
-     "bottom": 0.31004
+     "left": 0.11933,
+     "top": 0.2827,
+     "right": 0.5854,
+     "bottom": 0.31468
     },
-    "confidence": 0.9531
+    "confidence": 0.9901
    },
    {
     "page": 1,
     "text": "Vermitab 20 mg : 1 comprimé par jour pendant 3 jours",
     "box": {
-     "left": 0.12541,
-     "top": 0.30846,
-     "right": 0.50491,
-     "bottom": 0.32751
+     "left": 0.12073,
+     "top": 0.30348,
+     "right": 0.50976,
+     "bottom": 0.33268
     },
-    "confidence": 0.9505
+    "confidence": 0.9843
    },
    {
     "page": 1,
     "text": "Dermacalm 0,1 % : 1 application matin et soir pendant 10 jours",
     "box": {
-     "left": 0.12704,
-     "top": 0.32434,
-     "right": 0.5687,
-     "bottom": 0.34577
+     "left": 0.1219,
+     "top": 0.31971,
+     "right": 0.57207,
+     "bottom": 0.34994
     },
-    "confidence": 0.9348
+    "confidence": 0.9857
    },
    {
     "page": 1,
     "text": "Signature et cachet",
     "box": {
-     "left": 0.54089,
-     "top": 0.37435,
-     "right": 0.6783,
-     "bottom": 0.38865
+     "left": 0.53531,
+     "top": 0.3692,
+     "right": 0.68455,
+     "bottom": 0.3922
     },
-    "confidence": 0.9661
+    "confidence": 0.9999
    }
   ]
  }

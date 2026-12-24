@@ -2,6 +2,7 @@ package fr.carnetsante.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -9,47 +10,98 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.carnetsante.ExportChoice
 import fr.carnetsante.ExportPeriod
 import fr.carnetsante.BackupBlock
 import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.PendingPdf
+import fr.carnetsante.ReadOutcome
+import fr.carnetsante.ReadResult
 import fr.carnetsante.SummaryDoc
 import fr.carnetsante.UiState
 import fr.carnetsante.core.*
 import java.time.LocalDate
 
-private val pdfCategories = listOf(Category.DOCUMENT, Category.EXAM, Category.LAB, Category.PRESCRIPTION, Category.CONSULTATION)
-
-@Composable fun PdfImportDialog(pdf: PendingPdf, busy: Boolean, profileName: String, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit) {
-    var title by rememberDraft { mutableStateOf(pdf.name.removeSuffix(".pdf").removeSuffix(".PDF")) }
-    var date by rememberDraft { mutableStateOf<LocalDate?>(LocalDate.now()) }
+/**
+ * « Classer le document » (board LectureEchec): a PDF received, or a document read that opened no form ([read]: why, in a
+ * banner, and the date and practitioner it proposed). The document is kept whatever happens; « Reprendre la photo »
+ * ([onRetake]) is offered only for photos that could not be read ([ReadOutcome.UNREADABLE]).
+ */
+@Composable fun PdfImportDialog(
+    pdf: PendingPdf, busy: Boolean, @Suppress("UNUSED_PARAMETER") profileName: String, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit,
+    read: ReadResult? = null, onRetake: (() -> Unit)? = null,
+) {
+    val today = remember { LocalDate.now() }
+    val photos = read?.photos == true
+    val proposedDate = read?.proposal?.date?.value?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    var title by rememberDraft { mutableStateOf(if (photos) "Document du ${Dates.display(today.toString(), short = true)}" else pdf.name.removeSuffix(".pdf").removeSuffix(".PDF")) }
+    var date by rememberDraft { mutableStateOf<LocalDate?>(proposedDate ?: today) }
     var error by rememberDraft { mutableStateOf("") }
-    var category by rememberDraft { mutableStateOf(Category.DOCUMENT) }; var notes by rememberDraft { mutableStateOf("") }; var practitioner by rememberDraft { mutableStateOf("") }
-    FullScreenDialog("Classer le document", onDismiss, confirmLabel = "Ajouter", confirmEnabled = !busy, dismissible = !busy, onConfirm = {
+    var category by rememberDraft { mutableStateOf(Category.DOCUMENT) }
+    var practitioner by rememberDraft { mutableStateOf(read?.proposal?.practitioner?.value.orEmpty()) }
+    // Photos taken in the app exist nowhere else: like a form filled from a reading, this one asks before it is left and a
+    // lock keeps it (with its document), even before a field is touched.
+    FullScreenDialog("Classer le document", onDismiss, confirmLabel = "Ajouter au carnet", confirmEnabled = !busy, dismissible = !busy, startsChanged = photos, onConfirm = {
         val day = date
-        if (title.isBlank() || day == null) error = "Indiquez un titre et une date." else onSave(ClinicalInput(category, title.trim(), day.toString(), notes, practitioner))
+        if (title.isBlank() || day == null) error = "Indiquez un titre et une date." else onSave(ClinicalInput(category, title.trim(), day.toString(), "", practitioner.trim()))
     }) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.error)
+        // « Reprendre la photo » only for photos that could not be read: a stop, a long or an unavailable reading is no blur.
+        read?.let { r -> ReadFailureBanner(r, onRetake.takeIf { r.photos && r.outcome == ReadOutcome.UNREADABLE }) }
+        val pages = read?.pages ?: 0
+        val source = when {
+            read == null || pages <= 0 -> pdf.name
+            photos -> ReadingForm.sourceLine("Photo du ${Dates.display(today.toString(), short = true)}", pages, photos = false)
+            else -> ReadingForm.sourceLine(pdf.name, pages, photos = false)
+        }
+        CarnetCard {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = MaterialTheme.shapes.medium) {
+                    Icon(FormGlyphs.Report, null, Modifier.padding(10.dp).size(24.dp))
+                }
                 Column(Modifier.weight(1f)) {
-                    MiddleText(pdf.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                    Text("Pour $profileName · ${"%.1f".format(java.util.Locale.FRANCE, pdf.bytes.size / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    MiddleText(source, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                    Text("Rangé dans le coffre chiffré", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        Text("Type de document", style = MaterialTheme.typography.titleSmall)
-        Column(Modifier.fillMaxWidth()) {
-            pdfCategories.forEach { c -> RadioRow(c.addLabel, category == c, { category = c }) }
-        }
-        Field("Titre du document", title, { title = it; error = "" })
-        DateField("Date du document", date, { date = it }, supporting = "Date de l'examen, de la consultation ou du résultat.")
-        Field("Professionnel ou laboratoire (facultatif)", practitioner, { practitioner = it })
-        Field("Notes", notes, { notes = it }, 2)
-        Notice("Le PDF original est chiffré dans le coffre. L'extraction automatique du contenu n'est pas encore disponible.", icon = Icons.Outlined.Lock)
+        TileField("Type de document", FormTiles.documentKinds, category.name, { code -> code?.let { c -> category = Category.valueOf(c) } }, columns = 3)
+        Field("Titre", title, { title = it; error = "" })
+        DateField("Date du document", date, { date = it; error = "" }, short = true)
+        Field("Soignant ou laboratoire (facultatif)", practitioner, { practitioner = it })
         if (error.isNotEmpty()) Notice(error, error = true)
+    }
+}
+
+/** Why a document read opened no form (board LectureEchec); nothing when the reading was stopped. */
+@Composable private fun ReadFailureBanner(read: ReadResult, onRetake: (() -> Unit)?) {
+    val (head, text) = when (read.outcome) {
+        ReadOutcome.UNREADABLE -> "Je n'ai pas pu lire ce document" to
+            "Il est peut-être manuscrit, flou ou d'un autre genre. Il est gardé : classez-le à la main${if (onRetake != null) ", ou reprenez la photo" else ""}."
+        ReadOutcome.TOO_LONG -> "Ce document est trop long pour être lu" to
+            "Il a ${read.pages} pages et la lecture s'arrête à 10. Il est gardé : classez-le à la main."
+        ReadOutcome.UNAVAILABLE -> "La lecture n'est pas disponible sur ce téléphone" to "Le document est gardé : classez-le à la main."
+        ReadOutcome.STOPPED, ReadOutcome.READ -> return
+    }
+    val tone = Tint.AMBER.tone()
+    Surface(color = tone.container, contentColor = tone.content, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = if (onRetake == null) 14.dp else 4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                IconBadge(Icons.Outlined.DocumentScanner, tone)
+                Column(Modifier.weight(1f)) {
+                    Text(head, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                    Text(text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (onRetake != null) TextButton(onClick = onRetake, colors = ButtonDefaults.textButtonColors(contentColor = tone.content), modifier = Modifier.align(Alignment.End)) {
+                Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Reprendre la photo", fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 

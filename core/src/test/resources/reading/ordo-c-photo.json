@@ -36,8 +36,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -45,133 +45,133 @@
     "page": 1,
     "text": "Dr Camille Martin",
     "box": {
-     "left": 0.12105,
-     "top": 0.11116,
-     "right": 0.29171,
-     "bottom": 0.12783
+     "left": 0.11589,
+     "top": 0.10712,
+     "right": 0.29682,
+     "bottom": 0.13116
     },
-    "confidence": 0.9601
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "Médecine générale",
     "box": {
-     "left": 0.12159,
-     "top": 0.13815,
-     "right": 0.25463,
-     "bottom": 0.15085
+     "left": 0.11672,
+     "top": 0.13355,
+     "right": 0.25921,
+     "bottom": 0.15467
     },
-    "confidence": 0.9639
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "RPPS 10000000001",
     "box": {
-     "left": 0.12214,
-     "top": 0.15562,
-     "right": 0.2639,
-     "bottom": 0.16832
+     "left": 0.11714,
+     "top": 0.15112,
+     "right": 0.2676,
+     "bottom": 0.17155
     },
-    "confidence": 0.9138
+    "confidence": 0.9997
    },
    {
     "page": 1,
     "text": "3 place de la Mairie, 00000 Ville-Fictive",
     "box": {
-     "left": 0.12214,
-     "top": 0.16753,
-     "right": 0.39586,
-     "bottom": 0.18777
+     "left": 0.11643,
+     "top": 0.16408,
+     "right": 0.39978,
+     "bottom": 0.19055
     },
-    "confidence": 0.9499
+    "confidence": 0.9958
    },
    {
     "page": 1,
     "text": "Ville-Fictive, le 20/11/2026",
     "box": {
-     "left": 0.53272,
-     "top": 0.19373,
-     "right": 0.7181,
-     "bottom": 0.20802
+     "left": 0.52821,
+     "top": 0.18883,
+     "right": 0.72286,
+     "bottom": 0.21189
     },
-    "confidence": 0.8698
+    "confidence": 0.9945
    },
    {
     "page": 1,
     "text": "Mme Léa Fictive",
     "box": {
-     "left": 0.53435,
-     "top": 0.21358,
-     "right": 0.65649,
-     "bottom": 0.22588
+     "left": 0.52955,
+     "top": 0.20888,
+     "right": 0.6612,
+     "bottom": 0.22959
     },
-    "confidence": 0.9437
+    "confidence": 0.9859
    },
    {
     "page": 1,
     "text": "1. Amoxicilline 500 mg : 2 gélules matin et soir pendant 7 jours",
     "box": {
-     "left": 0.12486,
-     "top": 0.25288,
-     "right": 0.5627,
-     "bottom": 0.27471
+     "left": 0.11956,
+     "top": 0.24806,
+     "right": 0.56797,
+     "bottom": 0.27893
     },
-    "confidence": 0.9416
+    "confidence": 0.9866
    },
    {
     "page": 1,
     "text": "2. Paracétamol 500 mg : 2 comprimés 3 fois par jour pendant 5 jours",
     "box": {
-     "left": 0.12486,
-     "top": 0.26915,
-     "right": 0.60742,
-     "bottom": 0.29218
+     "left": 0.12028,
+     "top": 0.26407,
+     "right": 0.61241,
+     "bottom": 0.29729
     },
-    "confidence": 0.9476
+    "confidence": 0.9905
    },
    {
     "page": 1,
     "text": "3. Mopral 20 mg : 1 gélule le matin pendant 1 mois",
     "box": {
-     "left": 0.12541,
-     "top": 0.29019,
-     "right": 0.48092,
-     "bottom": 0.31123
+     "left": 0.12079,
+     "top": 0.28624,
+     "right": 0.4859,
+     "bottom": 0.31472
     },
-    "confidence": 0.9463
+    "confidence": 0.9739
    },
    {
     "page": 1,
-    "text": "4. Kardegic 75 mg:1 sachet par jour",
+    "text": "4. Kardegic 75 mg : 1 sachet par jour",
     "box": {
-     "left": 0.12541,
-     "top": 0.31163,
-     "right": 0.3855,
-     "bottom": 0.3283
+     "left": 0.12076,
+     "top": 0.30742,
+     "right": 0.38898,
+     "bottom": 0.33246
     },
-    "confidence": 0.9171
+    "confidence": 0.9828
    },
    {
     "page": 1,
     "text": "Signature",
     "box": {
-     "left": 0.5398,
-     "top": 0.35967,
-     "right": 0.60742,
-     "bottom": 0.37078
+     "left": 0.53329,
+     "top": 0.35318,
+     "right": 0.61354,
+     "bottom": 0.37473
     },
-    "confidence": 0.9562
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "En cas d'urgence, appeler le 15.",
     "box": {
-     "left": 0.12814,
-     "top": 0.38428,
-     "right": 0.35333,
-     "bottom": 0.39936
+     "left": 0.12154,
+     "top": 0.37919,
+     "right": 0.35785,
+     "bottom": 0.40417
     },
-    "confidence": 0.9624
+    "confidence": 0.994
    }
   ]
  }

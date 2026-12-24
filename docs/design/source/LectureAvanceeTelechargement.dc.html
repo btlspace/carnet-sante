@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lecture avancée : téléchargement en cours</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#14211D;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:16px;background:#E1EAE6;font-size:14px;line-height:20px;color:#14211D}
+.warn{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:#FCEEE6;font-size:14px;line-height:20px;color:#14211D}
+.prog{height:6px;border-radius:3px;background:#E3EAE7;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:3px;background:#0B6B58}
+.badge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:11px;background:#0B6B58;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center}
+.badge .i{width:12px;height:12px;stroke-width:2.6}
+.err{border-color:#B3400E !important;border-width:2px !important}
+.errm{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:18px;color:#8F320A;font-weight:600}
+.stp{display:flex;gap:14px;align-items:flex-start;padding:14px 16px}
+.stp+.stp{border-top:1px solid #E9EFEC}
+.stp .c{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.stp .c .i{width:22px;height:22px}
+.big1{height:52px;border:0;border-radius:26px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.hero2{margin:4px 16px 0;padding:18px 16px;border-radius:24px;display:flex;align-items:center;gap:14px}
+.hero2 .c{width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.hero2 .c .i{width:28px;height:28px}
+.hero2 b{display:block;font-size:20px;line-height:26px;font-weight:700}
+.lu{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:600;flex:none;background:#B9ECDD;color:#0A4A3D}
+.lu .i,.av2 .i{width:14px;height:14px;stroke-width:2.2}
+.av2{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:700;flex:none;background:#FED6A9;color:#5C3A00}
+.s .in.dbt,.s .box.dbt{border:2px solid #C57702;background:#FFF6EA}
+.lab2{display:flex;align-items:center;gap:8px;min-height:24px}
+.lab2 label,.lab2 .lab{flex:1}
+.src{margin:4px 16px 0;padding:14px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;display:flex;gap:14px;align-items:center}
+.pg{width:56px;height:76px;border-radius:6px;background:#F6F8F7;border:1px solid #B9C4BF;padding:8px 7px;display:flex;flex-direction:column;gap:5px;flex:none}
+.pg i{display:block;height:3px;border-radius:2px;background:#9AA8A2}
+.lk{color:#0B6B58;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.scrim{position:absolute;inset:0;background:rgba(20,33,29,.48)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:0 0 20px;display:flex;flex-direction:column}
+.handle{width:32px;height:4px;border-radius:2px;background:#7C8984;margin:12px auto 0}
+.pp{width:40px;height:40px;border-radius:12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center;flex:none}
+.foot{padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;flex-direction:column;gap:4px}
+.paper{margin:0 16px;border-radius:10px;background:#FBFAF6;border:1px solid #B9C4BF;padding:14px 12px;font-family:Georgia,'Times New Roman',serif;font-size:13px;line-height:24px;color:#2A2F2C;overflow:hidden}
+.paper .ln{display:grid;grid-template-columns:1fr 62px 46px 70px;gap:6px;white-space:nowrap}
+.paper .dim{opacity:.45}
+.paper mark{background:#FED6A9;color:#2A2F2C;outline:2px solid #C57702;border-radius:3px;padding:0 3px}
+.tt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tt3>span{min-height:92px;border:1px solid #7C8984;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:14px;line-height:18px;font-weight:500;text-align:center;padding:8px 4px}
+.tt3>span.on{border:2px solid #0B6B58;background:#D9F3EA;font-weight:700}
+.tt3 .p{width:36px;height:36px;border-radius:18px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.tt3 .p .i{width:20px;height:20px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px">
+  <header class="bar"><a class="ib" href="Reglages.dc.html" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Lecture avancée</h1></header>
+  <div class="hero2" style="background: #E1EAE6; align-items: flex-start"><span class="c" style="background: #0B6B58"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></span><span style="flex: 1; min-width: 0"><b>Téléchargement</b><span class="d" style="font-size: 14px; line-height: 20px; margin-top: 2px; color: #3F4946">420 Mo sur 1,1 Go · environ 4 min</span>
+    <span class="prog" style="display: block; margin-top: 12px; background: #fff" role="progressbar" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100" aria-label="Téléchargement du modèle"><i style="width: 38%"></i></span></span></div>
+  <section class="card" style="margin-top: 16px" aria-label="Pendant le téléchargement">
+    <div class="stp"><span class="c" style="background: #0B6B58"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">En Wi-Fi</span><span class="d" style="display: block; font-size: 14px; line-height: 20px">S'il se coupe, le téléchargement reprend où il en était.</span></span></div>
+    <div class="stp"><span class="c" style="background: #697873"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Vérifié à l'arrivée</span><span class="d" style="display: block; font-size: 14px; line-height: 20px">Le fichier est comparé à l'empreinte attendue. S'il ne correspond pas, il est supprimé.</span></span></div>
+    <div class="stp"><span class="c" style="background: #697873"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Vous pouvez continuer</span><span class="d" style="display: block; font-size: 14px; line-height: 20px">La lecture simple marche pendant ce temps. Vous serez prévenu à la fin.</span></span></div>
+  </section>
+  <div style="flex: 1; min-height: 24px"></div>
+  <div class="foot">
+    <a class="big1" href="#" style="background: none; color: #14211D; font-weight: 600; border: 1px solid #7C8984"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12"/><path d="M15 6v12"/></svg>Mettre en pause</a>
+    <a class="big1" href="LectureAvancee.dc.html" style="background: none; color: #B3400E; font-weight: 600">Annuler le téléchargement</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

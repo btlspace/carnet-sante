@@ -30,8 +30,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -39,155 +39,133 @@
     "page": 1,
     "text": "Dr Camille Martin",
     "box": {
-     "left": 0.12105,
-     "top": 0.11116,
-     "right": 0.29171,
-     "bottom": 0.12783
+     "left": 0.11605,
+     "top": 0.10722,
+     "right": 0.29661,
+     "bottom": 0.13092
     },
-    "confidence": 0.9609
+    "confidence": 0.9832
    },
    {
     "page": 1,
     "text": "Médecine générale",
     "box": {
-     "left": 0.12159,
-     "top": 0.13815,
-     "right": 0.25409,
-     "bottom": 0.15085
+     "left": 0.11677,
+     "top": 0.13365,
+     "right": 0.25917,
+     "bottom": 0.15474
     },
-    "confidence": 0.9646
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "RPPS 10000000001",
     "box": {
-     "left": 0.12214,
-     "top": 0.15522,
-     "right": 0.26445,
-     "bottom": 0.16832
+     "left": 0.11704,
+     "top": 0.1511,
+     "right": 0.26761,
+     "bottom": 0.17159
     },
-    "confidence": 0.9167
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "3 place de la Mairie, 00000 Ville-Fictive",
     "box": {
-     "left": 0.12214,
-     "top": 0.16872,
-     "right": 0.39586,
-     "bottom": 0.18777
+     "left": 0.11746,
+     "top": 0.16419,
+     "right": 0.39978,
+     "bottom": 0.19055
     },
-    "confidence": 0.9487
+    "confidence": 0.9883
    },
    {
     "page": 1,
     "text": "Ville-Fictive, le 08/12/2026",
     "box": {
-     "left": 0.53272,
-     "top": 0.19373,
-     "right": 0.71974,
-     "bottom": 0.20802
+     "left": 0.52811,
+     "top": 0.18885,
+     "right": 0.7241,
+     "bottom": 0.21209
     },
-    "confidence": 0.9046
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "M. Hugo Fictif",
     "box": {
-     "left": 0.53435,
-     "top": 0.21358,
-     "right": 0.63904,
-     "bottom": 0.22668
+     "left": 0.52911,
+     "top": 0.20907,
+     "right": 0.64442,
+     "bottom": 0.23055
     },
-    "confidence": 0.9358
+    "confidence": 0.9999
    },
    {
     "page": 1,
-    "text": "Levothyrox 75 Hg : 1 comprimé le matin pendant 3 mois",
+    "text": "Levothyrox 75 μg : 1 comprimé le matin pendant 3 mois",
     "box": {
-     "left": 0.12486,
-     "top": 0.25208,
-     "right": 0.51418,
-     "bottom": 0.27551
+     "left": 0.11859,
+     "top": 0.24894,
+     "right": 0.51852,
+     "bottom": 0.27939
     },
-    "confidence": 0.9157
+    "confidence": 0.9929
    },
    {
     "page": 1,
     "text": "Atorvastatine 20 mg : 1 comprimé le soir pendant 3 mois",
     "box": {
-     "left": 0.12486,
-     "top": 0.26955,
-     "right": 0.52072,
-     "bottom": 0.29218
+     "left": 0.12062,
+     "top": 0.2665,
+     "right": 0.52493,
+     "bottom": 0.29722
     },
-    "confidence": 0.9516
+    "confidence": 0.9724
    },
    {
     "page": 1,
     "text": "Metformine 850 mg : 1 comprimé matin et soir pendant 3 mois",
     "box": {
-     "left": 0.12595,
-     "top": 0.28781,
-     "right": 0.56161,
-     "bottom": 0.31004
+     "left": 0.11984,
+     "top": 0.28398,
+     "right": 0.56554,
+     "bottom": 0.31433
     },
-    "confidence": 0.9408
+    "confidence": 0.9809
    },
    {
     "page": 1,
     "text": "À renouveler 2 fois",
     "box": {
-     "left": 0.12595,
-     "top": 0.33307,
-     "right": 0.25736,
-     "bottom": 0.34577
+     "left": 0.12097,
+     "top": 0.32861,
+     "right": 0.26156,
+     "bottom": 0.34916
     },
-    "confidence": 0.9642
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "Signature",
     "box": {
-     "left": 0.54089,
-     "top": 0.37753,
-     "right": 0.60851,
-     "bottom": 0.38865
+     "left": 0.53429,
+     "top": 0.37149,
+     "right": 0.61468,
+     "bottom": 0.3933
     },
-    "confidence": 0.9676
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "En cas d'urgence, appeler le 15.",
     "box": {
-     "left": 0.12868,
-     "top": 0.40214,
-     "right": 0.35387,
-     "bottom": 0.41723
+     "left": 0.12261,
+     "top": 0.39733,
+     "right": 0.35803,
+     "bottom": 0.42204
     },
-    "confidence": 0.9636
-   },
-   {
-    "page": 1,
-    "text": ".",
-    "box": {
-     "left": 0.68048,
-     "top": 0.93331,
-     "right": 0.68866,
-     "bottom": 0.93529
-    },
-    "confidence": 0.0978
-   },
-   {
-    "page": 1,
-    "text": "SE",
-    "box": {
-     "left": 0.75082,
-     "top": 0.92775,
-     "right": 0.78735,
-     "bottom": 0.93609
-    },
-    "confidence": 0.0
+    "confidence": 0.9933
    }
   ]
  }

@@ -36,8 +36,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -45,155 +45,133 @@
     "page": 1,
     "text": "Dr Camille Martin",
     "box": {
-     "left": 0.12105,
-     "top": 0.11116,
-     "right": 0.29171,
-     "bottom": 0.12783
+     "left": 0.11497,
+     "top": 0.10712,
+     "right": 0.29671,
+     "bottom": 0.13103
     },
-    "confidence": 0.9601
+    "confidence": 0.9807
    },
    {
     "page": 1,
     "text": "Médecine générale",
     "box": {
-     "left": 0.12159,
-     "top": 0.13815,
-     "right": 0.25409,
-     "bottom": 0.15085
+     "left": 0.11668,
+     "top": 0.13349,
+     "right": 0.2593,
+     "bottom": 0.15476
     },
-    "confidence": 0.9642
+    "confidence": 0.9706
    },
    {
     "page": 1,
     "text": "RPPS 10000000001",
     "box": {
-     "left": 0.12214,
-     "top": 0.15522,
-     "right": 0.26445,
-     "bottom": 0.16832
+     "left": 0.11709,
+     "top": 0.15109,
+     "right": 0.26761,
+     "bottom": 0.17158
     },
-    "confidence": 0.9251
+    "confidence": 0.9996
    },
    {
     "page": 1,
     "text": "3 place de la Mairie, 00000 Ville-Fictive",
     "box": {
-     "left": 0.12214,
-     "top": 0.16713,
-     "right": 0.39586,
-     "bottom": 0.18777
+     "left": 0.11645,
+     "top": 0.16418,
+     "right": 0.39977,
+     "bottom": 0.19057
     },
-    "confidence": 0.9485
+    "confidence": 0.9896
    },
    {
     "page": 1,
     "text": "Ville-Fictive, le 12/11/2026",
     "box": {
-     "left": 0.53272,
-     "top": 0.19373,
-     "right": 0.7181,
-     "bottom": 0.20802
+     "left": 0.52837,
+     "top": 0.18905,
+     "right": 0.72276,
+     "bottom": 0.21179
     },
-    "confidence": 0.906
+    "confidence": 0.9996
    },
    {
     "page": 1,
     "text": "Mme Léa Fictive",
     "box": {
-     "left": 0.53435,
-     "top": 0.21358,
-     "right": 0.65649,
-     "bottom": 0.22588
+     "left": 0.52944,
+     "top": 0.2087,
+     "right": 0.66131,
+     "bottom": 0.22979
     },
-    "confidence": 0.9369
+    "confidence": 0.985
    },
    {
     "page": 1,
     "text": "Doliprane 1000 mg : 1 comprimé matin et soir pendant 7 jours",
     "box": {
-     "left": 0.12486,
-     "top": 0.25288,
-     "right": 0.55834,
-     "bottom": 0.2759
+     "left": 0.11952,
+     "top": 0.24814,
+     "right": 0.56372,
+     "bottom": 0.2793
     },
-    "confidence": 0.9374
+    "confidence": 0.9853
    },
    {
     "page": 1,
     "text": "Spasfon 80 mg : 2 comprimés 3 fois par jour pendant 5 jours",
     "box": {
-     "left": 0.12541,
-     "top": 0.27114,
-     "right": 0.54962,
-     "bottom": 0.29416
+     "left": 0.12171,
+     "top": 0.26606,
+     "right": 0.55497,
+     "bottom": 0.29729
     },
-    "confidence": 0.9499
+    "confidence": 0.9919
    },
    {
     "page": 1,
     "text": "Gaviscon : 1 sachet 3 fois par jour après les repas pendant 10 jours",
     "box": {
-     "left": 0.12541,
-     "top": 0.28742,
-     "right": 0.60087,
-     "bottom": 0.31004
+     "left": 0.12095,
+     "top": 0.28301,
+     "right": 0.60531,
+     "bottom": 0.31418
     },
-    "confidence": 0.9508
+    "confidence": 0.997
    },
    {
     "page": 1,
-    "text": "Ventoline 100 ug : 2 bouffées si besoin",
+    "text": "Ventoline 100 μg : 2 bouffées si besoin",
     "box": {
-     "left": 0.12541,
-     "top": 0.31084,
-     "right": 0.39749,
-     "bottom": 0.32791
+     "left": 0.12103,
+     "top": 0.30652,
+     "right": 0.40274,
+     "bottom": 0.33195
     },
-    "confidence": 0.8965
+    "confidence": 0.9735
    },
    {
     "page": 1,
     "text": "Signature",
     "box": {
-     "left": 0.5398,
-     "top": 0.35967,
-     "right": 0.60742,
-     "bottom": 0.37078
+     "left": 0.53332,
+     "top": 0.3536,
+     "right": 0.61332,
+     "bottom": 0.37454
     },
-    "confidence": 0.9527
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "En cas d'urgence, appeler le 15.",
     "box": {
-     "left": 0.12814,
-     "top": 0.38388,
-     "right": 0.35387,
-     "bottom": 0.39936
+     "left": 0.1216,
+     "top": 0.37922,
+     "right": 0.3571,
+     "bottom": 0.40434
     },
-    "confidence": 0.9666
-   },
-   {
-    "page": 1,
-    "text": "-",
-    "box": {
-     "left": 0.64885,
-     "top": 0.91862,
-     "right": 0.64995,
-     "bottom": 0.91941
-    },
-    "confidence": 0.6295
-   },
-   {
-    "page": 1,
-    "text": ".",
-    "box": {
-     "left": 0.9482,
-     "top": 0.90353,
-     "right": 0.96947,
-     "bottom": 0.92021
-    },
-    "confidence": 0.0034
+    "confidence": 0.9854
    }
   ]
  }

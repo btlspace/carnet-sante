@@ -3,6 +3,8 @@ package fr.carnetsante.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.carnetsante.PendingPdf
 import fr.carnetsante.core.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 import java.time.LocalDate
 import java.time.LocalTime
@@ -157,6 +161,10 @@ private fun practitionerLabel(c: Category) = when (c) {
 /**
  * The form of a record. When notifications are off ([notificationsOff]), a treatment whose reminder is chosen says so under
  * the choice, and saving one whose reminder was just switched on calls [onAllowNotifications] to ask Android.
+ *
+ * Rule 61: a lab report or a prescription filled from a document read ([read]) opens with what was read
+ * ([initialInput]); each field still equal to what was read carries its mark and opens its extract, and saving with fields
+ * left to check asks once.
  */
 @Composable fun EntryForm(
     prior: Entry?, initialCategory: Category = Category.MEASURE, onDismiss: () -> Unit, fixedMeasure: String? = null,
@@ -172,11 +180,12 @@ private fun practitionerLabel(c: Category) = when (c) {
     adultSince: LocalDate? = LocalAdultSince.current,
     // An animal's height may be a few centimetres.
     animal: Boolean = LocalAnimalProfile.current,
+    read: ReadSource? = null,
     onSave: (ClinicalInput) -> Unit,
 ) {
     val category = prior?.category ?: initialInput?.category ?: initialCategory
     // A prescription's lines; an older one reads back as lines too (its posology becomes the first dose).
-    var lines by rememberDraft { mutableStateOf(if (category != Category.PRESCRIPTION) emptyList() else prior?.let(Prescriptions::lines)?.ifEmpty { null } ?: listOf(PrescriptionLine(""))) }
+    var lines by rememberDraft { mutableStateOf(if (category != Category.PRESCRIPTION) emptyList() else prior?.let(Prescriptions::lines)?.ifEmpty { null } ?: initialInput?.lines?.ifEmpty { null } ?: listOf(PrescriptionLine(""))) }
     // A generated prescription title (« Ordonnance · A, B ») is left blank, so that it follows the lines again.
     var title by rememberDraft { mutableStateOf(prior?.title?.takeUnless { category == Category.PRESCRIPTION && Prescriptions.isDefaultTitle(it, lines) } ?: initialInput?.title ?: initialTitle) }
     val priorLocal = remember(prior) { prior?.date?.let { Dates.localDateTime(it) } }
@@ -202,7 +211,9 @@ private fun practitionerLabel(c: Category) = when (c) {
     // B1: the values first shown, kept with the restored ones (rotation, lock): an edited value restored still counts as edited.
     val shownFirst = rememberDraft { value to second }
     var details by rememberDraft { mutableStateOf(prior?.let(Clinical::details) ?: initialInput?.details.orEmpty()) }
-    var results by rememberDraft { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
+    // Values given to prefill (a document read) are kept exactly as given: the marks of rule 61 compare them as they are.
+    var results by rememberDraft { mutableStateOf(prior?.let(Clinical::results)?.ifEmpty { null } ?: initialInput?.results?.ifEmpty { null }
+        ?: if (category == Category.LAB && prior == null) listOf(ResultInput("")) else emptyList()) }
     var error by rememberDraft { mutableStateOf("") }
     // Rule 48: the field [error] is about (title, year, nextDose, booking), said under it; "" for an error no field holds,
     // said at the top.
@@ -264,7 +275,57 @@ private fun practitionerLabel(c: Category) = when (c) {
         Category.LAB -> results.singleOrNull { !it.isBlank() }?.name.orEmpty().ifBlank { "Bilan biologique" }
         else -> if (numeric) metric.label else ""
     }
+    // Rule 61: the marks of a form filled from a document read follow the values; a doubt lifted by « C'est juste » stays lifted.
+    val proposal = read?.proposal
+    var review by rememberDraft { mutableStateOf(ReadReview()) }
+    var opened by rememberDraft { mutableStateOf<ReadOpened?>(null) }
+    var unreadOpen by rememberDraft { mutableStateOf(false) }
+    var unreadAdded by rememberDraft { mutableStateOf(emptySet<Int>()) }
+    // « Enregistrer sans vérifier ? » is asked once.
+    var askedSave by rememberDraft { mutableStateOf(false) }
+    var confirmingSave by rememberDraft { mutableStateOf(false) }
+    var resultRequest by remember { mutableStateOf<ResultFocusRequest?>(null) }
+    // The form's [LocalFormChanged], for the sheets of a document read, composed outside its dialog: a value corrected, a line
+    // added or a doubt lifted there makes the form ask before it is left, as any field does.
+    val formChanged = remember { arrayOf<() -> Unit>({}) }
+    val scope = rememberCoroutineScope()
+    val dateBringer = remember { BringIntoViewRequester() }
+    val practitionerBringer = remember { BringIntoViewRequester() }
+    val linesBringer = remember { BringIntoViewRequester() }
+    fun dateMark() = proposal?.let { ReadingForm.mark(it.date, dateValue(), review) }
+    fun practitionerMark() = proposal?.let { ReadingForm.mark(it.practitioner, professional, review) }
+    fun resultMark(r: ResultInput) = proposal?.let { ReadingForm.mark(ReadingForm.result(it, r), r, review) }
+    fun lineMark(l: PrescriptionLine) = proposal?.let { ReadingForm.mark(ReadingForm.line(it, l), l, review) }
+    val doubts = if (proposal == null) emptyList() else ReadingForm.doubts(proposal, dateValue(), professional, results, if (prescription) lines else emptyList(), review)
+    val pending = ReadingForm.pending(doubts)
+    fun openMark(field: ReadField, index: Int, name: String, mark: ReadMark?, value: String, proposed: Proposed<*>?, unit: String = "") {
+        if (mark != null && proposed != null) opened = ReadOpened(field, index, name, mark, value, unit, proposed.evidence)
+    }
+    /** Leads to a field: a result's value takes the cursor, another field is scrolled into view (once the sheet is gone). */
+    fun reveal(field: ReadField, index: Int) {
+        scope.launch {
+            delay(250)
+            when (field) {
+                ReadField.DATE -> dateBringer.bringIntoView()
+                ReadField.PRACTITIONER -> practitionerBringer.bringIntoView()
+                ReadField.RESULT -> { resultRequest = ResultFocusRequest(index, name = false) }
+                ReadField.LINE -> linesBringer.bringIntoView()
+            }
+        }
+    }
+    /** « Vérifier »: the first field left to check, in the order of the form. */
+    fun revealFirstDoubt() {
+        val result = results.indexOfFirst { resultMark(it) == ReadMark.DOUBT }
+        when {
+            dateMark() == ReadMark.DOUBT -> reveal(ReadField.DATE, 0)
+            practitionerMark() == ReadMark.DOUBT -> reveal(ReadField.PRACTITIONER, 0)
+            result >= 0 -> reveal(ReadField.RESULT, result)
+            prescription && lines.any { lineMark(it) == ReadMark.DOUBT } -> reveal(ReadField.LINE, 0)
+        }
+    }
+
     fun save() {
+        if (doubts.isNotEmpty() && !askedSave) { askedSave = true; confirmingSave = true; return }
         val today = LocalDate.now()
         fun fail(field: String, text: String) { error = text; errorAt = field }
         if (title.isBlank() && defaultTitle().isBlank() && !prescription) {
@@ -315,9 +376,15 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (notificationsOff && switchedOn) onAllowNotifications()
     }
 
+    // Rule 61: what remains to check, above « Enregistrer ».
+    val pendingFooter: (@Composable () -> Unit)? = if (pending == null) null else { { ReadPending(pending) } }
     FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" }
         else if (appointmentForm) "Rendez-vous" else if (appointment) { if (prior == null) "Nouveau rendez-vous" else "Modifier le rendez-vous" } else formTitle(category, prior == null),
-        onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save) {
+        onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save, footer = pendingFooter,
+        // A document read opens the form filled: leaving it would lose the document, so it asks, and a lock keeps it.
+        startsChanged = read != null) {
+        // Rule 61 (boards SaisieBilanLu, SaisieOrdonnanceLue): the document read, what it was read as, what was read.
+        if (read != null) ReadHeaderCard(read.sourceLine, ReadingForm.kindLine(read.proposal.kind), ReadingForm.summary(read.proposal, doubts.size), read.onChange)
         if (numeric) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CategoryBadge(category, 44.dp)
             Text(if (quick) HealthData.label(measure) else category.addLabel, style = MaterialTheme.typography.titleLarge)
@@ -326,6 +393,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         // Also an error of a field folded away (the date of a new allergy, under « Plus de détails »): the fold may be closed.
         if (error.isNotEmpty() && (errorAt.isEmpty() || (errorAt == "year" && category == Category.ALLERGY && prior == null))) Notice(error, error = true)
         val changed = LocalFormChanged.current
+        formChanged[0] = changed
         if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; valueError = ""; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
@@ -379,7 +447,8 @@ private fun practitionerLabel(c: Category) = when (c) {
                     OptionalTimeField("Heure", visitTime, { visitTime = it }, Modifier.weight(1f))
                 }
             } else if (!partialDate) {
-                Column {
+                Column(Modifier.bringIntoViewRequester(dateBringer)) {
+                    ReadFieldMark(dateMark()) { openMark(ReadField.DATE, 0, dateLabel(category), dateMark(), Dates.display(proposal?.date?.value.orEmpty()), proposal?.date) }
                     // A past consultation may have a time.
                     if (visit) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         DateField(dateLabel(category), day, { if (it != null) { day = it; error = "" } }, Modifier.weight(1f), pastOnly = false, short = true)
@@ -451,14 +520,30 @@ private fun practitionerLabel(c: Category) = when (c) {
                 Notice("Les notifications sont désactivées : ce rappel ne s'affichera pas.", icon = Icons.Outlined.NotificationsOff, actionLabel = "Autoriser", onAction = onAllowNotifications)
         }
         // An exam offers the names of the measurements already entered in this profile's exams.
-        if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList())
+        if (reportFields) ResultsEditor(category, results, { results = it; error = "" }, suggestions = if (category == Category.EXAM) names.examMeasures else emptyList(),
+            mark = { r -> resultMark(r) },
+            onMark = { r -> openMark(ReadField.RESULT, results.indexOf(r), r.name, resultMark(r), r.value, proposal?.let { ReadingForm.result(it, r) }, r.unit) },
+            request = resultRequest, onRequest = { resultRequest = null },
+            below = {
+                val remaining = proposal?.unread?.withIndex()?.filter { it.index !in unreadAdded }.orEmpty()
+                if (remaining.isNotEmpty()) UnreadCard(remaining.map { it.value }) { unreadOpen = true }
+            })
         // The practitioner of a visit, a report or a prescription is part of the record; that of a treatment, an allergy or a vaccine is a detail.
         val practitionerShown = !quick && !appointmentForm && !undated
         val practitionerFolded = practitionerShown && folding && category !in setOf(Category.CONSULTATION, Category.LAB, Category.EXAM, Category.PRESCRIPTION)
         // A prescription reads like the paper: date, prescriber, then one card per medication.
-        if (practitionerShown && !practitionerFolded) SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
+        if (practitionerShown && !practitionerFolded) Column(Modifier.bringIntoViewRequester(practitionerBringer)) {
+            ReadFieldMark(practitionerMark()) {
+                openMark(ReadField.PRACTITIONER, 0, if (prescription) "Prescripteur" else "Laboratoire", practitionerMark(), proposal?.practitioner?.value.orEmpty(), proposal?.practitioner)
+            }
+            SuggestField(practitionerLabel(category), professional, { professional = it }, names.practitioners)
+        }
         if (prescription) {
-            PrescriptionLinesEditor(lines, names.medications) { lines = it; error = "" }
+            val linesEditor: @Composable () -> Unit = {
+                PrescriptionLinesEditor(lines, names.medications, mark = { l -> lineMark(l) },
+                    onMark = { l -> openMark(ReadField.LINE, lines.indexOf(l), l.medication, lineMark(l), l.medication, proposal?.let { ReadingForm.line(it, l) }) }) { lines = it; error = "" }
+            }
+            if (read != null) Column(Modifier.bringIntoViewRequester(linesBringer), verticalArrangement = Arrangement.spacedBy(16.dp)) { linesEditor() } else linesEditor()
             // A fixed hint: the field keeps its height while typing.
             Field("Intitulé (facultatif)", title, { title = it; error = "" }, supporting = "Si vide : « Ordonnance · » et les médicaments")
         }
@@ -505,6 +590,36 @@ private fun practitionerLabel(c: Category) = when (c) {
             MoreDetails(contents, initiallyOpen = filled) { optional() }
         } else optional()
         if (category == Category.PRESCRIPTION) Notice("La saisie décrit votre document ; elle ne constitue pas une prescription médicale.")
+    }
+    if (read != null) {
+        opened?.let { o ->
+            val valueField: (@Composable () -> Unit)? = if (o.field != ReadField.RESULT) null else {
+                {
+                    val r = results.getOrNull(o.index)
+                    if (r != null) ReadValueField(if (r.unit.isBlank()) "Valeur" else "Valeur · ${r.unit}", r.value,
+                        { v -> formChanged[0](); results = results.toMutableList().also { it[o.index] = r.copy(value = v) } }, doubt = resultMark(r) == ReadMark.DOUBT)
+                }
+            }
+            // A value changed in the sheet is no longer the one read: « C'est juste » would vouch for what was not read.
+            val stillRead = o.field != ReadField.RESULT || results.getOrNull(o.index)?.let { resultMark(it) } != null
+            EvidenceSheet(o, read.crop, onDismiss = { opened = null }, onCorrect = { opened = null; reveal(o.field, o.index) },
+                onConfirm = { formChanged[0](); review = review.confirm(o.evidence); opened = null }, confirmEnabled = stillRead,
+                field = valueField)
+        }
+        if (unreadOpen) {
+            val remaining = proposal?.unread?.withIndex()?.filter { it.index !in unreadAdded }.orEmpty()
+            UnreadSheet(remaining.map { it.value }, onAdd = { position ->
+                val row = remaining[position]
+                formChanged[0]()
+                unreadAdded = unreadAdded + row.index
+                results = results + ReadingForm.unread(row.value)
+                resultRequest = ResultFocusRequest(results.size - 1, name = true)
+                if (remaining.size == 1) unreadOpen = false
+            }, onDismiss = { unreadOpen = false })
+        }
+        if (confirmingSave) AlertDialog(onDismissRequest = { confirmingSave = false }, title = { Text("Enregistrer sans vérifier ?") }, text = { Text(pending.orEmpty()) },
+            confirmButton = { TextButton(onClick = { confirmingSave = false; save() }) { Text("Enregistrer") } },
+            dismissButton = { TextButton(onClick = { confirmingSave = false; revealFirstDoubt() }) { Text("Vérifier") } })
     }
     val brought = Appointments.refs(prep)
     if (bringing) RelatedPicker(carnet.filter { it.id !in brought }, title = "Apporter un élément du carnet", onDismiss = { bringing = false }, onPick = { e ->

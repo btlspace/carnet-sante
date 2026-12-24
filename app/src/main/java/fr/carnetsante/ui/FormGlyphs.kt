@@ -261,6 +261,20 @@ object FormGlyphs {
         path("M10 16a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z", fill = false, stroke = true)
         path("M17.500 17.500 16 16.300V14", fill = false, stroke = true)
     } }
+    // The types of a document to classify by hand (board LectureEchec): a written page, a lab flask, an exam's trace.
+    val Report: ImageVector by lazy { glyph("Report") {
+        path("M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", fill = false, stroke = true)
+        path("M14 2v4a2 2 0 0 0 2 2h4", fill = false, stroke = true)
+        path("M10 9H8M16 13H8M16 17H8", fill = false, stroke = true)
+    } }
+    val Flask: ImageVector by lazy { glyph("Flask") {
+        path("M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2", fill = false, stroke = true)
+        path("M8.5 2h7", fill = false, stroke = true)
+        path("M7 16h10", fill = false, stroke = true)
+    } }
+    val Pulse: ImageVector by lazy { glyph("Pulse") {
+        path("M2 12h3l2-6 4 12 3-9 2 3h6", fill = false, stroke = true)
+    } }
     val Folder: ImageVector by lazy { glyph("Folder") {
         path("M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.900L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z", fill = false, stroke = true)
     } }

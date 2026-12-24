@@ -7,13 +7,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,7 +41,8 @@ sealed interface AddChoice {
     data class Record(val category: Category) : AddChoice
     data object Pregnancy : AddChoice
     data object Practitioner : AddChoice
-    data object Pdf : AddChoice
+    /** « Scanner un document »: a photo or a PDF, read on the phone. */
+    data object ScanDocument : AddChoice
     data object Qr : AddChoice
 }
 
@@ -51,7 +52,7 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
 /**
  * The one « Ajouter » sheet of the three tabs (mockup board Ajouter, rule 14): « Pour aujourd'hui » (prise, mesure, humeur,
  * nuit; for a baby, repas and couche instead of humeur and nuit; for an animal, prise and mesure), « Dans le carnet » (one
- * illustrated tile per rubrique, the icons of the Carnet tab) and « Depuis un document » (PDF, QR code).
+ * illustrated tile per rubrique, the icons of the Carnet tab) and « Depuis un document » (« Scanner un document », QR code).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun AddSheet(daily: Boolean, baby: Boolean, pregnancy: Boolean, onDismiss: () -> Unit, onChoice: (AddChoice) -> Unit) {
@@ -79,7 +80,7 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
         add(record(Category.TREATMENT, "Traitement"))
         add(record(Category.CONDITION, "Antécédent"))
         add(record(Category.FAMILY, "Antécédent familial"))
-        add(AddTile("Document", Category.DOCUMENT.icon, { Category.DOCUMENT.tone() }, AddChoice.Pdf))
+        add(AddTile("Document", Category.DOCUMENT.icon, { Category.DOCUMENT.tone() }, AddChoice.ScanDocument))
         add(AddTile("Soignant ou lieu", DirectoryKind.PRACTITIONER.icon, { DirectoryKind.PRACTITIONER.tone() }, AddChoice.Practitioner))
         if (pregnancy) add(AddTile("Grossesse", Icons.Outlined.FavoriteBorder, { Category.CONDITION.tone() }, AddChoice.Pregnancy))
     }
@@ -96,8 +97,8 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
             SheetLabel("Dans le carnet")
             TileGrid(carnet, columns = 3, onChoice)
             SheetLabel("Depuis un document")
-            CarnetCard(onClick = { onChoice(AddChoice.Pdf) }) {
-                ListRow("Importer un PDF", supporting = "Compte rendu, ordonnance, résultats", leading = { IconBadge(Icons.Outlined.UploadFile, Category.INTAKE.tone()) })
+            CarnetCard(onClick = { onChoice(AddChoice.ScanDocument) }) {
+                ListRow("Scanner un document", supporting = "Photo ou PDF · ordonnance, bilan, compte rendu", leading = { IconBadge(Icons.Outlined.DocumentScanner, Category.INTAKE.tone()) })
             }
             CarnetCard(onClick = { onChoice(AddChoice.Qr) }) {
                 ListRow("Scanner un QR code", supporting = "Certificat de vaccination, résumé de santé", leading = { IconBadge(Icons.Outlined.QrCodeScanner, Category.INTAKE.tone()) })
@@ -131,10 +132,10 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
 }
 
 /**
- * The sheet and what it opens, for the tab that shows « Ajouter »: the form of the tile chosen, the PDF picker ([onPick]) or
- * the scanner. [onDone] once the sheet or its form is closed.
+ * The sheet and what it opens, for the tab that shows « Ajouter »: the form of the tile chosen, « Scanner un document » or
+ * the QR code scanner. [onDone] once the sheet or its form is closed.
  */
-@Composable fun AddFlow(ui: UiState, vm: CarnetViewModel, onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onDone: () -> Unit) {
+@Composable fun AddFlow(ui: UiState, vm: CarnetViewModel, @Suppress("UNUSED_PARAMETER") onPick: (String) -> Unit, onAllowNotifications: () -> Unit, onDone: () -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
     val today = LocalDate.now()
     var choice by rememberDraft { mutableStateOf<AddChoice?>(null) }
@@ -145,7 +146,7 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
     when (val c = choice) {
         null -> AddSheet(daily, baby, pregnancyOffered(ui), onDismiss = onDone) { picked ->
             when (picked) {
-                AddChoice.Pdf -> { onDone(); onPick("pdf") }
+                AddChoice.ScanDocument -> { onDone(); vm.openScan() }
                 AddChoice.Qr -> { onDone(); vm.openScanner() }
                 else -> choice = picked
             }
@@ -172,6 +173,6 @@ private class AddTile(val label: String, val icon: ImageVector, val tone: @Compo
         AddChoice.Pregnancy -> VaultPregnancyForm(null, ui.selectedProfile, vm) { onDone() }
         AddChoice.Practitioner -> DirectoryForm(null, DirectoryKind.PRACTITIONER, ui.selectedProfile, ui.snapshot.directory, animal = ui.snapshot.isAnimal(ui.selectedProfile),
             onDismiss = onDone) { item, _ -> if (vm.saveDirectoryItem(item)) onDone() }
-        AddChoice.Pdf, AddChoice.Qr -> LaunchedEffect(Unit) { onDone() }
+        AddChoice.ScanDocument, AddChoice.Qr -> LaunchedEffect(Unit) { onDone() }
     }
 }
