@@ -114,7 +114,7 @@ private const val PAGE_LONG_SIDE = 2000
             }
             // Refused (rule 57): the photos of the phone stay a way to scan the document.
             if (camera.refused && !allowed) {
-                CameraRefused(camera, "La lecture se fait sur ce téléphone. Le document n'est envoyé nulle part.",
+                CameraRefused(camera, "Carnet santé s'en sert seulement pour photographier ce document. La photo reste chiffrée dans votre carnet.",
                     listOf(pickImageWay("Choisir des photos du téléphone") { onPickPhotos() }), Modifier.weight(1f))
                 return@Column
             }
