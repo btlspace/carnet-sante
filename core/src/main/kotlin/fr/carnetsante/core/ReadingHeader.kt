@@ -60,6 +60,13 @@ object ReadingHeader {
         }
     }
 
+    /**
+     * La rangée finit sur un mot de naissance (« le » et le « e » de « Né(e) » finaux ignorés) : sa date est sur la
+     * rangée suivante. Seule la première date de celle-ci, sans libellé à elle, devient une date de naissance.
+     */
+    private fun endsOnBirth(row: ReadRow): Boolean =
+        Vocabulary.key(row.text).split(' ').filter { it.isNotEmpty() }.dropLastWhile { it == "le" || it == "e" }.lastOrNull() in birthWords
+
     /** Début de chaque segment dans le texte de la rangée. */
     private fun starts(row: ReadRow): List<Int> = row.cells.runningFold(0) { at, c -> at + c.text.length + 1 }.dropLast(1)
 
@@ -93,7 +100,12 @@ object ReadingHeader {
      * en dernier recours la plus récente date d'édition, « à vérifier ». Une date de naissance n'est jamais proposée.
      */
     fun date(rows: List<ReadRow>, kind: ReadKind, today: LocalDate): Proposed<String>? {
-        val all = rows.flatMap { dates(it, kind) }.filter { !it.date.isAfter(today) && it.label != Label.BIRTH }
+        val all = rows.withIndex().flatMap { (i, row) ->
+            val found = dates(row, kind)
+            // « Date de naissance », « Née le », « DDN : » seuls en fin de rangée, la date en tête de la rangée suivante.
+            val birthAbove = i > 0 && endsOnBirth(rows[i - 1]) && dates(rows[i - 1], kind).isEmpty()
+            if (birthAbove && found.firstOrNull()?.label == Label.NONE) listOf(found.first().let { Found(it.at, it.date, Label.BIRTH, it.evidence) }) + found.drop(1) else found
+        }.filter { !it.date.isAfter(today) && it.label != Label.BIRTH }
         all.firstOrNull { it.label == Label.GOOD }?.let { return Proposed(it.date.toString(), it.evidence) }
         val fallback = all.filter { it.label == Label.NONE }.maxByOrNull { it.date } ?: all.filter { it.label == Label.PRINT }.maxByOrNull { it.date }
         return fallback?.let { Proposed(it.date.toString(), it.evidence.copy(doubt = true)) }

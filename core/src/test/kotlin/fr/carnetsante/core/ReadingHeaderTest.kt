@@ -136,4 +136,15 @@ class ReadingHeaderTest {
         val d = ReadingHeader.date(r, ReadKind.PRESCRIPTION, today)!!
         assertEquals("2026-11-12", d.value); assertFalse(d.evidence.doubt); assertEquals("12/11/2026", d.evidence.quote); assertEquals(r[0].cells[2].box, d.evidence.box)
     }
+    // Libellé de naissance seul sur sa rangée, la date en tête de la rangée suivante : jamais proposée.
+    @Test fun aBirthLabelOnTheRowAboveMarksTheNextDate() {
+        for (kind in listOf(ReadKind.LAB, ReadKind.PRESCRIPTION)) for (label in listOf("Date de naissance", "Née le", "DDN :", "Mme Léa Fictive, né(e) le")) {
+            assertNull(ReadingHeader.date(rows(label, "03/04/1985"), kind, today), "$kind « $label »")
+            assertNull(ReadingHeader.date(rows("Patient", label, "03/04/1985 Mme Léa Fictive"), kind, today), "$kind « $label »")
+        }
+        // La date suivante de la rangée, ou une date libellée plus bas, reste lisible.
+        assertEquals("2026-11-12", ReadingHeader.date(rows("Date de naissance", "03/04/1985", "Prélevé le 12/11/2026"), ReadKind.LAB, today)!!.value)
+        val rx = ReadingHeader.date(rows("Née le", "03/04/1985", "Paris 12 novembre 2026"), ReadKind.PRESCRIPTION, today)!!
+        assertEquals("2026-11-12", rx.value); assertTrue(rx.evidence.doubt)
+    }
 }

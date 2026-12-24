@@ -125,9 +125,11 @@ object LabReading {
         val v = value.text.replace(',', '.').toDoubleOrNull()
         val lo = low.replace(',', '.').toDoubleOrNull(); val hi = high.replace(',', '.').toDoubleOrNull()
         val needsUnit = value.kind == ResultKind.NUMBER && analyte.units.any { it.isNotBlank() }
+        // Virgule perdue (« 4,1 » lu « 41 ») : valeur entière, bornes décimales, valeur au-dessus du haut ou sous le dixième du bas.
+        val lostComma = v != null && lo != null && hi != null && ',' !in value.text && ',' in low && ',' in high && (v > hi || v < lo / 10)
         val doubt = value.doubt || r.doubt || used.minOf { it.confidence } < ReadingLayout.CONFIDENCE_FLOOR ||
             (unit == null && needsUnit) || (unit != null && !unit.expected) ||
-            (v != null && lo != null && hi != null && (v < lo / 10 || v > hi * 10)) ||
+            (v != null && lo != null && hi != null && (v < lo / 10 || v > hi * 10)) || lostComma ||
             (lo != null && hi != null && lo > hi)
         val box = Box(used.minOf { it.box.left }, used.minOf { it.box.top }, used.maxOf { it.box.right }, used.maxOf { it.box.bottom })
         val input = ResultInput(analyte.label, value.text, unit?.unit ?: "", value.kind, value.comparator, low, high, code = analyte.code)

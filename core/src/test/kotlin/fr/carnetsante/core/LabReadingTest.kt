@@ -154,4 +154,13 @@ class LabReadingTest {
         assertEquals("pmol/L", r.value.unit); assertTrue(r.evidence.doubt)
         assertEquals("", one(0.08 to "Créatinine", 0.45 to "68", 0.58 to "I/").results.single().value.unit)
     }
+    // Virgule perdue par l'OCR (« 4,1 » lu « 41 ») malgré une confiance haute : la valeur entière hors des bornes décimales est à vérifier.
+    @Test fun aLostDecimalCommaIsDoubtful() {
+        assertTrue(one(0.08 to "Potassium", 0.45 to "41", 0.58 to "mmol/L", 0.72 to "3,5 - 5,0").results.single().evidence.doubt)
+        assertTrue(one(0.08 to "Potassium", 0.45 to "0", 0.58 to "mmol/L", 0.72 to "3,5 - 5,0").results.single().evidence.doubt)
+        // Valeur décimale, ou bornes entières : rien ne change.
+        assertFalse(one(0.08 to "Potassium", 0.45 to "4,1", 0.58 to "mmol/L", 0.72 to "3,5 - 5,0").results.single().evidence.doubt)
+        assertFalse(one(0.08 to "Potassium", 0.45 to "4", 0.58 to "mmol/L", 0.72 to "3,5 - 5,0").results.single().evidence.doubt)
+        assertFalse(one(0.08 to "Ferritine", 0.45 to "380", 0.58 to "µg/L", 0.72 to "30 - 300").results.single().evidence.doubt)
+    }
 }
