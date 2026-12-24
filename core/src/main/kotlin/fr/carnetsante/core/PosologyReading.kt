@@ -62,6 +62,11 @@ object PosologyReading {
     private val duration = Regex("${B}(?:pendant|durant|pour|q\\.?s\\.?p\\.?)\\s*$INT\\s*$UNIT$E")
     /** Durée sans préfixe ; jamais après « tous les », « toutes les » (un rythme) ni « dans » (un rendez-vous). */
     private val bareDuration = Regex("(?<!tous les |toutes les |dans |dans les )$B$INT\\s*(jours?|j|semaines?|mois)$E")
+    /**
+     * Suivi (« contrôle à 3 mois », « rdv 3 mois », « bilan après 1 mois ») : un délai, pas une durée de traitement. Cherché
+     * dans le texte replié avant la durée, depuis la dernière virgule : la durée reste hors des cases.
+     */
+    private val followUp = Regex("$B(?:controle|revoir|rendez[- ]?vous|rdv|consultation|bilan)$E|$B(?:a|apres|dans)\\s*$")
 
     /** Un rythme chiffré (« 3 par jour », « 6 comprimés par jour ») ; sert à reconnaître les limites. */
     private val pace = "$INT\\s*(?:(?:fois|x|$formWords)(?![\\p{L}]))?\\s*(?:par|/)\\s*(?:jour|j|24\\s*h|semaine|sem)$E"
@@ -139,7 +144,8 @@ object PosologyReading {
             }
         }
 
-        if (durationText.isEmpty()) bareDuration.find(search)?.let { durationText = durationOf(it.groupValues[1], it.groupValues[2]); take(it.range) }
+        if (durationText.isEmpty()) bareDuration.find(search)?.takeIf { !followUp.containsMatchIn(folded.substring(0, it.range.first).substringAfterLast(',').substringAfterLast(';')) }
+            ?.let { durationText = durationOf(it.groupValues[1], it.groupValues[2]); take(it.range) }
 
         // Ce qui n'est ni rangé ni dans une limite (masqués tous deux dans search) ne doit porter ni nombre ni rythme.
         if (leftoverPace.containsMatchIn(search.map { if (it == '\u0001') ' ' else it }.joinToString(""))) return Posology(rest = original)

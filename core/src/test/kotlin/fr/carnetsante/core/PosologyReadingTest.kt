@@ -116,4 +116,13 @@ class PosologyReadingTest {
         listOf("ne pas prendre 1 cp le soir", "arrêter 1 cp le soir", "1 cp le soir, ne plus prendre", "Arrêtez 1 cp le soir", "ne prenez pas 1 cp le soir", "suspendez 1 cp le soir").forEach { assertEquals(P(rest = it), p(it), it) }
         assertEquals(P("1 sachet", "Si besoin", rest = "ne pas dépasser 3 par jour"), p("1 sachet si besoin, ne pas dépasser 3 par jour"))
     }
+
+    // Correctif de revue : un délai de contrôle ou de rendez-vous n'est pas une durée de traitement.
+    @Test fun aFollowUpDelayIsNotADuration() {
+        listOf("1 cp le soir, contrôle à 3 mois", "1 cp le soir, rdv 3 mois", "1 cp le soir, bilan après 3 mois", "1 cp le soir, consultation à 1 mois", "1 cp le soir, revoir 15 jours", "1 cp le soir, rendez-vous à 6 semaines")
+            .forEach { assertEquals(P(rest = it), p(it), it) }
+        assertEquals(P("1 comprimé", "Le soir", "3 mois"), p("1 cp le soir pendant 3 mois"))
+        assertEquals(P("1 comprimé", "Le soir", "10 jours"), p("1 cp le soir durant 10 jours"))
+        assertEquals(P("1 comprimé", "Le soir", "10 jours"), p("1 cp le soir, 10 jours"))
+    }
 }
