@@ -1,0 +1,172 @@
+{
+ "name": "ordo-d-scan",
+ "source": "scan",
+ "images": [
+  "ordo-d-scan-p1.png"
+ ],
+ "truthText": "Dr Camille Martin\nMédecine générale\nRPPS 10000000001\n3 place de la Mairie, 00000 Ville-Fictive\nVille-Fictive, le 08/12/2026\nM. Hugo Fictif\nLevothyrox 75 µg : 1 comprimé le matin pendant 3 mois\nAtorvastatine 20 mg : 1 comprimé le soir pendant 3 mois\nMetformine 850 mg : 1 comprimé matin et soir pendant 3 mois\nÀ renouveler 2 fois\nSignature\nEn cas d'urgence, appeler le 15.",
+ "expected": {
+  "kind": "PRESCRIPTION",
+  "date": "2026-12-08",
+  "practitioner": "Dr Camille Martin",
+  "lines": [
+   {
+    "medication": "Levothyrox 75 µg",
+    "dose": "1 comprimé",
+    "frequency": "Le matin",
+    "duration": "3 mois"
+   },
+   {
+    "medication": "Atorvastatine 20 mg",
+    "dose": "1 comprimé",
+    "frequency": "Le soir",
+    "duration": "3 mois"
+   },
+   {
+    "medication": "Metformine 850 mg",
+    "dose": "1 comprimé",
+    "frequency": "Matin et soir",
+    "duration": "3 mois"
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Dr Camille Martin",
+    "box": {
+     "left": 0.07618,
+     "top": 0.07354,
+     "right": 0.27267,
+     "bottom": 0.08722
+    },
+    "confidence": 0.9617
+   },
+   {
+    "page": 1,
+    "text": "Médecine générale",
+    "box": {
+     "left": 0.07618,
+     "top": 0.10218,
+     "right": 0.22854,
+     "bottom": 0.11501
+    },
+    "confidence": 0.9562
+   },
+   {
+    "page": 1,
+    "text": "RPPS 10000000001",
+    "box": {
+     "left": 0.07678,
+     "top": 0.1227,
+     "right": 0.24002,
+     "bottom": 0.13254
+    },
+    "confidence": 0.9207
+   },
+   {
+    "page": 1,
+    "text": "3 place de la Mairie, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.07618,
+     "top": 0.14109,
+     "right": 0.38996,
+     "bottom": 0.15477
+    },
+    "confidence": 0.9451
+   },
+   {
+    "page": 1,
+    "text": "Ville-Fictive, le 08/12/2026",
+    "box": {
+     "left": 0.54595,
+     "top": 0.17828,
+     "right": 0.75756,
+     "bottom": 0.18982
+    },
+    "confidence": 0.9428
+   },
+   {
+    "page": 1,
+    "text": "M. Hugo Fictif",
+    "box": {
+     "left": 0.54716,
+     "top": 0.19838,
+     "right": 0.66566,
+     "bottom": 0.21077
+    },
+    "confidence": 0.9412
+   },
+   {
+    "page": 1,
+    "text": "Levothyrox 75 pig : 1 comprimé le matin pendant 3 mois",
+    "box": {
+     "left": 0.07799,
+     "top": 0.23856,
+     "right": 0.52297,
+     "bottom": 0.25267
+    },
+    "confidence": 0.9155
+   },
+   {
+    "page": 1,
+    "text": "Atorvastatine 20 mg : 1 comprimé le soir pendant 3 mois",
+    "box": {
+     "left": 0.07678,
+     "top": 0.25823,
+     "right": 0.52963,
+     "bottom": 0.27191
+    },
+    "confidence": 0.9535
+   },
+   {
+    "page": 1,
+    "text": "Metformine 850 mg : 1 comprimé matin et soir pendant 3 mois",
+    "box": {
+     "left": 0.0786,
+     "top": 0.27747,
+     "right": 0.57557,
+     "bottom": 0.29158
+    },
+    "confidence": 0.9444
+   },
+   {
+    "page": 1,
+    "text": "À renouveler 2 fois",
+    "box": {
+     "left": 0.07799,
+     "top": 0.31766,
+     "right": 0.22793,
+     "bottom": 0.3292
+    },
+    "confidence": 0.9399
+   },
+   {
+    "page": 1,
+    "text": "Signature",
+    "box": {
+     "left": 0.54897,
+     "top": 0.3758,
+     "right": 0.62515,
+     "bottom": 0.38777
+    },
+    "confidence": 0.9601
+   },
+   {
+    "page": 1,
+    "text": "En cas d'urgence, appeler le 15.",
+    "box": {
+     "left": 0.07981,
+     "top": 0.39718,
+     "right": 0.33676,
+     "bottom": 0.41
+    },
+    "confidence": 0.9659
+   }
+  ]
+ }
+}

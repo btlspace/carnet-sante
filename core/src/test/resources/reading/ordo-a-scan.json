@@ -1,0 +1,178 @@
+{
+ "name": "ordo-a-scan",
+ "source": "scan",
+ "images": [
+  "ordo-a-scan-p1.png"
+ ],
+ "truthText": "Dr Camille Martin\nMédecine générale\nRPPS 10000000001\n3 place de la Mairie, 00000 Ville-Fictive\nVille-Fictive, le 12/11/2026\nMme Léa Fictive\nDoliprane 1000 mg : 1 comprimé matin et soir pendant 7 jours\nSpasfon 80 mg : 2 comprimés 3 fois par jour pendant 5 jours\nGaviscon : 1 sachet 3 fois par jour après les repas pendant 10 jours\nVentoline 100 µg : 2 bouffées si besoin\nSignature\nEn cas d'urgence, appeler le 15.",
+ "expected": {
+  "kind": "PRESCRIPTION",
+  "date": "2026-11-12",
+  "practitioner": "Dr Camille Martin",
+  "lines": [
+   {
+    "medication": "Doliprane 1000 mg",
+    "dose": "1 comprimé",
+    "frequency": "Matin et soir",
+    "duration": "7 jours"
+   },
+   {
+    "medication": "Spasfon 80 mg",
+    "dose": "2 comprimés",
+    "frequency": "3 fois par jour",
+    "duration": "5 jours"
+   },
+   {
+    "medication": "Gaviscon",
+    "dose": "1 sachet",
+    "frequency": "3 fois par jour",
+    "duration": "10 jours"
+   },
+   {
+    "medication": "Ventoline 100 µg",
+    "dose": "2 bouffées",
+    "frequency": "Si besoin",
+    "duration": ""
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Dr Camille Martin",
+    "box": {
+     "left": 0.07618,
+     "top": 0.07354,
+     "right": 0.27267,
+     "bottom": 0.08722
+    },
+    "confidence": 0.9606
+   },
+   {
+    "page": 1,
+    "text": "Médecine générale",
+    "box": {
+     "left": 0.07618,
+     "top": 0.10218,
+     "right": 0.22854,
+     "bottom": 0.11501
+    },
+    "confidence": 0.9557
+   },
+   {
+    "page": 1,
+    "text": "RPPS 10000000001",
+    "box": {
+     "left": 0.07678,
+     "top": 0.1227,
+     "right": 0.24002,
+     "bottom": 0.13254
+    },
+    "confidence": 0.9228
+   },
+   {
+    "page": 1,
+    "text": "3 place de la Mairie, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.07618,
+     "top": 0.14109,
+     "right": 0.38996,
+     "bottom": 0.15477
+    },
+    "confidence": 0.9429
+   },
+   {
+    "page": 1,
+    "text": "Ville-Fictive, le 12/11/2026",
+    "box": {
+     "left": 0.54595,
+     "top": 0.17828,
+     "right": 0.75574,
+     "bottom": 0.18982
+    },
+    "confidence": 0.9425
+   },
+   {
+    "page": 1,
+    "text": "Mme Léa Fictive",
+    "box": {
+     "left": 0.54716,
+     "top": 0.19795,
+     "right": 0.68561,
+     "bottom": 0.20821
+    },
+    "confidence": 0.9415
+   },
+   {
+    "page": 1,
+    "text": "Doliprane 1000 mg : 1 comprimé matin et soir pendant 7 jours",
+    "box": {
+     "left": 0.07799,
+     "top": 0.23814,
+     "right": 0.57316,
+     "bottom": 0.2531
+    },
+    "confidence": 0.9464
+   },
+   {
+    "page": 1,
+    "text": "Spasfon 80 mg : 2 comprimés 3 fois par jour pendant 5 jours",
+    "box": {
+     "left": 0.07799,
+     "top": 0.25652,
+     "right": 0.56227,
+     "bottom": 0.27448
+    },
+    "confidence": 0.9505
+   },
+   {
+    "page": 1,
+    "text": "Gaviscon : 1 sachet 3 fois par jour après les repas pendant 10 jours",
+    "box": {
+     "left": 0.07799,
+     "top": 0.27747,
+     "right": 0.62031,
+     "bottom": 0.29115
+    },
+    "confidence": 0.9586
+   },
+   {
+    "page": 1,
+    "text": "Ventoline 100 ug : 2 bouffées si besoin",
+    "box": {
+     "left": 0.07739,
+     "top": 0.29842,
+     "right": 0.38815,
+     "bottom": 0.31124
+    },
+    "confidence": 0.9314
+   },
+   {
+    "page": 1,
+    "text": "Signature",
+    "box": {
+     "left": 0.54897,
+     "top": 0.35614,
+     "right": 0.62515,
+     "bottom": 0.36811
+    },
+    "confidence": 0.9592
+   },
+   {
+    "page": 1,
+    "text": "En cas d'urgence, appeler le 15.",
+    "box": {
+     "left": 0.07981,
+     "top": 0.37751,
+     "right": 0.33615,
+     "bottom": 0.39034
+    },
+    "confidence": 0.966
+   }
+  ]
+ }
+}

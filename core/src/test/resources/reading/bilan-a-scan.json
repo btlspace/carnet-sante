@@ -1,0 +1,657 @@
+{
+ "name": "bilan-a-scan",
+ "source": "scan",
+ "images": [
+  "bilan-a-scan-p1.png"
+ ],
+ "truthText": "Laboratoire du Parc Mme Léa Fictive\nBiologie médicale Née le 03/04/1985\n12 rue des Tilleuls, 00000 Ville-Fictive Dossier n° 000123\nTél. 01 00 00 00 00 Prélevé le 12/11/2026 à 08h15\nAnalyse Résultat Unité Valeurs de référence\nHÉMATOLOGIE\nHématies 4,52 T/L 3,80 - 5,20\nHémoglobine 13,8 g/dL 12,0 - 16,0\nHématocrite 41,2 % 37,0 - 47,0\nVGM 91 fL 80 - 100\nLeucocytes 6,4 G/L 4,0 - 10,0\nPlaquettes 245 G/L 150 - 400\nBIOCHIMIE\nGlycémie à jeun 0,92 g/L 0,70 - 1,10\nCréatinine 68 µmol/L 45 - 90\nCRP 2,1 mg/L < 5,0\nBiologiste responsable : Dr Paul Exemple\nCompte rendu validé le 13/11/2026",
+ "expected": {
+  "kind": "LAB",
+  "date": "2026-11-12",
+  "practitioner": "Laboratoire du Parc",
+  "results": [
+   {
+    "name": "Hématies",
+    "value": "4,52",
+    "unit": "T/L",
+    "low": "3,80",
+    "high": "5,20"
+   },
+   {
+    "name": "Hémoglobine",
+    "value": "13,8",
+    "unit": "g/dL",
+    "low": "12,0",
+    "high": "16,0"
+   },
+   {
+    "name": "Hématocrite",
+    "value": "41,2",
+    "unit": "%",
+    "low": "37,0",
+    "high": "47,0"
+   },
+   {
+    "name": "VGM",
+    "value": "91",
+    "unit": "fL",
+    "low": "80",
+    "high": "100"
+   },
+   {
+    "name": "Leucocytes",
+    "value": "6,4",
+    "unit": "G/L",
+    "low": "4,0",
+    "high": "10,0"
+   },
+   {
+    "name": "Plaquettes",
+    "value": "245",
+    "unit": "G/L",
+    "low": "150",
+    "high": "400"
+   },
+   {
+    "name": "Glycémie à jeun",
+    "value": "0,92",
+    "unit": "g/L",
+    "low": "0,70",
+    "high": "1,10"
+   },
+   {
+    "name": "Créatinine",
+    "value": "68",
+    "unit": "µmol/L",
+    "low": "45",
+    "high": "90"
+   },
+   {
+    "name": "CRP",
+    "value": "2,1",
+    "unit": "mg/L",
+    "low": "",
+    "high": "5,0"
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Laboratoire du Parc",
+    "box": {
+     "left": 0.07618,
+     "top": 0.07396,
+     "right": 0.3023,
+     "bottom": 0.08722
+    },
+    "confidence": 0.9636
+   },
+   {
+    "page": 1,
+    "text": "Mme Léa Fictive",
+    "box": {
+     "left": 0.59553,
+     "top": 0.07396,
+     "right": 0.73398,
+     "bottom": 0.08422
+    },
+    "confidence": 0.941
+   },
+   {
+    "page": 1,
+    "text": "Biologie médicale",
+    "box": {
+     "left": 0.07618,
+     "top": 0.10261,
+     "right": 0.21644,
+     "bottom": 0.11543
+    },
+    "confidence": 0.9655
+   },
+   {
+    "page": 1,
+    "text": "Née le 03/04/1985",
+    "box": {
+     "left": 0.59613,
+     "top": 0.09962,
+     "right": 0.74244,
+     "bottom": 0.10988
+    },
+    "confidence": 0.9652
+   },
+   {
+    "page": 1,
+    "text": "12 rue des Tilleuls, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.07678,
+     "top": 0.12142,
+     "right": 0.37848,
+     "bottom": 0.13339
+    },
+    "confidence": 0.9477
+   },
+   {
+    "page": 1,
+    "text": "Dossier n° 000123",
+    "box": {
+     "left": 0.59674,
+     "top": 0.11928,
+     "right": 0.74365,
+     "bottom": 0.12954
+    },
+    "confidence": 0.9546
+   },
+   {
+    "page": 1,
+    "text": "Tél. 01 00 00 00 00",
+    "box": {
+     "left": 0.07557,
+     "top": 0.14237,
+     "right": 0.23096,
+     "bottom": 0.1522
+    },
+    "confidence": 0.955
+   },
+   {
+    "page": 1,
+    "text": "Prélevé le 12/11/2026 à 08h15",
+    "box": {
+     "left": 0.59674,
+     "top": 0.13809,
+     "right": 0.84039,
+     "bottom": 0.14921
+    },
+    "confidence": 0.9422
+   },
+   {
+    "page": 1,
+    "text": "Analyse",
+    "box": {
+     "left": 0.07618,
+     "top": 0.17999,
+     "right": 0.13966,
+     "bottom": 0.19624
+    },
+    "confidence": 0.9643
+   },
+   {
+    "page": 1,
+    "text": "Résultat",
+    "box": {
+     "left": 0.4474,
+     "top": 0.17743,
+     "right": 0.5127,
+     "bottom": 0.1941
+    },
+    "confidence": 0.968
+   },
+   {
+    "page": 1,
+    "text": "Unité",
+    "box": {
+     "left": 0.57739,
+     "top": 0.17657,
+     "right": 0.61729,
+     "bottom": 0.19324
+    },
+    "confidence": 0.9671
+   },
+   {
+    "page": 1,
+    "text": "Valeurs de référence",
+    "box": {
+     "left": 0.71584,
+     "top": 0.177,
+     "right": 0.8821,
+     "bottom": 0.18769
+    },
+    "confidence": 0.9658
+   },
+   {
+    "page": 1,
+    "text": "HÉMATOLOGIE",
+    "box": {
+     "left": 0.07739,
+     "top": 0.19966,
+     "right": 0.20919,
+     "bottom": 0.2112
+    },
+    "confidence": 0.9103
+   },
+   {
+    "page": 1,
+    "text": "Hématies",
+    "box": {
+     "left": 0.07799,
+     "top": 0.21932,
+     "right": 0.15236,
+     "bottom": 0.23429
+    },
+    "confidence": 0.904
+   },
+   {
+    "page": 1,
+    "text": "4,52",
+    "box": {
+     "left": 0.4468,
+     "top": 0.21932,
+     "right": 0.48126,
+     "bottom": 0.23044
+    },
+    "confidence": 0.9682
+   },
+   {
+    "page": 1,
+    "text": "TL",
+    "box": {
+     "left": 0.57678,
+     "top": 0.21804,
+     "right": 0.60218,
+     "bottom": 0.22788
+    },
+    "confidence": 0.2901
+   },
+   {
+    "page": 1,
+    "text": "3,80 - 5,20",
+    "box": {
+     "left": 0.71705,
+     "top": 0.21761,
+     "right": 0.8023,
+     "bottom": 0.22873
+    },
+    "confidence": 0.916
+   },
+   {
+    "page": 1,
+    "text": "Hémoglobine",
+    "box": {
+     "left": 0.07799,
+     "top": 0.2407,
+     "right": 0.18259,
+     "bottom": 0.25267
+    },
+    "confidence": 0.9149
+   },
+   {
+    "page": 1,
+    "text": "13,8",
+    "box": {
+     "left": 0.448,
+     "top": 0.23899,
+     "right": 0.48126,
+     "bottom": 0.24968
+    },
+    "confidence": 0.9649
+   },
+   {
+    "page": 1,
+    "text": "g/dL",
+    "box": {
+     "left": 0.57739,
+     "top": 0.23771,
+     "right": 0.61185,
+     "bottom": 0.25011
+    },
+    "confidence": 0.4355
+   },
+   {
+    "page": 1,
+    "text": "12,0 - 16,0",
+    "box": {
+     "left": 0.71765,
+     "top": 0.23728,
+     "right": 0.8023,
+     "bottom": 0.2484
+    },
+    "confidence": 0.9347
+   },
+   {
+    "page": 1,
+    "text": "Hématocrite",
+    "box": {
+     "left": 0.0786,
+     "top": 0.25866,
+     "right": 0.17412,
+     "bottom": 0.27362
+    },
+    "confidence": 0.9078
+   },
+   {
+    "page": 1,
+    "text": "41,2",
+    "box": {
+     "left": 0.4474,
+     "top": 0.25866,
+     "right": 0.48186,
+     "bottom": 0.26935
+    },
+    "confidence": 0.9648
+   },
+   {
+    "page": 1,
+    "text": "%",
+    "box": {
+     "left": 0.57739,
+     "top": 0.25823,
+     "right": 0.5925,
+     "bottom": 0.26721
+    },
+    "confidence": 0.9049
+   },
+   {
+    "page": 1,
+    "text": "37,0 - 47,0",
+    "box": {
+     "left": 0.71705,
+     "top": 0.25695,
+     "right": 0.8029,
+     "bottom": 0.26806
+    },
+    "confidence": 0.9149
+   },
+   {
+    "page": 1,
+    "text": "VGM",
+    "box": {
+     "left": 0.07739,
+     "top": 0.28046,
+     "right": 0.11669,
+     "bottom": 0.28987
+    },
+    "confidence": 0.9172
+   },
+   {
+    "page": 1,
+    "text": "91",
+    "box": {
+     "left": 0.448,
+     "top": 0.27832,
+     "right": 0.46675,
+     "bottom": 0.28773
+    },
+    "confidence": 0.9673
+   },
+   {
+    "page": 1,
+    "text": "fL",
+    "box": {
+     "left": 0.57739,
+     "top": 0.27747,
+     "right": 0.5919,
+     "bottom": 0.28687
+    },
+    "confidence": 0.6477
+   },
+   {
+    "page": 1,
+    "text": "80 - 100",
+    "box": {
+     "left": 0.71765,
+     "top": 0.27661,
+     "right": 0.78235,
+     "bottom": 0.28602
+    },
+    "confidence": 0.9427
+   },
+   {
+    "page": 1,
+    "text": "Leucocytes",
+    "box": {
+     "left": 0.0786,
+     "top": 0.29842,
+     "right": 0.16868,
+     "bottom": 0.31338
+    },
+    "confidence": 0.9203
+   },
+   {
+    "page": 1,
+    "text": "6,4",
+    "box": {
+     "left": 0.448,
+     "top": 0.29799,
+     "right": 0.47219,
+     "bottom": 0.30911
+    },
+    "confidence": 0.954
+   },
+   {
+    "page": 1,
+    "text": "GI/L",
+    "box": {
+     "left": 0.57799,
+     "top": 0.29543,
+     "right": 0.60641,
+     "bottom": 0.31039
+    },
+    "confidence": 0.42
+   },
+   {
+    "page": 1,
+    "text": "4,0 - 10,0",
+    "box": {
+     "left": 0.71765,
+     "top": 0.29628,
+     "right": 0.79323,
+     "bottom": 0.3074
+    },
+    "confidence": 0.9318
+   },
+   {
+    "page": 1,
+    "text": "Plaquettes",
+    "box": {
+     "left": 0.0792,
+     "top": 0.31766,
+     "right": 0.16264,
+     "bottom": 0.33348
+    },
+    "confidence": 0.9664
+   },
+   {
+    "page": 1,
+    "text": "245",
+    "box": {
+     "left": 0.44861,
+     "top": 0.31766,
+     "right": 0.47703,
+     "bottom": 0.32706
+    },
+    "confidence": 0.9669
+   },
+   {
+    "page": 1,
+    "text": "G/L",
+    "box": {
+     "left": 0.5786,
+     "top": 0.31637,
+     "right": 0.60641,
+     "bottom": 0.32621
+    },
+    "confidence": 0.6343
+   },
+   {
+    "page": 1,
+    "text": "150 - 400",
+    "box": {
+     "left": 0.71886,
+     "top": 0.31595,
+     "right": 0.79323,
+     "bottom": 0.32535
+    },
+    "confidence": 0.9433
+   },
+   {
+    "page": 1,
+    "text": "BIOCHIMIE",
+    "box": {
+     "left": 0.0792,
+     "top": 0.35913,
+     "right": 0.17291,
+     "bottom": 0.36853
+    },
+    "confidence": 0.9254
+   },
+   {
+    "page": 1,
+    "text": "Glycémie à jeun",
+    "box": {
+     "left": 0.0792,
+     "top": 0.37794,
+     "right": 0.20738,
+     "bottom": 0.39077
+    },
+    "confidence": 0.9548
+   },
+   {
+    "page": 1,
+    "text": "0,92",
+    "box": {
+     "left": 0.44921,
+     "top": 0.37666,
+     "right": 0.48307,
+     "bottom": 0.38777
+    },
+    "confidence": 0.9633
+   },
+   {
+    "page": 1,
+    "text": "g/L",
+    "box": {
+     "left": 0.5792,
+     "top": 0.37537,
+     "right": 0.60339,
+     "bottom": 0.38777
+    },
+    "confidence": 0.8078
+   },
+   {
+    "page": 1,
+    "text": "0,70 - 1,10",
+    "box": {
+     "left": 0.71886,
+     "top": 0.37495,
+     "right": 0.80411,
+     "bottom": 0.38606
+    },
+    "confidence": 0.9398
+   },
+   {
+    "page": 1,
+    "text": "Créatinine",
+    "box": {
+     "left": 0.0792,
+     "top": 0.39632,
+     "right": 0.16022,
+     "bottom": 0.41214
+    },
+    "confidence": 0.9191
+   },
+   {
+    "page": 1,
+    "text": "68",
+    "box": {
+     "left": 0.44921,
+     "top": 0.39632,
+     "right": 0.46796,
+     "bottom": 0.40573
+    },
+    "confidence": 0.97
+   },
+   {
+    "page": 1,
+    "text": "pmol/L",
+    "box": {
+     "left": 0.57981,
+     "top": 0.39333,
+     "right": 0.63301,
+     "bottom": 0.40915
+    },
+    "confidence": 0.0071
+   },
+   {
+    "page": 1,
+    "text": "45 - 90",
+    "box": {
+     "left": 0.71886,
+     "top": 0.39461,
+     "right": 0.77449,
+     "bottom": 0.40402
+    },
+    "confidence": 0.943
+   },
+   {
+    "page": 1,
+    "text": "CRP",
+    "box": {
+     "left": 0.07981,
+     "top": 0.41855,
+     "right": 0.11608,
+     "bottom": 0.42753
+    },
+    "confidence": 0.9219
+   },
+   {
+    "page": 1,
+    "text": "2,1",
+    "box": {
+     "left": 0.44982,
+     "top": 0.41599,
+     "right": 0.4734,
+     "bottom": 0.42711
+    },
+    "confidence": 0.7004
+   },
+   {
+    "page": 1,
+    "text": "mg/L",
+    "box": {
+     "left": 0.57981,
+     "top": 0.41471,
+     "right": 0.6185,
+     "bottom": 0.42711
+    },
+    "confidence": 0.886
+   },
+   {
+    "page": 1,
+    "text": "< 5,0",
+    "box": {
+     "left": 0.71947,
+     "top": 0.41428,
+     "right": 0.75877,
+     "bottom": 0.4254
+    },
+    "confidence": 0.9506
+   },
+   {
+    "page": 1,
+    "text": "Biologiste responsable : Dr Paul Exemple",
+    "box": {
+     "left": 0.08102,
+     "top": 0.45532,
+     "right": 0.41233,
+     "bottom": 0.469
+    },
+    "confidence": 0.9479
+   },
+   {
+    "page": 1,
+    "text": "Compte rendu validé le 13/11/2026",
+    "box": {
+     "left": 0.08041,
+     "top": 0.47542,
+     "right": 0.35973,
+     "bottom": 0.4891
+    },
+    "confidence": 0.9656
+   }
+  ]
+ }
+}

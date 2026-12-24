@@ -1,0 +1,200 @@
+{
+ "name": "ordo-a-photo",
+ "source": "photo",
+ "images": [
+  "ordo-a-photo-p1.jpg"
+ ],
+ "truthText": "Dr Camille Martin\nMédecine générale\nRPPS 10000000001\n3 place de la Mairie, 00000 Ville-Fictive\nVille-Fictive, le 12/11/2026\nMme Léa Fictive\nDoliprane 1000 mg : 1 comprimé matin et soir pendant 7 jours\nSpasfon 80 mg : 2 comprimés 3 fois par jour pendant 5 jours\nGaviscon : 1 sachet 3 fois par jour après les repas pendant 10 jours\nVentoline 100 µg : 2 bouffées si besoin\nSignature\nEn cas d'urgence, appeler le 15.",
+ "expected": {
+  "kind": "PRESCRIPTION",
+  "date": "2026-11-12",
+  "practitioner": "Dr Camille Martin",
+  "lines": [
+   {
+    "medication": "Doliprane 1000 mg",
+    "dose": "1 comprimé",
+    "frequency": "Matin et soir",
+    "duration": "7 jours"
+   },
+   {
+    "medication": "Spasfon 80 mg",
+    "dose": "2 comprimés",
+    "frequency": "3 fois par jour",
+    "duration": "5 jours"
+   },
+   {
+    "medication": "Gaviscon",
+    "dose": "1 sachet",
+    "frequency": "3 fois par jour",
+    "duration": "10 jours"
+   },
+   {
+    "medication": "Ventoline 100 µg",
+    "dose": "2 bouffées",
+    "frequency": "Si besoin",
+    "duration": ""
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Dr Camille Martin",
+    "box": {
+     "left": 0.12105,
+     "top": 0.11116,
+     "right": 0.29171,
+     "bottom": 0.12783
+    },
+    "confidence": 0.9601
+   },
+   {
+    "page": 1,
+    "text": "Médecine générale",
+    "box": {
+     "left": 0.12159,
+     "top": 0.13815,
+     "right": 0.25409,
+     "bottom": 0.15085
+    },
+    "confidence": 0.9642
+   },
+   {
+    "page": 1,
+    "text": "RPPS 10000000001",
+    "box": {
+     "left": 0.12214,
+     "top": 0.15522,
+     "right": 0.26445,
+     "bottom": 0.16832
+    },
+    "confidence": 0.9251
+   },
+   {
+    "page": 1,
+    "text": "3 place de la Mairie, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.12214,
+     "top": 0.16713,
+     "right": 0.39586,
+     "bottom": 0.18777
+    },
+    "confidence": 0.9485
+   },
+   {
+    "page": 1,
+    "text": "Ville-Fictive, le 12/11/2026",
+    "box": {
+     "left": 0.53272,
+     "top": 0.19373,
+     "right": 0.7181,
+     "bottom": 0.20802
+    },
+    "confidence": 0.906
+   },
+   {
+    "page": 1,
+    "text": "Mme Léa Fictive",
+    "box": {
+     "left": 0.53435,
+     "top": 0.21358,
+     "right": 0.65649,
+     "bottom": 0.22588
+    },
+    "confidence": 0.9369
+   },
+   {
+    "page": 1,
+    "text": "Doliprane 1000 mg : 1 comprimé matin et soir pendant 7 jours",
+    "box": {
+     "left": 0.12486,
+     "top": 0.25288,
+     "right": 0.55834,
+     "bottom": 0.2759
+    },
+    "confidence": 0.9374
+   },
+   {
+    "page": 1,
+    "text": "Spasfon 80 mg : 2 comprimés 3 fois par jour pendant 5 jours",
+    "box": {
+     "left": 0.12541,
+     "top": 0.27114,
+     "right": 0.54962,
+     "bottom": 0.29416
+    },
+    "confidence": 0.9499
+   },
+   {
+    "page": 1,
+    "text": "Gaviscon : 1 sachet 3 fois par jour après les repas pendant 10 jours",
+    "box": {
+     "left": 0.12541,
+     "top": 0.28742,
+     "right": 0.60087,
+     "bottom": 0.31004
+    },
+    "confidence": 0.9508
+   },
+   {
+    "page": 1,
+    "text": "Ventoline 100 ug : 2 bouffées si besoin",
+    "box": {
+     "left": 0.12541,
+     "top": 0.31084,
+     "right": 0.39749,
+     "bottom": 0.32791
+    },
+    "confidence": 0.8965
+   },
+   {
+    "page": 1,
+    "text": "Signature",
+    "box": {
+     "left": 0.5398,
+     "top": 0.35967,
+     "right": 0.60742,
+     "bottom": 0.37078
+    },
+    "confidence": 0.9527
+   },
+   {
+    "page": 1,
+    "text": "En cas d'urgence, appeler le 15.",
+    "box": {
+     "left": 0.12814,
+     "top": 0.38388,
+     "right": 0.35387,
+     "bottom": 0.39936
+    },
+    "confidence": 0.9666
+   },
+   {
+    "page": 1,
+    "text": "-",
+    "box": {
+     "left": 0.64885,
+     "top": 0.91862,
+     "right": 0.64995,
+     "bottom": 0.91941
+    },
+    "confidence": 0.6295
+   },
+   {
+    "page": 1,
+    "text": ".",
+    "box": {
+     "left": 0.9482,
+     "top": 0.90353,
+     "right": 0.96947,
+     "bottom": 0.92021
+    },
+    "confidence": 0.0034
+   }
+  ]
+ }
+}

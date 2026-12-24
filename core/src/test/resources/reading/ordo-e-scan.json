@@ -1,0 +1,172 @@
+{
+ "name": "ordo-e-scan",
+ "source": "scan",
+ "images": [
+  "ordo-e-scan-p1.png"
+ ],
+ "truthText": "Clinique vétérinaire des Saules\nDr Alix Fictif\nDocteur vétérinaire - n° d'ordre 00000\n9 allée des Saules, 00000 Ville-Fictive\nVille-Fictive, le 02/12/2026\nAnimal : Pipo, chat européen mâle, 4,2 kg\nPropriétaire : Mme Léa Fictive\nORDONNANCE\nAmoxicilline 250 mg : 1/2 comprimé matin et soir pendant 7 jours\nVermitab 20 mg : 1 comprimé par jour pendant 3 jours\nDermacalm 0,1 % : 1 application matin et soir pendant 10 jours\nSignature et cachet",
+ "expected": {
+  "kind": "PRESCRIPTION",
+  "date": "2026-12-02",
+  "practitioner": "Dr Alix Fictif",
+  "lines": [
+   {
+    "medication": "Amoxicilline 250 mg",
+    "dose": "1/2 comprimé",
+    "frequency": "Matin et soir",
+    "duration": "7 jours"
+   },
+   {
+    "medication": "Vermitab 20 mg",
+    "dose": "1 comprimé",
+    "frequency": "1 fois par jour",
+    "duration": "3 jours"
+   },
+   {
+    "medication": "Dermacalm 0,1 %",
+    "dose": "1 application",
+    "frequency": "Matin et soir",
+    "duration": "10 jours"
+   }
+  ]
+ },
+ "engine": "tesseract",
+ "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "document": {
+  "pages": 1,
+  "lines": [
+   {
+    "page": 1,
+    "text": "Clinique vétérinaire des Saules",
+    "box": {
+     "left": 0.07557,
+     "top": 0.07268,
+     "right": 0.43108,
+     "bottom": 0.09021
+    },
+    "confidence": 0.9317
+   },
+   {
+    "page": 1,
+    "text": "Dr Alix Fictif",
+    "box": {
+     "left": 0.07618,
+     "top": 0.10133,
+     "right": 0.1705,
+     "bottom": 0.11714
+    },
+    "confidence": 0.6734
+   },
+   {
+    "page": 1,
+    "text": "Docteur vétérinaire - n° d'ordre 00000",
+    "box": {
+     "left": 0.07678,
+     "top": 0.12185,
+     "right": 0.37787,
+     "bottom": 0.13254
+    },
+    "confidence": 0.9448
+   },
+   {
+    "page": 1,
+    "text": "9 allée des Saules, 00000 Ville-Fictive",
+    "box": {
+     "left": 0.07618,
+     "top": 0.14109,
+     "right": 0.38089,
+     "bottom": 0.15306
+    },
+    "confidence": 0.9367
+   },
+   {
+    "page": 1,
+    "text": "Ville-Fictive, le 02/12/2026",
+    "box": {
+     "left": 0.54595,
+     "top": 0.17828,
+     "right": 0.75756,
+     "bottom": 0.18982
+    },
+    "confidence": 0.9414
+   },
+   {
+    "page": 1,
+    "text": "Animal : Pipo, chat européen mâle, 4,2 kg",
+    "box": {
+     "left": 0.07618,
+     "top": 0.19966,
+     "right": 0.41173,
+     "bottom": 0.21334
+    },
+    "confidence": 0.9397
+   },
+   {
+    "page": 1,
+    "text": "Propriétaire : Mme Léa Fictive",
+    "box": {
+     "left": 0.07799,
+     "top": 0.21975,
+     "right": 0.31741,
+     "bottom": 0.23343
+    },
+    "confidence": 0.9367
+   },
+   {
+    "page": 1,
+    "text": "ORDONNANCE",
+    "box": {
+     "left": 0.07739,
+     "top": 0.2407,
+     "right": 0.20798,
+     "bottom": 0.25053
+    },
+    "confidence": 0.8996
+   },
+   {
+    "page": 1,
+    "text": "Amoxicilline 250 mg : 1/2 comprimé matin et soir pendant 7 jours",
+    "box": {
+     "left": 0.07739,
+     "top": 0.27747,
+     "right": 0.59674,
+     "bottom": 0.29158
+    },
+    "confidence": 0.936
+   },
+   {
+    "page": 1,
+    "text": "Vermitab 20 mg : 1 comprimé par jour pendant 3 jours",
+    "box": {
+     "left": 0.07739,
+     "top": 0.29756,
+     "right": 0.51028,
+     "bottom": 0.31124
+    },
+    "confidence": 0.949
+   },
+   {
+    "page": 1,
+    "text": "Dermacalm 0,1 % : 1 application matin et soir pendant 10 jours",
+    "box": {
+     "left": 0.0792,
+     "top": 0.3168,
+     "right": 0.58162,
+     "bottom": 0.33048
+    },
+    "confidence": 0.9493
+   },
+   {
+    "page": 1,
+    "text": "Signature et cachet",
+    "box": {
+     "left": 0.54897,
+     "top": 0.37495,
+     "right": 0.70435,
+     "bottom": 0.38777
+    },
+    "confidence": 0.9679
+   }
+  ]
+ }
+}
