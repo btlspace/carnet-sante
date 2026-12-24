@@ -1296,11 +1296,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         job.cancel()
         mutableUi.update { it.copy(scan = camera) }
     }
-    /** The form or the page of the document read is closed: its bytes are wiped, unless the open form still holds them. */
-    fun closeRead() {
+    /**
+     * The form or the page of the document read is closed: its bytes are wiped, unless the open form still holds them or a
+     * save took them ([saved]: the save wipes them once written, and may still be writing them).
+     */
+    fun closeRead(saved: Boolean = false) {
         val read = ui.value.read ?: return
         mutableUi.update { s -> s.copy(read = null, pendingPdf = s.pendingPdf.takeUnless { it === read.pdf }) }
-        if (ui.value.formPdfs.none { it === read.pdf }) read.pdf.bytes.fill(0)
+        if (!saved && ui.value.formPdfs.none { it === read.pdf }) read.pdf.bytes.fill(0)
         openQueuedInput()
     }
     /** « Changer »: the document read is classified by hand instead, the date and the practitioner read kept. */

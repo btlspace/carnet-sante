@@ -280,6 +280,8 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         is Scan.Reading -> ReadingDialog(scan, onStop = vm::stopReading)
         null -> {}
     }
+    // A document read opens its form filled, each field read with its mark and its extract (rule 61).
+    ui.read?.takeIf { it.outcome == ReadOutcome.READ }?.let { read -> ReadEntryForm(read, ui, vm, onAllowNotifications) }
     PaperShareEffect(ui, vm)
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
@@ -647,6 +649,20 @@ private const val RECENT_INTAKES = 5
 }
 
 /**
+ * The form of a document read ([ReadOutcome.READ]): a new lab report or prescription filled by [DocumentReader.input], the
+ * PDF read first of its documents. Closed without saving, nothing is kept, the document neither ([CarnetViewModel.closeRead]).
+ */
+@Composable private fun ReadEntryForm(read: ReadResult, ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit) {
+    val proposal = read.proposal ?: return
+    val input = remember(proposal) { DocumentReader.input(proposal) } ?: return
+    val source = remember(read) {
+        ReadSource(proposal, ReadingForm.sourceLine(read.pdf.name, read.pages, read.photos), crop = { evidence -> pageCrop(read.pdf.bytes, evidence) }, onChange = vm::classRead)
+    }
+    VaultEntryForm(null, ui, vm, onClose = { vm.closeRead() }, initialCategory = input.category, onAllowNotifications = onAllowNotifications,
+        initialInput = input, profileId = read.pdf.profileId, read = source)
+}
+
+/**
  * [EntryForm] wired to the vault: the PDFs it picks wait in [UiState.formPdfs] and are saved with the record, or wiped when
  * the form is closed without saving. [onClose] runs once the record is saved; a save refused because another operation is
  * running keeps the form open, its PDFs too. A record also chooses its dossiers, written with it; a new one opened from a
@@ -658,6 +674,8 @@ private const val RECENT_INTAKES = 5
     prior: Entry?, ui: UiState, vm: CarnetViewModel, onClose: () -> Unit, initialCategory: Category = Category.MEASURE,
     onAllowNotifications: () -> Unit = {}, initialInput: ClinicalInput? = null, initialDossier: String? = null, relatedTo: String? = null,
     profileId: String? = null, bookNow: Boolean = false, pregnancyStep: Pair<String, String>? = null,
+    // A form filled from a document read (rule 61): its PDF, already first of the form's, stays when the form opens.
+    read: ReadSource? = null,
 ) {
     // A pregnancy has its own form: one date and what is computed from it.
     if (prior != null && Pregnancy.data(prior) != null) { VaultPregnancyForm(prior, prior.profileId, vm, onClose); return }
@@ -671,7 +689,12 @@ private const val RECENT_INTAKES = 5
     var started by rememberDraft { mutableStateOf(false) }
     val drafts = LocalDrafts.current
     DisposableEffect(Unit) {
-        if (!started) { vm.clearAttachments(); started = true }
+        if (!started) {
+            val kept = vm.ui.value.read?.pdf?.takeIf { read != null }
+            if (kept == null) vm.clearAttachments()
+            else vm.ui.value.formPdfs.indices.reversed().filter { vm.ui.value.formPdfs[it] !== kept }.forEach(vm::dropAttachment)
+            started = true
+        }
         onDispose { if (drafts?.keeping != true) vm.clearAttachments() }
     }
     val owner = prior?.profileId ?: profileId ?: ui.selectedProfile
@@ -688,11 +711,15 @@ private const val RECENT_INTAKES = 5
         practitionerSpecialty = { name -> Directory.find(ui.snapshot, DirectoryKind.PRACTITIONER, owner, name)?.item?.specialty.orEmpty() },
         carnet = remember(ui.snapshot, owner, prior) { HealthData.carnetRecords(ui.snapshot, owner, prior?.id) },
         linked = remember(ui.snapshot, prior) { prior?.let { ui.snapshot.relatedTo(it.id) }.orEmpty() }, onLinks = { formLinks = it },
-        appointmentReminders = AppointmentReminders.planned(vm.reminderSettings.appointments.collectAsState().value)) {
+        appointmentReminders = AppointmentReminders.planned(vm.reminderSettings.appointments.collectAsState().value), read = read) {
         // Read when saving, not from the last composition: a PDF picked just before is included. The records the form links
         // (its own, and those its list brings) are linked with it.
         val brought = if (it.category == Category.CONSULTATION) Appointments.refs(Appointments.decode(it.details[Appointments.KEY].orEmpty())) else emptySet()
-        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner, links = formLinks + brought, pregnancyStep = pregnancyStep))) onClose()
+        if (vm.saveEntry(it, prior, EntryExtras(vm.ui.value.formPdfs, if (record) dossierIds else null, relatedTo, owner, links = formLinks + brought, pregnancyStep = pregnancyStep))) {
+            // The save owns the document read from here, and wipes it once written.
+            if (read != null) vm.closeRead(saved = true)
+            onClose()
+        }
     }
 }
 

@@ -83,7 +83,10 @@ import java.time.LocalTime
     // false for a page of options (an export): nothing typed is lost by leaving it, so it closes without asking.
     confirmLeave: Boolean = true,
     // true for a page that shows a secret (a share invitation): no screenshot, whatever the settings allow.
-    secure: Boolean = false, content: @Composable ColumnScope.() -> Unit,
+    secure: Boolean = false,
+    // Above the confirm button: what remains to do before saving (rule 61, « Il reste 1 champ à vérifier : Ferritine »).
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     // A form (it has a confirm button) whose fields were changed asks before it is left: nothing typed is lost by a stray back.
     var dirty by rememberDraft { mutableStateOf(false) }
@@ -126,10 +129,17 @@ import java.time.LocalTime
             // Rule 10: « Enregistrer » at the bottom, the full width, always visible above the keyboard; nothing right of the title.
             bottomBar = {
                 if (confirmLabel != null) Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 3.dp) {
-                    Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled,
-                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).imePadding()
-                            .fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp)) {
-                        Text(confirmLabel, style = MaterialTheme.typography.titleMedium)
+                    val insets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).imePadding()
+                    val button: @Composable (Modifier) -> Unit = { placed ->
+                        Button(onClick = { confirmTick++; confirm[0]() }, enabled = confirmEnabled,
+                            modifier = placed.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp)) {
+                            Text(confirmLabel, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    if (footer == null) button(insets)
+                    else Column(insets) {
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { footer() }
+                        button(Modifier)
                     }
                 }
             },
