@@ -159,4 +159,17 @@ class PrescriptionReadingTest {
         // Sans chiffre dans la posologie, une ligne sans dose n'est pas à vérifier pour autant.
         assertFalse(PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "selon schéma remis au patient"), emptyList()).lines.single().evidence.doubt)
     }
+    // Deux-points ou mot de forme entre le nom et le dosage : le dosage est lu ; mal lu, la ligne est à vérifier.
+    @Test fun aColonOrAFormWordBeforeTheStrength() {
+        for (row in listOf("Levothyrox : 75 µg", "Levothyrox comprimé 75 µg")) {
+            val l = PrescriptionReading.read(rows(*head, row, "1 cp le matin"), emptyList()).lines.single()
+            assertEquals(PrescriptionLine("Levothyrox 75 µg", "1 comprimé", "Le matin"), l.value, row); assertFalse(l.evidence.doubt, row)
+        }
+        for (row in listOf("LEVOTHYROX : 75 pig : 1 comprimé le matin", "LEVOTHYROX comprimé 75 pig : 1 comprimé le matin")) {
+            val l = PrescriptionReading.read(rows(*head, row), emptyList()).lines.single()
+            assertEquals("Levothyrox", l.value.medication, row); assertTrue(l.evidence.doubt, row)
+        }
+        val dose = PrescriptionReading.read(rows(*head, "Doliprane 1 comprimé matin et soir"), emptyList()).lines.single()
+        assertEquals("1 comprimé", dose.value.dose); assertFalse(dose.evidence.doubt)
+    }
 }

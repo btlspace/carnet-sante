@@ -146,15 +146,17 @@ object PrescriptionReading {
         val match = MedicationNames.atStart(text, known)
         if (match != null) {
             var rest = text.substring(afterWords(text, match.words))
-            val dose = strength.find(rest)?.takeIf { rest.substring(0, it.range.first).isBlank() }
+            // « : » et mots de forme peuvent séparer le nom de son dosage (« Levothyrox : 75 µg »).
+            val after = stripForms(rest)
+            val dose = strength.find(after)?.takeIf { it.range.first == 0 }
             var name = match.name
             if (dose != null) {
                 val read = strengthOf(dose)
                 if (!squash(name).contains(squash(read))) name = "$name $read"
-                rest = rest.substring(dose.range.last + 1)
+                rest = after.substring(dose.range.last + 1)
             }
-            // Un chiffre juste après le nom, non pris comme dosage (« LEVOTHYROX 75 pig ») : le dosage a pu être mal lu.
-            val unreadStrength = dose == null && rest.trimStart().firstOrNull()?.isDigit() == true
+            // Un chiffre après le nom, ni dosage ni début d'une dose lue (« LEVOTHYROX : 75 pig ») : le dosage a pu être mal lu.
+            val unreadStrength = dose == null && after.firstOrNull()?.isDigit() == true && PosologyReading.parse(after).dose.isEmpty()
             return Start(name, stripForms(rest), !match.exact || unreadStrength)
         }
         if (!unknownAllowed) return null
