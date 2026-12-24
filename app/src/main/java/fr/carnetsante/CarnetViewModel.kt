@@ -18,6 +18,9 @@ import fr.carnetsante.core.ShareNews
 import fr.carnetsante.share.ShareWebDav
 import fr.carnetsante.share.VaultSharePort
 import fr.carnetsante.widget.Widgets
+import fr.carnetsante.ocr.Ocr
+import fr.carnetsante.ocr.OnnxOcrEngine
+import fr.carnetsante.ocr.PdfPages
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -28,6 +31,35 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 data class PendingPdf(val name: String, val bytes: ByteArray, val profileId: String)
+/** « Scanner un document » for the profile [profileId]: the choice of the source, the camera, then the reading. */
+sealed interface Scan {
+    val profileId: String
+    data class Source(override val profileId: String) : Scan
+    /** The pages already photographed, in memory only, kept across a rotation. */
+    data class Camera(override val profileId: String, val shots: List<android.graphics.Bitmap> = emptyList()) : Scan
+    /** Page [page] of [pages] is being read. */
+    data class Reading(override val profileId: String, val page: Int, val pages: Int) : Scan
+}
+enum class ReadOutcome { READ, UNREADABLE, TOO_LONG, STOPPED, UNAVAILABLE }
+/**
+ * A document read on the phone: its [pdf] (made of the [photos] or chosen), its number of [pages], what the reading proposes
+ * ([proposal], null when nothing was read) and how it ended. Only [ReadOutcome.READ] opens a filled form; the others lead to
+ * « Classer le document » with [pdf] as [UiState.pendingPdf].
+ */
+class ReadResult(val pdf: PendingPdf, val pages: Int, val photos: Boolean, val proposal: DocumentProposal?, val outcome: ReadOutcome)
+/** The pure rules of the reading, kept out of the view model to be tested on the JVM. */
+object ScanFlow {
+    /** Whether a document of [pages] pages is read at all; otherwise [outcome] with no kind says why not. */
+    fun readable(available: Boolean, pages: Int): Boolean = available && pages in 1..ScanPdf.MAX_PAGES
+    /** How a reading ends: [kind] is what was read, null when nothing was. A document without a page is unreadable. */
+    fun outcome(available: Boolean, pages: Int, kind: ReadKind?): ReadOutcome = when {
+        !available -> ReadOutcome.UNAVAILABLE
+        pages > ScanPdf.MAX_PAGES -> ReadOutcome.TOO_LONG
+        pages <= 0 -> ReadOutcome.UNREADABLE
+        kind == ReadKind.LAB || kind == ReadKind.PRESCRIPTION -> ReadOutcome.READ
+        else -> ReadOutcome.UNREADABLE
+    }
+}
 /**
  * What a form saves besides its fields: PDFs to attach, and the dossiers of the entry. [dossierIds] null keeps the entry's
  * links as they are (an edit that does not show dossiers); a set, even empty, replaces them. [relatedTo], when given, links the entry to that record.
@@ -74,6 +106,13 @@ data class UiState(
     val keyLost: Boolean = false,
     /** « Utiliser ma clé de secours » chose a new carnet (rule 51): once open, « Votre carnet » opens its key scanner. */
     val keyRecovery: Boolean = false,
+    /** « Scanner un document » is open: its source, its camera or its reading in progress. */
+    val scan: Scan? = null,
+    /**
+     * The last document read, until its form or « Classer le document » closes. With [ReadOutcome.READ] its PDF is the first of
+     * [formPdfs]; otherwise it is also [pendingPdf].
+     */
+    val read: ReadResult? = null,
     /**
      * The document that stopped the last backup (board ReglagesSauvegardeDocument), until a backup is made or the vault locks: the
      * backup page and Réglages name it and offer « Sauvegarder sans ce document ». Never kept outside memory (it names a file).
@@ -324,7 +363,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                     val known = repo.state.value.profiles.map { it.id }
                     val selected = ui.value.selectedProfile.takeIf { it in known } ?: lastProfile.getString(lastProfileKey(demoOn), null)?.takeIf { it in known } ?: known.firstOrNull().orEmpty()
                     // B1: the PDFs of a changed form kept by the lock go back to it.
-                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs,
+                    mutableUi.value = UiState(unlocked = true, snapshot = repo.state.value, selectedProfile = selected, reminderAccess = reminderAccess(), demo = demoOn, formPdfs = ui.value.formPdfs, read = ui.value.read,
                         keyRecovery = keyAfterUnlock && !demoOn)
                     keyAfterUnlock = false
                     observe(repo)
@@ -602,8 +641,12 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val prior = repository; repository = null; master?.fill(0); master = null
         // B1: a changed form is found again after unlocking, with the PDFs joined to it; otherwise they are wiped.
         val keptPdfs = if (drafts.onLock()) ui.value.formPdfs else emptyList()
+        // A reading in progress stops and its PDF is wiped; a document read stays only with the form kept for the unlock.
+        dropReading()
+        val keptRead = ui.value.read?.takeIf { r -> keptPdfs.any { it === r.pdf } }
+        if (keptRead == null) ui.value.read?.pdf?.bytes?.fill(0)
         ui.value.pendingPdf?.bytes?.fill(0); ui.value.formPdfs.filterNot { p -> keptPdfs.any { it === p } }.forEach { it.bytes.fill(0) }
-        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = keptPdfs)
+        mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = keptPdfs, read = keptRead)
         viewModelScope.launch(NonCancellable) { sessionMutex.withLock {
             awaitRemovals()
             if (prior != null && waiting != null) try {
@@ -1032,7 +1075,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 if (withContext(Dispatchers.IO) { passwordProtected(uri) }) {
                     data.fill(0); failed(fr.carnetsante.ui.ImportProblem.PROTECTED, "Le lecteur PDF d'Android demande un mot de passe pour ouvrir ce fichier."); return@runTask
                 }
-                mutableUi.update { it.copy(pendingPdf = PendingPdf(name, data, target), selectedProfile = target) }
+                // Read on the phone first (rule 61): a filled form, or « Classer le document » when nothing could be read.
+                mutableUi.update { it.copy(selectedProfile = target) }
+                startRead(PendingPdf(name, data, target), photos = false)
             }
             "qrimage" -> {
                 val bytes = withContext(Dispatchers.IO) { Documents.read(context, uri, 32 * 1024 * 1024) }
@@ -1073,14 +1118,14 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun dismissImportFailure() = mutableUi.update { it.copy(importFailure = null) }
     fun discardImport() {
         ui.value.pendingPdf?.bytes?.fill(0); val restoreFile = ui.value.restoreFile
-        mutableUi.update { it.copy(pendingPdf = null, preview = null, previewQr = null, restoreFile = null) }
+        mutableUi.update { it.copy(pendingPdf = null, preview = null, previewQr = null, restoreFile = null, read = it.read.takeUnless { r -> r != null && r.pdf === it.pendingPdf }) }
         if (restoreFile != null) viewModelScope.launch(Dispatchers.IO + NonCancellable) { restoreFile.delete() }
     }
     fun savePdf(input: ClinicalInput) = runTask(done = { "Document ajouté au carnet" }) { repo ->
         val pdf = ui.value.pendingPdf ?: return@runTask
         repo.addPdf(pdf.profileId, input, pdf.name, pdf.bytes)
         markChanged()
-        pdf.bytes.fill(0); mutableUi.update { it.copy(pendingPdf = null) }
+        pdf.bytes.fill(0); mutableUi.update { it.copy(pendingPdf = null, read = it.read.takeUnless { r -> r != null && r.pdf === pdf }) }
     }
     fun importFhir(mapping: Map<String, String>, replace: Boolean) = runTask("Import en cours…") { repo ->
         val preview = ui.value.preview ?: return@runTask
@@ -1098,6 +1143,155 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         mutableUi.update { it.copy(scanning = true) }
     }
     fun closeScanner() { mutableUi.update { it.copy(scanning = false) } }
+    /** The reading in progress and its document, until it ends; [readingRun] tells a reading let go from the current one. */
+    private var readingJob: Job? = null
+    private var readingPdf: PendingPdf? = null
+    private var readingPhotos = false
+    @Volatile private var readingPages = 0
+    @Volatile private var readingRun = 0
+    /** « Scanner un document » (feuille « Ajouter »), for the selected profile; refused in the demo, like any import. */
+    fun openScan() {
+        if (ui.value.demo) { message(DemoLimits.IMPORT); return }
+        mutableUi.update { it.copy(scan = Scan.Source(it.selectedProfile)) }
+    }
+    /** Closes the source or the camera (its photos are let go); a reading in progress ends by [stopReading] instead. */
+    fun closeScan() {
+        if (ui.value.scan is Scan.Reading) return
+        mutableUi.update { it.copy(scan = null) }
+    }
+    /** « Photographier le document »: the camera opens for the profile of the scan. */
+    fun scanFromCamera() = mutableUi.update { s -> s.copy(scan = Scan.Camera(s.scan?.profileId ?: s.selectedProfile)) }
+    /** A page photographed in the app, kept in memory until « Terminer »: ten at most. */
+    fun addScanShot(bitmap: android.graphics.Bitmap) {
+        val scan = ui.value.scan as? Scan.Camera ?: return
+        if (scan.shots.size >= ScanPdf.MAX_PAGES) { message(SCAN_MAX_PAGES); return }
+        mutableUi.update { it.copy(scan = scan.copy(shots = scan.shots + bitmap)) }
+    }
+    /** « Terminer »: the pages photographed become one PDF, one photo per page, which is then read. */
+    fun finishScanShots() {
+        val scan = ui.value.scan as? Scan.Camera ?: return
+        if (scan.shots.isEmpty()) return
+        runTask("Préparation du PDF…") {
+            // Not recycled here: the camera screen may still be drawing them; the collector frees them.
+            val photos = ArrayList<CardPdf.Photo>()
+            try {
+                withContext(Dispatchers.Default) { scan.shots.forEach { photos += Documents.jpeg(it, card = false) } }
+                val pdf = withContext(Dispatchers.Default) { ScanPdf.build(photos) }
+                startRead(PendingPdf(SCAN_PHOTO, pdf, scan.profileId), photos = true)
+            } finally { photos.forEach { it.jpeg.fill(0) } }
+        }
+    }
+    /** « Choisir des photos »: one to ten photos of the phone, made into one PDF (one photo per page), then read. */
+    fun scanPhotos(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        if (ui.value.demo) { message(DemoLimits.IMPORT); return }
+        if (uris.size > ScanPdf.MAX_PAGES) { message(SCAN_MAX_PAGES); return }
+        val profile = ui.value.scan?.profileId ?: ui.value.selectedProfile
+        runTask("Préparation du PDF…") {
+            require(ui.value.snapshot.profiles.any { it.id == profile }) { "Créez ou sélectionnez un profil, puis importez le PDF." }
+            val photos = ArrayList<CardPdf.Photo>()
+            try {
+                withContext(Dispatchers.IO) { uris.forEach { photos += Documents.photo(context, it) } }
+                val pdf = withContext(Dispatchers.Default) { ScanPdf.build(photos) }
+                startRead(PendingPdf(SCAN_PHOTO, pdf, profile), photos = true)
+            } finally { photos.forEach { it.jpeg.fill(0) } }
+        }
+    }
+    /** « Arrêter et classer à la main »: the reading is let go at once and the document goes to « Classer le document ». */
+    fun stopReading() {
+        val pdf = readingPdf ?: return
+        readingRun++; readingJob?.cancel(); readingJob = null; readingPdf = null
+        finishRead(ReadResult(pdf, readingPages, readingPhotos, null, ReadOutcome.STOPPED))
+    }
+    /** The form or the page of the document read is closed: its bytes are wiped, unless the open form still holds them. */
+    fun closeRead() {
+        val read = ui.value.read ?: return
+        mutableUi.update { s -> s.copy(read = null, pendingPdf = s.pendingPdf.takeUnless { it === read.pdf }) }
+        if (ui.value.formPdfs.none { it === read.pdf }) read.pdf.bytes.fill(0)
+    }
+    /** « Changer »: the document read is classified by hand instead, the date and the practitioner read kept. */
+    fun classRead() {
+        val read = ui.value.read?.takeIf { it.outcome == ReadOutcome.READ } ?: return
+        val kept = read.proposal?.let { DocumentProposal(ReadKind.OTHER, it.date, it.practitioner) }
+        val stopped = ReadResult(read.pdf, read.pages, read.photos, kept, ReadOutcome.STOPPED)
+        mutableUi.update { s -> s.copy(read = stopped, pendingPdf = read.pdf, formPdfs = s.formPdfs.filterNot { it === read.pdf }) }
+    }
+    /** « Reprendre la photo »: the document read is wiped and the camera opens again for its profile. */
+    fun retakeRead() {
+        val read = ui.value.read ?: return
+        mutableUi.update { s -> s.copy(read = null, pendingPdf = s.pendingPdf.takeUnless { it === read.pdf },
+            formPdfs = s.formPdfs.filterNot { it === read.pdf }, scan = Scan.Camera(read.pdf.profileId)) }
+        read.pdf.bytes.fill(0)
+    }
+    /**
+     * Reads [pdf] on the phone (rule 61), on [Dispatchers.Default]: its pages counted, then rendered one at a time in memory
+     * and read by the models, then laid out by [DocumentReader]. The engine lives only for this reading.
+     */
+    private fun startRead(pdf: PendingPdf, photos: Boolean) {
+        dropReading()
+        val run = ++readingRun; val expected = epoch
+        readingPdf = pdf; readingPhotos = photos; readingPages = 0
+        readingJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) { readPdf(pdf, photos, run) }
+            if (run == readingRun && expected == epoch) finishRead(result)
+        }
+    }
+    private fun CoroutineScope.readPdf(pdf: PendingPdf, photos: Boolean, run: Int): ReadResult {
+        fun ended(outcome: ReadOutcome, proposal: DocumentProposal? = null, named: PendingPdf = pdf) = ReadResult(named, readingPages, photos, proposal, outcome)
+        val available = Ocr.available(context)
+        return try {
+            PdfPages(pdf.bytes).use { pages ->
+                val count = pages.count
+                readingPages = count
+                if (!ScanFlow.readable(available, count)) return ended(ScanFlow.outcome(available, count, null))
+                ensureActive()
+                showPage(run, pdf.profileId, 1, count)
+                val engine = try { OnnxOcrEngine(context) }
+                    catch (e: Exception) { return ended(ReadOutcome.UNAVAILABLE) }
+                    catch (e: LinkageError) { return ended(ReadOutcome.UNAVAILABLE) }
+                val lines = ArrayList<ReadLine>()
+                // Closed however the reading ends, a stop included.
+                engine.use {
+                    val dictionary = Ocr.dictionary(context)
+                    for (index in 0 until count) {
+                        ensureActive()
+                        showPage(run, pdf.profileId, index + 1, count)
+                        val image = pages.render(index)
+                        try {
+                            ensureActive()
+                            lines += PageReader.read(image, index + 1, engine, dictionary) { ensureActive() }
+                        } finally { image.pixels.fill(0) }
+                    }
+                }
+                val today = LocalDate.now()
+                val proposal = DocumentReader.read(ReadDocument(count, lines), ui.value.snapshot, pdf.profileId, today)
+                val outcome = ScanFlow.outcome(true, count, proposal.kind)
+                if (outcome == ReadOutcome.READ) ended(outcome, proposal, pdf.copy(name = ReadingForm.fileName(proposal.kind, proposal.date?.value, today)))
+                else ended(outcome, proposal)
+            }
+        } catch (e: CancellationException) { throw e }
+        // A PDF Android cannot open, or a page too large for this phone's memory: the document is classified by hand.
+        catch (e: Exception) { ended(if (available) ReadOutcome.UNREADABLE else ReadOutcome.UNAVAILABLE) }
+        catch (e: OutOfMemoryError) { ended(if (available) ReadOutcome.UNREADABLE else ReadOutcome.UNAVAILABLE) }
+    }
+    private fun showPage(run: Int, profileId: String, page: Int, pages: Int) =
+        mutableUi.update { s -> if (run == readingRun) s.copy(scan = Scan.Reading(profileId, page, pages)) else s }
+    /** A filled form for a document read ([ReadOutcome.READ], its PDF first of the form's), « Classer le document » otherwise. */
+    private fun finishRead(result: ReadResult) {
+        readingJob = null; readingPdf = null
+        val replaced = ui.value.pendingPdf?.takeIf { result.outcome != ReadOutcome.READ && it !== result.pdf }
+        mutableUi.update { s ->
+            if (result.outcome == ReadOutcome.READ) s.copy(scan = null, read = result, formPdfs = listOf(result.pdf) + s.formPdfs)
+            else s.copy(scan = null, read = result, pendingPdf = result.pdf)
+        }
+        replaced?.bytes?.fill(0)
+    }
+    /** Lets the reading in progress go (lock, a new reading) and wipes its PDF. */
+    private fun dropReading() {
+        readingRun++
+        readingJob?.cancel(); readingJob = null
+        readingPdf?.bytes?.fill(0); readingPdf = null
+    }
     /**
      * The text of a scanned QR code: a SMART Health Card or plain FHIR goes to the usual import preview, with the card
      * shown above it; anything else closes nothing and says why. Nothing is stored before the preview is confirmed.
@@ -2086,6 +2280,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         const val VAULT_CHECK_PROBLEMS = "vault_check_problems"
         const val ANSWERS_FAILED = "Les réponses aux rappels n'ont pas pu être enregistrées."
         const val TOO_LARGE = "Mémoire insuffisante : ce fichier est trop volumineux pour ce téléphone."
+        const val SCAN_MAX_PAGES = "10 pages au plus."
+        /** The name of a PDF made of photos, until it is classified. */
+        const val SCAN_PHOTO = "Photo"
         /** The start of every share invitation QR text, whatever its version ([ShareInvite.decode] tells them apart). */
         const val INVITE_PREFIX = "carnetsante-partage:"
         const val NOT_AN_INVITE = "Ce QR code n'est pas une invitation Carnet Santé."
