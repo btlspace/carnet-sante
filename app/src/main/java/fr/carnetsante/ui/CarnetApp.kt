@@ -260,7 +260,11 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     if (profileForm) ProfileForm(editingProfile, { profileForm = false }) { if (vm.saveProfile(it)) profileForm = false }
     if (quittingDemo && ui.demo) QuitDemoSheet(ui.busy, onDismiss = { quittingDemo = false }) { quittingDemo = false; vm.quitDemo() }
     ui.importFailure?.let { failure -> ImportErrorScreen(failure, vm::dismissImportFailure) { vm.dismissImportFailure(); pick("pdf") } }
-    ui.pendingPdf?.let { pending -> PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf) }
+    ui.pendingPdf?.let { pending ->
+        // A document read that opened no form (board LectureEchec): why, and what the reading proposed.
+        PdfImportDialog(pending, ui.busy, ui.snapshot.profiles.find { it.id == pending.profileId }?.name.orEmpty(), vm::discardImport, vm::savePdf,
+            read = ui.read?.takeIf { it.pdf === pending }, onRetake = vm::retakeRead)
+    }
     if (ui.scanning) QrScannerDialog(ui, vm, onPickImage = { pick("qrimage") })
     if (ui.qrSummary) QrSummaryDialog(ui, vm)
     ui.preview?.let { preview -> ImportDialog(preview, ui.snapshot.profiles, ui.busy, vm::discardImport, vm::importFhir, qr = ui.previewQr) }

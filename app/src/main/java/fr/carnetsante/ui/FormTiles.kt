@@ -52,6 +52,15 @@ object FormTiles {
         TileOption(OTHER, "Autre", FormGlyphs.Dots, Tint.GREY),
     )
 
+    /** The type of a document classified by hand (board LectureEchec), coded by its [Category] name. */
+    val documentKinds = listOf(
+        TileOption(Category.DOCUMENT.name, "Document", FormGlyphs.Report, Tint.GREY),
+        TileOption(Category.PRESCRIPTION.name, "Ordonnance", FormGlyphs.Report, Tint.VIOLET),
+        TileOption(Category.LAB.name, "Bilan", FormGlyphs.Flask, Tint.ROSE),
+        TileOption(Category.EXAM.name, "Examen", FormGlyphs.Pulse, Tint.BLUE),
+        TileOption(Category.CONSULTATION.name, "Consultation", FormGlyphs.Stethoscope, Tint.AMBER),
+    )
+
     /** « Pris » (date known) or « À prendre » (date to fix) of an appointment form. */
     val booking = listOf(
         TileOption("booked", "Pris", FormGlyphs.CalendarCheck, Tint.AMBER, "date connue"),
