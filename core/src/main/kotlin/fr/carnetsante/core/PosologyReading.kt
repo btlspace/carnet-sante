@@ -72,6 +72,11 @@ object PosologyReading {
         Regex("${B}(?:au maximum|maximum|maxi|max|au plus|pas plus de|sans depasser|ne pas depasser)$E[^,;]*?(?=[,;]|$|${B}(?:pendant|durant|pour|qsp)$E)"),
     )
 
+    /** Consigne d'arrêt ou d'interdiction, cherchée dans le texte en clé (mots séparés par une espace). */
+    private val stop = Regex("\\b(?:n ?e (?:pas|plus)|pas de|arreter|arret|arrete|stop|stopper|suspendre|interrompre|supprimer)\\b")
+    /** « ne pas renouveler » parle du renouvellement, pas de la prise. */
+    private val noRenewal = Regex("\\bne pas renouveler\\b")
+
     private val paces: List<Pair<Regex, (MatchResult) -> String>> = listOf<Pair<String, (MatchResult) -> String>>(
         "(?:2 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin\\s*(?:,|et)?\\s*(?:le )?soir" to { _ -> "Matin et soir" },
         "(?:3 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin\\s*,?\\s*(?:et )?(?:le )?midi\\s*,?\\s*(?:et )?(?:le )?soir" to { _ -> "3 fois par jour" },
@@ -105,6 +110,8 @@ object PosologyReading {
         if (range.containsMatchIn(folded)) return Posology(rest = original)
         // Les limites sont protégées dès le départ : ni la dose, ni la fréquence, ni la durée n'y sont cherchées.
         val search = StringBuilder(folded).also { s -> limits.forEach { r -> r.findAll(folded).forEach { m -> m.range.forEach { s[it] = '\u0001' } } } }
+        // Une interdiction ou un arrêt n'est jamais lu comme un schéma de prise ; une limite (« ne pas dépasser ») n'en est pas une.
+        if (stop.containsMatchIn(Vocabulary.key(search.toString()).replace(noRenewal, " "))) return Posology(rest = original)
         val doseMatch = dose.find(search) ?: return Posology(rest = original)
         if (numberBefore.containsMatchIn(search.substring(0, doseMatch.range.first)) || halfAfter.containsMatchIn(search.substring(doseMatch.range.last + 1)))
             return Posology(rest = original)
