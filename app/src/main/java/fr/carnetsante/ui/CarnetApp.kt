@@ -270,6 +270,16 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     ResumeSharePage(ui, vm)
     ui.viewer?.let { file -> PdfViewer(file, vm::closeViewer) }
     if (ui.paperDraft?.camera == true) PaperCameraDialog(ui, vm, onPickPhotos = { pick("paperphotos") })
+    // « Scanner un document » (rule 61): where it comes from, the camera, then the reading on the phone.
+    when (val scan = ui.scan) {
+        is Scan.Source -> ScanSourceSheet(ui.snapshot.profiles.find { it.id == scan.profileId }?.name.orEmpty(), onCamera = vm::scanFromCamera,
+            onPhotos = { pick("scanphotos") },
+            // The PDF opens once the sheet is closed: a file received while a scan is open waits for it.
+            onPdf = { vm.closeScan(); pick("pdf") }, onDismiss = vm::closeScan)
+        is Scan.Camera -> ScanCameraDialog(ui, vm, onPickPhotos = { pick("scanphotos") })
+        is Scan.Reading -> ReadingDialog(scan, onStop = vm::stopReading)
+        null -> {}
+    }
     PaperShareEffect(ui, vm)
     ui.reminderPrompt?.let { prompt -> ReminderPromptDialog(prompt, ui, vm) }
 }
