@@ -12,7 +12,7 @@ Les fichiers sont versionnés tels quels dans le dépôt (sans Git LFS) ; l'avis
 
 Le dépôt ONNX de la reconnaissance ne publie pas d'`inference.yml` : le dictionnaire vient du dépôt Paddle du même modèle (`PP-OCRv6_small_rec`), dont la sortie a 18 710 classes, soit le blanc, les 18 708 entrées du dictionnaire et l'espace. L'`inference.yml` de la détection est téléchargé et vérifié pour relever ses réglages, mais n'est pas livré.
 
-Prérequis : `curl`, `sha256sum`, Python 3 et PyYAML.
+Prérequis : `curl`, `sha256sum`, Python 3 et PyYAML. Le script lance Python en mode isolé (`python3 -I`), qui ignore `PYTHONPATH` et le dossier des paquets de l'utilisateur (`pip install --user`) : PyYAML doit être installé pour le Python du système (paquet `python3-yaml`) ou dans un venv actif. Le script le vérifie avant de télécharger.
 
 ```sh
 scripts/ocr-models/fetch.sh
@@ -36,4 +36,4 @@ Le dictionnaire a une entrée qui n'est qu'un blanc : ligne 1749, l'espace idéo
 1. Dans `fetch.sh`, changer la révision (`DET_REV`, `REC_REV` ou `REC_YML_REV`) et l'empreinte du fichier correspondant, relevée sur le fichier téléchargé et comparée à celle de la page Hugging Face.
 2. Relancer `scripts/ocr-models/fetch.sh`, puis relever à nouveau les réglages de `inference.yml` et corriger le code s'ils changent.
 3. Mettre à jour les révisions et empreintes de `app/src/main/assets/ocr/NOTICE.txt`.
-4. Relancer le banc de lecture (`ReadingBenchTest`, voir `scripts/reading-bench/README.md`) et les tests de `core`.
+4. Relancer les tests de `core`, dont `PageReaderTest` qui lit des pages avec les vrais modèles, et le banc de lecture de l'app, `./gradlew :core:ocrBench` (voir `scripts/reading-bench/README.md`), qui réécrit les `.json` du banc relus par `ReadingBenchTest`.

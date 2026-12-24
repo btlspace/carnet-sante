@@ -3,6 +3,11 @@
 # et écrit app/src/main/assets/ocr/{det.onnx,rec.onnx,dict.txt}. Voir README.md.
 set -euo pipefail
 
+if ! python3 -I -c 'import yaml' 2>/dev/null; then
+  echo "PyYAML manque : installez-le pour le Python 3 du système ou d'un venv actif (python3 -m pip install pyyaml), puis relancez." >&2
+  exit 1
+fi
+
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$HERE/../../app/src/main/assets/ocr"
 HF=https://huggingface.co/PaddlePaddle
@@ -15,7 +20,8 @@ REC_YML_REV=bd619643acac4b9650c040234da8d944476ee3f1
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-fetch() { curl --fail --location --silent --show-error --output "$WORK/$1" "$2"; }
+# Hugging Face répond parfois 429 : quelques nouvelles tentatives espacées.
+fetch() { curl --fail --location --silent --show-error --retry 3 --retry-delay 5 --output "$WORK/$1" "$2"; }
 
 fetch det.onnx "$HF/PP-OCRv6_small_det_onnx/resolve/$DET_REV/inference.onnx"
 fetch det.yml "$HF/PP-OCRv6_small_det_onnx/resolve/$DET_REV/inference.yml"
@@ -32,5 +38,9 @@ SUMS
 python3 -I "$HERE/dict.py" "$WORK/rec.yml" "$WORK/dict.txt"
 
 mkdir -p "$OUT"
-cp "$WORK/det.onnx" "$WORK/rec.onnx" "$WORK/dict.txt" "$OUT/"
+# Copie sous un nom temporaire dans le dossier de sortie, puis renommage : un fichier livré est entier ou absent.
+for f in det.onnx rec.onnx dict.txt; do
+  cp "$WORK/$f" "$OUT/.$f.tmp"
+  mv -f "$OUT/.$f.tmp" "$OUT/$f"
+done
 printf 'Modèles écrits dans %s\n' "$OUT"
