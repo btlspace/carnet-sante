@@ -60,8 +60,8 @@ object PrescriptionReading {
         "depasser", "dose", "besoin", "jusqu", "matin", "midi", "soir", "jour", "jours", "fois", "ald", "charge", "poids",
         "taille", "age", "exoneration",
     )
-    /** Rangée administrative d'en-tête : ALD, prise en charge, exonération, poids, taille, âge. */
-    private val administrative = Regex("(?:^| )(?:ald|prise en charge|exoneration|poids|taille|age)(?: |$)")
+    /** Rangée administrative d'en-tête : ALD, affection longue durée, prise en charge, exonération, poids, taille, âge. */
+    private val administrative = Regex("(?:^| )(?:ald|affection longue duree|prise en charge|exoneration|poids|taille|age)(?: |$)")
 
     /** Repère d'en-tête par mot ; une date ne fait un en-tête que sur une rangée sans dosage ni posologie. */
     private fun isHeader(row: ReadRow): Boolean {
@@ -100,9 +100,14 @@ object PrescriptionReading {
                 if (isFooter(candidate) || start(candidate, known, unknownAllowed = !afterFooter) != null) break
                 used += candidate; next++
             }
-            val posology = PosologyReading.parse((listOf(start.rest) + used.drop(1).map { it.text }).joinToString(" "))
-            val doubt = start.doubt || used.any { it.confidence < ReadingLayout.CONFIDENCE_FLOOR }
-            val value = PrescriptionLine(start.medication, posology.dose, posology.frequency, posology.duration, posology.renewals, posology.rest)
+            // Une rangée suivante qui porte un dosage sans être un médicament reconnu (« Fer 80 mg », « Ne pas dépasser
+            // 3 g ») ne passe pas par la posologie : elle pourrait en effacer ou en inventer la dose. Son texte va dans
+            // les consignes et la ligne est « à vérifier ».
+            val (aside, posologyRows) = used.drop(1).partition { strength.containsMatchIn(it.text) }
+            val posology = PosologyReading.parse((listOf(start.rest) + posologyRows.map { it.text }).joinToString(" "))
+            val doubt = start.doubt || aside.isNotEmpty() || used.any { it.confidence < ReadingLayout.CONFIDENCE_FLOOR }
+            val instructions = (listOf(posology.rest) + aside.map { it.text.trim() }).filter { it.isNotBlank() }.joinToString(" ")
+            val value = PrescriptionLine(start.medication, posology.dose, posology.frequency, posology.duration, posology.renewals, instructions)
             lines += Proposed(value, Evidence(row.page, used.joinToString(" ") { it.text }, boxOf(row), doubt))
             i = next
         }

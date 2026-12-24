@@ -121,5 +121,25 @@ class PrescriptionReadingTest {
             assertEquals("Doliprane 1${sp}000 mg", l.value.medication); assertEquals("1 comprimé", l.value.dose)
         }
     }
+    // Une rangée suivante avec un dosage, refusée comme médicament inconnu, ne passe pas par la posologie : son texte
+    // va dans les consignes et la ligne est « à vérifier ».
+    @Test fun aRejectedStrengthRowIsSetAsideWithDoubt() {
+        val before = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "Fer 80 mg", "1 cp le matin"), emptyList()).lines.single()
+        assertEquals(PrescriptionLine("Doliprane 1000 mg", "1 comprimé", "Le matin", instructions = "Fer 80 mg"), before.value); assertTrue(before.evidence.doubt)
+        assertEquals("Doliprane 1000 mg Fer 80 mg 1 cp le matin", before.evidence.quote)
+        val after = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "1 cp le soir", "Fer 80 mg"), emptyList()).lines.single()
+        assertEquals(PrescriptionLine("Doliprane 1000 mg", "1 comprimé", "Le soir", instructions = "Fer 80 mg"), after.value); assertTrue(after.evidence.doubt)
+        for (row in listOf("Gel hydroalcoolique 70 %", "Sulfate de zinc 15 mg", "Chlorure de sodium 0,9 %", "Crème à l'urée 10 %", "Vitamine D3 100 000 UI")) {
+            val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", row), emptyList()).lines.single()
+            assertEquals(PrescriptionLine("Doliprane 1000 mg", instructions = row), l.value, row); assertTrue(l.evidence.doubt, row)
+            assertEquals("Doliprane 1000 mg $row", l.evidence.quote, row)
+        }
+        val invented = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", "Sérum de Zyx 5 ml"), emptyList()).lines.single()
+        assertEquals(PrescriptionLine("Doliprane 1000 mg", instructions = "Sérum de Zyx 5 ml"), invented.value); assertTrue(invented.evidence.doubt)
+    }
+    @Test fun longTermConditionIsAnAdministrativeHeaderRow() {
+        val read = PrescriptionReading.read(rows("Dr Camille Martin", "RPPS 10000000001", "Affection longue durée 100 %", "Le 12/11/2026", "Mme Léa Fictive", "Doliprane 1000 mg 1 cp le soir"), emptyList())
+        assertEquals(listOf(PrescriptionLine("Doliprane 1000 mg", "1 comprimé", "Le soir")), read.lines.map { it.value }); assertTrue(read.unread.isEmpty())
+    }
     @Test fun nothingReadableGivesNothing() { assertEquals(PrescriptionReading.Read(emptyList(), emptyList()), PrescriptionReading.read(emptyList(), emptyList())) }
 }
