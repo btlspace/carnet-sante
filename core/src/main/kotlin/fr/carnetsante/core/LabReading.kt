@@ -30,7 +30,11 @@ object LabReading {
     private val digit = Regex("\\d")
     private val number = Regex("([<>≤≥]=?)?(\\d+(?:[.,]\\d+)?)\\*?")
     private val plain = Regex("\\d+(?:[.,]\\d+)?")
-    private val thousands = Regex("\\d{3}(?:[.,]\\d+)?")
+    private val thousands = Regex("\\d{3}(?:[.,]\\d+)?\\*?")
+    /** Un mot qui commence par exactement trois chiffres (« 250 », « 250* », « 250,5 »). */
+    private val threeDigits = Regex("^\\d{3}(?!\\d)")
+    /** Une plage écrite en un mot (« 200-900 »). */
+    private val glued = Regex("^\\d{3}(?:[.,]\\d+)?[-–—]\\d")
     private val smallInt = Regex("\\d{1,3}")
     private val rangeSeparators = setOf("-", "–", "—", "à", "a")
     private val startsNumber = Regex("^[(<>≤≥]*\\d")
@@ -147,17 +151,22 @@ object LabReading {
             if (!digit.containsMatchIn(w[at].text)) { j = neutralEnd(w, j) ?: return null; continue }
             val m = number.matchEntire(w[at].text) ?: return null
             var digits = m.groupValues[2]; var end = at + 1; var doubt = false
-            // « 1 250 » : milliers séparés par une espace, dans la même cellule, si rien ne dit que le second groupe est un
-            // autre nombre (« 350 200 - 900 » : valeur 350, référence 200 - 900). Un nombre recollé (« 38 150 » peut être 38
-            // suivi d'une antériorité) est toujours à vérifier. Suivi d'un autre nombre : ambigu, non recollé, à vérifier, et
-            // le groupe restant est sauté (il n'est ni valeur ni référence).
-            val grouped = comparator.isEmpty() && m.groupValues[1].isEmpty() && smallInt.matches(w[at].text)
-            if (grouped && end < w.size && w[end].cell == w[at].cell && thousands.matches(w[end].text)) {
+            // « 1 250 » : milliers séparés par une espace, dans la même cellule, comparateur (« < 1 000 ») ou drapeau final
+            // (« 1 250* ») admis. Un nombre recollé (« 38 150 » peut être 38 suivi d'une antériorité) est toujours à vérifier.
+            // Une valeur de 1 à 3 chiffres suivie (même cellule ou suivante) d'un mot qui commence par 3 chiffres et qui n'y
+            // est pas recollé est à vérifier, sauf vraie plage (« 350 200 - 900 » : valeur 350, référence 200 - 900). Suivi
+            // d'un autre nombre : ambigu, non recollé, et le groupe restant est sauté (il n'est ni valeur ni référence).
+            val next = w.getOrNull(end)
+            if (smallInt.matches(digits) && next != null && next.cell - w[at].cell in 0..1 && threeDigits.containsMatchIn(next.text)) {
                 val after = w.getOrNull(end + 1)?.text
+                val realRange = glued.containsMatchIn(next.text) || (after != null && (
+                    (after in rangeSeparators && startsNumber.containsMatchIn(w.getOrNull(end + 2)?.text ?: "")) ||
+                    ((after.startsWith("-") || after.startsWith("–") || after.startsWith("—")) && startsNumber.containsMatchIn(after.drop(1)))))
                 when {
-                    after != null && (after in rangeSeparators || after.startsWith("-") || after.startsWith("–")) -> {}
+                    realRange -> {}
                     after != null && startsNumber.containsMatchIn(after) -> { doubt = true; end++ }
-                    else -> { digits += w[end].text; end++; doubt = true }
+                    !w[at].text.endsWith("*") && next.cell == w[at].cell && thousands.matches(next.text) -> { digits += next.text.removeSuffix("*"); end++; doubt = true }
+                    else -> { doubt = true; end++ }
                 }
             }
             val c = comparator.ifEmpty { m.groupValues[1] }.let { when (it) { "≤" -> "<="; "≥" -> ">="; else -> it } }

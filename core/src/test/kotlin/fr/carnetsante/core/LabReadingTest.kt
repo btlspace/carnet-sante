@@ -127,4 +127,20 @@ class LabReadingTest {
         val r = LabReading.read(listOf(head, row(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL", 0.86 to "12,9"))).results.single()
         assertEquals("", r.value.low); assertEquals("", r.value.high)
     }
+    @Test fun aSplitThousandsValueIsNeverProposedUnflagged() {   // aucune valeur fausse sans la marque « à vérifier »
+        val star = one(0.08 to "Ferritine 1 250* µg/L").results.single()
+        assertEquals("1250", star.value.value); assertTrue(star.evidence.doubt)
+        val lt = one(0.08 to "CRP < 1 000 mg/L").results.single()
+        assertEquals("<" to "1000", lt.value.comparator to lt.value.value); assertTrue(lt.evidence.doubt)
+        val gt = one(0.08 to "Ferritine > 1 500 µg/L").results.single()
+        assertEquals(">" to "1500", gt.value.comparator to gt.value.value); assertTrue(gt.evidence.doubt)
+        for (text in listOf("Ferritine 1 250 à jeun µg/L", "Ferritine 1 250 a jeun µg/L", "Ferritine 1 250 - µg/L", "Ferritine 1 250 -- µg/L")) {
+            val r = one(0.08 to text).results.single()
+            assertEquals("1250", r.value.value, text); assertTrue(r.evidence.doubt, text)
+        }
+        val cells = one(0.08 to "Ferritine", 0.40 to "1", 0.48 to "250", 0.58 to "µg/L").results.single()   // deux cellules
+        assertTrue(cells.evidence.doubt); assertEquals("", cells.value.low)
+        assertFalse(one(0.08 to "Ferritine", 0.45 to "38", 0.58 to "150 - 300", 0.72 to "µg/L").results.single().evidence.doubt)   // vraie plage
+        assertFalse(one(0.08 to "Ferritine 38 150-300 µg/L").results.single().evidence.doubt)
+    }
 }
