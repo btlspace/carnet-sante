@@ -96,6 +96,9 @@ class PosologyReadingTest {
             "2 comprimés par jour, matin et soir", "3 cp par jour matin midi et soir",
         ).forEach { assertEquals(P(rest = it), p(it), it) }
     }
+    @Test fun weekdaysLeftOverLeaveTheWholeText() {
+        listOf("1 cp le soir le lundi et le jeudi", "1 cp le soir sauf le dimanche").forEach { assertEquals(P(rest = it), p(it), it) }
+    }
     @Test fun harmlessWordsMayBeLeftOver() {
         assertEquals(P("1 comprimé", "Le soir", rest = "pendant le repas"), p("1 cp le soir pendant le repas"))
         assertEquals(P("1 comprimé", "Le matin", rest = "au cours du repas"), p("1 cp le matin au cours du repas"))

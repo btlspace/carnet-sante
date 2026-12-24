@@ -46,7 +46,8 @@ object PosologyReading {
     private const val RANGE_NUM = "(?:\\d+(?:[.,]\\d+)?|½|(?<![\\p{L}])(?:$WORDS)(?![\\p{L}]))"
     private val range = Regex("(?<![\\d.,])$RANGE_NUM\\s*(?:(?:$formWords)(?![\\p{L}])\\s*)?(?:[-–]|(?<![\\p{L}])(?:a|ou)(?![\\p{L}]))\\s*$RANGE_NUM")
     /** Garde B : un chiffre, un nombre en lettres ou un mot de rythme laissé hors de toute case et hors des limites ; rien n'est lu. */
-    private val leftoverPace = Regex("\\d|½|$B(?:$WORDS|matin|midi|soir|coucher|reveil|jours?|j|fois|prises?|semaines?|sem|mois|heures?|nuit|diner|dejeuner)$E")
+    private val leftoverPace = Regex("\\d|½|$B(?:$WORDS|matin|midi|soir|coucher|reveil|jours?|j|fois|prises?|semaines?|sem|mois|heures?|nuit|diner|dejeuner|" +
+        "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?|sauf|quinzaines?|hebdomadaires?|alternes?|alternance)$E")
 
     /** Un nombre suit (« à renouveler sept fois », « AR 99999999999 ») : « à renouveler » seul ne vaut pas 1. */
     private const val NO_COUNT = "(?!\\s*(?:x\\s*)?(?:\\d|(?:$WORDS)$E))"
