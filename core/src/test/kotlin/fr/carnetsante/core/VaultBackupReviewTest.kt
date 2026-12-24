@@ -87,6 +87,30 @@ class VaultBackupReviewTest {
         assertEquals(state.entries, Archives.decodeSnapshot(withTrace).entries)
     }
 
+    // The full backup keeps the app's settings (theme, lock, units, reminders): given back at its restore, ignored by an older reader.
+    @Test fun backupCarriesTheAppSettings() {
+        val state = Snapshot(profiles = listOf(parent)).validate()
+        val settings = AppSettings(theme = "DARK", lockDelaySeconds = 300, allowScreenshots = true, glucoseUnit = "MMOL_L", pressureUnit = "CMHG",
+            followUp = false, appointmentEve = true, appointmentBefore = false, appointmentDetails = true)
+        val out = ByteArrayOutputStream()
+        Archives.backup(state, { ByteArray(0) }, "correct horse battery".toCharArray(), out, settings = settings)
+        var read: AppSettings? = null
+        var missing = false
+        val snapshot = Archives.restore(ByteArrayInputStream(out.toByteArray()), "correct horse battery".toCharArray(), onMissing = { missing = true }, onSettings = { read = it }) { _, _ -> }
+        assertEquals(settings, read)
+        assertFalse(missing)
+        assertEquals(state.profiles, snapshot.profiles)
+        // A backup made without settings (an older app) gives none: the phone keeps its own.
+        val plain = ByteArrayOutputStream()
+        Archives.backup(state, { ByteArray(0) }, "correct horse battery".toCharArray(), plain)
+        var called = false
+        Archives.restore(ByteArrayInputStream(plain.toByteArray()), "correct horse battery".toCharArray(), onSettings = { called = true }) { _, _ -> }
+        assertFalse(called)
+        // An older reader decodes the snapshot of a manifest carrying the settings; a newer setting unknown here is skipped.
+        val manifest = JsonObject(json.encodeToJsonElement(state).jsonObject + ("appSettings" to buildJsonObject { put("theme", "LIGHT"); put("future", 1) })).toString()
+        assertEquals(state.profiles, Archives.decodeSnapshot(manifest).profiles)
+    }
+
     // B11 — the exchange ZIP and the FHIR file are written one PDF at a time, with the same content as before.
     @Test fun exportsAreStreamedOnePdfAtATime() {
         val pdfs = (1..3).associate { "d$it" to pdf(300_000, it) }
