@@ -349,3 +349,17 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 
 - [ ] Page Profil d'une personne : plus de bloc « Applications de santé » ; Health Connect s'ouvre depuis Réglages › Health Connect.
 - [ ] Réglages › Copie complète en fichier : plus de ligne « Exporter » ; l'icône d'export de la barre du haut (Accueil, Carnet) ouvre toujours la page Exporter.
+
+## Lecture des documents (décembre 2026)
+Sur un Galaxy S24+ (ou un téléphone arm64 récent), avec l'APK release, et des documents fictifs seulement (bilan et ordonnance imprimés pour l'essai, au nom de Camille Exemple).
+- [ ] Ajouter › « Scanner un document » › photographier un bilan imprimé : chaque page est lue en moins de 5 secondes ; le formulaire du bilan s'ouvre rempli, chaque champ lu porte « Lu » ou « À vérifier ».
+- [ ] Même chose avec une ordonnance imprimée : le formulaire de l'ordonnance s'ouvre rempli, avec ses lignes et leurs marques.
+- [ ] Choisir un PDF numérisé de 2 pages : les deux pages sont lues, chacune en moins de 5 secondes ; l'extrait indique la bonne page.
+- [ ] Partager un PDF depuis une autre app (gestionnaire de fichiers, messagerie) vers Carnet Santé : la lecture démarre après le déverrouillage, comme depuis « Scanner un document ».
+- [ ] Toucher un champ marqué : la feuille de l'extrait montre la partie du document lue ; sur un champ « À vérifier », « C'est juste » retire le doute. Corriger la valeur fait disparaître la marque ; remettre la valeur lue la fait revenir, et le doute levé reste levé.
+- [ ] Enregistrer avec un champ encore « À vérifier » : la question « Enregistrer sans vérifier ? » le rappelle ; « Vérifier » ramène au formulaire.
+- [ ] Pendant la lecture d'un PDF de plusieurs pages, « Arrêter et classer à la main » : la main revient en moins d'une seconde, sur « Classer le document » avec le document joint.
+- [ ] Verrouiller le téléphone (bouton marche), puis faire tourner l'écran, pendant la lecture puis la fiche ouverte : aucun plantage, rien n'est enregistré ; après le déverrouillage, la fiche retrouve son document et ses marques, ou repart de zéro sans rien laisser.
+- [ ] Un document manuscrit : « Je n'ai pas pu lire ce document », puis « Classer le document » avec le document joint.
+- [ ] Mode avion : la lecture marche de la même façon.
+- [ ] Après ces essais : aucun fichier de page ni de texte lu dans `cache/` et `files/` de l'app (`adb shell run-as fr.carnetsante ls -R`), aucun texte lu ni nom de fichier dans `adb logcat`.

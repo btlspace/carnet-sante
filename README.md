@@ -56,6 +56,7 @@ L'application tient en trois onglets. Le nom en haut de l'écran ouvre le menu d
 - **Répertoire** des soignants et établissements : appel, itinéraire, lien de prise de rendez-vous, carte de visite (vCard).
 - **Dossiers de suivi** pour regrouper ce qui concerne un même problème de santé, et des liens entre les éléments (une ordonnance et ses médicaments, une consultation et son compte rendu).
 - **Cartes et papiers** de chaque profil (carte Vitale, carte mutuelle, attestation, pièce d'identité ; passeport et assurance pour un animal) : photographiés dans l'application, ou choisis en photo ou en PDF, puis envoyés en deux touchers depuis le nom du profil, par exemple à la pharmacie. Une carte photographiée devient un PDF à sa taille réelle, recto et verso.
+- **Scanner un document** (feuille « Ajouter ») : une photo ou un PDF d'un bilan ou d'une ordonnance imprimés est lu sur le téléphone, puis le formulaire habituel s'ouvre rempli. Chaque champ lu porte la marque « Lu » ou « À vérifier » et montre l'extrait du document dont il vient ; rien n'est enregistré avant « Enregistrer ». Un document qui ne se lit pas (manuscrit, de travers, plus de 10 pages) est gardé et se classe à la main.
 - **Historique** daté de tout le carnet, avec un sélecteur de date pour remonter vite dans le temps.
 - **Suivi de grossesse** : une seule date suffit (dernières règles, début de grossesse ou terme prévu) ; l'application calcule le terme et les semaines d'aménorrhée et propose le calendrier des étapes du suivi en France (source : service-public.gouv.fr), à relier aux rendez-vous. Ce sont des repères, sans conseil médical.
 
@@ -98,6 +99,7 @@ Une seule page **Exporter**, rangée par destinataire :
 - **Coffre chiffré** : base SQLCipher et documents AES-256-GCM dans le stockage privé ; la clé est protégée par le Keystore Android et ne s'ouvre qu'après la biométrie forte ou le code du téléphone.
 - **Verrouillage automatique** après un délai réglable (immédiat, 1, 5 ou 15 minutes).
 - **Aucun traceur, aucun compte.** Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez. La synchronisation est désactivée par défaut. Captures d'écran bloquées par défaut, sauvegardes automatiques d'Android désactivées.
+- **Lecture des documents sur le téléphone** : elle marche hors ligne et n'envoie rien. Le PDF, les images des pages et le texte lu restent en mémoire, sans fichier temporaire, et sont effacés après usage ; rien n'est écrit dans les journaux.
 - **Sauvegarde `.csbk`** chiffrée par Argon2id et AES-256-GCM. Sans la phrase secrète, personne ne peut la récupérer, pas même nous.
 - Les exports lisibles (PDF, CSV, FHIR, QR code) sont une sortie volontaire du coffre, enregistrée là où vous le choisissez.
 
@@ -164,7 +166,8 @@ Aucun keystore de distribution ni mot de passe n'est versionné.
 - La biologie structurée est numérique ; un résultat qualitatif se garde dans son PDF et ses notes.
 - Limites de taille : PDF 25 Mio, JSON FHIR 64 Mio et 20 000 ressources, sauvegarde 128 Mio comprimés.
 - Health Connect est facultatif : sur Android 12–13, installer son application ; sur Android 14+, il est intégré au système.
-- Les liens externes ne sont jamais téléchargés automatiquement. L'OCR et l'IA locale ne sont pas encore inclus ; aucun service d'IA n'est appelé.
+- Les liens externes ne sont jamais téléchargés automatiquement.
+- La lecture des documents (OCR PP-OCRv6 small, par ONNX Runtime) ne lit que l'imprimé, 10 pages au plus, sur un téléphone arm64 (et l'émulateur x86_64 des APK de test). Aucune IA n'est incluse et aucun service d'IA n'est appelé.
 - Aucun diagnostic, calcul de posologie ou certification de profils FHIR nationaux n'est revendiqué.
 
 ## Design
@@ -179,4 +182,4 @@ Les issues passent par des modèles (bug, idée, tâche technique). Avant une PR
 
 ## Licence
 
-Carnet Santé est un logiciel libre sous licence **GNU GPL version 3 ou ultérieure** (`GPL-3.0-or-later`), voir [LICENSE](LICENSE). La police Figtree est sous licence SIL Open Font License ([docs/licenses/Figtree-OFL.txt](docs/licenses/Figtree-OFL.txt)).
+Carnet Santé est un logiciel libre sous licence **GNU GPL version 3 ou ultérieure** (`GPL-3.0-or-later`), voir [LICENSE](LICENSE). La police Figtree est sous licence SIL Open Font License ([docs/licenses/Figtree-OFL.txt](docs/licenses/Figtree-OFL.txt)). La lecture des documents utilise ONNX Runtime de Microsoft (licence MIT) et les modèles PP-OCRv6 small de PaddlePaddle (détection et reconnaissance, licence Apache 2.0). Ces modèles ne sont pas encore dans le dépôt : `scripts/ocr-models/fetch.sh` les ajoutera dans `app/src/main/assets/ocr/`, avec leur avis de licence.
