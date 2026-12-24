@@ -167,7 +167,7 @@ Aucun keystore de distribution ni mot de passe n'est versionné.
 - Limites de taille : PDF 25 Mio, JSON FHIR 64 Mio et 20 000 ressources, sauvegarde 128 Mio comprimés.
 - Health Connect est facultatif : sur Android 12–13, installer son application ; sur Android 14+, il est intégré au système.
 - Les liens externes ne sont jamais téléchargés automatiquement.
-- La lecture des documents (OCR PP-OCRv6 small, par ONNX Runtime) ne lit que l'imprimé, 10 pages au plus, sur un téléphone arm64 (et l'émulateur x86_64 des APK de test). Aucune IA n'est incluse et aucun service d'IA n'est appelé.
+- La lecture des documents (OCR PP-OCRv6 small, par ONNX Runtime) ne lit que l'imprimé, 10 pages au plus, sur un téléphone arm64 (et l'émulateur x86_64 des APK de test). Aucun modèle de langage n'est inclus et aucun service d'IA n'est appelé.
 - Aucun diagnostic, calcul de posologie ou certification de profils FHIR nationaux n'est revendiqué.
 
 ## Design

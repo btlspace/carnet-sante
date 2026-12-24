@@ -59,6 +59,12 @@ class ClassDocumentTest {
         compose.onNodeWithText("Classer le document").assertIsDisplayed()
     }
 
+    @Test fun photosUnavailableHaveNoRetake() {
+        show(result(ReadOutcome.UNAVAILABLE, photos = true))
+        compose.onNodeWithText("La lecture n'est pas disponible sur ce téléphone").assertIsDisplayed()
+        compose.onNodeWithText("Reprendre la photo").assertDoesNotExist()
+    }
+
     @Test fun tooLongSaysHowManyPages() {
         show(result(ReadOutcome.TOO_LONG, photos = false, pages = 14))
         compose.onNodeWithText("Ce document est trop long pour être lu").assertIsDisplayed()

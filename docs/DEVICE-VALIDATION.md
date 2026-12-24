@@ -362,4 +362,10 @@ Sur un Galaxy S24+ (ou un téléphone arm64 récent), avec l'APK release, et des
 - [ ] Verrouiller le téléphone (bouton marche), puis faire tourner l'écran, pendant la lecture puis la fiche ouverte : aucun plantage, rien n'est enregistré ; après le déverrouillage, la fiche retrouve son document et ses marques, ou repart de zéro sans rien laisser.
 - [ ] Un document manuscrit : « Je n'ai pas pu lire ce document », puis « Classer le document » avec le document joint.
 - [ ] Mode avion : la lecture marche de la même façon.
+- [ ] Photo de 50 Mpx (appareil principal en pleine définition, ou « Choisir des photos ») : la page est ramenée à 2000 pixels et lue, sans plantage ni manque de mémoire.
+- [ ] PDF protégé par un mot de passe : le message d'import dit qu'Android demande un mot de passe ; rien n'est lu ni gardé.
+- [ ] PDF de 40 pages : « Ce document est trop long pour être lu » (40 pages, lecture limitée à 10), puis « Classer le document » avec le document joint ; aucune page n'est lue.
+- [ ] Bilan lu, « Changer » sur la carte d'en-tête : « Classer le document » s'ouvre avec le même document, la date et le laboratoire lus.
+- [ ] Bilan dont des lignes n'ont pas été rangées : la carte « Lignes non rangées » ouvre la feuille ; « Ajouter comme analyse » ajoute la ligne au tableau et place le curseur sur son nom.
+- [ ] Photo floue ou manuscrite : « Reprendre la photo » rouvre l'appareil photo du même profil, l'ancienne photo effacée ; ce bouton n'apparaît ni pour un PDF, ni après « Arrêter », ni pour un document trop long.
 - [ ] Après ces essais : aucun fichier de page ni de texte lu dans `cache/` et `files/` de l'app (`adb shell run-as fr.carnetsante ls -R`), aucun texte lu ni nom de fichier dans `adb logcat`.

@@ -380,7 +380,9 @@ private fun practitionerLabel(c: Category) = when (c) {
     val pendingFooter: (@Composable () -> Unit)? = if (pending == null) null else { { ReadPending(pending) } }
     FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" }
         else if (appointmentForm) "Rendez-vous" else if (appointment) { if (prior == null) "Nouveau rendez-vous" else "Modifier le rendez-vous" } else formTitle(category, prior == null),
-        onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save, footer = pendingFooter) {
+        onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save, footer = pendingFooter,
+        // A document read opens the form filled: leaving it would lose the document, so it asks, and a lock keeps it.
+        startsChanged = read != null) {
         // Rule 61 (boards SaisieBilanLu, SaisieOrdonnanceLue): the document read, what it was read as, what was read.
         if (read != null) ReadHeaderCard(read.sourceLine, ReadingForm.kindLine(read.proposal.kind), ReadingForm.summary(read.proposal, doubts.size), read.onChange)
         if (numeric) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -148,6 +148,9 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
     mark: (ResultInput) -> ReadMark? = { null }, onMark: (ResultInput) -> Unit = {},
     request: ResultFocusRequest? = null, onRequest: () -> Unit = {}, below: @Composable () -> Unit = {},
 ) {
+    // Any change of the table (a box typed, a row added or removed, a menu choice) is a change of the form, like any field.
+    val changed = LocalFormChanged.current
+    val edit: (List<ResultInput>) -> Unit = { next -> changed(); onChange(next) }
     val lab = category == Category.LAB
     val names = remember(lab, suggestions) { if (lab) Vocabulary.analytes.map { it.label } else suggestions }
     // One stable id per row, so that removing a row in the middle does not hand its focus and name state to the next one.
@@ -178,7 +181,7 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
     fun addRow() {
         val id = nextId[0]++
         ids.add(id); naming = naming + id; nameToFocus = id
-        onChange(results + ResultInput(""))
+        edit(results + ResultInput(""))
     }
     /** After the last box of row [index]: the next row (its name if it has none yet), or a new row. */
     fun after(index: Int) {
@@ -199,7 +202,7 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
             val kept = results.indices.filterNot { results[it].isBlank() }.map { ids[it] }
             ids.clear(); ids.addAll(kept)
             naming = emptySet()
-            onChange(results.filterNot { it.isBlank() } + added)
+            edit(results.filterNot { it.isBlank() } + added)
         }
     }
     if (results.isNotEmpty()) CarnetCard {
@@ -215,14 +218,14 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
             if (index > 0) RowDivider()
             key(id) {
                 ResultRow(index, r, lab, names, focusOf(id), naming = r.name.isBlank() || id in naming, mark = mark(r), onMark = { onMark(r) },
-                    onChange = { next -> onChange(results.toMutableList().also { it[index] = next }) },
+                    onChange = { next -> edit(results.toMutableList().also { it[index] = next }) },
                     onNaming = { naming = naming + id },
                     onRename = { naming = naming + id; nameToFocus = id },
                     onNamed = { naming = naming - id },
                     onNext = { after(index) },
                     onRemove = {
                         ids.removeAt(index); requesters.remove(id); naming = naming - id
-                        onChange(results.toMutableList().also { it.removeAt(index) })
+                        edit(results.toMutableList().also { it.removeAt(index) })
                     })
             }
         }

@@ -73,8 +73,9 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
     val ui by vm.ui.collectAsStateWithLifecycle()
     val drafts = vm.drafts
     val onboarded by vm.onboarding.done.collectAsStateWithLifecycle()
-    // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit.
-    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.importFailure == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms, onSystemFlow); return }
+    // The demo carnet (rule 29) is opened from the tour, which comes back once it is quit. A document received meanwhile is
+    // shown, read and classified first, as an import is (a reading, its form or « Classer le document »).
+    if (!onboarded && !ui.demo && ui.pendingPdf == null && ui.scan == null && ui.read == null && ui.importFailure == null && ui.preview == null && ui.reminderPrompt == null) { Onboarding(ui, vm, onPick, onAllowNotifications, onAllowExactAlarms, onSystemFlow); return }
     // In the demo, nothing comes in from a file, not even a PDF joined to a record: it would vanish with the demo.
     val pick: (String) -> Unit = remember(ui.demo, onPick) { { kind -> if (ui.demo && kind.substringBefore(':') in setOf("pdf", "fhir", "restore", "attach", "qrimage", "paperpdf", "paperphotos")) vm.message(DemoLimits.IMPORT) else onPick(kind) } }
     var quittingDemo by rememberDraft { mutableStateOf(false) }
@@ -660,7 +661,7 @@ private const val RECENT_INTAKES = 5
     val proposal = read.proposal ?: return
     val input = remember(proposal) { DocumentReader.input(proposal) } ?: return
     val source = remember(read) {
-        ReadSource(proposal, ReadingForm.sourceLine(read.pdf.name, read.pages, read.photos), crop = { evidence -> pageCrop(read.pdf.bytes, evidence) }, onChange = vm::classRead)
+        ReadSource(proposal, ReadingForm.sourceLine(read.sourceName, read.pages, read.photos), crop = { evidence -> pageCrop(read.pdf.bytes, evidence) }, onChange = vm::classRead)
     }
     VaultEntryForm(null, ui, vm, onClose = { vm.closeRead() }, initialCategory = input.category, onAllowNotifications = onAllowNotifications,
         initialInput = input, profileId = read.pdf.profileId, read = source)

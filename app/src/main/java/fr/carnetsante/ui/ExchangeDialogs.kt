@@ -29,7 +29,7 @@ import java.time.LocalDate
 /**
  * « Classer le document » (board LectureEchec): a PDF received, or a document read that opened no form ([read]: why, in a
  * banner, and the date and practitioner it proposed). The document is kept whatever happens; « Reprendre la photo »
- * ([onRetake]) is offered for photos that could not be read.
+ * ([onRetake]) is offered only for photos that could not be read ([ReadOutcome.UNREADABLE]).
  */
 @Composable fun PdfImportDialog(
     pdf: PendingPdf, busy: Boolean, @Suppress("UNUSED_PARAMETER") profileName: String, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit,
@@ -47,7 +47,8 @@ import java.time.LocalDate
         val day = date
         if (title.isBlank() || day == null) error = "Indiquez un titre et une date." else onSave(ClinicalInput(category, title.trim(), day.toString(), "", practitioner.trim()))
     }) {
-        read?.let { r -> ReadFailureBanner(r, onRetake.takeIf { r.photos }) }
+        // « Reprendre la photo » only for photos that could not be read: a stop, a long or an unavailable reading is no blur.
+        read?.let { r -> ReadFailureBanner(r, onRetake.takeIf { r.photos && r.outcome == ReadOutcome.UNREADABLE }) }
         val pages = read?.pages ?: 0
         val source = when {
             read == null || pages <= 0 -> pdf.name

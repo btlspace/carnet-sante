@@ -37,9 +37,11 @@ class ReadFormTest {
 
     private var saved: ClinicalInput? = null
 
+    private var dismissed = 0
+
     private fun show(proposal: DocumentProposal) {
         val source = ReadSource(proposal, "bilan-exemple.pdf · 1 page", crop = { null }, onChange = {})
-        compose.setContent { CarnetTheme { EntryForm(null, onDismiss = {}, initialInput = DocumentReader.input(proposal), read = source, onSave = { saved = it }) } }
+        compose.setContent { CarnetTheme { EntryForm(null, onDismiss = { dismissed++ }, initialInput = DocumentReader.input(proposal), read = source, onSave = { saved = it }) } }
     }
 
     @Test fun labOpensFilledWithItsMarks() {
@@ -50,6 +52,16 @@ class ReadFormTest {
         compose.onNodeWithTag("result-0-value").performScrollTo().assert(hasText("318"))
         compose.onNodeWithText("À vérifier").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Il reste 1 champ à vérifier : Ferritine").assertIsDisplayed()
+    }
+
+    /** The document read exists nowhere else yet: leaving the form untouched asks first, as a form typed in does. */
+    @Test fun leavingTheUntouchedFormAsksFirst() {
+        show(lab)
+        compose.onNodeWithContentDescription("Fermer").performClick()
+        compose.onNodeWithText("Abandonner la saisie ?").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, dismissed) }
+        compose.onNodeWithText("Abandonner").performClick()
+        compose.runOnIdle { assertEquals(1, dismissed) }
     }
 
     @Test fun changingTheValueTakesItsMarkAway() {

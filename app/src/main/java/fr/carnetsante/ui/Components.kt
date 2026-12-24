@@ -86,10 +86,13 @@ import java.time.LocalTime
     secure: Boolean = false,
     // Above the confirm button: what remains to do before saving (rule 61, « Il reste 1 champ à vérifier : Ferritine »).
     footer: (@Composable () -> Unit)? = null,
+    // true for a form that opens already filled with something not kept elsewhere (a document read, rule 61): it asks before
+    // it is left, and a lock keeps it, even before a field is touched.
+    startsChanged: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // A form (it has a confirm button) whose fields were changed asks before it is left: nothing typed is lost by a stray back.
-    var dirty by rememberDraft { mutableStateOf(false) }
+    var dirty by rememberDraft { mutableStateOf(startsChanged) }
     var leaving by remember { mutableStateOf(false) }
     var confirmTick by remember { mutableIntStateOf(0) }
     // Always the latest [onConfirm]: a reference to a form's local function (« ::save ») is equal to the one of the composition
