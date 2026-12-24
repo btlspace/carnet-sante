@@ -235,8 +235,9 @@ object Archives {
                 var settings: AppSettings? = null
                 val snapshot = try {
                     val text = manifest.decodeToString()
-                    missing = missingDocuments(text)
-                    settings = appSettings(text)
+                    val trace = trace(text)
+                    missing = trace.missingDocuments
+                    settings = trace.appSettings
                     decodeSnapshot(text).let(Prescriptions::wholeTitles).validate()
                 } finally { manifest.fill(0) }
                 if (missing.isNotEmpty()) onMissing(missing)
@@ -289,20 +290,21 @@ object Archives {
     const val NEWER_VERSION = "Cette sauvegarde contient des données que cette version de Carnet santé ne sait pas lire. Mettez l'application à jour, puis restaurez-la."
     /** The snapshot of a backup; unknown fields are skipped ([json]), an unknown value fails with [NEWER_VERSION] instead of a technical message. */
     /** Only the trace of a manifest: decoded without building the tree of the whole snapshot (up to 64 Mo, review B11). */
-    @Serializable private class Trace(val missingDocuments: List<MissingDocument> = emptyList())
-    @Serializable private class Settings(val appSettings: AppSettings? = null)
+    @Serializable private class Trace(val missingDocuments: List<MissingDocument> = emptyList(), val appSettings: AppSettings? = null)
 
-    /** The app's settings a manifest carries, or null (none, or unreadable: the phone keeps its own). */
-    private fun appSettings(text: String): AppSettings? {
-        if (!text.contains(SETTINGS_KEY)) return null
-        return runCatching { json.decodeFromString<Settings>(text).appSettings }.getOrNull()
+    /**
+     * What a manifest carries beside the snapshot, read in one pass: the documents named as left out and the app's settings.
+     * Empty and null when absent or unreadable: they are only a notice and a convenience.
+     */
+    private fun trace(text: String): Trace {
+        if (!text.contains(MISSING_KEY) && !text.contains(SETTINGS_KEY)) return Trace()
+        // One part unreadable does not lose the other: read apart only then.
+        return runCatching { json.decodeFromString<Trace>(text) }.getOrNull() ?: Trace(
+            runCatching { json.decodeFromString<MissingOnly>(text).missingDocuments }.getOrDefault(emptyList()),
+            runCatching { json.decodeFromString<SettingsOnly>(text).appSettings }.getOrNull())
     }
-
-    /** The documents a manifest names as left out (empty when none, or when the list cannot be read: it is only a notice). */
-    private fun missingDocuments(text: String): List<MissingDocument> {
-        if (!text.contains(MISSING_KEY)) return emptyList()
-        return runCatching { json.decodeFromString<Trace>(text).missingDocuments }.getOrDefault(emptyList())
-    }
+    @Serializable private class MissingOnly(val missingDocuments: List<MissingDocument> = emptyList())
+    @Serializable private class SettingsOnly(val appSettings: AppSettings? = null)
     internal fun decodeSnapshot(text: String): Snapshot =
         try { json.decodeFromString<Snapshot>(text) } catch (e: kotlinx.serialization.SerializationException) { throw IllegalArgumentException(NEWER_VERSION, e) }
     internal fun frameContext(salt: ByteArray, index: Int, last: Boolean) = "CSBK0002:${salt.joinToString("") { "%02x".format(it) }}:$index:${if (last) 1 else 0}"

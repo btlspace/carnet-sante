@@ -109,6 +109,14 @@ class VaultBackupReviewTest {
         // An older reader decodes the snapshot of a manifest carrying the settings; a newer setting unknown here is skipped.
         val manifest = JsonObject(json.encodeToJsonElement(state).jsonObject + ("appSettings" to buildJsonObject { put("theme", "LIGHT"); put("future", 1) })).toString()
         assertEquals(state.profiles, Archives.decodeSnapshot(manifest).profiles)
+        // Written by a newer app with a setting unknown here: the known ones still come back.
+        val newer = ByteArrayOutputStream()
+        val frames = FrameOutputStream(newer, "correct horse battery".toCharArray())
+        java.util.zip.ZipOutputStream(frames).apply { putNextEntry(java.util.zip.ZipEntry("snapshot.json")); write(manifest.toByteArray()); closeEntry(); finish() }
+        frames.finish(); frames.close()
+        var fromNewer: AppSettings? = null
+        Archives.restore(ByteArrayInputStream(newer.toByteArray()), "correct horse battery".toCharArray(), onSettings = { fromNewer = it }) { _, _ -> }
+        assertEquals(AppSettings(theme = "LIGHT"), fromNewer)
     }
 
     // B11 — the exchange ZIP and the FHIR file are written one PDF at a time, with the same content as before.
