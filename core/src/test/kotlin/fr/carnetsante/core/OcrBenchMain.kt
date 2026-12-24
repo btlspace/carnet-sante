@@ -30,7 +30,8 @@ fun main(args: Array<String>) {
     val images = File(args.getOrElse(0) { "../scripts/reading-bench/out" })
     val folder = File(args.getOrElse(1) { "src/test/resources/reading" })
     require(images.isDirectory) { "Images absentes : ${images.path}. Lancer python3 -I scripts/reading-bench/make_docs.py" }
-    val files = folder.listFiles { f -> f.name.endsWith(".json") }!!.sortedBy { it.name }
+    require(folder.isDirectory) { "Dossier des .json absent : ${folder.path}" }
+    val files = folder.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }
     val times = ArrayList<Double>()
     JvmOcrEngine().use { engine ->
         for (file in files) {

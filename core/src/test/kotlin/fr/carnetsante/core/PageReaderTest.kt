@@ -18,8 +18,8 @@ class PageReaderTest {
     }
 
     /**
-     * The line holding [text]. The model's dictionary has no micro sign (U+00B5), only the Greek mu (U+03BC), its
-     * compatibility form: the two are the same character here (the reading rules fold them too).
+     * The line holding [text]. The model's dictionary holds both the micro sign (U+00B5) and the Greek mu (U+03BC),
+     * and the model writes the Greek mu: the reading rules (LabReading.unitKey) fold the two, so this lookup does too.
      */
     private fun List<ReadLine>.with(text: String) = firstOrNull { micro(text) in micro(it.text) } ?: fail("« $text » non lu : ${map { it.text }}")
     private fun micro(s: String) = s.replace('\u03BC', '\u00B5')
