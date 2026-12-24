@@ -11,9 +11,12 @@ object LabReading {
     private const val NAME_WORDS = 8
     /** Marge à gauche d'une colonne « Antériorités », en fraction de la largeur de page. */
     private const val COLUMN_SLACK = 0.01
-    private val previousWords = listOf("anteriorite", "resultats anterieurs")
+    /** Mots entiers (pluriel admis) sur la clé d'une cellule : « anteriorite » ne se lit pas dans « anterioritesxyz ». */
+    private val previousWords = Regex("(?<![a-z0-9])(?:anteriorites?|resultats anterieurs)(?![a-z0-9])")
     /** Autres mots d'en-tête : une rangée qui en porte un est un en-tête de tableau, pas une phrase. */
-    private val headerWords = listOf("resultat", "analyse", "reference", "unite")
+    private val headerWords = Regex("(?<![a-z0-9])(?:resultats?|analyses?|references?|unites?)(?![a-z0-9])")
+    /** Seules notes entre parenthèses admises entre le nom et la valeur (clés) : toute autre désigne une autre analyse. */
+    private val neutralNotes = setOf("serum", "plasma", "sang", "sang total", "a jeun")
     /** Une cellule d'en-tête est un libellé court. */
     private const val HEADER_WORDS = 3
 
@@ -66,11 +69,11 @@ object LabReading {
     /** Zones des colonnes « Antériorités » d'une rangée d'en-tête, ou null quand ce n'en est pas une. */
     private fun previousColumns(row: ReadRow): List<Pair<Double, Double>>? {
         // Une phrase qui parle des résultats antérieurs n'est pas un en-tête : cellule courte, ou autre mot d'en-tête sur la rangée.
-        val rest = previousWords.fold(row.cells.joinToString(" ") { Vocabulary.key(it.text) }) { s, p -> s.replace(p, " ") }
-        val table = headerWords.any { rest.contains(it) }
+        val rest = previousWords.replace(row.cells.joinToString(" ") { Vocabulary.key(it.text) }, " ")
+        val table = headerWords.containsMatchIn(rest)
         return row.cells.mapIndexedNotNull { i, c ->
             val k = Vocabulary.key(c.text)
-            val at = previousWords.map { k.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: return@mapIndexedNotNull null
+            val at = previousWords.find(k)?.range?.first ?: return@mapIndexedNotNull null
             if (!table && k.split(" ").size > HEADER_WORDS) return@mapIndexedNotNull null
             // Cellule d'une seule pièce (« Analyse Résultat Antériorités ») : position du mot estimée sur sa longueur.
             val left = c.box.left + (c.box.right - c.box.left) * at / k.length
@@ -145,14 +148,16 @@ object LabReading {
             val m = number.matchEntire(w[at].text) ?: return null
             var digits = m.groupValues[2]; var end = at + 1; var doubt = false
             // « 1 250 » : milliers séparés par une espace, dans la même cellule, si rien ne dit que le second groupe est un
-            // autre nombre (« 350 200 - 900 » : valeur 350, référence 200 - 900). Suivi d'un autre nombre : ambigu, à vérifier.
+            // autre nombre (« 350 200 - 900 » : valeur 350, référence 200 - 900). Un nombre recollé (« 38 150 » peut être 38
+            // suivi d'une antériorité) est toujours à vérifier. Suivi d'un autre nombre : ambigu, non recollé, à vérifier, et
+            // le groupe restant est sauté (il n'est ni valeur ni référence).
             val grouped = comparator.isEmpty() && m.groupValues[1].isEmpty() && smallInt.matches(w[at].text)
             if (grouped && end < w.size && w[end].cell == w[at].cell && thousands.matches(w[end].text)) {
                 val after = w.getOrNull(end + 1)?.text
                 when {
                     after != null && (after in rangeSeparators || after.startsWith("-") || after.startsWith("–")) -> {}
-                    after != null && startsNumber.containsMatchIn(after) -> doubt = true
-                    else -> { digits += w[end].text; end++ }
+                    after != null && startsNumber.containsMatchIn(after) -> { doubt = true; end++ }
+                    else -> { digits += w[end].text; end++; doubt = true }
                 }
             }
             val c = comparator.ifEmpty { m.groupValues[1] }.let { when (it) { "≤" -> "<="; "≥" -> ">="; else -> it } }
@@ -161,14 +166,14 @@ object LabReading {
         return null
     }
 
-    /** Fin du mot neutre qui commence en [j] (ponctuation, points de conduite, drapeau, note entre parenthèses, « à jeun »), ou null. */
+    /** Fin du mot neutre qui commence en [j] (ponctuation, points de conduite, drapeau, « (sérum) » et autres [neutralNotes], « à jeun »), ou null. */
     private fun neutralEnd(w: List<Word>, j: Int): Int? {
         val t = w[j].text
         if (t in flags || w[j].key.isEmpty()) return j + 1
         if (w[j].key == "a" && w.getOrNull(j + 1)?.key == "jeun") return j + 2
         if (t.startsWith("(")) {
             val close = (j until w.size).firstOrNull { w[it].text.endsWith(")") } ?: return null
-            return if ((j..close).none { digit.containsMatchIn(w[it].text) }) close + 1 else null
+            return if (Vocabulary.key(w.subList(j, close + 1).joinToString(" ") { it.text }) in neutralNotes) close + 1 else null
         }
         return null
     }
@@ -187,8 +192,9 @@ object LabReading {
     }
 
     /**
-     * Valeurs de référence au début de [w]. Une borne haute à milliers (« 400 120 ») dont le premier groupe suffit
-     * (400 ≥ bas, bas sans milliers) est lue sans le second groupe, qui est sans doute une antériorité : à vérifier.
+     * Valeurs de référence au début de [w]. Une borne recollée à partir de groupes de chiffres (« 1 000 », « 5 120 ») est
+     * toujours à vérifier. Une borne haute à milliers (« 400 120 ») dont le premier groupe suffit (400 > bas > 0, bas sans
+     * milliers, borne recollée plus de 100 fois le bas) est lue sans le second groupe, sans doute une antériorité.
      */
     private fun references(w: List<Word>): Refs {
         val text = w.joinToString(" ") { it.text }
@@ -198,13 +204,13 @@ object LabReading {
         fun d(s: String) = n(s).replace(',', '.').toDoubleOrNull()
         range.find(text)?.takeIf(::ok)?.let { m ->
             val low = m.groupValues[1]; val high = m.groupValues[2]; val first = high.substringBefore(' ')
-            val lo = d(low); val hi = d(first)
-            if (' ' in high && ' ' !in low && lo != null && hi != null && hi >= lo)
+            val lo = d(low); val hi = d(first); val whole = d(high)
+            if (' ' in high && ' ' !in low && lo != null && hi != null && whole != null && lo > 0 && hi > lo && whole > lo * 100)
                 return Refs(n(low), n(first), used(m.groups[2]!!.range.first + first.length), doubt = true)
-            return Refs(n(low), n(high), used(m.range.last + 1))
+            return Refs(n(low), n(high), used(m.range.last + 1), doubt = ' ' in low || ' ' in high)
         }
-        upper.find(text)?.takeIf(::ok)?.let { return Refs(high = n(it.groupValues[1]), used = used(it.range.last + 1)) }
-        lower.find(text)?.takeIf(::ok)?.let { return Refs(low = n(it.groupValues[1]), used = used(it.range.last + 1)) }
+        upper.find(text)?.takeIf(::ok)?.let { return Refs(high = n(it.groupValues[1]), used = used(it.range.last + 1), doubt = ' ' in it.groupValues[1]) }
+        lower.find(text)?.takeIf(::ok)?.let { return Refs(low = n(it.groupValues[1]), used = used(it.range.last + 1), doubt = ' ' in it.groupValues[1]) }
         return Refs()
     }
 }

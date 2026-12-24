@@ -93,4 +93,38 @@ class LabReadingTest {
         val read = LabReading.read(listOf(row(0.08 to "Les résultats antérieurs figurent à droite"), row(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL", 0.86 to "12,9")))
         assertEquals("13,8", read.results.single().value.value)
     }
+    @Test fun aGluedNumberIsAlwaysToCheck() {   // « 38 150 » peut être 38 suivi d'une antériorité
+        for ((text, value) in listOf("Ferritine 38 150 < 300 µg/L" to "38150", "Ferritine 38 150 µg/L" to "38150", "Vitamine B12 350 200 pg/mL" to "350200")) {
+            val r = one(0.08 to text).results.single()
+            assertEquals(value, r.value.value, text); assertTrue(r.evidence.doubt, text)
+        }
+        assertTrue(one(0.08 to "Plaquettes", 0.45 to "1 250", 0.58 to "G/L").results.single().evidence.doubt)
+    }
+    @Test fun aGluedReferenceBoundIsAlwaysToCheck() {
+        val crp = one(0.08 to "CRP 3 mg/L < 5 120").results.single()
+        assertEquals("5120", crp.value.high); assertTrue(crp.evidence.doubt)
+        val fer = one(0.08 to "Ferritine 38 µg/L > 20 150").results.single()
+        assertEquals("20150", fer.value.low); assertTrue(fer.evidence.doubt)
+        val zero = one(0.08 to "Ferritine", 0.45 to "38", 0.58 to "µg/L", 0.72 to "0 - 1 000").results.single()
+        assertEquals("0" to "1000", zero.value.low to zero.value.high); assertTrue(zero.evidence.doubt)
+        assertFalse(one(0.08 to "Ferritine", 0.45 to "38", 0.58 to "µg/L", 0.72 to "15 - 150").results.single().evidence.doubt)
+    }
+    @Test fun aLeftoverGroupIsNeverAReference() {
+        val r = one(0.08 to "Plaquettes 250 000 150 000 - 400 000 /mm3").results.single()
+        assertEquals("250", r.value.value); assertEquals("150000" to "400000", r.value.low to r.value.high); assertTrue(r.evidence.doubt)
+    }
+    @Test fun onlySampleNotesAreNeutralBetweenNameAndValue() {
+        val read = LabReading.read(listOf(row(0.08 to "PSA (libre) 0,8 ng/mL"), row(0.08 to "Bilirubine (conjuguée) 3 µmol/L"), row(0.08 to "Glucose (urinaire) 0,10 g/L")))
+        assertTrue(read.results.isEmpty()); assertEquals(3, read.unread.size)
+        for (note in listOf("(sérum)", "(Plasma)", "(sang)", "(sang total)", "(à jeun)"))
+            assertEquals("38", one(0.08 to "Ferritine $note", 0.45 to "38", 0.58 to "µg/L").results.single().value.value, note)
+    }
+    @Test fun headerWordsAreWholeWords() {
+        // « Analysesxyz » n'est pas « analyse » : la phrase n'est pas un en-tête, la cellule de droite reste lue.
+        val read = LabReading.read(listOf(row(0.08 to "Analysesxyz des antériorités sur demande"), row(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL")))
+        assertEquals("13,8", read.results.single().value.value)
+        val head = row(0.08 to "Analyse", 0.45 to "Résultat", 0.86 to "Antériorités")
+        val r = LabReading.read(listOf(head, row(0.08 to "Hémoglobine", 0.45 to "13,8", 0.58 to "g/dL", 0.86 to "12,9"))).results.single()
+        assertEquals("", r.value.low); assertEquals("", r.value.high)
+    }
 }
