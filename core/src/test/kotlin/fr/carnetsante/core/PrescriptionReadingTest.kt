@@ -93,5 +93,33 @@ class PrescriptionReadingTest {
         assertEquals("Doliprane 1000 mg 1 comprimé matin et soir pendant 7 jours", read.lines.single().evidence.quote)
         assertEquals(listOf("à renouveler"), read.unread.map { it.text })
     }
+    // Règle de forme du médicament inconnu : 1 à 3 mots, le premier d'au moins 4 lettres, aucun mot de consigne.
+    @Test fun proseOpeningsAreNeverUnknownMedications() {
+        for (prose in listOf("Ne jamais dépasser 3 g par jour", "Au maximum 3 g par jour", "Sans jamais dépasser 4 g par jour", "Si besoin 1 g toutes les 8 heures", "Posologie maximale : 3 g par jour", "A prendre : 500 mg le soir")) {
+            val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", prose), emptyList()).lines.single()
+            assertEquals("Doliprane 1000 mg", l.value.medication, prose); assertEquals("Doliprane 1000 mg $prose", l.evidence.quote, prose)
+            assertTrue(listOf(l.value.dose, l.value.frequency, l.value.duration, l.value.instructions).any { it.isNotEmpty() }, prose)
+        }
+    }
+    // ALD, prise en charge, poids : rangées d'en-tête, même avec un dosage apparent, jamais des médicaments.
+    @Test fun administrativeHeaderRowsAreNotMedications() {
+        val read = PrescriptionReading.read(rows("Dr Camille Martin", "RPPS 10000000001", "ALD 100 %", "Prise en charge 100 %", "Poids : 3 500 g", "Le 12/11/2026", "Mme Léa Fictive", "Doliprane 1000 mg 1 cp le soir"), emptyList())
+        assertEquals(listOf(PrescriptionLine("Doliprane 1000 mg", "1 comprimé", "Le soir")), read.lines.map { it.value }); assertTrue(read.unread.isEmpty())
+    }
+    // « En cas d'urgence » sur une rangée avec un nombre ou une forme reste dans la posologie.
+    @Test fun inCaseOfEmergencyWithAFormOrHalfIsPosology() {
+        for (prose in listOf("½ comprimé en cas d'urgence", "Prendre 1 comprimé en cas d'urgence")) {
+            val l = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg", prose), emptyList()).lines.single()
+            assertEquals("Doliprane 1000 mg $prose", l.evidence.quote, prose)
+        }
+        val footer = PrescriptionReading.read(rows(*head, "Doliprane 1000 mg 1 cp le soir", "En cas d'urgence, appelez le 15"), emptyList())
+        assertEquals("Doliprane 1000 mg 1 cp le soir", footer.lines.single().evidence.quote); assertTrue(footer.unread.isEmpty())
+    }
+    @Test fun nonBreakingThousandsSpaceInAStrength() {
+        for (sp in listOf("\u00A0", "\u202F")) {
+            val l = PrescriptionReading.read(rows(*head, "Doliprane 1${sp}000 mg 1 cp le soir"), emptyList()).lines.single()
+            assertEquals("Doliprane 1${sp}000 mg", l.value.medication); assertEquals("1 comprimé", l.value.dose)
+        }
+    }
     @Test fun nothingReadableGivesNothing() { assertEquals(PrescriptionReading.Read(emptyList(), emptyList()), PrescriptionReading.read(emptyList(), emptyList())) }
 }

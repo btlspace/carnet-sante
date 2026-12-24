@@ -13,9 +13,12 @@ object PrescriptionReading {
 
     /** Puce ou numéro en tête de ligne : « - », « • », « 1) », « 1. », « 1/ ». */
     private val bullet = Regex("^\\s*(?:[-•*–]\\s*|\\d{1,2}[).\\/]\\s*(?=\\p{L}))")
-    /** Dosage : « 1000 mg », « 1 000 mg », « 75 µg », « 500 mg/5 mL ». Le nombre est gardé tel que lu, l'unité est écrite d'une seule façon. */
+    /**
+     * Dosage : « 1000 mg », « 1 000 mg » (espace, espace insécable ou fine insécable entre les milliers), « 75 µg »,
+     * « 500 mg/5 mL ». Le nombre est gardé tel que lu, l'unité est écrite d'une seule façon.
+     */
     private val strength = Regex(
-        "(?<![\\p{L}\\d.,])(\\d{1,3}(?: \\d{3})+(?![.,]?\\d)|\\d+(?:[.,]\\d+)?)\\s?(mg|g|[µμ]g|mcg|ml|ui|%)(?:\\s?/\\s?(\\d+(?:[.,]\\d+)?)\\s?(ml))?(?![\\p{L}\\d])",
+        "(?<![\\p{L}\\d.,])(\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?![.,]?\\d)|\\d+(?:[.,]\\d+)?)[\\s\\u00A0\\u202F]?(mg|g|[µμ]g|mcg|ml|ui|%)(?:\\s?/\\s?(\\d+(?:[.,]\\d+)?)\\s?(ml))?(?![\\p{L}\\d])",
         RegexOption.IGNORE_CASE,
     )
     private val units = mapOf("mg" to "mg", "g" to "g", "µg" to "µg", "μg" to "µg", "mcg" to "mcg", "ml" to "mL", "ui" to "UI", "%" to "%")
@@ -31,9 +34,15 @@ object PrescriptionReading {
     private val header = Regex("(?:^| )(?:ordonnance|rpps)(?: |$)|(?:^| )nee? le(?: |$)|^(?:m|mme|enfant) [a-z]")
     /** Repères de fin d'ordonnance, sur la clé de la rangée. */
     private val footer = Regex("(?:^| )(?:signature|rpps|membre d une association)(?: |$)")
-    /** « En cas d'urgence » ne clôt l'ordonnance que sur une rangée qui ne commence pas par une dose. */
+    /**
+     * « En cas d'urgence » ne clôt l'ordonnance que sur une rangée sans nombre avant la formule (chiffre, nombre en
+     * lettres, « ½ », vu sur le texte lu car [Vocabulary.key] perd « ½ ») et sans mot de forme ou de prise.
+     */
     private val urgency = Regex("(?:^| )en cas d urgence(?: |$)")
-    private val startsWithNumber = Regex("^(?:\\d|(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)(?: |$))")
+    private val urgencyInText = Regex("en\\s+cas\\s+d\\W*urgence", RegexOption.IGNORE_CASE)
+    private val numberInText = Regex("[\\d½¼¾⅓⅔]")
+    private val numberWord = Regex("(?:^| )(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|demi)(?: |$)")
+    private val doseWord = Regex("(?:^| )(?:cpr?|comprimes?|gel|gelules?|sachets?|gouttes?|ampoules?|injections?|suppositoires?|bouffees?|cuilleres?|doses?|prendre|prenez|prise)(?: |$)")
     /** Rythme ou durée sans dose reconnue : une date sur une telle rangée est une date de posologie, pas d'en-tête. */
     private val paceWords = Regex("(?:^| )(?:fois|par jour|par semaine|par mois|matin|midi|soir|pendant|jusqu a|a partir d)(?: |$)")
     /**
@@ -41,6 +50,18 @@ object PrescriptionReading {
      * « Ne pas dépasser 3 g », « soit 2 g »).
      */
     private val posologyLead = Regex("^(?:prendre|puis|soit|ne pas|maximum|max|jusqu a[a-z]*|sans depasser|dose|\\d)(?: |$)")
+    /**
+     * Mots d'outil, de posologie ou d'en-tête : un texte avant un dosage qui en contient un n'est pas un nom de
+     * médicament inconnu.
+     */
+    private val unknownStopWords = setOf(
+        "ne", "pas", "jamais", "au", "aux", "a", "de", "du", "des", "le", "la", "les", "un", "une", "sans", "si", "en", "par",
+        "pour", "avec", "et", "ou", "puis", "soit", "prendre", "prise", "posologie", "maximum", "maximale", "max", "maxi",
+        "depasser", "dose", "besoin", "jusqu", "matin", "midi", "soir", "jour", "jours", "fois", "ald", "charge", "poids",
+        "taille", "age", "exoneration",
+    )
+    /** Rangée administrative d'en-tête : ALD, prise en charge, exonération, poids, taille, âge. */
+    private val administrative = Regex("(?:^| )(?:ald|prise en charge|exoneration|poids|taille|age)(?: |$)")
 
     /** Repère d'en-tête par mot ; une date ne fait un en-tête que sur une rangée sans dosage ni posologie. */
     private fun isHeader(row: ReadRow): Boolean {
@@ -49,7 +70,14 @@ object PrescriptionReading {
         if (!writtenDate.containsMatchIn(key) && !numericDate.containsMatchIn(row.text)) return false
         return strength.find(row.text) == null && !paceWords.containsMatchIn(key) && !PosologyReading.parse(row.text).let { it.dose.isNotEmpty() || it.frequency.isNotEmpty() || it.duration.isNotEmpty() }
     }
-    private fun isFooter(row: ReadRow) = Vocabulary.key(row.text.replace(bullet, "")).let { footer.containsMatchIn(it) || (urgency.containsMatchIn(it) && !startsWithNumber.containsMatchIn(it)) }
+    private fun isFooter(row: ReadRow): Boolean {
+        val text = row.text.replace(bullet, "")
+        val key = Vocabulary.key(text)
+        if (footer.containsMatchIn(key)) return true
+        if (!urgency.containsMatchIn(key)) return false
+        val before = urgencyInText.find(text)?.let { text.substring(0, it.range.first) } ?: text
+        return !numberInText.containsMatchIn(before) && !numberWord.containsMatchIn(Vocabulary.key(before)) && !doseWord.containsMatchIn(key)
+    }
 
     /** Le début d'une ligne de médicament : le nom proposé, le reste de la rangée et si le nom est « à vérifier ». */
     private class Start(val medication: String, val rest: String, val doubt: Boolean)
@@ -83,6 +111,8 @@ object PrescriptionReading {
 
     /**
      * Indice de la première rangée du corps : après la dernière rangée d'en-tête parmi les [HEADER_ROWS] premières.
+     * Une rangée administrative (ALD, prise en charge, poids…) avant le premier médicament est un en-tête, même avec
+     * un dosage apparent (« Poids : 3 500 g »), et ne clôt pas la recherche.
      * Un en-tête ne suit jamais un médicament ni une rangée de fin : le « RPPS » du pied d'une ordonnance courte
      * ne fait pas disparaître ses lignes. Une rangée de médicament (connu ou inconnu) ou qui porte un dosage n'est
      * jamais un en-tête et clôt la recherche.
@@ -91,6 +121,7 @@ object PrescriptionReading {
         var end = 0
         for ((i, row) in rows.take(HEADER_ROWS).withIndex()) {
             when {
+                administrative.containsMatchIn(Vocabulary.key(row.text)) && MedicationNames.atStart(row.text.replace(bullet, "").trim(), known) == null -> end = i + 1
                 start(row, known, unknownAllowed = true) != null || strength.containsMatchIn(row.text) -> break
                 isHeader(row) -> end = i + 1
                 isFooter(row) -> break
@@ -114,10 +145,14 @@ object PrescriptionReading {
             return Start(name, stripForms(rest), !match.exact)
         }
         if (!unknownAllowed) return null
-        // Médicament inconnu : du texte sans chiffre, qui n'est pas une consigne de posologie, puis un dosage.
+        // Médicament inconnu : 1 à 3 mots, le premier commence par une lettre et en compte au moins 4, aucun mot de
+        // consigne ou d'en-tête, puis un dosage. Sinon la rangée rejoint la posologie de la ligne précédente.
         val dose = strength.find(text) ?: return null
         val before = text.substring(0, dose.range.first).trim().trimEnd(':').trim()
-        if (before.isEmpty() || !before.first().isLetter() || before.any { it.isDigit() } || posologyLead.containsMatchIn(Vocabulary.key(before))) return null
+        val words = Vocabulary.key(before).split(' ').filter { it.isNotEmpty() }
+        val first = before.split(Regex("\\s+")).first()
+        if (words.size !in 1..3 || !first.first().isLetter() || first.count { it.isLetter() } < 4 || words.any { it in unknownStopWords }) return null
+        if (before.any { it.isDigit() } || posologyLead.containsMatchIn(Vocabulary.key(before))) return null
         return Start("$before ${strengthOf(dose)}", stripForms(text.substring(dose.range.last + 1)), true)
     }
 
