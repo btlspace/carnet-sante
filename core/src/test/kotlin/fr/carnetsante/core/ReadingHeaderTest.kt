@@ -147,4 +147,15 @@ class ReadingHeaderTest {
         val rx = ReadingHeader.date(rows("Née le", "03/04/1985", "Paris 12 novembre 2026"), ReadKind.PRESCRIPTION, today)!!
         assertEquals("2026-11-12", rx.value); assertTrue(rx.evidence.doubt)
     }
+
+    // Correctif de revue : dans un bilan, le prescripteur du répertoire n'est jamais pris pour le laboratoire.
+    @Test fun aLabNeverProposesItsPrescriber() {
+        val known = listOf("Dr Camille Martin")
+        for (label in listOf("Prescripteur : Dr Camille Martin", "Prescrit par Camille Martin", "Médecin prescripteur : Camille Martin", "Demandé par Camille Martin", "Dr Camille Martin")) {
+            val p = ReadingHeader.practitioner(rows("Laboratoire du Parc", label), ReadKind.LAB, known)!!
+            assertEquals("Laboratoire du Parc", p.value, label)
+        }
+        assertEquals("Laboratoire du Parc", ReadingHeader.practitioner(rows("Prescripteur : Dr Camille Martin", "Laboratoire du Parc"), ReadKind.LAB, known)!!.value)
+        assertEquals("Dr Camille Martin", ReadingHeader.practitioner(rows("Laboratoire du Parc", "Prescripteur : Dr Camille Martin"), ReadKind.PRESCRIPTION, known)!!.value)
+    }
 }

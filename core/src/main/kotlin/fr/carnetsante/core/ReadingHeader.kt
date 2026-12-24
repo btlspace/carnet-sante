@@ -125,16 +125,22 @@ object ReadingHeader {
     // Sur une rangée de plusieurs segments (en-tête sur deux colonnes), le segment qui porte à lui seul le nom.
     private val doctorCell = Regex("^(dr|docteur|pr) [a-z]")
     private val laboratoryCell = Regex("(^| )laboratoire [a-z]|[a-z] laboratoire( |$)")
+    /** Dans un bilan, le prescripteur ou un médecin nommé n'est jamais le laboratoire (clés). */
+    private val prescriber = Regex("(^| )(prescripteur|prescrit par|prescrite par|demande par|demandee par)( |$)")
+    private val doctorWord = Regex("(^| )(dr|docteur|pr)( |$)")
 
     /**
      * [known] : noms du répertoire du profil. Pour un bilan, le laboratoire ; pour une ordonnance, le prescripteur.
      * Un nom du répertoire retrouvé dans l'en-tête est rendu tel qu'écrit dans le répertoire ; sinon la rangée est rendue telle que lue.
      * Un nom du répertoire retrouvé n'est jamais « à vérifier » (même sous le plancher de confiance) : il ne vient pas de
      * l'OCR mais d'une fiche déjà saisie, et sa clé entière, mots complets, doit se lire dans l'en-tête.
+     * Le rôle d'abord : pour un bilan, une rangée ou un segment du prescripteur (« Prescripteur : », « Demandé par »)
+     * ou d'un médecin ne fournit ni nom du répertoire ni laboratoire.
      */
     fun practitioner(rows: List<ReadRow>, kind: ReadKind, known: List<String>): Proposed<String>? {
         val names = known.map { it to Directory.key(it) }.filter { it.second.length >= 3 }
-        fun found(text: String) = " ${Vocabulary.key(text)} ".let { k -> names.filter { k.contains(" ${it.second} ") }.maxByOrNull { it.second.length } }
+        fun role(text: String) = kind != ReadKind.LAB || Vocabulary.key(text).let { k -> !prescriber.containsMatchIn(k) && !doctorWord.containsMatchIn(k) }
+        fun found(text: String) = if (!role(text)) null else " ${Vocabulary.key(text)} ".let { k -> names.filter { k.contains(" ${it.second} ") }.maxByOrNull { it.second.length } }
         for (row in rows.take(HEADER_ROWS)) {
             if (row.cells.size > 1) row.cells.firstNotNullOfOrNull { c -> found(c.text)?.let { c to it } }?.let { (c, n) -> return Proposed(n.first, evidence(row, c).copy(doubt = false)) }
             found(row.text)?.let { return Proposed(it.first, evidence(row, false)) }
@@ -146,8 +152,8 @@ object ReadingHeader {
         }
         for ((p, inCell) in patterns) for (row in rows) {
             // Un segment complet (titre et nom) l'emporte ; sinon la rangée entière, si elle commence par le titre.
-            if (row.cells.size > 1) row.cells.firstOrNull { inCell.containsMatchIn(Vocabulary.key(it.text)) }?.let { return Proposed(it.text.trim(), evidence(row, it)) }
-            if (p.containsMatchIn(Vocabulary.key(row.text))) return Proposed(row.text.trim(), evidence(row, row.confidence < ReadingLayout.CONFIDENCE_FLOOR))
+            if (row.cells.size > 1) row.cells.firstOrNull { role(it.text) && inCell.containsMatchIn(Vocabulary.key(it.text)) }?.let { return Proposed(it.text.trim(), evidence(row, it)) }
+            if (role(row.text) && p.containsMatchIn(Vocabulary.key(row.text))) return Proposed(row.text.trim(), evidence(row, row.confidence < ReadingLayout.CONFIDENCE_FLOOR))
         }
         return null
     }
