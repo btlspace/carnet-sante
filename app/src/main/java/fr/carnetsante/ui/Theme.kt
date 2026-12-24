@@ -162,6 +162,17 @@ private fun Category.hue(): Hue = when (this) {
 /** The tints of the choice tiles' discs (rules 40 and 41): the category hues by name, never a new colour. Rose is the red of allergies, green that of vaccines. */
 enum class Tint { TEAL, BLUE, VIOLET, ROSE, GREEN, AMBER, GREY }
 
+/** The tile tint of a category: its own hue, so a tile and its pastille never differ. */
+fun Category.tint(): Tint = when (hue()) {
+    Hue.TEAL -> Tint.TEAL
+    Hue.BLUE -> Tint.BLUE
+    Hue.VIOLET -> Tint.VIOLET
+    Hue.RED -> Tint.ROSE
+    Hue.GREEN -> Tint.GREEN
+    Hue.AMBER -> Tint.AMBER
+    Hue.GREY -> Tint.GREY
+}
+
 @Composable @ReadOnlyComposable fun Tint.tone(): Tone {
     val hue = when (this) { Tint.TEAL -> Hue.TEAL; Tint.BLUE -> Hue.BLUE; Tint.VIOLET -> Hue.VIOLET; Tint.ROSE -> Hue.RED; Tint.GREEN -> Hue.GREEN; Tint.AMBER -> Hue.AMBER; Tint.GREY -> Hue.GREY }
     return if (LocalDarkTheme.current) hue.dark else hue.light

@@ -54,8 +54,8 @@
    }
   ]
  },
- "engine": "tesseract",
- "engineVersion": "Tesseract 5.3.4, fra, --psm 6",
+ "engine": "paddle",
+ "engineVersion": "PP-OCRv6 small, ONNX Runtime 1.32.0, lecture de l'app",
  "document": {
   "pages": 1,
   "lines": [
@@ -63,463 +63,463 @@
     "page": 1,
     "text": "Laboratoire du Parc",
     "box": {
-     "left": 0.07618,
-     "top": 0.07396,
-     "right": 0.3029,
-     "bottom": 0.08722
+     "left": 0.0718,
+     "top": 0.07096,
+     "right": 0.30543,
+     "bottom": 0.08959
     },
-    "confidence": 0.9625
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "Mme Léa Fictive",
     "box": {
-     "left": 0.59553,
-     "top": 0.07396,
-     "right": 0.73398,
-     "bottom": 0.08422
+     "left": 0.59161,
+     "top": 0.07037,
+     "right": 0.73763,
+     "bottom": 0.08694
     },
-    "confidence": 0.9418
+    "confidence": 0.9924
    },
    {
     "page": 1,
     "text": "Biologie médicale",
     "box": {
-     "left": 0.07618,
-     "top": 0.10261,
-     "right": 0.21644,
-     "bottom": 0.11543
+     "left": 0.07196,
+     "top": 0.09895,
+     "right": 0.21936,
+     "bottom": 0.11765
     },
-    "confidence": 0.9647
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "Née le 03/04/1985",
     "box": {
-     "left": 0.59613,
-     "top": 0.09962,
-     "right": 0.74244,
-     "bottom": 0.10988
+     "left": 0.59191,
+     "top": 0.09634,
+     "right": 0.74514,
+     "bottom": 0.1124
     },
-    "confidence": 0.9648
+    "confidence": 0.9861
    },
    {
     "page": 1,
     "text": "12 rue des Tilleuls, 00000 Ville-Fictive",
     "box": {
-     "left": 0.07678,
-     "top": 0.12142,
-     "right": 0.37848,
-     "bottom": 0.13339
+     "left": 0.07341,
+     "top": 0.11818,
+     "right": 0.38194,
+     "bottom": 0.13609
     },
-    "confidence": 0.9467
+    "confidence": 0.9881
    },
    {
     "page": 1,
     "text": "Prélevé le 18/11/2026",
     "box": {
-     "left": 0.07678,
-     "top": 0.14194,
-     "right": 0.2497,
-     "bottom": 0.1522
+     "left": 0.0725,
+     "top": 0.13824,
+     "right": 0.25341,
+     "bottom": 0.1555
     },
-    "confidence": 0.9531
+    "confidence": 0.9927
    },
    {
     "page": 1,
     "text": "Analyse",
     "box": {
-     "left": 0.07618,
-     "top": 0.17956,
-     "right": 0.13966,
-     "bottom": 0.19581
+     "left": 0.07185,
+     "top": 0.17739,
+     "right": 0.14357,
+     "bottom": 0.19683
     },
-    "confidence": 0.9645
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "Résultat",
     "box": {
-     "left": 0.41717,
-     "top": 0.17956,
-     "right": 0.48247,
-     "bottom": 0.1894
+     "left": 0.4132,
+     "top": 0.17621,
+     "right": 0.49079,
+     "bottom": 0.19288
     },
-    "confidence": 0.907
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "Unité",
     "box": {
-     "left": 0.51753,
-     "top": 0.17871,
-     "right": 0.55744,
-     "bottom": 0.18897
+     "left": 0.50928,
+     "top": 0.17525,
+     "right": 0.56213,
+     "bottom": 0.19216
     },
-    "confidence": 0.9669
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "Références",
     "box": {
-     "left": 0.63724,
-     "top": 0.17785,
-     "right": 0.72793,
-     "bottom": 0.18811
+     "left": 0.63291,
+     "top": 0.1748,
+     "right": 0.73205,
+     "bottom": 0.1916
     },
-    "confidence": 0.9647
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "Antériorités",
     "box": {
-     "left": 0.79625,
-     "top": 0.17486,
-     "right": 0.88755,
-     "bottom": 0.19153
+     "left": 0.79318,
+     "top": 0.1732,
+     "right": 0.89097,
+     "bottom": 0.19125
     },
-    "confidence": 0.8985
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "Ferritine",
     "box": {
-     "left": 0.07739,
-     "top": 0.19667,
-     "right": 0.14148,
-     "bottom": 0.21548
+     "left": 0.0721,
+     "top": 0.19729,
+     "right": 0.14554,
+     "bottom": 0.21593
     },
-    "confidence": 0.9079
+    "confidence": 0.9814
    },
    {
     "page": 1,
     "text": "54",
     "box": {
-     "left": 0.41657,
-     "top": 0.20009,
-     "right": 0.43591,
-     "bottom": 0.20906
+     "left": 0.41192,
+     "top": 0.19615,
+     "right": 0.44188,
+     "bottom": 0.21322
     },
-    "confidence": 0.9686
+    "confidence": 1.0
    },
    {
     "page": 1,
-    "text": "ug/L",
+    "text": "μg/L",
     "box": {
-     "left": 0.51753,
-     "top": 0.1988,
-     "right": 0.55139,
-     "bottom": 0.2112
+     "left": 0.51129,
+     "top": 0.19541,
+     "right": 0.55567,
+     "bottom": 0.21397
     },
-    "confidence": 0.8932
+    "confidence": 0.9718
    },
    {
     "page": 1,
-    "text": "15-150",
+    "text": "15 - 150",
     "box": {
-     "left": 0.63724,
-     "top": 0.19838,
-     "right": 0.70193,
-     "bottom": 0.20778
+     "left": 0.63228,
+     "top": 0.19487,
+     "right": 0.70478,
+     "bottom": 0.2106
     },
-    "confidence": 0.621
+    "confidence": 0.9688
    },
    {
     "page": 1,
     "text": "38 (02/04/26)",
     "box": {
-     "left": 0.79686,
-     "top": 0.19667,
-     "right": 0.90266,
-     "bottom": 0.20906
+     "left": 0.79306,
+     "top": 0.1933,
+     "right": 0.90672,
+     "bottom": 0.21139
     },
-    "confidence": 0.9648
+    "confidence": 0.9727
    },
    {
     "page": 1,
     "text": "Fer sérique",
     "box": {
-     "left": 0.07799,
-     "top": 0.22061,
-     "right": 0.16747,
-     "bottom": 0.23301
+     "left": 0.07406,
+     "top": 0.21824,
+     "right": 0.17036,
+     "bottom": 0.23411
     },
-    "confidence": 0.9182
+    "confidence": 0.9985
    },
    {
     "page": 1,
     "text": "15,2",
     "box": {
-     "left": 0.41778,
-     "top": 0.21975,
-     "right": 0.45103,
-     "bottom": 0.23044
+     "left": 0.41218,
+     "top": 0.21581,
+     "right": 0.45724,
+     "bottom": 0.23341
     },
-    "confidence": 0.8651
+    "confidence": 0.9999
    },
    {
     "page": 1,
-    "text": "umol/L",
+    "text": "μmol/L",
     "box": {
-     "left": 0.51753,
-     "top": 0.21676,
-     "right": 0.57074,
-     "bottom": 0.23258
+     "left": 0.51088,
+     "top": 0.21524,
+     "right": 0.57509,
+     "bottom": 0.23383
     },
-    "confidence": 0.0
+    "confidence": 0.9866
    },
    {
     "page": 1,
     "text": "10,0 - 30,0",
     "box": {
-     "left": 0.63785,
-     "top": 0.21804,
-     "right": 0.72249,
-     "bottom": 0.22916
+     "left": 0.63372,
+     "top": 0.21388,
+     "right": 0.72788,
+     "bottom": 0.23143
     },
-    "confidence": 0.9388
+    "confidence": 0.9586
    },
    {
     "page": 1,
     "text": "11,8 (02/04/26)",
     "box": {
-     "left": 0.79746,
-     "top": 0.21633,
-     "right": 0.91657,
-     "bottom": 0.22873
+     "left": 0.79398,
+     "top": 0.2127,
+     "right": 0.9203,
+     "bottom": 0.23138
     },
-    "confidence": 0.9657
+    "confidence": 0.9769
    },
    {
     "page": 1,
     "text": "CRP",
     "box": {
-     "left": 0.07739,
-     "top": 0.24113,
-     "right": 0.11366,
-     "bottom": 0.25053
+     "left": 0.0714,
+     "top": 0.23548,
+     "right": 0.11945,
+     "bottom": 0.25674
     },
-    "confidence": 0.911
+    "confidence": 0.9999
    },
    {
     "page": 1,
-    "text": "12",
+    "text": "1,2",
     "box": {
-     "left": 0.41778,
-     "top": 0.23942,
-     "right": 0.44075,
-     "bottom": 0.25011
+     "left": 0.41256,
+     "top": 0.23567,
+     "right": 0.44793,
+     "bottom": 0.25339
     },
-    "confidence": 0.7743
+    "confidence": 0.9968
    },
    {
     "page": 1,
     "text": "mg/L",
     "box": {
-     "left": 0.51814,
-     "top": 0.23814,
-     "right": 0.55683,
-     "bottom": 0.25011
+     "left": 0.51196,
+     "top": 0.23408,
+     "right": 0.56171,
+     "bottom": 0.25346
     },
-    "confidence": 0.8958
+    "confidence": 0.9999
    },
    {
     "page": 1,
-    "text": "<5,0",
+    "text": "< 5,0",
     "box": {
-     "left": 0.63724,
-     "top": 0.23771,
-     "right": 0.67654,
-     "bottom": 0.24882
+     "left": 0.63133,
+     "top": 0.23313,
+     "right": 0.68125,
+     "bottom": 0.25233
     },
-    "confidence": 0.9201
+    "confidence": 0.9618
    },
    {
     "page": 1,
     "text": "3,4 (02/04/26)",
     "box": {
-     "left": 0.79746,
-     "top": 0.236,
-     "right": 0.90871,
-     "bottom": 0.2484
+     "left": 0.79428,
+     "top": 0.23256,
+     "right": 0.91331,
+     "bottom": 0.25026
     },
-    "confidence": 0.9687
+    "confidence": 0.9997
    },
    {
     "page": 1,
     "text": "TSH",
     "box": {
-     "left": 0.07739,
-     "top": 0.26122,
-     "right": 0.11185,
-     "bottom": 0.2702
+     "left": 0.07168,
+     "top": 0.25625,
+     "right": 0.11813,
+     "bottom": 0.27421
     },
-    "confidence": 0.9656
+    "confidence": 1.0
    },
    {
     "page": 1,
-    "text": "2:31",
+    "text": "2,31",
     "box": {
-     "left": 0.41778,
-     "top": 0.25909,
-     "right": 0.45163,
-     "bottom": 0.26977
+     "left": 0.41314,
+     "top": 0.25482,
+     "right": 0.45628,
+     "bottom": 0.2733
     },
-    "confidence": 0.7983
+    "confidence": 1.0
    },
    {
     "page": 1,
-    "text": "mUIL",
+    "text": "mUI/L",
     "box": {
-     "left": 0.51814,
-     "top": 0.2578,
-     "right": 0.56469,
-     "bottom": 0.26764
+     "left": 0.512,
+     "top": 0.25354,
+     "right": 0.56948,
+     "bottom": 0.27225
     },
-    "confidence": 0.5874
+    "confidence": 0.9871
    },
    {
     "page": 1,
     "text": "0,40 - 4,00",
     "box": {
-     "left": 0.63724,
-     "top": 0.25737,
-     "right": 0.7231,
-     "bottom": 0.26849
+     "left": 0.63372,
+     "top": 0.25365,
+     "right": 0.72789,
+     "bottom": 0.27124
     },
-    "confidence": 0.9415
+    "confidence": 0.9378
    },
    {
     "page": 1,
     "text": "2,05 (02/04/26)",
     "box": {
-     "left": 0.79807,
-     "top": 0.25566,
-     "right": 0.91838,
-     "bottom": 0.26806
+     "left": 0.79403,
+     "top": 0.25228,
+     "right": 0.9225,
+     "bottom": 0.27084
     },
-    "confidence": 0.9615
+    "confidence": 0.9998
    },
    {
     "page": 1,
     "text": "Vitamine D (25-OH)",
     "box": {
-     "left": 0.07739,
-     "top": 0.27961,
-     "right": 0.23519,
-     "bottom": 0.29201
+     "left": 0.07432,
+     "top": 0.27624,
+     "right": 0.23818,
+     "bottom": 0.29412
     },
-    "confidence": 0.9127
+    "confidence": 0.9997
    },
    {
     "page": 1,
     "text": "31",
     "box": {
-     "left": 0.41778,
-     "top": 0.27875,
-     "right": 0.43652,
-     "bottom": 0.28773
+     "left": 0.41317,
+     "top": 0.27516,
+     "right": 0.44174,
+     "bottom": 0.29203
     },
-    "confidence": 0.903
+    "confidence": 1.0
    },
    {
     "page": 1,
     "text": "ng/mL",
     "box": {
-     "left": 0.51814,
-     "top": 0.27747,
-     "right": 0.56711,
-     "bottom": 0.28987
+     "left": 0.51257,
+     "top": 0.27338,
+     "right": 0.57222,
+     "bottom": 0.29358
     },
-    "confidence": 0.8664
+    "confidence": 0.9999
    },
    {
     "page": 1,
     "text": "30 - 100",
     "box": {
-     "left": 0.63785,
-     "top": 0.27704,
-     "right": 0.70254,
-     "bottom": 0.28645
+     "left": 0.63371,
+     "top": 0.27288,
+     "right": 0.70779,
+     "bottom": 0.29088
     },
-    "confidence": 0.9441
+    "confidence": 0.9735
    },
    {
     "page": 1,
     "text": "24 (02/04/26)",
     "box": {
-     "left": 0.79807,
-     "top": 0.27533,
-     "right": 0.90387,
-     "bottom": 0.28773
+     "left": 0.7939,
+     "top": 0.27165,
+     "right": 0.90811,
+     "bottom": 0.29067
     },
-    "confidence": 0.9691
+    "confidence": 0.9966
    },
    {
     "page": 1,
-    "text": "HbAïc",
+    "text": "HbA1c",
     "box": {
-     "left": 0.0786,
-     "top": 0.30013,
-     "right": 0.1312,
-     "bottom": 0.30953
+     "left": 0.07371,
+     "top": 0.29594,
+     "right": 0.1361,
+     "bottom": 0.31344
     },
-    "confidence": 0.6156
+    "confidence": 0.9991
    },
    {
     "page": 1,
     "text": "5,6",
     "box": {
-     "left": 0.41778,
-     "top": 0.29842,
-     "right": 0.44135,
-     "bottom": 0.30911
+     "left": 0.41267,
+     "top": 0.29434,
+     "right": 0.44671,
+     "bottom": 0.31191
     },
-    "confidence": 0.9487
+    "confidence": 0.9993
    },
    {
     "page": 1,
     "text": "%",
     "box": {
-     "left": 0.51814,
-     "top": 0.29756,
-     "right": 0.53325,
-     "bottom": 0.30697
+     "left": 0.51239,
+     "top": 0.29305,
+     "right": 0.53895,
+     "bottom": 0.31164
     },
-    "confidence": 0.5497
+    "confidence": 0.9948
    },
    {
     "page": 1,
     "text": "4,0 - 6,0",
     "box": {
-     "left": 0.63785,
-     "top": 0.29671,
-     "right": 0.70314,
-     "bottom": 0.30782
+     "left": 0.63385,
+     "top": 0.29278,
+     "right": 0.70767,
+     "bottom": 0.31034
     },
-    "confidence": 0.9361
+    "confidence": 0.9628
    },
    {
     "page": 1,
     "text": "5,8 (02/04/26)",
     "box": {
-     "left": 0.79807,
-     "top": 0.295,
-     "right": 0.90931,
-     "bottom": 0.3074
+     "left": 0.79353,
+     "top": 0.29073,
+     "right": 0.91407,
+     "bottom": 0.31081
     },
-    "confidence": 0.9596
+    "confidence": 0.9929
    },
    {
     "page": 1,
     "text": "Biologiste : Dr Paul Exemple",
     "box": {
-     "left": 0.0792,
-     "top": 0.33818,
-     "right": 0.30713,
-     "bottom": 0.351
+     "left": 0.07559,
+     "top": 0.33503,
+     "right": 0.31057,
+     "bottom": 0.35281
     },
-    "confidence": 0.9462
+    "confidence": 0.9941
    }
   ]
  }

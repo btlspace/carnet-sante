@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lecture impossible : classer le document à la main</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#14211D;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:16px;background:#E1EAE6;font-size:14px;line-height:20px;color:#14211D}
+.warn{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:#FCEEE6;font-size:14px;line-height:20px;color:#14211D}
+.prog{height:6px;border-radius:3px;background:#E3EAE7;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:3px;background:#0B6B58}
+.badge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:11px;background:#0B6B58;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center}
+.badge .i{width:12px;height:12px;stroke-width:2.6}
+.err{border-color:#B3400E !important;border-width:2px !important}
+.errm{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:18px;color:#8F320A;font-weight:600}
+.stp{display:flex;gap:14px;align-items:flex-start;padding:14px 16px}
+.stp+.stp{border-top:1px solid #E9EFEC}
+.stp .c{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.stp .c .i{width:22px;height:22px}
+.big1{height:52px;border:0;border-radius:26px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.hero2{margin:4px 16px 0;padding:18px 16px;border-radius:24px;display:flex;align-items:center;gap:14px}
+.hero2 .c{width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.hero2 .c .i{width:28px;height:28px}
+.hero2 b{display:block;font-size:20px;line-height:26px;font-weight:700}
+.lu{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:600;flex:none;background:#B9ECDD;color:#0A4A3D}
+.lu .i,.av2 .i{width:14px;height:14px;stroke-width:2.2}
+.av2{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:700;flex:none;background:#FED6A9;color:#5C3A00}
+.s .in.dbt,.s .box.dbt{border:2px solid #C57702;background:#FFF6EA}
+.lab2{display:flex;align-items:center;gap:8px;min-height:24px}
+.lab2 label,.lab2 .lab{flex:1}
+.src{margin:4px 16px 0;padding:14px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;display:flex;gap:14px;align-items:center}
+.pg{width:56px;height:76px;border-radius:6px;background:#F6F8F7;border:1px solid #B9C4BF;padding:8px 7px;display:flex;flex-direction:column;gap:5px;flex:none}
+.pg i{display:block;height:3px;border-radius:2px;background:#9AA8A2}
+.lk{color:#0B6B58;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.scrim{position:absolute;inset:0;background:rgba(20,33,29,.48)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:0 0 20px;display:flex;flex-direction:column}
+.handle{width:32px;height:4px;border-radius:2px;background:#7C8984;margin:12px auto 0}
+.pp{width:40px;height:40px;border-radius:12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center;flex:none}
+.foot{padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;flex-direction:column;gap:4px}
+.paper{margin:0 16px;border-radius:10px;background:#FBFAF6;border:1px solid #B9C4BF;padding:14px 12px;font-family:Georgia,'Times New Roman',serif;font-size:13px;line-height:24px;color:#2A2F2C;overflow:hidden}
+.paper .ln{display:grid;grid-template-columns:1fr 62px 46px 70px;gap:6px;white-space:nowrap}
+.paper .dim{opacity:.45}
+.paper mark{background:#FED6A9;color:#2A2F2C;outline:2px solid #C57702;border-radius:3px;padding:0 3px}
+.tt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tt3>span{min-height:92px;border:1px solid #7C8984;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:14px;line-height:18px;font-weight:500;text-align:center;padding:8px 4px}
+.tt3>span.on{border:2px solid #0B6B58;background:#D9F3EA;font-weight:700}
+.tt3 .p{width:36px;height:36px;border-radius:18px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.tt3 .p .i{width:20px;height:20px}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 929px">
+  <header class="bar"><a class="ib" href="Main.dc.html" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a><h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Classer le document</h1></header>
+  <div style="margin: 4px 16px 0; padding: 14px; border-radius: 20px; background: #FED6A9; color: #5C3A00">
+    <div style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 40px; height: 40px; border-radius: 20px; background: #C57702; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block">Je n'ai pas pu lire ce document</span><span style="display: block; font-size: 14px; line-height: 20px">Il est peut-être manuscrit, flou ou d'un autre genre. Il est gardé : classez-le à la main, ou reprenez la photo.</span></span></div>
+    <div style="display: flex; justify-content: flex-end; margin-top: 4px"><a href="ScannerPhoto.dc.html" style="min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #5C3A00"><svg class="i" style="width: 20px; height: 20px" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>Reprendre la photo</a></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 24px">
+    <div style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 4px 8px 14px; border: 1px solid #DCE4E0; border-radius: 16px; background: #fff"><span class="pp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">Photo du 23 déc. 2026 · 1 page</span><span class="d">Rangé dans le coffre chiffré</span></span></div>
+    <div class="f"><span style="font-size: 13px; line-height: 18px; font-weight: 600; padding-left: 8px">Type de document</span>
+      <div class="tt3" role="radiogroup" aria-label="Type de document"><span class="on"><span class="p" style="background: #697873"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>Document</span><span><span class="p" style="background: #8663E6"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>Ordonnance</span><span><span class="p" style="background: #1F7AE0"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg></span>Bilan</span><span><span class="p" style="background: #1F7AE0"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></span>Examen</span><span><span class="p" style="background: #C57702"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span>Consultation</span></div></div>
+    <div class="f"><label for="ti" style="font-size: 13px; line-height: 18px; font-weight: 600; padding-left: 8px">Titre</label><input id="ti" value="Document du 23 déc. 2026" style="height: 52px; border: 1px solid #7C8984; border-radius: 12px; background: #fff; padding: 0 14px; font: inherit; font-size: 16px; width: 100%"></div>
+    <div class="f"><label for="da" style="font-size: 13px; line-height: 18px; font-weight: 600; padding-left: 8px">Date du document</label><input id="da" value="23 déc. 2026" style="height: 52px; border: 1px solid #7C8984; border-radius: 12px; background: #fff; padding: 0 14px; font: inherit; font-size: 16px; width: 100%"></div>
+    <div class="f"><label for="pr" style="font-size: 13px; line-height: 18px; font-weight: 600; padding-left: 8px">Soignant ou laboratoire <span style="font-weight: 400; color: #55635E">(facultatif)</span></label><input id="pr" style="height: 52px; border: 1px solid #7C8984; border-radius: 12px; background: #fff; padding: 0 14px; font: inherit; font-size: 16px; width: 100%"></div>
+  </div>
+  <div style="flex: 1; min-height: 8px"></div>
+  <div class="foot"><a class="big1" href="Carnet.dc.html" style="background: #0B6B58; color: #fff">Ajouter au carnet</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":929}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

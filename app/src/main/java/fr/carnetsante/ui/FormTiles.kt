@@ -52,6 +52,18 @@ object FormTiles {
         TileOption(OTHER, "Autre", FormGlyphs.Dots, Tint.GREY),
     )
 
+    /** The type of a document classified by hand (board LectureEchec), coded by its [Category] name. */
+    val documentKinds = listOf(
+        documentKind(Category.DOCUMENT, "Document", FormGlyphs.Report),
+        documentKind(Category.PRESCRIPTION, "Ordonnance", FormGlyphs.Report),
+        documentKind(Category.LAB, "Bilan", FormGlyphs.Flask),
+        documentKind(Category.EXAM, "Examen", FormGlyphs.Pulse),
+        documentKind(Category.CONSULTATION, "Consultation", FormGlyphs.Stethoscope),
+    )
+
+    private fun documentKind(category: Category, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) =
+        TileOption(category.name, label, icon, category.tint())
+
     /** « Pris » (date known) or « À prendre » (date to fix) of an appointment form. */
     val booking = listOf(
         TileOption("booked", "Pris", FormGlyphs.CalendarCheck, Tint.AMBER, "date connue"),

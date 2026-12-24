@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -51,6 +52,12 @@ class MainActivity : FragmentActivity() {
         if (uris.isEmpty()) vm.cancelPaper()
         else if (!vm.ui.value.unlocked || vm.ui.value.paperDraft == null) vm.message("Déverrouillez le carnet, puis ajoutez le papier à nouveau.")
         else vm.addPaperPhotos(uris)
+    }
+    /** Photos of a document to read (« Scanner un document » › Choisir des photos): one to ten, made into one PDF. */
+    private val scanPhotosPicker = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(fr.carnetsante.core.ScanPdf.MAX_PAGES)) { uris ->
+        systemFlow = false
+        // Locked meanwhile, nothing is read: the scan closed with the vault.
+        if (vm.ui.value.unlocked) vm.scanPhotos(uris)
     }
     private val saver = registerForActivityResult(object : ActivityResultContract<Pair<String, String>, Uri?>() {
         override fun createIntent(context: Context, input: Pair<String, String>): Intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.second).putExtra(Intent.EXTRA_TITLE, input.first)
@@ -114,6 +121,7 @@ class MainActivity : FragmentActivity() {
                     requestedType = type; requestedProfile = vm.ui.value.selectedProfile
                     systemFlow = true
                     if (type == "paperphotos") { photosPicker.launch(arrayOf("image/*")); return@CarnetApp }
+                    if (type == "scanphotos") { scanPhotosPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)); return@CarnetApp }
                     picker.launch(when (type.substringBefore(':')) { "pdf", "attach", "paperpdf" -> arrayOf("application/pdf"); "qrimage", "diaperphoto" -> arrayOf("image/*"); "fhir" -> arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream"); else -> arrayOf("*/*") })
                 }, onHealthPermission = {
                     systemFlow = true

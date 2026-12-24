@@ -23,6 +23,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -42,8 +45,8 @@ import fr.carnetsante.CarnetViewModel
 import fr.carnetsante.UiState
 import fr.carnetsante.core.CardPdf
 
-/** Width of the card frame, as a share of the preview's width. */
-private const val FRAME_WIDTH = 0.88f
+/** Width of the card frame (and of a page's, when the screen is tall enough), as a share of the preview's width. */
+internal const val FRAME_WIDTH = 0.88f
 /** Width over height of a bank card (ISO/IEC 7810 ID-1). */
 private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
 
@@ -150,11 +153,18 @@ private const val CARD_RATIO = CardPdf.CARD_W / CardPdf.CARD_H
  * Takes a photo and keeps the part inside the card frame: the preview fills [area] (FILL_CENTER), so the frame, centred
  * and [FRAME_WIDTH] of its width, maps to the same share of the visible part of the upright photo. [done] gets null on failure.
  */
-private fun takeCard(capture: ImageCapture, context: android.content.Context, area: IntSize, done: (Bitmap?) -> Unit) {
+private fun takeCard(capture: ImageCapture, context: android.content.Context, area: IntSize, done: (Bitmap?) -> Unit) =
+    takeFramed(capture, context, area, cardFrame(area), done = done)
+
+/**
+ * Takes a photo and keeps the part inside [frame], given in pixels of [area], the box the preview fills (FILL_CENTER).
+ * [longSide] above 0 brings the kept part down to that many pixels on its long side. [done] gets null on failure.
+ */
+internal fun takeFramed(capture: ImageCapture, context: android.content.Context, area: IntSize, frame: Rect, longSide: Int = 0, done: (Bitmap?) -> Unit) {
     val main = ContextCompat.getMainExecutor(context)
     capture.takePicture(main, object : ImageCapture.OnImageCapturedCallback() {
         override fun onCaptureSuccess(image: ImageProxy) {
-            val result = runCatching { crop(image, area) }.getOrNull()
+            val result = runCatching { cropTo(image, area, frame, longSide) }.getOrNull()
             image.close()
             done(result)
         }
@@ -162,19 +172,35 @@ private fun takeCard(capture: ImageCapture, context: android.content.Context, ar
     })
 }
 
-internal fun crop(image: ImageProxy, area: IntSize): Bitmap {
+/** The card frame in [area]: centred, [FRAME_WIDTH] of its width, the shape of a bank card. */
+private fun cardFrame(area: IntSize): Rect {
+    val w = area.width * FRAME_WIDTH; val h = w / CARD_RATIO
+    return Rect(Offset((area.width - w) / 2, (area.height - h) / 2), Size(w, h))
+}
+
+/** The upright photo of [image], cut to [frame] (pixels of [area], which the preview covers centred), at most [longSide] pixels long when above 0. */
+internal fun cropTo(image: ImageProxy, area: IntSize, frame: Rect, longSide: Int = 0): Bitmap {
     val raw = image.toBitmap()
     val rotation = image.imageInfo.rotationDegrees
     val upright = if (rotation == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true).also { raw.recycle() }
-    if (area.width <= 0 || area.height <= 0) return upright
+    if (area.width <= 0 || area.height <= 0 || frame.width <= 0f || frame.height <= 0f) return shrink(upright, longSide)
     val w = upright.width.toFloat(); val h = upright.height.toFloat()
     // FILL_CENTER: the photo is scaled to cover the area; the visible part is centred.
     val scale = maxOf(area.width / w, area.height / h)
-    val visibleW = area.width / scale; val visibleH = area.height / scale
-    val frameW = visibleW * FRAME_WIDTH; val frameH = frameW / CARD_RATIO
-    val left = ((w - frameW) / 2).toInt().coerceIn(0, upright.width - 1)
-    val top = ((h - frameH) / 2).toInt().coerceIn(0, upright.height - 1)
-    val cropped = Bitmap.createBitmap(upright, left, top, frameW.toInt().coerceIn(1, upright.width - left), frameH.toInt().coerceIn(1, upright.height - top))
+    val visibleLeft = (w - area.width / scale) / 2; val visibleTop = (h - area.height / scale) / 2
+    val left = (visibleLeft + frame.left / scale).toInt().coerceIn(0, upright.width - 1)
+    val top = (visibleTop + frame.top / scale).toInt().coerceIn(0, upright.height - 1)
+    val cropped = Bitmap.createBitmap(upright, left, top, (frame.width / scale).toInt().coerceIn(1, upright.width - left), (frame.height / scale).toInt().coerceIn(1, upright.height - top))
     if (cropped !== upright) upright.recycle()
-    return cropped
+    return shrink(cropped, longSide)
+}
+
+/** [bitmap] brought down to [longSide] pixels on its long side (the original freed), or as it is when already smaller or [longSide] is 0. */
+private fun shrink(bitmap: Bitmap, longSide: Int): Bitmap {
+    val long = maxOf(bitmap.width, bitmap.height)
+    if (longSide <= 0 || long <= longSide) return bitmap
+    val ratio = longSide.toFloat() / long
+    val small = Bitmap.createScaledBitmap(bitmap, (bitmap.width * ratio).toInt().coerceAtLeast(1), (bitmap.height * ratio).toInt().coerceAtLeast(1), true)
+    if (small !== bitmap) bitmap.recycle()
+    return small
 }

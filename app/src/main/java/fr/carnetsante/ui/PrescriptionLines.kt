@@ -17,7 +17,15 @@ import fr.carnetsante.core.*
  * The medications of a prescription, one card each, as on the paper. One line is open at a time: medication, then dose and
  * duration side by side, frequency, renewals and instructions; the others fold into one sentence.
  */
-@Composable fun PrescriptionLinesEditor(lines: List<PrescriptionLine>, medications: List<String>, onChange: (List<PrescriptionLine>) -> Unit) {
+/**
+ * Rule 61, for a prescription filled from a document read: [mark] is the mark of a line (null for one typed or changed),
+ * [onMark] opens its extract. A read line with neither dose nor frequency says, folded, what was read of its posology.
+ */
+@Composable fun PrescriptionLinesEditor(
+    lines: List<PrescriptionLine>, medications: List<String>,
+    mark: (PrescriptionLine) -> ReadMark? = { null }, onMark: (PrescriptionLine) -> Unit = {},
+    onChange: (List<PrescriptionLine>) -> Unit,
+) {
     // One stable id per line, so that removing a line in the middle does not hand its field and menu state to the next one.
     val ids = remember { mutableListOf<Int>() }
     val nextId = remember { intArrayOf(0) }
@@ -33,6 +41,8 @@ import fr.carnetsante.core.*
         key(id) {
             fun update(next: PrescriptionLine) = onChange(lines.toMutableList().also { it[index] = next })
             val expanded = id == open
+            val read = mark(line)
+            val unfinished = read != null && ReadingForm.incomplete(line) && line.instructions.isNotBlank()
             CarnetCard {
                 // A folded line opens with a tap anywhere on it; an open one folds only with its chevron.
                 Row(
@@ -44,8 +54,12 @@ import fr.carnetsante.core.*
                     CategoryBadge(Category.PRESCRIPTION, 36.dp)
                     Column(Modifier.weight(1f).padding(start = 4.dp)) {
                         MiddleText(line.medication.ifBlank { "Nouveau médicament" }, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                        if (!expanded && !line.isBlank()) MiddleText(Prescriptions.summary(line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                        if (!expanded && !line.isBlank()) MiddleText(if (unfinished) "Posologie à compléter. Lu : « ${line.instructions} »" else Prescriptions.summary(line),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
                     }
+                    // Rule 61 (board SaisieOrdonnanceLue): « Lu » on the open line, the glyph alone on a folded one.
+                    if (read != null && (expanded || read == ReadMark.DOUBT)) ReadPill(read) { onMark(line) }
+                    else if (read != null && !unfinished) ReadGlyphButton { onMark(line) }
                     if (lines.size > 1) LineMenu(line) {
                         ids.removeAt(index)
                         onChange(lines.toMutableList().also { it.removeAt(index) })

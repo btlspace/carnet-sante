@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bilan lu sur un document : la fiche s'ouvre remplie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:22px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 12px 0 4px;gap:4px;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label{font-size:13px;line-height:18px;font-weight:600}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.hd{padding:12px 12px 4px;font-size:12px;font-weight:600;color:#55635E}
+.r{padding:6px 12px 12px}
+.r+.r{border-top:1px solid #E9EFEC}
+.nm{display:flex;align-items:center;gap:8px;min-height:44px}
+.box{height:48px;border:1px solid #7C8984;border-radius:10px;background:#fff;padding:0 10px;font-size:16px;width:100%;min-width:0;text-align:right}
+.box.u{text-align:left}
+.box.on{border:2px solid #0B6B58}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;font-size:13px;font-weight:600;flex:none}
+.hi{background:#FFDCCD;color:#8F320A}
+.ok{background:#E1EAE6;color:#14211D}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:8px 8px 0}
+.dash{border:1px dashed #0B6B58;border-radius:16px;background:none;color:#0B6B58;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+/* Barre d'enregistrement, collée en bas (règle 10) */
+.s .savebar{flex:none;padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;gap:8px}
+.s .savebtn{flex:1;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff !important;font-family:inherit;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+/* Ligne « Plus de détails » : replie les champs facultatifs */
+.s .more{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px 10px 16px;border:1px solid #DCE4E0;border-radius:16px;background:#fff;color:#14211D;text-decoration:none}
+.s .more .mt{display:block;font-size:16px;line-height:22px;font-weight:600;color:#0B6B58}
+.s .more .md{display:block;font-size:13px;line-height:18px;color:#55635E}
+.lu{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:600;flex:none;background:#B9ECDD;color:#0A4A3D}
+.lu .i,.av2 .i{width:14px;height:14px;stroke-width:2.2}
+.av2{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:700;flex:none;background:#FED6A9;color:#5C3A00}
+.s .in.dbt,.s .box.dbt{border:2px solid #C57702;background:#FFF6EA}
+.lab2{display:flex;align-items:center;gap:8px;min-height:24px}
+.lab2 label,.lab2 .lab{flex:1}
+.src{margin:4px 16px 0;padding:14px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;display:flex;gap:14px;align-items:center}
+.pg{width:56px;height:76px;border-radius:6px;background:#F6F8F7;border:1px solid #B9C4BF;padding:8px 7px;display:flex;flex-direction:column;gap:5px;flex:none}
+.pg i{display:block;height:3px;border-radius:2px;background:#9AA8A2}
+.lk{color:#0B6B58;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.scrim{position:absolute;inset:0;background:rgba(20,33,29,.48)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:0 0 20px;display:flex;flex-direction:column}
+.handle{width:32px;height:4px;border-radius:2px;background:#7C8984;margin:12px auto 0}
+.pp{width:40px;height:40px;border-radius:12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center;flex:none}
+.foot{padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;flex-direction:column;gap:4px}
+.paper{margin:0 16px;border-radius:10px;background:#FBFAF6;border:1px solid #B9C4BF;padding:14px 12px;font-family:Georgia,'Times New Roman',serif;font-size:13px;line-height:24px;color:#2A2F2C;overflow:hidden}
+.paper .ln{display:grid;grid-template-columns:1fr 62px 46px 70px;gap:6px;white-space:nowrap}
+.paper .dim{opacity:.45}
+.paper mark{background:#FED6A9;color:#2A2F2C;outline:2px solid #C57702;border-radius:3px;padding:0 3px}
+.tt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tt3>span{min-height:92px;border:1px solid #7C8984;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:14px;line-height:18px;font-weight:500;text-align:center;padding:8px 4px}
+.tt3>span.on{border:2px solid #0B6B58;background:#D9F3EA;font-weight:700}
+.tt3 .p{width:36px;height:36px;border-radius:18px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.tt3 .p .i{width:20px;height:20px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1562px">
+
+  <header class="bar">
+    <a class="ib" style="width: 48px; height: 48px" href="Main.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
+    <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouveau bilan</h1>
+  </header>
+  <section class="src" aria-label="Document lu"><span class="pg" aria-hidden="true"><i style="width: 70%"></i><i style="width: 100%"></i><i style="width: 90%"></i><i style="width: 100%"></i><i style="width: 60%"></i><i style="width: 85%"></i></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">bilan-labo-du-parc.pdf · 2 pages</span><span class="d" style="display: block; font-size: 14px; line-height: 20px; margin-top: 2px">Lu comme un bilan · <a class="lk" href="LectureEchec.dc.html">Changer</a></span><span class="d" style="display: block; font-size: 14px; line-height: 20px; color: #14211D; font-weight: 600; margin-top: 4px">8 champs lus · 1 à vérifier</span></span></section>
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 24px">
+    <div class="f"><label for="nom">Nom du bilan</label><input class="in" id="nom" placeholder="Bilan du 12 nov. 2026"></div>
+    <div class="f"><div class="lab2"><label for="date">Date du prélèvement</label><span class="lu" role="img" aria-label="Lu sur le document"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>Lu</span></div><input class="in" id="date" value="12 nov. 2026"></div>
+    <div class="f"><div class="lab2"><label for="labo">Laboratoire <em style="font-weight: 400; font-style: normal; color: #55635E">(facultatif)</em></label><span class="lu" role="img" aria-label="Lu sur le document"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>Lu</span></div><input class="in" id="labo" value="Laboratoire du Parc"></div>
+
+    <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px">
+      <h2 style="margin: 0 0 0 8px; flex: 1; font-size: 18px; line-height: 24px; font-weight: 700">Résultats · 4</h2>
+      <button style="height: 44px; padding: 0 14px; border: 1px solid #0B6B58; border-radius: 22px; background: none; font-size: 14px; font-weight: 600; color: #0B6B58">Modèle de bilan</button>
+    </div>
+
+    <section class="card" aria-label="Résultats">
+      <div class="grid hd" aria-hidden="true"><span>Valeur</span><span>Unité</span><span>Norme min</span><span>Norme max</span></div>
+
+      <div class="r" role="group" aria-label="Ferritine">
+        <div class="nm"><span class="t" style="flex: 1">Ferritine</span><a href="ExtraitLu.dc.html"><span class="av2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>À vérifier</span></a><button class="ib" aria-label="Options de Ferritine"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box dbt" value="318" inputmode="decimal" aria-label="Valeur, à vérifier"><input class="box u" value="µg/L" aria-label="Unité"><input class="box" value="30" inputmode="decimal" aria-label="Norme min"><input class="box" value="400" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+      <div class="r" role="group" aria-label="Hémoglobine">
+        <div class="nm"><span class="t" style="flex: 1">Hémoglobine</span><span class="lu" role="img" aria-label="Lu sur le document" style="padding: 0 6px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg></span><span class="tag ok">Normal</span><button class="ib" aria-label="Options de Hémoglobine"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box" value="14,2" inputmode="decimal" aria-label="Valeur"><input class="box u" value="g/dL" aria-label="Unité"><input class="box" value="13" inputmode="decimal" aria-label="Norme min"><input class="box" value="17" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+      <div class="r" role="group" aria-label="CRP">
+        <div class="nm"><span class="t" style="flex: 1">CRP</span><span class="lu" role="img" aria-label="Lu sur le document" style="padding: 0 6px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg></span><span class="tag ok">Normal</span><button class="ib" aria-label="Options de CRP"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box" value="&lt; 0,5" aria-label="Valeur, inférieure à 0,5"><input class="box u" value="mg/L" aria-label="Unité"><input class="box" placeholder="–" aria-label="Norme min"><input class="box" value="5" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+      <div class="r" role="group" aria-label="TSH">
+        <div class="nm"><span class="t" style="flex: 1">TSH</span><span class="lu" role="img" aria-label="Lu sur le document" style="padding: 0 6px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg></span><button class="ib" aria-label="Options de TSH"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+        <div class="grid"><input class="box" value="2,1" inputmode="decimal" aria-label="Valeur"><input class="box u" value="mUI/L" aria-label="Unité"><input class="box" inputmode="decimal" aria-label="Norme min"><input class="box" inputmode="decimal" aria-label="Norme max"></div>
+      </div>
+
+    </section>
+
+    <a class="more" href="#" style="margin-top: -4px"><span style="flex: 1; min-width: 0"><span class="mt">3 lignes non rangées</span><span class="md">Texte lu que l'app n'a pas su classer : « Vitamine D 25-OH 28 ng/mL »…</span></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <button class="dash" style="height: 52px; justify-content: center; border-style: solid"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter une analyse</button>
+
+    <h2 class="sec">Document</h2>
+    <div style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 4px 8px 14px; border: 1px solid #DCE4E0; border-radius: 16px; background: #fff"><span class="pp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">bilan-labo-du-parc.pdf</span><span class="d">Rangé dans le coffre chiffré</span></span><button class="ib" aria-label="Retirer le document"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+
+    <h2 class="sec">Dossiers</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button class="dash" style="height: 44px; padding: 0 14px; border-radius: 22px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter à un dossier</button>
+    </div>
+  </div>
+  <div style="flex: 1; min-height: 24px"></div>
+  <div class="savebar" style="flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: #5C3A00; padding: 0 8px"><svg class="i" style="width: 18px; height: 18px; color: #C57702" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Il reste 1 champ à vérifier : Ferritine</div>
+    <a class="savebtn" href="Bilan.dc.html" style="flex: none">Enregistrer</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1562}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

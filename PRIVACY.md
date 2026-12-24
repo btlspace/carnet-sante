@@ -1,6 +1,6 @@
 # Politique de confidentialité de Carnet Santé
 
-Dernière mise à jour : 16 décembre 2026.
+Dernière mise à jour : 24 décembre 2026.
 
 Carnet Santé est un carnet de santé familial pour Android, qui fonctionne sans compte et sans serveur du développeur. Cette politique décrit ce que l'application fait des données. Elle vaut pour l'application `fr.carnetsante`, quel que soit le canal d'installation (Google Play, F-Droid, dépôt F-Droid du développeur, APK des GitHub Releases).
 
@@ -28,7 +28,11 @@ Vous pouvez saisir, pour chaque profil (personne de la famille ou animal) :
 - journal : humeur, notes de sommeil, notes libres ;
 - suivi bébé : repas (tétées, biberons, volumes, heures) et couches (contenu, couleur, quantité, notes, photos).
 
-Ces données sont enregistrées dans le stockage privé de l'application, dans un **coffre chiffré** : base SQLCipher et documents chiffrés en AES-256-GCM. La clé est protégée par le Keystore Android et ne s'ouvre qu'après une authentification du téléphone (biométrie forte ou code). Le coffre se reverrouille automatiquement après le délai choisi. Une saisie en cours (formulaire modifié, pas encore enregistré) reste alors dans la mémoire vive de l'application, avec les PDF qui lui sont joints, pour être retrouvée après le déverrouillage : elle n'est jamais écrite sur le stockage et disparaît si l'application est fermée. Les captures d'écran sont bloquées par défaut et les sauvegardes automatiques d'Android sont désactivées.
+Ces données sont enregistrées dans le stockage privé de l'application, dans un **coffre chiffré** : base SQLCipher et documents chiffrés en AES-256-GCM. La clé est protégée par le Keystore Android et ne s'ouvre qu'après une authentification du téléphone (biométrie forte ou code). Le coffre se reverrouille automatiquement après le délai choisi. Une saisie en cours (formulaire modifié, pas encore enregistré, ou formulaire rempli par la lecture d'un document) reste alors dans la mémoire vive de l'application, avec les PDF qui lui sont joints et, pour un document lu, le texte lu, pour être retrouvée après le déverrouillage : elle n'est jamais écrite sur le stockage et disparaît si l'application est fermée. Les captures d'écran sont bloquées par défaut et les sauvegardes automatiques d'Android sont désactivées.
+
+## Lecture des documents
+
+Un PDF importé (choisi, partagé depuis une autre application ou issu de « Scanner un document ») et les photos prises avec « Scanner un document » sont **lus sur le téléphone**, par un modèle de lecture (OCR) livré dans l'application, pour proposer un formulaire rempli. La lecture marche hors ligne et n'envoie rien : aucune requête réseau, aucun service extérieur. Le PDF, les images des pages et le texte lu restent dans la mémoire vive de l'application, sans fichier temporaire : le PDF et les images sont effacés après usage, le texte lu est libéré (le système récupère ensuite cette mémoire) ; rien n'est écrit dans les journaux. Un formulaire rempli par la lecture et gardé pendant un verrouillage garde aussi le document et le texte lu jusqu'à ce qu'il soit enregistré ou abandonné. Rien n'est enregistré avant « Enregistrer » ou « Ajouter au carnet » : le document et la fiche vont alors dans le coffre chiffré, comme une saisie à la main. Le mode démo ne lit aucun document.
 
 ## Health Connect
 
@@ -81,7 +85,7 @@ Ces préférences sont privées à l'application et exclues des sauvegardes Andr
 | Alarmes exactes (`SCHEDULE_EXACT_ALARM`) | Sonner à l'heure précise, facultative |
 | Démarrage (`RECEIVE_BOOT_COMPLETED`) | Reprogrammer les rappels après un redémarrage |
 | Internet (`INTERNET`) | Partage d'un profil seulement : joindre le stockage que vous avez choisi. Rien n'est envoyé tant que vous ne partagez aucun profil |
-| Appareil photo (`CAMERA`) | Scanner un QR code de santé, photographier une carte (carte Vitale, mutuelle…) pour la ranger dans « Cartes et papiers », ou une couche dans le suivi bébé ; demandée à l'ouverture de l'appareil photo. L'image d'un QR code n'est ni enregistrée ni envoyée ; la photo d'une carte ou d'une couche va directement dans le coffre chiffré, jamais dans la galerie, et n'est jamais analysée. « Choisir une image » et « Choisir des photos » fonctionnent sans elle |
+| Appareil photo (`CAMERA`) | Scanner un QR code de santé, photographier une carte (carte Vitale, mutuelle…) pour la ranger dans « Cartes et papiers », ou une couche dans le suivi bébé ; demandée à l'ouverture de l'appareil photo. L'image d'un QR code n'est ni enregistrée ni envoyée ; la photo d'une carte ou d'une couche va directement dans le coffre chiffré, jamais dans la galerie, et n'est jamais analysée. Les photos de « Scanner un document » sont lues sur le téléphone (voir « Lecture des documents ») et ne vont pas dans la galerie. « Choisir une image » et « Choisir des photos » fonctionnent sans elle |
 
 L'application ne demande **pas** l'accès à la localisation, aux contacts ni au micro. Le choix d'un dossier pour le partage passe par le sélecteur de dossiers d'Android et ne demande aucune permission.
 

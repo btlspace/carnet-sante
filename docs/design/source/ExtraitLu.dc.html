@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Champ lu : l'extrait du document, « C'est juste » ou corriger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px 0 4px;gap:4px;flex:none}
+.bar h1{margin:0;flex:1;font-size:20px;line-height:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:20px;background:#B9ECDD;color:#0A4A3D;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px;margin:0 16px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 16px;min-height:64px;width:100%;border:0;background:none;text-align:left}
+.row+.row,.card>*+*{border-top:1px solid #E9EFEC}
+.t{font-size:16px;font-weight:600;line-height:22px;display:block}
+.d{font-size:13px;line-height:18px;color:#55635E;display:block}
+.v{font-size:15px;line-height:20px;color:#55635E;text-align:right}
+.sec{font-size:15px;line-height:20px;font-weight:700;color:#14211D;margin:0;padding:24px 24px 8px}
+.ico{color:#0B6B58}
+.chev{color:#55635E}
+.pill{height:48px;padding:0 20px;border-radius:24px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;flex:none}
+
+.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:16px;background:#E1EAE6;font-size:14px;line-height:20px;color:#14211D}
+.warn{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:#FCEEE6;font-size:14px;line-height:20px;color:#14211D}
+.prog{height:6px;border-radius:3px;background:#E3EAE7;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:3px;background:#0B6B58}
+.badge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:11px;background:#0B6B58;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center}
+.badge .i{width:12px;height:12px;stroke-width:2.6}
+.err{border-color:#B3400E !important;border-width:2px !important}
+.errm{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:18px;color:#8F320A;font-weight:600}
+.stp{display:flex;gap:14px;align-items:flex-start;padding:14px 16px}
+.stp+.stp{border-top:1px solid #E9EFEC}
+.stp .c{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.stp .c .i{width:22px;height:22px}
+.big1{height:52px;border:0;border-radius:26px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.hero2{margin:4px 16px 0;padding:18px 16px;border-radius:24px;display:flex;align-items:center;gap:14px}
+.hero2 .c{width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.hero2 .c .i{width:28px;height:28px}
+.hero2 b{display:block;font-size:20px;line-height:26px;font-weight:700}
+.lu{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:600;flex:none;background:#B9ECDD;color:#0A4A3D}
+.lu .i,.av2 .i{width:14px;height:14px;stroke-width:2.2}
+.av2{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:700;flex:none;background:#FED6A9;color:#5C3A00}
+.s .in.dbt,.s .box.dbt{border:2px solid #C57702;background:#FFF6EA}
+.lab2{display:flex;align-items:center;gap:8px;min-height:24px}
+.lab2 label,.lab2 .lab{flex:1}
+.src{margin:4px 16px 0;padding:14px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;display:flex;gap:14px;align-items:center}
+.pg{width:56px;height:76px;border-radius:6px;background:#F6F8F7;border:1px solid #B9C4BF;padding:8px 7px;display:flex;flex-direction:column;gap:5px;flex:none}
+.pg i{display:block;height:3px;border-radius:2px;background:#9AA8A2}
+.lk{color:#0B6B58;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.scrim{position:absolute;inset:0;background:rgba(20,33,29,.48)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:0 0 20px;display:flex;flex-direction:column}
+.handle{width:32px;height:4px;border-radius:2px;background:#7C8984;margin:12px auto 0}
+.pp{width:40px;height:40px;border-radius:12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center;flex:none}
+.foot{padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;flex-direction:column;gap:4px}
+.paper{margin:0 16px;border-radius:10px;background:#FBFAF6;border:1px solid #B9C4BF;padding:14px 12px;font-family:Georgia,'Times New Roman',serif;font-size:13px;line-height:24px;color:#2A2F2C;overflow:hidden}
+.paper .ln{display:grid;grid-template-columns:1fr 62px 46px 70px;gap:6px;white-space:nowrap}
+.paper .dim{opacity:.45}
+.paper mark{background:#FED6A9;color:#2A2F2C;outline:2px solid #C57702;border-radius:3px;padding:0 3px}
+.tt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tt3>span{min-height:92px;border:1px solid #7C8984;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:14px;line-height:18px;font-weight:500;text-align:center;padding:8px 4px}
+.tt3>span.on{border:2px solid #0B6B58;background:#D9F3EA;font-weight:700}
+.tt3 .p{width:36px;height:36px;border-radius:18px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.tt3 .p .i{width:20px;height:20px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 844px">
+  <header class="bar"><a class="ib" href="SaisieBilanLu.dc.html" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a><h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouveau bilan</h1></header>  <section class="src" aria-label="Document lu"><span class="pg" aria-hidden="true"><i style="width: 70%"></i><i style="width: 100%"></i><i style="width: 90%"></i><i style="width: 100%"></i><i style="width: 60%"></i><i style="width: 85%"></i></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">bilan-labo-du-parc.pdf · 2 pages</span><span class="d" style="display: block; font-size: 14px; line-height: 20px; margin-top: 2px">Lu comme un bilan · <a class="lk" href="LectureEchec.dc.html">Changer</a></span><span class="d" style="display: block; font-size: 14px; line-height: 20px; color: #14211D; font-weight: 600; margin-top: 4px">8 champs lus · 1 à vérifier</span></span></section>
+  <div class="scrim" aria-hidden="true"></div>
+  <section class="sheet" role="dialog" aria-label="Ferritine, lu sur le document">
+    <span class="handle" aria-hidden="true"></span>
+    <div style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 8px 0 24px"><h1 style="margin: 0; flex: 1; font-size: 22px; line-height: 28px; font-weight: 700">Ferritine</h1><span class="av2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>À vérifier</span><a class="ib" href="SaisieBilanLu.dc.html" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a></div>
+    <p class="d" style="margin: 4px 24px 12px; font-size: 15px; line-height: 22px; color: #14211D">L'app a lu <b>318</b>, sans en être sûre. Comparez avec le document.</p>
+    <div class="paper" role="img" aria-label="Extrait de la page 1 : Ferritine 318 microgrammes par litre, références 30 à 400">
+      <div class="ln dim"><span>Fer sérique</span><span>14,2</span><span>µmol/L</span><span>9,0 – 30,4</span></div>
+      <div class="ln"><span>Ferritine</span><span><mark>3 1 8</mark></span><span>µg/L</span><span>30 – 400</span></div>
+      <div class="ln dim"><span>Transferrine</span><span>2,6</span><span>g/L</span><span>2,0 – 3,6</span></div>
+    </div>
+    <div style="display: flex; align-items: center; padding: 6px 16px 0 24px"><span class="d" style="flex: 1">Page 1</span><a class="lk" href="#" style="font-size: 14px; min-height: 44px; display: flex; align-items: center">Voir la page entière</a></div>
+    <div class="f" style="padding: 8px 16px 0"><label for="v" style="font-size: 13px; line-height: 18px; font-weight: 600; padding-left: 8px">Valeur · µg/L</label><input class="in dbt" id="v" value="318" inputmode="decimal" style="height: 52px; border-radius: 12px; padding: 0 14px; font-size: 16px; width: 100%; font: inherit"></div>
+    <div style="display: flex; gap: 8px; padding: 16px 16px 0">
+      <a class="big1" href="SaisieBilanLu.dc.html" style="flex: 1; background: none; color: #14211D; font-weight: 600; border: 1px solid #7C8984">Corriger</a>
+      <a class="big1" href="SaisieBilanLu.dc.html" style="flex: 1; background: #0B6B58; color: #fff"><svg class="i" style="width: 20px; height: 20px; stroke-width: 2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>C'est juste</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

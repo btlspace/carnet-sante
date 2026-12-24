@@ -121,6 +121,13 @@ import fr.carnetsante.core.*
 /** Gap between the four boxes of a result, and between the column headings above them. */
 private val boxGap = 6.dp
 
+/**
+ * A box of row [index] of [ResultsEditor] to take the cursor, asked from outside the editor: its name (opened for typing,
+ * [name] true) or its value. A form filled from a document read uses it for « Corriger », « Vérifier » and a line added
+ * from « Lignes non rangées ».
+ */
+class ResultFocusRequest(val index: Int, val name: Boolean)
+
 /** The boxes of a result, in the order « Suivant » visits them after the name. */
 private class ResultFocus { val name = FocusRequester(); val value = FocusRequester(); val unit = FocusRequester(); val low = FocusRequester(); val high = FocusRequester() }
 
@@ -131,7 +138,19 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
  * the last result it adds one and places the cursor on its name. [suggestions] are the names offered for an exam's
  * measurements; a lab report offers the known analytes.
  */
-@Composable fun ResultsEditor(category: Category, results: List<ResultInput>, onChange: (List<ResultInput>) -> Unit, suggestions: List<String> = emptyList()) {
+/**
+ * Rule 61, for a form filled from a document read: [mark] is the mark of a result (« Lu » or « À vérifier », null for one
+ * typed or changed), [onMark] opens its extract; [request] places the cursor in a box, then [onRequest] says it is done;
+ * [below] goes under the table, above « Ajouter une analyse ».
+ */
+@Composable fun ResultsEditor(
+    category: Category, results: List<ResultInput>, onChange: (List<ResultInput>) -> Unit, suggestions: List<String> = emptyList(),
+    mark: (ResultInput) -> ReadMark? = { null }, onMark: (ResultInput) -> Unit = {},
+    request: ResultFocusRequest? = null, onRequest: () -> Unit = {}, below: @Composable () -> Unit = {},
+) {
+    // Any change of the table (a box typed, a row added or removed, a menu choice) is a change of the form, like any field.
+    val changed = LocalFormChanged.current
+    val edit: (List<ResultInput>) -> Unit = { next -> changed(); onChange(next) }
     val lab = category == Category.LAB
     val names = remember(lab, suggestions) { if (lab) Vocabulary.analytes.map { it.label } else suggestions }
     // One stable id per row, so that removing a row in the middle does not hand its focus and name state to the next one.
@@ -151,10 +170,18 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
         runCatching { focusOf(id).name.requestFocus() }
         nameToFocus = null
     }
+    LaunchedEffect(request) {
+        val asked = request ?: return@LaunchedEffect
+        ids.getOrNull(asked.index)?.let { id ->
+            if (asked.name) { naming = naming + id; nameToFocus = id }
+            else { withFrameNanos { }; runCatching { focusOf(id).value.requestFocus() } }
+        }
+        onRequest()
+    }
     fun addRow() {
         val id = nextId[0]++
         ids.add(id); naming = naming + id; nameToFocus = id
-        onChange(results + ResultInput(""))
+        edit(results + ResultInput(""))
     }
     /** After the last box of row [index]: the next row (its name if it has none yet), or a new row. */
     fun after(index: Int) {
@@ -175,7 +202,7 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
             val kept = results.indices.filterNot { results[it].isBlank() }.map { ids[it] }
             ids.clear(); ids.addAll(kept)
             naming = emptySet()
-            onChange(results.filterNot { it.isBlank() } + added)
+            edit(results.filterNot { it.isBlank() } + added)
         }
     }
     if (results.isNotEmpty()) CarnetCard {
@@ -190,19 +217,20 @@ private class ResultFocus { val name = FocusRequester(); val value = FocusReques
             val id = ids[index]
             if (index > 0) RowDivider()
             key(id) {
-                ResultRow(index, r, lab, names, focusOf(id), naming = r.name.isBlank() || id in naming,
-                    onChange = { next -> onChange(results.toMutableList().also { it[index] = next }) },
+                ResultRow(index, r, lab, names, focusOf(id), naming = r.name.isBlank() || id in naming, mark = mark(r), onMark = { onMark(r) },
+                    onChange = { next -> edit(results.toMutableList().also { it[index] = next }) },
                     onNaming = { naming = naming + id },
                     onRename = { naming = naming + id; nameToFocus = id },
                     onNamed = { naming = naming - id },
                     onNext = { after(index) },
                     onRemove = {
                         ids.removeAt(index); requesters.remove(id); naming = naming - id
-                        onChange(results.toMutableList().also { it.removeAt(index) })
+                        edit(results.toMutableList().also { it.removeAt(index) })
                     })
             }
         }
     }
+    below()
     OutlinedButton(onClick = { addRow() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(if (lab) "Ajouter une analyse" else "Ajouter une mesure")
     }
@@ -230,7 +258,7 @@ private val comparatorSymbols = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", 
  * positive/negative or text result has one full-width box.
  */
 @Composable private fun ResultRow(
-    index: Int, r: ResultInput, lab: Boolean, names: List<String>, focus: ResultFocus, naming: Boolean,
+    index: Int, r: ResultInput, lab: Boolean, names: List<String>, focus: ResultFocus, naming: Boolean, mark: ReadMark?, onMark: () -> Unit,
     onChange: (ResultInput) -> Unit, onNaming: () -> Unit, onRename: () -> Unit, onNamed: () -> Unit, onNext: () -> Unit, onRemove: () -> Unit,
 ) {
     val title = r.name.ifBlank { if (lab) "cette analyse" else "cette mesure" }
@@ -256,20 +284,25 @@ private val comparatorSymbols = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", 
             )
             // The name keeps its room: the tag never takes more than a short word's width.
             val flag = r.flag()
-            if (flag == "N") StatusTag("Normal", TagTone.ACTIVE, Icons.Outlined.Check, Modifier.widthIn(max = 112.dp))
-            else FlagTag(flag, Modifier.widthIn(max = 112.dp))
+            // Rule 61: a value read in doubt shows « À vérifier » in place of its flag; one read for sure, the glyph before it.
+            if (mark == ReadMark.DOUBT) ReadPill(ReadMark.DOUBT, onMark)
+            else {
+                if (mark == ReadMark.READ) ReadGlyphButton(onMark)
+                if (flag == "N") StatusTag("Normal", TagTone.ACTIVE, Icons.Outlined.Check, Modifier.widthIn(max = 112.dp))
+                else FlagTag(flag, Modifier.widthIn(max = 112.dp))
+            }
             ResultMenu(r, title, onRename, onChange, onRemove)
         }
         Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(boxGap)) {
             if (r.kind == ResultKind.NUMBER) {
                 val units = remember(r.name, lab) { if (lab) (Vocabulary.analyte(r.name)?.units.orEmpty() + Vocabulary.labUnits).filter { it.isNotEmpty() }.distinct() else emptyList() }
-                ResultBox(r.value, { onChange(r.copy(value = it)) }, focus.value, "result-$index-value", "$title, valeur", KeyboardType.Decimal, numeric = true,
-                    prefix = comparatorSymbols[r.comparator]) { focus.unit.requestFocus() }
+                ResultBox(r.value, { onChange(r.copy(value = it)) }, focus.value, "result-$index-value", if (mark == ReadMark.DOUBT) "$title, valeur, à vérifier" else "$title, valeur",
+                    KeyboardType.Decimal, numeric = true, prefix = comparatorSymbols[r.comparator], doubt = mark == ReadMark.DOUBT) { focus.unit.requestFocus() }
                 ResultBox(r.unit, { onChange(r.copy(unit = it)) }, focus.unit, "result-$index-unit", "$title, unité", KeyboardType.Text, numeric = false, suggestions = units) { focus.low.requestFocus() }
                 ResultBox(r.low, { onChange(r.copy(low = it)) }, focus.low, "result-$index-low", "$title, norme min", KeyboardType.Decimal, numeric = true) { focus.high.requestFocus() }
                 ResultBox(r.high, { onChange(r.copy(high = it)) }, focus.high, "result-$index-high", "$title, norme max", KeyboardType.Decimal, numeric = true, onNext = onNext)
-            } else ResultBox(r.value, { onChange(r.copy(value = it)) }, focus.value, "result-$index-value", "$title, résultat", KeyboardType.Text, numeric = false,
-                suggestions = if (r.kind == ResultKind.QUALITATIVE) Vocabulary.qualitativeValues else emptyList(), onNext = onNext)
+            } else ResultBox(r.value, { onChange(r.copy(value = it)) }, focus.value, "result-$index-value", if (mark == ReadMark.DOUBT) "$title, résultat, à vérifier" else "$title, résultat",
+                KeyboardType.Text, numeric = false, suggestions = if (r.kind == ResultKind.QUALITATIVE) Vocabulary.qualitativeValues else emptyList(), doubt = mark == ReadMark.DOUBT, onNext = onNext)
         }
     }
 }
@@ -282,7 +315,9 @@ private val comparatorSymbols = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun RowScope.ResultBox(
     value: String, onChange: (String) -> Unit, requester: FocusRequester, tag: String, description: String, keyboard: KeyboardType, numeric: Boolean,
-    prefix: String? = null, suggestions: List<String> = emptyList(), onNext: () -> Unit,
+    prefix: String? = null, suggestions: List<String> = emptyList(),
+    /** A value read in doubt (rule 61): an amber outline on a pale amber ground. */
+    doubt: Boolean = false, onNext: () -> Unit,
 ) {
     val style = MaterialTheme.typography.bodyMedium
     var expanded by remember { mutableStateOf(false) }
@@ -298,6 +333,7 @@ private val comparatorSymbols = mapOf("<" to "<", "<=" to "≤", ">=" to "≥", 
             prefix = prefix?.let { { Text(it, style = style) } },
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { expanded = false; onNext() }),
+            colors = if (doubt) doubtFieldColors() else OutlinedTextFieldDefaults.colors(),
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth()
                 .focusRequester(requester).testTag(tag).semantics { contentDescription = description },
         )
