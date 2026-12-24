@@ -54,6 +54,10 @@ object LabReading {
         for (row in rows) {
             previousColumns(row)?.let { zones = it; zonesPage = row.page; continue }
             val cells = row.cells.filter { c -> row.page != zonesPage || zones.none { (from, to) -> c.box.left >= from && c.box.left < to } }
+            // Un segment gardé qui déborde sur une colonne « Antériorités » peut en porter la valeur : la rangée n'est pas lue.
+            if (row.page == zonesPage && cells.any { c -> zones.any { (from, _) -> c.box.left < from && c.box.right > from } }) {
+                if (digit.containsMatchIn(row.text)) unread += row; continue
+            }
             val words = cells.flatMapIndexed { i, c -> c.text.split(Regex("\\s+")).filter { it.isNotEmpty() }.map { Word(it, i) } }
             val start = words.indexOfFirst { it.key.isNotEmpty() }
             if (start < 0 || nameAt(words, start) == null) { if (digit.containsMatchIn(row.text)) unread += row; continue }

@@ -34,8 +34,11 @@ object PosologyReading {
         "ml" to ("mL" to "mL"),
     )
     private val formWords = forms.joinToString("|") { it.first }
-    /** Jamais dans les décimales d'un nombre (« 1,2345 mL » n'est pas « 2345 mL »). */
-    private val dose = Regex("$B(?<!\\d[.,])$NUM\\s*(${forms.joinToString("|") { it.first }})(?![\\p{L}])")
+    /**
+     * Jamais dans les décimales d'un nombre (« 1,2345 mL » n'est pas « 2345 mL »), ni juste après une virgule ou un point
+     * seuls (« ,5 cp » : le chiffre avant la virgule a été perdu, la dose n'est pas 5).
+     */
+    private val dose = Regex("$B(?<![.,])$NUM\\s*(${forms.joinToString("|") { it.first }})(?![\\p{L}])")
     /** Fourchette ou nombre composé autour de la dose (« 1 à 2 », « 1 1/2 », « 1 cp et demi ») : la dose serait fausse. */
     private val numberBefore = Regex("(?:\\d|½|$B(?:$WORDS))\\s*(?:(?:a|ou|-)\\s*)?$")
     private val halfAfter = Regex("^\\s*et demie?$E")

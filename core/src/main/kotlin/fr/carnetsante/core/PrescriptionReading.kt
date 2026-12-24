@@ -102,10 +102,12 @@ object PrescriptionReading {
     fun read(rows: List<ReadRow>, known: List<String>): Read {
         val body = rows.drop(headerEnd(rows, known))
         val lines = mutableListOf<Proposed<PrescriptionLine>>(); val unread = mutableListOf<ReadRow>()
-        var afterFooter = false
+        // La fin d'ordonnance ne vaut que pour sa page : une page suivante est lue comme la première.
+        var afterFooter = false; var page = body.firstOrNull()?.page
         var i = 0
         while (i < body.size) {
             val row = body[i]
+            if (row.page != page) { afterFooter = false; page = row.page }
             if (isFooter(row)) { afterFooter = true; i++; continue }
             val start = start(row, known, unknownAllowed = !afterFooter)
             if (start == null) { if (!afterFooter) unread += row; i++; continue }
@@ -113,7 +115,7 @@ object PrescriptionReading {
             var next = i + 1
             while (next < body.size && used.size <= POSOLOGY_ROWS) {
                 val candidate = body[next]
-                if (isFooter(candidate) || start(candidate, known, unknownAllowed = !afterFooter) != null) break
+                if (isFooter(candidate) || start(candidate, known, unknownAllowed = !afterFooter || candidate.page != row.page) != null) break
                 used += candidate; next++
             }
             // Une rangée suivante qui porte un dosage sans être un médicament reconnu (« Fer 80 mg », « Ne pas dépasser

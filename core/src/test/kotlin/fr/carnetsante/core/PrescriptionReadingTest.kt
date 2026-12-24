@@ -229,4 +229,14 @@ class PrescriptionReadingTest {
         val two = PrescriptionReading.read(rows(*head, "Gaviscon 10 mL : 1 sachet le soir"), emptyList()).lines.single()
         assertEquals("", two.value.dose); assertTrue(two.evidence.doubt)
     }
+    // La fin d'ordonnance d'une page ne vaut que pour cette page : la page suivante est lue comme la première.
+    @Test fun aFooterOnPageOneDoesNotHideMedicationsOfPageTwo() {
+        val one = rows(*head, "DOLIPRANE 1000 mg cp", "1 comprimé matin et soir pendant 7 jours", "Signature", "RPPS 10000000001")
+        val two = listOf(ReadRow(2, listOf(ReadLine(2, "Zyxomab 40 mg : 1 injection par semaine", Box(0.08, 0.10, 0.9, 0.112), 0.99))))
+        val read = PrescriptionReading.read(one + two, emptyList())
+        val z = read.lines.single { it.evidence.page == 2 }
+        val alone = PrescriptionReading.read(rows(*head, "Zyxomab 40 mg : 1 injection par semaine"), emptyList()).lines.single()
+        assertEquals("Zyxomab 40 mg", z.value.medication); assertEquals(alone.value, z.value); assertTrue(z.evidence.doubt)
+        assertEquals(2, read.lines.size); assertTrue(read.unread.isEmpty())
+    }
 }

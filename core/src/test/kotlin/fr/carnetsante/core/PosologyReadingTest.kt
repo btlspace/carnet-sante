@@ -136,4 +136,13 @@ class PosologyReadingTest {
         assertEquals(P("1 comprimé", "Si besoin"), p("1 cp en cas de fièvre"))
         assertEquals(P("1 comprimé", "Si besoin"), p("1 cp si besoin"))
     }
+    // « ,5 cp » ou « .5 cp » : le chiffre avant la virgule a été perdu, la dose n'est pas 5.
+    @Test fun aDoseAfterALoneDecimalSeparatorIsNotRead() {
+        for (t in listOf("Doliprane : ,5 cp le soir", "Doliprane : .5 cp le soir", ",5 cp le soir")) {
+            val x = p(t); assertEquals("", x.dose, t); assertEquals(t, x.rest, t)
+        }
+        assertEquals("0,5 comprimé", p("0,5 cp le soir").dose)
+        assertEquals("1/2 comprimé", p("1/2 cp le soir").dose)
+        assertEquals("1 comprimé", p("1 cp le soir").dose)
+    }
 }

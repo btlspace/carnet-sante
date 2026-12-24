@@ -205,4 +205,12 @@ class LabReadingTest {
         val junk = one(0.08 to "Glycémie 0,90 contrôle g/L").results.single()
         assertEquals("", junk.value.unit); assertTrue(junk.evidence.doubt)
     }
+    // Un segment qui déborde sur la colonne « Antériorités » peut porter l'antériorité, pas le résultat du jour.
+    @Test fun aSegmentOverlappingThePreviousColumnIsNotRead() {
+        val head = row(0.08 to "Analyse", 0.45 to "Résultat", 0.80 to "Antériorités")
+        y += 0.03
+        val wide = ReadRow(1, listOf(ReadLine(1, "INR 1,1 (02/04/26)", Box(0.08, y, 0.95, y + 0.012), 0.99)))
+        val read = LabReading.read(listOf(head, wide))
+        assertTrue(read.results.none { !it.evidence.doubt }); assertTrue(read.results.isEmpty()); assertEquals(listOf(wide), read.unread)
+    }
 }
