@@ -35,6 +35,8 @@ class JvmOcrEngine : OcrEngine {
         val (data, shape) = run(recognition, input, longArrayOf(1, 3, TextRecognition.HEIGHT.toLong(), width.toLong()))
         check(shape.size == 3 && shape[0] == 1L) { "Sortie de reconnaissance inattendue : ${shape.toList()}" }
         val steps = shape[1].toInt(); val classes = shape[2].toInt()
+        // Blank, the dictionary, then the space.
+        check(classes == dictionary.size + 2) { "$classes classes pour un dictionnaire de ${dictionary.size} entrées" }
         if (!probabilities(data, steps, classes)) softmax(data, steps, classes)
         return Recognized(steps, classes, data)
     }
