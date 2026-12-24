@@ -14,14 +14,14 @@ object PrescriptionReading {
     /** Puce ou numéro en tête de ligne : « - », « • », « 1) », « 1. », « 1/ ». */
     private val bullet = Regex("^\\s*(?:[-•*–]\\s*|\\d{1,2}[).\\/]\\s*(?=\\p{L}))")
     /**
-     * Dosage : « 1000 mg », « 1 000 mg » (espace, espace insécable ou fine insécable entre les milliers), « 75 µg »,
+     * Dosage : « 1000 mg », « 1 000 mg » (espace, espace insécable ou fine insécable entre les milliers), « 75 µg » (ou « 75 ug »),
      * « 500 mg/5 mL ». Le nombre est gardé tel que lu, l'unité est écrite d'une seule façon.
      */
     private val strength = Regex(
-        "(?<![\\p{L}\\d.,])(\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?![.,]?\\d)|\\d+(?:[.,]\\d+)?)[\\s\\u00A0\\u202F]?(mg|g|[µμ]g|mcg|ml|ui|%)(?:\\s?/\\s?(\\d+(?:[.,]\\d+)?)\\s?(ml))?(?![\\p{L}\\d])",
+        "(?<![\\p{L}\\d.,])(\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+(?![.,]?\\d)|\\d+(?:[.,]\\d+)?)[\\s\\u00A0\\u202F]?(mg|g|[µμu]g|mcg|ml|ui|%)(?:\\s?/\\s?(\\d+(?:[.,]\\d+)?)\\s?(ml))?(?![\\p{L}\\d])",
         RegexOption.IGNORE_CASE,
     )
-    private val units = mapOf("mg" to "mg", "g" to "g", "µg" to "µg", "μg" to "µg", "mcg" to "mcg", "ml" to "mL", "ui" to "UI", "%" to "%")
+    private val units = mapOf("mg" to "mg", "g" to "g", "µg" to "µg", "μg" to "µg", "ug" to "µg", "mcg" to "mcg", "ml" to "mL", "ui" to "UI", "%" to "%")
     /** Forme galénique ou « : » après le nom et le dosage : ni nom, ni posologie. */
     private val form = Regex(
         "^\\s*(?::|(?:cpr?|comprim[ée]s?|g[ée]l(?:ules?)?|sachets?|s[ée]c(?:able)?|pellicul[ée]e?s?|lp|sol\\.?\\s?buv|bo[iî]tes?\\s+de\\s+\\d+)\\.?(?![\\p{L}\\d]))",

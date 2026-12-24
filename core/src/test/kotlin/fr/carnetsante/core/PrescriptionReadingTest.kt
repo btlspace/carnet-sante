@@ -142,4 +142,8 @@ class PrescriptionReadingTest {
         assertEquals(listOf(PrescriptionLine("Doliprane 1000 mg", "1 comprimé", "Le soir")), read.lines.map { it.value }); assertTrue(read.unread.isEmpty())
     }
     @Test fun nothingReadableGivesNothing() { assertEquals(PrescriptionReading.Read(emptyList(), emptyList()), PrescriptionReading.read(emptyList(), emptyList())) }
+    @Test fun microgramsWrittenWithAU() {   // banc : « µg » lu ou tapé « ug » est le même dosage
+        val l = PrescriptionReading.read(rows(*head, "Ventoline 100 ug : 2 bouffées si besoin"), emptyList()).lines.single().value
+        assertEquals(PrescriptionLine("Ventoline 100 µg", "2 bouffées", "Si besoin"), l)
+    }
 }

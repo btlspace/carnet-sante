@@ -190,14 +190,25 @@ object LabReading {
     private fun unitKey(u: String) = u.lowercase().replace(Regex("\\s+"), "").replace('µ', 'u').replace('μ', 'u')
         .replace("10^9/l", "g/l").replace("10*9/l", "g/l").replace("10^12/l", "t/l").replace("10*12/l", "t/l")
 
-    /** L'unité qui commence au mot [at] (un ou deux mots : « mL/min/1,73 m² »), prise dans l'analyse puis dans les unités usuelles. */
+    /** Barre et traits verticaux que l'OCR confond (« G/L » lu « GIL », « UI/L » lu « UVL », « T/L » lu « TL »). */
+    private val strokes = Regex("[/|il1v]")
+    private val noUnit = Regex("[\\d,.()<>=]")
+
+    /**
+     * L'unité qui commence au mot [at] (un ou deux mots : « mL/min/1,73 m² »), prise dans l'analyse puis dans les unités
+     * usuelles. En dernier recours, un mot sans chiffre qui ne diffère d'une unité de l'analyse que par ses barres et
+     * traits verticaux est lu comme cette unité, « à vérifier » : jamais une autre lettre (« pmol/L » n'est pas « µmol/L »).
+     */
     private fun unitAt(w: List<Word>, at: Int, analyte: Analyte): ReadUnit? {
         for (n in minOf(2, w.size - at) downTo 1) {
             val k = unitKey(w.subList(at, at + n).joinToString("") { it.text })
             analyte.units.firstOrNull { it.isNotBlank() && unitKey(it) == k }?.let { return ReadUnit(it, true, at, at + n) }
             Vocabulary.labUnits.firstOrNull { unitKey(it) == k }?.let { return ReadUnit(it, false, at, at + n) }
         }
-        return null
+        val t = w.getOrNull(at)?.text ?: return null
+        if (t.length < 2 || noUnit.containsMatchIn(t)) return null
+        val folded = strokes.replace(unitKey(t), "")
+        return analyte.units.firstOrNull { it.isNotBlank() && folded.isNotEmpty() && strokes.replace(unitKey(it), "") == folded }?.let { ReadUnit(it, false, at, at + 1) }
     }
 
     /**

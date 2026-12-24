@@ -143,4 +143,15 @@ class LabReadingTest {
         assertFalse(one(0.08 to "Ferritine", 0.45 to "38", 0.58 to "150 - 300", 0.72 to "µg/L").results.single().evidence.doubt)   // vraie plage
         assertFalse(one(0.08 to "Ferritine 38 150-300 µg/L").results.single().evidence.doubt)
     }
+    @Test fun unitStrokesMisreadByTheOcrAreKeptAndDoubted() {   // banc : « G/L » lu « GIL », « UI/L » lu « UVL », « T/L » lu « TL »
+        for ((name, read, unit) in listOf(Triple("Leucocytes", "GIL", "G/L"), Triple("ASAT", "UVL", "UI/L"), Triple("Hématies", "TL", "T/L"), Triple("TSH", "mUIL", "mUI/L"))) {
+            val r = one(0.08 to name, 0.45 to "4,2", 0.58 to read, 0.72 to "1,0 - 9,0").results.single()
+            assertEquals(unit, r.value.unit, read); assertEquals("1,0", r.value.low, read); assertTrue(r.evidence.doubt, read)
+        }
+    }
+    @Test fun aMisreadLetterIsNeverAnotherUnit() {   // « pmol/L » pour la créatinine reste tel que lu, à vérifier
+        val r = one(0.08 to "Créatinine", 0.45 to "68", 0.58 to "pmol/L", 0.72 to "45 - 90").results.single()
+        assertEquals("pmol/L", r.value.unit); assertTrue(r.evidence.doubt)
+        assertEquals("", one(0.08 to "Créatinine", 0.45 to "68", 0.58 to "I/").results.single().value.unit)
+    }
 }
