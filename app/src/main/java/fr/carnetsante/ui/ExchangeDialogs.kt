@@ -32,7 +32,7 @@ import java.time.LocalDate
  * ([onRetake]) is offered for photos that could not be read.
  */
 @Composable fun PdfImportDialog(
-    pdf: PendingPdf, busy: Boolean, profileName: String, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit,
+    pdf: PendingPdf, busy: Boolean, @Suppress("UNUSED_PARAMETER") profileName: String, onDismiss: () -> Unit, onSave: (ClinicalInput) -> Unit,
     read: ReadResult? = null, onRetake: (() -> Unit)? = null,
 ) {
     val today = remember { LocalDate.now() }
@@ -67,7 +67,7 @@ import java.time.LocalDate
         }
         TileField("Type de document", FormTiles.documentKinds, category.name, { code -> code?.let { c -> category = Category.valueOf(c) } }, columns = 3)
         Field("Titre", title, { title = it; error = "" })
-        DateField("Date du document", date, { date = it; error = "" })
+        DateField("Date du document", date, { date = it; error = "" }, short = true)
         Field("Soignant ou laboratoire (facultatif)", practitioner, { practitioner = it })
         if (error.isNotEmpty()) Notice(error, error = true)
     }

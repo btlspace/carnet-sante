@@ -75,7 +75,7 @@ class ClassDocumentTest {
         val proposal = DocumentProposal(ReadKind.OTHER, date = Proposed("2026-11-12", Evidence(1, "12/11/2026", null)),
             practitioner = Proposed("Laboratoire Exemple", Evidence(1, "Laboratoire Exemple", null)))
         show(result(ReadOutcome.STOPPED, photos = false, proposal = proposal))
-        compose.onNodeWithText(Dates.display("2026-11-12"), substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(Dates.display("2026-11-12", short = true), substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Laboratoire Exemple").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ajouter au carnet").performClick()
         assertEquals("2026-11-12", saved?.date)
