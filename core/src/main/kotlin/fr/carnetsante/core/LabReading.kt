@@ -29,7 +29,6 @@ object LabReading {
 
     private val digit = Regex("\\d")
     private val number = Regex("([<>≤≥]=?)?(\\d+(?:[.,]\\d+)?)\\*?")
-    private val plain = Regex("\\d+(?:[.,]\\d+)?")
     private val thousands = Regex("\\d{3}(?:[.,]\\d+)?\\*?")
     /** Un mot qui commence par exactement trois chiffres (« 250 », « 250* », « 250,5 »). */
     private val threeDigits = Regex("^\\d{3}(?!\\d)")
@@ -152,7 +151,8 @@ object LabReading {
                 Vocabulary.qualitativeValues.any { Vocabulary.key(it) == k }
             }
             if (qualitative != null) return Value(w.subList(j, j + qualitative).joinToString(" ") { it.text }, "", ResultKind.QUALITATIVE, j + qualitative)
-            val (comparator, at) = if (w[j].text in comparators && j + 1 < w.size && plain.matches(w[j + 1].text)) w[j].text to j + 1 else "" to j
+            // Comparateur séparé (« < 0,5 », « < 0,5* ») : le mot suivant suit la grammaire des valeurs, sans second comparateur.
+            val (comparator, at) = if (w[j].text in comparators && j + 1 < w.size && number.matchEntire(w[j + 1].text)?.groupValues?.get(1) == "") w[j].text to j + 1 else "" to j
             if (!digit.containsMatchIn(w[at].text)) { j = neutralEnd(w, j) ?: return null; continue }
             val m = number.matchEntire(w[at].text) ?: return null
             // Valeur perdue : un intervalle (« 0,70 - 1,10 », « 0,70 -1,10 ») juste après le nom n'est pas une valeur.

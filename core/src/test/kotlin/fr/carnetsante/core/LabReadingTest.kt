@@ -184,4 +184,12 @@ class LabReadingTest {
         val r = one(0.08 to "Glycémie 0,95 g/L 0,70 - 1,10").results.single().value
         assertEquals(listOf("0,95", "0,70", "1,10"), listOf(r.value, r.low, r.high))
     }
+
+    // Correctif de revue : comparateur séparé de la valeur, valeur marquée d'un astérisque.
+    @Test fun aSeparateComparatorIsKeptBeforeAFlaggedValue() {
+        for (cells in listOf(arrayOf(0.08 to "CRP", 0.45 to "<", 0.50 to "0,5*", 0.58 to "mg/L"), arrayOf(0.08 to "CRP < 0,5* mg/L"))) {
+            val r = one(*cells).results.single().value
+            assertEquals("<", r.comparator); assertEquals("0,5", r.value)
+        }
+    }
 }
