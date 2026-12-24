@@ -1,5 +1,6 @@
 Modèles de lecture des documents : PP-OCRv6 small (PaddleOCR), de PaddlePaddle
 Licence : Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+  texte complet dans le dépôt Carnet Santé : docs/licenses/PP-OCRv6-Apache-2.0.txt
 Copyright (c) PaddlePaddle Authors. Fichiers non modifiés, sauf dict.txt (voir plus bas).
 
 det.onnx — détection du texte
@@ -20,3 +21,6 @@ dict.txt — dictionnaire de la reconnaissance, une entrée par ligne
   SHA-256 de inference.yml ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1
 
 Produits par scripts/ocr-models/fetch.sh du dépôt Carnet Santé.
+
+Ces modèles sont lus par ONNX Runtime de Microsoft, licence MIT :
+  texte complet dans le dépôt Carnet Santé : docs/licenses/ONNX-Runtime-MIT.txt
