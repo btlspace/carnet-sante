@@ -415,12 +415,16 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 // A document read kept with its form for the unlock keeps the screen: the file is refused, to be shared again.
                 val opens = pending != null && !ui.value.demo && readingAllows()
                 val refused = if (pending == null || opens) null else if (ui.value.demo) DemoLimits.IMPORT else ScanFlow.FINISH_FIRST
-                if (opens && pending != null) consumeInput(pending) else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
-                // After the task above starts: runTask clears the message.
-                if (!merged) message(ANSWERS_FAILED)
-                repository?.setAside?.takeIf { it > 0 }?.let { n -> message(VaultRead.asideMessage(n)) }
-                // Last: the refusal answers the file just shared, which the person would otherwise share in vain again.
-                refused?.let(::message)
+                // A file waiting, opened or refused, starts no sync: its result would replace the message below.
+                if (pending != null) { if (opens) consumeInput(pending) } else if (ui.value.snapshot.sync.profileId.isNotEmpty()) sync()
+                // After the task above starts: runTask clears the message. One message, as each call replaces the last: the
+                // set-aside entries first (data integrity), the refusal last, as it answers the file just shared.
+                val notes = listOfNotNull(
+                    repository?.setAside?.takeIf { it > 0 }?.let { n -> VaultRead.asideMessage(n) },
+                    ANSWERS_FAILED.takeIf { !merged },
+                    refused,
+                )
+                if (notes.isNotEmpty()) message(notes.joinToString("\n"))
             }
         }
         unlocking = operation
