@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ordonnance lue sur une photo : la fiche s'ouvre remplie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.s{box-sizing:border-box;position:relative;display:flex;flex-direction:column;font-family:'Figtree',system-ui,sans-serif;color:#14211D;background:#ECF1EE;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.s *{box-sizing:border-box}
+.s>*{flex-shrink:0}
+.s button,.s input,.s select,.s textarea{font:inherit;color:inherit}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:24px;padding:0;flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 12px 0 4px;gap:4px;flex:none}
+.s .save{height:44px;padding:0 18px;border:0;border-radius:22px;background:#0B6B58;color:#fff !important;font-size:15px;font-weight:600;display:flex;align-items:center}
+.card{background:#fff;border:1px solid #DCE4E0;border-radius:20px}
+.t{font-size:16px;font-weight:600;line-height:22px}
+.d{font-size:13px;line-height:18px;color:#55635E}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label{font-size:13px;line-height:18px;font-weight:600}
+.f em{font-style:normal;font-weight:400;color:#55635E}
+.in{height:52px;border:1px solid #7C8984;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%;min-width:0}
+.sec{font-size:15px;line-height:20px;font-weight:700;letter-spacing:0;text-transform:none;color:#14211D;margin:8px 8px 0}
+.chipi{width:36px;height:36px;border-radius:18px;background:#8663E6;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.chipi .i{width:20px;height:20px}
+.line{display:flex;align-items:center;gap:12px;padding:10px 4px 10px 14px;min-height:72px}
+.dash{border:1px dashed #0B6B58;border-radius:16px;background:none;color:#0B6B58;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.pill{height:44px;border-radius:22px;padding:0 6px 0 14px;font-size:15px;font-weight:600;display:inline-flex;align-items:center;gap:2px}
+/* Barre d'enregistrement, collée en bas (règle 10) */
+.s .savebar{flex:none;padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;gap:8px}
+.s .savebtn{flex:1;height:52px;border:0;border-radius:26px;background:#0B6B58;color:#fff !important;font-family:inherit;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+/* Ligne « Plus de détails » : replie les champs facultatifs */
+.s .more{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px 10px 16px;border:1px solid #DCE4E0;border-radius:16px;background:#fff;color:#14211D;text-decoration:none}
+.s .more .mt{display:block;font-size:16px;line-height:22px;font-weight:600;color:#0B6B58}
+.s .more .md{display:block;font-size:13px;line-height:18px;color:#55635E}
+.lu{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:600;flex:none;background:#B9ECDD;color:#0A4A3D}
+.lu .i,.av2 .i{width:14px;height:14px;stroke-width:2.2}
+.av2{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:12px;font-size:13px;font-weight:700;flex:none;background:#FED6A9;color:#5C3A00}
+.s .in.dbt,.s .box.dbt{border:2px solid #C57702;background:#FFF6EA}
+.lab2{display:flex;align-items:center;gap:8px;min-height:24px}
+.lab2 label,.lab2 .lab{flex:1}
+.src{margin:4px 16px 0;padding:14px;border-radius:20px;background:#fff;border:1px solid #DCE4E0;display:flex;gap:14px;align-items:center}
+.pg{width:56px;height:76px;border-radius:6px;background:#F6F8F7;border:1px solid #B9C4BF;padding:8px 7px;display:flex;flex-direction:column;gap:5px;flex:none}
+.pg i{display:block;height:3px;border-radius:2px;background:#9AA8A2}
+.lk{color:#0B6B58;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.scrim{position:absolute;inset:0;background:rgba(20,33,29,.48)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:0 0 20px;display:flex;flex-direction:column}
+.handle{width:32px;height:4px;border-radius:2px;background:#7C8984;margin:12px auto 0}
+.pp{width:40px;height:40px;border-radius:12px;background:#B9ECDD;color:#0A4A3D;display:flex;align-items:center;justify-content:center;flex:none}
+.foot{padding:12px 16px 16px;background:#fff;border-top:1px solid #DCE4E0;display:flex;flex-direction:column;gap:4px}
+.paper{margin:0 16px;border-radius:10px;background:#FBFAF6;border:1px solid #B9C4BF;padding:14px 12px;font-family:Georgia,'Times New Roman',serif;font-size:13px;line-height:24px;color:#2A2F2C;overflow:hidden}
+.paper .ln{display:grid;grid-template-columns:1fr 62px 46px 70px;gap:6px;white-space:nowrap}
+.paper .dim{opacity:.45}
+.paper mark{background:#FED6A9;color:#2A2F2C;outline:2px solid #C57702;border-radius:3px;padding:0 3px}
+.tt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tt3>span{min-height:92px;border:1px solid #7C8984;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:14px;line-height:18px;font-weight:500;text-align:center;padding:8px 4px}
+.tt3>span.on{border:2px solid #0B6B58;background:#D9F3EA;font-weight:700}
+.tt3 .p{width:36px;height:36px;border-radius:18px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.tt3 .p .i{width:20px;height:20px}
+</style>
+</helmet>
+<div class="s" style="width: 390px; height: 1820px">
+
+  <header class="bar">
+    <a class="ib" href="Carnet.dc.html" aria-label="Fermer sans enregistrer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></a>
+    <h1 style="margin: 0; flex: 1; font-size: 20px; line-height: 26px; font-weight: 700">Nouvelle ordonnance</h1>
+  </header>
+  <section class="src" aria-label="Document lu"><span class="pg" aria-hidden="true"><i style="width: 70%"></i><i style="width: 100%"></i><i style="width: 90%"></i><i style="width: 100%"></i><i style="width: 60%"></i><i style="width: 85%"></i></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Photo · 1 page</span><span class="d" style="display: block; font-size: 14px; line-height: 20px; margin-top: 2px">Lu comme une ordonnance · <a class="lk" href="LectureEchec.dc.html">Changer</a></span><span class="d" style="display: block; font-size: 14px; line-height: 20px; color: #14211D; font-weight: 600; margin-top: 4px">3 médicaments lus · 1 à compléter</span></span></section>
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 24px">
+    <div class="f"><div class="lab2"><label for="date">Date de l'ordonnance</label><span class="lu" role="img" aria-label="Lu sur le document"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>Lu</span></div><input class="in" id="date" value="12 nov. 2026"></div>
+    <div class="f"><div class="lab2"><label for="pr">Prescripteur <em>(facultatif)</em></label><span class="lu" role="img" aria-label="Lu sur le document"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>Lu</span></div><input class="in" id="pr" value="Dr Martin · endocrinologue"></div>
+
+    <h2 class="sec">Médicaments · 3</h2>
+
+    <section class="card" style="padding: 4px 12px 16px" aria-label="Lévothyrox 75 µg, ligne ouverte">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 6px 0 6px 2px">
+        <span class="chipi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+        <span class="t" style="flex: 1">Lévothyrox 75 µg</span><span class="lu" role="img" aria-label="Lu sur le document"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>Lu</span>
+        <button class="ib" aria-label="Replier la ligne" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div class="f"><label for="m1">Médicament</label><input class="in" id="m1" value="Lévothyrox 75 µg"></div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <div class="f"><label for="d1">Dose</label><input class="in" id="d1" value="1 comprimé"></div>
+          <div class="f"><label for="u1">Durée</label><input class="in" id="u1" value="3 mois"></div>
+        </div>
+        <div class="f"><label for="fq1">Fréquence</label><input class="in" id="fq1" value="1 fois par jour"></div>
+        <div class="f"><span class="lab">Renouvellement</span><div style="display: flex; align-items: center; gap: 8px"><button style="width: 48px; height: 48px; border: 1px solid #7C8984; border-radius: 24px; background: #fff; color: #14211D; display: flex; align-items: center; justify-content: center; flex: none" aria-label="Un renouvellement de moins"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><span style="flex: 1; height: 48px; border: 1px solid #7C8984; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">2 fois</span><button style="width: 48px; height: 48px; border: 1px solid #7C8984; border-radius: 24px; background: #fff; color: #14211D; display: flex; align-items: center; justify-content: center; flex: none" aria-label="Un renouvellement de plus"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+        <div class="f"><label for="c1">Consigne <em>(facultatif)</em></label><input class="in" id="c1" value="Le matin à jeun"></div>
+      </div>
+    </section>
+
+    <section class="card line" aria-label="Paracétamol 1 g">
+      <span class="chipi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Paracétamol 1 g</span><span class="d">Posologie à compléter. Lu : « selon douleurs, sans dépasser 3 g par 24 h »</span></span>
+      <button class="ib" aria-label="Déplier Paracétamol 1 g" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </section>
+    <section class="card line" style="margin-top: -8px" aria-label="Escitalopram 10 mg">
+      <span class="chipi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="t" style="display: block">Escitalopram 10 mg</span><span class="d">1 comprimé · le matin · 3 mois · 3 renouvellements</span></span><span class="lu" role="img" aria-label="Lu sur le document" style="padding: 0 6px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg></span>
+      <button class="ib" aria-label="Déplier Escitalopram" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </section>
+
+    <button class="dash" style="height: 52px; justify-content: center; border-style: solid"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter un médicament</button>
+
+    <section style="border-radius: 20px; background: #E9E2FB; padding: 14px 8px 8px 14px" aria-label="Lecture avancée des ordonnances">
+      <div style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 40px; height: 40px; border-radius: 20px; background: #8663E6; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg class="i" style="width: 22px; height: 22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></span><span style="flex: 1; min-width: 0; padding-right: 6px"><span class="t" style="display: block">Une posologie n'a pas été comprise</span><span class="d" style="display: block; font-size: 14px; line-height: 20px; color: #3B2A73">La lecture avancée peut la compléter, avec un modèle installé sur ce téléphone.</span></span></div>
+      <div style="display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px"><a href="#" style="min-height: 44px; padding: 0 14px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: #3B2A73">Non merci</a><a href="LectureAvancee.dc.html" style="min-height: 44px; padding: 0 14px; display: flex; align-items: center; font-size: 15px; font-weight: 700; color: #3B2A73">En savoir plus</a></div>
+    </section>
+
+    <div class="f"><label for="tt">Intitulé <em>(facultatif)</em></label><input class="in" id="tt" placeholder="Ordonnance · Lévothyrox, Paracétamol…"><span class="d">Si vide : « Ordonnance · » et les médicaments</span></div>
+
+    <h2 class="sec">Document</h2>
+    <div style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 4px 8px 14px; border: 1px solid #DCE4E0; border-radius: 16px; background: #fff"><span class="pp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span style="flex: 1; min-width: 0"><span class="t" style="display: block; font-size: 15px">ordonnance-2026-11-12.pdf</span><span class="d">Rangé dans le coffre chiffré</span></span><button class="ib" aria-label="Retirer le document"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+
+    <h2 class="sec">Dossiers</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <span class="pill" style="background: #B9ECDD; color: #0A4A3D">Thyroïde<button class="ib" style="width: 40px; height: 40px" aria-label="Retirer du dossier Thyroïde"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span>
+      <button class="dash pill" style="padding: 0 14px; border-radius: 22px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ajouter à un dossier</button>
+    </div>
+  </div>
+  <div style="flex: 1; min-height: 24px"></div>
+  <div class="savebar">
+    <a class="savebtn" href="Consultation.dc.html">Enregistrer</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1820}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
