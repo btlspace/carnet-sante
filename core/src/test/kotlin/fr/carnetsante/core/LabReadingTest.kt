@@ -192,4 +192,17 @@ class LabReadingTest {
             assertEquals("<", r.comparator); assertEquals("0,5", r.value)
         }
     }
+
+    // Correctif de revue : une unité inconnue juste après la valeur n'est jamais remplacée par l'unité des références.
+    @Test fun anUnknownUnitAfterTheValueLeavesTheRowUnread() {
+        for (cells in listOf(arrayOf(0.08 to "Glycémie 90 mg/100mL 0,70 - 1,10 g/L"), arrayOf(0.08 to "Glycémie", 0.45 to "90", 0.58 to "mg/100mL", 0.72 to "0,70 - 1,10", 0.86 to "g/L"))) {
+            val read = one(*cells)
+            assertTrue(read.results.isEmpty(), cells.joinToString { it.second }); assertEquals(1, read.unread.size)
+        }
+        // Après la valeur, l'unité n'est cherchée plus loin qu'au-delà de vraies valeurs de référence.
+        val r = one(0.08 to "Glycémie 0,90 0,70 - 1,10 g/L").results.single()
+        assertEquals(listOf("0,90", "g/L", "0,70", "1,10"), listOf(r.value.value, r.value.unit, r.value.low, r.value.high)); assertFalse(r.evidence.doubt)
+        val junk = one(0.08 to "Glycémie 0,90 contrôle g/L").results.single()
+        assertEquals("", junk.value.unit); assertTrue(junk.evidence.doubt)
+    }
 }

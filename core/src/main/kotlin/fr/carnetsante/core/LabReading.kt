@@ -39,7 +39,6 @@ object LabReading {
     private val startsNumber = Regex("^[(<>≤≥]*\\d")
     private val comparators = setOf("<", ">", "<=", ">=", "≤", "≥")
     private val flags = setOf("*", "**", "(*)", "H", "L", "(H)", "(L)", "↑", "↓")
-    private val dateWord = Regex("\\(?\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?\\)?")
 
     /** Un nombre de référence, milliers séparés par une espace admis (« 1 000 », « 150 000 »). */
     private const val NUM = "(\\d{1,3}(?: \\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)(?![\\d/]|[.,]\\d)"
@@ -112,9 +111,12 @@ object LabReading {
         val value = valueAt(w, nameEnd) ?: return null
         var e = value.end
         while (e < w.size && w[e].text in flags) e++
-        // Unité : juste après la valeur, sinon plus loin (avant toute date) ; les références se lisent entre les deux.
+        // Unité : juste après la valeur, sinon juste après des valeurs de référence (« 0,95 0,70 - 1,10 g/L »). Un mot à
+        // allure d'unité inconnue juste après la valeur (« mg/100mL ») laisse la rangée non lue : l'unité des références
+        // n'est jamais prise à sa place.
         val adjacent = unitAt(w, e, analyte)
-        val unit = adjacent ?: (e until w.size).asSequence().takeWhile { !dateWord.matches(w[it].text) }.firstNotNullOfOrNull { unitAt(w, it, analyte) }
+        if (adjacent == null && unknownUnit.matches(w.getOrNull(e)?.text ?: "")) return null
+        val unit = adjacent ?: references(w.subList(e, w.size)).used.takeIf { it > 0 }?.let { unitAt(w, e + it, analyte) }
         val refsFrom = adjacent?.end ?: e
         val refs = w.subList(refsFrom, if (adjacent == null && unit != null) unit.start else w.size)
         val r = references(refs); val low = r.low; val high = r.high
@@ -202,6 +204,8 @@ object LabReading {
     /** Barre et traits verticaux que l'OCR confond (« G/L » lu « GIL », « UI/L » lu « UVL », « T/L » lu « TL »). */
     private val strokes = Regex("[/|il1v]")
     private val noUnit = Regex("[\\d,.()<>=]")
+    /** Un mot à allure d'unité : lettres, barre, puis lettres ou chiffres (« mg/100mL », « mmol/24h »). */
+    private val unknownUnit = Regex("[\\p{L}%][\\p{L}\\d%.^*²³]*/[\\p{L}\\d%.^*²³/]+")
 
     /**
      * L'unité qui commence au mot [at] (un ou deux mots : « mL/min/1,73 m² »), prise dans l'analyse puis dans les unités
