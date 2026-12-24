@@ -58,6 +58,7 @@ import fr.carnetsante.core.ReadRow
 import fr.carnetsante.ocr.PdfPages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import fr.carnetsante.core.Box as PageBox
 
@@ -87,17 +88,28 @@ private val WHOLE_PAGE = PageBox(0.0, 0.0, 1.0, 1.0)
  * thread from the PDF held in memory, or null when it has no box or cannot be cut. The page drawn for it is wiped and freed
  * by [PdfPages.crop]; the strip returned can be drawn on, so that [EvidenceSheet] wipes it once it is gone.
  */
-suspend fun pageCrop(bytes: ByteArray, evidence: Evidence): ImageBitmap? = withContext(Dispatchers.Default) {
-    val box = evidence.box ?: return@withContext null
-    try {
-        PdfPages(bytes).use { pages ->
-            val strip = pages.crop(evidence.page - 1, box, EXTRACT_MARGIN)
-            val owned = if (strip.isMutable) strip else try { strip.copy(Bitmap.Config.ARGB_8888, true) } finally { strip.recycle() }
-            owned?.asImageBitmap()
+suspend fun pageCrop(bytes: ByteArray, evidence: Evidence): ImageBitmap? {
+    val box = evidence.box ?: return null
+    // The strip cut, so that it is wiped and freed when the sheet closed while it was being rendered: the caller never gets it.
+    var made: Bitmap? = null
+    return try {
+        withContext(Dispatchers.Default) {
+            try {
+                PdfPages(bytes).use { pages ->
+                    val strip = pages.crop(evidence.page - 1, box, EXTRACT_MARGIN)
+                    val owned = if (strip.isMutable) strip else try { strip.copy(Bitmap.Config.ARGB_8888, true) } finally { strip.recycle() }
+                    made = owned
+                    ensureActive()
+                    owned?.asImageBitmap()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { null }
+            catch (e: OutOfMemoryError) { null }
         }
-    } catch (e: CancellationException) { throw e }
-    catch (e: Exception) { null }
-    catch (e: OutOfMemoryError) { null }
+    } catch (e: CancellationException) {
+        made?.takeIf { !it.isRecycled }?.let { if (it.isMutable) it.eraseColor(android.graphics.Color.WHITE); it.recycle() }
+        throw e
+    }
 }
 
 /** Where the box of an extract sits in the strip [pageCrop] cuts around it, as fractions of the strip. */
@@ -255,11 +267,13 @@ private val ScanGlyph: ImageVector by lazy {
 /**
  * The extract of a field (board ExtraitLu): its name and mark, what the app read, the strip of the page around it (the box
  * framed in amber or teal; the text quoted when there is no box), the page, « Voir la page entière », then for a doubt the
- * [field] to correct, « Corriger » ([onCorrect]) and « C'est juste » ([onConfirm]).
+ * [field] to correct, « Corriger » ([onCorrect]) and « C'est juste » ([onConfirm], while [confirmEnabled]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun EvidenceSheet(
     opened: ReadOpened, crop: suspend (Evidence) -> ImageBitmap?, onDismiss: () -> Unit, onCorrect: () -> Unit, onConfirm: () -> Unit,
+    // false once the value was changed in [field]: « C'est juste » only vouches for the value read.
+    confirmEnabled: Boolean = true,
     field: (@Composable () -> Unit)? = null,
 ) {
     val evidence = opened.evidence
@@ -292,7 +306,7 @@ private val ScanGlyph: ImageVector by lazy {
                 if (field != null) Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) { field() }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onCorrect, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Corriger") }
-                    Button(onClick = onConfirm, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                    Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                         Icon(Icons.Outlined.Check, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("C'est juste")
                     }
                 }

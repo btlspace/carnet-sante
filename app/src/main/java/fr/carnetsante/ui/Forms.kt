@@ -285,6 +285,9 @@ private fun practitionerLabel(c: Category) = when (c) {
     var askedSave by rememberDraft { mutableStateOf(false) }
     var confirmingSave by rememberDraft { mutableStateOf(false) }
     var resultRequest by remember { mutableStateOf<ResultFocusRequest?>(null) }
+    // The form's [LocalFormChanged], for the sheets of a document read, composed outside its dialog: a value corrected, a line
+    // added or a doubt lifted there makes the form ask before it is left, as any field does.
+    val formChanged = remember { arrayOf<() -> Unit>({}) }
     val scope = rememberCoroutineScope()
     val dateBringer = remember { BringIntoViewRequester() }
     val practitionerBringer = remember { BringIntoViewRequester() }
@@ -373,9 +376,11 @@ private fun practitionerLabel(c: Category) = when (c) {
         if (notificationsOff && switchedOn) onAllowNotifications()
     }
 
+    // Rule 61: what remains to check, above « Enregistrer ».
+    val pendingFooter: (@Composable () -> Unit)? = if (pending == null) null else { { ReadPending(pending) } }
     FullScreenDialog(if (numeric) { if (prior != null) "Modifier" else if (quick) "Nouvelle mesure" else "Nouvelle saisie" }
         else if (appointmentForm) "Rendez-vous" else if (appointment) { if (prior == null) "Nouveau rendez-vous" else "Modifier le rendez-vous" } else formTitle(category, prior == null),
-        onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save, footer = pending?.let { text -> @Composable { ReadPending(text) } }) {
+        onDismiss, confirmLabel = "Enregistrer", onConfirm = ::save, footer = pendingFooter) {
         // Rule 61 (boards SaisieBilanLu, SaisieOrdonnanceLue): the document read, what it was read as, what was read.
         if (read != null) ReadHeaderCard(read.sourceLine, ReadingForm.kindLine(read.proposal.kind), ReadingForm.summary(read.proposal, doubts.size), read.onChange)
         if (numeric) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -386,6 +391,7 @@ private fun practitionerLabel(c: Category) = when (c) {
         // Also an error of a field folded away (the date of a new allergy, under « Plus de détails »): the fold may be closed.
         if (error.isNotEmpty() && (errorAt.isEmpty() || (errorAt == "year" && category == Category.ALLERGY && prior == null))) Notice(error, error = true)
         val changed = LocalFormChanged.current
+        formChanged[0] = changed
         if (!document && !quick && numeric) ChoiceField("Mesure", measure, measures.filter { (it.type in setOf("Steps", "SleepSession", "ExerciseSession")) == (category == Category.ACTIVITY) }.map { it.type to it.label }) {
             measure = it; valueError = ""; if (title.isBlank() || measures.any { m -> m.label == title }) title = measures.single { m -> m.type == it }.label
         }
@@ -585,18 +591,24 @@ private fun practitionerLabel(c: Category) = when (c) {
     }
     if (read != null) {
         opened?.let { o ->
-            EvidenceSheet(o, read.crop, onDismiss = { opened = null }, onCorrect = { opened = null; reveal(o.field, o.index) },
-                onConfirm = { review = review.confirm(o.evidence); opened = null },
-                field = if (o.field != ReadField.RESULT) null else @Composable {
+            val valueField: (@Composable () -> Unit)? = if (o.field != ReadField.RESULT) null else {
+                {
                     val r = results.getOrNull(o.index)
                     if (r != null) ReadValueField(if (r.unit.isBlank()) "Valeur" else "Valeur · ${r.unit}", r.value,
-                        { v -> results = results.toMutableList().also { it[o.index] = r.copy(value = v) } }, doubt = resultMark(r) == ReadMark.DOUBT)
-                })
+                        { v -> formChanged[0](); results = results.toMutableList().also { it[o.index] = r.copy(value = v) } }, doubt = resultMark(r) == ReadMark.DOUBT)
+                }
+            }
+            // A value changed in the sheet is no longer the one read: « C'est juste » would vouch for what was not read.
+            val stillRead = o.field != ReadField.RESULT || results.getOrNull(o.index)?.let { resultMark(it) } != null
+            EvidenceSheet(o, read.crop, onDismiss = { opened = null }, onCorrect = { opened = null; reveal(o.field, o.index) },
+                onConfirm = { formChanged[0](); review = review.confirm(o.evidence); opened = null }, confirmEnabled = stillRead,
+                field = valueField)
         }
         if (unreadOpen) {
             val remaining = proposal?.unread?.withIndex()?.filter { it.index !in unreadAdded }.orEmpty()
             UnreadSheet(remaining.map { it.value }, onAdd = { position ->
                 val row = remaining[position]
+                formChanged[0]()
                 unreadAdded = unreadAdded + row.index
                 results = results + ReadingForm.unread(row.value)
                 resultRequest = ResultFocusRequest(results.size - 1, name = true)

@@ -58,6 +58,10 @@ class ReadFormTest {
         compose.onNodeWithText("À vérifier").assertDoesNotExist()
         compose.onNodeWithText("Il reste 1 champ à vérifier : Ferritine").assertDoesNotExist()
         compose.onNodeWithText("4 champs lus").assertIsDisplayed()
+        // Set back to the value read, it is in doubt again.
+        compose.onNodeWithTag("result-0-value").performScrollTo().performTextReplacement("318")
+        compose.onNodeWithText("À vérifier").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Il reste 1 champ à vérifier : Ferritine").assertIsDisplayed()
     }
 
     @Test fun itIsRightLiftsTheDoubtAndKeepsTheValue() {
