@@ -23,11 +23,11 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
 
 /**
  * The page « Profil », opened from the profile menu (touch the name at the top of the screen, then « Voir le profil »): who
- * the record is for (identity, its cards and papers, body metrics), its link to Health Connect and its removal. The app settings are not here:
- * they have their own page, opened from the same menu (maquette, rule 28).
+ * the record is for (identity, its cards and papers, body metrics) and its removal. The app settings are not here: they have their
+ * own page, opened from the same menu (maquette, rule 28), and Health Connect is in them (board Profil has no Health Connect row).
  */
 @Composable fun ProfileScreen(
-    ui: UiState, vm: CarnetViewModel, onHealthPermission: () -> Unit, onHealthSettings: () -> Unit, onEditProfile: (Profile) -> Unit, onBack: () -> Unit,
+    ui: UiState, vm: CarnetViewModel, onEditProfile: (Profile) -> Unit, onBack: () -> Unit,
 ) {
     var route by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by rememberDraft { mutableStateOf(false) }
@@ -36,7 +36,6 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
     val weight = remember(ui.snapshot, ui.selectedProfile) { HealthData.series(ui.snapshot, ui.selectedProfile, "Weight") }
     val height = remember(ui.snapshot, ui.selectedProfile) { HealthData.series(ui.snapshot, ui.selectedProfile, "Height") }
     when (val r = route) {
-        "health" -> { HealthConnectScreen(ui, vm, onHealthPermission, onHealthSettings, onBack = { route = null }); return }
         "Weight", "Height" -> {
             SeriesScreen(HealthData.label(r), if (r == "Weight") "kg" else "cm", if (r == "Weight") weight else height, ui, vm, onBack = { route = null },
                 icon = measureIcon(r), tone = measureTone(r), measureType = r)
@@ -105,20 +104,6 @@ private val animalSexLabels = mapOf("female" to "Femelle", "male" to "Mâle")
                         leading = { Icon(Icons.Outlined.Speed, null, tint = MaterialTheme.colorScheme.primary) },
                         trailing = bmi?.let { { ValueText(HealthData.number(it, 1)) } })
                 }
-            }
-
-            // Health Connect can never be linked to an animal.
-            if (!profile.animal) {
-                val sync = ui.snapshot.sync
-                val linked = sync.profileId == profile.id
-                SectionLabel("Applications de santé", Modifier.padding(top = 14.dp))
-                CarnetCard {
-                    ListRow(if (linked) "Associé à Health Connect" else "Non associé à Health Connect",
-                        supporting = if (linked) healthSummary(sync) else ui.snapshot.profiles.find { it.id == sync.profileId }?.let { "Health Connect échange avec ${it.name}" } ?: "Lire et écrire les mesures du téléphone",
-                        onClick = { route = "health" }, leading = { Icon(Icons.Outlined.MonitorHeart, null, tint = MaterialTheme.colorScheme.primary) })
-                }
-                Text("Un seul profil échange avec Health Connect.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp))
             }
 
             TextButton(onClick = { removing = true }, enabled = !ui.busy, modifier = Modifier.padding(top = 12.dp).heightIn(min = 48.dp)) {

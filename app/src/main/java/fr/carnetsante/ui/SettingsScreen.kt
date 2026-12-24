@@ -107,7 +107,6 @@ import androidx.compose.ui.semantics.semantics
                 ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer un fichier", "Remplace le contenu du coffre", enabled = !ui.busy) { onPick("restore") }
                 ActionItem(Icons.Outlined.FileOpen, "Importer d'un autre logiciel", "Fichier d'échange de santé (FHIR)", enabled = !ui.busy) { onPick("fhir") }
                 ActionItem(Icons.Outlined.VerifiedUser, "Vérifier le coffre", "Relit chaque note et chaque document", enabled = !ui.busy) { checking = true }
-                ActionItem(Icons.Outlined.IosShare, "Exporter", "Résumé de santé, carnet détaillé, FHIR, CSV ou ZIP", enabled = !ui.busy) { exportSkip = emptySet(); export = "" }
             }
 
             // Mockup board ReglagesPartage (rule 42): off by default, one row to the sharing pages.
@@ -218,7 +217,7 @@ import androidx.compose.ui.semantics.semantics
     if (recoveryKey) RecoveryKeyDialog(ui, vm, onSystemFlow, onDone = { recoveryKey = false })
 }
 
-/** The Health Connect page of Réglages (also opened from the profile page): the linked profile, the types read and written, the sync. */
+/** The Health Connect page of Réglages: the linked profile, the types read and written, the sync. */
 @Composable fun HealthConnectScreen(ui: UiState, vm: CarnetViewModel, onPermission: () -> Unit, onHealthSettings: () -> Unit, onBack: () -> Unit) {
     // B19: the boxes follow the saved choices only, so the end of a sync (tokens, last date, counts) does not undo what is being ticked.
     val saved = HealthChoices.choices(ui.snapshot.sync)

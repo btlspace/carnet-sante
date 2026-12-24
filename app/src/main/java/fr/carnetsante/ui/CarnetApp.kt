@@ -219,7 +219,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
         CompositionLocalProvider(LocalDirectoryNames provides names, LocalAdultSince provides adultSince, LocalAnimalProfile provides isAnimal(ui.snapshot, ui.selectedProfile), LocalShareNav provides shareNav, LocalFreshEntries provides fresh) { Box(Modifier.padding(padding).fillMaxSize()) {
             if (settingsPage) SettingsScreen(ui, vm, pick, onHealthPermission, onHealthSettings, onPrivacy, onAllowNotifications, onAllowExactAlarms, onBack = { settingsPage = false }, onSystemFlow = onSystemFlow, openShare = shareStart)
             else if (profilePage) key(ui.selectedProfile) {
-                ProfileScreen(ui, vm, onHealthPermission, onHealthSettings, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
+                ProfileScreen(ui, vm, onEditProfile = { editingProfile = it; profileForm = true }, onBack = { profilePage = false })
             } else if (profile == null) {
                 // Without a profile, the page still leads to the settings: restoring a backup, importing.
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {

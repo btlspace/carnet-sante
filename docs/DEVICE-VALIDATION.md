@@ -343,3 +343,8 @@ Maquette « Exporter », « Résumé de santé, options », « Résumé de sant�
 - [ ] Listes du Carnet (sauf Traitements), Sommeil et une mesure sans page dédiée : pas de « + » dans la barre, « Ajouter » flotte en bas à droite et s'efface pendant le défilement vers le bas.
 - [ ] Une consultation avec un PDF et deux liens : un seul bloc « Liens et documents · 3 », une seule action ; une ordonnance montre son médecin dans le bandeau.
 - [ ] Heures écrites « 8:00 » : Accueil, Traitements, widget des prises et notification d'un rappel de 8:00.
+
+## Écart 7 de la revue du 23 décembre
+
+- [ ] Page Profil d'une personne : plus de bloc « Applications de santé » ; Health Connect s'ouvre depuis Réglages › Health Connect.
+- [ ] Réglages › Copie complète en fichier : plus de ligne « Exporter » ; l'icône d'export de la barre du haut (Accueil, Carnet) ouvre toujours la page Exporter.
