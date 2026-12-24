@@ -13,6 +13,7 @@ import fr.carnetsante.quick.QuickAction
 import fr.carnetsante.quick.QuickStore
 import fr.carnetsante.share.ShareNextcloudClient
 import fr.carnetsante.share.ShareSafTree
+import fr.carnetsante.share.ShareSendGuard
 import fr.carnetsante.share.ShareSync
 import fr.carnetsante.core.ShareNews
 import fr.carnetsante.share.ShareWebDav
@@ -514,7 +515,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         commitRemoval()
         shareSync?.pause()
         // B26: a write of the last seconds leaves now, not 10 s later: Android may close the app in the background before then.
-        shareSync?.flush()
+        // Kept alive until it has left: otherwise Android freezes the app a few seconds later, in the middle of the send.
+        val sending = shareSync?.takeIf { ui.value.shares.isNotEmpty() }?.flush()
+        sending?.let { ShareSendGuard.hold(context, it) }
         val shown = ui.value.selectedProfile
         mutableUi.update { it.copy(shareFresh = it.shareFresh - shown) }
     }
@@ -687,6 +690,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         epoch++; mergeAfterTask = false; operation?.cancel(); unlocking?.cancel(); syncJob?.cancel(); syncJob = null; collector?.cancel(); prompt = null; mutableHealthRequest.value = null
         // B26: the schedule stops, but what was written and not sent yet leaves before the vault closes (below).
         val sender = shareRunner
+        val sharing = ui.value.shares.isNotEmpty()
         dropShares()
         // Rule 56: locking validates a deletion still waiting for « Annuler »; it is written before the vault closes.
         removalTimer?.cancel(); removalTimer = null
@@ -701,7 +705,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         // The document being added is still read by its write: [savePdf] wipes it once written.
         kept.wiped.forEach { if (it !== savingPdf) it.bytes.fill(0) }
         mutableUi.value = UiState(selectedProfile = ui.value.selectedProfile, formPdfs = kept.formPdfs, read = kept.read, pendingPdf = kept.pendingPdf)
-        viewModelScope.launch(NonCancellable) { sessionMutex.withLock {
+        // Kept alive until the vault is closed (the last sends included): the app is usually put away when it locks, and Android
+        // freezes it a few seconds later, in the middle of a send, with the keys still in memory.
+        val closing = viewModelScope.launch(NonCancellable) { sessionMutex.withLock {
             awaitRemovals()
             if (prior != null && waiting != null) try {
                 prior.update { Removal.apply(it, waiting.entryId, waiting.deletePublished) }
@@ -719,6 +725,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             prior?.close(); withContext(Dispatchers.IO) { File(context.cacheDir, "viewer").deleteRecursively(); File(context.cacheDir, "restore").deleteRecursively(); ExportFiles.sweep(ExportFiles.root(context), System.currentTimeMillis()) } } }
+        if (sharing) ShareSendGuard.hold(context, closing)
     }
     fun notice(text: String?) { mutableUi.update { it.copy(notice = text) } }
     /** [runTask], then true: for a save whose caller closes its form once the save has started. */
@@ -1939,7 +1946,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val runner = ShareRunner(VaultSharePort(repo), ::transportFor, changed = { if (repository === repo) markChanged() },
             received = { id, news -> if (repository === repo) shareReceived(id, news) })
         val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
-        val sync = ShareSync(scope, { repo.sharedProfiles() }, { runner.sync(it) }, repo.shareWrites)
+        val sync = ShareSync(scope, { repo.sharedProfiles() }, { runner.sync(it) }, repo.shareWrites,
+            unsent = { withContext(Dispatchers.IO) { runner.unsent() } })
         shareRunner = runner; shareSync = sync; shareScope = scope
         // B26: a send of the last lock may still have a request in flight on the same folder: the schedule starts once it has ended.
         val previous = lockSend
