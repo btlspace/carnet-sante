@@ -1,0 +1,36 @@
+# Source : Base de données publique des médicaments, https://base-donnees-publique.medicaments.gouv.fr, mise à jour du 0000-00-00
+Advil
+Aerius
+Amlodipine
+Amoxicilline
+Amoxicilline Biogaran
+Atorvastatine
+Augmentin
+Bisoprolol
+Dafalgan
+Daflon
+Doliprane
+Efferalgan
+Eliquis
+Forlax
+Gaviscon
+Ibuprofene
+Imodium
+Inexium
+Kardegic
+Lamaline
+Levothyrox
+Lexomil
+Metformine
+Mopral
+Nurofen
+Omeprazole
+Paracetamol
+Paracetamol Biogaran
+Seresta
+Smecta
+Spasfon
+Tahor
+Ventoline
+Xanax
+Zolpidem
