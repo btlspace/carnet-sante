@@ -50,10 +50,11 @@ class DocumentScanTest {
         val pdf = try { ScanPdf.build(listOf(Documents.jpeg(page, card = false))) } finally { page.recycle() }
         val image = PdfPages(pdf).use { it.render(0) }
         val engine = OnnxOcrEngine(context)
-        var checks = 0
-        assertThrows(Stopped::class.java) { PageReader.read(image, 1, engine, Ocr.dictionary(context)) { checks++; throw Stopped() } }
-        assertEquals(1, checks)
-        engine.close()
+        try {
+            var checks = 0
+            assertThrows(Stopped::class.java) { PageReader.read(image, 1, engine, Ocr.dictionary(context)) { checks++; throw Stopped() } }
+            assertEquals(1, checks)
+        } finally { engine.close() }
     }
 
     @Test fun aLargePhotoIsBroughtToTwoThousandPixels() {

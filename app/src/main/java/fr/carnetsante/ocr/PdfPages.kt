@@ -53,9 +53,9 @@ class PdfPages(bytes: ByteArray) : AutoCloseable {
             val top = ((box.top - extra) * page.height).roundToInt().coerceIn(0, page.height - 1)
             val bottom = ((box.bottom + extra) * page.height).roundToInt().coerceIn(top + 1, page.height)
             Bitmap.createBitmap(page, 0, top, page.width, bottom - top)
-        } catch (e: Throwable) { page.recycle(); throw e }
-        // The whole page asked for is the page itself.
-        if (strip !== page) page.recycle()
+        } catch (e: Throwable) { page.eraseColor(Color.WHITE); page.recycle(); throw e }
+        // The whole page asked for is the page itself; otherwise its pixels are wiped before it is freed, as in render.
+        if (strip !== page) { page.eraseColor(Color.WHITE); page.recycle() }
         return strip
     }
 

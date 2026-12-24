@@ -41,10 +41,14 @@ class OnnxOcrEngine(context: Context) : OcrEngine {
         return Recognized(steps, classes, data)
     }
 
+    /** Frees each session and the options, even when one of them fails to close; the first failure is thrown after. */
     override fun close() {
-        detection.close()
-        recognition.close()
-        options.close()
+        var failure: Throwable? = null
+        for (part in listOf<AutoCloseable>(detection, recognition, options)) {
+            try { part.close() } catch (e: Throwable) { val first = failure; if (first == null) failure = e else first.addSuppressed(e) }
+        }
+        val first = failure
+        if (first != null) throw first
     }
 
     /** The first output of [session] for [input], with its shape; input and output names are read from the session. */
