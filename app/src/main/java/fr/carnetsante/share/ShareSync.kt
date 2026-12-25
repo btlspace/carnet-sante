@@ -78,7 +78,10 @@ class ShareSync(
     private val written: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** One debounced job per profile, replaced by each new write (or by [flush]). */
     private val pending = ConcurrentHashMap<String, Job>()
-    /** The jobs of [pending] still waiting for their [debounce]: the only ones a new write or [flush] cancels. */
+    /**
+     * The jobs of [pending] not syncing yet (waiting for their [debounce], or for the run in progress): the only ones a new write
+     * or [flush] cancels, so that slow runs do not pile up one sync per write.
+     */
     private val delaying: MutableSet<Job> = ConcurrentHashMap.newKeySet()
     /** Set by [start]: [flush] reads the vault's unsent ops only from then on. */
     @Volatile private var started = false
@@ -107,8 +110,9 @@ class ShareSync(
                 cancelWaiting(profileId)
                 val job = scope.launch(start = CoroutineStart.LAZY) {
                     delay(debounce)
-                    delaying -= coroutineContext.job
-                    syncOne(profileId)
+                    // Still replaceable while it waits for a run in progress: it leaves [delaying] once it holds the lock.
+                    val self = coroutineContext.job
+                    syncOne(profileId) { delaying -= self }
                 }
                 delaying += job
                 job.invokeOnCompletion { delaying -= job }
@@ -120,8 +124,8 @@ class ShareSync(
     }
 
     /**
-     * Drops the job of [profileId] still waiting for its [debounce]; one already syncing is left to end (cancelled, its status and
-     * its retry would be lost, and the same sync would run twice).
+     * Drops the job of [profileId] still waiting for its [debounce] or for the lock; one already syncing is left to end (cancelled,
+     * its status and its retry would be lost, and the same sync would run twice).
      */
     private fun cancelWaiting(profileId: String) {
         val job = pending.remove(profileId) ?: return
@@ -212,7 +216,8 @@ class ShareSync(
         return ids
     }
 
-    private suspend fun syncOne(profileId: String): ShareStatus = lock.withLock {
+    private suspend fun syncOne(profileId: String, locked: () -> Unit = {}): ShareStatus = lock.withLock {
+        locked()
         mutableRunning.value = profileId
         // Every sync sends all that is pending: a write made from now on marks the profile again.
         val wasWritten = written.remove(profileId)

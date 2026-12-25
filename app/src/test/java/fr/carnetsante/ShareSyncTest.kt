@@ -286,4 +286,29 @@ class ShareSyncTest {
         assertEquals(3, count("o"))
         scope.cancel()
     }
+
+    @Test fun writesDuringASlowRunDoNotPileUp() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(Job(coroutineContext[Job]) + dispatcher)
+        val sync = ShareSync(scope, { listOf("a") }, { id ->
+            runs += testScheduler.currentTime to id
+            kotlinx.coroutines.delay(60.seconds)   // a slow store
+            ShareStatus(lastSync = 1)
+        }, writes, io = dispatcher, now = { testScheduler.currentTime })
+        sync.start()
+        runCurrent()
+        runs.clear()
+        // The start run holds the lock until 60 s; three writes 11 s apart each wait for it past their debounce.
+        repeat(3) {
+            writes.emit("a")
+            runCurrent()
+            advanceTimeBy(11.seconds)
+            runCurrent()
+        }
+        advanceTimeBy(3.minutes)
+        runCurrent()
+        // Only the last waiting send runs (it sends every pending op), not one per write.
+        assertEquals(listOf(60_000L), runs.map { it.first })
+        scope.cancel()
+    }
 }
