@@ -248,4 +248,10 @@ class AdvancedReadingTest {
         assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", consigne = "")))
         assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le matin et le soir si nécessaire", duree = "", consigne = "")))
     }
+
+    @Test fun aWrittenDurationIsNeverDropped() {
+        assertNull(AdvancedReading.accept(paracetamol, answer(duree = "")))
+        val every = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp tous les 2 jours si douleurs"))
+        assertNotNull(AdvancedReading.accept(every, answer(dose = "1 cp", frequence = "tous les 2 jours si douleurs", duree = "", consigne = "")))
+    }
 }

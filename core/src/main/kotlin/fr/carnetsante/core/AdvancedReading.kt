@@ -67,6 +67,12 @@ object AdvancedReading {
     /** Formes de prise, comme [tokens] les écrit : un nombre suivi de l'une d'elles est une quantité par prise. */
     private val forms = setOf("comprime", "gelule", "sachet", "goutte", "bouffee", "ampoule", "suppositoire", "cuillere", "pulverisation",
         "injection", "application", "capsule", "dose", "pastille", "ovule", "patch").map(::singular).toSet()
+    /**
+     * Une durée de traitement écrite (« pendant 5 jours », « QSP 3 mois », « x 28 j », « , 10 jours ») : la case durée ne peut
+     * pas rester vide, sinon le traitement n'aurait plus de fin. Pas un rythme (« tous les 2 jours », « 1 jour sur 2 ») ni un
+     * délai (« dans 3 mois »). Cherché sur la clé, limites effacées.
+     */
+    private val writtenDuration = Regex("(?<!tous les |toutes les |dans |par |tou )(?<![a-z])\\d+ ?(?:jours?|j|semaines?|sem|mois)(?![a-z])(?! sur)")
     /** « un jour sur deux », « 1 j sur 2 ». */
     private val everyOther = Regex("(?:jours?|j) sur ")
     /** Abréviations d'ordonnance et le mot qu'elles abrègent, en clés sans pluriel. */
@@ -165,6 +171,7 @@ object AdvancedReading {
         val inFields = words(posology.joinToString(" ")).map(::singular).toSet()
         if (words(quote).map(::singular).any { it in rhythm && it !in inFields }) return null
         if (everyOther.containsMatchIn(Vocabulary.key(quote)) && !everyOther.containsMatchIn(Vocabulary.key(posology.joinToString(" ")))) return null
+        if (duration.isEmpty() && writtenDuration.containsMatchIn(Vocabulary.key(PosologyReading.withoutLimits(quote)))) return null
         // Les limites sont effacées : « maximum 8 cp par jour » ne justifie pas une dose de « 8 cp ».
         val quoteTokens = tokens(PosologyReading.withoutLimits(quote), dropStrength = true)
         if (!rangesKept(posology, quote)) return null
