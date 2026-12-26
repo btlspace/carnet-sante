@@ -62,6 +62,9 @@ class ModelDownloader(
 
     private fun done() = if (part.exists()) part.length() else 0L
 
+    /** Les octets déjà téléchargés : ils comptent dans la place nécessaire, comme dans [start]. */
+    fun partBytes(): Long = done()
+
     /** Lance le téléchargement (ou le reprend). [wifiOnly] : il attend le Wi-Fi. */
     fun start(wifiOnly: Boolean) = synchronized(lock) {
         this.wifiOnly = wifiOnly

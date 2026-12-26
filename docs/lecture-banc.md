@@ -218,11 +218,11 @@ Lignes : 51, dont 10 à paliers (à ne pas compléter) ; 41 lignes jugées.
 | Mesure | Valeur |
 | --- | --- |
 | Posologies justes, règles seules | 20 sur 41 (48,8 %) |
-| Posologies justes, avec la lecture avancée | 31 sur 41 (75,6 %) |
-| Gain | 26,8 points (seuil ≥ 15) |
-| Lignes envoyées au modèle | 20 |
-| Réponses jetées par les garde-fous | 9 |
-| Réponses acceptées | 11, dont 0 fausses (0,0 %, seuil ≤ 10 %) |
+| Posologies justes, avec la lecture avancée | 28 sur 41 (68,3 %) |
+| Gain | 19,5 points (seuil ≥ 15) |
+| Lignes envoyées au modèle | 19 |
+| Réponses jetées par les garde-fous | 11 |
+| Réponses acceptées | 8, dont 0 fausses (0,0 %, seuil ≤ 10 %) |
 | Lignes à paliers complétées | 0 (doit valoir 0) |
 | Secondes par ligne (ordinateur, 4 cœurs) | 6,9 |
 
@@ -249,3 +249,12 @@ complétée, au plus 10 % de réponses acceptées fausses : **tous atteints**.
 Limites : 41 lignes jugées, écrites et jugées par l'agent qui a codé le plan ; les secondes sont
 celles d'un processeur d'ordinateur, la mesure qui compte (moins de 30 secondes par ordonnance) se
 fait sur le Galaxy S24+.
+
+**Garde-fous ajoutés après relecture** (les réponses du modèle n'ont pas changé) : chaque nombre doit
+se lire dans le texte avec son mot, en chiffres ou en lettres ; les renouvellements se lisent après
+« renouveler » ; une ligne qui interdit ou arrête une prise (« ne pas prendre », « arrêter ») n'est
+pas envoyée ; une condition du texte (« si douleurs ») doit rester dans la dose, la fréquence ou la
+durée, que le traitement reprend, et pas seulement dans la consigne. La mesure est passée de
+26,8 à 19,5 points : trois bonnes réponses sont désormais jetées. Elles laissaient la condition
+dans la consigne, ou venaient de la ligne « ne pas arrêter brutalement », que les règles tiennent
+aussi pour un arrêt.

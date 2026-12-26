@@ -91,6 +91,18 @@ object PosologyReading {
     /** « ne pas renouveler » parle du renouvellement, pas de la prise. */
     private val noRenewal = Regex("\\bne pas renouveler\\b")
 
+    private fun fold(text: String) = text.replace(Regex("\\s+"), " ").trim().map { c -> Vocabulary.key(c.toString()).singleOrNull() ?: c.lowercaseChar() }.joinToString("")
+
+    /** Le texte interdit ou arrête une prise (« ne pas prendre », « arrêter ») ; une limite (« ne pas dépasser ») n'en est pas une. */
+    internal fun forbids(text: String): Boolean {
+        val folded = fold(text)
+        val search = StringBuilder(folded).also { s -> limits.forEach { r -> r.findAll(folded).forEach { m -> m.range.forEach { s[it] = '\u0001' } } } }
+        return stop.containsMatchIn(Vocabulary.key(search.toString()).replace(noRenewal, " "))
+    }
+
+    /** Le texte porte une condition de prise (« si douleurs », « au besoin », « en cas de fièvre »). */
+    internal fun conditional(text: String): Boolean = leftoverCondition.containsMatchIn(fold(text))
+
     private val paces: List<Pair<Regex, (MatchResult) -> String>> = listOf<Pair<String, (MatchResult) -> String>>(
         "(?:2 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin\\s*(?:,|et)?\\s*(?:le )?soir" to { _ -> "Matin et soir" },
         "(?:3 ?(?:fois|x) ?(?:par|/) ?(?:jour|j)\\s*,?\\s*)?(?:le )?matin\\s*,?\\s*(?:et )?(?:le )?midi\\s*,?\\s*(?:et )?(?:le )?soir" to { _ -> "3 fois par jour" },

@@ -36,12 +36,16 @@ object AdvancedReading {
     /** Posologie à paliers : une ligne de formulaire ne peut pas la porter, elle reste « à compléter ». */
     private val steps = Regex("(?:^| )(?:puis|ensuite|paliers?)(?: |$)")
 
-    /** Indices des lignes d'ordonnance à envoyer : posologie incomplète, texte lu présent, pas de palier ; [MAX_LINES] au plus. */
+    /**
+     * Indices des lignes d'ordonnance à envoyer : posologie incomplète, texte lu présent, pas de palier, ni interdiction ni arrêt
+     * (« ne pas prendre le soir » ne doit jamais devenir un schéma de prise) ; [MAX_LINES] au plus.
+     */
     fun candidates(proposal: DocumentProposal): List<Int> =
         if (proposal.kind != ReadKind.PRESCRIPTION) emptyList()
         else proposal.lines.indices.filter { i ->
             val line = proposal.lines[i]
-            ReadingForm.incomplete(line.value) && line.evidence.quote.isNotBlank() && !steps.containsMatchIn(Vocabulary.key(line.evidence.quote))
+            ReadingForm.incomplete(line.value) && line.evidence.quote.isNotBlank() && !steps.containsMatchIn(Vocabulary.key(line.evidence.quote)) &&
+                !PosologyReading.forbids(line.evidence.quote)
         }.take(MAX_LINES)
 
     private val json = Json { isLenient = false }
@@ -68,12 +72,12 @@ object AdvancedReading {
     /** Les mots du texte lu, développements des abréviations compris. */
     private fun vocabulary(quote: String): Set<String> = words(quote).flatMap { w -> listOfNotNull(singular(w), expansions[w]?.let(::singular)) }.toSet()
 
-    /** Chaque mot de trois lettres ou plus de [field] se retrouve dans le texte lu. */
+    /** Chaque mot de trois lettres ou plus de [field] se retrouve dans le texte lu (les nombres en lettres sont vus par [numbersBacked]). */
     private fun wordsBacked(field: String, known: Set<String>) =
-        words(field).filter { it.length >= 3 && it.any(Char::isLetter) }.all { singular(it) in known }
+        words(field).filter { it.length >= 3 && it.any(Char::isLetter) && it !in numberWords }.all { singular(it) in known }
 
     /**
-     * Le texte en jetons : nombres (décimale et fraction comprises, « 0,5 », « 1/2 »), mots sans accents ni pluriel, abréviations
+     * Le texte en jetons : nombres (décimale et fraction comprises, « 0,5 », « 1/2 » ; en lettres, « un » donne « 1 »), mots sans accents ni pluriel, abréviations
      * développées. Dans le texte lu, un dosage (« 1 g », « 75 µg », « 0,05 % ») est retiré : son nombre n'est pas une dose.
      */
     private val token = Regex("\\d+(?:[.,]\\d+)?(?:/\\d+)?|[a-z]+|%")
@@ -84,7 +88,7 @@ object AdvancedReading {
         val out = mutableListOf<String>()
         var i = 0
         while (i < raw.size) {
-            val t = raw[i]
+            val t = raw[i].let { numberWords[it]?.toString() ?: it }
             if (t[0].isDigit()) {
                 if (dropStrength && raw.getOrNull(i + 1) in strengthWords) { i += 2; continue }
                 out += t.replace(',', '.')
@@ -130,6 +134,10 @@ object AdvancedReading {
         if ((posology + instructions).any { it.length > MAX_FIELD }) return null
         if (strengthUnit.containsMatchIn(dose)) return null
         if (limitInFrequency.containsMatchIn(Vocabulary.key(frequency)) || limitInDuration.containsMatchIn(Vocabulary.key(duration))) return null
+        if (PosologyReading.forbids(quote)) return null
+        // Une condition (« si douleurs ») doit rester dans les cases que le traitement reprend, pas seulement dans la consigne :
+        // sinon la prise au besoin deviendrait un schéma régulier.
+        if (PosologyReading.conditional(quote) && !PosologyReading.conditional(posology.joinToString(" "))) return null
         val quoteTokens = tokens(quote, dropStrength = true)
         if (!posology.all { numbersBacked(it, quoteTokens) }) return null
         val known = vocabulary(quote)

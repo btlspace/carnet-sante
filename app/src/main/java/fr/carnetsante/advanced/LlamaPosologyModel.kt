@@ -29,7 +29,10 @@ class LlamaPosologyModel(file: File) : PosologyModel {
                 )
                 LlamaBridge.initGenerateModel(file.absolutePath)
             }
-        } catch (e: Exception) { false } catch (e: LinkageError) { false }
+        } catch (e: Exception) { false } catch (e: LinkageError) { false } catch (e: Throwable) {
+            // OutOfMemoryError et autres : la place est rendue avant de laisser passer l'erreur, sinon plus aucune analyse.
+            release(); throw e
+        }
         if (!loaded) {
             release()
             throw IllegalStateException(FAILED)

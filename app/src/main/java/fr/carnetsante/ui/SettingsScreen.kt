@@ -374,8 +374,9 @@ import androidx.compose.ui.semantics.semantics
     val wifiOnly by vm.advancedSettings.wifiOnly.collectAsStateWithLifecycle()
     val analyse by vm.advancedSettings.analyse.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
-    // The space free, read again when the state changes (a download ended, a model deleted).
-    val free = remember(state::class) { context.noBackupFilesDir.usableSpace }
+    // The space free, read again when the state changes (a download ended, a model deleted). A kept partial file counts as
+    // free: resuming needs only the rest, as ModelDownloader.start checks.
+    val free = remember(state::class) { context.noBackupFilesDir.usableSpace + downloader.partBytes() }
     val actions = remember(vm) {
         AdvancedActions(start = vm::startAdvancedDownload, setWifiOnly = vm::setAdvancedWifiOnly, pause = vm::pauseAdvancedDownload,
             resume = vm::startAdvancedDownload, cancel = vm::cancelAdvancedDownload, setAnalyse = vm.advancedSettings::setAnalyse, delete = vm::deleteAdvancedModel)

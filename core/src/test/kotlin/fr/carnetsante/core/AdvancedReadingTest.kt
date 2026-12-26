@@ -19,7 +19,7 @@ class AdvancedReadingTest {
     )
     private val proposal = DocumentProposal(ReadKind.PRESCRIPTION, lines = listOf(complete, paracetamol, steps))
 
-    private val good = """{"dose":"1 comprimé","frequence":"toutes les 6 heures","duree":"5 jours","renouvellements":0,"consigne":"si douleurs"}"""
+    private val good = """{"dose":"1 comprimé","frequence":"toutes les 6 heures si douleurs","duree":"5 jours","renouvellements":0,"consigne":""}"""
 
     /** Rend les réponses données, dans l'ordre, et compte les appels. */
     private class FakeModel(vararg val answers: String) : PosologyModel {
@@ -32,7 +32,7 @@ class AdvancedReadingTest {
         override fun close() {}
     }
 
-    private fun answer(dose: String = "1 comprimé", frequence: String = "toutes les 6 heures", duree: String = "5 jours", renouvellements: Int = 0, consigne: String = "si douleurs") =
+    private fun answer(dose: String = "1 comprimé", frequence: String = "toutes les 6 heures si douleurs", duree: String = "5 jours", renouvellements: Int = 0, consigne: String = "") =
         """{"dose":"$dose","frequence":"$frequence","duree":"$duree","renouvellements":$renouvellements,"consigne":"$consigne"}"""
 
     @Test fun onlyIncompleteLinesWithoutStepsAreSent() {
@@ -46,7 +46,7 @@ class AdvancedReadingTest {
 
     @Test fun anAnswerBackedByTheTextIsAcceptedAndToCheck() {
         val line = assertNotNull(AdvancedReading.accept(paracetamol, good))
-        assertEquals(PrescriptionLine("Paracétamol 1 g", "1 comprimé", "toutes les 6 heures", "5 jours", 0, "si douleurs"), line.value)
+        assertEquals(PrescriptionLine("Paracétamol 1 g", "1 comprimé", "toutes les 6 heures si douleurs", "5 jours", 0, ""), line.value)
         assertTrue(line.evidence.doubt)
         assertEquals(paracetamol.evidence.copy(doubt = true), line.evidence)
     }
@@ -187,5 +187,25 @@ class AdvancedReadingTest {
     @Test fun theInstructionAndSchemaAreTheFixedOnes() {
         assertTrue(AdvancedReading.system.startsWith("Tu lis une ligne d'ordonnance française"))
         listOf("dose", "frequence", "duree", "renouvellements", "consigne").forEach { assertTrue("\"$it\"" in AdvancedReading.schema) }
+    }
+
+    @Test fun aStopOrProhibitionIsNeverSent() {
+        val no = Proposed(PrescriptionLine("Fictivine 10 mg", instructions = "ne pas prendre 1 cp le soir"), ev("Fictivine 10 mg : ne pas prendre 1 cp le soir"))
+        val stop = Proposed(PrescriptionLine("Fictivine 10 mg", instructions = "arrêter 1 cp le soir"), ev("Fictivine 10 mg : arrêter 1 cp le soir"))
+        // Une limite n'est pas une interdiction : la ligne part.
+        val limit = Proposed(PrescriptionLine("Paracétamol 500 mg", instructions = "2 cp x3/j, ne pas dépasser 6 cp"), ev("Paracétamol 500 mg : 2 cp x3/j, ne pas dépasser 6 cp"))
+        assertEquals(listOf(2), AdvancedReading.candidates(DocumentProposal(ReadKind.PRESCRIPTION, lines = listOf(no, stop, limit))))
+        assertNull(AdvancedReading.accept(no, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "")))
+    }
+
+    @Test fun aConditionLeftOnlyInTheInstructionIsRejected() {
+        assertNull(AdvancedReading.accept(paracetamol, answer(frequence = "toutes les 6 heures", consigne = "si douleurs")))
+        assertNotNull(AdvancedReading.accept(paracetamol, answer(frequence = "toutes les 6 heures si douleurs", consigne = "")))
+    }
+
+    @Test fun aQuantityWrittenInLettersIsChecked() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 2 cp le soir"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "un cp", frequence = "le soir", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "deux comprimés", frequence = "le soir", duree = "", consigne = "")))
     }
 }
