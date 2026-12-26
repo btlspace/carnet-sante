@@ -100,6 +100,13 @@ object PosologyReading {
         return stop.containsMatchIn(Vocabulary.key(search.toString()).replace(noRenewal, " "))
     }
 
+    /** Le texte replié (minuscules, sans accents), ses limites (« maximum 8 cp par jour », « ne pas dépasser 6 ») effacées. */
+    internal fun withoutLimits(text: String): String {
+        val folded = fold(text)
+        val search = StringBuilder(folded).also { s -> limits.forEach { r -> r.findAll(folded).forEach { m -> m.range.forEach { s[it] = ' ' } } } }
+        return search.toString()
+    }
+
     /** Le texte porte une condition de prise (« si douleurs », « au besoin », « en cas de fièvre »). */
     internal fun conditional(text: String): Boolean = leftoverCondition.containsMatchIn(fold(text))
 

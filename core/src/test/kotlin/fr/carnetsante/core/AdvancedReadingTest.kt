@@ -216,4 +216,23 @@ class AdvancedReadingTest {
         val other = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp un jour sur deux"))
         assertNull(AdvancedReading.accept(other, answer(dose = "1 cp", frequence = "un jour", duree = "", consigne = "")))
     }
+
+    @Test fun aLimitDoesNotBackADose() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 2 cp toutes les 6 heures si nécessaire, maximum 8 cp par jour"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "8 cp", frequence = "toutes les 6 heures si nécessaire", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "2 cp", frequence = "toutes les 6 heures si nécessaire", duree = "", consigne = "")))
+    }
+
+    @Test fun aUnicodeFractionIsANumber() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 2 cp le soir si nécessaire"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "½ cp", frequence = "le soir si nécessaire", duree = "", consigne = "")))
+        val half = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : ½ cp le soir"))
+        assertNotNull(AdvancedReading.accept(half, answer(dose = "1/2 cp", frequence = "le soir", duree = "", consigne = "")))
+    }
+
+    @Test fun aRangeStaysWhole() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 à 2 cp le soir"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "2 cp", frequence = "le soir", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "1 à 2 cp", frequence = "le soir", duree = "", consigne = "")))
+    }
 }

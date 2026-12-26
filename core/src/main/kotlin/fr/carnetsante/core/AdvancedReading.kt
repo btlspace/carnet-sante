@@ -86,9 +86,21 @@ object AdvancedReading {
      * développées. Dans le texte lu, un dosage (« 1 g », « 75 µg », « 0,05 % ») est retiré : son nombre n'est pas une dose.
      */
     private val token = Regex("\\d+(?:[.,]\\d+)?(?:/\\d+)?|[a-z]+|%")
+    /** Fractions d'un seul caractère, écrites comme le reste (« ½ » donne « 1/2 ») pour passer le contrôle des nombres. */
+    private val fractions = mapOf("½" to "1/2", "¼" to "1/4", "¾" to "3/4", "⅓" to "1/3", "⅔" to "2/3")
+    /** Une fourchette (« 1 à 2 », « 1-2 », « 2 ou 3 ») : elle reste entière dans le champ, jamais réduite à une borne. */
+    private val rangePattern = Regex("(\\d+(?:[.,]\\d+)?)\\s*(?:-|–|(?<![a-z])(?:a|ou)(?![a-z]))\\s*(\\d+(?:[.,]\\d+)?)")
+    private fun ranges(text: String) = rangePattern.findAll(Vocabulary.key(text.replace("–", "-"))).map { it.groupValues[1] to it.groupValues[2] }.toSet()
+    /** Chaque fourchette du texte se retrouve entière dans une case, ou aucune case ne porte l'une de ses bornes. */
+    private fun rangesKept(fields: List<String>, quote: String): Boolean {
+        val inFields = fields.flatMap(::ranges).toSet()
+        val numbers = fields.flatMap { tokens(it, dropStrength = false) }.filter(::isNumber).toSet()
+        return ranges(quote).all { it in inFields || (it.first !in numbers && it.second !in numbers) }
+    }
     private val strengthWords = setOf("mg", "g", "ug", "mcg", "ui", "%")
     private fun tokens(text: String, dropStrength: Boolean): List<String> {
-        val folded = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        val plain = fractions.entries.fold(text) { t, (glyph, written) -> t.replace(glyph, " $written ") }
+        val folded = java.text.Normalizer.normalize(plain.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         val raw = token.findAll(folded).map { it.value }.toList()
         val out = mutableListOf<String>()
         var i = 0
@@ -148,7 +160,9 @@ object AdvancedReading {
         val inFields = words(posology.joinToString(" ")).map(::singular).toSet()
         if (words(quote).map(::singular).any { it in rhythm && it !in inFields }) return null
         if (everyOther.containsMatchIn(Vocabulary.key(quote)) && !everyOther.containsMatchIn(Vocabulary.key(posology.joinToString(" ")))) return null
-        val quoteTokens = tokens(quote, dropStrength = true)
+        // Les limites sont effacées : « maximum 8 cp par jour » ne justifie pas une dose de « 8 cp ».
+        val quoteTokens = tokens(PosologyReading.withoutLimits(quote), dropStrength = true)
+        if (!rangesKept(posology, quote)) return null
         if (!posology.all { numbersBacked(it, quoteTokens) }) return null
         val known = vocabulary(quote)
         if (!posology.all { wordsBacked(it, known) }) return null
