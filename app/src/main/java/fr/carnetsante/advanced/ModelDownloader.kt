@@ -1,0 +1,192 @@
+package fr.carnetsante.advanced
+
+import fr.carnetsante.core.AdvancedModel
+import fr.carnetsante.core.DownloadFailure
+import fr.carnetsante.core.DownloadState
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * Le téléchargement du modèle de la lecture avancée, sur accord seulement : rien ne part vers l'hébergeur tant que [start]
+ * n'est pas appelé. Un seul à la fois, dans la portée de l'application. Le fichier s'écrit dans `FILE.part`, reprend au
+ * même octet après une coupure (`Range`), puis n'est gardé que si sa taille et son empreinte sont celles attendues.
+ * La requête ne porte que les en-têtes d'OkHttp (et `Range`) : ni identifiant, ni en-tête propre à l'app ou au téléphone.
+ */
+class ModelDownloader(
+    private val dir: File,
+    private val client: OkHttpClient,
+    private val url: String = AdvancedModel.URL,
+    private val bytes: Long = AdvancedModel.BYTES,
+    private val sha256: String = AdvancedModel.SHA256,
+    private val onWifi: () -> Boolean,
+    private val free: () -> Long,
+    private val scope: CoroutineScope,
+    /** Vrai tant qu'un téléchargement est voulu (lancé, pas mis en pause ni fini) : il reprend à l'ouverture suivante de l'app. */
+    private val remember: (Boolean) -> Unit = {},
+) {
+    val file: File get() = File(dir, AdvancedModel.FILE)
+    private val part: File get() = File(dir, AdvancedModel.FILE + ".part")
+    private val lock = Any()
+    private var job: Job? = null
+    private var wifiOnly = true
+    private val mutableState = MutableStateFlow(initial())
+    val state: StateFlow<DownloadState> = mutableState.asStateFlow()
+
+    private fun initial(): DownloadState = when {
+        file.exists() -> DownloadState.Ready(day(file))
+        part.exists() -> DownloadState.Paused(part.length())
+        else -> DownloadState.Off
+    }
+
+    private fun day(f: File) = Instant.ofEpochMilli(f.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+
+    private fun done() = if (part.exists()) part.length() else 0L
+
+    /** Lance le téléchargement (ou le reprend). [wifiOnly] : il attend le Wi-Fi. */
+    fun start(wifiOnly: Boolean) = synchronized(lock) {
+        this.wifiOnly = wifiOnly
+        if (job?.isActive == true || mutableState.value is DownloadState.Ready) return@synchronized
+        if (free() + done() < bytes + bytes / 4) {
+            mutableState.value = DownloadState.Failed(DownloadFailure.SPACE); remember(false); return@synchronized
+        }
+        remember(true)
+        if (wifiOnly && !onWifi()) { mutableState.value = DownloadState.Waiting(done()); return@synchronized }
+        launch()
+    }
+
+    fun resume() = start(wifiOnly)
+
+    /** Arrête et garde le fichier partiel ; [resume] repart du même octet. */
+    fun pause() = synchronized(lock) {
+        if (mutableState.value is DownloadState.Ready) return@synchronized
+        job?.cancel(); job = null
+        remember(false)
+        mutableState.value = DownloadState.Paused(done())
+    }
+
+    /** Arrête et supprime le fichier partiel. */
+    fun cancel() = synchronized(lock) {
+        if (mutableState.value is DownloadState.Ready) return@synchronized
+        stopAndForget()
+    }
+
+    /** Supprime le modèle (ou le partiel) : la lecture avancée redevient à télécharger. */
+    fun delete() = synchronized(lock) { stopAndForget(); file.delete() }
+
+    private fun stopAndForget() {
+        job?.cancel(); job = null
+        remember(false)
+        mutableState.value = DownloadState.Off
+        // Un travail arrêté qui écrirait encore un morceau l'écrit dans le fichier effacé, jamais dans un nouveau partiel.
+        part.delete()
+    }
+
+    /** Le réseau a changé : en Wi-Fi uniquement, l'attente du Wi-Fi reprend, et une perte du Wi-Fi met en attente. */
+    fun networkChanged() = synchronized(lock) {
+        val current = mutableState.value
+        when {
+            current is DownloadState.Waiting && (!wifiOnly || onWifi()) -> launch()
+            current is DownloadState.Running && wifiOnly && !onWifi() -> {
+                job?.cancel(); job = null
+                mutableState.value = DownloadState.Waiting(done())
+            }
+        }
+    }
+
+    private fun launch() {
+        mutableState.value = DownloadState.Running(done(), 0)
+        val started = scope.launch(Dispatchers.IO) { run() }
+        job = started
+    }
+
+    /** Une passe du téléchargement ; l'état d'arrivée est écrit seulement si ce travail est encore le travail courant. */
+    private suspend fun run() {
+        val me = kotlinx.coroutines.currentCoroutineContext()[Job]
+        fun end(state: DownloadState, wanted: Boolean = false) {
+            synchronized(lock) {
+                if (job !== me) return
+                job = null; mutableState.value = state; remember(wanted)
+            }
+        }
+        try {
+            dir.mkdirs()
+            val from = done()
+            if (from > bytes) { part.delete(); end(DownloadState.Failed(DownloadFailure.HASH)); return }
+            if (from < bytes) {
+                val request = Request.Builder().url(url).apply { if (from > 0) header("Range", "bytes=$from-") }.build()
+                client.newCall(request).execute().use { response ->
+                    val append = when {
+                        response.code == 206 && from > 0 -> true
+                        response.code == 200 -> false
+                        response.code == 416 && from > 0 -> null
+                        else -> { end(DownloadState.Failed(DownloadFailure.NETWORK)); return }
+                    }
+                    if (append != null) {
+                        val body = response.body
+                        var written = if (append) from else 0L
+                        var mark = System.nanoTime(); var markBytes = written; var rate = 0L
+                        FileOutputStream(part, append).use { out ->
+                            body.byteStream().use { input ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    if (written + n > bytes) { out.close(); part.delete(); end(DownloadState.Failed(DownloadFailure.HASH)); return }
+                                    out.write(buffer, 0, n); written += n
+                                    val now = System.nanoTime()
+                                    if (now - mark >= 500_000_000L) {
+                                        rate = (written - markBytes) * 1_000_000_000L / (now - mark)
+                                        mark = now; markBytes = written
+                                        synchronized(lock) { if (job === me) mutableState.value = DownloadState.Running(written, rate) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (part.length() != bytes) { end(DownloadState.Failed(DownloadFailure.NETWORK)); return }
+            if (!hash(part).equals(sha256, ignoreCase = true)) { part.delete(); end(DownloadState.Failed(DownloadFailure.HASH)); return }
+            synchronized(lock) {
+                if (job !== me) return
+                if (!part.renameTo(file)) { job = null; mutableState.value = DownloadState.Failed(DownloadFailure.NETWORK); remember(false); return }
+                job = null; mutableState.value = DownloadState.Ready(day(file)); remember(false)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            // Réseau coupé, appli fermée : le partiel reste, la reprise repart de son dernier octet.
+            end(DownloadState.Failed(DownloadFailure.NETWORK))
+        }
+    }
+
+    private suspend fun hash(f: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}

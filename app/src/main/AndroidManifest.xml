@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Profile sharing only: reaches the storage the user chose; off until a profile is shared. -->
+    <!-- Profile sharing: reaches the storage the user chose; off until a profile is shared. And, only after its consent
+         screen, the one download of the « Lecture avancée » model from huggingface.co. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- « Lecture avancée »: only to wait for Wi-Fi before downloading its model (no dialog). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Scanning a health QR code (SMART Health Card); asked only when the scanner opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
