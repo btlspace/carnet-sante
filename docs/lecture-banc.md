@@ -256,8 +256,8 @@ se lire dans le texte avec son mot, en chiffres, en lettres ou en fraction (« �
 différentes (« 1 cp le matin et 2 cp le soir ») ne sont jamais fondues en une dose ; une limite du texte
 garde la consigne des règles ; les renouvellements se lisent après
 « renouveler » ; une ligne qui interdit ou arrête une prise (« ne pas prendre », « arrêter ») n'est
-pas envoyée ; une condition du texte (« si douleurs ») ou une exception de jours (« sauf le dimanche »,
-« un jour sur deux ») doit rester dans la dose, la fréquence ou la
+pas envoyée ; une condition du texte (« si douleurs ») une exception de jours (« sauf le dimanche »,
+« un jour sur deux ») ou un moment de prise (« matin », « soir », « coucher ») doit rester dans la dose, la fréquence ou la
 durée, que le traitement reprend, et pas seulement dans la consigne. La mesure est passée de
 26,8 à 19,5 points : trois bonnes réponses sont désormais jetées. Elles laissaient la condition
 dans la consigne, ou venaient de la ligne « ne pas arrêter brutalement », que les règles tiennent

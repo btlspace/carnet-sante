@@ -242,4 +242,10 @@ class AdvancedReadingTest {
         val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le matin et 2 cp le soir"))
         assertNull(AdvancedReading.accept(line, answer(dose = "2 cp", frequence = "le matin et le soir", duree = "", consigne = "")))
     }
+
+    @Test fun everyTimeOfDayIsKept() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le matin et le soir si nécessaire"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le matin et le soir si nécessaire", duree = "", consigne = "")))
+    }
 }

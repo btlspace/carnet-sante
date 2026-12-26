@@ -59,9 +59,11 @@ object AdvancedReading {
      */
     private val limitInFrequency = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|jusqu a|dans)(?: |$)")
     private val limitInDuration = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|dans)(?: |$)")
-    /** Mots qui restreignent les jours de prise : laissés à la seule consigne, ils changeraient le schéma de prise. */
+    /** Mots qui restreignent les jours ou les moments de prise : laissés à la seule consigne, ils changeraient le schéma de prise. */
     private val rhythm = setOf("sauf", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "alterne", "alternance",
-        "pair", "impair", "hebdomadaire", "quinzaine", "semaine")
+        "pair", "impair", "hebdomadaire", "quinzaine", "semaine",
+        // Les moments de prise : « le matin et le soir » ne devient pas « le soir ».
+        "matin", "midi", "soir", "coucher", "nuit", "reveil").map(::singular).toSet()
     /** Formes de prise, comme [tokens] les écrit : un nombre suivi de l'une d'elles est une quantité par prise. */
     private val forms = setOf("comprime", "gelule", "sachet", "goutte", "bouffee", "ampoule", "suppositoire", "cuillere", "pulverisation",
         "injection", "application", "capsule", "dose", "pastille", "ovule", "patch").map(::singular).toSet()
