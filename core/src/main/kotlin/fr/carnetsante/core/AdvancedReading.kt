@@ -55,11 +55,9 @@ object AdvancedReading {
      */
     private val limitInFrequency = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|jusqu a|dans)(?: |$)")
     private val limitInDuration = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|dans)(?: |$)")
-    private val number = Regex("\\d+(?:[.,]\\d+)?")
     /** Abréviations d'ordonnance et le mot qu'elles abrègent, en clés sans pluriel. */
     private val expansions = mapOf("cp" to "comprime", "cpr" to "comprime", "gel" to "gelule", "j" to "jour", "sem" to "semaine", "x" to "fois")
 
-    private fun numbers(text: String): Set<String> = number.findAll(text).map { it.value.replace(',', '.') }.toSet()
 
     /** Mots d'une clé, chiffres et lettres séparés (« 3x » donne « 3 » et « x »), sans « s » ni « x » de pluriel. */
     private fun words(text: String): List<String> =
@@ -74,7 +72,49 @@ object AdvancedReading {
     private fun wordsBacked(field: String, known: Set<String>) =
         words(field).filter { it.length >= 3 && it.any(Char::isLetter) }.all { singular(it) in known }
 
-    private fun numbersBacked(field: String, known: Set<String>) = numbers(field).all { it in known }
+    /**
+     * Le texte en jetons : nombres (décimale et fraction comprises, « 0,5 », « 1/2 »), mots sans accents ni pluriel, abréviations
+     * développées. Dans le texte lu, un dosage (« 1 g », « 75 µg », « 0,05 % ») est retiré : son nombre n'est pas une dose.
+     */
+    private val token = Regex("\\d+(?:[.,]\\d+)?(?:/\\d+)?|[a-z]+|%")
+    private val strengthWords = setOf("mg", "g", "ug", "mcg", "ui", "%")
+    private fun tokens(text: String, dropStrength: Boolean): List<String> {
+        val folded = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        val raw = token.findAll(folded).map { it.value }.toList()
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < raw.size) {
+            val t = raw[i]
+            if (t[0].isDigit()) {
+                if (dropStrength && raw.getOrNull(i + 1) in strengthWords) { i += 2; continue }
+                out += t.replace(',', '.')
+            } else if (t !in strengthWords || !dropStrength) out += expansions[t]?.let(::singular) ?: singular(t)
+            i++
+        }
+        return out
+    }
+    private fun isNumber(t: String) = t[0].isDigit()
+    /** « fois » tel que [tokens] l'écrit (sans son « s »). */
+    private val times = singular("fois")
+    /** Chaque nombre de [field] est dans le texte lu, suivi du même mot quand il en a un (« 2 comprimés », pas le « 2 » de « 1/2 cp »). */
+    private fun numbersBacked(field: String, quote: List<String>): Boolean {
+        val f = tokens(field, dropStrength = false)
+        // Le mot qui suit le nombre, ou celui qui le précède pour « fois » (« x 2 » se lit « 2 fois »).
+        val pairs = quote.indices.filter { isNumber(quote[it]) }.flatMap {
+            listOf(quote[it] to quote.getOrNull(it + 1)?.takeUnless(::isNumber), quote[it] to quote.getOrNull(it - 1)?.takeIf { w -> w == times })
+        }.toSet()
+        val alone = pairs.map { it.first }.toSet()
+        return f.indices.filter { isNumber(f[it]) }.all { i ->
+            val next = f.getOrNull(i + 1)?.takeUnless(::isNumber)
+            if (next == null) f[i] in alone else (f[i] to next) in pairs
+        }
+    }
+    /** Les nombres lus juste après « renouveler » ou « renouvelable » (« x » ou « fois » sautés), en chiffres ou en lettres. */
+    private fun renewalsRead(quote: List<String>): Set<Int> = quote.indices.filter { quote[it].startsWith("renouvel") }.mapNotNull { i ->
+        val next = quote.drop(i + 1).firstOrNull { it != times }
+        next?.toIntOrNull() ?: numberWords[next]
+    }.toSet()
+    private val numberWords = mapOf("un" to 1, "une" to 1, "deux" to 2, "trois" to 3, "quatre" to 4, "cinq" to 5, "six" to 6, "sept" to 7, "huit" to 8, "neuf" to 9, "dix" to 10, "onze" to 11, "douze" to 12)
 
     /** La ligne complétée, ou null si la réponse est illisible ou ne passe pas les garde-fous. */
     fun accept(line: Proposed<PrescriptionLine>, answer: String): Proposed<PrescriptionLine>? {
@@ -90,13 +130,14 @@ object AdvancedReading {
         if ((posology + instructions).any { it.length > MAX_FIELD }) return null
         if (strengthUnit.containsMatchIn(dose)) return null
         if (limitInFrequency.containsMatchIn(Vocabulary.key(frequency)) || limitInDuration.containsMatchIn(Vocabulary.key(duration))) return null
-        val quoteNumbers = numbers(quote)
-        if (!posology.all { numbersBacked(it, quoteNumbers) }) return null
+        val quoteTokens = tokens(quote, dropStrength = true)
+        if (!posology.all { numbersBacked(it, quoteTokens) }) return null
         val known = vocabulary(quote)
         if (!posology.all { wordsBacked(it, known) }) return null
         if (renewals !in 0..MAX_RENEWALS) return null
-        if (renewals > 0 && "renouvel" !in Vocabulary.key(quote)) return null
-        val kept = if (wordsBacked(instructions, known)) instructions else line.value.instructions
+        // Le nombre de renouvellements est lu, en chiffres ou en lettres : jamais calculé.
+        if (renewals > 0 && renewals !in renewalsRead(quoteTokens)) return null
+        val kept = if (wordsBacked(instructions, known) && numbersBacked(instructions, quoteTokens)) instructions else line.value.instructions
         val value = PrescriptionLine(line.value.medication, dose, frequency, duration, renewals, kept)
         return Proposed(value, line.evidence.copy(doubt = true))
     }

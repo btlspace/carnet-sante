@@ -46,6 +46,11 @@ class ModelDownloaderTest {
 
     private fun whole(bytes: ByteArray = model) = MockResponse.Builder().code(200).body(Buffer().write(bytes)).build()
 
+    private fun rest(from: Long) = MockResponse.Builder().code(206).addHeader("Content-Range", "bytes $from-${model.size - 1}/${model.size}")
+        .body(Buffer().write(model, from.toInt(), model.size - from.toInt())).build()
+
+    private fun partOf(d: ModelDownloader) = File(d.file.path + ".part")
+
     private fun settled(d: ModelDownloader): DownloadState = runBlocking {
         withTimeout(10_000) { d.state.first { it !is DownloadState.Running } }
     }
@@ -68,7 +73,7 @@ class ModelDownloaderTest {
         val kept = part.length()
         assertTrue("partiel gardé : $kept", kept in 1 until model.size)
         server.takeRequest()
-        server.enqueue(MockResponse.Builder().code(206).body(Buffer().write(model, kept.toInt(), model.size - kept.toInt())).build())
+        server.enqueue(rest(kept))
         d.resume()
         assertTrue(settled(d) is DownloadState.Ready)
         assertEquals("bytes=$kept-", server.takeRequest().headers["Range"])
@@ -161,5 +166,60 @@ class ModelDownloaderTest {
         val allowed = setOf("range", "host", "user-agent", "accept-encoding", "connection")
         assertTrue("en-têtes : $names", allowed.containsAll(names))
         assertNull(server.takeRequest(100, TimeUnit.MILLISECONDS))
+    }
+
+    @Test fun aResumeRightAfterAPauseWritesEachByteOnce() {
+        // Le premier travail est lent : sa pause tombe pendant une lecture. La reprise part de la taille du partiel une fois
+        // le premier travail fini, et la réponse suit l'octet demandé.
+        server.dispatcher = object : mockwebserver3.Dispatcher() {
+            override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse {
+                val range = request.headers["Range"] ?: return MockResponse.Builder().code(200).body(Buffer().write(model))
+                    .throttleBody(64 * 1024, 100, TimeUnit.MILLISECONDS).build()
+                return rest(range.removePrefix("bytes=").removeSuffix("-").toLong())
+            }
+        }
+        val d = downloader()
+        d.start(wifiOnly = false)
+        val part = partOf(d)
+        runBlocking { withTimeout(10_000) { while (part.length() == 0L) kotlinx.coroutines.delay(5) } }
+        d.pause()
+        d.resume()
+        assertTrue(settled(d) is DownloadState.Ready)
+        assertTrue(d.file.readBytes().contentEquals(model))
+    }
+
+    @Test fun losingWifiWhileOnWifiOnlyWaitsForIt() {
+        server.enqueue(MockResponse.Builder().code(200).body(Buffer().write(model)).throttleBody(64 * 1024, 100, TimeUnit.MILLISECONDS)
+            .onResponseBody(SocketEffect.ShutdownConnection).build())
+        val d = downloader()
+        d.start(wifiOnly = true)
+        runBlocking { withTimeout(10_000) { while (partOf(d).length() == 0L) kotlinx.coroutines.delay(5) } }
+        wifi = false
+        val state = settled(d)
+        assertTrue("attend le Wi-Fi : $state", state is DownloadState.Waiting)
+        assertTrue(partOf(d).exists())
+    }
+
+    @Test fun aRangeRefusedWithAShortPartDeletesThePart() {
+        val d0 = downloader()
+        File(dir, "lecture-avancee").mkdirs()
+        partOf(d0).writeBytes(model.copyOf(1000))
+        val d = downloader()
+        assertEquals(DownloadState.Paused(1000), d.state.value)
+        server.enqueue(MockResponse(code = 416))
+        d.resume()
+        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK), settled(d))
+        assertFalse(partOf(d).exists())
+    }
+
+    @Test fun aResumeFromAnotherByteIsNotAppended() {
+        File(dir, "lecture-avancee").mkdirs()
+        partOf(downloader()).writeBytes(model.copyOf(1000))
+        val d = downloader()
+        server.enqueue(MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 0-${model.size - 1}/${model.size}").body(Buffer().write(model)).build())
+        d.resume()
+        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK), settled(d))
+        assertFalse(partOf(d).exists())
+        assertFalse(d.file.exists())
     }
 }

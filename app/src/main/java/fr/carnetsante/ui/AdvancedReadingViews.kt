@@ -138,7 +138,7 @@ class AdvancedActions(
         }
     }
     Foot {
-        Button(onClick = actions.start, enabled = missing == null, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Button(onClick = actions.start, enabled = missing == null || failed != null, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(if (failed != null && failed.reason != fr.carnetsante.core.DownloadFailure.SPACE) "Réessayer" else "Télécharger et activer",
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }

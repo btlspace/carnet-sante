@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -43,6 +44,10 @@ class ModelDownloader(
     private val part: File get() = File(dir, AdvancedModel.FILE + ".part")
     private val lock = Any()
     private var job: Job? = null
+    /** Le dernier travail lancé, même arrêté : le suivant l'attend. */
+    private var last: Job? = null
+    /** La requête du travail courant : l'annuler coupe aussi une lecture bloquée sur le réseau. */
+    @Volatile private var call: Call? = null
     private var wifiOnly = true
     private val mutableState = MutableStateFlow(initial())
     val state: StateFlow<DownloadState> = mutableState.asStateFlow()
@@ -74,7 +79,7 @@ class ModelDownloader(
     /** Arrête et garde le fichier partiel ; [resume] repart du même octet. */
     fun pause() = synchronized(lock) {
         if (mutableState.value is DownloadState.Ready) return@synchronized
-        job?.cancel(); job = null
+        stop()
         remember(false)
         mutableState.value = DownloadState.Paused(done())
     }
@@ -88,8 +93,14 @@ class ModelDownloader(
     /** Supprime le modèle (ou le partiel) : la lecture avancée redevient à télécharger. */
     fun delete() = synchronized(lock) { stopAndForget(); file.delete() }
 
-    private fun stopAndForget() {
+    /** Arrête le travail courant et sa requête. Le travail suivant attend sa fin avant d'écrire (voir [launch]). */
+    private fun stop() {
         job?.cancel(); job = null
+        call?.cancel(); call = null
+    }
+
+    private fun stopAndForget() {
+        stop()
         remember(false)
         mutableState.value = DownloadState.Off
         // Un travail arrêté qui écrirait encore un morceau l'écrit dans le fichier effacé, jamais dans un nouveau partiel.
@@ -102,7 +113,7 @@ class ModelDownloader(
         when {
             current is DownloadState.Waiting && (!wifiOnly || onWifi()) -> launch()
             current is DownloadState.Running && wifiOnly && !onWifi() -> {
-                job?.cancel(); job = null
+                stop()
                 mutableState.value = DownloadState.Waiting(done())
             }
         }
@@ -110,8 +121,10 @@ class ModelDownloader(
 
     private fun launch() {
         mutableState.value = DownloadState.Running(done(), 0)
-        val started = scope.launch(Dispatchers.IO) { run() }
-        job = started
+        // Un travail arrêté peut écrire encore un morceau : le suivant attend qu'il ait fini pour lire la taille du partiel.
+        val previous = last
+        val started = scope.launch(Dispatchers.IO) { previous?.join(); run() }
+        job = started; last = started
     }
 
     /** Une passe du téléchargement ; l'état d'arrivée est écrit seulement si ce travail est encore le travail courant. */
@@ -129,32 +142,35 @@ class ModelDownloader(
             if (from > bytes) { part.delete(); end(DownloadState.Failed(DownloadFailure.HASH)); return }
             if (from < bytes) {
                 val request = Request.Builder().url(url).apply { if (from > 0) header("Range", "bytes=$from-") }.build()
-                client.newCall(request).execute().use { response ->
+                val pending = client.newCall(request)
+                synchronized(lock) { if (job !== me) return; call = pending }
+                pending.execute().use { response ->
                     val append = when {
-                        response.code == 206 && from > 0 -> true
+                        // La reprise doit commencer à l'octet demandé, sinon le partiel serait faux.
+                        response.code == 206 && from > 0 && response.header("Content-Range")?.startsWith("bytes $from-") == true -> true
                         response.code == 200 -> false
-                        response.code == 416 && from > 0 -> null
+                        // 416 alors que le partiel est plus court que le modèle : le partiel ne vaut plus rien.
+                        response.code == 206 || response.code == 416 -> { synchronized(lock) { if (job === me) part.delete() }; end(DownloadState.Failed(DownloadFailure.NETWORK)); return }
                         else -> { end(DownloadState.Failed(DownloadFailure.NETWORK)); return }
                     }
-                    if (append != null) {
-                        val body = response.body
-                        var written = if (append) from else 0L
-                        var mark = System.nanoTime(); var markBytes = written; var rate = 0L
-                        FileOutputStream(part, append).use { out ->
-                            body.byteStream().use { input ->
-                                val buffer = ByteArray(64 * 1024)
-                                while (true) {
-                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                                    val n = input.read(buffer)
-                                    if (n < 0) break
-                                    if (written + n > bytes) { out.close(); part.delete(); end(DownloadState.Failed(DownloadFailure.HASH)); return }
-                                    out.write(buffer, 0, n); written += n
-                                    val now = System.nanoTime()
-                                    if (now - mark >= 500_000_000L) {
-                                        rate = (written - markBytes) * 1_000_000_000L / (now - mark)
-                                        mark = now; markBytes = written
-                                        synchronized(lock) { if (job === me) mutableState.value = DownloadState.Running(written, rate) }
-                                    }
+                    val body = response.body
+                    var written = if (append) from else 0L
+                    var mark = System.nanoTime(); var markBytes = written; var rate = 0L
+                    FileOutputStream(part, append).use { out ->
+                        body.byteStream().use { input ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                if (written + n > bytes) { out.close(); part.delete(); end(DownloadState.Failed(DownloadFailure.HASH)); return }
+                                out.write(buffer, 0, n); written += n
+                                val now = System.nanoTime()
+                                if (now - mark >= 500_000_000L) {
+                                    rate = (written - markBytes) * 1_000_000_000L / (now - mark)
+                                    mark = now; markBytes = written
+                                    synchronized(lock) { if (job === me) mutableState.value = DownloadState.Running(written, rate) }
                                 }
                             }
                         }
@@ -171,10 +187,17 @@ class ModelDownloader(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            // Réseau coupé, appli fermée : le partiel reste, la reprise repart de son dernier octet.
-            end(DownloadState.Failed(DownloadFailure.NETWORK))
+            // Réseau coupé, appli fermée : le partiel reste, la reprise repart de son dernier octet. En Wi-Fi uniquement,
+            // une perte du Wi-Fi n'est pas une panne : il attend le Wi-Fi suivant.
+            when {
+                noSpace(e) -> end(DownloadState.Failed(DownloadFailure.SPACE))
+                wifiOnly && !onWifi() -> end(DownloadState.Waiting(done()), wanted = true)
+                else -> end(DownloadState.Failed(DownloadFailure.NETWORK))
+            }
         }
     }
+
+    private fun noSpace(e: IOException) = e.message?.let { "ENOSPC" in it || "No space left" in it } == true
 
     private suspend fun hash(f: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

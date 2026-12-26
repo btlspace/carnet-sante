@@ -75,6 +75,28 @@ class AdvancedReadingTest {
         assertNotNull(AdvancedReading.accept(later, answer(dose = "1 comprimé", frequence = "en une seule prise", duree = "", consigne = "à refaire dans 3 mois")))
     }
 
+    @Test fun aNumberMustBeReadWithItsWord() {   // relecture : le « 1 » du dosage, le « 2 » d'une fraction, le « 6 » d'un rythme
+        val strength = Proposed(PrescriptionLine("Paracétamol 1 g"), ev("Paracétamol 1 g : 2 comprimés matin et soir"))
+        assertNull(AdvancedReading.accept(strength, answer(dose = "1 comprimé", frequence = "matin et soir", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(strength, answer(dose = "2 comprimés", frequence = "matin et soir", duree = "", consigne = "")))
+        val half = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1/2 cp le soir"))
+        assertNull(AdvancedReading.accept(half, answer(dose = "2 comprimés", frequence = "le soir", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(half, answer(dose = "1/2 comprimé", frequence = "le soir", duree = "", consigne = "")))
+        assertNull(AdvancedReading.accept(paracetamol, answer(duree = "6 jours")))
+    }
+
+    @Test fun renewalsAreReadNotCounted() {
+        val once = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le soir, 3 mois, à renouveler une fois"))
+        assertNull(AdvancedReading.accept(once, answer(dose = "1 cp", frequence = "le soir", duree = "3 mois", renouvellements = 3, consigne = "")))
+        assertEquals(1, AdvancedReading.accept(once, answer(dose = "1 cp", frequence = "le soir", duree = "3 mois", renouvellements = 1, consigne = ""))?.value?.renewals)
+    }
+
+    @Test fun anInstructionWithAnInventedNumberIsReplaced() {
+        val spaced = Proposed(PrescriptionLine("Fictivine 10 mg", instructions = "règle"), ev("Fictivine 10 mg : 1 cp le soir, espacer de 4 heures"))
+        assertEquals("règle", AdvancedReading.accept(spaced, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "espacer de 8 heures"))?.value?.instructions)
+        assertEquals("espacer de 4 heures", AdvancedReading.accept(spaced, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "espacer de 4 heures"))?.value?.instructions)
+    }
+
     @Test fun anEmptyDoseIsRejected() {
         assertNull(AdvancedReading.accept(paracetamol, answer(dose = "")))
     }
