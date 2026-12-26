@@ -276,4 +276,10 @@ class AdvancedReadingTest {
         assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", renouvellements = 0, consigne = "")))
         assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", renouvellements = 3, consigne = "")))
     }
+
+    @Test fun aHalfIsNeverDropped() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp et demi le soir si nécessaire"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp et demi", frequence = "le soir si nécessaire", duree = "", consigne = "")))
+    }
 }

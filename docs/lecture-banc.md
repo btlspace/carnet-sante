@@ -259,7 +259,7 @@ du texte (hors nom du médicament, dosage, limites, renouvellements, « dans 3 m
 doit se retrouver dans la dose, la fréquence ou la durée, ce qui garde aussi les intervalles ; les renouvellements se lisent après
 « renouveler » ; une ligne qui interdit ou arrête une prise (« ne pas prendre », « arrêter ») n'est
 pas envoyée ; une condition du texte (« si douleurs ») une exception de jours (« sauf le dimanche »,
-« un jour sur deux ») ou un moment de prise (« matin », « soir », « coucher ») doit rester dans la dose ou la fréquence,
+« un jour sur deux ») un moment de prise (« matin », « soir », « coucher ») ou une part (« et demi ») doit rester dans la dose ou la fréquence,
 que le traitement reprend telles quelles (la durée y devient une date de fin) ; un nombre de
 renouvellements écrit n'est jamais remis à zéro ; une durée en lettres est réécrite en chiffres. La mesure est passée de
 26,8 à 19,5 points : trois bonnes réponses sont désormais jetées. Elles laissaient la condition

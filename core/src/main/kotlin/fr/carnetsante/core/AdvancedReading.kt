@@ -63,7 +63,9 @@ object AdvancedReading {
     private val rhythm = setOf("sauf", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "alterne", "alternance",
         "pair", "impair", "hebdomadaire", "quinzaine",
         // Les moments de prise : « le matin et le soir » ne devient pas « le soir ».
-        "matin", "midi", "soir", "coucher", "nuit", "reveil").map(::singular).toSet()
+        "matin", "midi", "soir", "coucher", "nuit", "reveil",
+        // Les parts de prise : « 1 cp et demi » ne devient pas « 1 cp ».
+        "demi", "quart", "moitie", "tier").map(::singular).toSet()
     /** Formes de prise, comme [tokens] les écrit : un nombre suivi de l'une d'elles est une quantité par prise. */
     private val forms = setOf("comprime", "gelule", "sachet", "goutte", "bouffee", "ampoule", "suppositoire", "cuillere", "pulverisation",
         "injection", "application", "capsule", "dose", "pastille", "ovule", "patch").map(::singular).toSet()
