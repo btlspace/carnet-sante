@@ -67,7 +67,13 @@ import fr.carnetsante.core.Box as PageBox
  * top ([sourceLine]), the extract of a field cut from its page ([crop], off the main thread, null when it cannot be cut) and
  * « Changer » ([onChange]: the document is classified by hand instead).
  */
-class ReadSource(val proposal: DocumentProposal, val sourceLine: String, val crop: suspend (Evidence) -> ImageBitmap?, val onChange: () -> Unit)
+class ReadSource(
+    val proposal: DocumentProposal, val sourceLine: String, val crop: suspend (Evidence) -> ImageBitmap?, val onChange: () -> Unit,
+    /** Keys ([ReadingForm.key]) of the lines completed by « Lecture avancée ». */
+    val advanced: Set<String> = emptySet(),
+    /** The violet card of « Lecture avancée » (board SaisieOrdonnanceLue), shown under the lines while one is left to complete; null: none. */
+    val offer: (@Composable () -> Unit)? = null,
+)
 
 /** The kind of field a mark belongs to, so that « Corriger » and « Vérifier » lead to it. */
 enum class ReadField { DATE, PRACTITIONER, RESULT, LINE }
@@ -275,6 +281,8 @@ private val ScanGlyph: ImageVector by lazy {
     // false once the value was changed in [field]: « C'est juste » only vouches for the value read.
     confirmEnabled: Boolean = true,
     field: (@Composable () -> Unit)? = null,
+    // A line completed by « Lecture avancée »: said so, whatever it holds.
+    advanced: Boolean = false,
 ) {
     val evidence = opened.evidence
     val doubt = opened.mark == ReadMark.DOUBT
@@ -290,7 +298,8 @@ private val ScanGlyph: ImageVector by lazy {
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Fermer") }
             }
             Text(
-                if (doubt) buildAnnotatedString {
+                if (advanced) buildAnnotatedString { append("Complété par la lecture avancée. Comparez avec le document.") }
+                else if (doubt) buildAnnotatedString {
                     append("L'app a lu ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(opened.value) }
                     append(", sans en être sûre. Comparez avec le document.")

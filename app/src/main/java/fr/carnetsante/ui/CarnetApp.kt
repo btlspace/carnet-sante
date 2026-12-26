@@ -283,6 +283,7 @@ private val tabs = ShellTabs.titles.zip(listOf(Icons.Outlined.Home, Icons.Outlin
             onPdf = { vm.closeScan(); pick("pdf") }, onDismiss = vm::closeScan)
         is Scan.Camera -> ScanCameraDialog(ui, vm, onPickPhotos = { pick("scanphotos") })
         is Scan.Reading -> ReadingDialog(scan, onStop = vm::stopReading)
+        is Scan.Analysing -> ReadingDialog(scan, onStop = vm::skipAnalysis)
         null -> {}
     }
     // A document read opens its form filled, each field read with its mark and its extract (rule 61).
@@ -660,9 +661,20 @@ private const val RECENT_INTAKES = 5
 @Composable private fun ReadEntryForm(read: ReadResult, ui: UiState, vm: CarnetViewModel, onAllowNotifications: () -> Unit) {
     val proposal = read.proposal ?: return
     val input = remember(proposal) { DocumentReader.input(proposal) } ?: return
-    val source = remember(read) {
-        ReadSource(proposal, ReadingForm.sourceLine(read.sourceName, read.pages, read.photos), crop = { evidence -> pageCrop(read.pdf.bytes, evidence) }, onChange = vm::classRead)
+    // « Lecture avancée » offered (board SaisieOrdonnanceLue): on a phone that can run it, outside the demo, the model not there,
+    // never again once refused. « En savoir plus » opens its page above the form, which stays behind.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val eligible = remember { fr.carnetsante.advanced.AdvancedSettings.eligible(context) }
+    val dismissed by vm.advancedSettings.offerDismissed.collectAsStateWithLifecycle()
+    val modelState = vm.modelDownloader?.takeIf { eligible }?.state?.collectAsStateWithLifecycle()?.value
+    var advancedPage by rememberDraft { mutableStateOf(false) }
+    val offered = proposal.kind == ReadKind.PRESCRIPTION && modelState == DownloadState.Off && !ui.demo && !dismissed
+    val offer: (@Composable () -> Unit)? = if (!offered) null else { { AdvancedOfferCard(onDismiss = vm.advancedSettings::dismissOffer, onMore = { advancedPage = true }) } }
+    val source = remember(read, offer != null) {
+        ReadSource(proposal, ReadingForm.sourceLine(read.sourceName, read.pages, read.photos), crop = { evidence -> pageCrop(read.pdf.bytes, evidence) }, onChange = vm::classRead,
+            advanced = read.advanced, offer = offer)
     }
+    if (advancedPage) AdvancedReadingPage(vm, onBack = { advancedPage = false }, inDialog = true)
     VaultEntryForm(null, ui, vm, onClose = { vm.closeRead() }, initialCategory = input.category, onAllowNotifications = onAllowNotifications,
         initialInput = input, profileId = read.pdf.profileId, read = source)
 }

@@ -42,6 +42,10 @@ import androidx.compose.ui.semantics.semantics
     val followUp by vm.reminderSettings.followUp.collectAsStateWithLifecycle()
     val appointmentSettings by vm.reminderSettings.appointments.collectAsStateWithLifecycle()
     var checking by rememberSaveable { mutableStateOf(false) }
+    // « Lecture avancée des ordonnances » (board Reglages, pages LectureAvancee*): only on a phone that can run its model.
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val eligible = remember { fr.carnetsante.advanced.AdvancedSettings.eligible(context) }
     var share by rememberSaveable { mutableStateOf(openShare) }
     // A scanned share invitation, from any scanner, is answered on « Partage du profil ».
     LaunchedEffect(ui.invite != null) { if (ui.invite != null) share = true }
@@ -64,6 +68,7 @@ import androidx.compose.ui.semantics.semantics
     if (share) { ShareSettings(ui, vm, onSystemFlow, onBack = { share = false; shareStart = null; shareStorage = false }, startProfile = shareStart, startStorage = shareStorage); return }
     if (health) { HealthConnectScreen(ui, vm, onPermission, onHealthSettings, onBack = { health = false }); return }
     if (appointmentReminders) { AppointmentRemindersScreen(appointmentSettings, vm::setAppointmentReminders, onBack = { appointmentReminders = false }); return }
+    if (advanced && eligible) { AdvancedReadingPage(vm, onBack = { advanced = false }); return }
     BackHandler(onBack = onBack)
     // « Vérifier le coffre » (rule 58): its own page; an unreadable document opens its record as the backup alert does.
     if (checking) VaultCheckScreen(ui, vm, onBack = { checking = false }, onOpen = { blockedRecord = it.id })
@@ -107,6 +112,7 @@ import androidx.compose.ui.semantics.semantics
                 ActionItem(Icons.Outlined.SettingsBackupRestore, "Restaurer un fichier", "Remplace le contenu du coffre", enabled = !ui.busy) { onPick("restore") }
                 ActionItem(Icons.Outlined.FileOpen, "Importer d'un autre logiciel", "Fichier d'échange de santé (FHIR)", enabled = !ui.busy) { onPick("fhir") }
                 ActionItem(Icons.Outlined.VerifiedUser, "Vérifier le coffre", "Relit chaque note et chaque document", enabled = !ui.busy) { checking = true }
+                if (eligible) AdvancedReadingRow(vm) { if (ui.demo) vm.message(DemoLimits.IMPORT) else advanced = true }
             }
 
             // Mockup board ReglagesPartage (rule 42): off by default, one row to the sharing pages.
@@ -349,5 +355,34 @@ import androidx.compose.ui.semantics.semantics
         labels.forEachIndexed { index, label ->
             SegmentedButton(selected = index == selected, onClick = { onSelect(index) }, shape = SegmentedButtonDefaults.itemShape(index, labels.size)) { Text(label) }
         }
+    }
+}
+
+/** « Lecture avancée des ordonnances » in Réglages (board Reglages): its state in one line. */
+@Composable private fun AdvancedReadingRow(vm: CarnetViewModel, onOpen: () -> Unit) {
+    val downloader = vm.modelDownloader ?: return
+    val state by downloader.state.collectAsStateWithLifecycle()
+    val analyse by vm.advancedSettings.analyse.collectAsStateWithLifecycle()
+    ListRow("Lecture avancée des ordonnances", strong = false, leading = { SettingIcon(Icons.Outlined.AutoAwesome) },
+        supporting = fr.carnetsante.core.ModelDownload.settingsLine(state, analyse), onClick = onOpen)
+}
+
+/** The page of « Lecture avancée » opened from Réglages, wired to the view model. */
+@Composable fun AdvancedReadingPage(vm: CarnetViewModel, onBack: () -> Unit, inDialog: Boolean = false) {
+    val downloader = vm.modelDownloader ?: return
+    val state by downloader.state.collectAsStateWithLifecycle()
+    val wifiOnly by vm.advancedSettings.wifiOnly.collectAsStateWithLifecycle()
+    val analyse by vm.advancedSettings.analyse.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The space free, read again when the state changes (a download ended, a model deleted).
+    val free = remember(state::class) { context.noBackupFilesDir.usableSpace }
+    val actions = remember(vm) {
+        AdvancedActions(start = vm::startAdvancedDownload, setWifiOnly = vm::setAdvancedWifiOnly, pause = vm::pauseAdvancedDownload,
+            resume = vm::startAdvancedDownload, cancel = vm::cancelAdvancedDownload, setAnalyse = vm.advancedSettings::setAnalyse, delete = vm::deleteAdvancedModel)
+    }
+    if (inDialog) AdvancedReadingDialog(state, wifiOnly, analyse, free, actions, onBack)
+    else {
+        BackHandler(onBack = onBack)
+        AdvancedReadingScreen(state, wifiOnly, analyse, free, actions, onBack)
     }
 }
