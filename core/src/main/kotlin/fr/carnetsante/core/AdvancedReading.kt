@@ -61,7 +61,7 @@ object AdvancedReading {
     private val limitInDuration = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|dans)(?: |$)")
     /** Mots qui restreignent les jours ou les moments de prise : laissés à la seule consigne, ils changeraient le schéma de prise. */
     private val rhythm = setOf("sauf", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "alterne", "alternance",
-        "pair", "impair", "hebdomadaire", "quinzaine", "semaine",
+        "pair", "impair", "hebdomadaire", "quinzaine",
         // Les moments de prise : « le matin et le soir » ne devient pas « le soir ».
         "matin", "midi", "soir", "coucher", "nuit", "reveil").map(::singular).toSet()
     /** Formes de prise, comme [tokens] les écrit : un nombre suivi de l'une d'elles est une quantité par prise. */
@@ -165,12 +165,14 @@ object AdvancedReading {
         if (PosologyReading.forbids(quote)) return null
         // Une condition (« si douleurs ») doit rester dans les cases que le traitement reprend, pas seulement dans la consigne :
         // sinon la prise au besoin deviendrait un schéma régulier.
-        if (PosologyReading.conditional(quote) && !PosologyReading.conditional(posology.joinToString(" "))) return null
+        // La durée devient une date de fin dans le traitement : seules la dose et la fréquence gardent leur texte.
+        val schedule = "$dose $frequency"
+        if (PosologyReading.conditional(quote) && !PosologyReading.conditional(schedule)) return null
         // De même pour une exception ou un rythme (« sauf le dimanche », « le lundi », « un jour sur deux ») : chaque mot de ce
         // genre lu dans le texte reste dans les cases, sinon « tous les jours » deviendrait faux.
-        val inFields = words(posology.joinToString(" ")).map(::singular).toSet()
+        val inFields = words(schedule).map(::singular).toSet()
         if (words(quote).map(::singular).any { it in rhythm && it !in inFields }) return null
-        if (everyOther.containsMatchIn(Vocabulary.key(quote)) && !everyOther.containsMatchIn(Vocabulary.key(posology.joinToString(" ")))) return null
+        if (everyOther.containsMatchIn(Vocabulary.key(quote)) && !everyOther.containsMatchIn(Vocabulary.key(schedule))) return null
         if (duration.isEmpty() && writtenDuration.containsMatchIn(Vocabulary.key(PosologyReading.withoutLimits(quote)))) return null
         // Les limites sont effacées : « maximum 8 cp par jour » ne justifie pas une dose de « 8 cp ».
         val quoteTokens = tokens(PosologyReading.withoutLimits(quote), dropStrength = true)
@@ -189,11 +191,17 @@ object AdvancedReading {
         if (!posology.all { wordsBacked(it, known) }) return null
         if (renewals !in 0..MAX_RENEWALS) return null
         // Le nombre de renouvellements est lu, en chiffres ou en lettres : jamais calculé.
-        if (renewals > 0 && renewals !in renewalsRead(quoteTokens)) return null
+        val renewalsInText = renewalsRead(quoteTokens)
+        if (renewals > 0 && renewals !in renewalsInText) return null
+        // Un nombre de renouvellements écrit n'est jamais remis à zéro.
+        if (renewalsInText.isNotEmpty() && renewals !in renewalsInText) return null
         // Une limite du texte n'est jamais perdue : la consigne des règles, qui la garde, reste alors en place.
         val kept = if (!PosologyReading.limited(quote) && wordsBacked(instructions, known) && numbersBacked(instructions, quoteTokens)) instructions
             else line.value.instructions
-        val value = PrescriptionLine(line.value.medication, dose, frequency, duration, renewals, kept)
+        // « cinq jours » devient « 5 jours » : la date de fin du traitement ne se calcule que sur des chiffres.
+        val days = Regex("(?<![\\p{L}])(${numberWords.keys.joinToString("|")})(?![\\p{L}])", RegexOption.IGNORE_CASE)
+            .replace(duration) { numberWords.getValue(it.value.lowercase()).toString() }
+        val value = PrescriptionLine(line.value.medication, dose, frequency, days, renewals, kept)
         return Proposed(value, line.evidence.copy(doubt = true))
     }
 

@@ -261,4 +261,19 @@ class AdvancedReadingTest {
     @Test fun anIntervalIsNeverDropped() {
         assertNull(AdvancedReading.accept(paracetamol, answer(frequence = "si douleurs")))
     }
+
+    @Test fun aConditionInTheDurationIsNotKept() {
+        assertNull(AdvancedReading.accept(paracetamol, answer(frequence = "toutes les 6 heures", duree = "5 jours si douleurs")))
+    }
+
+    @Test fun aDurationInLettersIsWrittenInDigits() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le soir si nécessaire pendant cinq jours"))
+        assertEquals("5 jours", AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "cinq jours", consigne = ""))?.value?.duration)
+    }
+
+    @Test fun writtenRenewalsAreNeverDropped() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le soir si nécessaire, à renouveler 3 fois"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", renouvellements = 0, consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", renouvellements = 3, consigne = "")))
+    }
 }
