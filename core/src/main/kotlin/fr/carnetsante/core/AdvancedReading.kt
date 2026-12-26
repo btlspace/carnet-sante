@@ -66,6 +66,10 @@ object AdvancedReading {
         "matin", "midi", "soir", "coucher", "nuit", "reveil",
         // Les parts de prise : « 1 cp et demi » ne devient pas « 1 cp ».
         "demi", "quart", "moitie", "tier").map(::singular).toSet()
+    /** Mots qui ne portent pas de consigne : mention de renouvellement (déjà dans le nombre) et mots de liaison. */
+    private val filler = setOf("foi", "fois", "qsp", "ordonnance",
+        // et les mots de liaison, qui ne portent pas de consigne
+        "les", "des", "aux", "par", "pour", "pendant", "durant", "pdt", "toute", "tous", "tout", "chaque", "avec", "sans", "une", "dan", "dans")
     /** Formes de prise, comme [tokens] les écrit : un nombre suivi de l'une d'elles est une quantité par prise. */
     private val forms = setOf("comprime", "gelule", "sachet", "goutte", "bouffee", "ampoule", "suppositoire", "cuillere", "pulverisation",
         "injection", "application", "capsule", "dose", "pastille", "ovule", "patch").map(::singular).toSet()
@@ -210,7 +214,13 @@ object AdvancedReading {
         // Un nombre de renouvellements écrit n'est jamais remis à zéro.
         if (renewalsInText.isNotEmpty() && renewals !in renewalsInText) return null
         // Une limite du texte n'est jamais perdue : la consigne des règles, qui la garde, reste alors en place.
-        val kept = if (!PosologyReading.limited(quote) && wordsBacked(instructions, known) && numbersBacked(instructions, quoteTokens)) instructions
+        // Et rien du texte ne se perd : chaque mot qui n'est ni dans le nom, ni dans la dose, la fréquence ou la durée doit être dans
+        // la consigne du modèle (« à jeun »), sinon la consigne des règles, qui garde le texte entier, reste en place.
+        val placed = words("${line.value.medication} $dose $frequency $duration $instructions").map(::singular).toSet() +
+            words("${line.value.medication} $dose $frequency $duration $instructions").mapNotNull { expansions[it]?.let(::singular) }
+        val leftOut = words(quote).filter { it.length >= 3 && it.none(Char::isDigit) && it !in strengthWords }
+            .map { expansions[it]?.let(::singular) ?: singular(it) }.filter { it !in placed && "renouvel" !in it && it !in filler }
+        val kept = if (leftOut.isEmpty() && !PosologyReading.limited(quote) && wordsBacked(instructions, known) && numbersBacked(instructions, quoteTokens)) instructions
             else line.value.instructions
         // « cinq jours » devient « 5 jours » : la date de fin du traitement ne se calcule que sur des chiffres.
         val days = Regex("(?<![\\p{L}])(${numberWords.keys.joinToString("|")})(?![\\p{L}])", RegexOption.IGNORE_CASE)

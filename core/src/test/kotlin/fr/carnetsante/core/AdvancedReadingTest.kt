@@ -288,4 +288,11 @@ class AdvancedReadingTest {
         assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "si douleurs", duree = "6 jours", consigne = "")))
         assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "toutes les 6 heures si douleurs", duree = "6 jours", consigne = "")))
     }
+
+    @Test fun anInstructionLeftOutKeepsTheRulesInstruction() {
+        val text = "Paracétamol 1 g : 1 comprimé toutes les 6 heures si douleurs, pendant 5 jours, à jeun"
+        val line = Proposed(PrescriptionLine("Paracétamol 1 g", instructions = text.substringAfter(" : ")), ev(text))
+        assertEquals(line.value.instructions, AdvancedReading.accept(line, answer(consigne = ""))?.value?.instructions)
+        assertEquals("à jeun", AdvancedReading.accept(line, answer(consigne = "à jeun"))?.value?.instructions)
+    }
 }
