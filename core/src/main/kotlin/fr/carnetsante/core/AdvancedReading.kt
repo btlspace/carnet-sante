@@ -62,6 +62,9 @@ object AdvancedReading {
     /** Mots qui restreignent les jours de prise : laissés à la seule consigne, ils changeraient le schéma de prise. */
     private val rhythm = setOf("sauf", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "alterne", "alternance",
         "pair", "impair", "hebdomadaire", "quinzaine", "semaine")
+    /** Formes de prise, comme [tokens] les écrit : un nombre suivi de l'une d'elles est une quantité par prise. */
+    private val forms = setOf("comprime", "gelule", "sachet", "goutte", "bouffee", "ampoule", "suppositoire", "cuillere", "pulverisation",
+        "injection", "application", "capsule", "dose", "pastille", "ovule", "patch").map(::singular).toSet()
     /** « un jour sur deux », « 1 j sur 2 ». */
     private val everyOther = Regex("(?:jours?|j) sur ")
     /** Abréviations d'ordonnance et le mot qu'elles abrègent, en clés sans pluriel. */
@@ -163,13 +166,17 @@ object AdvancedReading {
         // Les limites sont effacées : « maximum 8 cp par jour » ne justifie pas une dose de « 8 cp ».
         val quoteTokens = tokens(PosologyReading.withoutLimits(quote), dropStrength = true)
         if (!rangesKept(posology, quote)) return null
+        // Deux quantités différentes (« 1 cp le matin et 2 cp le soir ») : une seule dose ne peut pas les porter.
+        if (quoteTokens.indices.filter { isNumber(quoteTokens[it]) && quoteTokens.getOrNull(it + 1) in forms }.map { quoteTokens[it] }.toSet().size > 1) return null
         if (!posology.all { numbersBacked(it, quoteTokens) }) return null
         val known = vocabulary(quote)
         if (!posology.all { wordsBacked(it, known) }) return null
         if (renewals !in 0..MAX_RENEWALS) return null
         // Le nombre de renouvellements est lu, en chiffres ou en lettres : jamais calculé.
         if (renewals > 0 && renewals !in renewalsRead(quoteTokens)) return null
-        val kept = if (wordsBacked(instructions, known) && numbersBacked(instructions, quoteTokens)) instructions else line.value.instructions
+        // Une limite du texte n'est jamais perdue : la consigne des règles, qui la garde, reste alors en place.
+        val kept = if (!PosologyReading.limited(quote) && wordsBacked(instructions, known) && numbersBacked(instructions, quoteTokens)) instructions
+            else line.value.instructions
         val value = PrescriptionLine(line.value.medication, dose, frequency, duration, renewals, kept)
         return Proposed(value, line.evidence.copy(doubt = true))
     }

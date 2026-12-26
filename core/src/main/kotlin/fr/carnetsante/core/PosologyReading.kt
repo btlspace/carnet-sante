@@ -107,6 +107,9 @@ object PosologyReading {
         return search.toString()
     }
 
+    /** Le texte porte une limite de prise (« maximum 8 cp par jour », « ne pas dépasser 6 »). */
+    internal fun limited(text: String): Boolean = withoutLimits(text) != fold(text)
+
     /** Le texte porte une condition de prise (« si douleurs », « au besoin », « en cas de fièvre »). */
     internal fun conditional(text: String): Boolean = leftoverCondition.containsMatchIn(fold(text))
 

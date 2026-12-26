@@ -218,9 +218,11 @@ class AdvancedReadingTest {
     }
 
     @Test fun aLimitDoesNotBackADose() {
-        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 2 cp toutes les 6 heures si nécessaire, maximum 8 cp par jour"))
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg", instructions = "2 cp toutes les 6 heures si nécessaire, maximum 8 cp par jour"), ev("Fictivine 10 mg : 2 cp toutes les 6 heures si nécessaire, maximum 8 cp par jour"))
         assertNull(AdvancedReading.accept(line, answer(dose = "8 cp", frequence = "toutes les 6 heures si nécessaire", duree = "", consigne = "")))
-        assertNotNull(AdvancedReading.accept(line, answer(dose = "2 cp", frequence = "toutes les 6 heures si nécessaire", duree = "", consigne = "")))
+        val kept = assertNotNull(AdvancedReading.accept(line, answer(dose = "2 cp", frequence = "toutes les 6 heures si nécessaire", duree = "", consigne = "")))
+        // La limite reste : la consigne des règles est gardée.
+        assertEquals(line.value.instructions, kept.value.instructions)
     }
 
     @Test fun aUnicodeFractionIsANumber() {
@@ -234,5 +236,10 @@ class AdvancedReadingTest {
         val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 à 2 cp le soir"))
         assertNull(AdvancedReading.accept(line, answer(dose = "2 cp", frequence = "le soir", duree = "", consigne = "")))
         assertNotNull(AdvancedReading.accept(line, answer(dose = "1 à 2 cp", frequence = "le soir", duree = "", consigne = "")))
+    }
+
+    @Test fun twoDifferentQuantitiesAreNeverMerged() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le matin et 2 cp le soir"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "2 cp", frequence = "le matin et le soir", duree = "", consigne = "")))
     }
 }
