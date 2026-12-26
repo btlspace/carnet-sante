@@ -58,12 +58,13 @@ android {
         jniLibs.useLegacyPackaging = true
     }
 }
-// Document reading runs on arm64-v8a, and on x86_64 for the emulator of debug builds: ONNX Runtime is left out elsewhere.
-// SQLCipher keeps all its architectures.
+// Document reading runs on arm64-v8a, and on x86_64 for the emulator of debug builds: ONNX Runtime and llama.cpp (Llamatik,
+// « Lecture avancée ») are left out elsewhere. SQLCipher keeps all its architectures.
 androidComponents {
     onVariants { variant ->
         val abis = if (variant.buildType == "release") listOf("armeabi-v7a", "x86", "x86_64") else listOf("armeabi-v7a", "x86")
-        abis.forEach { abi -> variant.packaging.jniLibs.excludes.add("lib/$abi/libonnxruntime*.so") }
+        val native = listOf("libonnxruntime*.so", "libllama*.so", "libggml*.so", "libomp.so", "libwhisper.so", "libparakeet.so")
+        abis.forEach { abi -> native.forEach { lib -> variant.packaging.jniLibs.excludes.add("lib/$abi/$lib") } }
     }
 }
 dependencies {
@@ -96,6 +97,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     // Document reading (rule 61): the PP-OCRv6 models of assets/ocr run on the phone.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // « Lecture avancée des ordonnances », optional: llama.cpp (MIT) runs the downloaded model on the phone.
+    implementation("com.llamatik:core:2.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test:rules:1.7.0")
