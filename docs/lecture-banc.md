@@ -254,7 +254,9 @@ fait sur le Galaxy S24+.
 se lire dans le texte avec son mot, en chiffres, en lettres ou en fraction (« ½ »), hors des limites
 (« maximum 8 cp par jour » ne justifie pas une dose de 8) ; une fourchette (« 1 à 2 ») reste entière ; deux quantités
 différentes (« 1 cp le matin et 2 cp le soir ») ne sont jamais fondues en une dose ; une limite du texte
-garde la consigne des règles ; une durée écrite (« pendant 5 jours ») ne laisse pas la case durée vide ; les renouvellements se lisent après
+garde la consigne des règles ; une durée écrite (« pendant 5 jours ») ne laisse pas la case durée vide ; à l'inverse, chaque nombre
+du texte (hors nom du médicament, dosage, limites, renouvellements, « dans 3 mois » et minutes)
+doit se retrouver dans la dose, la fréquence ou la durée, ce qui garde aussi les intervalles ; les renouvellements se lisent après
 « renouveler » ; une ligne qui interdit ou arrête une prise (« ne pas prendre », « arrêter ») n'est
 pas envoyée ; une condition du texte (« si douleurs ») une exception de jours (« sauf le dimanche »,
 « un jour sur deux ») ou un moment de prise (« matin », « soir », « coucher ») doit rester dans la dose, la fréquence ou la

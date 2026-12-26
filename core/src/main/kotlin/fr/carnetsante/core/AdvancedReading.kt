@@ -178,6 +178,13 @@ object AdvancedReading {
         // Deux quantités différentes (« 1 cp le matin et 2 cp le soir ») : une seule dose ne peut pas les porter.
         if (quoteTokens.indices.filter { isNumber(quoteTokens[it]) && quoteTokens.getOrNull(it + 1) in forms }.map { quoteTokens[it] }.toSet().size > 1) return null
         if (!posology.all { numbersBacked(it, quoteTokens) }) return null
+        // Et l'inverse : chaque nombre du texte (hors nom du médicament, dosage, limites, renouvellements, délais « dans 3 mois » et minutes) reste dans les cases
+        // que le traitement reprend. Un intervalle (« toutes les 6 heures ») ou une durée ne disparaît pas.
+        val inPosology = posology.flatMap { tokens(it, dropStrength = false) }.filter(::isNumber).toSet()
+        val renewalNumbers = renewalsRead(quoteTokens).map(Int::toString).toSet() + tokens(line.value.medication, dropStrength = false).filter(::isNumber)
+        val missing = quoteTokens.indices.filter { isNumber(quoteTokens[it]) && quoteTokens.getOrNull(it + 1) != "minute" && quoteTokens.getOrNull(it - 1) !in setOf("dan", "dans") }
+            .map { quoteTokens[it] }.filter { it !in inPosology && it !in renewalNumbers }
+        if (missing.isNotEmpty()) return null
         val known = vocabulary(quote)
         if (!posology.all { wordsBacked(it, known) }) return null
         if (renewals !in 0..MAX_RENEWALS) return null

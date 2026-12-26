@@ -92,9 +92,12 @@ class AdvancedReadingTest {
     }
 
     @Test fun anInstructionWithAnInventedNumberIsReplaced() {
-        val spaced = Proposed(PrescriptionLine("Fictivine 10 mg", instructions = "règle"), ev("Fictivine 10 mg : 1 cp le soir, espacer de 4 heures"))
-        assertEquals("règle", AdvancedReading.accept(spaced, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "espacer de 8 heures"))?.value?.instructions)
-        assertEquals("espacer de 4 heures", AdvancedReading.accept(spaced, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "espacer de 4 heures"))?.value?.instructions)
+        val spaced = Proposed(PrescriptionLine("Fictivine 10 mg", instructions = "règle"), ev("Fictivine 10 mg : 1 cp le soir, à jeun 30 minutes avant"))
+        assertEquals("règle", AdvancedReading.accept(spaced, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "à jeun 20 minutes avant"))?.value?.instructions)
+        assertEquals("à jeun 30 minutes avant", AdvancedReading.accept(spaced, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "à jeun 30 minutes avant"))?.value?.instructions)
+        // Un intervalle laissé à la seule consigne : le traitement le perdrait, la réponse est jetée.
+        val interval = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le soir, espacer de 4 heures"))
+        assertNull(AdvancedReading.accept(interval, answer(dose = "1 cp", frequence = "le soir", duree = "", consigne = "espacer de 4 heures")))
     }
 
     @Test fun anEmptyDoseIsRejected() {
@@ -253,5 +256,9 @@ class AdvancedReadingTest {
         assertNull(AdvancedReading.accept(paracetamol, answer(duree = "")))
         val every = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp tous les 2 jours si douleurs"))
         assertNotNull(AdvancedReading.accept(every, answer(dose = "1 cp", frequence = "tous les 2 jours si douleurs", duree = "", consigne = "")))
+    }
+
+    @Test fun anIntervalIsNeverDropped() {
+        assertNull(AdvancedReading.accept(paracetamol, answer(frequence = "si douleurs")))
     }
 }
