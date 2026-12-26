@@ -295,4 +295,10 @@ class AdvancedReadingTest {
         assertEquals(line.value.instructions, AdvancedReading.accept(line, answer(consigne = ""))?.value?.instructions)
         assertEquals("à jeun", AdvancedReading.accept(line, answer(consigne = "à jeun"))?.value?.instructions)
     }
+
+    @Test fun aChoiceIsNotTwoIntakes() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp le matin ou le soir si nécessaire"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le matin et le soir si nécessaire", duree = "", consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le matin ou le soir si nécessaire", duree = "", consigne = "")))
+    }
 }

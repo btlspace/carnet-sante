@@ -178,6 +178,8 @@ object AdvancedReading {
         if (PosologyReading.conditional(quote) && !PosologyReading.conditional(schedule)) return null
         // De même pour une exception ou un rythme (« sauf le dimanche », « le lundi », « un jour sur deux ») : chaque mot de ce
         // genre lu dans le texte reste dans les cases, sinon « tous les jours » deviendrait faux.
+        // « le matin ou le soir » est un choix, pas deux prises : le « ou » du texte reste, et la réponse n'en invente pas.
+        if (("ou" in words(quote)) != ("ou" in words(schedule))) return null
         val inFields = words(schedule).map(::singular).toSet()
         if (words(quote).map(::singular).any { it in rhythm && it !in inFields }) return null
         if (everyOther.containsMatchIn(Vocabulary.key(quote)) && !everyOther.containsMatchIn(Vocabulary.key(schedule))) return null
