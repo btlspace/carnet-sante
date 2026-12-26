@@ -1,0 +1,738 @@
+[
+ {
+  "medication": "Paracétamol 1 g",
+  "text": "1 comprimé toutes les 6 heures si douleurs, sans dépasser 4 par jour, pendant 5 jours",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "toutes les 6 heures",
+    "toutes les 6 heures si douleurs"
+   ],
+   "duration": "5 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 comprimé\", \"frequence\": \"toutes les 6 heures\", \"duree\": \"5 jours\", \"renouvellements\": 0, \"consigne\": \"si douleurs, sans dépasser 4 par jour\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.8
+ },
+ {
+  "medication": "Prednisolone 20 mg",
+  "text": "3 comprimés le matin pendant 3 jours, puis 2 comprimés pendant 3 jours, puis 1 comprimé pendant 3 jours",
+  "expected": null,
+  "answer": "{ \"dose\": \"3 comprimés\", \"frequence\": \"3 fois par jour\", \"duree\": \"3 jours\", \"renouvellements\": 0, \"consigne\": \"puis 2 comprimés pendant 3 jours, puis 1 comprimé pendant 3 jours\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 7.8
+ },
+ {
+  "medication": "Amoxicilline 1 g",
+  "text": "1 cp matin, midi et soir pendant 7 jours",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "matin, midi et soir",
+    "3 fois par jour"
+   ],
+   "duration": "7 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"matin, midi et soir\", \"duree\": \"7 jours\", \"renouvellements\": 0, \"consigne\": \"\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.7
+ },
+ {
+  "medication": "Lévothyrox 75 µg",
+  "text": "1 cp le matin à jeun, 30 minutes avant le petit-déjeuner. QSP 3 mois, à renouveler 2 fois",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "le matin",
+    "le matin à jeun"
+   ],
+   "duration": "3 mois",
+   "renewals": 2
+  },
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"le matin à jeun\", \"duree\": \"3 mois\", \"renouvellements\": 2, \"consigne\": \"à renouveler 2 fois\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 7.0
+ },
+ {
+  "medication": "Ventoline 100 µg",
+  "text": "1 à 2 bouffées en cas de gêne respiratoire, maximum 8 par jour",
+  "expected": {
+   "dose": "1 à 2 bouffées",
+   "frequency": [
+    "en cas de gêne respiratoire",
+    "si besoin"
+   ],
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 à 2 bouffées\", \"frequence\": \"maximum 8 par jour\", \"duree\": \"\", \"renouvellements\": 0, \"consigne\": \"en cas de gêne respiratoire\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.8
+ },
+ {
+  "medication": "Doliprane 500 mg gélule",
+  "text": "2 gél. x 3 /j pdt 5 j",
+  "expected": {
+   "dose": "2 gélules",
+   "frequency": [
+    "3 fois par jour",
+    "x 3 /j"
+   ],
+   "duration": "5 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"2 gél.\", \"frequence\": \"3 /j\", \"duree\": \"5 j\", \"renouvellements\": 0, \"consigne\": \"\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.0
+ },
+ {
+  "medication": "Zolpidem 10 mg",
+  "text": "un demi comprimé au coucher pendant 14 jours",
+  "expected": {
+   "dose": [
+    "un demi comprimé",
+    "1/2 comprimé",
+    "0,5 comprimé"
+   ],
+   "frequency": "au coucher",
+   "duration": "14 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"un demi comprimé\", \"frequence\": \"au coucher\", \"duree\": \"14 jours\", \"renouvellements\": 0, \"consigne\": \"\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.6
+ },
+ {
+  "medication": "Kardégic 75 mg",
+  "text": "1 sachet par jour au milieu du repas de midi, traitement au long cours",
+  "expected": {
+   "dose": "1 sachet",
+   "frequency": [
+    "par jour",
+    "1 fois par jour",
+    "le midi",
+    "au milieu du repas de midi"
+   ],
+   "duration": [
+    "",
+    "au long cours",
+    "traitement au long cours"
+   ],
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 sachet\", \"frequence\": \"1 fois par jour\", \"duree\": \"traitement au long cours\", \"renouvellements\": 0, \"consigne\": \"au milieu du repas de midi\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 7.7
+ },
+ {
+  "medication": "Augmentin 1 g/125 mg sachet",
+  "text": "1 sachet 3 fois par jour au début des repas 8 jours",
+  "expected": {
+   "dose": "1 sachet",
+   "frequency": "3 fois par jour",
+   "duration": "8 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 g/125 mg sachet\", \"frequence\": \"3 fois par jour au début des repas\", \"duree\": \"8 jours\", \"renouvellements\": 0, \"consigne\": \"\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.4
+ },
+ {
+  "medication": "Bétaméthasone crème 0,05 %",
+  "text": "1 application par jour le soir sur les lésions pendant 2 semaines puis 1 jour sur 2 pendant 2 semaines",
+  "expected": null,
+  "answer": "{ \"dose\": \"1 application par jour le soir\", \"frequence\": \"1 jour sur 2\", \"duree\": \"2 semaines\", \"renouvellements\": 0, \"consigne\": \"sur les lésions pendant 2 semaines puis 1 jour sur 2 pendant 2 semaines\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 9.8
+ },
+ {
+  "medication": "Macrogol 4000",
+  "text": "1 à 2 sachets le matin selon le transit",
+  "expected": {
+   "dose": "1 à 2 sachets",
+   "frequency": "le matin",
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 à 2 sachets\", \"frequence\": \"le matin\", \"duree\": \"-\", \"renouvellements\": 0, \"consigne\": \"selon le transit\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.8
+ },
+ {
+  "medication": "Ibuprofène 400 mg",
+  "text": "1 cp 3x/j au cours des repas pendant 3 j si douleur",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "3 fois par jour",
+    "3x/j"
+   ],
+   "duration": "3 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"3x/j\", \"duree\": \"3 j\", \"renouvellements\": 0, \"consigne\": \"au cours des repas pendant\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.8
+ },
+ {
+  "medication": "Paracétamol 500 mg",
+  "text": "2 comprimés si fièvre, au maximum 6 comprimés par jour, pendant 3 jours",
+  "expected": {
+   "dose": "2 comprimés",
+   "frequency": [
+    "si fièvre",
+    "si besoin"
+   ],
+   "duration": "3 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"2 comprimés si fièvre\", \"frequence\": \"au maximum 6 comprimés par jour\", \"duree\": \"3 jours\", \"renouvellements\": 0, \"consigne\": \"si fièvre\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.1
+ },
+ {
+  "medication": "Nefopam-fictif 20 mg",
+  "text": "1 ampoule toutes les 4 heures si douleurs, sans dépasser 6 par 24 heures",
+  "expected": {
+   "dose": "1 ampoule",
+   "frequency": [
+    "toutes les 4 heures",
+    "toutes les 4 heures si douleurs"
+   ],
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 ampoule\", \"frequence\": \"toutes les 4 heures\", \"duree\": \"sans dépasser 6 par 24 heures\", \"renouvellements\": 0, \"consigne\": \"si douleurs\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.4
+ },
+ {
+  "medication": "Fictidol 50 mg",
+  "text": "1 gélule au besoin, 3 par jour au plus, 10 jours",
+  "expected": {
+   "dose": "1 gélule",
+   "frequency": [
+    "au besoin",
+    "si besoin"
+   ],
+   "duration": "10 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 gélule\", \"frequence\": \"3 par jour au plus\", \"duree\": \"10 jours\", \"renouvellements\": 0, \"consigne\": \"\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 7.9
+ },
+ {
+  "medication": "Spasfon-fictif 80 mg",
+  "text": "2 cp en cas de douleur, à reprendre si besoin, max 6 cp/j",
+  "expected": {
+   "dose": "2 comprimés",
+   "frequency": [
+    "en cas de douleur",
+    "si besoin"
+   ],
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"2 cp\", \"frequence\": \"à reprendre si besoin\", \"duree\": \"max 6 cp/j\", \"renouvellements\": 0, \"consigne\": \"Spasfon-fictif 80 mg\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.6
+ },
+ {
+  "medication": "Lactulose-fictif",
+  "text": "1 à 3 cuillères à soupe par jour selon les selles",
+  "expected": {
+   "dose": "1 à 3 cuillères à soupe",
+   "frequency": [
+    "par jour",
+    "1 fois par jour"
+   ],
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 à 3 cuillères à soupe par jour selon les selles\", \"frequence\": \"1 jour\", \"duree\": \"non spécifiée\", \"renouvellements\": 0, \"consigne\": \"selon les selles\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 7.9
+ },
+ {
+  "medication": "Fictiphyl 5 mg",
+  "text": "1 à 2 comprimés le soir au coucher pendant 1 mois",
+  "expected": {
+   "dose": "1 à 2 comprimés",
+   "frequency": [
+    "le soir au coucher",
+    "au coucher",
+    "le soir"
+   ],
+   "duration": "1 mois",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 à 2 comprimés\", \"frequence\": \"le soir au coucher\", \"duree\": \"1 mois\", \"renouvellements\": 0, \"consigne\": \"Fictiphyl 5 mg\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.2
+ },
+ {
+  "medication": "Gouttes-fictives 2 %",
+  "text": "3 à 5 gouttes 2 à 3 fois par jour pendant 10 jours",
+  "expected": {
+   "dose": "3 à 5 gouttes",
+   "frequency": "2 à 3 fois par jour",
+   "duration": "10 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"3 à 5 gouttes\", \"frequence\": \"2 à 3 fois par jour\", \"duree\": \"10 jours\", \"renouvellements\": 0, \"consigne\": \"Gouttes-fictives 2 %\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.9
+ },
+ {
+  "medication": "Fictimox 500 mg",
+  "text": "2 gél x 2/j pdt 6 j",
+  "expected": {
+   "dose": "2 gélules",
+   "frequency": [
+    "2 fois par jour",
+    "x 2/j"
+   ],
+   "duration": "6 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"2 gél\", \"frequence\": \"2/j\", \"duree\": \"6 j\", \"renouvellements\": 0, \"consigne\": \"\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.0
+ },
+ {
+  "medication": "Cétirizine-fictive 10 mg",
+  "text": "1 cp/j le soir pdt 1 sem",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "le soir",
+    "1 fois par jour le soir",
+    "1 fois par jour"
+   ],
+   "duration": "1 semaine",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 cp/j le soir\", \"frequence\": \"1 fois par jour\", \"duree\": \"1 sem\", \"renouvellements\": 0, \"consigne\": \"pd\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.2
+ },
+ {
+  "medication": "Fictiprazole 20 mg",
+  "text": "1 gél le mat. à jeun x 28 j",
+  "expected": {
+   "dose": "1 gélule",
+   "frequency": [
+    "le matin",
+    "le mat.",
+    "le mat. à jeun"
+   ],
+   "duration": "28 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 gél\", \"frequence\": \"matin\", \"duree\": \"28 j\", \"renouvellements\": 0, \"consigne\": \"à jeun\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.8
+ },
+ {
+  "medication": "Fictivine 250 mg",
+  "text": "1 cp x 3/j pdt 10j",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "3 fois par jour",
+    "x 3/j"
+   ],
+   "duration": "10 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"3/j\", \"duree\": \"10j\", \"renouvellements\": 0, \"consigne\": \"Fictivine 250 mg\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.8
+ },
+ {
+  "medication": "Fictiprofène 200 mg",
+  "text": "deux comprimés trois fois par jour pendant cinq jours",
+  "expected": {
+   "dose": [
+    "deux comprimés",
+    "2 comprimés"
+   ],
+   "frequency": [
+    "trois fois par jour",
+    "3 fois par jour"
+   ],
+   "duration": [
+    "cinq jours",
+    "5 jours"
+   ],
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"deux comprimés\", \"frequence\": \"trois fois par jour\", \"duree\": \"cinq jours\", \"renouvellements\": 0, \"consigne\": \"Fictiprofène 200 mg\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 7.3
+ },
+ {
+  "medication": "Fictalgine 1 g",
+  "text": "un comprimé matin et soir durant dix jours",
+  "expected": {
+   "dose": [
+    "un comprimé",
+    "1 comprimé"
+   ],
+   "frequency": "matin et soir",
+   "duration": [
+    "dix jours",
+    "10 jours"
+   ],
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 comprimé\", \"frequence\": \"matin et soir\", \"duree\": \"10 jours\", \"renouvellements\": 0, \"consigne\": \"durant dix jours\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.2
+ },
+ {
+  "medication": "Magnésium-fictif 300 mg",
+  "text": "une gélule le midi pendant un mois",
+  "expected": {
+   "dose": [
+    "une gélule",
+    "1 gélule"
+   ],
+   "frequency": "le midi",
+   "duration": [
+    "un mois",
+    "1 mois"
+   ],
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"300 mg\", \"frequence\": \"le midi\", \"duree\": \"un mois\", \"renouvellements\": 0, \"consigne\": \"gélule\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.4
+ },
+ {
+  "medication": "Metformine-fictive 850 mg",
+  "text": "1 comprimé au petit-déjeuner et au dîner, au milieu du repas, pendant 3 mois",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "au petit-déjeuner et au dîner",
+    "matin et soir"
+   ],
+   "duration": "3 mois",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 comprimé\", \"frequence\": \"2 fois par jour\", \"duree\": \"3 mois\", \"renouvellements\": 0, \"consigne\": \"au petit-déjeuner et au dîner, au milieu du repas\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.1
+ },
+ {
+  "medication": "Fictilol 5 mg",
+  "text": "1 cp le matin et 1 cp le soir, ne pas arrêter brutalement",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "le matin et le soir",
+    "matin et soir"
+   ],
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"matin et soir\", \"duree\": \"non spécifiée\", \"renouvellements\": 0, \"consigne\": \"ne pas arrêter brutalement\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.4
+ },
+ {
+  "medication": "Fictifer 80 mg",
+  "text": "1 comprimé le matin à jeun avec un verre d'eau, à distance du thé et du café, 3 mois",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "le matin",
+    "le matin à jeun"
+   ],
+   "duration": "3 mois",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 comprimé\", \"frequence\": \"le matin\", \"duree\": \"3 mois\", \"renouvellements\": 0, \"consigne\": \"avec un verre d'eau, à distance du thé et du café\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 7.1
+ },
+ {
+  "medication": "Fictiroxine 50 µg",
+  "text": "1 comprimé chaque matin. QSP 1 mois, renouvelable 5 fois",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "chaque matin",
+    "le matin",
+    "1 fois par jour"
+   ],
+   "duration": "1 mois",
+   "renewals": 5
+  },
+  "answer": "{ \"dose\": \"1 comprimé\", \"frequence\": \"chaque matin\", \"duree\": \"1 mois\", \"renouvellements\": 5, \"consigne\": \"Fictiroxine 50 µg\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.5
+ },
+ {
+  "medication": "Fictistatine 20 mg",
+  "text": "1 cp le soir QSP 3 mois à renouveler 3 fois",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": "le soir",
+   "duration": "3 mois",
+   "renewals": 3
+  },
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"le soir\", \"duree\": \"3 mois\", \"renouvellements\": 3, \"consigne\": \"à renouveler 3 fois\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.3
+ },
+ {
+  "medication": "Contraceptif-fictif",
+  "text": "1 comprimé par jour sans interruption, QSP 3 mois, renouvelable 3 fois",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "par jour",
+    "1 fois par jour"
+   ],
+   "duration": "3 mois",
+   "renewals": 3
+  },
+  "answer": "{ \"dose\": \"1 comprimé\", \"frequence\": \"par jour\", \"duree\": \"3 mois\", \"renouvellements\": 3, \"consigne\": \"sans interruption\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.1
+ },
+ {
+  "medication": "Fictisone spray nasal",
+  "text": "2 pulvérisations dans chaque narine matin et soir pendant 15 jours",
+  "expected": {
+   "dose": "2 pulvérisations",
+   "frequency": "matin et soir",
+   "duration": "15 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"2 pulvérisations\", \"frequence\": \"matin et soir\", \"duree\": \"15 jours\", \"renouvellements\": 0, \"consigne\": \"dans chaque narine\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.4
+ },
+ {
+  "medication": "Fictacort crème",
+  "text": "1 application matin et soir sur la zone pendant 7 jours",
+  "expected": {
+   "dose": "1 application",
+   "frequency": "matin et soir",
+   "duration": "7 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 application\", \"frequence\": \"matin et soir\", \"duree\": \"7 jours\", \"renouvellements\": 0, \"consigne\": \"sur la zone pendant\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.4
+ },
+ {
+  "medication": "Collyre-fictif",
+  "text": "1 goutte dans chaque œil 4 fois par jour pendant 8 jours",
+  "expected": {
+   "dose": "1 goutte",
+   "frequency": "4 fois par jour",
+   "duration": "8 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 goutte\", \"frequence\": \"4 fois par jour\", \"duree\": \"8 jours\", \"renouvellements\": 0, \"consigne\": \"Collyre-fictif : dans chaque œil\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.5
+ },
+ {
+  "medication": "Fictiflux 250 µg",
+  "text": "2 bouffées matin et soir, se rincer la bouche après usage",
+  "expected": {
+   "dose": "2 bouffées",
+   "frequency": "matin et soir",
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"2 bouffées\", \"frequence\": \"matin et soir\", \"duree\": \"\", \"renouvellements\": 0, \"consigne\": \"se rincer la bouche après usage\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.9
+ },
+ {
+  "medication": "Héparine-fictive 4000 UI",
+  "text": "1 injection sous-cutanée par jour pendant 10 jours",
+  "expected": {
+   "dose": "1 injection",
+   "frequency": [
+    "par jour",
+    "1 fois par jour"
+   ],
+   "duration": "10 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 injection\", \"frequence\": \"par jour\", \"duree\": \"10 jours\", \"renouvellements\": 0, \"consigne\": \"sous-cutanée\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.7
+ },
+ {
+  "medication": "Suppo-fictif 150 mg",
+  "text": "1 suppositoire 2 fois par jour si fièvre pendant 3 jours",
+  "expected": {
+   "dose": "1 suppositoire",
+   "frequency": [
+    "2 fois par jour",
+    "2 fois par jour si fièvre"
+   ],
+   "duration": "3 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 suppositoire\", \"frequence\": \"2 fois par jour\", \"duree\": \"3 jours\", \"renouvellements\": 0, \"consigne\": \"si fièvre\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.8
+ },
+ {
+  "medication": "Fictisolone 20 mg",
+  "text": "2 cp le matin 5 jours, ensuite 1 cp le matin 5 jours",
+  "expected": null,
+  "answer": "{ \"dose\": \"2 cp\", \"frequence\": \"2 cp le matin\", \"duree\": \"5 jours\", \"renouvellements\": 0, \"consigne\": \"ensuite 1 cp le matin 5 jours\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.2
+ },
+ {
+  "medication": "Fictitrexate 2,5 mg",
+  "text": "4 comprimés le lundi pendant 2 semaines puis 6 comprimés le lundi",
+  "expected": null,
+  "answer": "{ \"dose\": \"4 comprimés\", \"frequence\": \"le lundi\", \"duree\": \"2 semaines\", \"renouvellements\": 0, \"consigne\": \"puis 6 comprimés le lundi\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.7
+ },
+ {
+  "medication": "Fictisertraline 50 mg",
+  "text": "1/2 comprimé le matin la première semaine, puis 1 comprimé le matin",
+  "expected": null,
+  "answer": "{ \"dose\": \"1/2 comprimé\", \"frequence\": \"le matin\", \"duree\": \"la première semaine\", \"renouvellements\": 0, \"consigne\": \"puis 1 comprimé le matin\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.1
+ },
+ {
+  "medication": "Fictipentine 300 mg",
+  "text": "1 gélule le soir le 1er jour, 2 gélules le 2e jour, puis 3 gélules par jour",
+  "expected": null,
+  "answer": "{ \"dose\": \"1 gélule\", \"frequence\": \"le soir le 1er jour, 2 gélules le 2e jour, puis 3 gélules par jour\", \"duree\": \"inconnu\", \"renouvellements\": 0, \"consigne\": \"Fictipentine 300 mg\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 9.4
+ },
+ {
+  "medication": "Fictiméthasone 4 mg",
+  "text": "Diminuer par paliers : 4 cp pendant 2 j, 3 cp pendant 2 j, 2 cp pendant 2 j",
+  "expected": null,
+  "answer": "{ \"dose\": \"4 cp\", \"frequence\": \"diminuer par paliers\", \"duree\": \"2 j\", \"renouvellements\": 0, \"consigne\": \"diminuer par paliers : 4 cp pendant 2 j, 3 cp pendant 2 j, 2 cp pendant 2 j\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 8.9
+ },
+ {
+  "medication": "Fictimycine 500 mg",
+  "text": "2 comprimés le premier jour, puis 1 comprimé par jour pendant 4 jours",
+  "expected": null,
+  "answer": "{ \"dose\": \"2 comprimés\", \"frequence\": \"le premier jour, puis 1 comprimé par jour\", \"duree\": \"4 jours\", \"renouvellements\": 0, \"consigne\": \"Fvictimycine 500 mg\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.8
+ },
+ {
+  "medication": "Fictiopride 5 mg",
+  "text": "1 cp matin et soir pendant 1 semaine puis 1 cp le soir pendant 1 semaine puis arrêt",
+  "expected": null,
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"matin et soir\", \"duree\": \"1 semaine\", \"renouvellements\": 0, \"consigne\": \"puis 1 cp le soir pendant 1 semaine puis arrêt\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.9
+ },
+ {
+  "medication": "Fictilamotrigine 25 mg",
+  "text": "1 cp par jour 2 semaines, puis 2 cp par jour 2 semaines, puis 4 cp par jour",
+  "expected": null,
+  "answer": "{ \"dose\": \"1 cp par jour\", \"frequence\": \"2 semaines\", \"duree\": \"2 semaines\", \"renouvellements\": 0, \"consigne\": \"2 cp par jour 2 semaines, puis 4 cp par jour\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.9
+ },
+ {
+  "medication": "Vermifugix chien 20 kg",
+  "text": "1 comprimé en une seule prise, à refaire dans 3 mois",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": [
+    "en une seule prise",
+    "une seule prise",
+    "1 fois"
+   ],
+   "duration": "",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 comprimé\", \"frequence\": \"dans 3 mois\", \"duree\": \"3 mois\", \"renouvellements\": 0, \"consigne\": \"en une seule prise\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.8
+ },
+ {
+  "medication": "Félicortine 5 mg chat",
+  "text": "1/2 comprimé par jour pendant 5 jours dans la pâtée",
+  "expected": {
+   "dose": [
+    "1/2 comprimé",
+    "un demi comprimé"
+   ],
+   "frequency": [
+    "par jour",
+    "1 fois par jour"
+   ],
+   "duration": "5 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1/2 comprimé\", \"frequence\": \"par jour\", \"duree\": \"5 jours\", \"renouvellements\": 0, \"consigne\": \"dans la pâtée\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.7
+ },
+ {
+  "medication": "Caniprofène 50 mg",
+  "text": "1 cp matin et soir au repas pendant 6 j",
+  "expected": {
+   "dose": "1 comprimé",
+   "frequency": "matin et soir",
+   "duration": "6 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 cp\", \"frequence\": \"matin et soir\", \"duree\": \"6 j\", \"renouvellements\": 0, \"consigne\": \"\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.0
+ },
+ {
+  "medication": "Otovet-fictif gouttes",
+  "text": "5 gouttes dans l'oreille droite une fois par jour pendant 7 jours",
+  "expected": {
+   "dose": "5 gouttes",
+   "frequency": [
+    "une fois par jour",
+    "1 fois par jour"
+   ],
+   "duration": "7 jours",
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"5 gouttes\", \"frequence\": \"une fois par jour\", \"duree\": \"7 jours\", \"renouvellements\": 0, \"consigne\": \"dans l'oreille droite\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 5.9
+ },
+ {
+  "medication": "Équidermyl pommade",
+  "text": "1 application 2 fois par jour sur la plaie jusqu'à cicatrisation",
+  "expected": {
+   "dose": "1 application",
+   "frequency": "2 fois par jour",
+   "duration": [
+    "",
+    "jusqu'à cicatrisation"
+   ],
+   "renewals": 0
+  },
+  "answer": "{ \"dose\": \"1 application\", \"frequence\": \"2 fois par jour\", \"duree\": \"jusqu'à cicatrisation\", \"renouvellements\": 0, \"consigne\": \"sur la plaie\" }",
+  "model": "Qwen3.5-2B-Q4_K_M.gguf",
+  "seconds": 6.3
+ }
+]

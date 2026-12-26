@@ -40,6 +40,8 @@ sealed interface Scan {
     data class Camera(override val profileId: String, val shots: List<android.graphics.Bitmap> = emptyList()) : Scan
     /** Page [page] of [pages] is being read. */
     data class Reading(override val profileId: String, val page: Int, val pages: Int) : Scan
+    /** « Analyse de l'ordonnance » (Lecture avancée): medication [line] of [lines] is being completed by the model. */
+    data class Analysing(override val profileId: String, val line: Int, val lines: Int) : Scan
 }
 enum class ReadOutcome { READ, UNREADABLE, TOO_LONG, STOPPED, UNAVAILABLE }
 /** What becomes of a file received (pick, ACTION_SEND): it opens, waits for the unlock or the task running, or is refused. */
@@ -50,7 +52,11 @@ enum class InputFate { OPEN, WAIT, REFUSED }
  * « Classer le document » with [pdf] as [UiState.pendingPdf]. [sourceName] is the name the document came with, shown in the
  * form's header: a document read is renamed (bilan-AAAA-MM-JJ.pdf) for the carnet.
  */
-class ReadResult(val pdf: PendingPdf, val pages: Int, val photos: Boolean, val proposal: DocumentProposal?, val outcome: ReadOutcome, val sourceName: String = pdf.name)
+class ReadResult(
+    val pdf: PendingPdf, val pages: Int, val photos: Boolean, val proposal: DocumentProposal?, val outcome: ReadOutcome, val sourceName: String = pdf.name,
+    /** Keys ([ReadingForm.key]) of the lines completed by « Lecture avancée »: their extract says so. */
+    val advanced: Set<String> = emptySet(),
+)
 /** The pure rules of the reading, kept out of the view model to be tested on the JVM. */
 object ScanFlow {
     /** Whether a document of [pages] pages is read at all; otherwise [outcome] with no kind says why not. */
@@ -68,6 +74,12 @@ object ScanFlow {
         kind == ReadKind.LAB || kind == ReadKind.PRESCRIPTION -> ReadOutcome.READ
         else -> ReadOutcome.UNREADABLE
     }
+    /**
+     * Whether a document read goes through « Lecture avancée » before its form opens: a prescription with at least one line
+     * the rules left without posology ([candidates]), the model downloaded ([ready]) and « Analyser les ordonnances » on.
+     */
+    fun analyses(kind: ReadKind?, candidates: Int, ready: Boolean, enabled: Boolean): Boolean =
+        kind == ReadKind.PRESCRIPTION && candidates > 0 && ready && enabled
     /** Said when more pages are given than a scan takes (the camera, the photos chosen). */
     val TOO_MANY_PAGES = "${ScanPdf.MAX_PAGES} pages au plus."
     /**
@@ -274,6 +286,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     val health = HealthSync(application)
     val lockSettings = LockSettings(application)
     val themeSettings = ThemeSettings(application)
+    /** « Lecture avancée des ordonnances »: its settings and the download of its model live with the application. */
+    val advancedSettings = (application as? CarnetApplication)?.advancedSettings ?: fr.carnetsante.advanced.AdvancedSettings(application)
+    val modelDownloader: fr.carnetsante.advanced.ModelDownloader? get() = (context as? CarnetApplication)?.modelDownloader
     val unitSettings = UnitSettings(application)
     val backups = BackupStore(application)
     val recoveryKeys = RecoveryStore(application)
@@ -698,7 +713,9 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         val prior = repository; repository = null; master?.fill(0); master = null
         // B1: a changed form is found again after unlocking, with the PDFs joined to it, the document it classifies and the
         // reading it came from; otherwise they are wiped.
-        val kept = ScanFlow.onLock(drafts.onLock(), ui.value.formPdfs, ui.value.pendingPdf, ui.value.read)
+        // An analysis cut by the lock opens the form of the rules, kept for the unlock like any form just read.
+        val analysisCut = cutAnalysis()
+        val kept = ScanFlow.onLock(drafts.onLock() || analysisCut, ui.value.formPdfs, ui.value.pendingPdf, ui.value.read)
         // A reading in progress stops and its PDF is wiped.
         dropReading()
         (ui.value.scan as? Scan.Camera)?.let { releaseShots(it.shots) }
@@ -1270,7 +1287,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** Closes the source or the camera (its photos are let go); a reading in progress ends by [stopReading] instead. */
     fun closeScan() {
         val scan = ui.value.scan ?: return
-        if (scan is Scan.Reading) return
+        if (scan is Scan.Reading || scan is Scan.Analysing) return
         // Photos of the phone being made into a PDF: nothing is read, the photos stay in the gallery.
         preparing?.cancel()
         mutableUi.update { it.copy(scan = null) }
@@ -1444,7 +1461,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
                 val today = LocalDate.now()
                 val proposal = DocumentReader.read(ReadDocument(count, lines), ui.value.snapshot, pdf.profileId, today)
                 val outcome = ScanFlow.outcome(true, count, proposal.kind)
-                if (outcome == ReadOutcome.READ) ended(outcome, proposal, pdf.copy(name = ReadingForm.fileName(proposal.kind, proposal.date?.value, today)))
+                if (outcome == ReadOutcome.READ) analyse(run, pdf.profileId, ended(outcome, proposal, pdf.copy(name = ReadingForm.fileName(proposal.kind, proposal.date?.value, today))))
                 else ended(outcome, proposal)
             }
         } catch (e: CancellationException) { throw e }
@@ -1454,6 +1471,94 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     }
     private fun showPage(run: Int, profileId: String, page: Int, pages: Int) =
         mutableUi.update { s -> if (run == readingRun) s.copy(scan = Scan.Reading(profileId, page, pages)) else s }
+
+    /** The model of the analysis in progress, to interrupt; the form of the rules, opened at once by [cutAnalysis]. */
+    @Volatile private var analysisModel: PosologyModel? = null
+    @Volatile private var analysisRules: ReadResult? = null
+    /**
+     * « Lecture avancée » of a prescription read ([rules], what the rules read): on the phone, the model completes the lines
+     * left without posology, one at a time (« Médicament 1 sur 2 »), each one « À vérifier ». Loaded for this analysis only
+     * and let go at its end. It stops by itself after [ANALYSIS_LIMIT_MS], keeping the lines already completed; a failure
+     * of the model opens the form of the rules, without a message. Nothing of it is logged.
+     */
+    private fun CoroutineScope.analyse(run: Int, profileId: String, rules: ReadResult): ReadResult {
+        val proposal = rules.proposal ?: return rules
+        val downloader = modelDownloader ?: return rules
+        if (ui.value.demo || !fr.carnetsante.advanced.AdvancedSettings.eligible(context)) return rules
+        val candidates = AdvancedReading.candidates(proposal)
+        if (!ScanFlow.analyses(proposal.kind, candidates.size, downloader.state.value is DownloadState.Ready, advancedSettings.analyse.value)) return rules
+        if (run != readingRun) return rules
+        analysisRules = rules
+        mutableUi.update { s -> if (run == readingRun) s.copy(scan = Scan.Analysing(profileId, 1, candidates.size)) else s }
+        val late = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdog = viewModelScope.launch { delay(ANALYSIS_LIMIT_MS); late.set(true); analysisModel?.cancel() }
+        return try {
+            val done = fr.carnetsante.advanced.LlamaPosologyModel(downloader.file).use { model ->
+                analysisModel = model
+                try {
+                    AdvancedReading.complete(proposal, model,
+                        progress = { line, lines -> mutableUi.update { s -> if (run == readingRun) s.copy(scan = Scan.Analysing(profileId, line, lines)) else s } },
+                        check = { ensureActive() }, stop = { late.get() })
+                } finally { analysisModel = null }
+            }
+            val advanced = done.lines.indices.filter { done.lines[it] != proposal.lines[it] }.map { ReadingForm.key(done.lines[it].evidence) }.toSet()
+            ReadResult(rules.pdf, rules.pages, rules.photos, done, rules.outcome, rules.sourceName, advanced)
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { rules }
+        catch (e: OutOfMemoryError) { rules }
+        finally {
+            watchdog.cancel()
+            if (analysisRules === rules) analysisRules = null
+        }
+    }
+
+    /**
+     * « Passer l'analyse », the system back or a lock during « Analyse de l'ordonnance »: the model is interrupted and let
+     * go, and the form opens at once with what the rules read. False when no analysis is in progress.
+     */
+    private fun cutAnalysis(): Boolean {
+        if (ui.value.scan !is Scan.Analysing) return false
+        val rules = analysisRules ?: return false
+        analysisRules = null
+        readingRun++; readingJob?.cancel(); readingJob = null; readingPdf = null
+        analysisModel?.cancel()
+        finishRead(rules)
+        return true
+    }
+
+    /** « Passer l'analyse ». */
+    fun skipAnalysis() { cutAnalysis() }
+
+    /** « Télécharger et activer », « Reprendre », « Réessayer »: the only way the model's download starts. Not in the demo. */
+    fun startAdvancedDownload() {
+        if (ui.value.demo) { message(DemoLimits.IMPORT); return }
+        val downloader = modelDownloader ?: return
+        // « Télécharger et activer » active l'analyse, même si elle avait été coupée avant une suppression du modèle.
+        advancedSettings.setAnalyse(true)
+        downloader.start(advancedSettings.wifiOnly.value)
+        watchDownload(downloader)
+    }
+    fun pauseAdvancedDownload() { modelDownloader?.pause() }
+    fun cancelAdvancedDownload() { modelDownloader?.cancel() }
+    fun deleteAdvancedModel() { modelDownloader?.delete() }
+    /** « En Wi-Fi uniquement »: a download waiting for Wi-Fi, or running on mobile data, follows the new choice at once. */
+    fun setAdvancedWifiOnly(on: Boolean) {
+        advancedSettings.setWifiOnly(on)
+        val downloader = modelDownloader ?: return
+        val state = downloader.state.value
+        if (state is DownloadState.Waiting || state is DownloadState.Running) { downloader.start(on); downloader.networkChanged() }
+    }
+    private var downloadWatch: Job? = null
+    /** « Lecture avancée activée » once the download in progress ends with the model checked, while the app is open. */
+    private fun watchDownload(downloader: fr.carnetsante.advanced.ModelDownloader) {
+        if (downloadWatch?.isActive == true || downloader.state.value is DownloadState.Ready) return
+        downloadWatch = viewModelScope.launch {
+            val end = downloader.state.first { it is DownloadState.Ready || it is DownloadState.Off || it is DownloadState.Failed }
+            if (end is DownloadState.Ready) message("Lecture avancée activée")
+        }
+    }
+    // A download that went on with the application (reopened mid-way) still says when it ends.
+    init { if (advancedSettings.downloading) modelDownloader?.let(::watchDownload) }
     /** A filled form for a document read ([ReadOutcome.READ], its PDF first of the form's), « Classer le document » otherwise. */
     private fun finishRead(result: ReadResult) {
         readingJob = null; readingPdf = null
@@ -1467,6 +1572,7 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     /** Lets the reading in progress go (lock, a new reading) and wipes its PDF. */
     private fun dropReading() {
         readingRun++
+        analysisRules = null; analysisModel?.cancel()
         readingJob?.cancel(); readingJob = null
         readingPdf?.bytes?.fill(0); readingPdf = null
     }
@@ -2473,6 +2579,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
         const val SCAN_PHOTO = "Photo"
         /** How long after the camera screen closes its pages are freed (a few frames). */
         private const val SHOT_RELEASE_MS = 500L
+        /** « Lecture avancée »: an analysis stops by itself past this, keeping the lines already completed. */
+        private const val ANALYSIS_LIMIT_MS = 60_000L
         /** The start of every share invitation QR text, whatever its version ([ShareInvite.decode] tells them apart). */
         const val INVITE_PREFIX = "carnetsante-partage:"
         const val NOT_AN_INVITE = "Ce QR code n'est pas une invitation Carnet Santé."

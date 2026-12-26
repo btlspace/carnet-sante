@@ -9,7 +9,7 @@ Carnet Santé est un carnet de santé familial pour Android, qui fonctionne sans
 - **Aucune donnée ne quitte le téléphone sans une action volontaire de votre part** (export, sauvegarde, publication dans Health Connect, partage d'un profil).
 - **Le développeur ne collecte, ne reçoit et ne voit aucune donnée.** L'application n'utilise ni compte, ni serveur du développeur, ni traceur, ni publicité, ni mesure d'audience, ni rapport de plantage.
 - Les données sont **chiffrées sur le téléphone** et ne sont jamais vendues ni louées.
-- Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez. La synchronisation est désactivée par défaut. Voir « Partage d'un profil ».
+- Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez, et, si vous activez la lecture avancée des ordonnances, à télécharger une fois son modèle depuis huggingface.co. La synchronisation est désactivée par défaut. Voir « Partage d'un profil » et « Lecture avancée des ordonnances ».
 
 ## Responsable et contact
 
@@ -33,6 +33,16 @@ Ces données sont enregistrées dans le stockage privé de l'application, dans u
 ## Lecture des documents
 
 Un PDF importé (choisi, partagé depuis une autre application ou issu de « Scanner un document ») et les photos prises avec « Scanner un document » sont **lus sur le téléphone**, par un modèle de lecture (OCR) livré dans l'application, pour proposer un formulaire rempli. La lecture marche hors ligne et n'envoie rien : aucune requête réseau, aucun service extérieur. Le PDF, les images des pages et le texte lu restent dans la mémoire vive de l'application, sans fichier temporaire : le PDF et les images sont effacés après usage, le texte lu est libéré (le système récupère ensuite cette mémoire) ; rien n'est écrit dans les journaux. Un formulaire rempli par la lecture et gardé pendant un verrouillage garde aussi le document et le texte lu jusqu'à ce qu'il soit enregistré ou abandonné. Rien n'est enregistré avant « Enregistrer » ou « Ajouter au carnet » : le document et la fiche vont alors dans le coffre chiffré, comme une saisie à la main. Le mode démo ne lit aucun document.
+
+## Lecture avancée des ordonnances
+
+La lecture avancée est **facultative et désactivée par défaut**. Elle ne s'active que dans Réglages, ou depuis la carte d'une ordonnance lue, après un écran qui dit ce qui sera téléchargé, et un appui sur « Télécharger et activer ». Elle n'est proposée que sur un téléphone arm64 d'au moins 6 Go de mémoire vive.
+
+- **Le téléchargement.** Son activation télécharge une fois un modèle de langage (Qwen3.5-2B, licence Apache 2.0, 1,3 Go) depuis huggingface.co, le site qui l'héberge. Ce site voit alors l'adresse internet du téléphone et la requête d'un fichier public, et rien du carnet : la requête ne porte ni identifiant, ni en-tête propre à l'application ou au téléphone. Aucune requête n'est faite avant l'appui sur « Télécharger et activer ». Le fichier est vérifié à l'arrivée (taille et empreinte SHA-256 fixées dans l'application) et supprimé s'il ne correspond pas. Par défaut, le téléchargement attend le Wi-Fi.
+- **Les documents ne sortent pas.** Le modèle tourne dans l'application, sur le téléphone, hors ligne. Il reçoit seulement le texte lu d'une ligne d'ordonnance dont la posologie n'a pas été comprise ; il ne voit jamais les valeurs d'un bilan. Ce texte et sa réponse restent dans la mémoire vive, jamais dans un fichier ni dans les journaux. Une ligne complétée par le modèle est toujours « À vérifier ».
+- **Le modèle n'est pas une donnée de santé.** Il est rangé dans le stockage privé de l'application, hors du coffre, des sauvegardes et du partage. « Supprimer le modèle », dans Réglages, l'efface et désactive la lecture avancée ; la lecture simple continue de marcher.
+- **Ce qui est gardé hors du coffre** : les réglages « En Wi-Fi uniquement » et « Analyser les ordonnances », le refus de la carte de proposition (« Non merci ») et un indicateur de téléchargement en cours, pour le reprendre à l'ouverture suivante.
+- La permission d'état du réseau (`ACCESS_NETWORK_STATE`) sert seulement à savoir si le téléphone est en Wi-Fi, pour attendre le Wi-Fi.
 
 ## Health Connect
 
@@ -84,14 +94,15 @@ Ces préférences sont privées à l'application et exclues des sauvegardes Andr
 | Notifications (`POST_NOTIFICATIONS`) | Afficher les rappels (demandée quand un rappel est activé) et le chrono d'une tétée ou d'un biberon en cours |
 | Alarmes exactes (`SCHEDULE_EXACT_ALARM`) | Sonner à l'heure précise, facultative |
 | Démarrage (`RECEIVE_BOOT_COMPLETED`) | Reprogrammer les rappels après un redémarrage |
-| Internet (`INTERNET`) | Partage d'un profil seulement : joindre le stockage que vous avez choisi. Rien n'est envoyé tant que vous ne partagez aucun profil |
+| Internet (`INTERNET`) | Partage d'un profil : joindre le stockage que vous avez choisi. Rien n'est envoyé tant que vous ne partagez aucun profil. Lecture avancée des ordonnances, si vous l'activez : télécharger une fois son modèle depuis huggingface.co |
+| État du réseau (`ACCESS_NETWORK_STATE`) | Lecture avancée seulement : savoir si le téléphone est en Wi-Fi, pour que le téléchargement du modèle attende le Wi-Fi. Sans dialogue |
 | Appareil photo (`CAMERA`) | Scanner un QR code de santé, photographier une carte (carte Vitale, mutuelle…) pour la ranger dans « Cartes et papiers », ou une couche dans le suivi bébé ; demandée à l'ouverture de l'appareil photo. L'image d'un QR code n'est ni enregistrée ni envoyée ; la photo d'une carte ou d'une couche va directement dans le coffre chiffré, jamais dans la galerie, et n'est jamais analysée. Les photos de « Scanner un document » sont lues sur le téléphone (voir « Lecture des documents ») et ne vont pas dans la galerie. « Choisir une image » et « Choisir des photos » fonctionnent sans elle |
 
 L'application ne demande **pas** l'accès à la localisation, aux contacts ni au micro. Le choix d'un dossier pour le partage passe par le sélecteur de dossiers d'Android et ne demande aucune permission.
 
 ## Partage d'un profil
 
-Le partage d'un profil est **facultatif et désactivé par défaut** : tant que vous n'en activez pas un, l'application ne fait aucune requête réseau. Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez. La synchronisation est désactivée par défaut.
+Le partage d'un profil est **facultatif et désactivé par défaut** : tant que vous n'en activez pas un, l'application ne fait aucune requête réseau pour le partage. Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez, et, si vous activez la lecture avancée des ordonnances, à télécharger une fois son modèle depuis huggingface.co. La synchronisation est désactivée par défaut.
 
 - **Ce qui est envoyé** : le contenu du profil partagé (mesures, dossier médical, documents PDF, notes), sous forme de fichiers **chiffrés de bout en bout** (AES-256-GCM) avec une clé qui ne quitte jamais les téléphones. Le stockage voit des fichiers chiffrés, leurs noms techniques, leurs tailles et leurs dates, jamais le contenu ni le nom du profil. Le nom du fichier d'une pièce jointe est l'empreinte (SHA-256) du PDF en clair : quelqu'un qui a accès au stockage et possède déjà un fichier peut vérifier s'il figure parmi les pièces jointes, sans pouvoir lire les autres.
 - **Où** : seulement à l'adresse que vous avez saisie ou scannée. Aucun serveur du développeur n'est impliqué.

@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "dose": { "type": "string" },
+    "frequence": { "type": "string" },
+    "duree": { "type": "string" },
+    "renouvellements": { "type": "integer" },
+    "consigne": { "type": "string" }
+  },
+  "required": ["dose", "frequence", "duree", "renouvellements", "consigne"]
+}

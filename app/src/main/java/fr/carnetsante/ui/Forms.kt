@@ -544,6 +544,8 @@ private fun practitionerLabel(c: Category) = when (c) {
                     onMark = { l -> openMark(ReadField.LINE, lines.indexOf(l), l.medication, lineMark(l), l.medication, proposal?.let { ReadingForm.line(it, l) }) }) { lines = it; error = "" }
             }
             if (read != null) Column(Modifier.bringIntoViewRequester(linesBringer), verticalArrangement = Arrangement.spacedBy(16.dp)) { linesEditor() } else linesEditor()
+            // « Lecture avancée » offered while a posology read is left to complete (board SaisieOrdonnanceLue).
+            read?.offer?.let { offer -> if (lines.any { ReadingForm.incomplete(it) && it.medication.isNotBlank() }) offer() }
             // A fixed hint: the field keeps its height while typing.
             Field("Intitulé (facultatif)", title, { title = it; error = "" }, supporting = "Si vide : « Ordonnance · » et les médicaments")
         }
@@ -604,7 +606,7 @@ private fun practitionerLabel(c: Category) = when (c) {
             val stillRead = o.field != ReadField.RESULT || results.getOrNull(o.index)?.let { resultMark(it) } != null
             EvidenceSheet(o, read.crop, onDismiss = { opened = null }, onCorrect = { opened = null; reveal(o.field, o.index) },
                 onConfirm = { formChanged[0](); review = review.confirm(o.evidence); opened = null }, confirmEnabled = stillRead,
-                field = valueField)
+                field = valueField, advanced = o.field == ReadField.LINE && ReadingForm.key(o.evidence) in read.advanced)
         }
         if (unreadOpen) {
             val remaining = proposal?.unread?.withIndex()?.filter { it.index !in unreadAdded }.orEmpty()

@@ -176,10 +176,16 @@ private const val PAGE_LONG_SIDE = 2000
 /**
  * « Lecture du document » (mockup board LectureEnCours): page [Scan.Reading.page] of [Scan.Reading.pages] being read on the
  * phone. « Arrêter et classer à la main », the cross and the system back all call [onStop]: the document is then classified by hand.
+ * The same screen says « Analyse de l'ordonnance » for [Scan.Analysing] (Lecture avancée, « Médicament 1 sur 2 »), where
+ * [onStop] is « Passer l'analyse »: the form then opens with what the rules read.
  */
-@Composable fun ReadingDialog(scan: Scan.Reading, onStop: () -> Unit) {
-    val pages = scan.pages.coerceAtLeast(1)
-    val page = scan.page.coerceIn(1, pages)
+@Composable fun ReadingDialog(scan: Scan, onStop: () -> Unit) {
+    val analysing = scan as? Scan.Analysing
+    val reading = scan as? Scan.Reading
+    val pages = (analysing?.lines ?: reading?.pages ?: 1).coerceAtLeast(1)
+    val page = (analysing?.line ?: reading?.page ?: 1).coerceIn(1, pages)
+    val title = if (analysing != null) "Analyse de l'ordonnance" else "Lecture du document"
+    val step = if (analysing != null) "Médicament $page sur $pages" else "Page $page sur $pages"
     // The page being read is half done, as far as the screen can tell.
     val progress by animateFloatAsState((page - 0.5f) / pages, label = "lecture")
     Dialog(onDismissRequest = onStop, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -187,24 +193,24 @@ private const val PAGE_LONG_SIDE = 2000
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onStop) { Icon(Icons.Outlined.Close, "Fermer") }
-                    Text("Lecture du document", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1,
+                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1,
                         modifier = Modifier.weight(1f).semantics { heading() })
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) {
                     ReadingPage()
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Page $page sur $pages", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Text("Encore quelques secondes", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(step, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Text(if (analysing != null) "De 10 à 30 secondes" else "Encore quelques secondes", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     }
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth()
-                        .semantics { contentDescription = "Lecture du document, page $page sur $pages" })
+                        .semantics { contentDescription = "$title, ${step.replaceFirstChar { it.lowercase() }}" })
                     Notice("Tout se passe sur ce téléphone. Rien n'est envoyé.", icon = Icons.Outlined.Lock)
                 }
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 3.dp) {
                     OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp)) {
-                        Text("Arrêter et classer à la main", style = MaterialTheme.typography.titleMedium)
+                        Text(if (analysing != null) "Passer l'analyse" else "Arrêter et classer à la main", style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }

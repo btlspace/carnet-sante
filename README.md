@@ -98,7 +98,7 @@ Une seule page **Exporter**, rangée par destinataire :
 
 - **Coffre chiffré** : base SQLCipher et documents AES-256-GCM dans le stockage privé ; la clé est protégée par le Keystore Android et ne s'ouvre qu'après la biométrie forte ou le code du téléphone.
 - **Verrouillage automatique** après un délai réglable (immédiat, 1, 5 ou 15 minutes).
-- **Aucun traceur, aucun compte.** Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez. La synchronisation est désactivée par défaut. Captures d'écran bloquées par défaut, sauvegardes automatiques d'Android désactivées.
+- **Aucun traceur, aucun compte.** Aucun serveur du développeur : le réseau ne sert qu'à joindre le stockage que vous choisissez, et, si vous activez la lecture avancée des ordonnances, à télécharger une fois son modèle depuis huggingface.co. La synchronisation est désactivée par défaut. Captures d'écran bloquées par défaut, sauvegardes automatiques d'Android désactivées.
 - **Lecture des documents sur le téléphone** : elle marche hors ligne et n'envoie rien. Le PDF, les images des pages et le texte lu restent en mémoire, sans fichier temporaire, et sont effacés après usage ; rien n'est écrit dans les journaux.
 - **Sauvegarde `.csbk`** chiffrée par Argon2id et AES-256-GCM. Sans la phrase secrète, personne ne peut la récupérer, pas même nous.
 - Les exports lisibles (PDF, CSV, FHIR, QR code) sont une sortie volontaire du coffre, enregistrée là où vous le choisissez.

@@ -370,6 +370,22 @@ Sur un Galaxy S24+ (ou un téléphone arm64 récent), avec l'APK release, et des
 - [ ] Photo floue ou manuscrite : « Reprendre la photo » rouvre l'appareil photo du même profil, l'ancienne photo effacée ; ce bouton n'apparaît ni pour un PDF, ni après « Arrêter », ni pour un document trop long.
 - [ ] Après ces essais : aucun fichier de page ni de texte lu dans `cache/` et `files/` de l'app (`adb shell run-as fr.carnetsante ls -R`), aucun texte lu ni nom de fichier dans `adb logcat`.
 
+## Lecture avancée des ordonnances (plan 3, décembre 2026)
+Sur le Galaxy S24+, avec l'APK release, une ordonnance fictive imprimée seulement (au nom de Camille Exemple), dont une ligne dit par exemple « Paracétamol 1 g : 1 comprimé toutes les 6 heures si douleurs, sans dépasser 4 par jour, pendant 5 jours ».
+- [ ] Réglages › « Lecture avancée des ordonnances » : la ligne dit « Désactivée · un modèle d'IA à télécharger » ; la page d'accord dit « 1,3 Go à télécharger, une seule fois », la place libre et « Depuis huggingface.co ». Aucune requête vers huggingface.co avant « Télécharger et activer » (journal du routeur ou d'un pare-feu, par exemple NetGuard).
+- [ ] « Télécharger et activer » en Wi-Fi : la progression (« … Mo sur 1,3 Go · environ … min ») avance ; changer d'écran ne l'arrête pas ; à la fin, le message « Lecture avancée activée » et la page « Activée ».
+- [ ] Couper le Wi-Fi pendant le téléchargement avec « En Wi-Fi uniquement » : « En attente du Wi-Fi », sans passer en données mobiles ; le remettre : le téléchargement reprend au même octet (la progression ne repart pas de zéro).
+- [ ] Fermer l'app pendant le téléchargement (balayer dans les applications récentes) puis la rouvrir : le téléchargement reprend où il en était. « Mettre en pause » puis « Reprendre » aussi.
+- [ ] Scanner l'ordonnance : « Analyse de l'ordonnance », « Médicament 1 sur 1 », moins de 30 secondes au total ; la fiche s'ouvre avec la ligne complétée, marquée « À vérifier » ; son extrait dit « Complété par la lecture avancée. Comparez avec le document. ».
+- [ ] « Passer l'analyse » pendant l'analyse : la fiche s'ouvre aussitôt avec ce que la lecture simple avait lu.
+- [ ] Verrouiller le téléphone pendant l'analyse : aucun plantage ; après le déverrouillage, la fiche de la lecture simple est là, avec son document.
+- [ ] Mémoire : pendant et après trois analyses de suite, l'app ne se ferme pas et les autres apps récentes ne sont pas toutes rechargées.
+- [ ] Mode avion, modèle installé : l'analyse marche de la même façon.
+- [ ] « Analyser les ordonnances » coupé : une ordonnance scannée s'ouvre sans analyse. Réactivé : l'analyse revient.
+- [ ] « Supprimer le modèle » : la confirmation, puis la ligne de Réglages redit « Désactivée · un modèle d'IA à télécharger » ; la place libérée (environ 1,3 Go) se voit dans les réglages Android du stockage de l'app.
+- [ ] Modèle absent, ordonnance dont une posologie n'est pas comprise : la carte violette « Une posologie n'a pas été comprise » sous « Ajouter un médicament » ; « En savoir plus » ouvre la page d'accord au-dessus de la fiche ; « Non merci » la retire pour toujours.
+- [ ] Après ces essais : `adb logcat` ne montre ni texte d'ordonnance ni réponse du modèle ; le modèle est dans `no_backup/lecture-avancee/` (`adb shell run-as fr.carnetsante ls -R`), pas dans le coffre.
+
 ## Envoi d'un profil partagé quand l'app est rangée (24 décembre)
 
 Deux téléphones partagent un profil ; l'app de réception est ouverte sur ce profil.

@@ -68,3 +68,16 @@ Les `.json` versionnés sont lus par `:core:ocrBench`, la lecture de l'app (PP-O
 mesure précédente, avec Tesseract 5.3.4, est rappelée dans `docs/lecture-banc.md`.
 
 `bdpm_names.py` (même dossier) produit la liste des noms de médicaments ; voir son en-tête.
+
+## Lecture avancée
+
+`llm.py` donne au modèle de la lecture avancée (Qwen3.5-2B, Q4_K_M, épinglé par son empreinte) chaque
+ligne de `core/src/test/resources/posology/difficiles.json`, sous la consigne et le schéma de l'app, et y
+écrit sa réponse brute (`answer`), le modèle et la durée. Le jugement est fait par `PosologyBenchTest`
+(résultats dans `docs/lecture-banc.md`, section « Lecture avancée »).
+
+```bash
+pip install llama-cpp-python
+python3 -I scripts/reading-bench/llm.py --model chemin/Qwen3.5-2B-Q4_K_M.gguf   # sans --model : téléchargé dans out/ puis vérifié
+./gradlew :core:test --tests 'fr.carnetsante.core.PosologyBenchTest' -i
+```
