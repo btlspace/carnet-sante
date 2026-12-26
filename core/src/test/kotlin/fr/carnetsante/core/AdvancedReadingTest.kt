@@ -282,4 +282,10 @@ class AdvancedReadingTest {
         assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "le soir si nécessaire", duree = "", consigne = "")))
         assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp et demi", frequence = "le soir si nécessaire", duree = "", consigne = "")))
     }
+
+    @Test fun aNumberIsKeptWithItsRole() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp toutes les 6 heures si douleurs, pendant 6 jours"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "si douleurs", duree = "6 jours", consigne = "")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "toutes les 6 heures si douleurs", duree = "6 jours", consigne = "")))
+    }
 }

@@ -78,7 +78,7 @@ object AdvancedReading {
     /** « un jour sur deux », « 1 j sur 2 ». */
     private val everyOther = Regex("(?:jours?|j) sur ")
     /** Abréviations d'ordonnance et le mot qu'elles abrègent, en clés sans pluriel. */
-    private val expansions = mapOf("cp" to "comprime", "cpr" to "comprime", "gel" to "gelule", "j" to "jour", "sem" to "semaine", "x" to "fois")
+    private val expansions = mapOf("cp" to "comprime", "cpr" to "comprime", "gel" to "gelule", "j" to "jour", "sem" to "semaine", "x" to "fois", "h" to "heure", "min" to "minute", "mn" to "minute")
 
 
     /** Mots d'une clé, chiffres et lettres séparés (« 3x » donne « 3 » et « x »), sans « s » ni « x » de pluriel. */
@@ -111,14 +111,14 @@ object AdvancedReading {
         return ranges(quote).all { it in inFields || (it.first !in numbers && it.second !in numbers) }
     }
     private val strengthWords = setOf("mg", "g", "ug", "mcg", "ui", "%")
-    private fun tokens(text: String, dropStrength: Boolean): List<String> {
+    private fun tokens(text: String, dropStrength: Boolean, lettersAsNumbers: Boolean = true): List<String> {
         val plain = fractions.entries.fold(text) { t, (glyph, written) -> t.replace(glyph, " $written ") }
         val folded = java.text.Normalizer.normalize(plain.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         val raw = token.findAll(folded).map { it.value }.toList()
         val out = mutableListOf<String>()
         var i = 0
         while (i < raw.size) {
-            val t = raw[i].let { numberWords[it]?.toString() ?: it }
+            val t = raw[i].let { w -> numberWords[w]?.takeIf { lettersAsNumbers }?.toString() ?: w }
             if (t[0].isDigit()) {
                 if (dropStrength && raw.getOrNull(i + 1) in strengthWords) { i += 2; continue }
                 out += t.replace(',', '.')
@@ -130,13 +130,15 @@ object AdvancedReading {
     private fun isNumber(t: String) = t[0].isDigit()
     /** « fois » tel que [tokens] l'écrit (sans son « s »). */
     private val times = singular("fois")
+    /** Le nombre en [i] avec le mot qui le suit, ou « fois » quand il le précède (« x 2 » se lit « 2 fois »). */
+    private fun pairsAt(t: List<String>, i: Int): List<Pair<String, String?>> =
+        listOf(t[i] to t.getOrNull(i + 1)?.takeUnless(::isNumber), t[i] to t.getOrNull(i - 1)?.takeIf { it == times })
+    private fun pairs(t: List<String>) = t.indices.filter { isNumber(t[it]) }.flatMap { pairsAt(t, it) }
     /** Chaque nombre de [field] est dans le texte lu, suivi du même mot quand il en a un (« 2 comprimés », pas le « 2 » de « 1/2 cp »). */
     private fun numbersBacked(field: String, quote: List<String>): Boolean {
         val f = tokens(field, dropStrength = false)
         // Le mot qui suit le nombre, ou celui qui le précède pour « fois » (« x 2 » se lit « 2 fois »).
-        val pairs = quote.indices.filter { isNumber(quote[it]) }.flatMap {
-            listOf(quote[it] to quote.getOrNull(it + 1)?.takeUnless(::isNumber), quote[it] to quote.getOrNull(it - 1)?.takeIf { w -> w == times })
-        }.toSet()
+        val pairs = pairs(quote).toSet()
         val alone = pairs.map { it.first }.toSet()
         return f.indices.filter { isNumber(f[it]) }.all { i ->
             val next = f.getOrNull(i + 1)?.takeUnless(::isNumber)
@@ -182,12 +184,22 @@ object AdvancedReading {
         // Deux quantités différentes (« 1 cp le matin et 2 cp le soir ») : une seule dose ne peut pas les porter.
         if (quoteTokens.indices.filter { isNumber(quoteTokens[it]) && quoteTokens.getOrNull(it + 1) in forms }.map { quoteTokens[it] }.toSet().size > 1) return null
         if (!posology.all { numbersBacked(it, quoteTokens) }) return null
-        // Et l'inverse : chaque nombre du texte (hors nom du médicament, dosage, limites, renouvellements, délais « dans 3 mois » et minutes) reste dans les cases
-        // que le traitement reprend. Un intervalle (« toutes les 6 heures ») ou une durée ne disparaît pas.
-        val inPosology = posology.flatMap { tokens(it, dropStrength = false) }.filter(::isNumber).toSet()
-        val renewalNumbers = renewalsRead(quoteTokens).map(Int::toString).toSet() + tokens(line.value.medication, dropStrength = false).filter(::isNumber)
-        val missing = quoteTokens.indices.filter { isNumber(quoteTokens[it]) && quoteTokens.getOrNull(it + 1) != "minute" && quoteTokens.getOrNull(it - 1) !in setOf("dan", "dans") }
-            .map { quoteTokens[it] }.filter { it !in inPosology && it !in renewalNumbers }
+        // Et l'inverse : chaque nombre du texte reste dans les cases que le traitement reprend, avec son mot (« 6 heures » ne
+        // tient pas par « 6 jours »). Un intervalle, une durée ou une quantité ne disparaît pas. Hors nom du médicament,
+        // dosage, limites, renouvellements, délais (« dans 3 mois ») et minutes.
+        val fieldPairs = posology.flatMap { pairs(tokens(it, dropStrength = false)) }.toSet()
+        val fieldNumbers = fieldPairs.map { it.first }.toSet()
+        // Ici seuls les chiffres comptent : « un verre d'eau » n'est pas une quantité à garder.
+        val digits = tokens(PosologyReading.withoutLimits(quote), dropStrength = true, lettersAsNumbers = false)
+        val name = tokens(line.value.medication, dropStrength = true, lettersAsNumbers = false)
+        val skip = if (digits.take(name.size) == name) name.size else 0
+        val missing = digits.indices.filter { i ->
+            i >= skip && isNumber(digits[i]) && digits.getOrNull(i + 1) != "minute" && digits.getOrNull(i - 1) !in setOf("dan", "dans") &&
+                digits.subList(0, i).lastOrNull { it != times }?.startsWith("renouvel") != true
+        }.filter { i ->
+            val alternatives = pairsAt(digits, i).filter { it.second != null }
+            if (alternatives.isEmpty()) digits[i] !in fieldNumbers else alternatives.none { it in fieldPairs }
+        }
         if (missing.isNotEmpty()) return null
         val known = vocabulary(quote)
         if (!posology.all { wordsBacked(it, known) }) return null
