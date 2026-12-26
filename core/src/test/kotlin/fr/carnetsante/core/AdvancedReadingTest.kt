@@ -208,4 +208,12 @@ class AdvancedReadingTest {
         assertNull(AdvancedReading.accept(line, answer(dose = "un cp", frequence = "le soir", duree = "", consigne = "")))
         assertNotNull(AdvancedReading.accept(line, answer(dose = "deux comprimés", frequence = "le soir", duree = "", consigne = "")))
     }
+
+    @Test fun aDayExceptionLeftOnlyInTheInstructionIsRejected() {
+        val line = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp tous les jours sauf le dimanche"))
+        assertNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "tous les jours", duree = "", consigne = "sauf le dimanche")))
+        assertNotNull(AdvancedReading.accept(line, answer(dose = "1 cp", frequence = "tous les jours sauf le dimanche", duree = "", consigne = "")))
+        val other = Proposed(PrescriptionLine("Fictivine 10 mg"), ev("Fictivine 10 mg : 1 cp un jour sur deux"))
+        assertNull(AdvancedReading.accept(other, answer(dose = "1 cp", frequence = "un jour", duree = "", consigne = "")))
+    }
 }

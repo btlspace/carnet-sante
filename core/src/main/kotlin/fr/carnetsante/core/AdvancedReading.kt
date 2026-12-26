@@ -59,6 +59,11 @@ object AdvancedReading {
      */
     private val limitInFrequency = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|jusqu a|dans)(?: |$)")
     private val limitInDuration = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|dans)(?: |$)")
+    /** Mots qui restreignent les jours de prise : laissés à la seule consigne, ils changeraient le schéma de prise. */
+    private val rhythm = setOf("sauf", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "alterne", "alternance",
+        "pair", "impair", "hebdomadaire", "quinzaine", "semaine")
+    /** « un jour sur deux », « 1 j sur 2 ». */
+    private val everyOther = Regex("(?:jours?|j) sur ")
     /** Abréviations d'ordonnance et le mot qu'elles abrègent, en clés sans pluriel. */
     private val expansions = mapOf("cp" to "comprime", "cpr" to "comprime", "gel" to "gelule", "j" to "jour", "sem" to "semaine", "x" to "fois")
 
@@ -138,6 +143,11 @@ object AdvancedReading {
         // Une condition (« si douleurs ») doit rester dans les cases que le traitement reprend, pas seulement dans la consigne :
         // sinon la prise au besoin deviendrait un schéma régulier.
         if (PosologyReading.conditional(quote) && !PosologyReading.conditional(posology.joinToString(" "))) return null
+        // De même pour une exception ou un rythme (« sauf le dimanche », « le lundi », « un jour sur deux ») : chaque mot de ce
+        // genre lu dans le texte reste dans les cases, sinon « tous les jours » deviendrait faux.
+        val inFields = words(posology.joinToString(" ")).map(::singular).toSet()
+        if (words(quote).map(::singular).any { it in rhythm && it !in inFields }) return null
+        if (everyOther.containsMatchIn(Vocabulary.key(quote)) && !everyOther.containsMatchIn(Vocabulary.key(posology.joinToString(" ")))) return null
         val quoteTokens = tokens(quote, dropStrength = true)
         if (!posology.all { numbersBacked(it, quoteTokens) }) return null
         val known = vocabulary(quote)

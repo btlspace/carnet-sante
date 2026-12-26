@@ -1533,6 +1533,8 @@ class CarnetViewModel(application: Application) : AndroidViewModel(application) 
     fun startAdvancedDownload() {
         if (ui.value.demo) { message(DemoLimits.IMPORT); return }
         val downloader = modelDownloader ?: return
+        // « Télécharger et activer » active l'analyse, même si elle avait été coupée avant une suppression du modèle.
+        advancedSettings.setAnalyse(true)
         downloader.start(advancedSettings.wifiOnly.value)
         watchDownload(downloader)
     }

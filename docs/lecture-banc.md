@@ -253,7 +253,8 @@ fait sur le Galaxy S24+.
 **Garde-fous ajoutés après relecture** (les réponses du modèle n'ont pas changé) : chaque nombre doit
 se lire dans le texte avec son mot, en chiffres ou en lettres ; les renouvellements se lisent après
 « renouveler » ; une ligne qui interdit ou arrête une prise (« ne pas prendre », « arrêter ») n'est
-pas envoyée ; une condition du texte (« si douleurs ») doit rester dans la dose, la fréquence ou la
+pas envoyée ; une condition du texte (« si douleurs ») ou une exception de jours (« sauf le dimanche »,
+« un jour sur deux ») doit rester dans la dose, la fréquence ou la
 durée, que le traitement reprend, et pas seulement dans la consigne. La mesure est passée de
 26,8 à 19,5 points : trois bonnes réponses sont désormais jetées. Elles laissaient la condition
 dans la consigne, ou venaient de la ligne « ne pas arrêter brutalement », que les règles tiennent
