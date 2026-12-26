@@ -192,3 +192,60 @@ Aucune règle n'a changé pour la mesure avec PP-OCRv6.
 3. **Posologies** : toutes les posologies du jeu sont comprises ; le gain d'au moins 15 points
    attendu de l'IA du plan 3 ne peut pas s'y montrer. Le plan 3 aura besoin de documents plus
    difficiles (écriture proche du manuscrit, vraies photos).
+
+## Lecture avancée (posologies difficiles)
+
+Mesure du 26 décembre 2026, plan 3 (`docs/superpowers/plans/2026-12-25-lecture-avancee.md`, tâche 2).
+Le jeu : `core/src/test/resources/posology/difficiles.json`, lignes fictives difficiles (paliers, « si
+besoin » et maximum par jour, fourchettes, abréviations, nombres en lettres, moments multiples avec
+consigne, QSP et renouvellement, formes non orales, médicaments vétérinaires inventés). Chaque ligne
+est lue comme une rangée « médicament : posologie » par les règles (`PrescriptionReading`), puis, si
+les règles l'ont laissée sans posologie, par la réponse enregistrée du modèle passée par les
+garde-fous (`AdvancedReading.accept`). Le banc : `PosologyBenchTest`.
+
+```bash
+python3 -I scripts/reading-bench/llm.py --model chemin/Qwen3.5-2B-Q4_K_M.gguf   # réponses du modèle, écrites dans difficiles.json
+./gradlew :core:test --tests 'fr.carnetsante.core.PosologyBenchTest' -i
+```
+
+Modèle : Qwen3.5-2B, Q4_K_M (`Qwen3.5-2B-Q4_K_M.gguf`, SHA-256 `aaf42c8b…699223`), llama-cpp-python
+0.3.38, `temperature = 0`, `n_ctx = 1024`, 4 fils, sortie contrainte par `schema.json`, consigne
+`consigne.txt` (les deux dans `core/src/main/resources/lecture-avancee/`). Le message envoyé est la
+rangée seule.
+
+Lignes : 51, dont 10 à paliers (à ne pas compléter) ; 41 lignes jugées.
+
+| Mesure | Valeur |
+| --- | --- |
+| Posologies justes, règles seules | 20 sur 41 (48,8 %) |
+| Posologies justes, avec la lecture avancée | 31 sur 41 (75,6 %) |
+| Gain | 26,8 points (seuil ≥ 15) |
+| Lignes envoyées au modèle | 20 |
+| Réponses jetées par les garde-fous | 9 |
+| Réponses acceptées | 11, dont 0 fausses (0,0 %, seuil ≤ 10 %) |
+| Lignes à paliers complétées | 0 (doit valoir 0) |
+| Secondes par ligne (ordinateur, 4 cœurs) | 6,9 |
+
+Posologies fausses des règles seules (information) :
+
+- « Fictiprazole 20 mg : 1 gél le mat. à jeun x 28 j » : dose « 1 gélule », fréquence «  », durée « 28 jours », renouvellements 0
+
+
+Un champ est jugé juste quand ses mots, sans ordre, sont ceux d'une des écritures attendues, une
+fois les abréviations développées (`cp`, `gél`, `j`, `sem`, `x`, `mat.`) et les mots vides retirés
+(« le », « par », « pendant »…) : « 1 cp » vaut « 1 comprimé », « 3 /j » ne vaut pas « 3 fois par
+jour ». Une ligne est juste quand la dose, la fréquence, la durée et les renouvellements le sont.
+Les lignes à paliers ne sont pas jugées : elles ne doivent pas être complétées.
+
+**Une correction des garde-fous**, permise par le plan : la première mesure donnait 5 réponses
+acceptées et fausses sur 16 (31 %), dont 4 rangeaient une limite (« maximum 8 par jour », « 3 par
+jour au plus », « sans dépasser 6 », « max 6 cp/j ») dans la fréquence ou la durée, et une un délai
+(« dans 3 mois ») dans la durée. Comme les règles, `accept` jette désormais une réponse dont la
+fréquence porte « maximum », « max », « au plus », « plus de », « dépasser », « jusqu'à » ou
+« dans », ou dont la durée porte l'un d'eux (sauf « jusqu'à »). Ni le jeu, ni les attentes, ni les
+seuils, ni la consigne n'ont changé. Seuils du plan : gain ≥ 15 points, aucune ligne à paliers
+complétée, au plus 10 % de réponses acceptées fausses : **tous atteints**.
+
+Limites : 41 lignes jugées, écrites et jugées par l'agent qui a codé le plan ; les secondes sont
+celles d'un processeur d'ordinateur, la mesure qui compte (moins de 30 secondes par ordonnance) se
+fait sur le Galaxy S24+.

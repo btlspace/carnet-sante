@@ -65,6 +65,16 @@ class AdvancedReadingTest {
         assertNull(AdvancedReading.accept(levo, answer(dose = "75 µg", frequence = "le matin", duree = "", consigne = "")))
     }
 
+    @Test fun aLimitOrADelayIsNeitherAFrequencyNorADuration() {
+        val ventoline = Proposed(PrescriptionLine("Ventoline 100 µg"), ev("Ventoline 100 µg : 2 bouffées en cas de gêne, maximum 8 par jour, sans dépasser 3 jours"))
+        assertNull(AdvancedReading.accept(ventoline, answer(dose = "2 bouffées", frequence = "maximum 8 par jour", duree = "", consigne = "")))
+        assertNull(AdvancedReading.accept(ventoline, answer(dose = "2 bouffées", frequence = "8 par jour au plus", duree = "", consigne = "")))
+        assertNull(AdvancedReading.accept(ventoline, answer(dose = "2 bouffées", frequence = "en cas de gêne", duree = "sans dépasser 3 jours", consigne = "")))
+        val later = Proposed(PrescriptionLine("Vermifuge 20 kg"), ev("Vermifuge 20 kg : 1 comprimé en une seule prise, à refaire dans 3 mois"))
+        assertNull(AdvancedReading.accept(later, answer(dose = "1 comprimé", frequence = "en une seule prise", duree = "dans 3 mois", consigne = "")))
+        assertNotNull(AdvancedReading.accept(later, answer(dose = "1 comprimé", frequence = "en une seule prise", duree = "", consigne = "à refaire dans 3 mois")))
+    }
+
     @Test fun anEmptyDoseIsRejected() {
         assertNull(AdvancedReading.accept(paracetamol, answer(dose = "")))
     }

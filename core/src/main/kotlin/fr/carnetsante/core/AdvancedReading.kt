@@ -48,6 +48,13 @@ object AdvancedReading {
 
     /** Unité de dosage : la force du médicament prise pour la dose (« 1 g », « 75 µg »). */
     private val strengthUnit = Regex("(?<![\\p{L}])(?:mg|[µμu]g|mcg|g|ui)(?![\\p{L}])|%", RegexOption.IGNORE_CASE)
+    /**
+     * Une limite (« maximum 8 par jour », « 3 par jour au plus », « sans dépasser 6 ») n'est ni une fréquence ni une durée,
+     * et un délai (« dans 3 mois ») n'est pas une durée : ranger l'une ou l'autre là ferait un schéma de prise faux. Même
+     * garde que celle des règles ([PosologyReading]). Cherché sur la clé.
+     */
+    private val limitInFrequency = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|jusqu a|dans)(?: |$)")
+    private val limitInDuration = Regex("(?:^| )(?:maximum|maxi|max|au plus|plus de|depasser|dans)(?: |$)")
     private val number = Regex("\\d+(?:[.,]\\d+)?")
     /** Abréviations d'ordonnance et le mot qu'elles abrègent, en clés sans pluriel. */
     private val expansions = mapOf("cp" to "comprime", "cpr" to "comprime", "gel" to "gelule", "j" to "jour", "sem" to "semaine", "x" to "fois")
@@ -82,6 +89,7 @@ object AdvancedReading {
         if (dose.isEmpty()) return null
         if ((posology + instructions).any { it.length > MAX_FIELD }) return null
         if (strengthUnit.containsMatchIn(dose)) return null
+        if (limitInFrequency.containsMatchIn(Vocabulary.key(frequency)) || limitInDuration.containsMatchIn(Vocabulary.key(duration))) return null
         val quoteNumbers = numbers(quote)
         if (!posology.all { numbersBacked(it, quoteNumbers) }) return null
         val known = vocabulary(quote)
