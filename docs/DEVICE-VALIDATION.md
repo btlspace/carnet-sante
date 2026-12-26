@@ -369,3 +369,11 @@ Sur un Galaxy S24+ (ou un téléphone arm64 récent), avec l'APK release, et des
 - [ ] Bilan dont des lignes n'ont pas été rangées : la carte « Lignes non rangées » ouvre la feuille ; « Ajouter comme analyse » ajoute la ligne au tableau et place le curseur sur son nom.
 - [ ] Photo floue ou manuscrite : « Reprendre la photo » rouvre l'appareil photo du même profil, l'ancienne photo effacée ; ce bouton n'apparaît ni pour un PDF, ni après « Arrêter », ni pour un document trop long.
 - [ ] Après ces essais : aucun fichier de page ni de texte lu dans `cache/` et `files/` de l'app (`adb shell run-as fr.carnetsante ls -R`), aucun texte lu ni nom de fichier dans `adb logcat`.
+
+## Envoi d'un profil partagé quand l'app est rangée (24 décembre)
+
+Deux téléphones partagent un profil ; l'app de réception est ouverte sur ce profil.
+
+- [ ] Sur le téléphone qui ajoute, ajouter un élément puis revenir aussitôt à l'écran d'accueil d'Android (carnet non verrouillé) : l'élément arrive sur l'autre téléphone en une minute au plus, sans rouvrir l'app qui l'a ajouté.
+- [ ] Même essai avec le verrouillage immédiat en arrière-plan, puis en éteignant l'écran juste après l'ajout.
+- [ ] Ajouter un élément en mode avion, réactiver le réseau avant de ranger l'app : l'élément part au rangement.
